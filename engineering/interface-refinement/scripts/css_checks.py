@@ -200,7 +200,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         cat = R.load_catalog()
         findings: List[dict] = []
         for path in args.input:
-            with open(path, encoding="utf-8") as fh:
+            with open(path, encoding="utf-8-sig") as fh:
                 text = fh.read()
             found, ctx = scan_text(text, path, cat)
             findings += found + R.file_level(ctx, path, cat)

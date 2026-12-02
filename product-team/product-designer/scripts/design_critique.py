@@ -95,6 +95,8 @@ def analyze_answers(answers: Dict) -> Dict:
         for heuristic in section:
             if not isinstance(heuristic, dict) or "id" not in heuristic or "name" not in heuristic:
                 raise InputError(f"every entry in '{section_key}' needs 'id', 'name' and 'checkpoints'")
+            if not isinstance(heuristic.get("checkpoints", []), list):
+                raise InputError(f"{heuristic['id']}: 'checkpoints' must be a list")
             for cp in heuristic.get("checkpoints", []):
                 if not isinstance(cp, dict) or "check" not in cp:
                     raise InputError(f"{heuristic['id']}: every checkpoint needs a 'check' text")
@@ -271,7 +273,7 @@ Exit codes: 0 pass or checklist, 1 Critical issue or grade D/F, 2 bad input
         with open(args.answers, "r", encoding="utf-8") as f:
             answers = json.load(f)
         report = analyze_answers(answers)
-    except (OSError, json.JSONDecodeError, InputError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, InputError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 

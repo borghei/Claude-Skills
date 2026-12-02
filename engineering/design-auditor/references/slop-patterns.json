@@ -18,9 +18,9 @@
   "three_column": [
     "grid-template-columns:\\s*repeat\\(\\s*3\\s*,",
     "class=\\\"[^\\\"]*(?:col-(?:md-|lg-)?4|grid-cols-3|three-col)",
-    "flex(?:-wrap)?[^;]*;\\s*(?:[^}]*width:\\s*(?:33|calc\\(100%\\s*/\\s*3))"
+    "flex(?:-wrap)?[^;}<>]*;\\s*(?:[^}<>]*width:\\s*(?:33|calc\\(100%\\s*/\\s*3))"
   ],
-  "feature_grid_block": "<div[^>]*>\\s*(?:<(?:svg|img|i|span)[^>]*(?:icon|svg|fa-)[^>]*>.*?</(?:svg|img|i|span)>|<(?:svg|img|i|span)[^>]*/?>)\\s*<h[2-4][^>]*>[^<]+</h[2-4]>\\s*<p[^>]*>[^<]+</p>\\s*</div>",
+  "feature_grid_block": "<div[^>]*>\\s*(?:<(?:svg|img|i|span)[^>]*(?:icon|svg|fa-)[^>]*>(?:(?!</?div\\b)[\\s\\S])*?</(?:svg|img|i|span)>|<(?:svg|img|i|span)[^>]*/?>)\\s*<h[2-4][^>]*>[^<]+</h[2-4]>\\s*<p[^>]*>[^<]+</p>\\s*</div>",
   "shadow": "box-shadow\\s*:",
   "backdrop_blur": "backdrop-filter\\s*:\\s*blur",
   "border_radius": "border-radius\\s*:\\s*(\\d+)",
@@ -31,7 +31,7 @@
   ],
   "testimonial": [
     "class=\\\"[^\\\"]*(?:testimonial|review|quote)[^\\\"]*\\\"",
-    "<(?:img|div)[^>]*(?:avatar|profile|headshot|rounded-full|border-radius:\\s*50%)",
+    "<(?:img|div)\\b[^<>]*(?:avatar|profile|headshot|rounded-full|border-radius:\\s*50%)",
     "<blockquote|<q\\b"
   ],
   "generic_cta": [

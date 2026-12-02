@@ -89,8 +89,9 @@ def audit_page(html: str) -> dict:
     check("Viewport Meta", meta(lower, "viewport"), 5, "Add viewport meta tag for mobile")
     check("Mobile-Friendly", bool(re.search(r"@media|<link\b[^>]*stylesheet", lower)), 3, "Add responsive CSS/media queries (an external stylesheet is assumed to carry them)")
 
-    images = re.findall(r"<img[^>]*>", html, re.IGNORECASE)
-    images_with_alt = len(re.findall(r"<img\b[^>]*\balt\s*=", html, re.IGNORECASE))  # alt="" is right for decoration
+    # [^<>] keeps an unterminated "<img" from scanning to the end of the page (quadratic)
+    images = re.findall(r"<img\b[^<>]*>", html, re.IGNORECASE)
+    images_with_alt = len(re.findall(r"<img\b[^<>]*\balt\s*=", html, re.IGNORECASE))  # alt="" is right for decoration
     check("Image Alt Text", not images or images_with_alt >= len(images) * 0.8, 3, "Add alt text to all images")
 
     # SEO

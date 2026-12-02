@@ -233,7 +233,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = p.parse_args(argv)
     path = Path(args.input)
     try:
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8-sig")
         catalog = R.load_catalog()
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)

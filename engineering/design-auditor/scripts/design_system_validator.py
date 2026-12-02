@@ -43,6 +43,11 @@ find_closest_token = _css.find_closest_token
 collect_css_files = _css.collect_css_files
 
 
+def normalize_font_list(value: str) -> str:
+    """'"Inter", sans-serif' and "inter,sans-serif" compare equal."""
+    return ",".join(part.strip().strip("'\"").strip() for part in value.lower().split(","))
+
+
 def validate_css(sources: list[tuple[str, str]], tokens: dict) -> dict:
     """Validate CSS against design tokens; each (file, css) source is parsed on its own."""
     declarations = []
@@ -63,6 +68,13 @@ def validate_css(sources: list[tuple[str, str]], tokens: dict) -> dict:
         cat_violations = []
         cat_compliant = 0
         cat_total = 0
+        # Normalise the token side once per category, not once per value
+        if category == "colors":
+            token_normalized = {normalize_color(t) for t in token_values}
+        elif category == "font_families":
+            token_normalized = {normalize_font_list(t) for t in token_values}
+        else:
+            token_normalized = token_values
 
         for decl in declarations:
             extracted = extract_values_from_declaration(decl, category)
@@ -74,10 +86,9 @@ def validate_css(sources: list[tuple[str, str]], tokens: dict) -> dict:
                 # Special normalization for colors
                 if category == "colors":
                     val = normalize_color(val)
-                    token_normalized = {normalize_color(t) for t in token_values}
-                    is_compliant = val in token_normalized
-                else:
-                    is_compliant = val in token_values
+                elif category == "font_families":
+                    val = normalize_font_list(val)
+                is_compliant = val in token_normalized
 
                 if is_compliant:
                     cat_compliant += 1
@@ -126,7 +137,9 @@ def generate_report(results: dict, tokens_path: str, input_path: str) -> dict:
     """Generate a complete validation report."""
     # Determine compliance grade
     rate = results["compliance_rate"]
-    if rate >= 95:
+    if results["total_checked"] == 0:
+        grade = "N/A"  # nothing token-checkable: not the same as nothing compliant
+    elif rate >= 95:
         grade = "A"
     elif rate >= 85:
         grade = "B"
@@ -269,8 +282,11 @@ Examples:
         try:
             with open(css_file, "r", encoding="utf-8") as f:
                 sources.append((css_file, f.read()))
-        except (IOError, UnicodeDecodeError) as e:
+        except (OSError, UnicodeDecodeError) as e:
             print(f"Warning: Could not read {css_file}: {e}", file=sys.stderr)
+    if not sources:
+        print(f"Error: none of the CSS files at {args.input} could be read", file=sys.stderr)
+        sys.exit(2)
 
     results = validate_css(sources, tokens)
 
@@ -279,13 +295,21 @@ Examples:
 
     output = format_text_report(report) if args.format == "text" else json.dumps(report, indent=2)
     if args.output:
-        with open(args.output, "w", encoding="utf-8") as f:
-            f.write(output)
+        try:
+            with open(args.output, "w", encoding="utf-8") as f:
+                f.write(output)
+        except OSError as e:
+            print(f"Error: Cannot write {args.output}: {e}", file=sys.stderr)
+            sys.exit(2)
         print(f"Report written to {args.output}")
     else:
         print(output)
-    if args.min_compliance is not None and results["compliance_rate"] < args.min_compliance:
-        sys.exit(1)
+    if args.min_compliance is not None:
+        if results["total_checked"] == 0:
+            # Nothing token-checkable is not the same as nothing compliant
+            print("Note: no token-checkable values found; --min-compliance not applied", file=sys.stderr)
+        elif results["compliance_rate"] < args.min_compliance:
+            sys.exit(1)
 
 
 if __name__ == "__main__":

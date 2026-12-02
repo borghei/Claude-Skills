@@ -51,7 +51,20 @@ def _sibling(name: str):
 
 CL, CD, CC, PG, AL, SR = (_sibling(n) for n in ("copy_lint", "copy_devices", "consistency_check",
                                                  "page_gate", "access_links_check", "style_rules"))
-ERRORS = (CL.InputError, CC.InputError, AL.InputError, ValueError, OSError, KeyError, TypeError, re.error)
+def _input_errors(*mods) -> tuple:
+    """Every InputError class in the checkers and the modules they load. Each script loads
+    its own private copy of consistency_check, so page_gate's InputError is a different
+    class from ours; catching only ours let a bad data-kind escape as a traceback."""
+    found: List[type] = []
+    for mod in mods:
+        for obj in (mod, *(v for v in vars(mod).values() if isinstance(v, type(mod)))):
+            err = getattr(obj, "InputError", None)
+            if isinstance(err, type) and err not in found:
+                found.append(err)
+    return tuple(found)
+
+
+ERRORS = _input_errors(CL, CD, CC, PG, AL, SR) + (ValueError, OSError, KeyError, TypeError, re.error)
 
 
 def norm(script: str, f: Dict) -> Dict:
@@ -91,9 +104,11 @@ def run_all(page: Path, a: argparse.Namespace, budget: Dict) -> tuple:
     return res, [src for src, _, _ in sources]
 
 
-def load_waivers(path: Optional[Path]) -> tuple:
+def load_waivers(path: Optional[Path], explicit: bool = False) -> tuple:
     """Return (valid waivers, notes about ignored ones); raise ValueError on a malformed file."""
     if path is None or not path.is_file():
+        if explicit:
+            raise ValueError(f"waiver file not found: {path}")
         return [], []
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -162,7 +177,7 @@ def main() -> None:
         if args.max_rounds < 1:
             raise ValueError("--max-rounds must be 1 or more")
         budget = CC.validate_budget(json.loads(CC.read(Path(args.budget))))
-        waivers, notes = load_waivers(wpath)
+        waivers, notes = load_waivers(wpath, explicit=bool(args.waivers))
         results, css_read = run_all(page, args, budget)
         state_path = Path(args.state) if args.state else None
         state = json.loads(state_path.read_text(encoding="utf-8")) if state_path and state_path.is_file() else {}
@@ -204,7 +219,11 @@ def main() -> None:
         state["status"] = "fixing"
     if state_path:
         state.update(rounds=rounds, sig=sig, page=str(page), max_rounds=args.max_rounds)
-        state_path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+        try:
+            state_path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+        except OSError as exc:
+            print(f"error: cannot write state {state_path}: {exc}", file=sys.stderr)
+            sys.exit(2)
 
     if args.format == "json":
         print(json.dumps({"page": str(page), "verdict": verdict, "rounds": rounds, "fail": len(fails),

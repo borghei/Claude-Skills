@@ -8,6 +8,12 @@ For the complete version history and release notes, see [CHANGELOG.md](https://g
 
 ## Current Version
 
+**v4.17.1** (December 2026)
+
+- Design and interface tools no longer stall on large or malformed input, and contrast checks now account for transparency
+- Bad input exits cleanly across the design tools; the grants funder-fit scorer caps geography at 10 and skips out-of-scope funders
+- Four design skills brought up to the skill standard
+
 **v4.17.0** (November 2026)
 
 - 167 engineering and project-management skills reworked for reasoning-first models: goals and verification instead of step-by-step scaffolding, clearer descriptions, current model ids and versions

@@ -16,6 +16,7 @@ Exit codes: 0 ok, 2 bad input (unknown type, unwritable directory, missing templ
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -214,6 +215,13 @@ def main():
     args = parser.parse_args()
 
     output_dir = Path(args.dir)
+    # The name becomes a directory and an identifier: letters first, then letters,
+    # digits, spaces, '-' or '_'. Anything else ("../x", "a/b", "", "123") would
+    # escape --dir or produce code that does not compile.
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9 _-]*", args.name or ""):
+        print(f"Error: invalid component name {args.name!r}: start with a letter; "
+              "use only letters, digits, spaces, '-' or '_'", file=sys.stderr)
+        sys.exit(2)
     pascal_name = component_name(args.name, args.type)
 
     if args.dry_run and args.format == "json":

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-11-08T18:12:15+00:00",
+  "generated_at": "2026-12-02T23:48:10+00:00",
   "skill_count": 403,
   "domain_count": 21,
   "skills": [
@@ -1197,7 +1197,7 @@
         "scripts/slop_content_checks.py",
         "scripts/slop_visual_checks.py"
       ],
-      "size_bytes": 175659,
+      "size_bytes": 183666,
       "tools_count": 10,
       "has_scripts": true,
       "has_references": true,
@@ -1827,7 +1827,7 @@
         "scripts/ui_rules.py",
         "scripts/ui_slop_detector.py"
       ],
-      "size_bytes": 331047,
+      "size_bytes": 332415,
       "tools_count": 10,
       "has_scripts": true,
       "has_references": true,
@@ -1993,7 +1993,7 @@
         "scripts/page_gate.py",
         "scripts/style_rules.py"
       ],
-      "size_bytes": 208345,
+      "size_bytes": 209759,
       "tools_count": 7,
       "has_scripts": true,
       "has_references": true,
@@ -3199,7 +3199,7 @@
         "scripts/component_generator.py",
         "scripts/frontend_scaffolder.py"
       ],
-      "size_bytes": 175569,
+      "size_bytes": 177775,
       "tools_count": 3,
       "has_scripts": true,
       "has_references": true,
@@ -4646,7 +4646,7 @@
         "scripts/cta_analyzer.py",
         "scripts/page_speed_estimator.py"
       ],
-      "size_bytes": 59558,
+      "size_bytes": 60062,
       "tools_count": 3,
       "has_scripts": true,
       "has_references": true,
@@ -11171,7 +11171,7 @@
         "scripts/journey_mapper.py",
         "scripts/usability_scorer.py"
       ],
-      "size_bytes": 98163,
+      "size_bytes": 98591,
       "tools_count": 3,
       "has_scripts": true,
       "has_references": true,
@@ -11376,7 +11376,7 @@
         "scripts/design_token_generator.py",
         "scripts/token_contrast_checker.py"
       ],
-      "size_bytes": 91914,
+      "size_bytes": 92065,
       "tools_count": 2,
       "has_scripts": true,
       "has_references": true,
@@ -12887,7 +12887,7 @@
         "scripts/funder_fit_scorer.py",
         "scripts/proposal_structure_validator.py"
       ],
-      "size_bytes": 57236,
+      "size_bytes": 59205,
       "tools_count": 3,
       "has_scripts": true,
       "has_references": true,

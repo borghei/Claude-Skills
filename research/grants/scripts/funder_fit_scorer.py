@@ -42,6 +42,9 @@ from typing import Any
 
 
 HIGH_MED_LOW = {"high": 15, "medium": 10, "low": 4, "none": 0}
+# Geography is a 10-point dimension (the seven maxima sum to 100): the 15-point
+# table above let it score 15/10 and inflate the total (issue #68).
+GEO_FIT = {"high": 10, "medium": 7, "low": 3, "none": 0}
 
 
 @dataclass
@@ -78,7 +81,7 @@ def score_stage(state: dict[str, Any]) -> Score:
 
 def score_geo(state: dict[str, Any]) -> Score:
     v = (state.get("geo_alignment") or "low").lower()
-    s = HIGH_MED_LOW.get(v, 0)
+    s = GEO_FIT.get(v, 0)
     return Score("geographic alignment", s, 10,
                 f"geography fit: {v}")
 
@@ -109,7 +112,7 @@ def score_budget(state: dict[str, Any]) -> Score:
 
 
 def score_competition(state: dict[str, Any]) -> Score:
-    rate = int(state.get("estimated_acceptance_rate_pct", 0) or 0)
+    rate = state.get("estimated_acceptance_rate_pct", 0) or 0
     if rate >= 30:
         return Score("competitive density", 5, 5,
                     f"acceptance ~{rate}% (favorable)")
@@ -121,6 +124,41 @@ def score_competition(state: dict[str, Any]) -> Score:
                     f"acceptance ~{rate}% (competitive)")
     return Score("competitive density", 1, 5,
                 f"acceptance ~{rate}% (very competitive)")
+
+
+LEVEL_FIELDS = {
+    "mechanism_alignment": ("high", "medium", "low", "none"),
+    "stage_alignment": ("high", "medium", "low", "none"),
+    "geo_alignment": ("high", "medium", "low", "none"),
+    "team_profile_alignment": ("high", "medium", "low", "none"),
+    "budget_envelope_match": ("high", "medium", "low", "none"),
+    "pi_track_record": ("strong", "moderate", "weak", "none"),
+}
+
+
+def normalize(state: Any) -> dict[str, Any]:
+    """Validate and normalise the input; raise ValueError on anything that
+    would otherwise score silently as 0 or crash mid-report."""
+    if not isinstance(state, dict):
+        raise ValueError("input must be a JSON object")
+    state = dict(state)
+    for key, allowed in LEVEL_FIELDS.items():
+        v = state.get(key)
+        if v is None or v == "":
+            continue
+        if not isinstance(v, str) or v.strip().lower() not in allowed:
+            raise ValueError(f"{key}: {v!r} is not one of {', '.join(allowed)}")
+        state[key] = v.strip().lower()
+    rate = state.get("estimated_acceptance_rate_pct")
+    if rate not in (None, ""):
+        try:
+            rate = float(str(rate).strip().rstrip("%"))
+        except ValueError:
+            raise ValueError(f"estimated_acceptance_rate_pct: {rate!r} is not a number") from None
+        if not 0 <= rate <= 100:
+            raise ValueError(f"estimated_acceptance_rate_pct: {rate:g} is outside 0-100")
+        state["estimated_acceptance_rate_pct"] = int(rate) if rate.is_integer() else rate
+    return state
 
 
 def assess(state: dict[str, Any]) -> dict[str, Any]:
@@ -137,7 +175,9 @@ def assess(state: dict[str, Any]) -> dict[str, Any]:
     max_total = sum(s.max_score for s in scores)
     pct = round((total / max_total) * 100, 1) if max_total > 0 else 0
 
-    if total == 0 and scores[0].score == 0:
+    # Topic is a gate, not a weight: out of scope means skip, whatever the
+    # other dimensions add up to (issue #70).
+    if scores[0].score == 0:
         recommendation = "SKIP — topic not in funder scope"
     elif pct >= 80:
         recommendation = "STRONG FIT — proceed with high priority"
@@ -198,6 +238,12 @@ def main() -> int:
         return 2
     except json.JSONDecodeError as e:
         print(f"error: invalid JSON: {e}", file=sys.stderr)
+        return 2
+
+    try:
+        state = normalize(state)
+    except ValueError as e:
+        print(f"error: invalid input: {e}", file=sys.stderr)
         return 2
 
     report = assess(state)

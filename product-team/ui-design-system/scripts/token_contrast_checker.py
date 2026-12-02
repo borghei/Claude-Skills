@@ -114,7 +114,10 @@ def check(tokens: Dict, target: str, extra: List[str] = ()) -> Dict:
         ("link text", pick(colors, "primary.DEFAULT"), bg),
         ("button label", bg, pick(colors, "primary.DEFAULT")),
     ]
-    for name in sorted(colors.get("semantic", {})):
+    semantic = colors.get("semantic", {})
+    if not isinstance(semantic, dict):
+        raise CheckError("colors.semantic must be an object of name: {base, contrast}")
+    for name in sorted(semantic):
         pairs.append((f"{name} label", pick(colors, f"semantic.{name}.contrast"),
                       pick(colors, f"semantic.{name}.base")))
     if len(pairs) == 4:

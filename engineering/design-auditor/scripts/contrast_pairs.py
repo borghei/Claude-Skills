@@ -86,15 +86,17 @@ def check_pair(
     suggest_fixes: bool = False,
 ) -> dict:
     """Check a single color pair against WCAG requirements."""
-    try:
-        fg = parse_color(fg_str)
-    except ValueError as e:
-        return {"error": f"Foreground: {e}"}
-
+    # Background first: a translucent foreground is seen composited over it
+    # (and a translucent background over white), never as its opaque channels.
     try:
         bg = parse_color(bg_str)
     except ValueError as e:
         return {"error": f"Background: {e}"}
+
+    try:
+        fg = parse_color(fg_str, bg)
+    except ValueError as e:
+        return {"error": f"Foreground: {e}"}
 
     ratio = contrast_ratio(fg, bg)
     requirements = WCAG_LEVELS.get(level, WCAG_LEVELS["AA"])
@@ -135,11 +137,14 @@ def check_pair(
                 "hex": rgb_to_hex(*suggested_fg),
                 "rgb": list(suggested_fg),
                 "new_ratio": round(contrast_ratio(suggested_fg, bg), 2),
+                # False when even pure black/white misses the target: a best effort, not a fix
+                "passes": contrast_ratio(suggested_fg, bg) >= required,
             },
             "adjust_background": {
                 "hex": rgb_to_hex(*suggested_bg),
                 "rgb": list(suggested_bg),
                 "new_ratio": round(contrast_ratio(fg, suggested_bg), 2),
+                "passes": contrast_ratio(fg, suggested_bg) >= required,
             },
         }
 
@@ -156,6 +161,8 @@ def check_pairs_from_json(data: dict | list, level: str, suggest_fixes: bool) ->
         raise ValueError("Input must be a JSON object with a 'pairs' list, or a list of pairs")
     if not isinstance(pairs, list) or not all(isinstance(p, dict) for p in pairs):
         raise ValueError("Each pair must be an object with foreground/background keys")
+    if not pairs:
+        raise ValueError("No colour pairs to check")
 
     results = []
     for i, pair in enumerate(pairs):
@@ -163,6 +170,10 @@ def check_pairs_from_json(data: dict | list, level: str, suggest_fixes: bool) ->
         bg = pair.get("background", pair.get("bg", "#ffffff"))
         text_size = pair.get("text_size", pair.get("size", "normal"))
         label = pair.get("label", pair.get("name", f"pair_{i+1}"))
+        if not isinstance(fg, str) or not isinstance(bg, str):
+            raise ValueError(f"{label}: foreground and background must be colour strings")
+        if text_size not in ("normal", "large", "ui"):
+            raise ValueError(f"{label}: text_size {text_size!r} must be normal, large or ui")
 
         result = check_pair(fg, bg, level, text_size, suggest_fixes)
         result["label"] = label
@@ -203,8 +214,12 @@ Examples:
               f"{result['contrast_ratio']}:1 (need {result['required_ratio']}:1, {args.level} {result['text_size']})")
         if "suggestions" in result:
             sug = result["suggestions"]
-            print(f"  Closest passing FG: {sug['adjust_foreground']['hex']} ({sug['adjust_foreground']['new_ratio']}:1)")
-            print(f"  Closest passing BG: {sug['adjust_background']['hex']} ({sug['adjust_background']['new_ratio']}:1)")
+            for side, key in (("FG", "adjust_foreground"), ("BG", "adjust_background")):
+                s = sug[key]
+                label = f"Closest passing {side}" if s["passes"] else f"No {side}-only fix reaches the target; best {side}"
+                print(f"  {label}: {s['hex']} ({s['new_ratio']}:1)")
+            if not (sug["adjust_foreground"]["passes"] or sug["adjust_background"]["passes"]):
+                print(f"  Change both colours to reach {result['required_ratio']}:1")
     sys.exit(0 if result["passes"] else 1)
 
 

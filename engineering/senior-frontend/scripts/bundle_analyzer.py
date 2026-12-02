@@ -42,17 +42,44 @@ STATE_LIBS: List[str] = RULES["state_libs"]
 IMPORT_PATTERNS: List[Tuple[str, str]] = [tuple(p) for p in RULES["import_patterns"]]
 
 
-def load_package_json(project_dir: Path) -> Optional[Dict]:
-    """Load and parse package.json."""
-    package_path = project_dir / "package.json"
-    if not package_path.exists():
-        return None
+class PackageJsonError(Exception):
+    """package.json is missing, unreadable or not the shape npm writes."""
 
+
+def load_package_json(project_dir: Path) -> Dict:
+    """Load and parse package.json; raise PackageJsonError on anything unusable."""
+    package_path = project_dir / "package.json"
+    if not package_path.is_file():
+        raise PackageJsonError(f"no package.json in {project_dir}")
     try:
-        with open(package_path) as f:
-            return json.load(f)
-    except json.JSONDecodeError:
-        return None
+        with open(package_path, encoding="utf-8-sig") as f:
+            data = json.load(f)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise PackageJsonError(f"cannot read {package_path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise PackageJsonError(f"{package_path} must be a JSON object")
+    for key in ("dependencies", "devDependencies"):
+        if data.get(key) is None:
+            data[key] = {}
+        elif not isinstance(data[key], dict):
+            raise PackageJsonError(f"{package_path}: '{key}' must be an object of name: version")
+    return data
+
+
+def matches_package(pkg: str, pattern: str) -> bool:
+    """Whole-name match, not substring: 'less' must not hit @headlessui/react or serverless-http.
+
+    A pattern matches the package name or its scope exactly, as a 'pattern-' prefix or a
+    '-pattern' suffix (eslint-plugin-x, babel-jest), or as '<pattern>js' (@vitejs/...).
+    Patterns ending in '/' or starting with '@' are scope prefixes (@types/, @storybook).
+    """
+    if pattern.endswith("/"):
+        return pkg.startswith(pattern)
+    if pattern.startswith("@"):
+        return pkg == pattern or pkg.startswith(pattern + "/")
+    scope, _, name = pkg[1:].partition("/") if pkg.startswith("@") else ("", "", pkg)
+    return any(n == pattern or n == pattern + "js" or n.startswith(pattern + "-") or n.endswith("-" + pattern)
+               for n in ([name, scope] if scope else [name]))
 
 
 def analyze_dependencies(package_json: Dict) -> Dict:
@@ -70,18 +97,17 @@ def analyze_dependencies(package_json: Dict) -> Dict:
             issues.append({"package": pkg, "type": "heavy_dependency", "size": info["size"],
                            "alternative": info["alternative"], "reason": info["reason"]})
 
-    # Check for dev dependencies in production
+    # Check for dev dependencies in production (one warning per package)
     for pkg in deps.keys():
-        for dev_pattern in DEV_ONLY_PACKAGES:
-            if dev_pattern in pkg:
-                warnings.append({"package": pkg, "type": "dev_in_production",
-                                 "message": f"{pkg} should be in devDependencies, not dependencies"})
+        if any(matches_package(pkg, p) for p in DEV_ONLY_PACKAGES):
+            warnings.append({"package": pkg, "type": "dev_in_production",
+                             "message": f"{pkg} should be in devDependencies, not dependencies"})
 
     # Check for optimization opportunities
     for pkg in deps.keys():
-        for opt_pkg, opt_tip in PACKAGE_OPTIMIZATIONS.items():
-            if opt_pkg in pkg:
-                optimizations.append({"package": pkg, "tip": opt_tip})
+        tip = PACKAGE_OPTIMIZATIONS.get(pkg)
+        if tip:
+            optimizations.append({"package": pkg, "tip": tip})
 
     # Check for outdated React patterns
     if "prop-types" in deps and ("typescript" in dev_deps or "@types/react" in dev_deps):
@@ -268,9 +294,10 @@ def main():
         print(f"Error: Directory not found: {project_dir}", file=sys.stderr)
         sys.exit(2)
 
-    package_json = load_package_json(project_dir)
-    if not package_json:
-        print("Error: No valid package.json found", file=sys.stderr)
+    try:
+        package_json = load_package_json(project_dir)
+    except PackageJsonError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
         sys.exit(2)
 
     framework = detect_framework(package_json)

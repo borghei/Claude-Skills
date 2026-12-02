@@ -225,7 +225,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         findings: List[dict] = []
         shared: Dict[str, tuple] = {}
         for raw in args.input:
-            text = Path(raw).read_text(encoding="utf-8")
+            text = Path(raw).read_text(encoding="utf-8-sig")
             ctx = {"shared": shared}
             for selector, decls in C.extract_blocks(text):
                 findings += check_block(selector, decls, raw, cat, ctx)

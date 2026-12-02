@@ -15,6 +15,7 @@ Exit codes: 0 parsed, 2 missing or unreadable file.
 """
 
 import argparse
+import bisect
 import json
 import os
 import re
@@ -39,10 +40,13 @@ def load_tokens(path: str) -> dict:
     z_indices, transitions); see assets/sample_tokens.json.
     """
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, "r", encoding="utf-8-sig") as f:
             data = json.load(f)
     except FileNotFoundError:
         print(f"Error: Token file not found: {path}", file=sys.stderr)
+        sys.exit(2)
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"Error: Cannot read token file {path}: {e}", file=sys.stderr)
         sys.exit(2)
     except json.JSONDecodeError as e:
         print(f"Error: Invalid JSON in token file: {e}", file=sys.stderr)
@@ -84,21 +88,36 @@ def normalize_value(value: str) -> str:
     return value
 
 
+_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
+_BLOCK_RE = re.compile(r"\{([^{}]*)\}")
+# Value stripped in Python: a lazy (.+?)\s*$ backtracks quadratically over long whitespace
+_DECL_RE = re.compile(r"\s*([\w-]+)\s*:(.*)", re.DOTALL)
+
+
 def parse_css_declarations(css_content: str) -> list[dict]:
     """Parse CSS into declarations with file position info."""
     declarations = []
-    # Remove comments
-    css_clean = re.sub(r"/\*.*?\*/", "", css_content, flags=re.DOTALL)
+    # Blank out comments but keep their newlines, so line numbers stay true
+    css_clean = _COMMENT_RE.sub(lambda m: "\n" * m.group().count("\n"), css_content)
+    # Newline offsets once; line lookups are then a binary search, not a rescan
+    newlines = [m.start() for m in re.finditer("\n", css_clean)]
+
+    def line_at(pos: int) -> int:
+        return bisect.bisect_left(newlines, pos) + 1
 
     # Walk rule blocks so one-line and minified rules ("a { x: 1; y: 2 }") yield
     # every declaration, each with the line it starts on.
-    for block in re.finditer(r"([^{}]*)\{([^{}]*)\}", css_clean):
-        selector = block.group(1).strip().split("\n")[-1].strip()
-        offset = block.start(2)
-        for decl in block.group(2).split(";"):
-            prop_match = re.match(r"\s*([\w-]+)\s*:\s*(.+?)\s*$", decl, re.DOTALL)
-            if prop_match:
-                line_num = css_clean[:offset + len(decl) - len(decl.lstrip())].count("\n") + 1
+    # The pattern anchors on "{" so a run of text with no brace costs one pass,
+    # not one pass per starting character; the selector is read back to the
+    # previous brace.
+    for block in _BLOCK_RE.finditer(css_clean):
+        sel_start = max(css_clean.rfind("}", 0, block.start()), css_clean.rfind("{", 0, block.start())) + 1
+        selector = css_clean[sel_start:block.start()].strip().split("\n")[-1].strip()
+        offset = block.start(1)
+        for decl in block.group(1).split(";"):
+            prop_match = _DECL_RE.match(decl)
+            if prop_match and prop_match.group(2).strip():
+                line_num = line_at(offset + len(decl) - len(decl.lstrip()))
                 declarations.append({
                     "property": prop_match.group(1).strip().lower(),
                     "value": " ".join(prop_match.group(2).split()),
@@ -112,7 +131,7 @@ def parse_css_declarations(css_content: str) -> list[dict]:
     for match in re.finditer(r"@media[^{]*\{", css_clean):
         bp_match = re.search(r"(?:min|max)-width\s*:\s*(\d+(?:\.\d+)?(?:px|rem|em))", match.group())
         if bp_match:
-            line = css_clean[:match.start()].count("\n") + 1
+            line = line_at(match.start())
             declarations.append({
                 "property": "__media_query__",
                 "value": bp_match.group(1),

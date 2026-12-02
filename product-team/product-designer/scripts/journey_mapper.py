@@ -48,8 +48,8 @@ def validate_journey(journey: Dict) -> None:
     if not isinstance(stages, list) or not stages:
         raise InputError("journey needs a non-empty 'stages' list")
     for i, stage in enumerate(stages, 1):
-        if not isinstance(stage, dict) or not stage.get("name"):
-            raise InputError(f"stage {i} needs a 'name'")
+        if not isinstance(stage, dict) or not isinstance(stage.get("name"), str) or not stage["name"].strip():
+            raise InputError(f"stage {i} needs a 'name' (text)")
         score = (stage.get("emotions") or {}).get("score") if isinstance(stage.get("emotions"), dict) else None
         if isinstance(score, bool) or not isinstance(score, int) or not 1 <= score <= 5:
             raise InputError(f"stage '{stage['name']}': emotions.score must be an integer 1-5, got {score!r}")
@@ -202,7 +202,7 @@ Exit codes: 0 mapped, 1 a low point (emotion <= 2) has no opportunity, 2 bad inp
             with open(args.stages, "r", encoding="utf-8") as f:
                 journey = json.load(f)
         validate_journey(journey)
-    except (OSError, json.JSONDecodeError, InputError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, InputError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 

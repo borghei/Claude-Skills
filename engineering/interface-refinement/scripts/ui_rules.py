@@ -198,7 +198,7 @@ def tw_color(token: str) -> Optional[Tuple[str, int]]:
 def load_catalog(path: Path = CATALOG_PATH) -> Dict[str, dict]:
     """Load and validate the rule catalog; raise ValueError on any defect."""
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError(f"cannot read rule catalog {path}: {exc}") from exc
     rules = data.get("rules") if isinstance(data, dict) else None

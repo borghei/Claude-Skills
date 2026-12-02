@@ -4,7 +4,8 @@ Color Parse — parse CSS colours and compute WCAG 2.x relative luminance and co
 
 Shared layer of color_contrast_checker.py. Run alone to see how a colour string is read
 (hex #RGB/#RRGGBB, rgb()/rgba(), hsl()/hsla(), a few named colours) and, with --against,
-the contrast ratio between two colours. Alpha is ignored: pass the opaque colour you see.
+the contrast ratio between two colours. Translucent colours are composited (a foreground over
+the --against colour, anything else over white), so the ratio is the one a reader sees.
 
 Usage:
     python color_parse.py --color "#777"
@@ -15,6 +16,7 @@ Exit codes: 0 parsed, 2 a colour could not be parsed.
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
@@ -26,40 +28,51 @@ with open(_DATA, "r", encoding="utf-8") as _f:
 NAMED_COLORS = {k: tuple(v) for k, v in _MODEL["named_colors"].items()}
 
 
+_ANGLE = {"deg": 1.0, "turn": 360.0, "grad": 0.9, "rad": 57.29577951308232}  # grad before rad: "200grad" ends in "rad"
+_FUNC_RE = re.compile(r"(rgba?|hsla?|oklch|oklab)\s*\((.*)\)", re.IGNORECASE | re.DOTALL)
+
+
+def _channel(tok: str, scale: float) -> float:
+    """A colour channel: '50%' is half of scale, a bare number is taken as is."""
+    tok = tok.strip()
+    if tok.lower() == "none":
+        return 0.0
+    if tok.endswith("%"):
+        return float(tok[:-1]) / 100 * scale
+    return float(tok)
+
+
+def _alpha(tok: str) -> float:
+    return max(0.0, min(1.0, _channel(tok, 1.0))) if tok.strip() else 1.0
+
+
+def _hue(tok: str) -> float:
+    tok = tok.strip().lower()
+    if tok == "none":
+        return 0.0
+    for unit, factor in _ANGLE.items():
+        if tok.endswith(unit):
+            return float(tok[: -len(unit)]) * factor
+    return float(tok)
+
+
 def parse_hex(color: str) -> tuple[int, int, int]:
-    """Parse hex color (#RGB, #RRGGBB) to (R, G, B)."""
-    color = color.strip().lstrip("#")
-    if len(color) == 3:
-        color = "".join(c * 2 for c in color)
-    if len(color) != 6:
-        raise ValueError(f"Invalid hex color: #{color}")
-    try:
-        r = int(color[0:2], 16)
-        g = int(color[2:4], 16)
-        b = int(color[4:6], 16)
-    except ValueError:
-        raise ValueError(f"Invalid hex color: #{color}")
-    return (r, g, b)
+    """Parse hex color (#RGB, #RGBA, #RRGGBB, #RRGGBBAA) to opaque (R, G, B)."""
+    return _composite(_parse_hex_rgba(color), WHITE)
 
 
-def parse_rgb(color: str) -> tuple[int, int, int]:
-    """Parse rgb(R, G, B) or rgb(R G B) to (R, G, B)."""
-    match = re.match(
-        r"rgba?\s*\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})",
-        color.strip(),
-        re.IGNORECASE,
-    )
-    if not match:
-        raise ValueError(f"Invalid rgb color: {color}")
-    r, g, b = int(match.group(1)), int(match.group(2)), int(match.group(3))
-    for val, name in [(r, "R"), (g, "G"), (b, "B")]:
-        if not 0 <= val <= 255:
-            raise ValueError(f"{name} value {val} out of range (0-255)")
-    return (r, g, b)
+def _parse_hex_rgba(color: str) -> tuple[float, float, float, float]:
+    h = color.strip().lstrip("#")
+    if len(h) in (3, 4):
+        h = "".join(c * 2 for c in h)
+    if len(h) not in (6, 8) or not re.fullmatch(r"[0-9a-fA-F]+", h):
+        raise ValueError(f"Invalid hex color: #{h}")
+    a = int(h[6:8], 16) / 255 if len(h) == 8 else 1.0
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a)
 
 
 def hsl_to_rgb(h: float, s: float, l: float) -> tuple[int, int, int]:
-    """Convert HSL values to RGB. h in [0,360], s and l in [0,1]."""
+    """Convert HSL values to RGB. h in degrees (any sign), s and l in [0,1]."""
     h = h % 360
     c = (1 - abs(2 * l - 1)) * s
     x = c * (1 - abs((h / 60) % 2 - 1))
@@ -84,43 +97,96 @@ def hsl_to_rgb(h: float, s: float, l: float) -> tuple[int, int, int]:
     return (max(0, min(255, r)), max(0, min(255, g)), max(0, min(255, b)))
 
 
+def _oklab_to_rgb(L: float, a: float, b: float) -> tuple[int, int, int]:
+    """OKLab (L 0-1) to gamut-clipped sRGB 0-255."""
+    l_ = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+    m_ = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+    s_ = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3
+    lin = (4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
+           -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+           -0.0041960863 * l_ - 0.7034186147 * m_ + 1.7076147010 * s_)
+
+    def encode(v: float) -> int:
+        v = max(0.0, min(1.0, v))
+        v = 12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055
+        return round(v * 255)
+    return tuple(encode(v) for v in lin)  # type: ignore[return-value]
+
+
+def _parse_func_rgba(color: str) -> tuple[float, float, float, float]:
+    m = _FUNC_RE.fullmatch(color.strip())
+    if not m:
+        raise ValueError(f"Invalid color function: {color}")
+    fn = m.group(1).lower()
+    main, _, alpha = m.group(2).replace(",", " ").partition("/")
+    t = main.split()
+    if len(t) == 4 and not alpha:
+        t, alpha = t[:3], t[3]
+    if len(t) != 3:
+        raise ValueError(f"Expected three channels in {color}")
+    try:
+        a = _alpha(alpha)
+        if fn.startswith("rgb"):
+            rgb = [_channel(x, 255) for x in t]
+            if not all(0 <= v <= 255 for v in rgb):
+                raise ValueError(f"rgb channel out of range (0-255) in {color}")
+            return (round(rgb[0]), round(rgb[1]), round(rgb[2]), a)
+        if fn.startswith("hsl"):
+            s_, l_ = (_channel(x, 1.0) if x.endswith("%") else float(x) / 100 for x in t[1:])
+            return hsl_to_rgb(_hue(t[0]), max(0.0, min(1.0, s_)), max(0.0, min(1.0, l_))) + (a,)
+        lightness = _channel(t[0], 1.0)
+        if fn == "oklch":
+            chroma, hue = _channel(t[1], 0.4), math.radians(_hue(t[2]))
+            return _oklab_to_rgb(lightness, chroma * math.cos(hue), chroma * math.sin(hue)) + (a,)
+        return _oklab_to_rgb(lightness, _channel(t[1], 0.4), _channel(t[2], 0.4)) + (a,)
+    except (ValueError, ZeroDivisionError) as e:
+        raise ValueError(f"Invalid {fn}() color: {color} ({e})") from None
+
+
+def parse_rgb(color: str) -> tuple[int, int, int]:
+    """Parse rgb()/rgba() in comma, space or slash syntax to opaque (R, G, B)."""
+    return _composite(_parse_func_rgba(color), WHITE)
+
+
 def parse_hsl(color: str) -> tuple[int, int, int]:
-    """Parse hsl(H, S%, L%) to (R, G, B)."""
-    match = re.match(
-        r"hsla?\s*\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)%?\s*[,\s]\s*([\d.]+)%?",
-        color.strip(),
-        re.IGNORECASE,
-    )
-    if not match:
-        raise ValueError(f"Invalid hsl color: {color}")
-    h = float(match.group(1))
-    s = float(match.group(2)) / 100
-    l_val = float(match.group(3)) / 100
-    return hsl_to_rgb(h, s, l_val)
+    """Parse hsl()/hsla() (deg, turn, rad, grad hues) to opaque (R, G, B)."""
+    return _composite(_parse_func_rgba(color), WHITE)
 
 
-def parse_color(color: str) -> tuple[int, int, int]:
-    """Parse any supported color format to (R, G, B)."""
-    color = color.strip()
+WHITE = (255, 255, 255)
+
+
+def _composite(rgba: tuple, under: tuple[int, int, int]) -> tuple[int, int, int]:
+    """Source-over: a translucent colour as it is actually seen on `under`."""
+    a = rgba[3]
+    return tuple(max(0, min(255, round(c * a + u * (1 - a)))) for c, u in zip(rgba[:3], under))  # type: ignore[return-value]
+
+
+def parse_color_rgba(color: str) -> tuple[float, float, float, float]:
+    """Parse any supported colour to (R, G, B, alpha) without compositing."""
+    # Accept a value pasted straight from a stylesheet: "rgb(0 0 0) !important;"
+    color = re.sub(r"\s*(?:!important)?\s*;?\s*$", "", color.strip(), flags=re.IGNORECASE)
     lower = color.lower()
+    if lower == "transparent":
+        return (0, 0, 0, 0.0)
     if lower in NAMED_COLORS:
-        return NAMED_COLORS[lower]
+        return tuple(NAMED_COLORS[lower]) + (1.0,)
+    if color.startswith("#") or re.fullmatch(r"[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8}", color):
+        return _parse_hex_rgba(color)
+    if _FUNC_RE.fullmatch(color):
+        return _parse_func_rgba(color)
+    raise ValueError(
+        f"Unsupported color format: '{color}'. "
+        "Use hex (#RGB/#RGBA/#RRGGBB/#RRGGBBAA), rgb(), hsl(), oklch(), oklab() or a named colour"
+    )
 
-    if color.startswith("#") or re.match(r"^(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$", color):
-        return parse_hex(color)
-    elif lower.startswith("rgb"):
-        return parse_rgb(color)
-    elif lower.startswith("hsl"):
-        return parse_hsl(color)
-    else:
-        # Try as hex without #
-        try:
-            return parse_hex(color)
-        except ValueError:
-            raise ValueError(
-                f"Unsupported color format: '{color}'. "
-                "Use hex (#RGB/#RRGGBB), rgb(R,G,B), or hsl(H,S%,L%)"
-            )
+
+def parse_color(color: str, background: tuple[int, int, int] = WHITE) -> tuple[int, int, int]:
+    """Parse any supported colour to the opaque (R, G, B) it shows over `background`.
+
+    Alpha is composited, not dropped: rgba(0,0,0,.1) on white is a light grey, not black.
+    """
+    return _composite(parse_color_rgba(color), background)
 
 
 def rgb_to_hex(r: int, g: int, b: int) -> str:
@@ -149,11 +215,15 @@ def contrast_ratio(fg: tuple[int, int, int], bg: tuple[int, int, int]) -> float:
     return (lighter + 0.05) / (darker + 0.05)
 
 
-def describe(color: str) -> dict:
-    """Parsed view of one colour string."""
-    rgb = parse_color(color)
-    return {"input": color, "rgb": list(rgb), "hex": rgb_to_hex(*rgb),
-            "relative_luminance": round(relative_luminance(*rgb), 4)}
+def describe(color: str, background: tuple[int, int, int] = WHITE) -> dict:
+    """Parsed view of one colour string (translucent colours composited over background)."""
+    alpha = parse_color_rgba(color)[3]
+    rgb = parse_color(color, background)
+    out = {"input": color, "rgb": list(rgb), "hex": rgb_to_hex(*rgb),
+           "relative_luminance": round(relative_luminance(*rgb), 4)}
+    if alpha < 1:
+        out["alpha"] = round(alpha, 3)
+    return out
 
 
 def main():
@@ -176,7 +246,9 @@ Examples:
         result = {"color": describe(args.color)}
         if args.against:
             result["against"] = describe(args.against)
-            ratio = contrast_ratio(tuple(result["color"]["rgb"]), tuple(result["against"]["rgb"]))
+            under = tuple(result["against"]["rgb"])
+            result["color"] = describe(args.color, under)
+            ratio = contrast_ratio(tuple(result["color"]["rgb"]), under)
             result["contrast_ratio"] = round(ratio, 2)
     except ValueError as e:
         print(f"Error: {e}", file=sys.stderr)

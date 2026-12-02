@@ -521,7 +521,7 @@ python3 engineering/senior-frontend/scripts/bundle_analyzer.py \
 | `bundle_analyzer.py` | Flag heavy or misplaced dependencies from `package.json` and imports, with a health score; detects Next vs Vite and runs `next.config` checks only on Next | `--verbose` (import scan), `--min-score N` (gate) |
 
 - **Output:** all three take `--format text|json`; `--json` still works on the scaffolder and the analyzer.
-- **Exit codes:** `0` ok; `1` bundle score below `--min-score` (only with that flag); `2` bad input: target folder exists, a project name that is not a lowercase npm package name or escapes `--dir`, a component file that already exists (without `--force`), unknown feature or type, missing project or `package.json`, missing template files.
+- **Exit codes:** `0` ok; `1` bundle score below `--min-score` (only with that flag); `2` bad input: target folder exists, a project name that is not a lowercase npm package name or escapes `--dir`, a component name that does not start with a letter or uses characters other than letters, digits, spaces, `-` and `_`, a malformed `package.json`, a component file that already exists (without `--force`), unknown feature or type, missing project or `package.json`, missing template files.
 - **Naming:** hook names drop a leading `use`, so `useCart --type hook` writes `useCart.ts`, not `useUseCart.ts`.
 - **Analyzer limits:** it reads dependency names and import statements, not real bundle sizes, tree-shaking or code splitting. For ground truth, run `@next/bundle-analyzer` or `vite-bundle-visualizer` on a production build.
 - **Versions (November 2026):** Next 16.4, React 19.3, Tailwind 4.3, Vite 8.3. The Next `auth` feature writes `proxy.ts`, which replaced `middleware.ts` in Next 16.
@@ -713,7 +713,7 @@ python3 engineering/senior-frontend/scripts/bundle_analyzer.py \
 | `bundle_analyzer.py` | Flag heavy or misplaced dependencies from `package.json` and imports, with a health score; detects Next vs Vite and runs `next.config` checks only on Next | `--verbose` (import scan), `--min-score N` (gate) |
 
 - **Output:** all three take `--format text|json`; `--json` still works on the scaffolder and the analyzer.
-- **Exit codes:** `0` ok; `1` bundle score below `--min-score` (only with that flag); `2` bad input: target folder exists, a project name that is not a lowercase npm package name or escapes `--dir`, a component file that already exists (without `--force`), unknown feature or type, missing project or `package.json`, missing template files.
+- **Exit codes:** `0` ok; `1` bundle score below `--min-score` (only with that flag); `2` bad input: target folder exists, a project name that is not a lowercase npm package name or escapes `--dir`, a component name that does not start with a letter or uses characters other than letters, digits, spaces, `-` and `_`, a malformed `package.json`, a component file that already exists (without `--force`), unknown feature or type, missing project or `package.json`, missing template files.
 - **Naming:** hook names drop a leading `use`, so `useCart --type hook` writes `useCart.ts`, not `useUseCart.ts`.
 - **Analyzer limits:** it reads dependency names and import statements, not real bundle sizes, tree-shaking or code splitting. For ground truth, run `@next/bundle-analyzer` or `vite-bundle-visualizer` on a production build.
 - **Versions (November 2026):** Next 16.4, React 19.3, Tailwind 4.3, Vite 8.3. The Next `auth` feature writes `proxy.ts`, which replaced `middleware.ts` in Next 16.

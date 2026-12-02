@@ -70,9 +70,13 @@ def collect(paths: List[str], max_files: int) -> List[Path]:
         p = Path(raw)
         if not p.exists():
             raise InputError(f"path not found: {raw}")
-        candidates = [p] if p.is_file() else sorted(x for x in p.rglob("*") if x.is_file())
-        for f in candidates:
-            if any(part in SKIP_DIRS for part in f.parts) or f.name.endswith(".min.css"):
+        if p.is_file():  # a file named on the command line is always scanned
+            if p.suffix.lower() in MARKUP_EXT | STYLE_EXT:
+                files.append(p)
+            continue
+        for f in sorted(x for x in p.rglob("*") if x.is_file()):
+            # skip build/vendor folders below the scan root only, not the root's own ancestors
+            if any(part in SKIP_DIRS for part in f.relative_to(p).parts) or f.name.endswith(".min.css"):
                 continue
             if f.suffix.lower() in MARKUP_EXT | STYLE_EXT:
                 files.append(f)
@@ -131,7 +135,7 @@ def scan(files: List[Path], cat: dict, system: Optional[dict] = None) -> dict:
     unreadable: List[str] = []
     for f in files:
         try:
-            texts[f] = f.read_text(encoding="utf-8")
+            texts[f] = f.read_text(encoding="utf-8-sig")
         except (OSError, UnicodeDecodeError) as exc:
             unreadable.append(f"{f}: {exc.__class__.__name__}")
     if not texts:
@@ -194,7 +198,8 @@ def summarise(report: dict, fail_on: str) -> dict:
             "by_severity": {k: sev.get(k, 0) for k in ("high", "medium", "advisory")},
             "by_command": dict(cmd.most_common()), "fail_on": fail_on, "blocking": blocking,
             "ignored": report["ignored"], "rejected_waivers": len(report["rejected_waivers"]),
-            "verdict": "FAIL" if blocking else "PASS"}
+            # A skipped file is an unscanned file: never call that run a PASS
+            "verdict": "INCOMPLETE" if report["unreadable"] else "FAIL" if blocking else "PASS"}
 
 
 def render_text(report: dict, summary: dict) -> str:
@@ -260,6 +265,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(json.dumps({"summary": summary, **report}, indent=2))
     else:
         print(render_text(report, summary))
+    if report["unreadable"]:
+        print(f"error: {len(report['unreadable'])} file(s) could not be read as UTF-8; "
+              "re-save them as UTF-8 or exclude them", file=sys.stderr)
+        return 2
     return 1 if summary["blocking"] else 0
 
 
