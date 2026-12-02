@@ -40,7 +40,13 @@ R = _load("ui_rules")
 
 
 CLOSES = {"p": set("p div section article aside header footer nav main form table ul ol dl pre blockquote figure "
-                   "h1 h2 h3 h4 h5 h6 hr".split()), "li": {"li"}}  # start tags that close an open <p> / <li>
+                   "h1 h2 h3 h4 h5 h6 hr".split()), "li": {"li"},
+          # optional end tags (HTML spec): without these an unclosed table or list stays
+          # on the stack and every later ancestor scan walks it. td/th before tr: <tr>
+          # closes the open cell, then the open row.
+          "td": {"td", "th", "tr"}, "th": {"td", "th", "tr"}, "tr": {"tr"},
+          "dt": {"dt", "dd"}, "dd": {"dt", "dd"}, "option": {"option", "optgroup"}}
+# start tags that close an open element of the key's type when it is the innermost open element
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 HEADINGS = {"h1": 1, "h2": 2, "h3": 3, "h4": 4, "h5": 5, "h6": 6}
 TEXT_TAGS = {"p", "li", "span", "a", "button", "td", "label", "dd", "small"}
@@ -287,7 +293,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         cat = R.load_catalog()
         for path in args.input:
-            with open(path, encoding="utf-8") as fh:
+            with open(path, encoding="utf-8-sig") as fh:
                 text = fh.read()
             findings += scan_markup(text, path, cat, C.new_context(text))
     except (OSError, UnicodeDecodeError, ValueError) as exc:

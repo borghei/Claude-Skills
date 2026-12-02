@@ -97,6 +97,9 @@ def template_end(text: str, i: int) -> int:
     return i
 
 
+QUOTED = re.compile(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'')
+
+
 def blank(s: str) -> str:
     return re.sub(r"[^\n]", " ", s)
 
@@ -137,7 +140,10 @@ def extract_blocks(text: str, line0: int = 1, js: bool = False,
     stack: List[list] = []  # [selector, body start, line, child spans, selector start]
     kids: List[Tuple[int, int]] = []
     last, nl, line = -1, 0, line0
-    for m in re.finditer(r"[{};]", text):
+    # Braces inside quoted strings (content: "}") are text, not structure: scan a copy
+    # with string bodies blanked (same length, so offsets and lines still line up).
+    scan = text if js else QUOTED.sub(lambda q: " " * len(q.group()), text)
+    for m in re.finditer(r"[{};]", scan):
         at, ch = m.start(), m.group(0)
         line, nl = line + text.count("\n", nl, at), at
         if ch == "{":
@@ -171,7 +177,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--format", choices=("text", "json"), default="text", help="Output format")
     args = p.parse_args(argv)
     try:
-        with open(args.input, encoding="utf-8") as fh:
+        with open(args.input, encoding="utf-8-sig") as fh:
             text = fh.read()
     except (OSError, UnicodeDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)

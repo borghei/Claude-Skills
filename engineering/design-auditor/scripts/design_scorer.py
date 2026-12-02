@@ -280,8 +280,12 @@ Examples:
     else:
         output = json.dumps(report, indent=2)
     if args.output:
-        with open(args.output, "w", encoding="utf-8") as f:
-            f.write(output)
+        try:
+            with open(args.output, "w", encoding="utf-8") as f:
+                f.write(output)
+        except OSError as e:
+            print(f"Error: Cannot write {args.output}: {e}", file=sys.stderr)
+            sys.exit(2)
         print(f"Report written to {args.output}")
     else:
         print(output)

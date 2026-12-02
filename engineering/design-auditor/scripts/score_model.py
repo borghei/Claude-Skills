@@ -63,6 +63,17 @@ def validate_findings(data: dict) -> list[str]:
             errors.append(f"Category '{key}' must be an object with a 'score'")
             continue
         _check_score(cats[key], f"Missing 'score' in category '{key}'", f"Score in '{key}'", errors)
+        findings = cats[key].get("findings", [])
+        if not isinstance(findings, list):
+            errors.append(f"'findings' in '{key}' must be a list")
+            continue
+        for n, f in enumerate(findings, 1):
+            if not isinstance(f, dict):
+                errors.append(f"Finding {n} in '{key}' must be an object")
+            elif "impact" in f and (isinstance(f["impact"], bool) or not isinstance(f["impact"], (int, float))):
+                errors.append(f"Finding {n} in '{key}': impact must be a number")
+            elif "priority" in f and not isinstance(f["priority"], str):
+                errors.append(f"Finding {n} in '{key}': priority must be a string")
 
     if "coherence" in data:
         if not isinstance(data["coherence"], dict):
@@ -181,10 +192,13 @@ def count_by_priority(recommendations: list[dict]) -> dict:
 def load_json_file(path: str) -> dict:
     """Load and parse a JSON file (exit 2 on a missing file or invalid JSON)."""
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, "r", encoding="utf-8-sig") as f:
             return json.load(f)
     except FileNotFoundError:
         print(f"Error: File not found: {path}", file=sys.stderr)
+        sys.exit(2)
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"Error: Cannot read {path}: {e}", file=sys.stderr)
         sys.exit(2)
     except json.JSONDecodeError as e:
         print(f"Error: Invalid JSON in {path}: {e}", file=sys.stderr)

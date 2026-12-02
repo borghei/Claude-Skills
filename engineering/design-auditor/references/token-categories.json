@@ -56,7 +56,7 @@
       "properties": [
         "font-family"
       ],
-      "extract_pattern": "font-family\\s*:\\s*([^;]+)"
+      "extract_pattern": "^(.+)$"
     },
     "font_weights": {
       "properties": [

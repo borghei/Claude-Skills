@@ -19,6 +19,7 @@ Exit codes:
 import argparse
 import csv
 import json
+import math
 import os
 import shutil
 import statistics
@@ -134,6 +135,8 @@ def load_task_csv(filepath: str) -> List[Dict]:
                 errors = int(_cell(row, "errors", line))
             except ValueError as exc:
                 raise InputError(f"line {line}: {exc}") from None
+            if not math.isfinite(seconds):
+                raise InputError(f"line {line}: time_seconds must be a finite number, got {seconds!r}")
             if seconds < 0 or errors < 0:
                 raise InputError(f"line {line}: time_seconds and errors cannot be negative")
             rows.append({"participant": row.get("participant") or "Unknown", "task": _cell(row, "task", line),
@@ -279,7 +282,7 @@ Exit codes: 0 SUS >= 68 and no task under 75% completion, 1 otherwise, 2 bad inp
             output["sus"] = score_sus(load_sus_csv(args.sus_responses))
         if args.task_data:
             output["task_performance"] = calculate_task_metrics(load_task_csv(args.task_data))
-    except (OSError, csv.Error, InputError) as exc:
+    except (OSError, UnicodeDecodeError, csv.Error, InputError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 

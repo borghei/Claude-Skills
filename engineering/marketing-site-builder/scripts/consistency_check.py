@@ -38,6 +38,9 @@ COLOUR_PROPS = re.compile(r"^(color|background(-color)?|border(-[a-z]+)*(-color)
                           r"box-shadow|text-decoration(-color)?|caret-color|accent-color|text-shadow)$")
 
 
+DECL_RE = re.compile(r"\s*(--[\w-]+|[a-zA-Z-]+)\s*:(.*)", re.S)
+
+
 class InputError(Exception):
     """Raised for unreadable or unusable input; mapped to exit code 2."""
 
@@ -142,12 +145,13 @@ def declarations(sources: List[Tuple[str, str, int]]) -> List[Tuple[str, str, st
                 continue
             piece = css[start:i]
             if ch != "{" and depth > 0:  # a ';' or '}' inside a block ends a declaration; a '{' ends a selector
-                m = re.match(r"\s*(--[\w-]+|[a-zA-Z-]+)\s*:\s*(.+?)\s*$", piece, re.S)
-                if m:
+                # value stripped in Python: a lazy (.+?)\s*$ backtracks quadratically over long whitespace
+                m = DECL_RE.match(piece)
+                if m and m.group(2).strip():
                     lead = len(piece) - len(piece.lstrip())
                     line = base + line_at(nls, start + lead)
                     prop = m.group(1)
-                    out.append((prop if prop.startswith("--") else prop.lower(), m.group(2), f"{label}:{line}"))
+                    out.append((prop if prop.startswith("--") else prop.lower(), m.group(2).strip(), f"{label}:{line}"))
             depth += 1 if ch == "{" else -1 if ch == "}" else 0
             depth, start = max(depth, 0), i + 1
     return out

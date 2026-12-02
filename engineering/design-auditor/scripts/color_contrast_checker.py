@@ -120,8 +120,10 @@ def format_text_output(report: dict) -> str:
 
         if "suggestions" in r:
             sug = r["suggestions"]
-            lines.append(f"    Suggested FG: {sug['adjust_foreground']['hex']} (ratio: {sug['adjust_foreground']['new_ratio']}:1)")
-            lines.append(f"    Suggested BG: {sug['adjust_background']['hex']} (ratio: {sug['adjust_background']['new_ratio']}:1)")
+            for side, key in (("FG", "adjust_foreground"), ("BG", "adjust_background")):
+                s = sug[key]
+                note = "" if s["passes"] else " - does not reach the target alone; change both colours"
+                lines.append(f"    Suggested {side}: {s['hex']} (ratio: {s['new_ratio']}:1){note}")
         lines.append("")
 
     if report["failing_pairs"]:
@@ -173,10 +175,13 @@ Examples:
     if args.input:
         # Batch mode
         try:
-            with open(args.input, "r", encoding="utf-8") as f:
+            with open(args.input, "r", encoding="utf-8-sig") as f:
                 data = json.load(f)
         except FileNotFoundError:
             print(f"Error: File not found: {args.input}", file=sys.stderr)
+            sys.exit(2)
+        except (OSError, UnicodeDecodeError) as e:
+            print(f"Error: Cannot read {args.input}: {e}", file=sys.stderr)
             sys.exit(2)
         except json.JSONDecodeError as e:
             print(f"Error: Invalid JSON: {e}", file=sys.stderr)

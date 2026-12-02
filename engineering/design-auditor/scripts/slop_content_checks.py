@@ -148,10 +148,10 @@ def detect_testimonial_layouts(html_content: str) -> list[SlopFinding]:
     first_pos = len(html_content)
 
     for pattern in TESTIMONIAL_PATTERNS:
-        matches = list(re.finditer(pattern, html_content, re.IGNORECASE))
-        if matches:
+        match = re.search(pattern, html_content, re.IGNORECASE)  # only the first hit is used
+        if match:
             testimonial_indicators += 1
-            first_pos = min(first_pos, matches[0].start())
+            first_pos = min(first_pos, match.start())
 
     if testimonial_indicators >= 2:
         line = find_line_number(html_content, first_pos)

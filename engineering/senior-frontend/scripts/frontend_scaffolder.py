@@ -132,7 +132,7 @@ def scaffold_project(
     dry_run: bool = False,
 ) -> Dict:
     """Scaffold a complete frontend project."""
-    features = features or []
+    features = list(dict.fromkeys(features or []))  # a repeated feature is scaffolded once
     project_path = output_dir / name
     # npm package names (unscoped): lowercase, URL-safe, no leading dot/underscore, <= 214 chars.
     # The same rule keeps the project folder inside --dir: no "/", "\\" or "..".

@@ -55,7 +55,7 @@ TOLERANCE = 3.0
 def load_context(path: str) -> dict:
     """Visual-system values and refusals from a context file; ValueError when unusable."""
     try:
-        text = Path(path).read_text(encoding="utf-8")
+        text = Path(path).read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError) as exc:
         raise ValueError(f"cannot read context file {path}: {exc}") from exc
     sections, subs = L.parse(text)
@@ -186,7 +186,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         system = load_context(args.context)
         findings: List[dict] = []
         for raw in args.input:
-            findings += drift_file(Path(raw).read_text(encoding="utf-8"), raw, system, cat)
+            findings += drift_file(Path(raw).read_text(encoding="utf-8-sig"), raw, system, cat)
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

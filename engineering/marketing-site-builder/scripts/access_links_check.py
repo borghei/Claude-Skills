@@ -85,6 +85,12 @@ class AccessParser(HTMLParser):
         elif tag == "link" and "icon" in a.get("rel", "").lower().split():
             self.icons.append(line)
         elif tag in ("a", "button"):
+            # HTML parsing rules: <a> closes an open <a>, <button> closes an open <button>.
+            # Without this, unclosed controls pile up and every text node is copied into all of them.
+            for i in range(len(self.open) - 1, -1, -1):
+                if self.open[i]["tag"] == tag:
+                    del self.open[i:]
+                    break
             c = {"tag": tag, "line": line, "a": a, "text": "", "img_alt": False, "section": self.sections,
                  "chrome": any(t in self.stack for t in ("nav", "header", "footer")), "pre_main": not self.main_seen}
             self.controls.append(c)

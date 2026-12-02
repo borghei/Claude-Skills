@@ -5,6 +5,28 @@ All notable changes to the Claude Skills Library will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.17.1] - 2026-12-03
+
+### Fixed
+
+- **Design and interface tools no longer stall on large or malformed input.** Several checks rescanned the whole file for every match. A 3.5 MB stylesheet took 77 s in `design_system_validator` and now takes about 1 s. Minified CSS, long landing pages, unclosed tags and long runs of whitespace no longer slow down `ai_slop_detector`, `cta_analyzer`, `conversion_checklist`, `access_links_check`, `consistency_check` or the `interface-refinement` detector. Results on valid pages are unchanged.
+- **Contrast checks now account for transparency.** `design-auditor` used to drop alpha, so `rgba(0,0,0,.1)` on white passed at 21:1. It now composites the colour and reports 1.25:1, a fail. It also reads 4- and 8-digit hex, `/` alpha syntax, `turn`, `rad` and `grad` hues, percentage `rgb()`, `oklch()`, `oklab()` and `transparent`. When changing one colour alone can't reach the target, the suggestion now says so instead of calling it a pass.
+- `design_system_validator` checks font families (its pattern never matched before), reports correct line numbers after multi-line comments, grades a file with nothing to check as N/A instead of F, and exits 2 when no input file can be read.
+- `ui_slop_detector` no longer reports PASS after skipping a file it couldn't read: the verdict is INCOMPLETE and it exits 2. A file you name is scanned even when it sits under `dist/` or `build/`, files with a byte-order mark are read in full, and a rule whose quoted text contains a brace is no longer cut short.
+- `bundle_analyzer` matches whole package names: `@headlessui/react` and `serverless-http` are no longer flagged as dev tools, and each package is warned about once. A malformed `package.json` exits 2.
+- `component_generator` refuses component names that would escape `--dir` or aren't valid identifiers.
+- `finish_gate` exits 2 instead of crashing on an unknown `data-kind` or an unwritable `--state` path, and no longer ignores a `--waivers` file that doesn't exist.
+- The grants funder-fit scorer gives geography at most its declared 10 points (#68), always returns SKIP when the topic is outside the funder's scope (#70), and exits 2 on an unknown level or a non-numeric acceptance rate instead of scoring it 0.
+- Unreadable, non-UTF-8 or wrongly shaped input to the `design-auditor`, `product-designer`, `ui-design-system` and `marketing-site-builder` tools exits 2 with a one-line message instead of a traceback. JSON saved with a byte-order mark is accepted, and NaN or infinite task times are rejected.
+- **`design-auditor`, `ui-design-system`, `product-designer` and `senior-frontend` now meet the skill standard**, with 0 lint errors. Over-length scripts were split, and their data and templates moved into `references/` and `assets/`. This also fixed wrong CSS line numbers, "contrast" colours that failed WCAG AA, an SCSS export crash, wrong medians and SUS chart, Vite scaffolds that used the Next config, silently overwritten component files and a scaffold path escape (#67).
+
+### Changed behaviour to check if you gate on these tools
+
+- `ui_slop_detector` exits 2 when any file in the scan can't be read.
+- `color_contrast_checker` exits 2 on an empty pair list or an unknown `text_size`, and translucent colours now give lower ratios than before.
+- `design_system_validator` checks `font_families` tokens when the token file has them.
+- `funder_fit_scorer` totals drop by up to 5 points when geography is high, and out-of-scope topics return SKIP whatever the total.
+
 ## [4.17.0] - 2026-11-08
 
 ### Changed

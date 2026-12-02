@@ -23,10 +23,12 @@ import sys
 from html import unescape
 from pathlib import Path
 
-BUTTON_PATTERN = re.compile(r'<(button|a)\b[^>]*?(?:class\s*=\s*["\']?[^"\'>]*\b(?:btn|button|cta)|role\s*=\s*["\']?button)[^>]*>(.*?)</\1>', re.IGNORECASE | re.DOTALL)
+# [^<>] and the tempered label (never crossing another <a or <button) keep unterminated
+# tags from scanning to the end of the page for every start position.
+BUTTON_PATTERN = re.compile(r'<(button|a)\b[^<>]*?(?:class\s*=\s*["\']?[^"\'<>]*\b(?:btn|button|cta)|role\s*=\s*["\']?button)[^<>]*>((?:(?!<(?:a|button)\b)[\s\S])*?)</\1>', re.IGNORECASE)
 NON_VISIBLE = re.compile(r"<(script|style|template|noscript|head)\b.*?</\1\s*>|<!--.*?-->", re.IGNORECASE | re.DOTALL)
 FOLD_WORDS = 60
-LINK_CTA_PATTERN = re.compile(r'<a[^>]+href[^>]*>(.*?)</a>', re.IGNORECASE | re.DOTALL)
+LINK_CTA_PATTERN = re.compile(r'<a\b[^<>]+href[^<>]*>((?:(?!<a\b)[\s\S])*?)</a>', re.IGNORECASE)
 HTML_TAG = re.compile(r"<[^>]+>")
 
 STRONG_VERBS = {"start", "get", "create", "build", "try", "claim", "join", "book", "download", "access", "order", "reserve", "see", "compare"}
@@ -57,8 +59,13 @@ def extract_ctas(html: str) -> list:
                 any(kw in tag for kw in ["btn", "button", "cta", "trial", "demo", "signup", "start"]):
             ctas.append({"text": text, "position_char": match.start(), "type": "link"})
     ctas.sort(key=lambda c: c["position_char"])
+    # Running total over the gaps between CTAs: linear, where re-scanning the
+    # whole prefix for every CTA was quadratic on long pages.
+    prev, words = 0, 0
     for c in ctas:
-        c["words_before"] = len(HTML_TAG.sub(" ", body[:c["position_char"]]).split())
+        words += len(HTML_TAG.sub(" ", body[prev:c["position_char"]]).split())
+        prev = c["position_char"]
+        c["words_before"] = words
     return ctas
 
 
