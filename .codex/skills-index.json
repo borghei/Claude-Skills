@@ -3,7 +3,7 @@
   "name": "claude-code-skills",
   "description": "Production-ready skill packages for AI agents - Marketing, Engineering, Product, C-Level, PM, and RA/QM",
   "repository": "https://github.com/borghei/Claude-Skills",
-  "total_skills": 247,
+  "total_skills": 253,
   "skills": [
     {
       "name": "channel-economics",
@@ -1002,8 +1002,20 @@
       "description": ">"
     },
     {
+      "name": "case-study-writer",
+      "source": "../../marketing/case-study-writer",
+      "category": "marketing",
+      "description": ">"
+    },
+    {
       "name": "cold-email",
       "source": "../../marketing/cold-email",
+      "category": "marketing",
+      "description": ">"
+    },
+    {
+      "name": "community-marketing",
+      "source": "../../marketing/community-marketing",
       "category": "marketing",
       "description": ">"
     },
@@ -1080,6 +1092,12 @@
       "description": ">"
     },
     {
+      "name": "local-seo",
+      "source": "../../marketing/local-seo",
+      "category": "marketing",
+      "description": ">"
+    },
+    {
       "name": "marketing-analyst",
       "source": "../../marketing/marketing-analyst",
       "category": "marketing",
@@ -1118,6 +1136,18 @@
     {
       "name": "marketing-strategy-pmm",
       "source": "../../marketing/marketing-strategy-pmm",
+      "category": "marketing",
+      "description": ">"
+    },
+    {
+      "name": "marketplace-listing",
+      "source": "../../marketing/marketplace-listing",
+      "category": "marketing",
+      "description": ">"
+    },
+    {
+      "name": "newsletter",
+      "source": "../../marketing/newsletter",
       "category": "marketing",
       "description": ">"
     },
@@ -1268,6 +1298,12 @@
     {
       "name": "ux-researcher-designer",
       "source": "../../product-team/ux-researcher-designer",
+      "category": "product",
+      "description": ">"
+    },
+    {
+      "name": "ux-writing",
+      "source": "../../product-team/ux-writing",
       "category": "product",
       "description": ">"
     },
@@ -1510,12 +1546,12 @@
       "description": "Financial analysis, valuation, and forecasting skills"
     },
     "marketing": {
-      "count": 41,
+      "count": 46,
       "source": "../../marketing",
       "description": "Marketing, content, and demand generation skills"
     },
     "product": {
-      "count": 14,
+      "count": 15,
       "source": "../../product-team",
       "description": "Product management and design skills"
     },
