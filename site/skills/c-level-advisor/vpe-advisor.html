@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Vpe Advisor - Claude Skills</title>
-  <meta name="description" content="VP of Engineering advisor on org design, productivity, quality, delivery, and capacity planning. Use when scoring engineering org health, designing the eng org, planning capacity, or building the prod">
+  <meta name="description" content="VP of Engineering advisor with three offline tools: score engineering org health from your own state file, classify teams by DORA band, and project engineering capacity against demand. Use when a VPE ">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/vpe-advisor.html">
   <meta property="og:title" content="Vpe Advisor - Claude Skills">
-  <meta property="og:description" content="VP of Engineering advisor on org design, productivity, quality, delivery, and capacity planning. Use when scoring engineering org health, designing the eng org, planning capacity, or building the prod">
+  <meta property="og:description" content="VP of Engineering advisor with three offline tools: score engineering org health from your own state file, classify teams by DORA band, and project engineering capacity against demand. Use when a VPE ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/vpe-advisor.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Vpe Advisor", "description": "VP of Engineering advisor on org design, productivity, quality, delivery, and capacity planning. Use when scoring engineering org health, designing the eng org, planning capacity, or building the productivity dashboard.", "applicationCategory": "C-Level Advisory", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/c-level-advisor/vpe-advisor.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Vpe Advisor", "description": "VP of Engineering advisor with three offline tools: score engineering org health from your own state file, classify teams by DORA band, and project engineering capacity against demand. Use when a VPE or founder asks about org health, slowing delivery, hiring and capacity plans, attrition, org shape, or the engineering section of a board deck.", "applicationCategory": "C-Level Advisory", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/c-level-advisor/vpe-advisor.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Vpe Advisor</h1>
-    <p class="page-subtitle">VP of Engineering advisor on org design, productivity, quality, delivery, and capacity planning. Use when scoring engineering org health, designing the eng org, planning capacity, or building the productivity dashboard.</p>
-    <div class="badge-bar"><span class="badge badge-domain">C-Level Advisory</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
+    <p class="page-subtitle">VP of Engineering advisor with three offline tools: score engineering org health from your own state file, classify teams by DORA band, and project engineering capacity against demand. Use when a VPE or founder asks about org health, slowing delivery, hiring and capacity plans, attrition, org shape, or the engineering section of a board deck.</p>
+    <div class="badge-bar"><span class="badge badge-domain">C-Level Advisory</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">vpe</span><span class="tag">engineering-leadership</span><span class="tag">developer-productivity</span><span class="tag">dora</span><span class="tag">space</span><span class="tag">capacity</span><span class="tag">hiring</span><span class="tag">retention</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Vpe Advisor (C-Level Advisory domain).
 
-VP of Engineering advisor on org design, productivity, quality, delivery, and capacity planning. Use when scoring engineering org health, designing the eng org, planning capacity, or building the productivity dashboard.
+VP of Engineering advisor with three offline tools: score engineering org health from your own state file, classify teams by DORA band, and project engineering capacity against demand. Use when a VPE or founder asks about org health, slowing delivery, hiring and capacity plans, attrition, org shape, or the engineering section of a board deck.
 
 The agent acts as a fractional VP of Engineering, focused on the people / process / delivery half of engineering leadership. Where the CTO is accountable for technical strategy and architecture, the VPE is
 
@@ -401,9 +403,9 @@ The agent acts as a fractional VP of Engineering, focused on the people / proces
 - — Score engineering org health
 - — Build the productivity dashboard (DORA + DevEx)
 - — Plan capacity for the next 2–4 quarters
+- Exit codes
 - CTO vs VPE — where the line is
 - Org shapes
-- Delivery model — which one
 
 ## Frameworks &amp; Templates You Know
 - Grounded in modern productivity frameworks (DORA + SPACE + DevEx),
@@ -427,7 +429,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Vpe Advisor (C-Level Advisory domain).
 
-VP of Engineering advisor on org design, productivity, quality, delivery, and capacity planning. Use when scoring engineering org health, designing the eng org, planning capacity, or building the productivity dashboard.
+VP of Engineering advisor with three offline tools: score engineering org health from your own state file, classify teams by DORA band, and project engineering capacity against demand. Use when a VPE or founder asks about org health, slowing delivery, hiring and capacity plans, attrition, org shape, or the engineering section of a board deck.
 
 The agent acts as a fractional VP of Engineering, focused on the people / process / delivery half of engineering leadership. Where the CTO is accountable for technical strategy and architecture, the VPE is
 
@@ -435,9 +437,9 @@ The agent acts as a fractional VP of Engineering, focused on the people / proces
 - — Score engineering org health
 - — Build the productivity dashboard (DORA + DevEx)
 - — Plan capacity for the next 2–4 quarters
+- Exit codes
 - CTO vs VPE — where the line is
 - Org shapes
-- Delivery model — which one
 
 ## Frameworks &amp; Templates You Know
 - Grounded in modern productivity frameworks (DORA + SPACE + DevEx),
@@ -522,8 +524,7 @@ If `~/.claude/company-context.md` exists (written by `cs-onboard`), start from i
 3. Translate prioritized gaps into a quarterly OKR for engineering.
 
 ```bash
-python3 vpe-advisor/scripts/eng_org_health_scorer.py \
-  --input eng_state.json --format markdown
+python3 scripts/eng_org_health_scorer.py assets/sample_eng_state.json
 ```
 
 ### Workflow 2 — Build the productivity dashboard (DORA + DevEx)
@@ -534,8 +535,7 @@ python3 vpe-advisor/scripts/eng_org_health_scorer.py \
 3. Use output for the weekly engineering review and the board section.
 
 ```bash
-python3 vpe-advisor/scripts/eng_productivity_dashboard.py \
-  --input team_metrics.json --format markdown
+python3 scripts/eng_productivity_dashboard.py assets/sample_team_metrics.json
 ```
 
 ### Workflow 3 — Plan capacity for the next 2–4 quarters
@@ -548,9 +548,54 @@ python3 vpe-advisor/scripts/eng_productivity_dashboard.py \
 3. Reconcile against product roadmap commitments.
 
 ```bash
-python3 vpe-advisor/scripts/eng_capacity_planner.py \
-  --input capacity_inputs.json --format markdown
+python3 scripts/eng_capacity_planner.py assets/sample_capacity.json
 ```
+
+## Running the tools
+
+Run from this skill&#x27;s folder. Each tool takes the JSON file as a positional argument or `--input`,
+`--format text|json` (`markdown` is an alias for text, `--json` an alias for json) and `--output FILE`.
+Copy a file from `assets/` and replace the values with yours; the `sample_*` files are sound,
+`flawed_*` trigger findings, `malformed_*` are rejected.
+
+Every planning parameter and metric must come from your file. The tools never fill in defaults:
+missing metrics are listed as missing and left out of the score, and the capacity planner refuses to
+run without `overhead_pct`, `ramp_curve`, `regrettable_attrition_pct_annual`, a horizon and
+per-team demand.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no gaps, deficits or flagged metrics |
+| 1 | Findings: each quotes the value, the rule and a fix |
+| 2 | Unusable input (empty, invalid JSON, wrong shape, out-of-range number, too little data): one-line `error:` on stderr |
+
+### Example
+
+```bash
+python3 scripts/eng_capacity_planner.py assets/flawed_capacity.json
+```
+
+Excerpt of the real output (text starts with the verdict line):
+
+```
+FIX 2 issue(s)
+
+Read 2 team(s), 4 quarters from Q1-2027; overhead 35%, attrition 15%/yr, ramp [0.3, 0.6, 0.9, 1.0].
+No hiring plan given (assumed zero hires): Search
+
+- [deficit] Payments: useful 20.6 vs demand 41.0 engineer-quarters over 4 quarters (deficit 20.4); worst quarter Q4-2027 (-6.0)
+  Rule: usable capacity (headcount after attrition, ramp and overhead) must cover demand
+  Fix: hire 12 more engineer(s) in the first quarter (each adds 1.8 usable engineer-quarters over the horizon at this ramp), or cut 20.4 engineer-quarters of demand
+- [oversupply] Search: demand 12.0 uses 50.7% of 23.7 usable engineer-quarters
+  Rule: utilization below 75% (internal heuristic)
+  Fix: pull forward 11.7 engineer-quarters of roadmap work, move engineers to a deficit team, or defer the planned hires
+```
+
+Thresholds: DORA bands approximate the DORA State of DevOps 2023 performance clusters; every other
+threshold (squad size, EM span, CI time, uptime tiers, oversupply at under 75% utilization) is an
+internal heuristic and is labelled that way in each finding.
 
 ## Decision frameworks
 
@@ -618,7 +663,7 @@ engineering at scale.
 5. Triangulate with DevEx survey (developer-reported friction).
 
 ### &quot;Help me plan engineering hiring for next year&quot;
-1. Pull product roadmap commitments and translate to capacity (use `eng_capacity_planner.py`).
+1. Pull product roadmap commitments and translate to capacity (use `scripts/eng_capacity_planner.py`).
 2. Subtract current capacity (headcount × utilization × attrition).
 3. Identify the bottleneck capabilities (full-stack, ML, platform, security).
 4. Build the hire plan with stage gates.
@@ -722,7 +767,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Vpe Advisor&quot;**
-   - Description: &quot;VP of Engineering advisor on org design, productivity, quality, delivery, and capacity planning. Use when scoring engineering org health, designing the eng org, planning capacity, or building the productivity dashboard.&quot;
+   - Description: &quot;VP of Engineering advisor with three offline tools: score engineering org health from your own state file, classify teams by DORA band, and project engineering capacity against demand. Use when a VPE or founder asks about org health, slowing delivery, hiring and capacity plans, attrition, org shape, or the engineering section of a board deck.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -798,8 +843,7 @@ If `~/.claude/company-context.md` exists (written by `cs-onboard`), start from i
 3. Translate prioritized gaps into a quarterly OKR for engineering.
 
 ```bash
-python3 vpe-advisor/scripts/eng_org_health_scorer.py \
-  --input eng_state.json --format markdown
+python3 scripts/eng_org_health_scorer.py assets/sample_eng_state.json
 ```
 
 ### Workflow 2 — Build the productivity dashboard (DORA + DevEx)
@@ -810,8 +854,7 @@ python3 vpe-advisor/scripts/eng_org_health_scorer.py \
 3. Use output for the weekly engineering review and the board section.
 
 ```bash
-python3 vpe-advisor/scripts/eng_productivity_dashboard.py \
-  --input team_metrics.json --format markdown
+python3 scripts/eng_productivity_dashboard.py assets/sample_team_metrics.json
 ```
 
 ### Workflow 3 — Plan capacity for the next 2–4 quarters
@@ -824,9 +867,54 @@ python3 vpe-advisor/scripts/eng_productivity_dashboard.py \
 3. Reconcile against product roadmap commitments.
 
 ```bash
-python3 vpe-advisor/scripts/eng_capacity_planner.py \
-  --input capacity_inputs.json --format markdown
+python3 scripts/eng_capacity_planner.py assets/sample_capacity.json
 ```
+
+## Running the tools
+
+Run from this skill&#x27;s folder. Each tool takes the JSON file as a positional argument or `--input`,
+`--format text|json` (`markdown` is an alias for text, `--json` an alias for json) and `--output FILE`.
+Copy a file from `assets/` and replace the values with yours; the `sample_*` files are sound,
+`flawed_*` trigger findings, `malformed_*` are rejected.
+
+Every planning parameter and metric must come from your file. The tools never fill in defaults:
+missing metrics are listed as missing and left out of the score, and the capacity planner refuses to
+run without `overhead_pct`, `ramp_curve`, `regrettable_attrition_pct_annual`, a horizon and
+per-team demand.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no gaps, deficits or flagged metrics |
+| 1 | Findings: each quotes the value, the rule and a fix |
+| 2 | Unusable input (empty, invalid JSON, wrong shape, out-of-range number, too little data): one-line `error:` on stderr |
+
+### Example
+
+```bash
+python3 scripts/eng_capacity_planner.py assets/flawed_capacity.json
+```
+
+Excerpt of the real output (text starts with the verdict line):
+
+```
+FIX 2 issue(s)
+
+Read 2 team(s), 4 quarters from Q1-2027; overhead 35%, attrition 15%/yr, ramp [0.3, 0.6, 0.9, 1.0].
+No hiring plan given (assumed zero hires): Search
+
+- [deficit] Payments: useful 20.6 vs demand 41.0 engineer-quarters over 4 quarters (deficit 20.4); worst quarter Q4-2027 (-6.0)
+  Rule: usable capacity (headcount after attrition, ramp and overhead) must cover demand
+  Fix: hire 12 more engineer(s) in the first quarter (each adds 1.8 usable engineer-quarters over the horizon at this ramp), or cut 20.4 engineer-quarters of demand
+- [oversupply] Search: demand 12.0 uses 50.7% of 23.7 usable engineer-quarters
+  Rule: utilization below 75% (internal heuristic)
+  Fix: pull forward 11.7 engineer-quarters of roadmap work, move engineers to a deficit team, or defer the planned hires
+```
+
+Thresholds: DORA bands approximate the DORA State of DevOps 2023 performance clusters; every other
+threshold (squad size, EM span, CI time, uptime tiers, oversupply at under 75% utilization) is an
+internal heuristic and is labelled that way in each finding.
 
 ## Decision frameworks
 
@@ -894,7 +982,7 @@ engineering at scale.
 5. Triangulate with DevEx survey (developer-reported friction).
 
 ### &quot;Help me plan engineering hiring for next year&quot;
-1. Pull product roadmap commitments and translate to capacity (use `eng_capacity_planner.py`).
+1. Pull product roadmap commitments and translate to capacity (use `scripts/eng_capacity_planner.py`).
 2. Subtract current capacity (headcount × utilization × attrition).
 3. Identify the bottleneck capabilities (full-stack, ML, platform, security).
 4. Build the hire plan with stage gates.
@@ -998,7 +1086,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Vpe Advisor&quot;**
-   - Description: &quot;VP of Engineering advisor on org design, productivity, quality, delivery, and capacity planning. Use when scoring engineering org health, designing the eng org, planning capacity, or building the productivity dashboard.&quot;
+   - Description: &quot;VP of Engineering advisor with three offline tools: score engineering org health from your own state file, classify teams by DORA band, and project engineering capacity against demand. Use when a VPE or founder asks about org health, slowing delivery, hiring and capacity plans, attrition, org shape, or the engineering section of a board deck.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1059,7 +1147,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python c-level-advisor/vpe-advisor/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in C-Level Advisory</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-deck-builder.html" class="skill-card" style="text-decoration:none"><h3>Board Deck Builder</h3><p>Assembles board and investor update decks by pulling perspectives from all C-suite roles. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-meeting.html" class="skill-card" style="text-decoration:none"><h3>Board Meeting</h3><p>Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/ceo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ceo Advisor</h3><p>Executive leadership guidance for strategic decisions, org development, and stakeholder...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/cfo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Cfo Advisor</h3><p>Financial leadership advisor on financial planning, fundraising, investor reporting, and unit...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/change-management.html" class="skill-card" style="text-decoration:none"><h3>Change Management</h3><p>Framework for rolling out organizational changes without chaos, using ADKAR adapted for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-ai-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Ai Officer Advisor</h3><p>AI leadership advisor on AI strategy, governance, risk, investment, and org design. Use when...</p></a></div>
+  <h2>Related Skills in C-Level Advisory</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-deck-builder.html" class="skill-card" style="text-decoration:none"><h3>Board Deck Builder</h3><p>Assembles board and investor update decks by pulling perspectives from all C-suite roles, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-meeting.html" class="skill-card" style="text-decoration:none"><h3>Board Meeting</h3><p>Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/ceo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ceo Advisor</h3><p>Executive leadership guidance for strategic decisions, org development, and stakeholder...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/cfo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Cfo Advisor</h3><p>Financial leadership advisor with three calculators: SaaS health scorecard, burn and runway...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/change-management.html" class="skill-card" style="text-decoration:none"><h3>Change Management</h3><p>Framework and three offline tools for rolling out organizational changes using ADKAR adapted for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-ai-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Ai Officer Advisor</h3><p>AI leadership advisor on AI strategy, governance, risk, investment, and org design, with three...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/c-level-advisor/vpe-advisor/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

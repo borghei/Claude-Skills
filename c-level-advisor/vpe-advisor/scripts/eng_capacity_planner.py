@@ -1,304 +1,235 @@
 #!/usr/bin/env python3
 """
-eng_capacity_planner.py — Project engineering capacity over the next N
-quarters, allowing for attrition, hiring ramp, and overhead tax. Surfaces
-bottleneck teams and over/undersupply against demand.
+eng_capacity_planner.py - project usable engineering capacity per team over the
+next N quarters (attrition, hiring ramp, overhead tax) and compare it with the
+demand you supply. Flags deficit teams and oversupplied teams, and says how many
+extra hires close each deficit.
 
-Reads a JSON with teams, current headcount, hiring plan, demand (in
-engineer-quarters) by theme; outputs quarter-by-quarter projection.
-
-Stdlib only. JSON or markdown output.
+Every planning parameter comes from your file; nothing is defaulted.
 
 Usage:
-    python3 eng_capacity_planner.py --input capacity_inputs.json
-    python3 eng_capacity_planner.py --input capacity_inputs.json --format markdown
-    python3 eng_capacity_planner.py --input capacity_inputs.json --quarters 4
+    python3 scripts/eng_capacity_planner.py assets/sample_capacity.json
+    python3 scripts/eng_capacity_planner.py --input capacity.json --format json
+    python3 scripts/eng_capacity_planner.py capacity.json --quarters 3
 
-Input schema:
+Input (all fields marked * are required):
 {
-  "starting_quarter": "Q3-2026",
-  "horizon_quarters": 4,
-  "overhead_pct": 35,                   # PTO + on-call + meetings + recruiting + support
-  "ramp_curve": [0.3, 0.6, 0.9, 1.0],   # quarter 1, 2, 3, 4+ multipliers for new hires
-  "regrettable_attrition_pct_annual": 8,
-  "teams": [
-      {
-          "id": "team-payments",
-          "name": "Payments",
-          "current_engineers": 8,
-          "hires_planned_by_quarter": [1, 2, 0, 0],
-          "demand_eng_quarters_per_quarter": [9, 10, 11, 11],
-          "investment_bucket_mix": {"run": 50, "grow": 35, "transform": 15}
-      }
-  ]
+  "starting_quarter": "Q3-2026",          # optional label
+  "horizon_quarters": 4,                  # * (or --quarters)
+  "overhead_pct": 35,                     # * PTO + on-call + meetings + recruiting
+  "ramp_curve": [0.3, 0.6, 0.9, 1.0],     # * productivity of a hire in quarter 1, 2, 3, 4+
+  "regrettable_attrition_pct_annual": 8,  # *
+  "teams": [{                             # *
+      "id": "payments", "name": "Payments",
+      "current_engineers": 8,             # *
+      "hires_planned_by_quarter": [1, 2, 0, 0],   # optional; absent = no hires (stated in output)
+      "demand_eng_quarters_per_quarter": [9, 10, 11, 11]   # * one value per horizon quarter
+  }]
 }
+
+Exit codes: 0 no deficit or oversupply, 1 at least one team in deficit/oversupply,
+2 unusable input.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
+import math
 import sys
-from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
+from vpe_common import InputError, add_common_args, emit, fmt, input_path, load_object, number
 
-@dataclass
-class QuarterReport:
-    quarter_index: int
-    quarter_label: str
-    headcount_start: float
-    hires: int
-    attrition: float
-    headcount_end: float
-    raw_eng_quarters: float
-    useful_eng_quarters: float
-    demand_eng_quarters: float
-    surplus_deficit: float
-    utilization_pct: float
+# Internal heuristics: shortfalls under 2% of demand are ignored; under 75% utilization is oversupply.
+OVERSUPPLY_UTILIZATION_PCT = 75.0
 
 
-@dataclass
-class TeamProjection:
-    id: str
-    name: str
-    starting_headcount: int
-    quarters: list[QuarterReport] = field(default_factory=list)
-    total_useful: float = 0.0
-    total_demand: float = 0.0
-    total_surplus: float = 0.0
-    is_bottleneck: bool = False
-
-
-def quarter_labels(start: str, n: int) -> list[str]:
-    # Simple Qx-YYYY arithmetic
-    out = []
+def quarter_labels(start: str | None, n: int) -> list[str]:
     try:
-        prefix, year = start.split("-")
-        q = int(prefix[1])
-        y = int(year)
+        prefix, year = (start or "").split("-")
+        q, y = int(prefix[1]), int(year)
+        if prefix[0] != "Q" or not 1 <= q <= 4:
+            raise ValueError
     except (ValueError, IndexError):
-        return [f"Q{i+1}" for i in range(n)]
+        return [f"Q{i + 1}" for i in range(n)]
+    out = []
     for _ in range(n):
         out.append(f"Q{q}-{y}")
         q += 1
         if q > 4:
-            q = 1
-            y += 1
+            q, y = 1, y + 1
     return out
 
 
-def ramp_multiplier(curve: list[float], qtrs_since_hire: int) -> float:
-    if qtrs_since_hire < 0:
-        return 0.0
-    if qtrs_since_hire >= len(curve):
-        return curve[-1]
-    return curve[qtrs_since_hire]
+def ramp(curve: list[float], since: int) -> float:
+    return curve[min(since, len(curve) - 1)]
 
 
-def project_team(team: dict[str, Any], horizon: int, labels: list[str],
-                 overhead_pct: float, ramp_curve: list[float],
-                 attrition_annual_pct: float) -> TeamProjection:
-    start_hc = int(team.get("current_engineers", 0) or 0)
-    name = team.get("name", "")
-    tid = team.get("id", "")
-    hires_plan = list(team.get("hires_planned_by_quarter", []) or [])
-    demand = list(team.get("demand_eng_quarters_per_quarter", []) or [])
+def project_team(t: dict[str, Any], horizon: int, labels: list[str], overhead: float,
+                 curve: list[float], attrition_annual: float) -> dict[str, Any]:
+    where = f"teams[{t['_i']}]."
+    name = t.get("name") or t.get("id") or f"team {t['_i'] + 1}"
+    start = number(t, "current_engineers", where, lo=0)
+    if start is None:
+        raise InputError(f"{where}current_engineers is required")
+    demand = t.get("demand_eng_quarters_per_quarter")
+    if not isinstance(demand, list) or len(demand) < horizon or \
+            any(isinstance(x, bool) or not isinstance(x, (int, float)) or x < 0 for x in demand[:horizon]):
+        raise InputError(f"{where}demand_eng_quarters_per_quarter needs {horizon} non-negative numbers "
+                         f"(one per horizon quarter), got {demand!r}")
+    hires_raw = t.get("hires_planned_by_quarter")
+    hires = [0] * horizon
+    hires_stated = hires_raw is not None
+    if hires_stated:
+        if not isinstance(hires_raw, list) or any(isinstance(x, bool) or not isinstance(x, (int, float)) or x < 0
+                                                   for x in hires_raw):
+            raise InputError(f"{where}hires_planned_by_quarter must be a list of non-negative numbers")
+        for i, x in enumerate(hires_raw[:horizon]):
+            hires[i] = x
 
-    # Pad to horizon
-    while len(hires_plan) < horizon:
-        hires_plan.append(0)
-    while len(demand) < horizon:
-        demand.append(0)
-
-    proj = TeamProjection(id=tid, name=name, starting_headcount=start_hc)
-
-    # Track each hire's ramp (record hires by quarter they were added)
-    hire_cohorts: list[tuple[int, int]] = []  # (added_quarter_index, count)
-
-    hc = float(start_hc)
-    overhead_factor = 1.0 - (overhead_pct / 100.0)
-    q_attrition = attrition_annual_pct / 100.0 / 4.0
-
+    keep = 1.0 - attrition_annual / 100.0 / 4.0
+    use = 1.0 - overhead / 100.0
+    tenured = float(start)
+    cohorts: list[list[float]] = []  # [added_quarter, remaining_count]
+    rows, tot_use, tot_dem = [], 0.0, 0.0
     for q in range(horizon):
-        # Apply attrition at quarter start (subtract from existing tenured pool)
-        attrition_loss = hc * q_attrition
-        hc = max(0.0, hc - attrition_loss)
-        # Add new hires
-        added = int(hires_plan[q])
-        hire_cohorts.append((q, added))
-        hc_after_hires = hc + added
-
-        # Compute useful eng-quarters: tenured at full * overhead + new cohorts at ramp
-        # Tenured = hc (pre-add, post-attrition)
-        useful_tenured = hc * overhead_factor
-        # Each cohort contributes based on ramp multiplier in current quarter
-        useful_cohorts = 0.0
-        for added_q, count in hire_cohorts:
-            qtrs_since = q - added_q
-            mult = ramp_multiplier(ramp_curve, qtrs_since)
-            useful_cohorts += count * mult * overhead_factor
-
-        # Tenured count excludes the cohorts (already counted)
-        useful = useful_tenured + useful_cohorts
-        raw_eq = hc_after_hires  # 1 engineer-quarter per engineer
+        hc_start = tenured + sum(c[1] for c in cohorts)
+        tenured *= keep
+        for c in cohorts:
+            c[1] *= keep
+        lost = hc_start - (tenured + sum(c[1] for c in cohorts))
+        cohorts.append([q, float(hires[q])])
+        hc_end = tenured + sum(c[1] for c in cohorts)
+        useful = (tenured + sum(c[1] * ramp(curve, q - c[0]) for c in cohorts)) * use
         d = float(demand[q])
-        surplus = useful - d
-        util = round((d / useful) * 100, 1) if useful > 0 else 0
+        rows.append({
+            "quarter": labels[q], "headcount_start": round(hc_start, 1), "hires": hires[q],
+            "attrition": round(lost, 1), "headcount_end": round(hc_end, 1),
+            "useful_eng_quarters": round(useful, 1), "demand_eng_quarters": d,
+            "surplus_deficit": round(useful - d, 1),
+            "utilization_pct": round(d / useful * 100, 1) if useful > 0 else None,
+        })
+        tot_use += useful
+        tot_dem += d
 
-        proj.quarters.append(QuarterReport(
-            quarter_index=q,
-            quarter_label=labels[q] if q < len(labels) else f"Q+{q}",
-            headcount_start=hc + attrition_loss,
-            hires=added,
-            attrition=round(attrition_loss, 1),
-            headcount_end=round(hc_after_hires, 1),
-            raw_eng_quarters=round(raw_eq, 1),
-            useful_eng_quarters=round(useful, 1),
-            demand_eng_quarters=d,
-            surplus_deficit=round(surplus, 1),
-            utilization_pct=util,
-        ))
+    delta = tot_use - tot_dem
+    util = round(tot_dem / tot_use * 100, 1) if tot_use > 0 else None
+    per_hire = sum(ramp(curve, q) for q in range(horizon)) * use  # one hire landing in the first quarter
+    findings = []
+    if delta < -0.02 * tot_dem - 1e-9:  # ignore shortfalls under 2% of demand
+        extra = math.ceil(-delta / per_hire) if per_hire > 0 else None
+        worst = min(rows, key=lambda r: r["surplus_deficit"])
+        findings.append({
+            "kind": "deficit",
+            "evidence": f"{name}: useful {tot_use:.1f} vs demand {tot_dem:.1f} engineer-quarters over "
+                        f"{horizon} quarters (deficit {-delta:.1f}); worst quarter {worst['quarter']} "
+                        f"({worst['surplus_deficit']:+.1f})",
+            "rule": "usable capacity (headcount after attrition, ramp and overhead) must cover demand",
+            "fix": (f"hire {extra} more engineer(s) in the first quarter (each adds {per_hire:.1f} usable "
+                    f"engineer-quarters over the horizon at this ramp), or cut {-delta:.1f} engineer-quarters "
+                    f"of demand" if extra else "cut demand; the ramp curve gives new hires no capacity"),
+            "extra_hires": extra,
+        })
+    elif util is not None and util < OVERSUPPLY_UTILIZATION_PCT:
+        findings.append({
+            "kind": "oversupply",
+            "evidence": f"{name}: demand {tot_dem:.1f} uses {util}% of {tot_use:.1f} usable engineer-quarters",
+            "rule": f"utilization below {OVERSUPPLY_UTILIZATION_PCT:.0f}% (internal heuristic)",
+            "fix": f"pull forward {tot_use - tot_dem:.1f} engineer-quarters of roadmap work, move engineers "
+                   f"to a deficit team, or defer the planned hires",
+        })
+    return {"id": t.get("id", ""), "name": name, "starting_headcount": start,
+            "hires_stated": hires_stated, "total_useful": round(tot_use, 1),
+            "total_demand": round(tot_dem, 1), "surplus_deficit": round(delta, 1),
+            "utilization_pct": util, "quarters": rows, "findings": findings}
 
-        proj.total_useful += useful
-        proj.total_demand += d
-        proj.total_surplus += surplus
 
-        hc = hc_after_hires
-
-    proj.total_useful = round(proj.total_useful, 1)
-    proj.total_demand = round(proj.total_demand, 1)
-    proj.total_surplus = round(proj.total_surplus, 1)
-    proj.is_bottleneck = proj.total_surplus < 0
-    return proj
-
-
-def org_rollup(team_reports: list[TeamProjection]) -> dict[str, Any]:
-    total_useful = round(sum(t.total_useful for t in team_reports), 1)
-    total_demand = round(sum(t.total_demand for t in team_reports), 1)
-    total_surplus = round(total_useful - total_demand, 1)
-    bottlenecks = [t.name for t in team_reports if t.is_bottleneck]
+def build(raw: dict[str, Any], quarters_override: int | None) -> dict[str, Any]:
+    horizon_f = float(quarters_override) if quarters_override else number(raw, "horizon_quarters", "", lo=1, hi=12)
+    overhead = number(raw, "overhead_pct", "", lo=0, hi=95)
+    attrition = number(raw, "regrettable_attrition_pct_annual", "", lo=0, hi=100)
+    curve = raw.get("ramp_curve")
+    missing = [k for k, v in (("horizon_quarters (or --quarters)", horizon_f), ("overhead_pct", overhead),
+                              ("regrettable_attrition_pct_annual", attrition), ("ramp_curve", curve),
+                              ("teams", raw.get("teams"))) if v is None]
+    if missing:
+        raise InputError("missing required field(s): " + ", ".join(missing) +
+                         "; this tool does not invent planning parameters")
+    if not float(horizon_f).is_integer():
+        raise InputError(f"horizon_quarters must be a whole number, got {horizon_f}")
+    horizon = int(horizon_f)
+    if not isinstance(curve, list) or not curve or any(
+            isinstance(x, bool) or not isinstance(x, (int, float)) or not 0 <= x <= 1.5 for x in curve):
+        raise InputError(f"ramp_curve must be a non-empty list of numbers between 0 and 1.5, got {curve!r}")
+    teams = raw["teams"]
+    if not isinstance(teams, list) or not teams or any(not isinstance(t, dict) for t in teams):
+        raise InputError("teams must be a non-empty list of objects")
+    labels = quarter_labels(raw.get("starting_quarter"), horizon)
+    reports = []
+    for i, t in enumerate(teams):
+        t = dict(t)
+        t["_i"] = i
+        reports.append(project_team(t, horizon, labels, overhead, curve, attrition))
+    findings = [dict(f, team=r["name"]) for r in reports for f in r["findings"]]
+    findings.sort(key=lambda f: (f["kind"] != "deficit", -(f.get("extra_hires") or 0)))
+    useful = round(sum(r["total_useful"] for r in reports), 1)
+    demand = round(sum(r["total_demand"] for r in reports), 1)
+    actions = [f"{f['team']}: {f['fix']}" for f in findings[:3]]
     return {
-        "total_useful_eng_quarters": total_useful,
-        "total_demand_eng_quarters": total_demand,
-        "surplus_deficit": total_surplus,
-        "bottleneck_team_count": len(bottlenecks),
-        "bottleneck_teams": bottlenecks,
+        "read": {"teams": len(reports), "horizon_quarters": horizon, "starting_quarter": labels[0],
+                 "teams_without_hiring_plan": [r["name"] for r in reports if not r["hires_stated"]]},
+        "parameters": {"overhead_pct": overhead, "ramp_curve": curve, "attrition_pct_annual": attrition},
+        "rollup": {"total_useful_eng_quarters": useful, "total_demand_eng_quarters": demand,
+                   "surplus_deficit": round(useful - demand, 1),
+                   "deficit_teams": [r["name"] for r in reports if r["surplus_deficit"] < 0]},
+        "teams": reports,
+        "findings": findings,
+        "next_actions": actions,
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue(s)",
     }
 
 
-def render_markdown(report: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# Engineering Capacity Plan — starting {report['starting_quarter']}")
-    lines.append(f"_horizon: {report['horizon_quarters']} quarters | "
-                f"overhead: {report['overhead_pct']}% | "
-                f"attrition: {report['attrition_pct_annual']}% annual_\n")
-    ro = report["rollup"]
-    lines.append("## Org rollup")
-    lines.append(f"- Useful capacity: **{ro['total_useful_eng_quarters']:.1f}** engineer-quarters")
-    lines.append(f"- Demand: **{ro['total_demand_eng_quarters']:.1f}** engineer-quarters")
-    lines.append(f"- Surplus / deficit: **{ro['surplus_deficit']:.1f}**")
-    lines.append(f"- Bottleneck teams: {ro['bottleneck_team_count']}")
-    if ro["bottleneck_teams"]:
-        lines.append("  - " + ", ".join(ro["bottleneck_teams"]))
-    lines.append("")
-    lines.append("## Per-team projection")
-    for t in report["teams"]:
-        flag = " (BOTTLENECK)" if t["is_bottleneck"] else ""
-        lines.append(f"### {t['name']}{flag}")
-        lines.append(f"_starting headcount: {t['starting_headcount']} | "
-                    f"total useful: {t['total_useful']} | total demand: {t['total_demand']} | "
-                    f"surplus/deficit: {t['total_surplus']}_\n")
-        lines.append("| Quarter | HC start | Hires | Attrition | HC end | Useful | Demand | Δ | Util |")
-        lines.append("|---------|----------|-------|-----------|--------|--------|--------|---|------|")
+def render(res: dict[str, Any]) -> str:
+    r, p, ro = res["read"], res["parameters"], res["rollup"]
+    L = [res["verdict"], "",
+         f"Read {r['teams']} team(s), {r['horizon_quarters']} quarters from {r['starting_quarter']}; "
+         f"overhead {fmt(p['overhead_pct'])}%, attrition {fmt(p['attrition_pct_annual'])}%/yr, "
+         f"ramp {p['ramp_curve']}."]
+    if r["teams_without_hiring_plan"]:
+        L.append("No hiring plan given (assumed zero hires): " + ", ".join(r["teams_without_hiring_plan"]))
+    L += ["", f"Org: useful {ro['total_useful_eng_quarters']} vs demand {ro['total_demand_eng_quarters']} "
+              f"engineer-quarters ({ro['surplus_deficit']:+}).", ""]
+    for t in res["teams"]:
+        L += [f"### {t['name']}  useful {t['total_useful']} / demand {t['total_demand']} "
+              f"({t['surplus_deficit']:+})",
+              "| Quarter | HC start | Hires | Attrition | HC end | Useful | Demand | Delta |",
+              "|---|---|---|---|---|---|---|---|"]
         for q in t["quarters"]:
-            lines.append(
-                f"| {q['quarter_label']} | {q['headcount_start']:.1f} | {q['hires']} | "
-                f"{q['attrition']:.1f} | {q['headcount_end']:.1f} | "
-                f"{q['useful_eng_quarters']:.1f} | {q['demand_eng_quarters']:.1f} | "
-                f"{q['surplus_deficit']:.1f} | {q['utilization_pct']}% |"
-            )
-        lines.append("")
-    return "\n".join(lines)
+            L.append(f"| {q['quarter']} | {q['headcount_start']} | {fmt(q['hires'])} | {q['attrition']} | "
+                     f"{q['headcount_end']} | {q['useful_eng_quarters']} | {q['demand_eng_quarters']:g} | "
+                     f"{q['surplus_deficit']:+} |")
+        L.append("")
+    if res["findings"]:
+        L.append("## Findings")
+        for f in res["findings"]:
+            L += [f"- [{f['kind']}] {f['evidence']}", f"  Rule: {f['rule']}", f"  Fix: {f['fix']}"]
+        L += ["", "## Next actions"] + [f"{i}. {a}" for i, a in enumerate(res["next_actions"], 1)]
+    return "\n".join(L)
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Project engineering capacity over upcoming quarters",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--input", required=True, help="JSON of capacity inputs")
-    p.add_argument("--quarters", type=int, help="Override horizon (default from JSON)")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
-
-
-def main() -> int:
-    args = parse_args()
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description="Project engineering capacity against demand",
+                                epilog=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    add_common_args(p, "capacity inputs")
+    p.add_argument("--quarters", type=int, help="override horizon_quarters")
+    args = p.parse_args(argv)
     try:
-        raw = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    except OSError as e:
-        print(f"error: cannot read input: {e}", file=sys.stderr)
+        res = build(load_object(input_path(args)), args.quarters)
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
         return 2
-    except json.JSONDecodeError as e:
-        print(f"error: invalid JSON: {e}", file=sys.stderr)
-        return 2
-
-    horizon = args.quarters or int(raw.get("horizon_quarters", 4) or 4)
-    overhead = float(raw.get("overhead_pct", 35) or 35)
-    ramp = list(raw.get("ramp_curve", [0.3, 0.6, 0.9, 1.0]) or [0.3, 0.6, 0.9, 1.0])
-    attrition = float(raw.get("regrettable_attrition_pct_annual", 8) or 8)
-    starting_q = raw.get("starting_quarter", "Q1-2026")
-    labels = quarter_labels(starting_q, horizon)
-
-    team_reports = [
-        project_team(t, horizon, labels, overhead, ramp, attrition)
-        for t in raw.get("teams", [])
-    ]
-    ro = org_rollup(team_reports)
-
-    out_data = {
-        "starting_quarter": starting_q,
-        "horizon_quarters": horizon,
-        "overhead_pct": overhead,
-        "ramp_curve": ramp,
-        "attrition_pct_annual": attrition,
-        "rollup": ro,
-        "teams": [
-            {
-                "id": t.id, "name": t.name, "starting_headcount": t.starting_headcount,
-                "total_useful": t.total_useful, "total_demand": t.total_demand,
-                "total_surplus": t.total_surplus, "is_bottleneck": t.is_bottleneck,
-                "quarters": [
-                    {
-                        "quarter_label": q.quarter_label,
-                        "headcount_start": round(q.headcount_start, 1),
-                        "hires": q.hires, "attrition": q.attrition,
-                        "headcount_end": q.headcount_end,
-                        "raw_eng_quarters": q.raw_eng_quarters,
-                        "useful_eng_quarters": q.useful_eng_quarters,
-                        "demand_eng_quarters": q.demand_eng_quarters,
-                        "surplus_deficit": q.surplus_deficit,
-                        "utilization_pct": q.utilization_pct,
-                    }
-                    for q in t.quarters
-                ],
-            }
-            for t in team_reports
-        ],
-    }
-
-    out = render_markdown(out_data) if args.format == "markdown" else json.dumps(out_data, indent=2)
-
-    if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
-        print(f"wrote {args.output}", file=sys.stderr)
-    else:
-        print(out)
-    return 0
+    emit(args, render(res), res)
+    return 0 if not res["findings"] else 1
 
 
 if __name__ == "__main__":

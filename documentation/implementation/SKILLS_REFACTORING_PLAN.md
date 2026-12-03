@@ -387,7 +387,7 @@ Create new reference files:
 
 1. **Analyze Existing Content**
    ```bash
-   python scripts/brand_voice_analyzer.py existing_content.txt
+   python3 scripts/brand_voice_analyzer.py existing_content.txt
    ```
 
 2. **Define Voice Attributes**
@@ -469,12 +469,12 @@ Three core capabilities, pick yours:
 
 ### Feature Prioritization
 ```bash
-python scripts/rice_prioritizer.py features.csv --capacity 20
+python3 scripts/rice_prioritizer.py features.csv --capacity 20
 ```
 
 ### Interview Analysis
 ```bash
-python scripts/customer_interview_analyzer.py transcript.txt
+python3 scripts/customer_interview_analyzer.py transcript.txt
 ```
 
 ### PRD Creation
@@ -843,13 +843,13 @@ content creation, blog posts, SEO, brand voice, social media, content calendar, 
 
 ### Brand Voice Development
 ```bash
-python scripts/brand_voice_analyzer.py existing_content.txt
+python3 scripts/brand_voice_analyzer.py existing_content.txt
 ```
 Then select archetypes from references/brand-voice-detailed-framework.md
 
 ### SEO-Optimized Content
 ```bash
-python scripts/seo_optimizer.py article.md "primary keyword" "secondary,keywords"
+python3 scripts/seo_optimizer.py article.md "primary keyword" "secondary,keywords"
 ```
 Apply recommendations to improve SEO score to >75/100
 
@@ -1165,7 +1165,7 @@ User: "Create LinkedIn content calendar for product launch"
 
 **Usage:**
 ```bash
-python tools/generate_metadata.py --skill content-creator --category marketing --domain content-marketing --tools "brand_voice_analyzer.py, seo_optimizer.py"
+python3 tools/generate_metadata.py --skill content-creator --category marketing --domain content-marketing --tools "brand_voice_analyzer.py, seo_optimizer.py"
 ```
 
 **Output:**
@@ -1190,7 +1190,7 @@ metadata:
 
 **Usage:**
 ```bash
-python tools/count_skill_lines.py
+python3 tools/count_skill_lines.py
 ```
 
 **Output:**
@@ -1210,7 +1210,7 @@ Total SKILL.md lines: 10,800 (Target: 5,400)
 
 **Usage:**
 ```bash
-python tools/validate_references.py
+python3 tools/validate_references.py
 ```
 
 **Output:**

@@ -1,0 +1,5 @@
+{"budget": 100000, "campaigns": [
+ {"name":"Paid Search - Brand","priority":"critical","objective":"revenue","historical_roas":4.2,"historical_cpl":45,"strategic_importance":8,"min_budget":5000},
+ {"name":"Display Retargeting","priority":"high","objective":"leads","historical_roas":0.6,"historical_cpl":85,"strategic_importance":9,"min_budget":5000},
+ {"name":"Podcast Ads","priority":"low","objective":"leads","historical_roas":1.1,"strategic_importance":2}
+]}

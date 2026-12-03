@@ -1,9 +1,11 @@
 ---
 name: people-analytics
 description: >
-  People analytics across workforce metrics, predictive modeling, and employee
-  insights. Use when building turnover models, analyzing engagement surveys,
-  running pay equity regressions, or scoring flight risk.
+  People analytics for HR data: rank flight-risk employees with a rule-based
+  heuristic, analyze engagement surveys (category scores, drivers, segments,
+  prior-period change) and project quarterly headcount from growth and attrition
+  rates. Use when you have an employee, survey or workforce CSV and need
+  findings with fixes, or when framing pay-equity and turnover analyses.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -53,7 +55,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### Workforce Metrics
 
-| Metric | Formula | Benchmark |
+| Metric | Formula | Rule of thumb (heuristic, no source; replace with your own industry data) |
 |--------|---------|-----------|
 | Turnover Rate | (Separations / Avg HC) x 100 | 10-15% |
 | Retention Rate | (Retained / Starting HC) x 100 | 85-90% |
@@ -63,7 +65,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### Performance Metrics
 
-| Metric | Formula | Benchmark |
+| Metric | Formula | Rule of thumb (heuristic, no source; replace with your own industry data) |
 |--------|---------|-----------|
 | High Performers | % rated top tier | 15-20% |
 | Goal Completion | Goals achieved / Goals set | 80%+ |
@@ -71,13 +73,15 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### Engagement Metrics
 
-| Metric | Formula | Benchmark |
+| Metric | Formula | Rule of thumb (heuristic, no source; replace with your own industry data) |
 |--------|---------|-----------|
 | eNPS | Promoters % - Detractors % | 20-40 |
 | Engagement Score | Survey composite (1-100) | 70%+ |
 | Absenteeism | Absent days / Work days | < 3% |
 
 ## Turnover Prediction Model
+
+Illustrative code for a trained model (needs pandas and scikit-learn, not run by the bundled scripts). The bundled `attrition_predictor.py` is a rule-based heuristic instead.
 
 ```python
 import pandas as pd
@@ -183,6 +187,8 @@ EXPECTED IMPACT
 
 ## Pay Equity Analysis
 
+Illustrative code (needs pandas and statsmodels); the bundled scripts do not run pay-equity analysis.
+
 ```python
 import pandas as pd
 import statsmodels.api as sm
@@ -225,7 +231,7 @@ def analyze_pay_equity(employee_data: pd.DataFrame) -> dict:
 
 ## Engagement Survey Analysis
 
-1. **Calculate response rate** -- Target 80%+ for statistical validity. Flag departments below 60%.
+1. **Calculate response rate** -- Aim high; the scripts flag under 60% (an internal heuristic, not a statistical rule).
 2. **Compute category scores** -- Average Likert responses by category (Manager, Growth, Culture, Compensation). Compare to prior period.
 3. **Run driver analysis** -- Regress category scores against overall engagement to identify which categories have the highest impact on engagement.
 4. **Segment** -- Break results by department, level, tenure band, and location. Identify where scores diverge most from company average.
@@ -258,19 +264,48 @@ Before starting any people analytics project:
 
 ## Scripts
 
+All three read your CSV (positional or `--file`/`--input`, `-` for stdin), support `--format text|json` (`--json` is an alias), use only the standard library and make no network calls. Samples live in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2).
+
 ```bash
-# Analyze engagement survey results with driver analysis
-python scripts/survey_analyzer.py --file survey_results.csv
-python scripts/survey_analyzer.py --file survey_results.csv --prior prior_survey.csv --json
+# Engagement survey: category scores, drivers (30+ respondents), segments (min 5), prior-period change
+python3 scripts/survey_analyzer.py assets/flawed_survey.csv --prior assets/prior_survey.csv --total-employees 100
+python3 scripts/survey_analyzer.py --file assets/sample_survey.csv --segment department --format json
 
-# Score attrition risk from employee data
-python scripts/attrition_predictor.py --file employees.csv
-python scripts/attrition_predictor.py --file employees.csv --threshold 0.7 --json
+# Flight-risk ranking (rule-based heuristic, 0-100 scale; blank columns are skipped, never defaulted)
+python3 scripts/attrition_predictor.py assets/flawed_employees.csv
+python3 scripts/attrition_predictor.py --file assets/flawed_employees.csv --threshold 70 --top 5 --format json
 
-# Workforce headcount planning calculations
-python scripts/headcount_planner.py --file workforce.csv --growth 0.15 --attrition 0.12
-python scripts/headcount_planner.py --file workforce.csv --growth 0.15 --attrition 0.12 --json
+# Quarterly headcount plan; growth/attrition are annual fractions (0.12 = 12%). Rows override the flags, including
+# an optional hiring_capacity column (hires per quarter); --hiring-capacity is the default for rows without one
+python3 scripts/headcount_planner.py assets/flawed_workforce.csv
 ```
+
+Columns: `attrition_predictor` needs `employee_id, tenure_months, salary_ratio_to_market, engagement_score` (optional: `department, level, performance_rating, months_since_promotion, manager_tenure_months, training_hours_ytd`). `headcount_planner` needs `department, current_headcount` (optional: `open_roles, attrition_rate, growth_rate, hiring_capacity, avg_cost_per_hire, avg_salary`). `survey_analyzer` needs `respondent_id, category, score` (optional: `question`, plus any segment column).
+
+Real output (`python3 scripts/headcount_planner.py assets/flawed_workforce.csv`):
+
+```
+Read 3 rows, planned 3, not planned 0; horizon 4 quarters
+FIX 1 of 3 departments miss their target headcount
+...
+Findings:
+  - Engineering: plan ends at 47 vs target 56 (short 9) with hiring capacity 4/quarter
+    fix: Raise per-quarter hiring capacity for Engineering to 12 (needed in the busiest quarter), or lower its growth target
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no employee at or above the threshold / every department reaches target / no survey finding |
+| 1 | Findings you must act on (listed with a fix each, at most three next actions) |
+| 2 | Unusable input: missing, empty, binary, wrong columns, no scorable rows, or a bad flag. One `BLOCKED:` line on stderr, never a traceback |
+
+### What the scripts do not claim
+
+- The risk score is an uncalibrated weighted heuristic, not a trained model. Use it to prioritise stay conversations, never for decisions about a person. Individual-level output needs your privacy review first.
+- Thresholds (-0.30 below overall mean, -0.20 vs prior, 60% response, 30 respondents for drivers) are internal heuristics.
+- Headcount assumptions are printed in the output: open roles are added to Q1 hires on top of growth hires; rates apply /4 per quarter with cumulative rounding.
 
 ## Troubleshooting
 
@@ -320,8 +355,8 @@ python scripts/headcount_planner.py --file workforce.csv --growth 0.15 --attriti
 
 **Known Limitations:**
 - Attrition risk scoring in scripts uses weighted heuristics, not trained ML models; accuracy depends on feature quality and weight calibration
-- Pay equity analysis in the SKILL.md examples requires statsmodels (external dependency); scripts use standard-library approximations
-- Survey analysis assumes Likert scale (1-5) responses; other formats require preprocessing
+- Pay equity code in this file requires statsmodels and is not covered by the scripts
+- Survey analysis assumes Likert scale (1-5) responses; other values are counted invalid and reported. There are no external benchmarks: categories are compared with the survey's own mean and the prior period
 - Small population segments (< 30) produce unreliable statistical results; flag these in reporting
 - Historical data biases (e.g., biased performance ratings) propagate into predictive models if not addressed
 

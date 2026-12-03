@@ -53,16 +53,71 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
+Run from the skill folder. The sample files are in `assets/`.
+
 ```bash
-# Analyze keyword patterns for pSEO opportunities
-python scripts/keyword_pattern_miner.py --keywords keywords.csv --json
+# Find repeating keyword patterns (CSV with keyword + volume columns, or one keyword per line)
+python3 scripts/keyword_pattern_miner.py assets/sample_keywords.csv --top 5
 
-# Score page templates for content quality and uniqueness
-python scripts/template_scorer.py --template template.html --data sample_data.json
+# Score a page template (or rendered pages) against the pSEO quality checks
+python3 scripts/template_scorer.py assets/sample_template.html
+python3 scripts/template_scorer.py --pages page1.html page2.html --similarity-check
 
-# Validate data quality for pSEO data pipeline
-python scripts/data_validator.py --file data.csv --rules rules.json --json
+# Validate the dataset that will fill the template
+python3 scripts/data_validator.py assets/flawed_page_data.csv --rules assets/page_data_rules.json \
+  --min-words 90 --min-fields 6 --as-of 2026-12-01
 ```
+
+All three take `--format json` (`--json` still works), accept the input file positionally or via
+the original flag (`--keywords`, `--template`, `--file`), and report what they read.
+
+- **keyword_pattern_miner.py** ranks patterns such as `payroll software for [VAR]` with keyword count,
+  possible pages, total volume and a tier mix. A missing or unreadable volume is reported as missing,
+  never counted as zero. Flags unreadable volumes, duplicate keywords, a file with no volume column,
+  and no pattern repeating `--min-pattern` times.
+- **template_scorer.py** checks word count, unique-word ratio, a single H1, title 30-60 characters,
+  meta description 120-160 characters, schema markup, 3+ internal links, breadcrumbs and (templates
+  only) 5+ template variables. Each failed check gets a paste-ready fix (a trimmed `<title>`, a drafted
+  meta description, a JSON-LD block). With `--similarity-check`, page pairs above 0.8 word-set
+  similarity are flagged. In a template, placeholders count as written, so re-check lengths on rendered
+  pages.
+- **data_validator.py** checks column completeness, duplicate keys, words per record (`--min-words`,
+  default 300), populated fields per record (`--min-fields` or `min_fields` in the rules file), and
+  record age (`--max-age`, default 90 days, measured from `--as-of` or today). Findings name the rows and
+  quote their values. A rules file can set `required_fields`, `key_fields`, `text_fields`,
+  `date_fields` and `min_fields`.
+
+Thresholds (500 words per page, 300 words per record, 90 days, the opportunity-score weights, the
+0.8 similarity line) are this skill's internal heuristics, not published search-engine limits.
+Scores are heuristic summaries of the same checks; the verdict and exit code come from the findings.
+
+**Exit codes (all three):** `0` no findings, `1` findings to fix, `2` unusable input (missing, empty
+or binary file, no header or data rows, no keywords, invalid rules file, bad flags). Errors print one
+`BLOCKED:` line to stderr.
+
+**Example output** (the `data_validator.py` command above, excerpt):
+
+```
+pSEO DATA VALIDATION
+Read: assets/flawed_page_data.csv: 6 rows, 8 columns (slug, industry, headline, intro, details, price_from, tools_tested, updated); rules: assets/page_data_rules.json
+  Data quality score: 25/100 (internal heuristic: -20 Critical, -10 High, -5 Medium)
+  Uniqueness: 1 duplicate(s) on slug
+  Freshness: 1 record(s) older than 90 days as of 2026-12-01 in updated
+
+Findings
+  1. [Critical] thin_content: 2 records (33.3%) have fewer than 90 total words
+     Rows: row 7 (slug='payroll-software-for-gyms'): 0 words; row 5 (slug='payroll-software-for-nonprofits'): 5 words
+     Fix: Add 90 words of record-specific data to row 7 (slug='payroll-software-for-gyms') (and bring the other 1 up to 90), or set those rows to noindex until they reach 90 words.
+  2. [High] incomplete_field: Field 'price_from' is 66.7% complete (4/6 rows)
+     Rows: row 3 (slug='payroll-software-for-construction'); row 7 (slug='payroll-software-for-gyms')
+     Fix: Fill 'price_from' in rows 3, 7, or drop those rows from the page set so no page renders an empty 'price_from'.
+...
+FIX 9 issues
+```
+
+**Samples:** `sample_*` (exit 0), `flawed_*` (exit 1), `malformed_*` (exit 2) for each tool, plus
+`page_data_rules.json`. The sample records are about 100 words each, so the sample runs pass
+`--min-words 90`; at the default 300 they would be flagged as thin.
 
 ## References
 

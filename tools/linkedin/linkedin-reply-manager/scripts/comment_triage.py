@@ -90,9 +90,9 @@ def load_section(path: Path) -> Dict[str, Any]:
         fail("input needs a non-empty 'comments' array.")
     seen: Set[str] = set()
     for index, item in enumerate(comments):
-        if not isinstance(item, dict) or not item.get("id") or "text" not in item \
-                or not item.get("author"):
-            fail(f"comments[{index}] needs 'id', 'author' and 'text'.")
+        if not isinstance(item, dict) or not item.get("id") or not item.get("author") \
+                or not isinstance(item.get("text"), str):
+            fail(f"comments[{index}] needs 'id', 'author' and 'text' (text must be a string).")
         if str(item["id"]) in seen:
             fail(f"duplicate comment id '{item['id']}' — ids must be unique.")
         seen.add(str(item["id"]))
@@ -242,6 +242,8 @@ def output(report: Dict[str, Any], fmt: str) -> None:
             print(label)
             for row in group:
                 print(f"  {row['id']:<5} {row['author']}: {row['category']} — {row['reason']}")
+    print("-" * 78)
+    print(report["verdict"])
 
 
 def main() -> None:
@@ -270,9 +272,18 @@ def main() -> None:
         fail("--limit must be at least 1.")
 
     report = triage(load_section(Path(args.input)), args.as_of, args.limit)
+    late = [] if args.max_wait_hours is None else [
+        r for r in report["queue"] if (r["waiting_hours"] or 0) > args.max_wait_hours]
+    n = len(report["queue"])
+    if late:
+        report["verdict"] = (f"FIX {len(late)} replies overdue: waited longer than "
+                             f"{args.max_wait_hours:g}h (longest wait: {max(late, key=lambda r: r['waiting_hours'])['author']}). "
+                             f"Answer the top of the queue first.")
+    else:
+        report["verdict"] = f"PASS: {n} repl{'y' if n == 1 else 'ies'} to write, " \
+                            f"{len(report['other'])} comments need no written reply."
     output(report, args.format)
-    if args.max_wait_hours is not None and any(
-            (row["waiting_hours"] or 0) > args.max_wait_hours for row in report["queue"]):
+    if late:
         sys.exit(1)
 
 

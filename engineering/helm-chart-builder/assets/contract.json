@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/chart_analyzer.py", "args": ["assets/sound-chart"], "exit": 0},
+    {"tool": "scripts/chart_analyzer.py", "args": ["assets/flawed-chart"], "exit": 1},
+    {"tool": "scripts/chart_analyzer.py", "args": ["assets/malformed_chart.txt"], "exit": 2},
+    {"tool": "scripts/chart_analyzer.py", "args": ["assets/flawed-chart", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/values_validator.py", "args": ["--values", "assets/sample_values.yaml"], "exit": 0},
+    {"tool": "scripts/values_validator.py", "args": ["--values", "assets/flawed_values.yaml"], "exit": 1},
+    {"tool": "scripts/values_validator.py", "args": ["--values", "assets/malformed_values.yaml"], "exit": 2},
+    {"tool": "scripts/values_validator.py", "args": ["--values", "assets/flawed_values.yaml", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

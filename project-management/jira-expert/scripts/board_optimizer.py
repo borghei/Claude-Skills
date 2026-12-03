@@ -1,248 +1,217 @@
 #!/usr/bin/env python3
-"""Board Optimizer - Analyze Jira board configuration and recommend optimizations.
+"""Board Optimizer - audit a Jira board configuration export.
 
-Evaluates board settings (columns, WIP limits, swimlanes, filters) against
-best practices and produces actionable recommendations.
+Checks column count, WIP limits, board filter, swimlanes, Done-column
+auto-resolution and card fields. Every finding quotes the value found and
+gives the fix. The 0-100 score is an internal heuristic (start at 100, deduct
+per finding); it is shown only next to the findings that explain it.
 
 Usage:
-    python board_optimizer.py --board board.json
-    python board_optimizer.py --board board.json --json
-    python board_optimizer.py --example
+    python3 board_optimizer.py board.json
+    python3 board_optimizer.py --board board.json --format json
+    python3 board_optimizer.py --example
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 """
 
 import argparse
 import json
 import sys
 
-
-BEST_PRACTICES = {
-    "columns": {
-        "min": 3,
-        "max": 8,
-        "recommended": ["To Do", "In Progress", "In Review", "Done"],
-    },
-    "wip_limits": {
-        "enabled": True,
-        "rule": "WIP limit per column should be ~1.5x team size for that column",
-    },
-    "swimlanes": {
-        "recommended_types": ["Expedite", "Standard", "Fixed Date"],
-    },
-}
+MIN_COLS, MAX_COLS = 3, 8  # heuristic
+SKIP_WIP = ("to do", "backlog", "done")  # start/end columns need no WIP limit
 
 
-def load_data(path: str) -> dict:
-    """Load board configuration from JSON file."""
-    try:
-        with open(path, "r") as f:
-            data = json.load(f)
-    except (OSError, json.JSONDecodeError) as e:
-        fail(f"cannot read {path}: {e}")
-    if not isinstance(data, dict):
-        fail(f"{path}: top level must be a JSON object (see --example)")
-    return data
-
-
-def fail(msg: str) -> None:
-    """Bad input: one line on stderr, exit 2."""
+def fail(msg):
     print(f"Error: {msg}", file=sys.stderr)
     sys.exit(2)
 
 
-def analyze_board(data: dict) -> dict:
-    """Analyze board configuration against best practices."""
-    board_name = data.get("name", "Unknown Board")
-    board_type = data.get("type", "scrum")
-    team_size = data.get("team_size", 5)
-    columns = data.get("columns", [])
-    swimlanes = data.get("swimlanes", [])
-    filter_jql = data.get("filter_jql", "")
+def load_data(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        fail(f"cannot read {path}: {e}")
+    if not isinstance(data, dict):
+        fail(f"{path}: top level must be a JSON object (run --example for the format)")
+    cols = data.get("columns")
+    if not isinstance(cols, list) or not cols or not all(isinstance(c, dict) for c in cols):
+        fail(f"{path}: 'columns' must be a non-empty list of objects (run --example for the format)")
+    def bad_num(v):
+        return isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0
+    if "team_size" in data and data["team_size"] is not None and (bad_num(data["team_size"]) or data["team_size"] == 0):
+        fail(f"{path}: team_size {data['team_size']!r} must be a positive number")
+    for c in cols:
+        if c.get("wip_limit") is not None and bad_num(c["wip_limit"]):
+            fail(f"{path}: column {c.get('name')!r} has wip_limit {c['wip_limit']!r}; it must be a non-negative number")
+    return data
 
-    issues = []
-    recommendations = []
-    score = 100  # Start at 100, deduct for problems
 
-    # Column analysis
-    col_count = len(columns)
-    if col_count < BEST_PRACTICES["columns"]["min"]:
-        issues.append(f"Too few columns ({col_count}). Minimum recommended: {BEST_PRACTICES['columns']['min']}")
-        recommendations.append("Add distinct columns for key workflow states (e.g., 'In Review' or 'QA') to improve visibility.")
-        score -= 15
-    elif col_count > BEST_PRACTICES["columns"]["max"]:
-        issues.append(f"Too many columns ({col_count}). Maximum recommended: {BEST_PRACTICES['columns']['max']}")
-        recommendations.append("Consolidate columns with low usage. Too many columns create visual noise and slow scanning.")
-        score -= 10
+def analyze_board(data):
+    columns = data["columns"]
+    board_name = data.get("name") or "(unnamed board)"
+    board_type = str(data.get("type") or "").lower()
+    team_size = data.get("team_size")
+    if isinstance(team_size, bool) or not isinstance(team_size, (int, float)) or team_size <= 0:
+        team_size = None
+    swimlanes = data.get("swimlanes") or []
+    filter_jql = str(data.get("filter_jql") or "")
+    notes = []
+    if team_size is None:
+        notes.append("team_size missing: WIP suggestions and the too-high-WIP check were skipped")
+    if board_type not in ("scrum", "kanban"):
+        notes.append(f"type {data.get('type')!r} is not scrum or kanban: type-specific checks were skipped")
 
-    # WIP limit analysis
-    columns_without_wip = []
-    columns_with_high_wip = []
-    for col in columns:
-        name = col.get("name", "Unknown")
-        wip = col.get("wip_limit")
-        if name.lower() in ("to do", "backlog", "done"):
-            continue  # WIP limits not typically needed for start/end columns
-        if wip is None or wip == 0:
-            columns_without_wip.append(name)
-        elif wip > team_size * 2:
-            columns_with_high_wip.append({"name": name, "wip": wip, "recommended": int(team_size * 1.5)})
+    findings = []
+    score = 100
 
-    if columns_without_wip:
-        issues.append(f"No WIP limits on active columns: {', '.join(columns_without_wip)}")
-        recommendations.append(f"Set WIP limits on active columns. Start with ~{int(team_size * 1.5)} (1.5x team size) and adjust based on flow.")
-        score -= 20
+    def add(rule, found, threshold, fix, penalty):
+        nonlocal score
+        findings.append({"rule": rule, "found": found, "threshold": threshold, "fix": fix})
+        score -= penalty
 
-    if columns_with_high_wip:
-        for c in columns_with_high_wip:
-            issues.append(f"'{c['name']}' WIP limit ({c['wip']}) is too high. Recommended: ~{c['recommended']}")
-        recommendations.append("Lower WIP limits to expose bottlenecks. High limits mask flow problems.")
-        score -= 10
+    n = len(columns)
+    if n < MIN_COLS:
+        add("column-count", f"{n} columns", f"at least {MIN_COLS} (heuristic)",
+            "Add a column for each distinct workflow state, e.g. 'In Review' between 'In Progress' and 'Done'.", 15)
+    elif n > MAX_COLS:
+        add("column-count", f"{n} columns", f"at most {MAX_COLS} (heuristic)",
+            "Merge rarely used columns by mapping several statuses to one column.", 10)
 
-    # Swimlane analysis
-    if not swimlanes:
-        if board_type == "kanban":
-            recommendations.append("Consider adding swimlanes (e.g., 'Expedite' and 'Standard') to distinguish priority classes of service.")
-            score -= 5
+    no_wip, high_wip = [], []
+    for c in columns:
+        name = str(c.get("name") or "(unnamed)")
+        if name.lower() in SKIP_WIP:
+            continue
+        wip = c.get("wip_limit")
+        if not wip:
+            no_wip.append(name)
+        elif team_size and isinstance(wip, (int, float)) and wip > team_size * 2:
+            high_wip.append((name, wip))
+    sug = f"{int(team_size * 1.5)}" if team_size else "a number you choose from team size"
+    if no_wip:
+        add("wip-limit-missing", "no WIP limit on: " + ", ".join(no_wip),
+            "every active column has a limit",
+            f"Set the column's maximum to {sug} (about 1.5x team size, heuristic) in Board settings > Columns, then adjust from flow data.", 20)
+    for name, wip in high_wip:
+        add("wip-limit-high", f"'{name}' WIP limit {wip}", f"at most 2x team size ({int(team_size * 2)})",
+            f"Lower '{name}' to about {int(team_size * 1.5)}.", 10)
+
+    if board_type == "kanban" and not any(c.get("wip_limit") for c in columns):
+        add("kanban-no-wip", "kanban board with no WIP limit on any column", "at least one limit",
+            "Set WIP limits; a Kanban board without them does not limit flow.", 25)
+
+    if not filter_jql.strip():
+        add("filter-missing", "filter_jql is empty", "a project-scoped filter",
+            "Set the board filter, e.g. `project = KEY AND issuetype in (Story, Bug, Task)`.", 10)
+    elif "project" not in filter_jql.lower():
+        add("filter-no-project", f"filter_jql: {filter_jql!r}", "contains a project clause",
+            f"Rewrite as `project = KEY AND ({filter_jql})`.", 5)
+
+    if board_type == "kanban":
+        if not swimlanes:
+            add("swimlanes-missing", "no swimlanes", "an Expedite lane on Kanban (heuristic)",
+                "Add an 'Expedite' swimlane with JQL `priority = Highest` and a WIP limit of 1.", 5)
+    if swimlanes and not any(str(s.get("name", "")).lower() in ("expedite", "urgent", "blocker")
+                             for s in swimlanes if isinstance(s, dict)):
+        add("swimlane-expedite", "swimlanes: " + ", ".join(str(s.get("name")) for s in swimlanes if isinstance(s, dict)),
+            "an Expedite lane", "Add an 'Expedite' swimlane with a WIP limit of 1.", 0)
+
+    done = [c for c in columns if str(c.get("name", "")).lower() == "done"]
+    if done and not done[0].get("auto_close"):
+        add("done-no-resolution", "'Done' column has auto_close false/missing", "auto_close true",
+            "Set a post-function or automation rule that sets Resolution when an issue enters 'Done'.", 0)
+
+    if board_type == "scrum" and data.get("estimation_enabled") is False:
+        add("estimation-off", "estimation_enabled is false", "true on Scrum boards",
+            "Board settings > Estimation: choose Story points.", 5)
+
+    card_fields = data.get("card_fields")
+    if isinstance(card_fields, list) and card_fields:
+        missing = [f for f in ("assignee", "priority", "story_points") if f not in card_fields]
+        if missing:
+            add("card-fields", f"card fields: {', '.join(map(str, card_fields))}", "assignee, priority, story_points",
+                f"Board settings > Card layout: add {', '.join(missing)}.", 0)
     else:
-        has_expedite = any(s.get("name", "").lower() in ("expedite", "urgent", "blocker") for s in swimlanes)
-        if not has_expedite:
-            recommendations.append("Add an 'Expedite' swimlane for urgent items with a strict WIP limit of 1.")
+        notes.append("card_fields missing: card layout was not checked")
 
-    # Filter analysis
-    if not filter_jql:
-        issues.append("No board filter JQL defined")
-        recommendations.append("Define a specific board filter to prevent irrelevant issues from appearing. Example: project = PROJ AND type in (Story, Bug, Task)")
-        score -= 10
-    else:
-        if "project" not in filter_jql.lower():
-            recommendations.append("Board filter should include a project clause to prevent cross-project noise.")
-            score -= 5
-
-    # Done column analysis
-    done_columns = [c for c in columns if c.get("name", "").lower() == "done"]
-    if done_columns:
-        done_col = done_columns[0]
-        if not done_col.get("auto_close", False):
-            recommendations.append("Enable automatic resolution when issues move to 'Done' column to keep data clean.")
-
-    # Board type specific
-    if board_type == "scrum":
-        if not data.get("estimation_enabled", True):
-            recommendations.append("Enable story point estimation for velocity tracking and sprint planning accuracy.")
-            score -= 5
-    elif board_type == "kanban":
-        if not any(c.get("wip_limit") for c in columns):
-            issues.append("Kanban board has no WIP limits -- this defeats the purpose of Kanban")
-            score -= 25
-
-    # Card layout
-    card_fields = data.get("card_fields", [])
-    essential_fields = ["assignee", "priority", "story_points"]
-    missing_fields = [f for f in essential_fields if f not in card_fields]
-    if missing_fields and card_fields:
-        recommendations.append(f"Add these fields to card layout for better visibility: {', '.join(missing_fields)}")
-
-    # Score classification
-    if score >= 90:
-        rating = "Excellent"
-    elif score >= 70:
-        rating = "Good"
-    elif score >= 50:
-        rating = "Needs Improvement"
-    else:
-        rating = "Poor"
-
+    score = max(0, score)
+    ranked = sorted(findings, key=lambda f: -_impact(f["rule"]))
     return {
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}",
         "board_name": board_name,
-        "board_type": board_type,
+        "board_type": board_type or None,
         "team_size": team_size,
-        "score": max(0, score),
-        "rating": rating,
-        "column_count": col_count,
-        "columns": [{"name": c.get("name"), "wip_limit": c.get("wip_limit"), "statuses": c.get("statuses", [])} for c in columns],
-        "swimlane_count": len(swimlanes),
-        "issues": issues,
-        "recommendations": recommendations,
+        "columns_read": n,
+        "score": score,
+        "score_note": "internal heuristic: 100 minus a fixed deduction per finding; not an external benchmark",
+        "columns": [{"name": c.get("name"), "wip_limit": c.get("wip_limit")} for c in columns],
+        "findings": findings,
+        "notes": notes,
+        "next_actions": [f["fix"] for f in ranked[:3]],
     }
 
 
-def print_report(result: dict) -> None:
-    """Print human-readable board analysis."""
-    print(f"\nBoard Analysis: {result['board_name']}")
-    print(f"Type: {result['board_type'].title()}  |  Team Size: {result['team_size']}")
-    print("=" * 55)
-    print(f"Score: {result['score']}/100 ({result['rating']})")
-    print()
-
-    print("Column Configuration:")
-    for col in result["columns"]:
-        wip = f"WIP: {col['wip_limit']}" if col.get("wip_limit") else "No WIP limit"
-        print(f"  [{col['name']:<20}] {wip}")
-
-    if result["issues"]:
-        print(f"\nIssues Found ({len(result['issues'])}):")
-        for issue in result["issues"]:
-            print(f"  ! {issue}")
-
-    if result["recommendations"]:
-        print(f"\nRecommendations ({len(result['recommendations'])}):")
-        for i, rec in enumerate(result["recommendations"], 1):
-            print(f"  {i}. {rec}")
-
-    print()
+def _impact(rule):
+    order = ["kanban-no-wip", "wip-limit-missing", "wip-limit-high", "column-count", "filter-missing"]
+    return 10 - order.index(rule) if rule in order else 0
 
 
-def print_example() -> None:
-    """Print example board configuration JSON."""
-    example = {
-        "name": "Team Alpha Board",
-        "type": "kanban",
-        "team_size": 6,
+def print_report(r):
+    print(f"Board: {r['board_name']}  |  type: {r['board_type'] or 'unknown'}  |  team size: {r['team_size'] or 'not given'}")
+    print(f"Read {r['columns_read']} columns.  Score {r['score']}/100 ({r['score_note']})")
+    for col in r["columns"]:
+        wip = f"WIP {col['wip_limit']}" if col.get("wip_limit") else "no WIP limit"
+        print(f"  [{str(col['name']):<20}] {wip}")
+    for i, f in enumerate(r["findings"], 1):
+        print(f"\n{i}. {f['rule']}: found {f['found']} (want {f['threshold']})\n   Fix: {f['fix']}")
+    for n in r["notes"]:
+        print(f"Note: {n}")
+    if r["next_actions"]:
+        print("\nNext actions:")
+        for i, a in enumerate(r["next_actions"], 1):
+            print(f"  {i}. {a}")
+    print(f"\n{r['verdict']}")
+
+
+def print_example():
+    print(json.dumps({
+        "name": "Team Alpha Board", "type": "kanban", "team_size": 6,
         "filter_jql": "project = ALPHA AND type in (Story, Bug, Task)",
-        "estimation_enabled": True,
         "columns": [
-            {"name": "Backlog", "wip_limit": None, "statuses": ["Backlog"]},
-            {"name": "To Do", "wip_limit": None, "statuses": ["To Do"]},
+            {"name": "Backlog", "statuses": ["Backlog"]},
             {"name": "In Progress", "wip_limit": 4, "statuses": ["In Progress"]},
-            {"name": "In Review", "wip_limit": None, "statuses": ["In Review"]},
-            {"name": "Done", "wip_limit": None, "auto_close": True, "statuses": ["Done"]},
-        ],
-        "swimlanes": [
-            {"name": "Expedite", "jql": "priority = Blocker"},
-            {"name": "Standard", "jql": ""},
-        ],
-        "card_fields": ["assignee", "priority"],
-    }
-    print(json.dumps(example, indent=2))
+            {"name": "In Review", "statuses": ["In Review"]},
+            {"name": "Done", "auto_close": True, "statuses": ["Done"]}],
+        "swimlanes": [{"name": "Expedite", "jql": "priority = Highest"}],
+        "card_fields": ["assignee", "priority"]}, indent=2))
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Analyze Jira board configuration and recommend optimizations."
-    )
-    parser.add_argument("--board", type=str, help="Path to board config JSON file")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (--json is the same as --format json)")
-    parser.add_argument("--example", action="store_true", help="Print example board config and exit")
-    args = parser.parse_args()
-
-    if args.example:
+    p = argparse.ArgumentParser(description="Audit a Jira board configuration export.")
+    p.add_argument("board_pos", nargs="?", metavar="BOARD", help="board config JSON file")
+    p.add_argument("--board", "--input", dest="board", help="board config JSON file")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--example", action="store_true", help="print a valid input and exit")
+    a = p.parse_args()
+    if a.example:
         print_example()
-        return
-
-    if not args.board:
-        parser.error("--board is required (use --example to see the expected format)")
-
-    data = load_data(args.board)
+        return 0
+    path = a.board or a.board_pos
+    if not path:
+        fail("no input file (pass a board JSON file or run --example)")
     try:
-        result = analyze_board(data)
-    except (AttributeError, TypeError, KeyError, ValueError) as e:
+        r = analyze_board(load_data(path))
+    except (AttributeError, TypeError, ValueError) as e:
         fail(f"unexpected input shape ({type(e).__name__}: {e}); run --example for the format")
-
-    if args.json or args.format == "json":
-        print(json.dumps(result, indent=2))
+    if a.json or a.format == "json":
+        print(json.dumps(r, indent=2))
     else:
-        print_report(result)
+        print_report(r)
+    return 1 if r["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

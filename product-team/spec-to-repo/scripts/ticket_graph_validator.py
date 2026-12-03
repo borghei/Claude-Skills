@@ -29,7 +29,12 @@ def load(path: Path) -> Dict[str, Any]:
     """Load and shape-check the ticket set."""
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not isinstance(data.get("tickets"), list):
-        raise ValueError("expected an object with a 'tickets' list")
+        raise ValueError("expected an object with a non-empty 'tickets' list")
+    if not data["tickets"] or not all(isinstance(t, dict) for t in data["tickets"]):
+        raise ValueError("'tickets' must be a non-empty list of objects")
+    for t in data["tickets"]:
+        if not isinstance(t.get("blocked_by", []), list) or not isinstance(t.get("layers", []), list):
+            raise ValueError(f"ticket {t.get('id', '?')}: 'blocked_by' and 'layers' must be lists")
     return data
 
 
@@ -89,7 +94,7 @@ def validate(data: Dict[str, Any], max_days: float) -> Dict[str, Any]:
 
     ids = [str(t.get("id", "")) for t in tickets]
     for tid in {i for i in ids if ids.count(i) > 1}:
-        add("error", tid, "duplicate ticket id")
+        add("error", tid, f"duplicate ticket id '{tid}'; fix: give each ticket a unique id")
     graph: Dict[str, List[str]] = {}
     for t in tickets:
         tid = str(t.get("id", "")) or "?"
@@ -97,37 +102,37 @@ def validate(data: Dict[str, Any], max_days: float) -> Dict[str, Any]:
         blockers = [str(b) for b in t.get("blocked_by", [])]
         graph[tid] = blockers
         if not t.get("title"):
-            add("error", tid, "no title")
+            add("error", tid, "no title; fix: add a one-line behaviour title")
         for b in blockers:
             if b not in ids:
-                add("error", tid, f"blocked by unknown ticket '{b}'")
+                add("error", tid, f"blocked_by lists unknown ticket '{b}'; fix: add ticket '{b}' or remove the link")
             if b == tid:
-                add("error", tid, "blocks itself")
+                add("error", tid, "blocks itself; fix: remove it from its own blocked_by")
         if not t.get("acceptance"):
-            add("error", tid, "no acceptance criteria — a slice must be verifiable on its own")
+            add("error", tid, "no acceptance criteria; fix: add an \"acceptance\" list with one checkable sentence")
         touched = [str(x).lower() for x in t.get("layers", [])]
         if kind not in EXEMPT_KINDS:
             if layers and len(touched) < min(2, len(layers)):
-                add("warn", tid, f"horizontal slice: touches {touched or 'no layers'} of {layers}")
+                add("warn", tid, f"horizontal slice: touches {touched or 'no layers'} of {layers}; fix: re-cut by behaviour so it crosses at least 2 layers, or set kind to prefactor/expand/migrate/contract")
             missing = [x for x in layers if x not in touched]
             if layers and touched and missing and len(touched) >= 2:
                 add("info", tid, f"skips layers {missing}; fine if this path genuinely has none")
             if t.get("demoable") is False:
-                add("warn", tid, "not demoable — a tracer bullet should show working behaviour end to end")
+                add("warn", tid, "demoable is false; fix: narrow it until it shows working behaviour, or set kind to prefactor/spike")
         days = t.get("estimated_days")
         if isinstance(days, (int, float)) and days > max_days:
-            add("warn", tid, f"{days} days exceeds {max_days}; slice thinner")
+            add("warn", tid, f"estimated_days={days} exceeds --max-days {max_days}; fix: split into slices of at most {max_days} days")
     first = [t for t in tickets if not t.get("blocked_by")]
     if tickets and not first:
-        add("error", "graph", "no ticket is free to start — every ticket has a blocker")
+        add("error", "graph", "no ticket is free to start; fix: drop the blocked_by link that is a preference, not a real gate")
     cycle = find_cycle(graph)
     if cycle:
-        add("error", "graph", "blocking cycle: " + " -> ".join(cycle))
+        add("error", "graph", "blocking cycle: " + " -> ".join(cycle) + "; fix: remove the weakest link in the cycle")
     order = [] if cycle else waves(graph)
     fan_in = {tid: sum(1 for bs in graph.values() if tid in bs) for tid in graph}
     hub = max(fan_in, key=lambda k: fan_in[k]) if fan_in else None
     if hub and fan_in[hub] >= max(4, len(tickets) // 2):
-        add("warn", hub, f"blocks {fan_in[hub]} tickets — a bottleneck; land it first or split it")
+        add("warn", hub, f"blocks {fan_in[hub]} tickets — a bottleneck; land it first or split it; fix: schedule it in wave 1 or split what it gates")
     errors = sum(1 for f in findings if f["level"] == "error")
     return {"feature": data.get("feature", ""), "tickets": len(tickets), "layers": layers,
             "errors": errors, "warnings": sum(1 for f in findings if f["level"] == "warn"),
@@ -144,20 +149,30 @@ def render_text(report: Dict[str, Any]) -> str:
         lines += [f"  wave {i}: {', '.join(w)}" for i, w in enumerate(report["waves"], 1)]
     for f in report["findings"]:
         lines.append(f"  [{f['level']:5}] {f['ticket']}: {f['message']}")
+    lines.append(f"FIX {report['errors']} errors" if report["errors"]
+                 else f"PASS: {report['tickets']} tickets, {report['warnings']} warnings")
     return "\n".join(lines)
 
 
 def main() -> None:
     """CLI entry point."""
     parser = argparse.ArgumentParser(description="Validate tracer-bullet tickets and their blocking links.")
-    parser.add_argument("--input", required=True, help="ticket set JSON")
+    parser.add_argument("input_pos", nargs="?", help="ticket set JSON")
+    parser.add_argument("--input", help="ticket set JSON")
     parser.add_argument("--max-days", type=float, default=3.0, help="warn when a ticket estimate exceeds this")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="output format")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
+    src = args.input or args.input_pos
+    if not src:
+        print("error: give a ticket set file (positional or --input)", file=sys.stderr)
+        sys.exit(2)
+    if args.json:
+        args.format = "json"
     try:
-        data = load(Path(args.input))
+        data = load(Path(src))
     except (OSError, ValueError) as exc:
-        print(f"error: cannot read {args.input}: {exc}", file=sys.stderr)
+        print(f"error: cannot read {src}: {exc}", file=sys.stderr)
         sys.exit(2)
     report = validate(data, args.max_days)
     print(json.dumps(report, indent=2) if args.format == "json" else render_text(report))

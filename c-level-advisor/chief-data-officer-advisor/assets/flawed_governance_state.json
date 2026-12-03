@@ -1,0 +1,41 @@
+{
+  "as_of": "2026-11-30",
+  "scope": "Contoso Logistics",
+  "auditor": "External",
+  "controls": {
+    "GOV-01-policy-published": true,
+    "GOV-02-council-active": false,
+    "GOV-03-working-group-active": true,
+    "GOV-04-roles-published": true,
+    "GOV-05-classification-scheme": true,
+    "GOV-06-internal-audit-quarterly": false,
+    "ARC-01-catalog-coverage": "partial",
+    "ARC-02-lineage-critical": true,
+    "ARC-03-reference-data": true,
+    "QUA-01-critical-slas": true,
+    "QUA-02-sla-hit-rate": false,
+    "QUA-03-automated-tests": true,
+    "QUA-04-incident-runbook": true,
+    "QUA-05-postmortems": true,
+    "SEC-01-access-rbac": true,
+    "SEC-02-abac-sensitive": false,
+    "SEC-03-access-logging": true,
+    "SEC-04-jit-elevation": true,
+    "SEC-05-encryption": true,
+    "PRI-01-dsar-process": false,
+    "PRI-02-retention": "partial",
+    "PRI-03-consent": true,
+    "PRI-04-cross-border": true,
+    "PRI-05-dpia": true,
+    "OPS-01-change-mgmt": true,
+    "OPS-02-cost-attribution": true,
+    "OPS-03-on-call": "partial",
+    "OPS-04-vendor-mgmt": true
+  },
+  "evidence": {
+    "GOV-01-policy-published": "policy v2.3 dated 2026-04-10"
+  },
+  "owners": {
+    "PRI-01-dsar-process": "DPO"
+  }
+}

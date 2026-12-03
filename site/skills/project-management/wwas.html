@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Wwas - Claude Skills</title>
-  <meta name="description" content="Writes and grades Why-What-Acceptance backlog items so each one traces to an OKR and passes INVEST before a sprint. Use when writing backlog items, checking sprint readiness, or finding work that serv">
+  <meta name="description" content="Writes and grades Why-What-Acceptance backlog items so each one traces to an OKR and passes INVEST before a sprint. Use when writing backlog items, checking sprint readiness from a backlog JSON, or fi">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/project-management/wwas.html">
   <meta property="og:title" content="Wwas - Claude Skills">
-  <meta property="og:description" content="Writes and grades Why-What-Acceptance backlog items so each one traces to an OKR and passes INVEST before a sprint. Use when writing backlog items, checking sprint readiness, or finding work that serv">
+  <meta property="og:description" content="Writes and grades Why-What-Acceptance backlog items so each one traces to an OKR and passes INVEST before a sprint. Use when writing backlog items, checking sprint readiness from a backlog JSON, or fi">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/project-management/wwas.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Wwas", "description": "Writes and grades Why-What-Acceptance backlog items so each one traces to an OKR and passes INVEST before a sprint. Use when writing backlog items, checking sprint readiness, or finding work that serves no objective.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/wwas.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Wwas", "description": "Writes and grades Why-What-Acceptance backlog items so each one traces to an OKR and passes INVEST before a sprint. Use when writing backlog items, checking sprint readiness from a backlog JSON, or finding work that serves no objective.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/wwas.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Wwas</h1>
-    <p class="page-subtitle">Writes and grades Why-What-Acceptance backlog items so each one traces to an OKR and passes INVEST before a sprint. Use when writing backlog items, checking sprint readiness, or finding work that serves no objective.</p>
+    <p class="page-subtitle">Writes and grades Why-What-Acceptance backlog items so each one traces to an OKR and passes INVEST before a sprint. Use when writing backlog items, checking sprint readiness from a backlog JSON, or finding work that serves no objective.</p>
     <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v1.0.1</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">backlog</span><span class="tag">acceptance-criteria</span><span class="tag">invest</span><span class="tag">strategic-alignment</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Wwas (Project Management domain).
 
-Writes and grades Why-What-Acceptance backlog items so each one traces to an OKR and passes INVEST before a sprint. Use when writing backlog items, checking sprint readiness, or finding work that serves no objective.
+Writes and grades Why-What-Acceptance backlog items so each one traces to an OKR and passes INVEST before a sprint. Use when writing backlog items, checking sprint readiness from a backlog JSON, or finding work that serves no objective.
 
 Create backlog items using the Why-What-Acceptance (WWAS) format. This format ensures every piece of work connects to strategic context, includes a concise description that serves as a &quot;reminder of the discussion&quot; rather than a detailed specification, and defines high-level acceptance criteria focus
 
@@ -426,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Wwas (Project Management domain).
 
-Writes and grades Why-What-Acceptance backlog items so each one traces to an OKR and passes INVEST before a sprint. Use when writing backlog items, checking sprint readiness, or finding work that serves no objective.
+Writes and grades Why-What-Acceptance backlog items so each one traces to an OKR and passes INVEST before a sprint. Use when writing backlog items, checking sprint readiness from a backlog JSON, or finding work that serves no objective.
 
 Create backlog items using the Why-What-Acceptance (WWAS) format. This format ensures every piece of work connects to strategic context, includes a concise description that serves as a &quot;reminder of the discussion&quot; rather than a detailed specification, and defines high-level acceptance criteria focus
 
@@ -506,26 +508,37 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
-All three read a backlog JSON (`items[]` with `title`, `why`, `what`, `acceptance_criteria`, optional `design_link`, `okr_ref`; the alignment checker also reads `okrs[]` with `id`, `name`, `keywords`). Each prints text or `--format json` (`--json` is the same), and `--example` prints a valid input.
+All three read a backlog JSON: `items[]` with `title`, `why`, `what`, `acceptance_criteria`, optional `design_link`, `okr_ref`, `dependencies`, `story_points`. The alignment checker also needs `okrs[]` with `id`, `name`, `keywords`. Input is `--items FILE` / `--backlog FILE` or the file as a positional argument; `--format text|json` (`--json` is an alias); `--example` prints a valid input. Every finding quotes the item text and gives a rewrite or a value to change.
 
-| Tool | Flag | Checks |
-|------|------|--------|
-| `invest_gate_checker.py` | `--items FILE` | Six INVEST gates per item. Testable needs at least half the criteria to name an observable behaviour or threshold; Estimable needs 4+ criteria. **Gate:** exits 1 if any item is FAIL or CONDITIONAL. |
-| `wwas_quality_scorer.py` | `--items FILE` | 0-100 per item for Why (metric, objective), What (length, design link) and criteria (count, edge cases). |
-| `backlog_alignment_checker.py` | `--backlog FILE` | Which items map to which OKR (by `okr_ref` or keywords), unaligned items, OKRs with no items. |
+| Tool | Checks |
+|------|--------|
+| `invest_gate_checker.py` | Six INVEST gates per item. Testable needs at least half the criteria to name an observable behaviour or number; Estimable needs 50+ chars of What and 4+ criteria; Small is 8 points or 8 criteria (team heuristic). |
+| `wwas_quality_scorer.py` | 0-100 per item (internal heuristic, 80+ = Sprint Ready) for Why, What and criteria. A near-empty item scores 10-15; the ready sample averages 85. |
+| `backlog_alignment_checker.py` | Which items map to which OKR (by `okr_ref` or whole-word keyword in the Why), unaligned items, OKRs with no items, unknown `okr_ref` ids. |
 
 ```bash
-# Sprint-ready backlog: all tools report clean, the gate exits 0
 python3 project-management/execution/wwas/scripts/invest_gate_checker.py \
-  --items project-management/execution/wwas/assets/sample_backlog_ready.json
-# Mixed backlog: two items with a feature-as-Why and vague criteria; the gate exits 1
-python3 project-management/execution/wwas/scripts/invest_gate_checker.py \
-  --items project-management/execution/wwas/assets/sample_backlog.json
-python3 project-management/execution/wwas/scripts/backlog_alignment_checker.py \
-  --backlog project-management/execution/wwas/assets/sample_backlog.json
+  project-management/execution/wwas/assets/flawed_backlog.json
 ```
 
-**Exit codes:** `0` report produced (for the INVEST checker: every item sprint-ready) · `1` INVEST checker only: at least one item not ready · `2` missing or unreadable file, invalid JSON, or the wrong shape.
+```
+INVEST Gate Check (WWAS)
+Read: 4 item(s)
+Pass: 1  |  Conditional: 2  |  Fail: 1
+  [CONDITIONAL - Fix before sprint] API Rate Limit Docs (5/6)
+    [FAIL] TESTABLE: 0/4 criteria name an observable behaviour or number; not testable: &#x27;Docs cover all endpoints&#x27;; ...
+    -&gt; TESTABLE: Rewrite &#x27;Docs cover all endpoints&#x27; as &#x27;&lt;thing&gt; &lt;does&gt; &lt;expected result&gt; &lt;under condition&gt;&#x27;, ...
+FIX 3 of 4 items not sprint-ready
+```
+
+```bash
+python3 project-management/execution/wwas/scripts/wwas_quality_scorer.py project-management/execution/wwas/assets/sample_backlog_ready.json
+python3 project-management/execution/wwas/scripts/backlog_alignment_checker.py project-management/execution/wwas/assets/flawed_backlog.json --format json
+```
+
+**Exit codes (all three):** `0` every item is sprint-ready / aligned (verdict `PASS`) | `1` findings: at least one item not ready, unaligned, or an OKR with no items (verdict `FIX ...`) | `2` unusable input: missing or unreadable file, invalid JSON, empty `items[]` (or empty `okrs[]` for the alignment checker), wrong field types. One-line message on stderr, no traceback.
+
+Samples in `assets/`: `sample_backlog_ready.json` (exit 0), `flawed_backlog.json` (exit 1), `malformed_backlog.json` (exit 2); `contract.json` lists the runs.
 
 The checks are keyword heuristics. A pass means the item has the right parts, not that the Why is true or the criteria are the right ones; read the items too.
 
@@ -581,10 +594,12 @@ Load the reference that matches the task; keep this file lean and pull detail on
 | File | Purpose |
 |------|---------|
 | `scripts/invest_gate_checker.py` | INVEST gate (exit 1 when not sprint-ready) |
-| `scripts/wwas_quality_scorer.py` | Per-item WWAS quality score |
-| `scripts/backlog_alignment_checker.py` | Item-to-OKR alignment and coverage |
-| `assets/sample_backlog_ready.json` | Two sprint-ready items; gate exits 0 |
-| `assets/sample_backlog.json` | Four items, two not ready; gate exits 1 |
+| `scripts/wwas_quality_scorer.py` | Per-item WWAS quality score (exit 1 below 80) |
+| `scripts/backlog_alignment_checker.py` | Item-to-OKR alignment and coverage (exit 1 on gaps) |
+| `assets/sample_backlog_ready.json` | Two sprint-ready items; all tools exit 0 |
+| `assets/flawed_backlog.json` | Four items, three not ready; tools exit 1 |
+| `assets/malformed_backlog.json` | Invalid JSON; tools exit 2 |
+| `assets/contract.json` | Contract runs for the checker |
 | `assets/wwas_template.md` | Item templates |
 | `examples/northwind-backlog-rewritten.md` | Worked rewrite of a weak backlog |
 
@@ -614,7 +629,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Wwas&quot;**
-   - Description: &quot;Writes and grades Why-What-Acceptance backlog items so each one traces to an OKR and passes INVEST before a sprint. Use when writing backlog items, checking sprint readiness, or finding work that serves no objective.&quot;
+   - Description: &quot;Writes and grades Why-What-Acceptance backlog items so each one traces to an OKR and passes INVEST before a sprint. Use when writing backlog items, checking sprint readiness from a backlog JSON, or finding work that serves no objective.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -676,26 +691,37 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
-All three read a backlog JSON (`items[]` with `title`, `why`, `what`, `acceptance_criteria`, optional `design_link`, `okr_ref`; the alignment checker also reads `okrs[]` with `id`, `name`, `keywords`). Each prints text or `--format json` (`--json` is the same), and `--example` prints a valid input.
+All three read a backlog JSON: `items[]` with `title`, `why`, `what`, `acceptance_criteria`, optional `design_link`, `okr_ref`, `dependencies`, `story_points`. The alignment checker also needs `okrs[]` with `id`, `name`, `keywords`. Input is `--items FILE` / `--backlog FILE` or the file as a positional argument; `--format text|json` (`--json` is an alias); `--example` prints a valid input. Every finding quotes the item text and gives a rewrite or a value to change.
 
-| Tool | Flag | Checks |
-|------|------|--------|
-| `invest_gate_checker.py` | `--items FILE` | Six INVEST gates per item. Testable needs at least half the criteria to name an observable behaviour or threshold; Estimable needs 4+ criteria. **Gate:** exits 1 if any item is FAIL or CONDITIONAL. |
-| `wwas_quality_scorer.py` | `--items FILE` | 0-100 per item for Why (metric, objective), What (length, design link) and criteria (count, edge cases). |
-| `backlog_alignment_checker.py` | `--backlog FILE` | Which items map to which OKR (by `okr_ref` or keywords), unaligned items, OKRs with no items. |
+| Tool | Checks |
+|------|--------|
+| `invest_gate_checker.py` | Six INVEST gates per item. Testable needs at least half the criteria to name an observable behaviour or number; Estimable needs 50+ chars of What and 4+ criteria; Small is 8 points or 8 criteria (team heuristic). |
+| `wwas_quality_scorer.py` | 0-100 per item (internal heuristic, 80+ = Sprint Ready) for Why, What and criteria. A near-empty item scores 10-15; the ready sample averages 85. |
+| `backlog_alignment_checker.py` | Which items map to which OKR (by `okr_ref` or whole-word keyword in the Why), unaligned items, OKRs with no items, unknown `okr_ref` ids. |
 
 ```bash
-# Sprint-ready backlog: all tools report clean, the gate exits 0
 python3 project-management/execution/wwas/scripts/invest_gate_checker.py \
-  --items project-management/execution/wwas/assets/sample_backlog_ready.json
-# Mixed backlog: two items with a feature-as-Why and vague criteria; the gate exits 1
-python3 project-management/execution/wwas/scripts/invest_gate_checker.py \
-  --items project-management/execution/wwas/assets/sample_backlog.json
-python3 project-management/execution/wwas/scripts/backlog_alignment_checker.py \
-  --backlog project-management/execution/wwas/assets/sample_backlog.json
+  project-management/execution/wwas/assets/flawed_backlog.json
 ```
 
-**Exit codes:** `0` report produced (for the INVEST checker: every item sprint-ready) · `1` INVEST checker only: at least one item not ready · `2` missing or unreadable file, invalid JSON, or the wrong shape.
+```
+INVEST Gate Check (WWAS)
+Read: 4 item(s)
+Pass: 1  |  Conditional: 2  |  Fail: 1
+  [CONDITIONAL - Fix before sprint] API Rate Limit Docs (5/6)
+    [FAIL] TESTABLE: 0/4 criteria name an observable behaviour or number; not testable: &#x27;Docs cover all endpoints&#x27;; ...
+    -&gt; TESTABLE: Rewrite &#x27;Docs cover all endpoints&#x27; as &#x27;&lt;thing&gt; &lt;does&gt; &lt;expected result&gt; &lt;under condition&gt;&#x27;, ...
+FIX 3 of 4 items not sprint-ready
+```
+
+```bash
+python3 project-management/execution/wwas/scripts/wwas_quality_scorer.py project-management/execution/wwas/assets/sample_backlog_ready.json
+python3 project-management/execution/wwas/scripts/backlog_alignment_checker.py project-management/execution/wwas/assets/flawed_backlog.json --format json
+```
+
+**Exit codes (all three):** `0` every item is sprint-ready / aligned (verdict `PASS`) | `1` findings: at least one item not ready, unaligned, or an OKR with no items (verdict `FIX ...`) | `2` unusable input: missing or unreadable file, invalid JSON, empty `items[]` (or empty `okrs[]` for the alignment checker), wrong field types. One-line message on stderr, no traceback.
+
+Samples in `assets/`: `sample_backlog_ready.json` (exit 0), `flawed_backlog.json` (exit 1), `malformed_backlog.json` (exit 2); `contract.json` lists the runs.
 
 The checks are keyword heuristics. A pass means the item has the right parts, not that the Why is true or the criteria are the right ones; read the items too.
 
@@ -751,10 +777,12 @@ Load the reference that matches the task; keep this file lean and pull detail on
 | File | Purpose |
 |------|---------|
 | `scripts/invest_gate_checker.py` | INVEST gate (exit 1 when not sprint-ready) |
-| `scripts/wwas_quality_scorer.py` | Per-item WWAS quality score |
-| `scripts/backlog_alignment_checker.py` | Item-to-OKR alignment and coverage |
-| `assets/sample_backlog_ready.json` | Two sprint-ready items; gate exits 0 |
-| `assets/sample_backlog.json` | Four items, two not ready; gate exits 1 |
+| `scripts/wwas_quality_scorer.py` | Per-item WWAS quality score (exit 1 below 80) |
+| `scripts/backlog_alignment_checker.py` | Item-to-OKR alignment and coverage (exit 1 on gaps) |
+| `assets/sample_backlog_ready.json` | Two sprint-ready items; all tools exit 0 |
+| `assets/flawed_backlog.json` | Four items, three not ready; tools exit 1 |
+| `assets/malformed_backlog.json` | Invalid JSON; tools exit 2 |
+| `assets/contract.json` | Contract runs for the checker |
 | `assets/wwas_template.md` | Item templates |
 | `examples/northwind-backlog-rewritten.md` | Worked rewrite of a weak backlog |
 
@@ -784,7 +812,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Wwas&quot;**
-   - Description: &quot;Writes and grades Why-What-Acceptance backlog items so each one traces to an OKR and passes INVEST before a sprint. Use when writing backlog items, checking sprint readiness, or finding work that serves no objective.&quot;
+   - Description: &quot;Writes and grades Why-What-Acceptance backlog items so each one traces to an OKR and passes INVEST before a sprint. Use when writing backlog items, checking sprint readiness from a backlog JSON, or finding work that serves no objective.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 

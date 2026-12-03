@@ -1,0 +1,8 @@
+{"test_cases": [
+  {"test_id": "tc-001", "tags": ["happy-path"],
+   "actual": "{\"category\": \"account-access\", \"priority\": \"p1\", \"evidence\": \"nobody can log in\"}",
+   "expected": {"contains": ["account-access", "p1"], "regex": "^\\{.*\\}$"}},
+  {"test_id": "tc-002", "tags": ["format"],
+   "actual": "{\"category\": \"billing\", \"priority\": \"p2\", \"evidence\": \"charged twice\"}",
+   "expected": {"required_fields": ["category", "priority", "evidence"], "not_contains": ["Sure!"]}}
+]}

@@ -2,12 +2,21 @@
 """
 Conversion Benchmark Calculator
 
-Calculate conversion rate benchmarks for a given page type, traffic source,
-and industry. Assess current performance and provide improvement targets.
+Compare a page's conversion rate with rule-of-thumb bands for its page type,
+traffic source and industry. The built-in bands and traffic multipliers are
+INTERNAL HEURISTICS (starting points, not a published study): pass your own
+band with --average / --good (from your history or a source you trust) and the
+tool uses it instead and says so.
+
+The rate is given directly (--current-rate) or derived from --visitors and
+--conversions.
 
 Usage:
-    python conversion_benchmark_calculator.py --page-type landing-page --traffic paid --current-rate 8.5
-    python conversion_benchmark_calculator.py --page-type homepage --traffic organic --current-rate 3.0 --json
+    python3 scripts/conversion_benchmark_calculator.py --page-type landing-page --traffic paid --current-rate 4.2
+    python3 scripts/conversion_benchmark_calculator.py --page-type pricing --traffic organic --visitors 8200 --conversions 230 --format json
+    python3 scripts/conversion_benchmark_calculator.py --page-type blog --traffic email --current-rate 2.5 --average 3 --good 5
+
+Exit codes: 0 at or above the average band, 1 below it, 2 unusable input.
 """
 
 import argparse
@@ -55,7 +64,7 @@ BENCHMARKS = {
 }
 
 TRAFFIC_MULTIPLIERS = {
-    "paid": 1.3,      # Paid traffic typically converts higher (targeted)
+    "paid": 1.3,      # heuristic
     "organic": 1.0,    # Baseline
     "email": 1.5,      # Email traffic is warm
     "social": 0.7,     # Social traffic is cold/interrupted
@@ -63,206 +72,137 @@ TRAFFIC_MULTIPLIERS = {
 }
 
 
-def calculate_benchmarks(page_type: str, traffic: str, current_rate: float,
-                         industry: str) -> dict:
-    """Calculate benchmarks and assess performance."""
-    base_benchmarks = BENCHMARKS.get(page_type, BENCHMARKS["landing-page"])
-    industry_benchmarks = base_benchmarks.get(industry, base_benchmarks.get("saas"))
-    multiplier = TRAFFIC_MULTIPLIERS.get(traffic, 1.0)
+def pct_gap(cur, target):
+    return round((target - cur) / cur * 100, 1) if cur > 0 else None
 
-    # Adjusted benchmarks for traffic source
-    adjusted = {
-        "below_avg": round(industry_benchmarks["below"] * multiplier, 1),
-        "average": round(industry_benchmarks["average"] * multiplier, 1),
-        "good": round(industry_benchmarks["good"] * multiplier, 1),
-        "excellent": round(industry_benchmarks["excellent"] * multiplier, 1),
-    }
 
-    # Performance assessment
-    if current_rate >= adjusted["excellent"]:
-        performance = "EXCELLENT"
-        percentile = "Top 10%"
-    elif current_rate >= adjusted["good"]:
-        performance = "GOOD"
-        percentile = "Top 25%"
-    elif current_rate >= adjusted["average"]:
-        performance = "AVERAGE"
-        percentile = "Top 50%"
-    elif current_rate >= adjusted["below_avg"]:
-        performance = "BELOW AVERAGE"
-        percentile = "Bottom 50%"
+def calculate_benchmarks(page_type, traffic, current_rate, industry, average=None, good=None,
+                         visitors=None):
+    base = BENCHMARKS[page_type][industry]
+    mult = TRAFFIC_MULTIPLIERS[traffic]
+    if average is not None:
+        user_good = good if good is not None else round(average * 1.8, 1)
+        bands = {"average": average, "good": user_good}
+        source = "user-supplied band" + ("" if good is not None else " (good = 1.8 x average, heuristic)")
+        mult = 1.0
     else:
-        performance = "POOR"
-        percentile = "Bottom 25%"
-
-    # Improvement targets
+        bands = {"average": round(base["average"] * mult, 1), "good": round(base["good"] * mult, 1)}
+        source = "internal heuristic band (page type x industry x traffic multiplier); not a published benchmark"
+    if current_rate >= bands["good"]:
+        level = "AT OR ABOVE GOOD"
+    elif current_rate >= bands["average"]:
+        level = "AVERAGE"
+    else:
+        level = "BELOW AVERAGE"
+    below = current_rate < bands["average"]
     targets = []
-    if current_rate < adjusted["average"]:
-        targets.append({
-            "target": "Reach average",
-            "target_rate": adjusted["average"],
-            "improvement_needed_pct": round(((adjusted["average"] - current_rate) / current_rate) * 100, 1) if current_rate > 0 else 0,
-        })
-    if current_rate < adjusted["good"]:
-        targets.append({
-            "target": "Reach good",
-            "target_rate": adjusted["good"],
-            "improvement_needed_pct": round(((adjusted["good"] - current_rate) / current_rate) * 100, 1) if current_rate > 0 else 0,
-        })
-    if current_rate < adjusted["excellent"]:
-        targets.append({
-            "target": "Reach excellent",
-            "target_rate": adjusted["excellent"],
-            "improvement_needed_pct": round(((adjusted["excellent"] - current_rate) / current_rate) * 100, 1) if current_rate > 0 else 0,
-        })
-
-    # Revenue impact estimate (per 1000 monthly visitors)
-    per_1k = {
-        "current": round(1000 * (current_rate / 100), 1),
-        "at_average": round(1000 * (adjusted["average"] / 100), 1),
-        "at_good": round(1000 * (adjusted["good"] / 100), 1),
-        "at_excellent": round(1000 * (adjusted["excellent"] / 100), 1),
-    }
-
+    for name in ("average", "good"):
+        if current_rate < bands[name]:
+            targets.append({"target": name, "target_rate_pct": bands[name],
+                            "relative_lift_needed_pct": pct_gap(current_rate, bands[name])})
+    per_1k = {"current": round(current_rate * 10, 1)}
+    for t in targets:
+        per_1k["at_" + t["target"]] = round(t["target_rate_pct"] * 10, 1)
+    extra = None
+    if visitors:
+        extra = {"visitors": visitors, "extra_conversions_to_average":
+                 round(max(bands["average"] - current_rate, 0) / 100 * visitors, 1)}
+    fixes = []
+    if below:
+        fixes.append(f"Current {current_rate}% is under the {bands['average']}% average band: run "
+                     "page_cro_scorer.py on the page and fix the top failed checks first.")
+        if traffic == "paid":
+            fixes.append("Paid traffic: put the ad's exact promise in the headline and remove site navigation.")
+        if traffic == "social":
+            fixes.append("Social traffic: open with a pain-point hook; visitors were interrupted, not searching.")
+        if page_type == "pricing":
+            fixes.append("Pricing page: highlight one recommended plan and add a 'Which plan is right for me?' FAQ.")
+    else:
+        fixes.append("At or above the band: change one element per A/B test instead of redesigning.")
     return {
-        "inputs": {
-            "page_type": page_type,
-            "traffic_source": traffic,
-            "current_rate_pct": current_rate,
-            "industry": industry,
-        },
-        "benchmarks": adjusted,
-        "traffic_adjustment": {
-            "multiplier": multiplier,
-            "note": f"Benchmarks adjusted {'+' if multiplier > 1 else ''}{round((multiplier - 1) * 100)}% for {traffic} traffic",
-        },
-        "assessment": {
-            "performance": performance,
-            "percentile": percentile,
-            "current_rate_pct": current_rate,
-        },
+        "inputs": {"page_type": page_type, "traffic_source": traffic, "industry": industry,
+                   "current_rate_pct": current_rate},
+        "band_source": source,
+        "traffic_multiplier": mult,
+        "bands_pct": bands,
+        "assessment": level,
         "improvement_targets": targets,
         "conversions_per_1000_visitors": per_1k,
-        "recommendations": _generate_recommendations(performance, current_rate, adjusted, page_type, traffic),
+        "volume_impact": extra,
+        "findings": ([{"rule": f"rate must reach the {bands['average']}% average band ({source})",
+                       "quote": f"current rate {current_rate}%", "fix": fixes[0]}] if below else []),
+        "next_actions": fixes[:3],
+        "pass": not below,
     }
 
 
-def _generate_recommendations(performance: str, current: float,
-                              benchmarks: dict, page_type: str, traffic: str) -> list:
-    """Generate recommendations."""
-    recs = []
-
-    if performance in ("POOR", "BELOW AVERAGE"):
-        recs.append({
-            "priority": "HIGH",
-            "recommendation": f"Current rate ({current}%) is below average ({benchmarks['average']}%). Focus on value proposition clarity and CTA hierarchy.",
-        })
-
-    if traffic == "paid" and current < benchmarks["average"]:
-        recs.append({
-            "priority": "HIGH",
-            "recommendation": "Paid traffic underperforming. Audit message match between ads and landing page. Consider dedicated landing pages per campaign.",
-        })
-
-    if traffic == "social" and current < benchmarks["below_avg"]:
-        recs.append({
-            "priority": "MEDIUM",
-            "recommendation": "Social traffic converts low. Ensure the page hooks attention quickly -- social visitors are interrupted, not searching.",
-        })
-
-    if page_type == "pricing" and current < benchmarks["average"]:
-        recs.append({
-            "priority": "MEDIUM",
-            "recommendation": "Pricing page underperforming. Highlight recommended plan, add FAQ ('Which plan is right for me?'), include plan-specific social proof.",
-        })
-
-    if performance in ("GOOD", "EXCELLENT"):
-        recs.append({
-            "priority": "INFO",
-            "recommendation": f"Performance is {performance.lower()}. Focus on incremental A/B testing rather than major redesigns.",
-        })
-
-    recs.append({
-        "priority": "MEDIUM",
-        "recommendation": "Track downstream metrics (lead quality, revenue per visitor) not just conversion rate. High conversion with low quality is a net negative.",
-    })
-
-    return recs
+def format_text(r):
+    i = r["inputs"]
+    L = [f"Page type {i['page_type']} | traffic {i['traffic_source']} | industry {i['industry']} | "
+         f"current rate {i['current_rate_pct']}%",
+         f"Band source: {r['band_source']}",
+         f"Average band {r['bands_pct']['average']}%, good band {r['bands_pct']['good']}%",
+         f"Assessment: {r['assessment']}"]
+    for t in r["improvement_targets"]:
+        lift = "n/a (rate is 0)" if t["relative_lift_needed_pct"] is None else f"+{t['relative_lift_needed_pct']}% relative"
+        L.append(f"  to reach {t['target']}: {t['target_rate_pct']}% ({lift})")
+    p = r["conversions_per_1000_visitors"]
+    L.append("Conversions per 1,000 visitors: " + ", ".join(f"{k} {v}" for k, v in p.items()))
+    if r["volume_impact"]:
+        v = r["volume_impact"]
+        L.append(f"On {v['visitors']} visitors: {v['extra_conversions_to_average']} extra conversions to reach average")
+    for n, a in enumerate(r["next_actions"], 1):
+        L.append(f"  {n}. {a}")
+    L.append("PASS" if r["pass"] else "FIX 1 issue: conversion rate below the average band")
+    return "\n".join(L)
 
 
-def format_text(result: dict) -> str:
-    """Format results as human-readable text."""
-    lines = []
-    lines.append("=" * 60)
-    lines.append("CONVERSION BENCHMARK CALCULATOR")
-    lines.append("=" * 60)
-
-    inp = result["inputs"]
-    lines.append(f"\nPage Type:      {inp['page_type']}")
-    lines.append(f"Traffic Source:  {inp['traffic_source']}")
-    lines.append(f"Industry:       {inp['industry']}")
-    lines.append(f"Current Rate:   {inp['current_rate_pct']}%")
-
-    bm = result["benchmarks"]
-    ta = result["traffic_adjustment"]
-    lines.append(f"\n--- Benchmarks ({ta['note']}) ---")
-    lines.append(f"  Below Average:  < {bm['below_avg']}%")
-    lines.append(f"  Average:          {bm['average']}%")
-    lines.append(f"  Good:             {bm['good']}%")
-    lines.append(f"  Excellent:        {bm['excellent']}%")
-
-    a = result["assessment"]
-    lines.append(f"\n--- Your Performance ---")
-    lines.append(f"  Rating:     {a['performance']}")
-    lines.append(f"  Percentile: {a['percentile']}")
-
-    if result["improvement_targets"]:
-        lines.append(f"\n--- Improvement Targets ---")
-        for t in result["improvement_targets"]:
-            lines.append(f"  {t['target']}: {t['target_rate']}% (+{t['improvement_needed_pct']}% relative improvement)")
-
-    p = result["conversions_per_1000_visitors"]
-    lines.append(f"\n--- Conversions per 1,000 Visitors ---")
-    lines.append(f"  Current:     {p['current']:>6.1f}")
-    lines.append(f"  At Average:  {p['at_average']:>6.1f}")
-    lines.append(f"  At Good:     {p['at_good']:>6.1f}")
-    lines.append(f"  At Excellent:{p['at_excellent']:>6.1f}")
-
-    lines.append(f"\n--- Recommendations ---")
-    for r in result["recommendations"]:
-        lines.append(f"[{r['priority']}] {r['recommendation']}")
-
-    lines.append("")
-    return "\n".join(lines)
+def _one_line_error(message):
+    print("Error: " + message.splitlines()[0], file=sys.stderr)
+    sys.exit(2)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Calculate conversion rate benchmarks and assess performance."
-    )
-    parser.add_argument("--page-type", required=True,
-                        choices=["homepage", "landing-page", "pricing", "feature", "blog"],
-                        help="Page type")
-    parser.add_argument("--traffic", required=True,
-                        choices=["organic", "paid", "email", "social", "referral"],
-                        help="Traffic source")
-    parser.add_argument("--current-rate", type=float, required=True,
-                        help="Current conversion rate as percentage")
-    parser.add_argument("--industry", default="saas",
-                        choices=["saas", "ecommerce", "fintech", "healthcare", "education"],
-                        help="Industry for benchmarks (default: saas)")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
+    p = argparse.ArgumentParser(description="Compare a conversion rate with rule-of-thumb bands.")
+    p.error = _one_line_error
+    p.add_argument("--page-type", required=True, choices=list(BENCHMARKS))
+    p.add_argument("--traffic", required=True, choices=list(TRAFFIC_MULTIPLIERS))
+    p.add_argument("--current-rate", type=float, help="current conversion rate, percent")
+    p.add_argument("--visitors", type=int, help="visitors in the period (with --conversions)")
+    p.add_argument("--conversions", type=int, help="conversions in the period (with --visitors)")
+    p.add_argument("--industry", default="saas", choices=["saas", "ecommerce", "fintech", "healthcare", "education"])
+    p.add_argument("--average", type=float, help="your own average-band rate, percent (overrides built-in bands)")
+    p.add_argument("--good", type=float, help="your own good-band rate, percent")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
 
-    args = parser.parse_args()
-
-    result = calculate_benchmarks(args.page_type, args.traffic, args.current_rate,
-                                  args.industry)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_text(result))
+    def die(m):
+        print(f"Error: {m}", file=sys.stderr)
+        return 2
+    rate = a.current_rate
+    if a.visitors is not None or a.conversions is not None:
+        if not a.visitors or a.conversions is None or a.visitors <= 0 or a.conversions < 0 or a.conversions > a.visitors:
+            return die("--visitors must be > 0 and --conversions between 0 and visitors")
+        derived = round(a.conversions / a.visitors * 100, 2)
+        if rate is not None and abs(rate - derived) > 0.05:
+            return die(f"--current-rate {rate} disagrees with {a.conversions}/{a.visitors} = {derived}%")
+        rate = derived
+    if rate is None:
+        return die("give --current-rate or --visitors with --conversions")
+    if not 0 <= rate <= 100:
+        return die(f"conversion rate must be between 0 and 100, got {rate}")
+    for name, v in (("--average", a.average), ("--good", a.good)):
+        if v is not None and not 0 < v <= 100:
+            return die(f"{name} must be between 0 and 100")
+    if a.good is not None and a.average is None:
+        return die("--good needs --average")
+    if a.average is not None and a.good is not None and a.good <= a.average:
+        return die("--good must be above --average")
+    r = calculate_benchmarks(a.page_type, a.traffic, rate, a.industry, a.average, a.good, a.visitors)
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else format_text(r))
+    return 0 if r["pass"] else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

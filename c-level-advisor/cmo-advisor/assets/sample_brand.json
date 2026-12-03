@@ -1,0 +1,4 @@
+{"aided_awareness_pct": 52, "unaided_awareness_pct": 24, "consideration_pct": 31, "nps": 41, "brand_sentiment_positive_pct": 72,
+ "share_of_voice_pct": 30, "nrr_pct": 112, "referral_rate_pct": 18,
+ "competitors": [{"name": "Rival A", "share_of_voice_pct": 28, "aided_awareness_pct": 55}, {"name": "Rival B", "share_of_voice_pct": 20, "aided_awareness_pct": 48}],
+ "historical": [{"period": "2026-Q2", "aided_awareness_pct": 50, "nps": 40, "share_of_voice_pct": 29}, {"period": "2026-Q3", "aided_awareness_pct": 52, "nps": 41, "share_of_voice_pct": 30}]}

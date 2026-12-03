@@ -25,8 +25,8 @@ The agent monitors four metric categories:
 | Team | Happiness, psychological safety, engagement, sustainability | Team health |
 
 ```bash
-python scripts/velocity_analyzer.py --sprints sprints.json      # Process: throughput trend and forecast
-python scripts/team_health_checker.py --survey survey.json      # Team: health across 10 dimensions
+python3 scripts/velocity_analyzer.py --sprints sprints.json      # Process: throughput trend and forecast
+python3 scripts/team_health_checker.py --survey survey.json      # Team: health across 10 dimensions
 ```
 
 Outcome and Quality metrics come from your product analytics and CI data; the skill has no tool that collects them.

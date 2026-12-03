@@ -29,7 +29,7 @@ The week was complicated. Search latency improved meaningfully (a real win) but 
 ### Command
 
 ```bash
-python scripts/status_generator.py \
+python3 scripts/status_generator.py \
   --input search_platform_week_2026-05-22.json \
   --format markdown \
   --period "Week of 2026-05-18" \

@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/ai_threat_scanner.py",
+      "args": [
+        "--path",
+        "assets/sample_safe_app.py"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ai_threat_scanner.py",
+      "args": [
+        "--path",
+        "assets/sample_vulnerable_app.py"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ai_threat_scanner.py",
+      "args": [
+        "--path",
+        "assets/malformed_empty.py"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ai_threat_scanner.py",
+      "args": [
+        "--path",
+        "assets/missing_dir"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ai_threat_scanner.py",
+      "args": [
+        "--path",
+        "assets/sample_vulnerable_app.py",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/ai_threat_scanner.py",
+      "args": [
+        "--path",
+        "assets/sample_vulnerable_app.py",
+        "--category",
+        "prompt-injection",
+        "--min-severity",
+        "high"
+      ],
+      "exit": 1
+    }
+  ]
+}

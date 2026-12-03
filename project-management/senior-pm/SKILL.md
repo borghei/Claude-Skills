@@ -45,23 +45,38 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-Run from the skill folder (`project-management/senior-pm/`). All four tools print text by default and JSON with `--format json`.
+Run from the skill folder (`project-management/senior-pm/`). All four tools print text by default and JSON with `--format json` (`--json` is an alias). Each reads your file, says what it read and what it could not score, and ends with `PASS` or `FIX n issues`.
 
 ```bash
 # Portfolio health: per-project timeline/budget/scope/quality/risk scores and RAG
-python3 scripts/project_health_dashboard.py assets/sample_project_data.json
+python3 scripts/project_health_dashboard.py assets/sound_portfolio.json
 
-# Risk register: probability x impact matrix, categories, overdue mitigations
-python3 scripts/risk_matrix_analyzer.py assets/sample_project_data.json --format json
+# Risk register: probability x impact matrix, owners, mitigations, overdue items
+python3 scripts/risk_matrix_analyzer.py assets/flawed_portfolio.json
 
-# Capacity: utilisation per person, weekly demand vs capacity, gaps per project
-python3 scripts/resource_capacity_planner.py assets/sample_project_data.json
+# Capacity: utilisation per person, weekly demand vs allocation, gaps per project
+python3 scripts/resource_capacity_planner.py assets/flawed_portfolio.json --format json
 
 # Stakeholders: Mendelow quadrant, communication plan, blocker strategies
-python3 scripts/stakeholder_mapper.py assets/sample_stakeholders.json
+python3 scripts/stakeholder_mapper.py assets/flawed_stakeholders.json
 ```
 
-`assets/expected_output.json` holds the key numbers these commands produce on the sample, so you can confirm a change did not break the maths.
+Real output (`risk_matrix_analyzer.py assets/flawed_portfolio.json`, excerpt):
+
+```
+Read: 3 risks (3 scored). As of 2026-03-01. Scores and category weights are internal heuristics.
+...
+FINDINGS (value, rule, fix)
+- R-1 'Payment vendor outage': probability 5 x impact 5 x technical weight 1.2 = 30.0 (critical)
+    rule: score >20 is critical (internal heuristic)
+    fix: Escalate to the sponsor this week and apply 'avoid': eliminate risk through scope or approach changes.
+- R-1 'Payment vendor outage': ... ; mitigation_actions is empty
+    rule: active risk scoring above 8 needs at least one mitigation action
+    fix: Add an action to the register, for example: Proof of concept development.
+FIX 8 issues
+```
+
+Samples in `assets/`: `sound_*` exits 0, `flawed_*` exits 1, `malformed_*` exits 2. `sample_project_data.json` is a larger worked example whose key numbers are in `assets/expected_output.json` (health and risk pass on it; capacity reports gaps because the named resources do not cover the budget-derived demand). `stakeholder_mapper.py --demo` runs built-in data, labels it `DEMO DATA`, and follows the same exit codes (it exits 1 because the demo data has blockers).
 
 ### Inputs and how the numbers are derived
 
@@ -78,7 +93,15 @@ A flat per-project schema (`project_id`, `planned_budget`, `forecasted_total_cos
 
 **Dates.** Schedule, milestone and overdue checks use `--as-of YYYY-MM-DD`, defaulting to `portfolio_metadata.generated_on` and otherwise the latest date in the file, so a report is reproducible and the sample does not drift with today's date. Pass `--as-of` with today's date for a live review.
 
-**Exit codes.** `0` report produced · `2` missing or unreadable file, invalid JSON, or the wrong shape (for example no `projects`, a project without `id`, no `stakeholders`). The tools report; they do not gate, so a red project still exits 0.
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | `PASS`: nothing needs action |
+| `1` | `FIX n issues`: findings, or records that could not be scored (listed as `NOT SCORED` with the missing field) |
+| `2` | Unusable input: missing file, invalid JSON, wrong shape, or no record has the fields needed to score it. One-line message, no traceback |
+
+Nothing is defaulted. A project without `budget.planned` or dates, a risk without integer `probability` and `impact` (1-5), a resource without `current_utilization`, a stakeholder without `power` and `interest` (1-10) is reported as not scored instead of being scored as healthy. All thresholds are internal heuristics and say so in each finding.
 
 ## Anti-Patterns
 
@@ -115,7 +138,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 
 **Out of Scope:** Sprint-level team management (see `scrum-master/`); product backlog management and feature prioritization (see `execution/prioritization-frameworks/`); agile coaching and team maturity (see `agile-coach/`); financial modeling beyond project-level ROI (see `finance/`); contract negotiation and procurement.
 
-**Important Caveats:** Health scores use fixed thresholds (see the script headers); calibrate them to your portfolio. The tools do not compute EMV or Monte Carlo forecasts; `references/risk-management-framework.md` explains how to do that by hand when the decision warrants it. Capacity is a weekly snapshot and assumes the named resources are the whole team, so a project staffed partly by people outside the file shows a large gap; check that before escalating. Inputs are self-reported and the tools check arithmetic, not truth.
+**Important Caveats:** Health scores, risk category weights and the 47% capacity overhead are internal heuristics, not published benchmarks; calibrate them to your portfolio. The tools do not compute EMV or Monte Carlo forecasts; `references/risk-management-framework.md` explains how to do that by hand when the decision warrants it. Capacity is a weekly snapshot and assumes the named resources are the whole team, so a project staffed partly by people outside the file shows a large gap; check that before escalating. Inputs are self-reported and the tools check arithmetic, not truth.
 
 ## Integration Points
 
@@ -138,6 +161,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/risk_matrix_analyzer.py` | Risk matrix, categories, overdue mitigations |
 | `scripts/resource_capacity_planner.py` | Utilisation, demand vs capacity, gaps |
 | `scripts/stakeholder_mapper.py` | Mendelow quadrants and communication plan |
+| `assets/sound_*.json`, `flawed_*.json`, `malformed_*.json` | Exit 0 / 1 / 2 samples for every tool (`contract.json` lists the runs) |
 | `assets/sample_project_data.json` | Four-project portfolio with resources and risks |
 | `assets/sample_stakeholders.json` | Ten stakeholders for the mapper |
 | `assets/expected_output.json` | Key results of the first three tools on the sample |

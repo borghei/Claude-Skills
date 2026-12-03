@@ -2,16 +2,19 @@
 """
 Twitter Thread Builder
 
-Structures long-form content into optimal Twitter threads with hooks,
-transitions, and engagement triggers. Supports text and JSON input.
+Splits your long-form draft into a numbered-ready thread (hook, body, closer)
+and checks the result. All tweet text comes from your draft; the only text the
+tool writes itself is a suggested hook/closer built from your title and
+section headings, which it labels as suggested.
 
-Input: Text file with sections (use # headers or [Section] markers) or JSON.
+Input: text with '# Title', '## Section' or '[Section]' markers, or JSON
+{"title", "hook", "cta", "sections":[{"title","content"}]}.
+
+Exit codes: 0 thread is ready, 1 issues to fix, 2 unusable input.
 
 Usage:
-    python thread_builder.py content.txt
-    python thread_builder.py content.txt --target-tweets 8
-    python thread_builder.py content.json --format json
-    python thread_builder.py content.txt --style numbered
+    python3 thread_builder.py draft.txt
+    python3 thread_builder.py draft.txt --target-tweets 10 --style numbered --format json
 """
 
 import argparse
@@ -19,276 +22,249 @@ import json
 import re
 import sys
 import textwrap
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List
+
+MAX = 280
+MIN_CHARS = 200          # heuristic: below this there is no thread to build
+HOOK_MIN, HOOK_MAX = 80, 250   # heuristic hook length window
 
 
-MAX_TWEET_LENGTH = 280
-THREAD_CONNECTOR_WORDS = ["Here's the thing:", "But here's what happened:", "And that's where it gets interesting:",
-                          "The key insight:", "What most people miss:", "Here's why this matters:"]
+class InputError(Exception):
+    pass
 
 
-def load_content(filepath: str) -> Dict[str, Any]:
-    """Load content from text or JSON file."""
-    with open(filepath, "r", encoding="utf-8") as f:
-        content = f.read().strip()
-
-    # Try JSON first
-    try:
-        data = json.loads(content)
-        return data
-    except (json.JSONDecodeError, ValueError):
-        pass
-
-    # Parse as text with sections
-    return parse_text_content(content)
-
-
-def parse_text_content(text: str) -> Dict[str, Any]:
-    """Parse text content into structured sections."""
-    lines = text.split("\n")
-    title = ""
-    sections = []
-    current_section = {"title": "", "content": ""}
-
-    for line in lines:
-        stripped = line.strip()
-
-        # Detect title (first # heading)
-        if stripped.startswith("# ") and not title:
-            title = stripped[2:].strip()
+def parse_text(text: str) -> Dict[str, Any]:
+    title, sections = "", []
+    cur = {"title": "", "content": ""}
+    for line in text.split("\n"):
+        s = line.strip()
+        if s.startswith("# ") and not title:
+            title = s[2:].strip()
             continue
-
-        # Detect section headers
-        if stripped.startswith("## ") or re.match(r"^\[.+\]$", stripped):
-            if current_section["content"].strip():
-                sections.append(current_section)
-            section_title = stripped.lstrip("#").strip().strip("[]")
-            current_section = {"title": section_title, "content": ""}
+        if s.startswith("## ") or re.match(r"^\[.+\]$", s):
+            if cur["content"].strip():
+                sections.append(cur)
+            cur = {"title": s.lstrip("#").strip().strip("[]"), "content": ""}
             continue
-
-        current_section["content"] += line + "\n"
-
-    if current_section["content"].strip():
-        sections.append(current_section)
-
-    # If no sections found, split by paragraphs
-    if not sections:
-        paragraphs = re.split(r"\n\s*\n", text)
-        if paragraphs and not title:
-            title = paragraphs[0].strip()[:100]
-            paragraphs = paragraphs[1:]
-        for i, para in enumerate(paragraphs):
-            if para.strip():
-                sections.append({"title": f"Point {i+1}", "content": para.strip()})
-
+        cur["content"] += line + "\n"
+    if cur["content"].strip():
+        sections.append(cur)
+    if len(sections) == 1 and not sections[0]["title"]:
+        paras = [p.strip() for p in re.split(r"\n\s*\n", sections[0]["content"]) if p.strip()]
+        if len(paras) > 1:
+            sections = [{"title": "", "content": p} for p in paras]
     return {"title": title, "sections": sections}
 
 
-def split_text_to_tweets(text: str, max_length: int = MAX_TWEET_LENGTH) -> List[str]:
-    """Split text into tweet-sized chunks, breaking at sentence boundaries."""
-    sentences = re.split(r'(?<=[.!?])\s+', text.strip())
-    tweets = []
-    current = ""
+def load(path: str) -> Dict[str, Any]:
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            raw = f.read().strip()
+    except FileNotFoundError:
+        raise InputError(f"file not found: {path}")
+    except (UnicodeDecodeError, OSError) as e:
+        raise InputError(f"cannot read {path}: {e}")
+    if not raw:
+        raise InputError("file is empty")
+    if raw.startswith("{"):
+        try:
+            data = json.loads(raw)
+        except ValueError as e:
+            raise InputError(f"invalid JSON: {e}")
+        secs = data.get("sections") or []
+        if not isinstance(secs, list) or not all(isinstance(s, dict) and "content" in s for s in secs):
+            raise InputError('JSON needs "sections": [{"title","content"}]')
+        data["sections"] = [{"title": str(s.get("title", "")), "content": str(s["content"])} for s in secs]
+    else:
+        data = parse_text(raw)
+    body = sum(len(s["content"].strip()) for s in data["sections"])
+    if body < MIN_CHARS:
+        raise InputError(f"draft body is {body} characters; need at least {MIN_CHARS} to build a thread")
+    return data
 
-    for sentence in sentences:
-        sentence = sentence.strip()
-        if not sentence:
+
+def cut(text: str, limit: int) -> str:
+    """Trim at a sentence, else word, boundary; never mid-word."""
+    if len(text) <= limit:
+        return text
+    sub = text[:limit]
+    m = max(sub.rfind(". "), sub.rfind("? "), sub.rfind("! "))
+    if m > limit * 0.5:
+        return sub[:m + 1]
+    return sub.rsplit(" ", 1)[0].rstrip(",;:") + "..."
+
+
+def split_text(text: str, limit: int) -> List[str]:
+    out, cur = [], ""
+    for s in re.split(r"(?<=[.!?])\s+", text.strip()):
+        s = s.strip()
+        if not s:
             continue
-
-        # If single sentence exceeds limit, wrap it
-        if len(sentence) > max_length:
-            if current:
-                tweets.append(current.strip())
-                current = ""
-            # Hard wrap long sentences
-            wrapped = textwrap.wrap(sentence, width=max_length - 5)
-            for chunk in wrapped:
-                tweets.append(chunk.strip())
+        if len(s) > limit:
+            if cur:
+                out.append(cur)
+                cur = ""
+            out.extend(textwrap.wrap(s, width=limit))
             continue
-
-        test = f"{current} {sentence}".strip() if current else sentence
-        if len(test) <= max_length:
-            current = test
+        t = f"{cur} {s}".strip()
+        if len(t) <= limit:
+            cur = t
         else:
-            if current:
-                tweets.append(current.strip())
-            current = sentence
-
-    if current.strip():
-        tweets.append(current.strip())
-
-    return tweets
+            out.append(cur)
+            cur = s
+    if cur:
+        out.append(cur)
+    return out
 
 
-def build_thread(data: Dict[str, Any], target_tweets: int, style: str,
-                 add_numbering: bool) -> List[Dict[str, str]]:
-    """Build optimized thread from structured content."""
+def first_stat_sentence(data) -> str:
+    for sec in data["sections"]:
+        for s in re.split(r"(?<=[.!?])\s+", sec["content"].strip()):
+            if re.search(r"\d+%|\$\d|\d+x|\d{2,}", s) and len(s) <= 160:
+                return s.strip()
+    return ""
+
+
+def build(data, target, numbered):
+    reserve = 8 if numbered else 0
+    limit = MAX - reserve
     title = data.get("title", "")
-    sections = data.get("sections", [])
-
-    thread = []
-
-    # Tweet 1: Hook
-    hook = data.get("hook", "")
+    stat = first_stat_sentence(data)
+    hook = data.get("hook") or ""
+    hook_src = "input"
     if not hook:
+        hook_src = "suggested (built from your title)"
         if title:
             hook = title
-            # Add engagement hook if title is short
-            if len(hook) < 200:
-                hook += "\n\nA thread:"
-        elif sections:
-            hook = sections[0]["content"].split(".")[0] + "."
-
-    thread.append({"role": "hook", "text": hook[:MAX_TWEET_LENGTH]})
-
-    # Build body tweets from sections
-    body_tweets = []
-    for section in sections:
-        content = section["content"].strip()
-        if not content:
+        else:
+            hook = data["sections"][0]["content"].strip().split("\n")[0]
+        if stat and stat not in hook:
+            hook += "\n\n" + stat
+        hook += "\n\nA thread:"
+    thread = [{"role": "hook", "source": hook_src, "text": cut(hook, limit)}]
+    for sec in data["sections"]:
+        c = sec["content"].strip()
+        if not c:
             continue
-
-        # Add section transition if titled
-        if section.get("title") and section["title"] != content[:50]:
-            content = f"{section['title']}:\n\n{content}"
-
-        chunks = split_text_to_tweets(content, MAX_TWEET_LENGTH - 10)  # Leave room for numbering
-        for chunk in chunks:
-            body_tweets.append({"role": "body", "text": chunk})
-
-    # If we have more tweets than target, consolidate
-    if len(body_tweets) > target_tweets - 2:  # -2 for hook and closer
-        consolidated = []
-        i = 0
-        while i < len(body_tweets):
-            current = body_tweets[i]["text"]
-            while i + 1 < len(body_tweets):
-                combined = current + " " + body_tweets[i + 1]["text"]
-                if len(combined) <= MAX_TWEET_LENGTH - 10:
-                    current = combined
-                    i += 1
-                else:
-                    break
-            consolidated.append({"role": "body", "text": current})
+        if sec["title"]:
+            c = f"{sec['title']}:\n\n{c}"
+        for chunk in split_text(c, limit):
+            thread.append({"role": "body", "source": "input", "text": chunk})
+    # merge neighbours only while under target and they fit
+    body = [t for t in thread[1:]]
+    i = 0
+    while len(body) + 2 > target and i < len(body) - 1:
+        merged = body[i]["text"] + "\n\n" + body[i + 1]["text"]
+        if len(merged) <= limit:
+            body[i:i + 2] = [{"role": "body", "source": "input", "text": merged}]
+        else:
             i += 1
-        body_tweets = consolidated[:target_tweets - 2]
-
-    thread.extend(body_tweets)
-
-    # Final tweet: CTA / closer
-    closer = data.get("cta", "")
-    if not closer:
-        closer = "If you found this valuable:\n\n"
-        closer += "1. Follow me for more insights\n"
-        closer += "2. Repost the first tweet to share\n"
-        closer += "3. Drop a reply with your thoughts"
-
-    thread.append({"role": "closer", "text": closer[:MAX_TWEET_LENGTH]})
-
-    # Apply numbering
-    if add_numbering or style == "numbered":
-        total = len(thread)
-        for i, tweet in enumerate(thread):
-            prefix = f"{i+1}/{total} "
-            if len(prefix + tweet["text"]) <= MAX_TWEET_LENGTH:
-                tweet["text"] = prefix + tweet["text"]
-
+    thread = [thread[0]] + body
+    cta = data.get("cta") or ""
+    if cta:
+        thread.append({"role": "closer", "source": "input", "text": cut(cta, limit)})
+    else:
+        last = next((s["title"] for s in reversed(data["sections"]) if s["title"]), title or "this")
+        thread.append({"role": "closer", "source": "suggested (no cta in input)",
+                       "text": cut(f"Which part of {last.lower()} will you try first? Reply and I will answer. "
+                                   "Repost tweet 1 if this was useful.", limit)})
+    if numbered:
+        n = len(thread)
+        for i, t in enumerate(thread):
+            t["text"] = f"{i + 1}/{n} {t['text']}"
     return thread
 
 
-def analyze_thread(thread: List[Dict]) -> Dict[str, Any]:
-    """Analyze thread quality metrics."""
+def suggest_hook(data) -> str:
+    """A usable hook: the first sentence of the body, trimmed at a word boundary."""
+    first = re.split(r"(?<=[.!?])\s+", data['sections'][0]['content'].strip())[0]
+    if len(first) > 150:
+        first = first[:150].rsplit(" ", 1)[0].rstrip(",;:") + "."
+    stat = first_stat_sentence(data)
+    if stat and stat not in first and len(first) + len(stat) < HOOK_MAX - 1:
+        first = first + " " + stat
+    return first
+
+
+def check(thread, target, data):
+    findings = []
     texts = [t["text"] for t in thread]
-    lengths = [len(t) for t in texts]
-
-    # Check for engagement triggers
-    has_question = any("?" in t for t in texts[1:-1])  # Questions in body
-    has_data = any(re.search(r'\d+%|\$\d+|\d+x', t) for t in texts)
-    hook_length = lengths[0] if lengths else 0
-
-    issues = []
-    if hook_length < 80:
-        issues.append("Hook tweet is short - consider making it more compelling")
-    if hook_length > 250:
-        issues.append("Hook tweet is very long - shorter hooks often perform better")
-    if not has_question:
-        issues.append("No questions in thread body - add one to drive replies")
-    if not has_data:
-        issues.append("No data points or statistics - consider adding one for credibility")
-
-    avg_length = sum(lengths) / len(lengths) if lengths else 0
-    fill_rate = avg_length / MAX_TWEET_LENGTH * 100
-
-    return {
-        "total_tweets": len(thread),
-        "total_characters": sum(lengths),
-        "avg_tweet_length": round(avg_length, 0),
-        "character_fill_rate": round(fill_rate, 1),
-        "shortest_tweet": min(lengths) if lengths else 0,
-        "longest_tweet": max(lengths) if lengths else 0,
-        "has_question_in_body": has_question,
-        "has_data_point": has_data,
-        "issues": issues,
-    }
-
-
-def print_human(thread: List[Dict], analysis: Dict) -> None:
-    """Print thread in human-readable format."""
-    print("=" * 60)
-    print("  Twitter Thread Builder")
-    print("=" * 60)
-
-    for i, tweet in enumerate(thread):
-        role_label = {"hook": "HOOK", "body": "BODY", "closer": "CTA"}.get(tweet["role"], "")
-        chars = len(tweet["text"])
-        bar = "#" * int(chars / MAX_TWEET_LENGTH * 20)
-        print(f"\n  --- Tweet {i+1} [{role_label}] ({chars}/{MAX_TWEET_LENGTH} chars) {bar} ---")
-        # Indent tweet text
-        for line in tweet["text"].split("\n"):
-            print(f"  {line}")
-
-    # Analysis
-    a = analysis
-    print(f"\n  {'=' * 56}")
-    print(f"  THREAD ANALYSIS")
-    print(f"  {'=' * 56}")
-    print(f"  Total Tweets:      {a['total_tweets']}")
-    print(f"  Total Characters:  {a['total_characters']}")
-    print(f"  Avg Tweet Length:  {a['avg_tweet_length']:.0f} chars ({a['character_fill_rate']:.0f}% fill)")
-    print(f"  Has Questions:     {'Yes' if a['has_question_in_body'] else 'No'}")
-    print(f"  Has Data Points:   {'Yes' if a['has_data_point'] else 'No'}")
-
-    if a["issues"]:
-        print(f"\n  Suggestions:")
-        for issue in a["issues"]:
-            print(f"  [!] {issue}")
-
-    print()
+    hook = thread[0]["text"]
+    plain_hook = re.sub(r"^\d+/\d+ ", "", hook)
+    if len(plain_hook) < HOOK_MIN:
+        stat = ""
+        findings.append({
+            "rule": "hook-too-short", "evidence": f'hook "{plain_hook}" is {len(plain_hook)} characters',
+            "threshold": f"under {HOOK_MIN} characters (heuristic)",
+            "fix": f'Try: "{suggest_hook(data)}"'})
+    elif len(plain_hook) > HOOK_MAX:
+        findings.append({
+            "rule": "hook-too-long", "evidence": f'hook is {len(plain_hook)} characters: "{plain_hook[:80]}..."',
+            "threshold": f"over {HOOK_MAX} characters (heuristic)",
+            "fix": f'Shorten to: "{cut(plain_hook, 140)}"'})
+    if not re.search(r"\d", " ".join(re.sub(r"^\d+/\d+ ", "", t) for t in texts[:-1])):
+        findings.append({
+            "rule": "no-number", "evidence": "no digit appears in the hook or body",
+            "threshold": "at least one figure in the thread (heuristic)",
+            "fix": "Put one real figure from your results into tweet 1, e.g. \"I grew X from A to B in N months.\""})
+    if not any("?" in t for t in texts[1:-1]):
+        findings.append({
+            "rule": "no-question-in-body", "evidence": "no body tweet contains a question mark",
+            "threshold": "at least one question between hook and closer (heuristic)",
+            "fix": 'Append to the middle tweet: "Have you run into this? Tell me what happened."'})
+    over = [(i + 1, len(t)) for i, t in enumerate(texts) if len(t) > MAX]
+    for n, ln in over:
+        findings.append({"rule": "tweet-over-280", "evidence": f"tweet {n} is {ln} characters",
+                         "threshold": f"max {MAX}", "fix": f"Split tweet {n} at its last sentence."})
+    if len(thread) > target:
+        findings.append({
+            "rule": "over-target-length",
+            "evidence": f"thread is {len(thread)} tweets, target was {target}",
+            "threshold": "thread length <= --target-tweets",
+            "fix": f"Re-run with --target-tweets {len(thread)} to keep all content, or cut a section from the draft."})
+    return findings
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Structure long-form content into optimal Twitter threads"
-    )
-    parser.add_argument("file", help="Text or JSON file with content")
-    parser.add_argument("--format", choices=["human", "json"], default="human", help="Output format")
-    parser.add_argument("--target-tweets", type=int, default=8,
-                        help="Target number of tweets in thread (default: 8)")
-    parser.add_argument("--style", choices=["numbered", "clean"], default="clean",
-                        help="Thread style (default: clean)")
-    parser.add_argument("--numbered", action="store_true", help="Add tweet numbering (1/N format)")
-    args = parser.parse_args()
-
-    data = load_content(args.file)
-    thread = build_thread(data, args.target_tweets, args.style, args.numbered)
-    analysis = analyze_thread(thread)
-
-    if args.format == "json":
-        output = {"thread": thread, "analysis": analysis}
-        print(json.dumps(output, indent=2))
+    p = argparse.ArgumentParser(description="Split a long-form draft into a thread and check it")
+    p.add_argument("file", help="text or JSON draft")
+    p.add_argument("--format", choices=["text", "human", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--target-tweets", type=int, default=8, help="desired thread length (default 8)")
+    p.add_argument("--style", choices=["numbered", "clean"], default="clean")
+    p.add_argument("--numbered", action="store_true", help="same as --style numbered")
+    a = p.parse_args()
+    fmt = "json" if a.json else a.format
+    try:
+        if a.target_tweets < 3:
+            raise InputError("--target-tweets must be at least 3 (hook, one body tweet, closer)")
+        data = load(a.file)
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 2
+    thread = build(data, a.target_tweets, a.numbered or a.style == "numbered")
+    findings = check(thread, a.target_tweets, data)
+    verdict = "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
+    actions = [f["fix"] for f in findings][:3]
+    res = {"verdict": verdict, "tweets": len(thread), "thread": thread, "findings": findings,
+           "next_actions": actions}
+    if fmt == "json":
+        print(json.dumps(res, indent=2))
     else:
-        print_human(thread, analysis)
+        out = [f"Read {a.file}: {len(data['sections'])} sections -> {len(thread)} tweets (target {a.target_tweets})\n"]
+        for i, t in enumerate(thread, 1):
+            out.append(f"--- Tweet {i} [{t['role']}, {len(t['text'])}/{MAX}, {t['source']}] ---\n{t['text']}\n")
+        if findings:
+            out.append("Findings:")
+            for i, f in enumerate(findings, 1):
+                out.append(f"  {i}. {f['rule']}: {f['evidence']}\n     rule: {f['threshold']}\n     fix: {f['fix']}")
+            out.append("\nNext actions:")
+            for i, x in enumerate(actions, 1):
+                out.append(f"  {i}. {x}")
+        out.append(f"\n{verdict}")
+        print("\n".join(out))
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

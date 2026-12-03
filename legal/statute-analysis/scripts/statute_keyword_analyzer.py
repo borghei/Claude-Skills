@@ -9,8 +9,11 @@ cross-references. Produces a structured map of legal requirements.
 Usage:
     python statute_keyword_analyzer.py --input statute.txt
     python statute_keyword_analyzer.py --text "The controller shall implement..."
-    python statute_keyword_analyzer.py --input statute.txt --json
+    python statute_keyword_analyzer.py --input statute.txt --format json
     python statute_keyword_analyzer.py --input statute.txt --output report.json
+
+Exit codes: 0 no findings, 1 findings (ambiguity, untargeted override, open-textured
+standard), 2 unusable input (missing, empty, or no operative legal language).
 """
 
 import argparse
@@ -24,8 +27,8 @@ from typing import Any, Dict, List, Tuple
 # Keyword classification patterns
 KEYWORD_PATTERNS: Dict[str, List[Dict[str, Any]]] = {
     "mandatory": [
-        {"pattern": r"\bshall\b", "keyword": "shall", "description": "Creates an obligation"},
-        {"pattern": r"\bmust\b", "keyword": "must", "description": "Creates an obligation"},
+        {"pattern": r"\bshall\b(?!\s+not\b)", "keyword": "shall", "description": "Creates an obligation"},
+        {"pattern": r"\bmust\b(?!\s+not\b)", "keyword": "must", "description": "Creates an obligation"},
         {"pattern": r"\bis required to\b", "keyword": "is required to", "description": "Creates an obligation"},
         {"pattern": r"\bis obliged to\b", "keyword": "is obliged to", "description": "Creates an obligation"},
     ],
@@ -92,7 +95,9 @@ def extract_sentences(text: str) -> List[str]:
     abbrevs = ["Art.", "Sec.", "No.", "para.", "e.g.", "i.e.", "et al.", "cf.", "v."]
     for abbr in abbrevs:
         protected = protected.replace(abbr, abbr.replace(".", "<DOT>"))
-    sentences = re.split(r'(?<=[.!?])\s+(?=[A-Z\d(])', protected)
+    # Drop section/article heading labels ("Section 1.") so they neither end a sentence nor prefix quotes
+    protected = re.sub(r"(?im)^[ \t]*(?:Section|Sec\.|Article|Art\.|§)[ \t]*\d+(?:\.\d+)?[.:][ \t]*", "", protected)
+    sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z\d(\"'\u2018\u201c])", protected)
     return [s.replace("<DOT>", ".").strip() for s in sentences if s.strip()]
 
 
@@ -222,6 +227,14 @@ def build_exception_map(matches: Dict[str, List]) -> List[Dict[str, str]]:
     return exceptions
 
 
+def unique_definitions(matches: Dict[str, List]) -> List[Dict[str, str]]:
+    """One entry per defining sentence (the first definition keyword in it)."""
+    out: Dict[str, Dict[str, str]] = {}
+    for m in matches.get("definition", []):
+        out.setdefault(m["sentence"], {"keyword": m["keyword"], "text": m["sentence"]})
+    return list(out.values())
+
+
 def format_human_report(
     matches: Dict[str, List],
     cross_refs: List,
@@ -269,80 +282,140 @@ def format_human_report(
         for item in matches["conjunctive_disjunctive"]:
             lines.append(f"  [{item['keyword']}] {item['sentence'][:150]}")
 
-    if matches.get("definition"):
-        lines.append(f"\n--- DEFINITIONS ({len(matches['definition'])}) ---")
-        for item in matches["definition"]:
-            lines.append(f"  [{item['keyword']}] {item['sentence'][:150]}")
+    defs = unique_definitions(matches)
+    if defs:
+        lines.append(f"\n--- DEFINITIONS ({len(defs)}) ---")
+        for item in defs:
+            lines.append(f"  [{item['keyword']}] {item['text']}")
 
     lines.append("\n" + "=" * 72)
     return "\n".join(lines)
 
 
-def main() -> None:
+VAGUE_TERMS = ["appropriate", "reasonable", "adequate", "undue", "as soon as practicable",
+               "necessary", "proportionate", "significant", "promptly"]
+
+
+def build_findings(matches: Dict[str, List]) -> List[Dict[str, str]]:
+    """Findings the reader must resolve. All rules are drafting heuristics, not case law."""
+    findings: List[Dict[str, str]] = []
+    seen = set()
+
+    def add(rule, quote, fix, kw):
+        key = (rule, quote, kw)
+        if key not in seen:
+            seen.add(key)
+            findings.append({"rule": rule, "keyword": kw, "quote": quote[:300], "fix": fix})
+
+    for m in matches.get("conjunctive_disjunctive", []):
+        if m["keyword"] == "and/or":
+            add("ambiguous-conjunction",
+                m["sentence"],
+                "Resolve 'and/or': read the whole act and its recitals, then record whether ALL items "
+                "are required (read 'and') or ANY one suffices (read 'or'); flag for counsel if the text does not settle it.",
+                "and/or")
+    for m in matches.get("override", []):
+        if m["keyword"] == "notwithstanding":
+            has_ref = any(re.search(p, m["sentence"]) for p in CROSS_REF_PATTERNS)
+            if not has_ref:
+                add("override-without-target", m["sentence"],
+                    "Name the provision this 'notwithstanding' displaces: search the act for the "
+                    "conflicting provision and record it beside this clause.", "notwithstanding")
+    op_sentences = {m["sentence"]: m for cat in ("mandatory", "prohibitive") for m in matches.get(cat, [])}
+    for sentence, m in op_sentences.items():
+        low = sentence.lower()
+        for term in VAGUE_TERMS:
+            if re.search(r"\b" + re.escape(term) + r"\b", low):
+                add("open-textured-standard", sentence,
+                    f"'{term}' is not defined in this text: look for a definition, implementing regulation or "
+                    "agency guidance, and record the concrete threshold you will apply.", term)
+    return findings
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Analyze statute text for operative keywords and classify obligations."
+        description="Analyze statute text for operative keywords and classify obligations. "
+                    "Exit 0 clean, 1 findings, 2 unusable input."
     )
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="Path to statute text file")
     parser.add_argument("--input", "-i", type=str, help="Path to statute text file")
     parser.add_argument("--text", "-t", type=str, help="Inline statute text to analyze")
-    parser.add_argument("--output", "-o", type=str, help="Path to save output (JSON)")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-    args = parser.parse_args()
+    parser.add_argument("--output", "-o", type=str, help="Also save the JSON result to this path")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
+    return parser
 
-    if not args.input and not args.text:
-        parser.print_help()
-        sys.exit(1)
 
+def fail(msg: str) -> None:
+    print(f"BLOCKED: {msg}")
+    sys.exit(2)
+
+
+def main() -> None:
+    args = build_parser().parse_args()
+    path = args.input or args.input_pos
+    if not path and args.text is None:
+        fail("no input; give a file path, --input or --text")
     try:
-        if args.input:
-            with open(args.input, "r", encoding="utf-8") as f:
+        if path:
+            with open(path, "r", encoding="utf-8") as f:
                 text = f.read()
         else:
             text = args.text
+    except FileNotFoundError:
+        fail(f"file not found: {path}")
+    except (OSError, UnicodeDecodeError) as e:
+        fail(f"cannot read {path}: {e}")
 
-        if not text or not text.strip():
-            print("Error: Empty input text.", file=sys.stderr)
-            sys.exit(1)
+    if not text.strip():
+        fail("input is empty")
 
-        matches = find_keyword_matches(text)
-        cross_refs = find_cross_references(text)
-        stats = compute_statistics(matches, cross_refs, text)
-        obligations = build_obligation_map(matches)
-        exceptions = build_exception_map(matches)
+    matches = find_keyword_matches(text)
+    cross_refs = find_cross_references(text)
+    operative = sum(len(matches.get(c, [])) for c in ("mandatory", "permissive", "prohibitive"))
+    if operative == 0:
+        fail("no operative legal language found (shall / must / may / shall not / is prohibited); "
+             "this does not look like statutory text")
+    stats = compute_statistics(matches, cross_refs, text)
+    obligations = build_obligation_map(matches)
+    exceptions = build_exception_map(matches)
+    findings = build_findings(matches)
 
-        result = {
-            "statistics": stats,
-            "obligations": obligations,
-            "exceptions_and_conditions": exceptions,
-            "cross_references": cross_refs,
-            "definitions": [
-                {"keyword": m["keyword"], "text": m["sentence"]}
-                for m in matches.get("definition", [])
-            ],
-            "ambiguity_flags": [
-                {"keyword": m["keyword"], "text": m["sentence"]}
-                for m in matches.get("conjunctive_disjunctive", [])
-            ],
-            "overrides": [
-                {"keyword": m["keyword"], "text": m["sentence"]}
-                for m in matches.get("override", [])
-            ],
-        }
+    result = {
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issues",
+        "read": {"characters": len(text), "sentences": stats["total_sentences"]},
+        "statistics": stats,
+        "findings": findings,
+        "obligations": obligations,
+        "exceptions_and_conditions": exceptions,
+        "cross_references": cross_refs,
+        "definitions": unique_definitions(matches),
+        "overrides": [{"keyword": m["keyword"], "text": m["sentence"]} for m in matches.get("override", [])],
+        "next_actions": [f["fix"] for f in findings[:3]],
+    }
 
-        if args.output:
+    if args.output:
+        try:
             with open(args.output, "w", encoding="utf-8") as f:
                 json.dump(result, f, indent=2, ensure_ascii=False)
-            print(f"Report saved to {args.output}")
-        elif args.json:
-            print(json.dumps(result, indent=2, ensure_ascii=False))
-        else:
-            print(format_human_report(matches, cross_refs, stats, obligations, exceptions))
+        except OSError as e:
+            fail(f"cannot write {args.output}: {e}")
 
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
-    except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+    if args.format == "json" or args.json:
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    else:
+        print(format_human_report(matches, cross_refs, stats, obligations, exceptions))
+        print("\n--- FINDINGS ---")
+        for i, f in enumerate(findings, 1):
+            print(f"  [{i}] {f['rule']} [{f['keyword']}]")
+            print(f"      Quote: {f['quote'][:200]}")
+            print(f"      Fix:   {f['fix']}")
+        if findings:
+            print("\n--- NEXT ACTIONS (max 3) ---")
+            for i, f in enumerate(findings[:3], 1):
+                print(f"  {i}. {f['rule']}: {f['fix']}")
+        print(f"\n{result['verdict']}  (read {len(text)} characters, {stats['total_sentences']} sentences)")
+    sys.exit(1 if findings else 0)
 
 
 if __name__ == "__main__":

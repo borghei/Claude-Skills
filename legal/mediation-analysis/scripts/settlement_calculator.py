@@ -2,397 +2,315 @@
 """
 Settlement Calculator
 
-Takes dispute parameters and calculates BATNA/WATNA for each party, ZOPA range,
-and three settlement scenarios (conservative, balanced, creative). Supports
-both inline parameters and JSON input.
+Computes each side's expected trial outcome, the Zone of Possible Agreement
+(ZOPA) and three settlement scenarios from numbers YOU supply. Nothing is
+assumed: claimed amount, both litigation costs and the success probability are
+required. Discounting applies only if you give both a time to trial and a
+discount rate.
 
 Usage:
-    python settlement_calculator.py --input params.json
-    python settlement_calculator.py --input params.json --json
-    python settlement_calculator.py --claimed 500000 --litigation-cost-a 80000 \
-        --litigation-cost-b 120000 --probability 0.65 --time-to-trial 18
-    python settlement_calculator.py --input params.json --output settlement.json
+    python3 settlement_calculator.py params.json
+    python3 settlement_calculator.py --input params.json --format json
+    python3 settlement_calculator.py --claimed 500000 --litigation-cost-a 80000 \
+        --litigation-cost-b 120000 --probability 0.65
 
-Input JSON schema:
-{
-    "claimed_amount": 500000,
-    "litigation_cost_a": 80000,
-    "litigation_cost_b": 120000,
-    "success_probability": 0.65,
-    "time_to_trial_months": 18,
-    "discount_rate_annual": 0.05,
-    "partial_recovery_low": 0.3,
-    "partial_recovery_high": 0.8,
-    "non_monetary_factors": ["ongoing relationship", "confidentiality"],
-    "counterclaim_amount": 0,
-    "counterclaim_probability": 0.0,
-    "party_a_name": "Claimant",
-    "party_b_name": "Respondent"
-}
+Input JSON:
+    {"claimed_amount": 500000, "litigation_cost_a": 80000, "litigation_cost_b": 120000,
+     "success_probability": 0.65,
+     "time_to_trial_months": 18, "discount_rate_annual": 0.05,      (optional, together)
+     "counterclaim_amount": 0, "counterclaim_probability": 0,        (optional)
+     "non_monetary_factors": ["ongoing relationship"],               (optional)
+     "party_a_name": "Claimant", "party_b_name": "Respondent"}       (optional labels)
+
+Exit codes: 0 a ZOPA exists and the inputs are coherent, 1 findings to act on,
+2 unusable input (missing/invalid fields, bad JSON, unreadable file).
 """
 
 import argparse
 import json
 import math
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List
+
+REQUIRED = ["claimed_amount", "litigation_cost_a", "litigation_cost_b", "success_probability"]
+OPTIONAL_NUM = ["time_to_trial_months", "discount_rate_annual", "counterclaim_amount", "counterclaim_probability"]
+KNOWN = set(REQUIRED + OPTIONAL_NUM + ["non_monetary_factors", "party_a_name", "party_b_name"])
+PROB_GRID = [0.2, 0.35, 0.5, 0.65, 0.8]
 
 
-DEFAULT_PARAMS = {
-    "claimed_amount": 0,
-    "litigation_cost_a": 0,
-    "litigation_cost_b": 0,
-    "success_probability": 0.5,
-    "time_to_trial_months": 12,
-    "discount_rate_annual": 0.05,
-    "partial_recovery_low": 0.3,
-    "partial_recovery_high": 0.8,
-    "non_monetary_factors": [],
-    "counterclaim_amount": 0,
-    "counterclaim_probability": 0.0,
-    "party_a_name": "Party A (Claimant)",
-    "party_b_name": "Party B (Respondent)",
-}
+class InputError(Exception):
+    pass
 
 
-def present_value(amount: float, months: int, annual_rate: float) -> float:
-    """Calculate present value of a future amount."""
-    if annual_rate <= 0 or months <= 0:
+def money(x: float) -> str:
+    x = round(x, 2) + 0.0
+    return f"-{abs(x):,.2f}" if x < 0 else f"{abs(x):,.2f}"
+
+
+def pv(amount: float, months, rate) -> float:
+    if months is None or rate is None or rate <= 0 or months <= 0:
         return amount
-    years = months / 12.0
-    return amount / ((1 + annual_rate) ** years)
+    return amount / ((1 + rate) ** (months / 12.0))
 
 
-def calculate_batna_watna(params: Dict[str, Any]) -> Dict[str, Any]:
-    """Calculate BATNA and WATNA for both parties."""
-    claimed = params["claimed_amount"]
-    cost_a = params["litigation_cost_a"]
-    cost_b = params["litigation_cost_b"]
-    prob = params["success_probability"]
-    months = params["time_to_trial_months"]
-    rate = params["discount_rate_annual"]
-    low_pct = params["partial_recovery_low"]
-    high_pct = params["partial_recovery_high"]
-    counterclaim = params.get("counterclaim_amount", 0)
-    counter_prob = params.get("counterclaim_probability", 0)
+def num(raw: Dict[str, Any], key: str) -> float:
+    v = raw[key]
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        raise InputError(f"{key} must be a number, got {v!r}")
+    return float(v)
 
-    # Party A (Claimant) analysis
-    a_best_case = claimed - cost_a  # Win full amount minus own costs
-    a_worst_case = -cost_a - (counterclaim * counter_prob)  # Lose, pay costs, face counterclaim
-    a_expected_value = (prob * claimed * (low_pct + high_pct) / 2) - cost_a
-    a_expected_pv = present_value(a_expected_value, months, rate)
 
-    # Risk-adjusted expected value
-    a_risk_adjusted = (prob * claimed) - cost_a - (counter_prob * counterclaim)
+def validate(raw: Any) -> Dict[str, Any]:
+    if not isinstance(raw, dict):
+        raise InputError("input must be a JSON object")
+    missing = [k for k in REQUIRED if k not in raw]
+    if missing:
+        raise InputError("missing required field(s): " + ", ".join(missing)
+                         + " (no defaults are assumed; supply your own estimates)")
+    p: Dict[str, Any] = {k: num(raw, k) for k in REQUIRED}
+    for k in OPTIONAL_NUM:
+        p[k] = num(raw, k) if raw.get(k) is not None else None
+    if p["claimed_amount"] <= 0:
+        raise InputError("claimed_amount must be greater than 0")
+    for k in ("litigation_cost_a", "litigation_cost_b"):
+        if p[k] < 0:
+            raise InputError(f"{k} cannot be negative")
+    if not 0 <= p["success_probability"] <= 1:
+        raise InputError("success_probability must be between 0 and 1")
+    if (p["time_to_trial_months"] is None) != (p["discount_rate_annual"] is None):
+        raise InputError("time_to_trial_months and discount_rate_annual must be given together or not at all")
+    if p["time_to_trial_months"] is not None and p["time_to_trial_months"] < 0:
+        raise InputError("time_to_trial_months cannot be negative")
+    if p["discount_rate_annual"] is not None and not 0 <= p["discount_rate_annual"] < 1:
+        raise InputError("discount_rate_annual must be a fraction in [0, 1), e.g. 0.05")
+    ca, cp = p["counterclaim_amount"], p["counterclaim_probability"]
+    if (ca is None) != (cp is None):
+        raise InputError("counterclaim_amount and counterclaim_probability must be given together")
+    if ca is not None and (ca < 0 or not 0 <= cp <= 1):
+        raise InputError("counterclaim_amount must be >= 0 and counterclaim_probability in [0, 1]")
+    nm = raw.get("non_monetary_factors", [])
+    if not isinstance(nm, list) or not all(isinstance(x, str) for x in nm):
+        raise InputError("non_monetary_factors must be a list of strings")
+    p["non_monetary_factors"] = nm
+    p["party_a_name"] = str(raw.get("party_a_name") or "Claimant")
+    p["party_b_name"] = str(raw.get("party_b_name") or "Respondent")
+    p["_ignored"] = sorted(set(raw) - KNOWN)
+    return p
 
-    # Party B (Respondent) analysis
-    b_best_case = -cost_b  # Win case, only pay own costs
-    b_worst_case = -(claimed + cost_b)  # Lose full amount plus costs
-    b_expected_value = -(prob * claimed * (low_pct + high_pct) / 2) - cost_b
-    b_expected_pv = present_value(abs(b_expected_value), months, rate) * -1
 
-    # Risk-adjusted for respondent
-    b_risk_adjusted = -(prob * claimed) - cost_b + (counter_prob * counterclaim)
+def positions(p: Dict[str, Any], prob: float) -> Dict[str, float]:
+    claimed, ca, cb = p["claimed_amount"], p["litigation_cost_a"], p["litigation_cost_b"]
+    m, r = p["time_to_trial_months"], p["discount_rate_annual"]
+    cc = (p["counterclaim_amount"] or 0.0) * (p["counterclaim_probability"] or 0.0)
+    trial = pv(prob * claimed, m, r)
+    cc_pv = pv(cc, m, r)
+    ev_a = trial - cc_pv - ca
+    a_min = max(0.0, ev_a)
+    b_max = trial - cc_pv + cb
+    return {"trial_value": trial, "counterclaim_expected": cc_pv, "ev_a": ev_a,
+            "a_min": a_min, "b_max": b_max, "ev_b": -(trial - cc_pv) - cb}
 
-    return {
-        "party_a": {
-            "name": params["party_a_name"],
-            "best_case_trial": round(a_best_case, 2),
-            "worst_case_trial": round(a_worst_case, 2),
-            "expected_value": round(a_expected_value, 2),
-            "present_value": round(a_expected_pv, 2),
-            "risk_adjusted": round(a_risk_adjusted, 2),
-            "litigation_cost": cost_a,
-        },
-        "party_b": {
-            "name": params["party_b_name"],
-            "best_case_trial": round(b_best_case, 2),
-            "worst_case_trial": round(b_worst_case, 2),
-            "expected_value": round(b_expected_value, 2),
-            "present_value": round(b_expected_pv, 2),
-            "risk_adjusted": round(b_risk_adjusted, 2),
-            "litigation_cost": cost_b,
-        },
+
+def calculate(p: Dict[str, Any]) -> Dict[str, Any]:
+    claimed, ca, cb = p["claimed_amount"], p["litigation_cost_a"], p["litigation_cost_b"]
+    cca = p["counterclaim_amount"] or 0.0
+    pos = positions(p, p["success_probability"])
+    batna = {
+        "party_a": {"name": p["party_a_name"],
+                    "best_case_trial": claimed - ca,
+                    "worst_case_trial": -ca - cca,
+                    "expected_value": pos["ev_a"]},
+        "party_b": {"name": p["party_b_name"],
+                    "best_case_trial": -cb + cca,
+                    "worst_case_trial": -(claimed + cb),
+                    "expected_value": pos["ev_b"]},
     }
+    exists = pos["a_min"] < pos["b_max"]
+    rng = pos["b_max"] - pos["a_min"] if exists else 0.0
+    zopa = {"exists": exists, "party_a_minimum": pos["a_min"], "party_b_maximum": pos["b_max"],
+            "range": rng, "midpoint": (pos["a_min"] + pos["b_max"]) / 2 if exists else None,
+            "gap": 0.0 if exists else pos["a_min"] - pos["b_max"]}
+    scenarios: List[Dict[str, Any]] = []
+    nm = p["non_monetary_factors"]
+    if exists:
+        lo = pos["a_min"]
+        spec = [
+            ("Straightforward Compromise", lo + rng / 2, "midpoint of the ZOPA",
+             "Simple monetary dispute, no ongoing relationship",
+             ["Lump sum on signing", "Full and final settlement", "Mutual release of all claims", "Each side bears its own costs"]),
+            ("Interest-Based Solution", lo + rng / 3, "one third into the ZOPA (lower cash, offset by non-monetary terms)",
+             "Ongoing relationship or non-monetary interests matter",
+             ["Monetary component on signing", "Mutual release with non-disparagement", "Confidentiality of terms"]
+             + ([f"Non-monetary elements: {', '.join(nm)}"] if nm else ["Non-monetary elements: none supplied; add from the interest map"])),
+            ("Package Deal", lo + 2 * rng / 3, "two thirds into the ZOPA (higher total value, paid in tranches)",
+             "Paying side has cash-flow limits or several issues can be traded",
+             ["Tranche 1: 50% on signing (proposed split, adjust)", "Tranche 2: 50% on a schedule the parties agree",
+              "Security or guarantee for the deferred tranche", "Mutual release once the final tranche clears"]
+             + ([f"Non-monetary elements: {', '.join(nm)}"] if nm else [])),
+        ]
+        for name, amt, anchor, when, terms in spec:
+            scenarios.append({"name": name, "settlement_amount": amt,
+                              "percentage_of_claim": amt / claimed * 100,
+                              "anchor": anchor + " (internal heuristic)",
+                              "suitable_when": when, "terms": terms})
+    sens = []
+    for pr in PROB_GRID:
+        q = positions(p, pr)
+        sens.append({"probability": pr, "party_a_minimum": q["a_min"], "party_b_maximum": q["b_max"],
+                     "zopa_exists": q["a_min"] < q["b_max"]})
+    return {"batna_watna": batna, "zopa": zopa, "scenarios": scenarios, "sensitivity": sens}
 
 
-def calculate_zopa(params: Dict[str, Any], batna: Dict[str, Any]) -> Dict[str, Any]:
-    """Calculate Zone of Possible Agreement."""
-    claimed = params["claimed_amount"]
-    prob = params["success_probability"]
-    cost_a = params["litigation_cost_a"]
-    cost_b = params["litigation_cost_b"]
-
-    # Party A's minimum acceptable: what they'd get at trial minus costs and risk
-    a_minimum = max(0, (prob * claimed) - cost_a)
-
-    # Party B's maximum acceptable: what they'd lose at trial plus costs avoided
-    b_maximum = (prob * claimed) + cost_b
-
-    zopa_exists = a_minimum < b_maximum
-    zopa_range = round(b_maximum - a_minimum, 2) if zopa_exists else 0
-    midpoint = round((a_minimum + b_maximum) / 2, 2) if zopa_exists else 0
-
-    return {
-        "exists": zopa_exists,
-        "party_a_minimum": round(a_minimum, 2),
-        "party_b_maximum": round(b_maximum, 2),
-        "range": zopa_range,
-        "midpoint": midpoint,
-        "as_percentage_of_claim": round(midpoint / claimed * 100, 1) if claimed > 0 else 0,
-    }
-
-
-def generate_scenarios(
-    params: Dict[str, Any], batna: Dict[str, Any], zopa: Dict[str, Any]
-) -> List[Dict[str, Any]]:
-    """Generate three settlement scenarios."""
-    claimed = params["claimed_amount"]
-    non_monetary = params.get("non_monetary_factors", [])
-
-    scenarios = []
-
-    # Scenario 1: Straightforward Compromise (split-the-difference within ZOPA)
-    if zopa["exists"]:
-        compromise_amount = zopa["midpoint"]
-    else:
-        # If no ZOPA, use risk-adjusted midpoint
-        compromise_amount = round(claimed * params["success_probability"] * 0.75, 2)
-
-    scenarios.append({
-        "name": "Straightforward Compromise",
-        "settlement_amount": round(compromise_amount, 2),
-        "percentage_of_claim": round(compromise_amount / claimed * 100, 1) if claimed > 0 else 0,
-        "rationale": (
-            "Pure monetary split based on litigation risk analysis. "
-            "Amount reflects the expected value of litigation discounted by costs and uncertainty."
-        ),
-        "terms": [
-            f"Lump sum payment of {compromise_amount:,.2f}",
-            "Full and final settlement",
-            "Mutual release of all claims",
-            "Each party bears own costs",
-        ],
-        "suitable_when": "Simple monetary dispute with no ongoing relationship",
-    })
-
-    # Scenario 2: Interest-Based Solution
-    interest_amount = round(compromise_amount * 0.85, 2)  # Slightly less cash
-    interest_terms = [
-        f"Monetary component: {interest_amount:,.2f}",
-        "Mutual release with non-disparagement clause",
-        "Confidentiality of settlement terms",
-    ]
-    if "ongoing relationship" in [f.lower() for f in non_monetary]:
-        interest_terms.append("Framework for future business dealings")
-    if "confidentiality" in [f.lower() for f in non_monetary]:
-        interest_terms.append("Enhanced confidentiality provisions")
-    if non_monetary:
-        interest_terms.append(f"Non-monetary elements: {', '.join(non_monetary)}")
-
-    scenarios.append({
-        "name": "Interest-Based Solution",
-        "settlement_amount": interest_amount,
-        "percentage_of_claim": round(interest_amount / claimed * 100, 1) if claimed > 0 else 0,
-        "rationale": (
-            "Lower monetary amount offset by non-monetary value. "
-            "Addresses underlying interests beyond pure financial recovery."
-        ),
-        "terms": interest_terms,
-        "suitable_when": "Parties have ongoing relationship or value non-monetary outcomes",
-    })
-
-    # Scenario 3: Package Deal (phased payment + non-monetary)
-    total_package = round(compromise_amount * 1.05, 2)  # Slightly more total value
-    initial_payment = round(total_package * 0.5, 2)
-    deferred_payment = round(total_package * 0.5, 2)
-
-    package_terms = [
-        f"Initial payment: {initial_payment:,.2f} within 30 days",
-        f"Deferred payment: {deferred_payment:,.2f} over 6-12 months",
-        f"Total package value: {total_package:,.2f}",
-        "Mutual release upon completion of all payments",
-        "Performance guarantee / security for deferred payments",
-    ]
-    if non_monetary:
-        package_terms.append(f"Non-monetary elements: {', '.join(non_monetary)}")
-
-    scenarios.append({
-        "name": "Package Deal",
-        "settlement_amount": total_package,
-        "percentage_of_claim": round(total_package / claimed * 100, 1) if claimed > 0 else 0,
-        "rationale": (
-            "Higher total value delivered through phased payments, reducing immediate "
-            "cash burden on paying party while providing certainty to receiving party. "
-            "Bundles monetary and non-monetary elements."
-        ),
-        "terms": package_terms,
-        "suitable_when": "Paying party has cash flow constraints; multiple issues to trade off",
-    })
-
-    return scenarios
+def findings_for(p: Dict[str, Any], res: Dict[str, Any]) -> List[Dict[str, str]]:
+    f: List[Dict[str, str]] = []
+    z = res["zopa"]
+    ca, cb, claimed = p["litigation_cost_a"], p["litigation_cost_b"], p["claimed_amount"]
+    prob = p["success_probability"]
+    cc = (p["counterclaim_amount"] or 0) * (p["counterclaim_probability"] or 0)
+    if not z["exists"]:
+        f.append({"rule": "ZOPA exists",
+                  "quote": f"A minimum {money(z['party_a_minimum'])} >= B maximum {money(z['party_b_maximum'])}",
+                  "fix": ("Litigation costs are the only reason to settle: enter realistic fee, expert and management-time estimates "
+                          "for both sides (both are 0 now)." if ca == 0 and cb == 0 else
+                          f"No overlap (gap {money(z['gap'])}). Re-test the probability and counterclaim inputs, or plan for "
+                          "non-monetary trades since price alone will not close it.")})
+    ev_a = res["batna_watna"]["party_a"]["expected_value"]
+    if ev_a < 0:
+        be = (ca + cc) / claimed
+        f.append({"rule": "claim worth pursuing",
+                  "quote": f"success_probability {prob:.0%}, litigation_cost_a {money(ca)}, expected value {money(ev_a)}",
+                  "fix": f"At these inputs the claimant loses money by litigating; the break-even probability is {be:.1%} "
+                         "(undiscounted). Either the probability or the cost estimate needs another look before any offer."})
+    if prob in (0.0, 1.0):
+        f.append({"rule": "probability is a real estimate",
+                  "quote": f"success_probability {prob}",
+                  "fix": "0 and 1 mean certainty. Use a range such as 0.15-0.85 and read the sensitivity table."})
+    return f
 
 
-def build_sensitivity(params: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """Run sensitivity analysis across probability ranges."""
-    claimed = params["claimed_amount"]
-    cost_a = params["litigation_cost_a"]
-    cost_b = params["litigation_cost_b"]
-    results = []
-    for prob in [0.2, 0.35, 0.5, 0.65, 0.8]:
-        a_min = max(0, (prob * claimed) - cost_a)
-        b_max = (prob * claimed) + cost_b
-        mid = round((a_min + b_max) / 2, 2)
-        results.append({
-            "probability": prob,
-            "party_a_minimum": round(a_min, 2),
-            "party_b_maximum": round(b_max, 2),
-            "midpoint": mid,
-            "zopa_exists": a_min < b_max,
-        })
-    return results
+def build(raw: Any) -> Dict[str, Any]:
+    p = validate(raw)
+    res = calculate(p)
+    ignored = p.pop("_ignored")
+    res["parameters"] = p
+    res["notes"] = []
+    if p["discount_rate_annual"] is None:
+        res["notes"].append("No time_to_trial_months / discount_rate_annual supplied: values are NOT discounted.")
+    if res["batna_watna"]["party_a"]["expected_value"] < 0:
+        res["notes"].append("Claimant's expected value is negative, so A's minimum is floored at 0 (walk-away).")
+    if ignored:
+        res["notes"].append("Ignored unknown fields: " + ", ".join(ignored))
+    res["read"] = {"fields_used": sorted(k for k, v in p.items() if v is not None and k != "non_monetary_factors") }
+    res["findings"] = findings_for(p, res)
+    n = len(res["findings"])
+    z = res["zopa"]
+    res["verdict"] = (f"PASS: ZOPA {money(z['party_a_minimum'])} to {money(z['party_b_maximum'])}" if n == 0
+                      else f"FIX {n} issue{'s' if n != 1 else ''}")
+    nxt = [x["fix"] for x in res["findings"]][:3]
+    if not nxt:
+        nxt = [f"Open near the top of the ZOPA if you pay, or near {money(z['party_b_maximum'])} if you receive; keep {money(z['midpoint'])} as the settlement anchor.",
+               "Check the sensitivity table: settle only if the ZOPA survives at your pessimistic probability.",
+               "Run scripts/dispute_analyzer.py on the dispute text to map interests for the non-monetary terms."]
+    res["next_actions"] = nxt[:3]
+    return res
 
 
-def format_currency(amount: float) -> str:
-    """Format number as currency string."""
-    if amount < 0:
-        return f"-{abs(amount):,.2f}"
-    return f"{amount:,.2f}"
-
-
-def format_human_report(result: Dict[str, Any]) -> str:
-    """Format results as human-readable report."""
-    lines = []
-    lines.append("=" * 72)
-    lines.append("SETTLEMENT ANALYSIS REPORT")
-    lines.append("=" * 72)
-
-    p = result["parameters"]
-    lines.append(f"\nClaimed amount:        {format_currency(p['claimed_amount'])}")
-    lines.append(f"Success probability:   {p['success_probability']:.0%}")
-    lines.append(f"Time to trial:         {p['time_to_trial_months']} months")
-    lines.append(f"Litigation cost (A):   {format_currency(p['litigation_cost_a'])}")
-    lines.append(f"Litigation cost (B):   {format_currency(p['litigation_cost_b'])}")
-
-    b = result["batna_watna"]
-    lines.append(f"\n--- {b['party_a']['name'].upper()} ---")
-    lines.append(f"  Best case at trial:   {format_currency(b['party_a']['best_case_trial'])}")
-    lines.append(f"  Worst case at trial:  {format_currency(b['party_a']['worst_case_trial'])}")
-    lines.append(f"  Expected value:       {format_currency(b['party_a']['expected_value'])}")
-    lines.append(f"  Risk-adjusted:        {format_currency(b['party_a']['risk_adjusted'])}")
-
-    lines.append(f"\n--- {b['party_b']['name'].upper()} ---")
-    lines.append(f"  Best case at trial:   {format_currency(b['party_b']['best_case_trial'])}")
-    lines.append(f"  Worst case at trial:  {format_currency(b['party_b']['worst_case_trial'])}")
-    lines.append(f"  Expected value:       {format_currency(b['party_b']['expected_value'])}")
-    lines.append(f"  Risk-adjusted:        {format_currency(b['party_b']['risk_adjusted'])}")
-
-    z = result["zopa"]
-    lines.append(f"\n--- ZOPA ---")
-    lines.append(f"  ZOPA exists:          {'YES' if z['exists'] else 'NO'}")
+def render_text(r: Dict[str, Any]) -> str:
+    p, b, z = r["parameters"], r["batna_watna"], r["zopa"]
+    L = [r["verdict"], "", "Inputs read"]
+    L.append(f"  claimed {money(p['claimed_amount'])}; probability {p['success_probability']:.0%}; "
+             f"costs A {money(p['litigation_cost_a'])} / B {money(p['litigation_cost_b'])}")
+    if p["discount_rate_annual"] is not None:
+        L.append(f"  discounted {p['discount_rate_annual']:.1%} a year over {p['time_to_trial_months']:g} months")
+    if p["counterclaim_amount"] is not None:
+        L.append(f"  counterclaim {money(p['counterclaim_amount'])} at {p['counterclaim_probability']:.0%}")
+    for n in r["notes"]:
+        L.append(f"  note: {n}")
+    for k in ("party_a", "party_b"):
+        x = b[k]
+        L.append(f"\n{x['name']}: best at trial {money(x['best_case_trial'])}, worst {money(x['worst_case_trial'])}, "
+                 f"expected {money(x['expected_value'])}")
+    L.append("\nZOPA")
     if z["exists"]:
-        lines.append(f"  A minimum:            {format_currency(z['party_a_minimum'])}")
-        lines.append(f"  B maximum:            {format_currency(z['party_b_maximum'])}")
-        lines.append(f"  Range:                {format_currency(z['range'])}")
-        lines.append(f"  Midpoint:             {format_currency(z['midpoint'])} ({z['as_percentage_of_claim']}% of claim)")
-
-    lines.append("\n--- SETTLEMENT SCENARIOS ---")
-    for i, s in enumerate(result["scenarios"], 1):
-        lines.append(f"\n  Scenario {i}: {s['name']}")
-        lines.append(f"    Amount:    {format_currency(s['settlement_amount'])} ({s['percentage_of_claim']}% of claim)")
-        lines.append(f"    Rationale: {s['rationale'][:150]}")
-        lines.append(f"    Suitable:  {s['suitable_when']}")
-        lines.append(f"    Terms:")
-        for t in s["terms"]:
-            lines.append(f"      - {t}")
-
-    lines.append("\n--- SENSITIVITY ANALYSIS ---")
-    lines.append(f"  {'Prob':>6s}  {'A Min':>12s}  {'B Max':>12s}  {'Midpoint':>12s}  ZOPA")
-    for sa in result["sensitivity"]:
-        lines.append(
-            f"  {sa['probability']:>5.0%}  {format_currency(sa['party_a_minimum']):>12s}  "
-            f"{format_currency(sa['party_b_maximum']):>12s}  "
-            f"{format_currency(sa['midpoint']):>12s}  {'Yes' if sa['zopa_exists'] else 'No'}"
-        )
-
-    lines.append("\n" + "=" * 72)
-    return "\n".join(lines)
+        L.append(f"  {money(z['party_a_minimum'])} to {money(z['party_b_maximum'])} (width {money(z['range'])}, "
+                 f"midpoint {money(z['midpoint'])} = {z['midpoint'] / p['claimed_amount']:.1%} of claim)")
+    else:
+        L.append(f"  none: A needs at least {money(z['party_a_minimum'])}, B will pay at most {money(z['party_b_maximum'])}")
+    if r["scenarios"]:
+        L.append("\nScenarios (anchors are internal heuristics, not market data)")
+        for i, s in enumerate(r["scenarios"], 1):
+            L.append(f"  {i}. {s['name']}: {money(s['settlement_amount'])} ({s['percentage_of_claim']:.1f}% of claim); {s['anchor']}")
+            L.append(f"     Suitable when: {s['suitable_when']}")
+            for t in s["terms"]:
+                L.append(f"       - {t}")
+    L.append("\nSensitivity to success probability")
+    L.append(f"  {'prob':>5} {'A min':>14} {'B max':>14}  ZOPA")
+    for s in r["sensitivity"]:
+        L.append(f"  {s['probability']:>5.0%} {money(s['party_a_minimum']):>14} {money(s['party_b_maximum']):>14}  {'yes' if s['zopa_exists'] else 'no'}")
+    if r["findings"]:
+        L.append("\nFindings")
+        for i, f in enumerate(r["findings"], 1):
+            L.append(f"  {i}. {f['rule']} -- {f['quote']}\n     Fix: {f['fix']}")
+    L.append("\nNext actions")
+    for i, n in enumerate(r["next_actions"], 1):
+        L.append(f"  {i}. {n}")
+    L.append("\n" + r["verdict"])
+    return "\n".join(L)
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Calculate settlement ranges, BATNA/WATNA, ZOPA, and scenarios."
-    )
-    parser.add_argument("--input", "-i", type=str, help="Path to parameters JSON file")
-    parser.add_argument("--claimed", type=float, help="Claimed amount")
-    parser.add_argument("--litigation-cost-a", type=float, help="Party A litigation costs")
-    parser.add_argument("--litigation-cost-b", type=float, help="Party B litigation costs")
-    parser.add_argument("--probability", type=float, help="Success probability (0-1)")
-    parser.add_argument("--time-to-trial", type=int, help="Months to trial")
-    parser.add_argument("--output", "-o", type=str, help="Path to save output (JSON)")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-    args = parser.parse_args()
-
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Compute BATNA/WATNA, ZOPA and settlement scenarios from supplied numbers.")
+    ap.add_argument("file", nargs="?", help="parameters JSON file, or - for stdin")
+    ap.add_argument("--input", "-i", help="parameters JSON file (same as the positional argument)")
+    ap.add_argument("--claimed", type=float, help="claimed amount")
+    ap.add_argument("--litigation-cost-a", type=float, help="claimant's cost to take the case to trial")
+    ap.add_argument("--litigation-cost-b", type=float, help="respondent's cost to take the case to trial")
+    ap.add_argument("--probability", type=float, help="claimant's probability of winning, 0-1")
+    ap.add_argument("--time-to-trial", type=float, help="months to trial (use with --discount-rate)")
+    ap.add_argument("--discount-rate", type=float, help="annual discount rate as a fraction, e.g. 0.05")
+    ap.add_argument("--counterclaim", type=float, help="counterclaim amount (use with --counterclaim-probability)")
+    ap.add_argument("--counterclaim-probability", type=float)
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    ap.add_argument("--output", "-o", help="also write the report to this file")
+    args = ap.parse_args()
+    fmt = "json" if args.json else args.format
     try:
-        params = dict(DEFAULT_PARAMS)
-
-        if args.input:
-            with open(args.input, "r", encoding="utf-8") as f:
-                file_params = json.load(f)
-            params.update(file_params)
-        elif args.claimed is not None:
-            params["claimed_amount"] = args.claimed
-            if args.litigation_cost_a is not None:
-                params["litigation_cost_a"] = args.litigation_cost_a
-            if args.litigation_cost_b is not None:
-                params["litigation_cost_b"] = args.litigation_cost_b
-            if args.probability is not None:
-                params["success_probability"] = args.probability
-            if args.time_to_trial is not None:
-                params["time_to_trial_months"] = args.time_to_trial
+        src = args.input or args.file
+        if src:
+            try:
+                fh = sys.stdin if src == "-" else open(src, "r", encoding="utf-8")
+                with fh:
+                    raw = json.load(fh)
+            except FileNotFoundError:
+                raise InputError(f"file not found: {src}")
+            except json.JSONDecodeError as e:
+                raise InputError(f"invalid JSON in {src}: {e.msg} (line {e.lineno})")
+            except (UnicodeDecodeError, IsADirectoryError, PermissionError) as e:
+                raise InputError(f"cannot read {src}: {e.__class__.__name__}")
         else:
-            parser.print_help()
-            sys.exit(1)
-
-        if params["claimed_amount"] <= 0:
-            print("Error: Claimed amount must be positive.", file=sys.stderr)
-            sys.exit(1)
-        if not (0 <= params["success_probability"] <= 1):
-            print("Error: Probability must be between 0 and 1.", file=sys.stderr)
-            sys.exit(1)
-
-        batna = calculate_batna_watna(params)
-        zopa = calculate_zopa(params, batna)
-        scenarios = generate_scenarios(params, batna, zopa)
-        sensitivity = build_sensitivity(params)
-
-        result = {
-            "parameters": params,
-            "batna_watna": batna,
-            "zopa": zopa,
-            "scenarios": scenarios,
-            "sensitivity": sensitivity,
-        }
-
-        if args.output:
-            with open(args.output, "w", encoding="utf-8") as f:
-                json.dump(result, f, indent=2, ensure_ascii=False)
-            print(f"Settlement analysis saved to {args.output}")
-        elif args.json:
-            print(json.dumps(result, indent=2, ensure_ascii=False))
-        else:
-            print(format_human_report(result))
-
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in input file: {e}", file=sys.stderr)
-        sys.exit(1)
-    except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+            flags = {"claimed_amount": args.claimed, "litigation_cost_a": args.litigation_cost_a,
+                     "litigation_cost_b": args.litigation_cost_b, "success_probability": args.probability,
+                     "time_to_trial_months": args.time_to_trial, "discount_rate_annual": args.discount_rate,
+                     "counterclaim_amount": args.counterclaim, "counterclaim_probability": args.counterclaim_probability}
+            raw = {k: v for k, v in flags.items() if v is not None}
+            if not raw:
+                raise InputError("no input: give a parameters file or --claimed/--litigation-cost-a/--litigation-cost-b/--probability")
+        res = build(raw)
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 2
+    out = json.dumps(res, indent=2, ensure_ascii=False) if fmt == "json" else render_text(res)
+    print(out)
+    if args.output:
+        try:
+            with open(args.output, "w", encoding="utf-8") as fh:
+                fh.write(out + "\n")
+        except OSError as e:
+            print(f"BLOCKED: cannot write {args.output}: {e}", file=sys.stderr)
+            return 2
+    return 1 if res["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

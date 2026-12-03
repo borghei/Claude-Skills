@@ -590,39 +590,49 @@ class MigrationPlanner:
         return "\n".join(output)
 
 
+VALID_TYPES = ("database", "service", "infrastructure", "api")
+
+
 def main():
     """Main function with command line interface"""
-    parser = argparse.ArgumentParser(description="Generate comprehensive migration plans")
+    parser = argparse.ArgumentParser(description="Generate a phased migration plan from a JSON spec (type, source, target, constraints). Exit 0 ok, 2 unusable input")
     parser.add_argument("--input", "-i", required=True, help="Input migration specification file (JSON)")
-    parser.add_argument("--output", "-o", help="Output file for migration plan (JSON)")
-    parser.add_argument("--format", "-f", choices=["json", "text", "both"], default="both",
-                       help="Output format")
+    parser.add_argument("--output", "-o", help="Output file for migration plan (JSON); text goes to the .txt beside it")
+    parser.add_argument("--format", "-f", choices=["json", "text", "both"], default="text", help="Output format (default text)")
+    parser.add_argument("--json", dest="as_json", action="store_true", help="Alias for --format json")
     parser.add_argument("--validate", action="store_true", help="Validate migration specification only")
-    
+
     args = parser.parse_args()
-    
+    if args.as_json:
+        args.format = "json"
+
     try:
-        # Load migration specification
         with open(args.input, 'r') as f:
             spec = json.load(f)
-        
-        # Validate required fields
-        required_fields = ["type", "source", "target"]
-        for field in required_fields:
-            if field not in spec:
+        if not isinstance(spec, dict):
+            print("Error: spec must be a JSON object", file=sys.stderr)
+            return 2
+        for field in ("type", "source", "target"):
+            if not spec.get(field):
                 print(f"Error: Missing required field '{field}' in specification", file=sys.stderr)
                 return 2
-        
+        if spec["type"] not in VALID_TYPES:
+            print(f"Error: type {spec['type']!r} is not one of {', '.join(VALID_TYPES)}", file=sys.stderr)
+            return 2
+        if "constraints" in spec and not isinstance(spec["constraints"], dict):
+            print("Error: 'constraints' must be an object", file=sys.stderr)
+            return 2
+
         if args.validate:
-            print("Migration specification is valid")
+            print(f"OK: specification is valid (type={spec['type']}, source={spec['source']!r}, target={spec['target']!r})")
             return 0
-        
-        # Generate migration plan
+
         planner = MigrationPlanner()
         plan = planner.generate_plan(spec)
-        
-        # Output results
-        if args.format in ["json", "both"]:
+        verdict = (f"OK: {len(plan.phases)} phases, {plan.estimated_duration_hours}h estimated, "
+                   f"complexity {plan.complexity}, {len(plan.risks)} risks")
+
+        if args.format in ("json", "both"):
             plan_dict = asdict(plan)
             if args.output:
                 with open(args.output, 'w') as f:
@@ -630,30 +640,25 @@ def main():
                 print(f"Migration plan saved to {args.output}")
             else:
                 print(json.dumps(plan_dict, indent=2))
-        
-        if args.format in ["text", "both"]:
+        if args.format in ("text", "both"):
             human_plan = planner.generate_human_readable_plan(plan)
-            text_output = args.output.replace('.json', '.txt') if args.output else None
-            if text_output:
+            if args.output:
+                text_output = args.output[:-5] + ".txt" if args.output.endswith(".json") else args.output + ".txt"
                 with open(text_output, 'w') as f:
                     f.write(human_plan)
                 print(f"Human-readable plan saved to {text_output}")
             else:
-                print("\n" + "="*80)
-                print("HUMAN-READABLE MIGRATION PLAN")
-                print("="*80)
                 print(human_plan)
-        
-    except FileNotFoundError:
-        print(f"Error: Input file '{args.input}' not found", file=sys.stderr)
+        print(verdict, file=sys.stderr if args.format == "json" else sys.stdout)
+    except FileNotFoundError as e:
+        print(f"Error: file not found: {e.filename}", file=sys.stderr)
         return 2
     except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in input file: {e}", file=sys.stderr)
+        print(f"Error: invalid JSON: {e}", file=sys.stderr)
         return 2
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         return 2
-    
     return 0
 
 

@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Doc Drift Detector - Claude Skills</title>
-  <meta name="description" content="Detect documentation drift against code changes, score staleness, validate API docs via AST parsing, and audit link integrity. Use when docs fall out of sync with code, preparing releases, running CI ">
+  <meta name="description" content="Finds documentation that no longer matches the code: git-history drift, a heuristic staleness score, Python API docs checked against the AST, and broken links/anchors, each finding quoted with a fix. ">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/doc-drift-detector.html">
   <meta property="og:title" content="Doc Drift Detector - Claude Skills">
-  <meta property="og:description" content="Detect documentation drift against code changes, score staleness, validate API docs via AST parsing, and audit link integrity. Use when docs fall out of sync with code, preparing releases, running CI ">
+  <meta property="og:description" content="Finds documentation that no longer matches the code: git-history drift, a heuristic staleness score, Python API docs checked against the AST, and broken links/anchors, each finding quoted with a fix. ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/doc-drift-detector.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Doc Drift Detector", "description": "Detect documentation drift against code changes, score staleness, validate API docs via AST parsing, and audit link integrity. Use when docs fall out of sync with code, preparing releases, running CI doc gates, or auditing doc accuracy.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/doc-drift-detector.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Doc Drift Detector", "description": "Finds documentation that no longer matches the code: git-history drift, a heuristic staleness score, Python API docs checked against the AST, and broken links/anchors, each finding quoted with a fix. Use when docs may be out of sync with code, before a release, in a CI doc gate, or after a refactor that renamed or moved files.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/doc-drift-detector.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Doc Drift Detector</h1>
-    <p class="page-subtitle">Detect documentation drift against code changes, score staleness, validate API docs via AST parsing, and audit link integrity. Use when docs fall out of sync with code, preparing releases, running CI doc gates, or auditing doc accuracy.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v2.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
+    <p class="page-subtitle">Finds documentation that no longer matches the code: git-history drift, a heuristic staleness score, Python API docs checked against the AST, and broken links/anchors, each finding quoted with a fix. Use when docs may be out of sync with code, before a release, in a CI doc gate, or after a refactor that renamed or moved files.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v2.2.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 5 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">documentation</span><span class="tag">staleness</span><span class="tag">api-docs</span><span class="tag">drift-analysis</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,9 +395,9 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Doc Drift Detector (Engineering domain).
 
-Detect documentation drift against code changes, score staleness, validate API docs via AST parsing, and audit link integrity. Use when docs fall out of sync with code, preparing releases, running CI doc gates, or auditing doc accuracy.
+Finds documentation that no longer matches the code: git-history drift, a heuristic staleness score, Python API docs checked against the AST, and broken links/anchors, each finding quoted with a fix. Use when docs may be out of sync with code, before a release, in a CI doc gate, or after a refactor that renamed or moved files.
 
-The agent detects documentation drift by mapping code directories to their docs, comparing git modification histories, extracting Python function signatures via AST, validating every markdown link and anchor, and scoring freshness on a weighted 0-100 scale. All four CLI tools use the Python standard
+The agent detects documentation drift by mapping code directories to their docs, comparing git modification histories, extracting Python function signatures via AST, validating every markdown link and anchor, and scoring freshness on a heuristic 0-100 scale. All four CLI tools use the Python standar
 
 ## How to Help
 When the user asks for help in this domain:
@@ -415,9 +417,9 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Doc Drift Detector (Engineering domain).
 
-Detect documentation drift against code changes, score staleness, validate API docs via AST parsing, and audit link integrity. Use when docs fall out of sync with code, preparing releases, running CI doc gates, or auditing doc accuracy.
+Finds documentation that no longer matches the code: git-history drift, a heuristic staleness score, Python API docs checked against the AST, and broken links/anchors, each finding quoted with a fix. Use when docs may be out of sync with code, before a release, in a CI doc gate, or after a refactor that renamed or moved files.
 
-The agent detects documentation drift by mapping code directories to their docs, comparing git modification histories, extracting Python function signatures via AST, validating every markdown link and anchor, and scoring freshness on a weighted 0-100 scale. All four CLI tools use the Python standard
+The agent detects documentation drift by mapping code directories to their docs, comparing git modification histories, extracting Python function signatures via AST, validating every markdown link and anchor, and scoring freshness on a heuristic 0-100 scale. All four CLI tools use the Python standar
 
 ## How to Help
 When the user asks for help in this domain:
@@ -447,13 +449,13 @@ I want you to help me set up a reusable AI skill that I can use in future conver
 
 # Documentation Drift Detector
 
-The agent detects documentation drift by mapping code directories to their docs, comparing git modification histories, extracting Python function signatures via AST, validating every markdown link and anchor, and scoring freshness on a weighted 0-100 scale. All four CLI tools use the Python standard library only.
+The agent detects documentation drift by mapping code directories to their docs, comparing git modification histories, extracting Python function signatures via AST, validating every markdown link and anchor, and scoring freshness on a heuristic 0-100 scale. All four CLI tools use the Python standard library only.
 
 ## Core Capabilities
 
 - **Full drift analysis** — map docs to code, compare git histories, detect renamed files, version drift, broken references, and structural gaps; classify each issue by category, severity, and fix type.
 - **API doc validation** — AST-based extraction of Python signatures/classes compared against markdown API docs (undocumented items, phantom docs, parameter mismatches, deprecations).
-- **Staleness scoring** — weighted 0-100 freshness score across five dimensions with CI threshold gates and README-focused mode.
+- **Staleness scoring** — heuristic 0-100 freshness score across five dimensions (unmeasurable ones excluded) with CI threshold gates and README-focused mode.
 - **Link integrity audit** — validate local files, anchors, cross-document anchors, images, case-sensitivity, and duplicate anchors; optional external URL checks.
 - **Drift classification** — structural, factual, referential, temporal, semantic categories, each tagged `[AUTO]`/`[SEMI]`/`[MANUAL]` for fix routing.
 - **CI/CD integration** — non-zero exit codes, JSON output, GitHub Actions and pre-commit recipes for ongoing monitoring.
@@ -488,22 +490,49 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python3 scripts/link_checker.py . --broken-only                       # this skill&#x27;s own docs: clean (exit 0)
-python3 scripts/api_doc_validator.py scripts references --recursive    # undocumented helpers are reported
-python3 scripts/drift_analyzer.py /path/to/repo --min-severity medium --fail-on high
-python3 scripts/doc_staleness_scorer.py /path/to/repo --threshold 60 --json
+python3 scripts/link_checker.py assets/links_flawed                      # exit 1, each broken link with a fix
+python3 scripts/api_doc_validator.py assets/api_flawed/src assets/api_flawed/docs   # exit 1
+python3 scripts/drift_analyzer.py assets/flawed_repo.bundle --as-of 2026-12-01      # exit 1
+python3 scripts/doc_staleness_scorer.py assets/flawed_repo.bundle --as-of 2026-12-01 --format json
 ```
+
+Real output (`doc_staleness_scorer.py assets/flawed_repo.bundle --as-of 2026-12-01`, excerpt):
+
+```text
+Aggregate: 0.0/100 (abandoned), gate 60
+FINDINGS (worst file first):
+  README.md [code_doc_alignment]
+    Input: references missing: docs/setup.md, lib/old_parser.py, src/missing.py
+    Fix:   Point each reference at the file&#x27;s current path, or delete the sentence that mentions it
+FIX aggregate 0.0 is below 60 across 1 doc(s)
+```
+
+On your own repo use a checkout path instead of the `.bundle` file. `assets/sound_repo.bundle` and
+`assets/flawed_repo.bundle` are frozen git histories (`git bundle create`); the tools clone a bundle into a
+temporary directory, so no history is needed on disk. `--as-of` pins &quot;today&quot; so results are reproducible.
 
 ## Tools Overview
 
-| Tool | What it does | Key flags | Exit codes |
-|------|--------------|-----------|------------|
-| `link_checker.py &lt;path&gt;` | Local files, anchors (GitHub slug rules), cross-doc anchors, images, case mismatches, duplicate anchors; ignores fenced and inline code | `--broken-only`, `--check-external`, `--json` | 0 clean, 1 broken links or duplicate anchors, 2 bad path |
-| `api_doc_validator.py &lt;src&gt; &lt;docs&gt;` | Python AST vs docs: missing, undocumented and mismatched functions/classes/parameters | `--recursive`, `--include-private`, `--json` | 0 no documented-but-missing items, 1 mismatches, 2 bad path |
-| `drift_analyzer.py &lt;repo&gt;` | Structural, factual, referential, temporal and semantic drift from git history | `--min-severity` (what to report), `--fail-on` (what fails, default high), `--scope`, `--doc-patterns`, `--json` | 0, 1 issue at/above `--fail-on`, 2 not a directory or not a git checkout |
-| `doc_staleness_scorer.py &lt;repo&gt;` | Weighted 0-100 freshness per doc (age, code alignment, links, completeness, accuracy) | `--threshold`, `--readme-focus`, `--required-sections`, `--weight-*`, `--json` | 0, 1 aggregate below threshold, 2 bad path |
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `link_checker.py &lt;dir-or-file&gt;` | Local files, anchors (GitHub slug rules), cross-doc anchors, images, duplicate anchors; ignores fenced and inline code. External URLs are &quot;not checked&quot; unless asked | `--broken-only`, `--check-external`, `--format text\|json` |
+| `api_doc_validator.py &lt;src&gt; &lt;docs&gt;` | Python AST vs markdown docs: documented-but-missing, undocumented, parameter mismatches; builtins and third-party names in docs are ignored | `--recursive`, `--include-private`, `--format` |
+| `drift_analyzer.py &lt;repo\|.bundle&gt;` | Structural, factual, referential, temporal, semantic drift from git history; quotes the doc line and gives a fix | `--min-severity`, `--fail-on`, `--scope`, `--doc-patterns`, `--as-of`, `--format` |
+| `doc_staleness_scorer.py &lt;repo\|.bundle&gt;` | Heuristic 0-100 score per doc from five dimensions; unmeasurable dimensions are excluded, not defaulted | `--threshold` (default 60), `--readme-focus`, `--required-sections`, `--weight-*`, `--as-of`, `--format` |
 
-All tools are Python stdlib only; `drift_analyzer.py` and the scorer read git history through the `git` command.
+`--json` still works as an alias of `--format json`. Standard library only; the git tools call the `git` command.
+`scripts/_repo_input.py` is a helper module, not a command.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no broken links; no high/medium API issue; no drift at or above `--fail-on` (default high); aggregate score at or above the threshold |
+| 1 | Findings to act on (each prints the quoted input and a fix); for the scorer, aggregate below the threshold or nothing measurable |
+| 2 | Unusable input, one `BLOCKED:` line on stderr: missing path, not a git repo or valid bundle, no commits, no docs, no Python functions or classes, bad `--as-of` |
+
+The scorer&#x27;s weights, the age curve, the 60 gate and the drift tool&#x27;s severity cut-offs (more than 5 or 20 changed
+files, 180 or 365 days) are internal heuristics, not published benchmarks; the report says so.
 
 ## Anti-Patterns
 
@@ -531,7 +560,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 ## Files
 
 - `scripts/link_checker.py`, `scripts/api_doc_validator.py`, `scripts/drift_analyzer.py`, `scripts/doc_staleness_scorer.py` — the tools above.
-- [assets/drift_report_template.md](assets/drift_report_template.md) — report template; [assets/sample_drift_data.json](assets/sample_drift_data.json) — example of a combined report&#x27;s shape (illustrative data, not tool input).
+- [assets/drift_report_template.md](assets/drift_report_template.md) — report template; [assets/sample_drift_data.json](assets/sample_drift_data.json) — example of a combined report&#x27;s shape (illustrative data, not tool input); `assets/*_repo.bundle`, `assets/api_*`, `assets/links_*` — sound / flawed / malformed samples listed in `assets/contract.json`.
 
 ## Scope &amp; Limitations
 
@@ -577,7 +606,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Doc Drift Detector&quot;**
-   - Description: &quot;Detect documentation drift against code changes, score staleness, validate API docs via AST parsing, and audit link integrity. Use when docs fall out of sync with code, preparing releases, running CI doc gates, or auditing doc accuracy.&quot;
+   - Description: &quot;Finds documentation that no longer matches the code: git-history drift, a heuristic staleness score, Python API docs checked against the AST, and broken links/anchors, each finding quoted with a fix. Use when docs may be out of sync with code, before a release, in a CI doc gate, or after a refactor that renamed or moved files.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -602,13 +631,13 @@ I want you to help me set up a reusable AI skill that I can use in future conver
 
 # Documentation Drift Detector
 
-The agent detects documentation drift by mapping code directories to their docs, comparing git modification histories, extracting Python function signatures via AST, validating every markdown link and anchor, and scoring freshness on a weighted 0-100 scale. All four CLI tools use the Python standard library only.
+The agent detects documentation drift by mapping code directories to their docs, comparing git modification histories, extracting Python function signatures via AST, validating every markdown link and anchor, and scoring freshness on a heuristic 0-100 scale. All four CLI tools use the Python standard library only.
 
 ## Core Capabilities
 
 - **Full drift analysis** — map docs to code, compare git histories, detect renamed files, version drift, broken references, and structural gaps; classify each issue by category, severity, and fix type.
 - **API doc validation** — AST-based extraction of Python signatures/classes compared against markdown API docs (undocumented items, phantom docs, parameter mismatches, deprecations).
-- **Staleness scoring** — weighted 0-100 freshness score across five dimensions with CI threshold gates and README-focused mode.
+- **Staleness scoring** — heuristic 0-100 freshness score across five dimensions (unmeasurable ones excluded) with CI threshold gates and README-focused mode.
 - **Link integrity audit** — validate local files, anchors, cross-document anchors, images, case-sensitivity, and duplicate anchors; optional external URL checks.
 - **Drift classification** — structural, factual, referential, temporal, semantic categories, each tagged `[AUTO]`/`[SEMI]`/`[MANUAL]` for fix routing.
 - **CI/CD integration** — non-zero exit codes, JSON output, GitHub Actions and pre-commit recipes for ongoing monitoring.
@@ -643,22 +672,49 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python3 scripts/link_checker.py . --broken-only                       # this skill&#x27;s own docs: clean (exit 0)
-python3 scripts/api_doc_validator.py scripts references --recursive    # undocumented helpers are reported
-python3 scripts/drift_analyzer.py /path/to/repo --min-severity medium --fail-on high
-python3 scripts/doc_staleness_scorer.py /path/to/repo --threshold 60 --json
+python3 scripts/link_checker.py assets/links_flawed                      # exit 1, each broken link with a fix
+python3 scripts/api_doc_validator.py assets/api_flawed/src assets/api_flawed/docs   # exit 1
+python3 scripts/drift_analyzer.py assets/flawed_repo.bundle --as-of 2026-12-01      # exit 1
+python3 scripts/doc_staleness_scorer.py assets/flawed_repo.bundle --as-of 2026-12-01 --format json
 ```
+
+Real output (`doc_staleness_scorer.py assets/flawed_repo.bundle --as-of 2026-12-01`, excerpt):
+
+```text
+Aggregate: 0.0/100 (abandoned), gate 60
+FINDINGS (worst file first):
+  README.md [code_doc_alignment]
+    Input: references missing: docs/setup.md, lib/old_parser.py, src/missing.py
+    Fix:   Point each reference at the file&#x27;s current path, or delete the sentence that mentions it
+FIX aggregate 0.0 is below 60 across 1 doc(s)
+```
+
+On your own repo use a checkout path instead of the `.bundle` file. `assets/sound_repo.bundle` and
+`assets/flawed_repo.bundle` are frozen git histories (`git bundle create`); the tools clone a bundle into a
+temporary directory, so no history is needed on disk. `--as-of` pins &quot;today&quot; so results are reproducible.
 
 ## Tools Overview
 
-| Tool | What it does | Key flags | Exit codes |
-|------|--------------|-----------|------------|
-| `link_checker.py &lt;path&gt;` | Local files, anchors (GitHub slug rules), cross-doc anchors, images, case mismatches, duplicate anchors; ignores fenced and inline code | `--broken-only`, `--check-external`, `--json` | 0 clean, 1 broken links or duplicate anchors, 2 bad path |
-| `api_doc_validator.py &lt;src&gt; &lt;docs&gt;` | Python AST vs docs: missing, undocumented and mismatched functions/classes/parameters | `--recursive`, `--include-private`, `--json` | 0 no documented-but-missing items, 1 mismatches, 2 bad path |
-| `drift_analyzer.py &lt;repo&gt;` | Structural, factual, referential, temporal and semantic drift from git history | `--min-severity` (what to report), `--fail-on` (what fails, default high), `--scope`, `--doc-patterns`, `--json` | 0, 1 issue at/above `--fail-on`, 2 not a directory or not a git checkout |
-| `doc_staleness_scorer.py &lt;repo&gt;` | Weighted 0-100 freshness per doc (age, code alignment, links, completeness, accuracy) | `--threshold`, `--readme-focus`, `--required-sections`, `--weight-*`, `--json` | 0, 1 aggregate below threshold, 2 bad path |
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `link_checker.py &lt;dir-or-file&gt;` | Local files, anchors (GitHub slug rules), cross-doc anchors, images, duplicate anchors; ignores fenced and inline code. External URLs are &quot;not checked&quot; unless asked | `--broken-only`, `--check-external`, `--format text\|json` |
+| `api_doc_validator.py &lt;src&gt; &lt;docs&gt;` | Python AST vs markdown docs: documented-but-missing, undocumented, parameter mismatches; builtins and third-party names in docs are ignored | `--recursive`, `--include-private`, `--format` |
+| `drift_analyzer.py &lt;repo\|.bundle&gt;` | Structural, factual, referential, temporal, semantic drift from git history; quotes the doc line and gives a fix | `--min-severity`, `--fail-on`, `--scope`, `--doc-patterns`, `--as-of`, `--format` |
+| `doc_staleness_scorer.py &lt;repo\|.bundle&gt;` | Heuristic 0-100 score per doc from five dimensions; unmeasurable dimensions are excluded, not defaulted | `--threshold` (default 60), `--readme-focus`, `--required-sections`, `--weight-*`, `--as-of`, `--format` |
 
-All tools are Python stdlib only; `drift_analyzer.py` and the scorer read git history through the `git` command.
+`--json` still works as an alias of `--format json`. Standard library only; the git tools call the `git` command.
+`scripts/_repo_input.py` is a helper module, not a command.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no broken links; no high/medium API issue; no drift at or above `--fail-on` (default high); aggregate score at or above the threshold |
+| 1 | Findings to act on (each prints the quoted input and a fix); for the scorer, aggregate below the threshold or nothing measurable |
+| 2 | Unusable input, one `BLOCKED:` line on stderr: missing path, not a git repo or valid bundle, no commits, no docs, no Python functions or classes, bad `--as-of` |
+
+The scorer&#x27;s weights, the age curve, the 60 gate and the drift tool&#x27;s severity cut-offs (more than 5 or 20 changed
+files, 180 or 365 days) are internal heuristics, not published benchmarks; the report says so.
 
 ## Anti-Patterns
 
@@ -686,7 +742,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 ## Files
 
 - `scripts/link_checker.py`, `scripts/api_doc_validator.py`, `scripts/drift_analyzer.py`, `scripts/doc_staleness_scorer.py` — the tools above.
-- [assets/drift_report_template.md](assets/drift_report_template.md) — report template; [assets/sample_drift_data.json](assets/sample_drift_data.json) — example of a combined report&#x27;s shape (illustrative data, not tool input).
+- [assets/drift_report_template.md](assets/drift_report_template.md) — report template; [assets/sample_drift_data.json](assets/sample_drift_data.json) — example of a combined report&#x27;s shape (illustrative data, not tool input); `assets/*_repo.bundle`, `assets/api_*`, `assets/links_*` — sound / flawed / malformed samples listed in `assets/contract.json`.
 
 ## Scope &amp; Limitations
 
@@ -732,7 +788,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Doc Drift Detector&quot;**
-   - Description: &quot;Detect documentation drift against code changes, score staleness, validate API docs via AST parsing, and audit link integrity. Use when docs fall out of sync with code, preparing releases, running CI doc gates, or auditing doc accuracy.&quot;
+   - Description: &quot;Finds documentation that no longer matches the code: git-history drift, a heuristic staleness score, Python API docs checked against the AST, and broken links/anchors, each finding quoted with a fix. Use when docs may be out of sync with code, before a release, in a CI doc gate, or after a refactor that renamed or moved files.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -792,12 +848,26 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python engineering/doc-drift-detector/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code>python3 scripts/link_checker.py . --broken-only                       # this skill&#x27;s own docs: clean (exit 0)
-python3 scripts/api_doc_validator.py scripts references --recursive    # undocumented helpers are reported
-python3 scripts/drift_analyzer.py /path/to/repo --min-severity medium --fail-on high
-python3 scripts/doc_staleness_scorer.py /path/to/repo --threshold 60 --json
+  <h2>Quick Start</h2><pre><code>python3 scripts/link_checker.py assets/links_flawed                      # exit 1, each broken link with a fix
+python3 scripts/api_doc_validator.py assets/api_flawed/src assets/api_flawed/docs   # exit 1
+python3 scripts/drift_analyzer.py assets/flawed_repo.bundle --as-of 2026-12-01      # exit 1
+python3 scripts/doc_staleness_scorer.py assets/flawed_repo.bundle --as-of 2026-12-01 --format json
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+
+Real output (`doc_staleness_scorer.py assets/flawed_repo.bundle --as-of 2026-12-01`, excerpt):
+
+<pre><code>Aggregate: 0.0/100 (abandoned), gate 60
+FINDINGS (worst file first):
+  README.md [code_doc_alignment]
+    Input: references missing: docs/setup.md, lib/old_parser.py, src/missing.py
+    Fix:   Point each reference at the file&#x27;s current path, or delete the sentence that mentions it
+FIX aggregate 0.0 is below 60 across 1 doc(s)
+</code></pre>
+
+On your own repo use a checkout path instead of the `.bundle` file. `assets/sound_repo.bundle` and
+`assets/flawed_repo.bundle` are frozen git histories (`git bundle create`); the tools clone a bundle into a
+temporary directory, so no history is needed on disk. `--as-of` pins "today" so results are reproducible.
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/doc-drift-detector/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

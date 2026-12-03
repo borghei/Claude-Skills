@@ -1,0 +1,4 @@
+name,region,capacity,ramping
+Rep A,West,1.0,false
+Rep B,East,1.0,false
+Rep C,Central,1.0,false

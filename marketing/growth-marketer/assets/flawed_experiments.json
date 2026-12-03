@@ -1,0 +1,5 @@
+[
+ {"name": "Make it better", "hypothesis": "Improve the homepage", "impact": 8, "confidence": 7},
+ {"name": "Big redesign", "hypothesis": "If we redesign, then growth will rise because it looks nicer", "metric": "growth", "impact": 15, "confidence": 5, "ease": 2},
+ {"name": "Referral credit test", "hypothesis": "If we give $10 credit, then referrals double because reward lowers cost", "metric": "referral rate", "impact": 6, "confidence": 8, "ease": 7}
+]

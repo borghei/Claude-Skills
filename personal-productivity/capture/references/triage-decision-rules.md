@@ -31,7 +31,7 @@ have been deleted.
 
 ## 2. The 2-minute rule, correctly applied
 
-**[PROVEN] If an item takes less than 2 minutes, do it during processing rather
+**[RECOMMENDED] If an item takes less than 2 minutes, do it during processing rather
 than filing it.**
 
 The rationale is arithmetic, not motivational: filing an item, re-reading it
@@ -169,7 +169,7 @@ finding those entries is the main job of the weekly pass.
 
 ## 6. The weekly inbox-zero pass
 
-**[PROVEN] 30-45 minutes, weekly, same slot, defended.** This is the load-bearing
+**[RECOMMENDED] 30-45 minutes, weekly, same slot, defended.** This is the load-bearing
 habit. Everything else degrades gracefully; this does not.
 
 ### Sequence (45 minutes)
@@ -194,7 +194,7 @@ weekly is how a five-item inbox becomes a fifty-item one.
 **Escape hatch:** when the backlog is genuinely too large for one session
 (typically the first pass, or after a holiday), declare inbox bankruptcy on
 anything older than 60 days — move it wholesale to a `backlog-archive` file and
-process only the recent items. You will retrieve fewer than 5% of the archived
+process only the recent items. You will probably retrieve few of the archived
 items, and the alternative is skipping the pass entirely.
 
 ---
@@ -221,7 +221,7 @@ items, and the alternative is skipping the pass entirely.
 | Per-item processing time | 60-90 sec | Longer means you are doing the work, not deciding about it |
 | Stale threshold | 14 days | One missed weekly pass is recoverable; two signals habit failure |
 | Rotten threshold | 45 days | Three missed passes — the item is almost certainly a drop |
-| Drop rate at processing | 15-25% | Below this, you are filtering too early at capture time |
+| Drop rate at processing | 15-25% (heuristic) | Below this, you are filtering too early at capture time |
 | Post-pass inbox size | 0-3 | Anything above 10 means decisions were deferred, not made |
 | Someday review cadence | Monthly | Weekly is too often to be useful; quarterly lets it rot |
 
@@ -260,7 +260,7 @@ Three things worth noticing:
   sitting and your mind knows it.
 - **Item 13 is an action despite taking 40 minutes.** Duration is irrelevant to
   the action/project distinction; step count is the only test.
-- **Only one item was dropped**, below the healthy 15-25% band. That is a signal
+- **Only one item was dropped**, below the 15-25% heuristic band. That is a signal
   the capture habit is filtering too early — the log contains only items already
   judged worth keeping.
 

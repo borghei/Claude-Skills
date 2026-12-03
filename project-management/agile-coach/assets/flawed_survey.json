@@ -1,0 +1,66 @@
+{
+  "team": "Team Beta",
+  "date": "2026-03-21",
+  "respondents": [
+    {
+      "name": "Dan",
+      "scores": {
+        "psychological_safety": 1,
+        "delivery_pace": 3,
+        "code_quality": 2,
+        "learning": 3,
+        "collaboration": 4,
+        "fun": 2,
+        "mission_clarity": 5,
+        "autonomy": 1,
+        "support": 3,
+        "sustainable_pace": 1
+      }
+    },
+    {
+      "name": "Eve",
+      "scores": {
+        "psychological_safety": 2,
+        "delivery_pace": 4,
+        "code_quality": 3,
+        "learning": 2,
+        "collaboration": 4,
+        "fun": 2,
+        "mission_clarity": 2,
+        "autonomy": 2,
+        "support": 2,
+        "sustainable_pace": 2
+      }
+    },
+    {
+      "name": "Fay",
+      "scores": {
+        "psychological_safety": 2,
+        "delivery_pace": 3,
+        "code_quality": 2,
+        "learning": 3,
+        "collaboration": 3,
+        "fun": 1,
+        "mission_clarity": 2,
+        "autonomy": 2,
+        "support": 3,
+        "sustainable_pace": 1
+      }
+    },
+    {
+      "name": "Gus",
+      "scores": {
+        "psychological_safety": 1,
+        "delivery_pace": 4,
+        "code_quality": 2,
+        "learning": 3,
+        "collaboration": 5,
+        "fun": 3,
+        "mission_clarity": 3,
+        "autonomy": 2,
+        "support": 2,
+        "sustainable_pace": 2
+      }
+    }
+  ]
+}

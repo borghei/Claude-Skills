@@ -1,9 +1,9 @@
 ---
 name: pitch-deck-reviewer
 description: >
-  Score a pitch deck's structure and content against YC, Sequoia, and a16z
-  heuristics. Use before sending a deck to investors, practicing a pitch, or
-  reviewing a seed or Series A fundraising deck.
+  Review a pitch deck summary for missing slides and evidence-free slides at
+  seed or Series A, with a rewrite for each gap. Use when preparing a deck to
+  send to investors, practicing a pitch, or checking a deck before a fundraise.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -49,9 +49,9 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-1. Summarize each slide as one bullet in `deck_summary.md` (slide number + title + 1-2 sentences of content)
-2. Run: `python scripts/deck_structure_scorer.py deck_summary.md`
-3. Address gaps; iterate
+1. Summarize each slide as one numbered line in `deck_summary.md` (copy `assets/deck_summary_template.md`).
+2. Run: `python3 scripts/deck_structure_scorer.py deck_summary.md`
+3. Fix the findings, in the order listed, and re-run until it prints `PASS`.
 
 ---
 
@@ -80,17 +80,40 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### deck_structure_scorer.py
 
-Reads a markdown file describing the deck slide-by-slide and scores it against required slides per stage.
+Parses the summary into slides (numbered lines, `Slide N:` lines or `##` headings), matches each required slide **by slide title**, and checks that evidence slides carry a figure (traction, market, unit economics, customers), the ask carries an amount, and other slides have real content. It reports no score: a keyword check cannot rank decks, only find gaps.
 
 ```bash
-python scripts/deck_structure_scorer.py deck_summary.md
-python scripts/deck_structure_scorer.py deck_summary.md --json
-
-# For Series A
-python scripts/deck_structure_scorer.py deck_summary.md --stage series-a
+python3 scripts/deck_structure_scorer.py deck_summary.md
+python3 scripts/deck_structure_scorer.py deck_summary.md --stage series-a --format json
 ```
 
-Stages: `seed` (default), `series-a`.
+Stages: `seed` (default), `series-a`. `--json` is kept as an alias for `--format json`. Input may also be given as `--input FILE`.
+
+Real output on the flawed sample (`python3 scripts/deck_structure_scorer.py assets/flawed_deck_seed.md`, excerpt):
+
+```
+Read: 7 slides (1 Title; 2 Problem; 3 Solution; 4 Market; 5 Traction; 6 Team; 7 Ask)
+[weak-slide] Traction
+  Input: 5. Traction - Strong growth and great customer love.
+  Problem: no number on a slide that must carry evidence
+  Rule: at least 1 figure
+  Fix: Replace adjectives with figures and a period: '$80k -> $312k MRR over 12 months, <N> customers, <N>% MoM'.
+[missing-slide] Why now
+  ...
+FIX 10 issues
+```
+
+Each finding quotes the slide, names the rule and threshold, and gives a rewrite. Missing slides are also listed as a paste-ready outline, followed by at most three next actions.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `PASS`: every required slide present with evidence |
+| 1 | `FIX n issues`: missing or weak slides, slide count outside range, placeholders |
+| 2 | Unusable input: missing or empty file, fewer than 3 slides parsed, or half or more slides still template placeholders (one-line `BLOCKED:` message) |
+
+Slide-count limits are a heuristic from `references/pitch_deck_heuristics.md` (seed 8-14, Series A 10-18), not a measured benchmark.
 
 ---
 
@@ -110,7 +133,7 @@ Stages: `seed` (default), `series-a`.
 
 **Important Caveats:**
 - The score depends on the summary the user writes. Vague summaries produce false gaps, and keyword-heavy ones can pass a slide that is weak.
-- Slides are matched by keyword patterns per category, not by reading the deck.
+- Slides are matched by their title, and evidence is checked by the presence of figures, not by reading the deck; a made-up number passes.
 - The heuristics reflect public guidance from YC, Sequoia and a16z. Individual investors differ, and the guidance changes over time.
 
 ---
@@ -123,7 +146,8 @@ Stages: `seed` (default), `series-a`.
 
 ## Templates
 
-- **`assets/deck_summary_template.md`** — Slide-by-slide summary template
+- **`assets/deck_summary_template.md`** — Slide-by-slide summary template (a template: the tool refuses it until filled)
+- **`assets/sample_deck_seed.md`**, **`sample_deck_series_a.md`**, **`flawed_deck_seed.md`**, **`malformed_deck.md`** — sound, flawed and malformed samples
 
 ---
 

@@ -1,0 +1,7 @@
+{
+  "project": "Example Web App",
+  "findings": [
+    {"severity": "P9", "category": "functional", "title": "Severity is not on the P0-P4 scale"},
+    "this entry is not an object"
+  ]
+}

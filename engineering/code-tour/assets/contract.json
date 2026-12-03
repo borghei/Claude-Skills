@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/tour_propose.py",
+      "args": [
+        "--repo",
+        "."
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/tour_propose.py",
+      "args": [
+        "--repo",
+        ".",
+        "--max-stops",
+        "2",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/tour_propose.py",
+      "args": [
+        "--repo",
+        "assets"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/tour_propose.py",
+      "args": [
+        "--repo",
+        ".",
+        "--max-stops",
+        "0"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/tour_render.py",
+      "args": [
+        "--input",
+        "assets/sound_tour.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/tour_render.py",
+      "args": [
+        "--input",
+        "assets/sound_tour.json",
+        "--audit-only"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/tour_render.py",
+      "args": [
+        "--input",
+        "assets/flawed_tour.json",
+        "--audit-only"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/tour_render.py",
+      "args": [
+        "--input",
+        "assets/flawed_tour.json",
+        "--audit-only",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/tour_render.py",
+      "args": [
+        "--input",
+        "assets/malformed_tour.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/tour_validate.py",
+      "args": [
+        "--tour",
+        "assets/sound_tour.json",
+        "--repo",
+        "."
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/tour_validate.py",
+      "args": [
+        "--tour",
+        "assets/flawed_tour.json",
+        "--repo",
+        "."
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/tour_validate.py",
+      "args": [
+        "--tour",
+        "assets/flawed_tour.json",
+        "--repo",
+        ".",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/tour_validate.py",
+      "args": [
+        "--tour",
+        "assets/malformed_tour.json",
+        "--repo",
+        "."
+      ],
+      "exit": 2
+    }
+  ]
+}

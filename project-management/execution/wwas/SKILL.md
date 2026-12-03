@@ -3,7 +3,7 @@ name: wwas
 description: >
   Writes and grades Why-What-Acceptance backlog items so each one traces to an OKR
   and passes INVEST before a sprint. Use when writing backlog items, checking sprint
-  readiness, or finding work that serves no objective.
+  readiness from a backlog JSON, or finding work that serves no objective.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.1
@@ -58,26 +58,37 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
-All three read a backlog JSON (`items[]` with `title`, `why`, `what`, `acceptance_criteria`, optional `design_link`, `okr_ref`; the alignment checker also reads `okrs[]` with `id`, `name`, `keywords`). Each prints text or `--format json` (`--json` is the same), and `--example` prints a valid input.
+All three read a backlog JSON: `items[]` with `title`, `why`, `what`, `acceptance_criteria`, optional `design_link`, `okr_ref`, `dependencies`, `story_points`. The alignment checker also needs `okrs[]` with `id`, `name`, `keywords`. Input is `--items FILE` / `--backlog FILE` or the file as a positional argument; `--format text|json` (`--json` is an alias); `--example` prints a valid input. Every finding quotes the item text and gives a rewrite or a value to change.
 
-| Tool | Flag | Checks |
-|------|------|--------|
-| `invest_gate_checker.py` | `--items FILE` | Six INVEST gates per item. Testable needs at least half the criteria to name an observable behaviour or threshold; Estimable needs 4+ criteria. **Gate:** exits 1 if any item is FAIL or CONDITIONAL. |
-| `wwas_quality_scorer.py` | `--items FILE` | 0-100 per item for Why (metric, objective), What (length, design link) and criteria (count, edge cases). |
-| `backlog_alignment_checker.py` | `--backlog FILE` | Which items map to which OKR (by `okr_ref` or keywords), unaligned items, OKRs with no items. |
+| Tool | Checks |
+|------|--------|
+| `invest_gate_checker.py` | Six INVEST gates per item. Testable needs at least half the criteria to name an observable behaviour or number; Estimable needs 50+ chars of What and 4+ criteria; Small is 8 points or 8 criteria (team heuristic). |
+| `wwas_quality_scorer.py` | 0-100 per item (internal heuristic, 80+ = Sprint Ready) for Why, What and criteria. A near-empty item scores 10-15; the ready sample averages 85. |
+| `backlog_alignment_checker.py` | Which items map to which OKR (by `okr_ref` or whole-word keyword in the Why), unaligned items, OKRs with no items, unknown `okr_ref` ids. |
 
 ```bash
-# Sprint-ready backlog: all tools report clean, the gate exits 0
 python3 project-management/execution/wwas/scripts/invest_gate_checker.py \
-  --items project-management/execution/wwas/assets/sample_backlog_ready.json
-# Mixed backlog: two items with a feature-as-Why and vague criteria; the gate exits 1
-python3 project-management/execution/wwas/scripts/invest_gate_checker.py \
-  --items project-management/execution/wwas/assets/sample_backlog.json
-python3 project-management/execution/wwas/scripts/backlog_alignment_checker.py \
-  --backlog project-management/execution/wwas/assets/sample_backlog.json
+  project-management/execution/wwas/assets/flawed_backlog.json
 ```
 
-**Exit codes:** `0` report produced (for the INVEST checker: every item sprint-ready) · `1` INVEST checker only: at least one item not ready · `2` missing or unreadable file, invalid JSON, or the wrong shape.
+```
+INVEST Gate Check (WWAS)
+Read: 4 item(s)
+Pass: 1  |  Conditional: 2  |  Fail: 1
+  [CONDITIONAL - Fix before sprint] API Rate Limit Docs (5/6)
+    [FAIL] TESTABLE: 0/4 criteria name an observable behaviour or number; not testable: 'Docs cover all endpoints'; ...
+    -> TESTABLE: Rewrite 'Docs cover all endpoints' as '<thing> <does> <expected result> <under condition>', ...
+FIX 3 of 4 items not sprint-ready
+```
+
+```bash
+python3 project-management/execution/wwas/scripts/wwas_quality_scorer.py project-management/execution/wwas/assets/sample_backlog_ready.json
+python3 project-management/execution/wwas/scripts/backlog_alignment_checker.py project-management/execution/wwas/assets/flawed_backlog.json --format json
+```
+
+**Exit codes (all three):** `0` every item is sprint-ready / aligned (verdict `PASS`) | `1` findings: at least one item not ready, unaligned, or an OKR with no items (verdict `FIX ...`) | `2` unusable input: missing or unreadable file, invalid JSON, empty `items[]` (or empty `okrs[]` for the alignment checker), wrong field types. One-line message on stderr, no traceback.
+
+Samples in `assets/`: `sample_backlog_ready.json` (exit 0), `flawed_backlog.json` (exit 1), `malformed_backlog.json` (exit 2); `contract.json` lists the runs.
 
 The checks are keyword heuristics. A pass means the item has the right parts, not that the Why is true or the criteria are the right ones; read the items too.
 
@@ -133,9 +144,11 @@ Load the reference that matches the task; keep this file lean and pull detail on
 | File | Purpose |
 |------|---------|
 | `scripts/invest_gate_checker.py` | INVEST gate (exit 1 when not sprint-ready) |
-| `scripts/wwas_quality_scorer.py` | Per-item WWAS quality score |
-| `scripts/backlog_alignment_checker.py` | Item-to-OKR alignment and coverage |
-| `assets/sample_backlog_ready.json` | Two sprint-ready items; gate exits 0 |
-| `assets/sample_backlog.json` | Four items, two not ready; gate exits 1 |
+| `scripts/wwas_quality_scorer.py` | Per-item WWAS quality score (exit 1 below 80) |
+| `scripts/backlog_alignment_checker.py` | Item-to-OKR alignment and coverage (exit 1 on gaps) |
+| `assets/sample_backlog_ready.json` | Two sprint-ready items; all tools exit 0 |
+| `assets/flawed_backlog.json` | Four items, three not ready; tools exit 1 |
+| `assets/malformed_backlog.json` | Invalid JSON; tools exit 2 |
+| `assets/contract.json` | Contract runs for the checker |
 | `assets/wwas_template.md` | Item templates |
 | `examples/northwind-backlog-rewritten.md` | Worked rewrite of a weak backlog |

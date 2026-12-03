@@ -20,25 +20,25 @@ Generates fullstack project structures with boilerplate code.
 
 ```bash
 # List available templates
-python scripts/project_scaffolder.py --list-templates
+python3 scripts/project_scaffolder.py --list-templates
 
 # Create Next.js project
-python scripts/project_scaffolder.py nextjs my-app
+python3 scripts/project_scaffolder.py nextjs my-app
 
 # Create FastAPI + React project
-python scripts/project_scaffolder.py fastapi-react my-api
+python3 scripts/project_scaffolder.py fastapi-react my-api
 
 # Create MERN stack project
-python scripts/project_scaffolder.py mern my-project
+python3 scripts/project_scaffolder.py mern my-project
 
 # Create Django + React project
-python scripts/project_scaffolder.py django-react my-app
+python3 scripts/project_scaffolder.py django-react my-app
 
 # Specify output directory
-python scripts/project_scaffolder.py nextjs my-app --output ./projects
+python3 scripts/project_scaffolder.py nextjs my-app --output ./projects
 
 # JSON output
-python scripts/project_scaffolder.py nextjs my-app --json
+python3 scripts/project_scaffolder.py nextjs my-app --output ./projects --format json
 ```
 
 **Parameters:**
@@ -47,9 +47,9 @@ python scripts/project_scaffolder.py nextjs my-app --json
 |-----------|-------------|
 | `template` | Template name (nextjs, fastapi-react, mern, django-react) |
 | `project_name` | Name for the new project directory |
-| `--output, -o` | Output directory (default: current directory) |
+| `--output, -o` | Output directory (required) |
 | `--list-templates, -l` | List all available templates |
-| `--json` | Output in JSON format |
+| `--format text\|json` | Output format (`--json` is an alias) |
 
 **Output includes:**
 - Project structure with all necessary files
@@ -76,19 +76,19 @@ Analyzes fullstack codebases for quality issues.
 
 ```bash
 # Analyze current directory
-python scripts/code_quality_analyzer.py .
+python3 scripts/code_quality_analyzer.py .
 
 # Analyze specific project
-python scripts/code_quality_analyzer.py /path/to/project
+python3 scripts/code_quality_analyzer.py /path/to/project
 
 # Verbose output with detailed findings
-python scripts/code_quality_analyzer.py . --verbose
+python3 scripts/code_quality_analyzer.py . --verbose
 
 # JSON output
-python scripts/code_quality_analyzer.py . --json
+python3 scripts/code_quality_analyzer.py . --format json
 
 # Save report to file
-python scripts/code_quality_analyzer.py . --output report.json
+python3 scripts/code_quality_analyzer.py . --output report.json
 ```
 
 **Parameters:**
@@ -97,43 +97,10 @@ python scripts/code_quality_analyzer.py . --output report.json
 |-----------|-------------|
 | `project_path` | Path to project directory (default: current directory) |
 | `--verbose, -v` | Show detailed findings |
-| `--json` | Output in JSON format |
+| `--format text\|json` | Output format (`--json` is an alias) |
 | `--output, -o` | Write report to file |
 
-**Output includes:**
-- Overall score (0-100) with letter grade
-- Security issues by severity (critical, high, medium, low)
-- High complexity files
-- Vulnerable dependencies with CVE references
-- Test coverage estimate
-- Documentation completeness
-- Prioritized recommendations
-
-**Sample Output:**
-
-```
-============================================================
-CODE QUALITY ANALYSIS REPORT
-============================================================
-
-Overall Score: 75/100 (Grade: C)
-Files Analyzed: 45
-Total Lines: 12,500
-
---- SECURITY ---
-  Critical: 1
-  High: 2
-  Medium: 5
-
---- COMPLEXITY ---
-  Average Complexity: 8.5
-  High Complexity Files: 3
-
---- RECOMMENDATIONS ---
-1. [P0] SECURITY
-   Issue: Potential hardcoded secret detected
-   Action: Remove or secure sensitive data at line 42
-```
+**Output includes:** what was read (files, lines, test files), findings sorted by severity (each with the quoted line and a fix), up to three next actions, and a verdict line (`PASS` or `FIX n issues`). Exit 0 clean, 1 findings, 2 unusable input. No score or grade is produced.
 
 ---
 
@@ -148,7 +115,7 @@ Total Lines: 12,500
 
 ```bash
 # 1. Scaffold project
-python scripts/project_scaffolder.py nextjs my-saas-app
+python3 scripts/project_scaffolder.py nextjs my-saas-app
 
 # 2. Navigate and install
 cd my-saas-app
@@ -158,7 +125,7 @@ npm install
 cp .env.example .env.local
 
 # 4. Run quality check
-python ../scripts/code_quality_analyzer.py .
+python3 ../scripts/code_quality_analyzer.py .
 
 # 5. Start development
 npm run dev
@@ -173,13 +140,13 @@ npm run dev
 
 ```bash
 # 1. Full analysis
-python scripts/code_quality_analyzer.py /path/to/project --verbose
+python3 scripts/code_quality_analyzer.py /path/to/project --verbose
 
 # 2. Generate detailed report
-python scripts/code_quality_analyzer.py /path/to/project --json --output audit.json
+python3 scripts/code_quality_analyzer.py /path/to/project --format json --output audit.json
 
-# 3. Address P0 issues immediately
-# 4. Create tickets for P1/P2 issues
+# 3. Fix critical/high findings immediately
+# 4. Create tickets for medium/low findings
 ```
 
 ### Workflow 3: Stack Selection
@@ -228,7 +195,7 @@ See `references/tech_stack_guide.md` for detailed comparison.
 | Scaffolder creates empty files | Template name misspelled or unsupported | Run `python project_scaffolder.py --list-templates` to verify available templates |
 | Quality analyzer reports 0 files analyzed | Project path points to wrong directory or contains only non-code files | Confirm the path contains `.ts`, `.tsx`, `.js`, `.jsx`, `.py`, `.go`, `.java`, `.rb`, `.php`, or `.cs` files outside `node_modules/`, `.git/`, `dist/`, and other skip directories |
 | False-positive hardcoded secret warnings | Regex matches long strings assigned to variables named `password`, `secret`, `token`, etc. | Review flagged lines manually; suppress by renaming variables or extracting values to `.env` files |
-| Cyclomatic complexity score seems inflated | Analyzer counts all decision points (`if`, `else`, `for`, `while`, `&&`, `\|\|`) across the entire file, not per function | Use the score as a relative indicator; pair with `--verbose` to identify specific high-complexity files for refactoring |
+| No complexity findings for a JS/TS project | Per-function complexity is measured for Python only | Use ESLint's `complexity` rule for JS/TS |
 | Dependency vulnerability check misses packages | Only a built-in subset of known CVEs is checked (lodash, axios, minimist, jsonwebtoken) | Supplement with `npm audit` or `pip-audit` for comprehensive CVE coverage |
 | Docker Compose fails after scaffolding | Port 5432 already in use by a local PostgreSQL instance | Stop the local instance or remap the port in `docker-compose.yml` |
 | Scaffolded Next.js project fails `npm install` | Node.js version below 18 or conflicting global packages | Use Node.js 18+ and run `npm install` in a clean shell without global `next` conflicts |
@@ -237,13 +204,12 @@ See `references/tech_stack_guide.md` for detailed comparison.
 
 ## Success Criteria
 
-- **Quality score >= 80/100 (Grade B or higher)** on the code quality analyzer for all production codebases
-- **Zero P0 (critical) security findings** before merging to main branch
-- **Test file ratio >= 70%** of source files (estimated coverage target reported by the analyzer)
-- **Average cyclomatic complexity < 15** across all analyzed files
-- **No high-complexity files with nesting depth > 4** without documented justification
+- **Analyzer exits 0** (no critical, high or medium findings) for all production codebases
+- **Zero critical security findings** before merging to main branch
+- **Test files present** for every module, plus the test runner's real coverage report
+- **No Python function above complexity 10** (McCabe, 1976) without documented justification
 - **Scaffolded projects build and start successfully** on first run after `npm install` / `pip install`
-- **Documentation score >= 75/100** (README, LICENSE, and either CONTRIBUTING or API docs present)
+- **README and LICENSE present**
 
 ---
 
@@ -256,8 +222,8 @@ See `references/tech_stack_guide.md` for detailed comparison.
 **Usage:**
 
 ```bash
-python scripts/project_scaffolder.py <template> <project_name> [options]
-python scripts/project_scaffolder.py --list-templates
+python3 scripts/project_scaffolder.py <template> <project_name> [options]
+python3 scripts/project_scaffolder.py --list-templates
 ```
 
 **Flags:**
@@ -274,24 +240,24 @@ python scripts/project_scaffolder.py --list-templates
 
 ```bash
 # Scaffold a FastAPI + React project in a custom directory
-python scripts/project_scaffolder.py fastapi-react my-api --output ./projects --json
+python3 scripts/project_scaffolder.py fastapi-react my-api --output ./projects --json
 ```
 
 **Output Formats:**
 
-- **Human-readable (default):** Prints project name, template used, location on disk, file count, and numbered next steps for getting started.
-- **JSON (`--json`):** Returns a structured object with keys: `success`, `project_name`, `template`, `description`, `location`, `files_created`, `directories_created`, `next_steps`. On failure, returns `success: false` with an `error` message and `available` templates list.
+- **Human-readable (default):** Prints project name, template, location, file count, numbered next steps and a `PASS` verdict line.
+- **JSON (`--format json`):** Returns a structured object with keys: `success`, `project_name`, `template`, `description`, `location`, `files_created`, `directories_created`, `next_steps`. Failures exit 2 with a one-line message on stderr.
 
 ---
 
 ### code_quality_analyzer.py
 
-**Purpose:** Performs comprehensive static analysis of fullstack codebases, reporting on security vulnerabilities, cyclomatic complexity, dependency health, test coverage estimation, documentation quality, and an overall quality score with prioritized recommendations.
+**Purpose:** Static analysis of fullstack codebases: security patterns, Python function complexity and length, large files, pinned dependencies against a small advisory list, test-file presence and README, each finding with quoted line and fix.
 
 **Usage:**
 
 ```bash
-python scripts/code_quality_analyzer.py [project_path] [options]
+python3 scripts/code_quality_analyzer.py [project_path] [options]
 ```
 
 **Flags:**
@@ -300,17 +266,17 @@ python scripts/code_quality_analyzer.py [project_path] [options]
 |------|-------|------|---------|-------------|
 | `project_path` | -- | positional | `.` (current directory) | Path to the project directory to analyze |
 | `--verbose` | `-v` | flag | false | Show detailed findings including individual security issue locations |
-| `--json` | -- | flag | false | Output full analysis in JSON format |
+| `--format` | -- | text/json | text | Output format; `--json` is an alias |
 | `--output` | `-o` | string | (none) | Write the report to a file (writes JSON regardless of `--json` flag when used with human-readable mode) |
 
 **Example:**
 
 ```bash
 # Full verbose analysis with JSON report saved to disk
-python scripts/code_quality_analyzer.py /path/to/project --verbose --json --output audit.json
+python3 scripts/code_quality_analyzer.py /path/to/project --verbose --format json --output audit.json
 ```
 
 **Output Formats:**
 
-- **Human-readable (default):** Prints a formatted report with sections for overall score/grade, language breakdown, security issue counts by severity, complexity metrics, dependency status, test coverage estimate, documentation checklist, and up to 10 prioritized recommendations. Use `--verbose` to expand individual security findings with file paths and line numbers.
-- **JSON (`--json`):** Returns a structured object with keys: `summary`, `languages`, `security` (categorized by severity), `complexity`, `code_smells`, `dependencies`, `tests`, `documentation`, `overall_score`, `grade`, `recommendations`. Each recommendation includes `priority` (P0/P1/P2), `category`, `issue`, and `action`.
+- **Human-readable (default):** what was read, severity counts, findings (critical/high/medium; `--verbose` adds low/info) with `found:` and `fix:` lines, next actions, verdict.
+- **JSON (`--format json`):** keys `verdict`, `read`, `counts`, `findings` (each `rule`, `severity`, `file`, `line`, `excerpt`, `message`, `fix`), `documentation`, `next_actions`, `notes`.

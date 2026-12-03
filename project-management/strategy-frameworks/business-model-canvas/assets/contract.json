@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/canvas_validator.py",
+      "args": [
+        "--input",
+        "assets/sample_canvas.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/canvas_validator.py",
+      "args": [
+        "--input",
+        "assets/sample_canvas_flawed.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/canvas_validator.py",
+      "args": [
+        "--input",
+        "assets/malformed_canvas.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/canvas_validator.py",
+      "args": [
+        "--input",
+        "assets/sample_canvas_flawed.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/cx_common.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/space_structure_analyzer.py",
+      "args": [
+        "assets/sample_space.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/space_structure_analyzer.py",
+      "args": [
+        "assets/flawed_space.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/space_structure_analyzer.py",
+      "args": [
+        "assets/malformed_space.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/space_structure_analyzer.py",
+      "args": [
+        "assets/flawed_space.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/content_health_auditor.py",
+      "args": [
+        "assets/sample_pages.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/content_health_auditor.py",
+      "args": [
+        "assets/flawed_pages.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/content_health_auditor.py",
+      "args": [
+        "assets/malformed_pages.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/content_health_auditor.py",
+      "args": [
+        "assets/flawed_pages.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/label_taxonomy_analyzer.py",
+      "args": [
+        "assets/sample_labels.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/label_taxonomy_analyzer.py",
+      "args": [
+        "assets/flawed_labels.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/label_taxonomy_analyzer.py",
+      "args": [
+        "assets/malformed_labels.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/label_taxonomy_analyzer.py",
+      "args": [
+        "assets/flawed_labels.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

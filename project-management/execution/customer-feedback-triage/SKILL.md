@@ -64,12 +64,31 @@ Ask about the two or three inputs that matter most for this request, not the who
 The tool does the counting; you do the judgement. It deduplicates by distinct customer, guesses Kano and category from keywords, scores, and routes. It does not name the opportunity or decide what to build.
 
 1. **Normalize intake** into the input schema (`references/tool-reference.md`), one verbatim per ask.
-2. **Run the tool** for clusters, scores and routing:
+2. **Run the tool** (from the repo root) for clusters, scores, routing and findings:
 
 ```bash
 python3 project-management/execution/customer-feedback-triage/scripts/feedback_triage.py \
-  --input project-management/execution/customer-feedback-triage/assets/sample_feedback_queue.json --format markdown
+  --input project-management/execution/customer-feedback-triage/assets/flawed_feedback_queue.json
 ```
+
+Real output (excerpt; exit 1):
+
+```
+FIX 3 issues
+
+Read 6 items into 3 clusters; 0 without a segment (weighted as 'unknown').
+
+## Findings
+- **unlabeled-opportunity** (C-001) FB-2026-0001: "We really need a way to export results to PDF for our weekly board pack."
+  - Fix: set "opportunity_label" on FB-2026-0001 to the job behind the ask (a need, not a verb plus a file type)
+- **one-account-shouting** (C-001) 4 requests from 1 customer(s): FB-2026-0001, FB-2026-0002, ...
+  - Problem: distinct/total = 1/4 is under 0.3 (internal heuristic); volume is counted as 1
+  - Fix: ask CS and sales for other accounts that raised it before routing; ...
+- **unclassified-kano** (C-002) FB-2026-0005: "Please could the sidebar be reorganised somehow, thanks."
+  - Fix: add "kano": "basic|performance|delight|indifferent|reverse" to FB-2026-0005
+```
+
+`assets/sound_feedback_queue.json` prints `PASS` (exit 0); `assets/malformed_feedback_queue.json` exits 2.
 
 3. **Write the job for each cluster** you act on. Clusters show `[write the job] keywords: ...` until an item carries `opportunity_label`; replace it with the need ("share results with people who have no login"), not the request ("PDF export").
 4. **Check the guesses.** Override Kano or category where the keywords misread the ask; confirm that bug-like clusters (errors, slowness) went to the bug tracker with a `bug-acknowledged` reply.
@@ -78,9 +97,9 @@ python3 project-management/execution/customer-feedback-triage/scripts/feedback_t
 
 **Done when** every routed cluster has a human-written job label, every reply is exploring or backed by a recorded decision, and no Performance or Basic cluster sits in `to_archive` (the tool never archives them).
 
-`--demo` runs a built-in 12-item queue; `--format` takes `json|markdown|mermaid|confluence|notion|linear`; `--segment-weights 'enterprise=4,smb=1'` and `--threshold 4.0` tune scoring. Formula, cadence and meeting agenda: `references/customer-feedback-triage-guide.md`.
+`--demo` runs a built-in 12-item queue labelled DEMO DATA; `--format` takes `text|json|markdown|mermaid|confluence|notion|linear` (`--json` is an alias for `--format json`); an item may carry `kano` to override the keyword guess; `--segment-weights 'enterprise=4,smb=1'` and `--threshold 4.0` tune scoring. Formula, cadence and meeting agenda: `references/customer-feedback-triage-guide.md`.
 
-**Exit codes:** 0 report written; 2 missing file, invalid JSON, wrong shape, empty queue or missing required fields.
+**Exit codes:** 0 no findings (`PASS`); 1 findings to act on (`FIX n issues`: a cluster routed to prioritization with no human `opportunity_label`, a cluster whose Kano could not be guessed, or one account behind most of a cluster's requests); 2 unusable input (missing file, invalid JSON, wrong shape, empty queue, missing required fields, bad `kano` value or `--segment-weights`). A Kano guess with no keyword match is reported as `unclassified` (weight 0, routed to `to_review`), never defaulted to Performance.
 
 ## Anti-Patterns
 
@@ -106,6 +125,7 @@ Nine more, each with a bad and a good example: `references/red-flags.md`.
 | File | Purpose |
 |---|---|
 | `scripts/feedback_triage.py` | Cluster, score, route, draft replies |
+| `assets/sound_feedback_queue.json`, `flawed_feedback_queue.json`, `malformed_feedback_queue.json`, `contract.json` | Samples (exit 0 / 1 / 2) and the contract the checker runs |
 | `assets/sample_feedback_queue.json` | 12-item queue; one cluster carries a human label and one item a will-build decision |
 | `assets/triage_template.md`, `response_templates.md`, `kano_quick_reference.md` | Manual worksheet, reply templates, Kano card |
 | `examples/triaging-30-requests.md` | Worked triage of 30 requests |

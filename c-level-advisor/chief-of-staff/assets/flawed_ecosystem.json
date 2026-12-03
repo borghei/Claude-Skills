@@ -1,0 +1,5 @@
+{
+  "active_skills": ["CEO", "CFO", "CTO", "Chief of Staff", "Astrologer"],
+  "recent_queries": [{"routed_to": "CFO"}, {"routed_to": "CRO"}, {"routed_to": "CRO"}],
+  "decisions_logged": 0
+}

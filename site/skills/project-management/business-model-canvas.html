@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -405,7 +407,7 @@ The agent builds a canvas whose blocks connect: every customer segment traces to
 ## Frameworks &amp; Templates You Know
 - Business Model Canvas
 - Pre-product-market-fit startups usually get more from `lean-canvas`.
-- Two-segment HR analytics canvas: exit 0
+- Sound two-segment HR analytics canvas: exit 0
 - | `scripts/canvas_validator.py` | Canvas completeness and coherence audit |
 - | `assets/sample_canvas.json` | Two-segment HR analytics canvas; exits 0 |
 
@@ -439,7 +441,7 @@ The agent builds a canvas whose blocks connect: every customer segment traces to
 ## Frameworks &amp; Templates You Know
 - Business Model Canvas
 - Pre-product-market-fit startups usually get more from `lean-canvas`.
-- Two-segment HR analytics canvas: exit 0
+- Sound two-segment HR analytics canvas: exit 0
 - | `scripts/canvas_validator.py` | Canvas completeness and coherence audit |
 - | `assets/sample_canvas.json` | Two-segment HR analytics canvas; exits 0 |
 
@@ -497,27 +499,56 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Two-segment HR analytics canvas: exit 0
+# Sound two-segment HR analytics canvas: exit 0
 python3 project-management/strategy-frameworks/business-model-canvas/scripts/canvas_validator.py \
-  --input project-management/strategy-frameworks/business-model-canvas/assets/sample_canvas.json --format markdown
+  --input project-management/strategy-frameworks/business-model-canvas/assets/sample_canvas.json
+```
+
+```text
+# BMC validation: Acme HR Analytics, v3
+Read: 9/9 blocks populated (100%), 2 assumption(s)
+Findings: fail 0 | warn 0 | info 0 (fail and warn need action; info is advice)
+
+PASS
 ```
 
 ```bash
 # &quot;Everyone&quot; segment, empty blocks, untargeted value proposition: exit 1
 python3 project-management/strategy-frameworks/business-model-canvas/scripts/canvas_validator.py \
-  --input project-management/strategy-frameworks/business-model-canvas/assets/sample_canvas_flawed.json --format markdown
+  --input project-management/strategy-frameworks/business-model-canvas/assets/sample_canvas_flawed.json
+```
+
+```text
+- FAIL [value_propositions] segment &#x27;Everyone&#x27; has no matching VP
+    fix: add a value proposition whose target_segment is that segment&#x27;s name, or drop the segment
+- FAIL [channels] no channels defined
+    fix: add &quot;channels&quot;: [{&quot;target_segment&quot;: &quot;&lt;segment name&gt;&quot;, ...}]
+...
+FIX 9 issues
 ```
 
 ```bash
-# Input schema and flags
+# Input schema, flags, and JSON output
 python3 project-management/strategy-frameworks/business-model-canvas/scripts/canvas_validator.py --help
+python3 project-management/strategy-frameworks/business-model-canvas/scripts/canvas_validator.py \
+  --input project-management/strategy-frameworks/business-model-canvas/assets/sample_canvas_flawed.json --format json
 ```
 
 ## Tools Overview
 
-`canvas_validator.py` is the quality gate for this skill. **What the validator checks:** each block populated (fail when empty); generic wording (&quot;everyone&quot;, &quot;innovative&quot;, &quot;best-in-class&quot;, &quot;great service&quot;); every segment matched by a value proposition (fail otherwise) and a channel; value propositions targeting undefined segments or lacking measurable outcomes; channel phase coverage; revenue streams without a pricing mechanism or unit; fewer than three cost lines; undeclared posture; missing or untested assumptions. Matching is by segment name text, and it checks wording, not truth.
+`canvas_validator.py` is the quality gate for this skill. **What the validator checks** (heuristics, not truth): each block populated (fail when empty); generic wording (&quot;everyone&quot;, &quot;best-in-class&quot;, &quot;great customer service&quot;); every segment matched by a value proposition (fail otherwise) and a channel; value propositions targeting undefined segments or lacking a number or before/after; channel phase coverage; revenue streams without a pricing mechanism or unit; fewer than three cost lines; undeclared posture; missing assumptions or high-risk, low-evidence ones. Matching is by segment name text. Every finding quotes the offending value and carries a `fix:` line; up to three ranked next actions are listed. Thresholds (15-character segment name, 30-character value proposition, more than 5 segments, more than 8 resources, more than 6 activities) are internal heuristics, not published benchmarks.
 
-**Exit codes:** `0` no fail findings · `1` at least one fail (an empty block, a segment with no value proposition) · `2` unreadable file, invalid JSON or a top level that is not an object. JSON by default, `--format markdown`, `--output FILE`.
+Output reports what it read (blocks populated, assumptions) and ends with a verdict line: `PASS` or `FIX n issues` (fail plus warn findings; info is advice and does not count).
+
+**Options:** `--input FILE` (required), `--format text|json` (`markdown` is a legacy alias for text), `--json` (alias for `--format json`), `--output FILE`.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No fail or warn findings (info only) |
+| 1 | At least one fail or warn finding to fix |
+| 2 | Unusable input: unreadable file, invalid JSON, empty file, top level not an object, no canvas blocks (`{}`), or a block of the wrong type. One-line message on stderr |
 
 ## Workflow
 
@@ -574,6 +605,8 @@ More, with worked examples: `references/examples-anti-patterns.md`.
 |------|---------|
 | `scripts/canvas_validator.py` | Canvas completeness and coherence audit |
 | `assets/sample_canvas.json` | Two-segment HR analytics canvas; exits 0 |
+| `assets/malformed_canvas.json` | Blocks of the wrong type; exits 2 |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
 | `assets/sample_canvas_flawed.json` | Generic, incomplete canvas; exits 1 |
 | `assets/canvas_template.md` | Fill-in template |
 
@@ -669,27 +702,56 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Two-segment HR analytics canvas: exit 0
+# Sound two-segment HR analytics canvas: exit 0
 python3 project-management/strategy-frameworks/business-model-canvas/scripts/canvas_validator.py \
-  --input project-management/strategy-frameworks/business-model-canvas/assets/sample_canvas.json --format markdown
+  --input project-management/strategy-frameworks/business-model-canvas/assets/sample_canvas.json
+```
+
+```text
+# BMC validation: Acme HR Analytics, v3
+Read: 9/9 blocks populated (100%), 2 assumption(s)
+Findings: fail 0 | warn 0 | info 0 (fail and warn need action; info is advice)
+
+PASS
 ```
 
 ```bash
 # &quot;Everyone&quot; segment, empty blocks, untargeted value proposition: exit 1
 python3 project-management/strategy-frameworks/business-model-canvas/scripts/canvas_validator.py \
-  --input project-management/strategy-frameworks/business-model-canvas/assets/sample_canvas_flawed.json --format markdown
+  --input project-management/strategy-frameworks/business-model-canvas/assets/sample_canvas_flawed.json
+```
+
+```text
+- FAIL [value_propositions] segment &#x27;Everyone&#x27; has no matching VP
+    fix: add a value proposition whose target_segment is that segment&#x27;s name, or drop the segment
+- FAIL [channels] no channels defined
+    fix: add &quot;channels&quot;: [{&quot;target_segment&quot;: &quot;&lt;segment name&gt;&quot;, ...}]
+...
+FIX 9 issues
 ```
 
 ```bash
-# Input schema and flags
+# Input schema, flags, and JSON output
 python3 project-management/strategy-frameworks/business-model-canvas/scripts/canvas_validator.py --help
+python3 project-management/strategy-frameworks/business-model-canvas/scripts/canvas_validator.py \
+  --input project-management/strategy-frameworks/business-model-canvas/assets/sample_canvas_flawed.json --format json
 ```
 
 ## Tools Overview
 
-`canvas_validator.py` is the quality gate for this skill. **What the validator checks:** each block populated (fail when empty); generic wording (&quot;everyone&quot;, &quot;innovative&quot;, &quot;best-in-class&quot;, &quot;great service&quot;); every segment matched by a value proposition (fail otherwise) and a channel; value propositions targeting undefined segments or lacking measurable outcomes; channel phase coverage; revenue streams without a pricing mechanism or unit; fewer than three cost lines; undeclared posture; missing or untested assumptions. Matching is by segment name text, and it checks wording, not truth.
+`canvas_validator.py` is the quality gate for this skill. **What the validator checks** (heuristics, not truth): each block populated (fail when empty); generic wording (&quot;everyone&quot;, &quot;best-in-class&quot;, &quot;great customer service&quot;); every segment matched by a value proposition (fail otherwise) and a channel; value propositions targeting undefined segments or lacking a number or before/after; channel phase coverage; revenue streams without a pricing mechanism or unit; fewer than three cost lines; undeclared posture; missing assumptions or high-risk, low-evidence ones. Matching is by segment name text. Every finding quotes the offending value and carries a `fix:` line; up to three ranked next actions are listed. Thresholds (15-character segment name, 30-character value proposition, more than 5 segments, more than 8 resources, more than 6 activities) are internal heuristics, not published benchmarks.
 
-**Exit codes:** `0` no fail findings · `1` at least one fail (an empty block, a segment with no value proposition) · `2` unreadable file, invalid JSON or a top level that is not an object. JSON by default, `--format markdown`, `--output FILE`.
+Output reports what it read (blocks populated, assumptions) and ends with a verdict line: `PASS` or `FIX n issues` (fail plus warn findings; info is advice and does not count).
+
+**Options:** `--input FILE` (required), `--format text|json` (`markdown` is a legacy alias for text), `--json` (alias for `--format json`), `--output FILE`.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No fail or warn findings (info only) |
+| 1 | At least one fail or warn finding to fix |
+| 2 | Unusable input: unreadable file, invalid JSON, empty file, top level not an object, no canvas blocks (`{}`), or a block of the wrong type. One-line message on stderr |
 
 ## Workflow
 
@@ -746,6 +808,8 @@ More, with worked examples: `references/examples-anti-patterns.md`.
 |------|---------|
 | `scripts/canvas_validator.py` | Canvas completeness and coherence audit |
 | `assets/sample_canvas.json` | Two-segment HR analytics canvas; exits 0 |
+| `assets/malformed_canvas.json` | Blocks of the wrong type; exits 2 |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
 | `assets/sample_canvas_flawed.json` | Generic, incomplete canvas; exits 1 |
 | `assets/canvas_template.md` | Fill-in template |
 
@@ -850,18 +914,35 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python project-management/strategy-frameworks/business-model-canvas/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code># Two-segment HR analytics canvas: exit 0
+  <h2>Quick Start</h2><pre><code># Sound two-segment HR analytics canvas: exit 0
 python3 project-management/strategy-frameworks/business-model-canvas/scripts/canvas_validator.py \
-  --input project-management/strategy-frameworks/business-model-canvas/assets/sample_canvas.json --format markdown
+  --input project-management/strategy-frameworks/business-model-canvas/assets/sample_canvas.json
+</code></pre>
+
+<pre><code># BMC validation: Acme HR Analytics, v3
+Read: 9/9 blocks populated (100%), 2 assumption(s)
+Findings: fail 0 | warn 0 | info 0 (fail and warn need action; info is advice)
+
+PASS
 </code></pre>
 
 <pre><code># &quot;Everyone&quot; segment, empty blocks, untargeted value proposition: exit 1
 python3 project-management/strategy-frameworks/business-model-canvas/scripts/canvas_validator.py \
-  --input project-management/strategy-frameworks/business-model-canvas/assets/sample_canvas_flawed.json --format markdown
+  --input project-management/strategy-frameworks/business-model-canvas/assets/sample_canvas_flawed.json
 </code></pre>
 
-<pre><code># Input schema and flags
+<pre><code>- FAIL [value_propositions] segment &#x27;Everyone&#x27; has no matching VP
+    fix: add a value proposition whose target_segment is that segment&#x27;s name, or drop the segment
+- FAIL [channels] no channels defined
+    fix: add &quot;channels&quot;: [{&quot;target_segment&quot;: &quot;&lt;segment name&gt;&quot;, ...}]
+...
+FIX 9 issues
+</code></pre>
+
+<pre><code># Input schema, flags, and JSON output
 python3 project-management/strategy-frameworks/business-model-canvas/scripts/canvas_validator.py --help
+python3 project-management/strategy-frameworks/business-model-canvas/scripts/canvas_validator.py \
+  --input project-management/strategy-frameworks/business-model-canvas/assets/sample_canvas_flawed.json --format json
 </code></pre>
   <h2>Related Skills in Project Management</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/project-management/agile-coach.html" class="skill-card" style="text-decoration:none"><h3>Agile Coach</h3><p>Expert agile coaching: framework selection, maturity assessment, retrospective facilitation,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/atlassian-admin.html" class="skill-card" style="text-decoration:none"><h3>Atlassian Admin</h3><p>Plans and audits Atlassian Cloud or Data Center administration: users, SSO, permissions,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/atlassian-templates.html" class="skill-card" style="text-decoration:none"><h3>Atlassian Templates</h3><p>Builds, validates and retires reusable Jira issue and Confluence page templates. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-1on1s.html" class="skill-card" style="text-decoration:none"><h3>Pm 1on1s</h3><p>Builds 1:1 agendas and kickoff scripts for a PM&#x27;s manager, EM, designer, reports and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-career-ladder.html" class="skill-card" style="text-decoration:none"><h3>Pm Career Ladder</h3><p>Scores a PM against level rubrics from APM to VP/CPO, then builds a gap analysis, 6-month growth...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-interview-prep.html" class="skill-card" style="text-decoration:none"><h3>Pm Interview Prep</h3><p>Plans PM interview prep across product sense, execution, strategy, behavioral and technical...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/project-management/strategy-frameworks/business-model-canvas/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>

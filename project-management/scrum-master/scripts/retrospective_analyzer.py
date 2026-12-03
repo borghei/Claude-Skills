@@ -2,916 +2,329 @@
 """
 Retrospective Analyzer
 
-Processes retrospective data to track action item completion rates, identify
-recurring themes, measure improvement trends, and generate insights for
-continuous team improvement.
+Reads a JSON file with a "retrospectives" list and reports whether action items
+land, which problems keep coming back, and which action items lack an owner or date.
+Every finding quotes the retro data and gives a concrete fix.
 
 Usage:
-    python retrospective_analyzer.py retro_data.json
-    python retrospective_analyzer.py retro_data.json --format json
+    python retrospective_analyzer.py sprint_data.json
+    python retrospective_analyzer.py sprint_data.json --format json
+    python retrospective_analyzer.py sprint_data.json --as-of 2024-03-01
+
+Exit codes: 0 no findings, 1 findings to act on, 2 unusable input.
 """
 
 import argparse
 import json
-import re
+import os
 import statistics
 import sys
-from collections import Counter, defaultdict
-from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional, Set, Tuple
+from datetime import datetime
+from typing import Any, Dict, List, Optional
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sprint_io import InputError, finding, load_object, number, render_findings, verdict  # noqa: E402
 
-# ---------------------------------------------------------------------------
-# Configuration and Constants
-# ---------------------------------------------------------------------------
-
-SENTIMENT_KEYWORDS = {
-    "positive": [
-        "good", "great", "excellent", "awesome", "fantastic", "wonderful",
-        "improved", "better", "success", "achievement", "celebration",
-        "working well", "effective", "efficient", "smooth", "pleased",
-        "happy", "satisfied", "proud", "accomplished", "breakthrough"
-    ],
-    "negative": [
-        "bad", "terrible", "awful", "horrible", "frustrating", "annoying",
-        "problem", "issue", "blocker", "impediment", "concern", "worry",
-        "difficult", "challenging", "struggling", "failing", "broken",
-        "slow", "delayed", "confused", "unclear", "chaos", "stressed"
-    ],
-    "neutral": [
-        "okay", "average", "normal", "standard", "typical", "usual",
-        "process", "procedure", "meeting", "discussion", "review",
-        "update", "status", "information", "data", "report"
-    ]
-}
-
+# Keyword themes are a heuristic: a retro line is tagged with every theme whose keyword it contains.
 THEME_CATEGORIES = {
-    "communication": [
-        "communication", "meeting", "standup", "discussion", "feedback",
-        "information", "clarity", "understanding", "alignment", "sync",
-        "reporting", "updates", "transparency", "visibility"
-    ],
-    "process": [
-        "process", "procedure", "workflow", "methodology", "framework",
-        "scrum", "agile", "ceremony", "planning", "retrospective",
-        "review", "estimation", "refinement", "definition of done"
-    ],
-    "technical": [
-        "technical", "code", "development", "bug", "testing", "deployment",
-        "architecture", "infrastructure", "tools", "technology",
-        "performance", "quality", "automation", "ci/cd", "devops"
-    ],
-    "team_dynamics": [
-        "team", "collaboration", "cooperation", "support", "morale",
-        "motivation", "engagement", "culture", "relationship", "trust",
-        "conflict", "personality", "workload", "capacity", "burnout"
-    ],
-    "external": [
-        "customer", "stakeholder", "management", "product owner", "business",
-        "requirement", "priority", "deadline", "budget", "resource",
-        "dependency", "vendor", "third party", "integration"
-    ]
-}
-
-ACTION_PRIORITY_KEYWORDS = {
-    "high": ["urgent", "critical", "asap", "immediately", "blocker", "must"],
-    "medium": ["important", "should", "needed", "required", "significant"],
-    "low": ["nice to have", "consider", "explore", "investigate", "eventually"]
+    "communication": ["communication", "standup", "feedback", "information", "clarity", "alignment",
+                      "sync", "reporting", "transparency", "visibility"],
+    "process": ["process", "workflow", "scrum", "ceremony", "planning", "estimation", "estimate",
+                "refinement", "definition of done", "story definition"],
+    "technical": ["technical", "code", "bug", "testing", "deployment", "architecture",
+                  "infrastructure", "tools", "performance", "automation", "ci/cd", "tech debt"],
+    "team_dynamics": ["collaboration", "support", "morale", "motivation", "engagement", "culture",
+                      "trust", "conflict", "workload", "capacity", "burnout"],
+    "external": ["customer", "stakeholder", "management", "product owner", "requirement", "priority",
+                 "deadline", "dependency", "vendor", "third party", "third-party", "external", "api team"],
 }
 
 COMPLETION_STATUS_MAPPING = {
     "completed": ["done", "completed", "finished", "resolved", "closed", "achieved"],
-    "in_progress": ["in progress", "ongoing", "working on", "started", "partial"],
+    "in_progress": ["in progress", "in_progress", "ongoing", "working on", "started", "partial"],
     "blocked": ["blocked", "stuck", "waiting", "dependent", "impediment"],
     "cancelled": ["cancelled", "dropped", "abandoned", "not needed", "deprioritized"],
-    "not_started": ["not started", "pending", "todo", "planned", "upcoming"]
+    "not_started": ["not started", "not_started", "pending", "todo", "planned", "upcoming", "open"],
 }
 
+# Heuristic thresholds (internal, not an external benchmark).
+MIN_COMPLETION_RATE = 0.70
+MAX_ACTIONS_PER_RETRO = 5
+PERSISTENT_MIN_RETROS = 3
+PERSISTENT_MIN_SHARE = 0.60
 
-# ---------------------------------------------------------------------------
-# Data Models
-# ---------------------------------------------------------------------------
+
+def _parse_date(value: Any) -> Optional[datetime]:
+    if not isinstance(value, str):
+        return None
+    try:
+        return datetime.strptime(value, "%Y-%m-%d")
+    except ValueError:
+        return None
+
 
 class ActionItem:
-    """Represents a single action item from a retrospective."""
-    
-    def __init__(self, data: Dict[str, Any]):
-        self.id: str = data.get("id", "")
-        self.description: str = data.get("description", "")
-        self.owner: str = data.get("owner", "")
-        self.priority: str = data.get("priority", "medium").lower()
-        self.due_date: Optional[str] = data.get("due_date")
-        self.status: str = data.get("status", "not_started").lower()
-        self.created_sprint: int = data.get("created_sprint", 0)
-        self.completed_sprint: Optional[int] = data.get("completed_sprint")
-        self.category: str = data.get("category", "")
-        self.effort_estimate: str = data.get("effort_estimate", "medium")
-        
-        # Normalize status
-        self.normalized_status = self._normalize_status(self.status)
-        
-        # Infer priority from description if not explicitly set
-        if self.priority == "medium":
-            self.inferred_priority = self._infer_priority(self.description)
-        else:
-            self.inferred_priority = self.priority
-    
-    def _normalize_status(self, status: str) -> str:
-        """Normalize status to standard categories."""
-        status_lower = status.lower().strip()
-        
-        for category, statuses in COMPLETION_STATUS_MAPPING.items():
-            if any(s in status_lower for s in statuses):
+    def __init__(self, data: Dict[str, Any], sprint_number: int):
+        self.id: str = str(data.get("id") or "(no id)")
+        self.description: str = str(data.get("description") or "").strip()
+        self.owner: str = str(data.get("owner") or "").strip()
+        self.due_date: Optional[str] = data.get("due_date") if isinstance(data.get("due_date"), str) else None
+        self.status_raw: str = str(data.get("status") or "").strip()
+        self.created_sprint: int = sprint_number
+        completed = number(data.get("completed_sprint"))
+        self.completed_sprint: Optional[int] = int(completed) if completed is not None else None
+        self.normalized_status = self._normalize(self.status_raw.lower())
+
+    @staticmethod
+    def _normalize(status: str) -> str:
+        if not status:
+            return "unknown"
+        for category, words in COMPLETION_STATUS_MAPPING.items():
+            if status in words:  # exact match first: "not started" must not match "started"
                 return category
-        
-        return "not_started"
-    
-    def _infer_priority(self, description: str) -> str:
-        """Infer priority from description text."""
-        description_lower = description.lower()
-        
-        for priority, keywords in ACTION_PRIORITY_KEYWORDS.items():
-            if any(keyword in description_lower for keyword in keywords):
-                return priority
-        
-        return "medium"
-    
+        for category in ("not_started", "completed", "blocked", "cancelled", "in_progress"):
+            if any(w in status for w in COMPLETION_STATUS_MAPPING[category]):
+                return category
+        return "unknown"
+
     @property
     def is_completed(self) -> bool:
         return self.normalized_status == "completed"
-    
+
     @property
-    def is_overdue(self) -> bool:
-        if not self.due_date:
-            return False
-        
-        try:
-            due_date = datetime.strptime(self.due_date, "%Y-%m-%d")
-            return datetime.now() > due_date and not self.is_completed
-        except ValueError:
-            return False
+    def is_open(self) -> bool:
+        return self.normalized_status not in ("completed", "cancelled")
+
+    def quote(self) -> str:
+        return f"{self.id} \"{self.description}\" (status {self.status_raw or 'missing'})"
 
 
-class RetrospectiveData:
-    """Represents data from a single retrospective session."""
-    
+class Retro:
     def __init__(self, data: Dict[str, Any]):
-        self.sprint_number: int = data.get("sprint_number", 0)
-        self.date: str = data.get("date", "")
-        self.facilitator: str = data.get("facilitator", "")
-        self.attendees: List[str] = data.get("attendees", [])
-        self.duration_minutes: int = data.get("duration_minutes", 0)
-        
-        # Retrospective categories
-        self.went_well: List[str] = data.get("went_well", [])
-        self.to_improve: List[str] = data.get("to_improve", [])
-        self.action_items_data: List[Dict[str, Any]] = data.get("action_items", [])
-        
-        # Create action items
-        self.action_items: List[ActionItem] = [
-            ActionItem({**item, "created_sprint": self.sprint_number})
-            for item in self.action_items_data
-        ]
-        
-        # Calculate metrics
-        self._calculate_metrics()
-    
-    def _calculate_metrics(self):
-        """Calculate retrospective session metrics."""
-        self.total_items = len(self.went_well) + len(self.to_improve)
-        self.action_items_count = len(self.action_items)
-        self.attendance_rate = len(self.attendees) / max(1, 5)  # Assume team of 5
-        
-        # Sentiment analysis
-        self.sentiment_scores = self._analyze_sentiment()
-        
-        # Theme analysis
-        self.themes = self._extract_themes()
-    
-    def _analyze_sentiment(self) -> Dict[str, float]:
-        """Analyze sentiment of retrospective items."""
-        all_text = " ".join(self.went_well + self.to_improve).lower()
-        
-        sentiment_scores = {}
-        for sentiment, keywords in SENTIMENT_KEYWORDS.items():
-            count = sum(1 for keyword in keywords if keyword in all_text)
-            sentiment_scores[sentiment] = count
-        
-        # Normalize to percentages
-        total_sentiment = sum(sentiment_scores.values())
-        if total_sentiment > 0:
-            for sentiment in sentiment_scores:
-                sentiment_scores[sentiment] = sentiment_scores[sentiment] / total_sentiment
-        
-        return sentiment_scores
-    
-    def _extract_themes(self) -> Dict[str, int]:
-        """Extract themes from retrospective items."""
-        all_text = " ".join(self.went_well + self.to_improve).lower()
-        
-        theme_counts = {}
-        for theme, keywords in THEME_CATEGORIES.items():
-            count = sum(1 for keyword in keywords if keyword in all_text)
-            if count > 0:
-                theme_counts[theme] = count
-        
-        return theme_counts
+        self.sprint_number: int = int(data["sprint_number"])
+        self.date: str = str(data.get("date") or "")
+        self.attendees = data.get("attendees") if isinstance(data.get("attendees"), list) else None
+        self.duration = number(data.get("duration_minutes"))
+        self.went_well: List[str] = [str(x) for x in data.get("went_well") or [] if isinstance(x, str)]
+        self.to_improve: List[str] = [str(x) for x in data.get("to_improve") or [] if isinstance(x, str)]
+        items = data.get("action_items")
+        self.actions_reported = isinstance(items, list)
+        self.action_items = [ActionItem(i, self.sprint_number) for i in (items or []) if isinstance(i, dict)]
+
+    def improve_themes(self) -> Dict[str, List[str]]:
+        """theme -> the to_improve lines that matched it."""
+        found: Dict[str, List[str]] = {}
+        for line in self.to_improve:
+            low = line.lower()
+            for theme, words in THEME_CATEGORIES.items():
+                if any(w in low for w in words):
+                    found.setdefault(theme, []).append(line)
+        return found
 
 
 class RetroAnalysisResult:
-    """Complete retrospective analysis results."""
-    
     def __init__(self):
+        self.data_read: Dict[str, Any] = {}
         self.summary: Dict[str, Any] = {}
         self.action_item_analysis: Dict[str, Any] = {}
         self.theme_analysis: Dict[str, Any] = {}
-        self.improvement_trends: Dict[str, Any] = {}
-        self.recommendations: List[str] = []
+        self.findings: List[Dict[str, str]] = []
+        self.as_of: str = ""
 
 
-# ---------------------------------------------------------------------------
-# Analysis Functions
-# ---------------------------------------------------------------------------
-
-def analyze_action_item_completion(retros: List[RetrospectiveData]) -> Dict[str, Any]:
-    """Analyze action item completion rates and patterns."""
-    all_action_items = []
-    for retro in retros:
-        all_action_items.extend(retro.action_items)
-    
-    if not all_action_items:
-        return {
-            "total_action_items": 0,
-            "completion_rate": 0.0,
-            "average_completion_time": 0.0
-        }
-    
-    # Overall completion statistics
-    completed_items = [item for item in all_action_items if item.is_completed]
-    completion_rate = len(completed_items) / len(all_action_items)
-    
-    # Completion time analysis
-    completion_times = []
-    for item in completed_items:
-        if item.completed_sprint and item.created_sprint:
-            completion_time = item.completed_sprint - item.created_sprint
-            if completion_time >= 0:
-                completion_times.append(completion_time)
-    
-    avg_completion_time = statistics.mean(completion_times) if completion_times else 0.0
-    
-    # Status distribution
-    status_counts = Counter(item.normalized_status for item in all_action_items)
-    
-    # Priority analysis
-    priority_completion = {}
-    for priority in ["high", "medium", "low"]:
-        priority_items = [item for item in all_action_items if item.inferred_priority == priority]
-        if priority_items:
-            priority_completed = sum(1 for item in priority_items if item.is_completed)
-            priority_completion[priority] = {
-                "total": len(priority_items),
-                "completed": priority_completed,
-                "completion_rate": priority_completed / len(priority_items)
-            }
-    
-    # Owner analysis
-    owner_performance = defaultdict(lambda: {"total": 0, "completed": 0})
-    for item in all_action_items:
-        if item.owner:
-            owner_performance[item.owner]["total"] += 1
-            if item.is_completed:
-                owner_performance[item.owner]["completed"] += 1
-    
-    for owner in owner_performance:
-        owner_data = owner_performance[owner]
-        owner_data["completion_rate"] = owner_data["completed"] / owner_data["total"]
-    
-    # Overdue items
-    overdue_items = [item for item in all_action_items if item.is_overdue]
-    
-    return {
-        "total_action_items": len(all_action_items),
-        "completion_rate": completion_rate,
-        "completed_items": len(completed_items),
-        "average_completion_time": avg_completion_time,
-        "status_distribution": dict(status_counts),
-        "priority_analysis": priority_completion,
-        "owner_performance": dict(owner_performance),
-        "overdue_items": len(overdue_items),
-        "overdue_rate": len(overdue_items) / len(all_action_items) if all_action_items else 0.0
-    }
-
-
-def analyze_recurring_themes(retros: List[RetrospectiveData]) -> Dict[str, Any]:
-    """Identify recurring themes across retrospectives."""
-    theme_evolution = defaultdict(list)
-    sentiment_evolution = defaultdict(list)
-    
-    # Track themes over time
-    for retro in retros:
-        sprint = retro.sprint_number
-        
-        # Theme tracking
-        for theme, count in retro.themes.items():
-            theme_evolution[theme].append((sprint, count))
-        
-        # Sentiment tracking
-        for sentiment, score in retro.sentiment_scores.items():
-            sentiment_evolution[sentiment].append((sprint, score))
-    
-    # Identify recurring themes (appear in >50% of retros)
-    recurring_threshold = len(retros) * 0.5
-    recurring_themes = {}
-    
-    for theme, occurrences in theme_evolution.items():
-        if len(occurrences) >= recurring_threshold:
-            sprints, counts = zip(*occurrences)
-            recurring_themes[theme] = {
-                "frequency": len(occurrences) / len(retros),
-                "average_mentions": statistics.mean(counts),
-                "trend": _calculate_trend(list(counts)),
-                "first_appearance": min(sprints),
-                "last_appearance": max(sprints),
-                "total_mentions": sum(counts)
-            }
-    
-    # Sentiment trend analysis
-    sentiment_trends = {}
-    for sentiment, scores_by_sprint in sentiment_evolution.items():
-        if len(scores_by_sprint) >= 3:  # Need at least 3 data points
-            _, scores = zip(*scores_by_sprint)
-            sentiment_trends[sentiment] = {
-                "average_score": statistics.mean(scores),
-                "trend": _calculate_trend(list(scores)),
-                "volatility": statistics.stdev(scores) if len(scores) > 1 else 0.0
-            }
-    
-    # Identify persistent issues (negative themes that recur)
-    persistent_issues = []
-    for theme, data in recurring_themes.items():
-        if theme in ["technical", "process", "external"] and data["frequency"] > 0.6:
-            if data["trend"]["direction"] in ["stable", "increasing"]:
-                persistent_issues.append({
-                    "theme": theme,
-                    "frequency": data["frequency"],
-                    "severity": data["average_mentions"],
-                    "trend": data["trend"]["direction"]
-                })
-    
-    return {
-        "recurring_themes": recurring_themes,
-        "sentiment_trends": sentiment_trends,
-        "persistent_issues": persistent_issues,
-        "total_themes_identified": len(theme_evolution),
-        "themes_per_retro": sum(len(r.themes) for r in retros) / len(retros) if retros else 0
-    }
-
-
-def analyze_improvement_trends(retros: List[RetrospectiveData]) -> Dict[str, Any]:
-    """Analyze improvement trends across retrospectives."""
-    if len(retros) < 3:
-        return {"error": "Need at least 3 retrospectives for trend analysis"}
-    
-    # Sort retrospectives by sprint number
-    sorted_retros = sorted(retros, key=lambda r: r.sprint_number)
-    
-    # Track various metrics over time
-    metrics_over_time = {
-        "action_items_per_retro": [len(r.action_items) for r in sorted_retros],
-        "attendance_rate": [r.attendance_rate for r in sorted_retros],
-        "duration": [r.duration_minutes for r in sorted_retros],
-        "positive_sentiment": [r.sentiment_scores.get("positive", 0) for r in sorted_retros],
-        "negative_sentiment": [r.sentiment_scores.get("negative", 0) for r in sorted_retros],
-        "total_items_discussed": [r.total_items for r in sorted_retros]
-    }
-    
-    # Calculate trends for each metric
-    trend_analysis = {}
-    for metric_name, values in metrics_over_time.items():
-        if len(values) >= 3:
-            trend_analysis[metric_name] = {
-                "values": values,
-                "trend": _calculate_trend(values),
-                "average": statistics.mean(values),
-                "latest": values[-1],
-                "change_from_first": ((values[-1] - values[0]) / values[0]) if values[0] != 0 else 0
-            }
-    
-    # Action item completion trend
-    completion_rates_by_sprint = []
-    for i, retro in enumerate(sorted_retros):
-        if i > 0:  # Skip first retro as it has no previous action items to complete
-            prev_retro = sorted_retros[i-1]
-            if prev_retro.action_items:
-                completed_count = sum(1 for item in prev_retro.action_items 
-                                    if item.is_completed and item.completed_sprint == retro.sprint_number)
-                completion_rate = completed_count / len(prev_retro.action_items)
-                completion_rates_by_sprint.append(completion_rate)
-    
-    if completion_rates_by_sprint:
-        trend_analysis["action_item_completion"] = {
-            "values": completion_rates_by_sprint,
-            "trend": _calculate_trend(completion_rates_by_sprint),
-            "average": statistics.mean(completion_rates_by_sprint),
-            "latest": completion_rates_by_sprint[-1] if completion_rates_by_sprint else 0
-        }
-    
-    # Team maturity indicators
-    maturity_score = _calculate_team_maturity(sorted_retros)
-    
-    return {
-        "trend_analysis": trend_analysis,
-        "team_maturity_score": maturity_score,
-        "retrospective_quality_trend": _assess_retrospective_quality_trend(sorted_retros),
-        "improvement_velocity": _calculate_improvement_velocity(sorted_retros)
-    }
-
-
-def _calculate_trend(values: List[float]) -> Dict[str, Any]:
-    """Calculate trend direction and strength for a series of values."""
-    if len(values) < 2:
-        return {"direction": "insufficient_data", "strength": 0.0}
-    
-    # Simple linear regression
-    n = len(values)
-    x_values = list(range(n))
-    x_mean = sum(x_values) / n
-    y_mean = sum(values) / n
-    
-    numerator = sum((x - x_mean) * (y - y_mean) for x, y in zip(x_values, values))
-    denominator = sum((x - x_mean) ** 2 for x in x_values)
-    
-    if denominator == 0:
-        slope = 0
-    else:
-        slope = numerator / denominator
-    
-    # Calculate correlation coefficient for trend strength
-    try:
-        correlation = statistics.correlation(x_values, values) if n > 2 else 0.0
-    except statistics.StatisticsError:
-        correlation = 0.0
-    
-    # Determine trend direction
-    if abs(slope) < 0.01:  # Practically no change
-        direction = "stable"
-    elif slope > 0:
-        direction = "increasing"
-    else:
-        direction = "decreasing"
-    
-    return {
-        "direction": direction,
-        "slope": slope,
-        "strength": abs(correlation),
-        "correlation": correlation
-    }
-
-
-def _calculate_team_maturity(retros: List[RetrospectiveData]) -> Dict[str, Any]:
-    """Calculate team maturity based on retrospective patterns."""
-    if len(retros) < 3:
-        return {"score": 50, "level": "developing"}
-    
-    maturity_indicators = {
-        "action_item_focus": 0,      # Fewer but higher quality action items
-        "sentiment_balance": 0,      # Balanced positive/negative sentiment
-        "theme_consistency": 0,      # Consistent themes without chaos
-        "participation": 0,          # High attendance rates
-        "follow_through": 0          # Good action item completion
-    }
-    
-    # Action item focus (quality over quantity)
-    avg_action_items = sum(len(r.action_items) for r in retros) / len(retros)
-    if 2 <= avg_action_items <= 5:  # Sweet spot
-        maturity_indicators["action_item_focus"] = 100
-    elif avg_action_items < 2 or avg_action_items > 8:
-        maturity_indicators["action_item_focus"] = 30
-    else:
-        maturity_indicators["action_item_focus"] = 70
-    
-    # Sentiment balance
-    avg_positive = sum(r.sentiment_scores.get("positive", 0) for r in retros) / len(retros)
-    avg_negative = sum(r.sentiment_scores.get("negative", 0) for r in retros) / len(retros)
-    
-    if 0.3 <= avg_positive <= 0.6 and 0.2 <= avg_negative <= 0.4:
-        maturity_indicators["sentiment_balance"] = 100
-    else:
-        maturity_indicators["sentiment_balance"] = 50
-    
-    # Participation
-    avg_attendance = sum(r.attendance_rate for r in retros) / len(retros)
-    maturity_indicators["participation"] = min(100, avg_attendance * 100)
-    
-    # Theme consistency (not too chaotic, not too narrow)
-    avg_themes = sum(len(r.themes) for r in retros) / len(retros)
-    if 2 <= avg_themes <= 4:
-        maturity_indicators["theme_consistency"] = 100
-    else:
-        maturity_indicators["theme_consistency"] = 70
-    
-    # Follow-through (estimated from action item patterns)
-    # This is simplified - in reality would track actual completion
-    recent_retros = retros[-3:] if len(retros) >= 3 else retros
-    avg_recent_actions = sum(len(r.action_items) for r in recent_retros) / len(recent_retros)
-    
-    if avg_recent_actions <= 3:  # Fewer action items might indicate better follow-through
-        maturity_indicators["follow_through"] = 80
-    else:
-        maturity_indicators["follow_through"] = 60
-    
-    # Calculate overall maturity score
-    overall_score = sum(maturity_indicators.values()) / len(maturity_indicators)
-    
-    if overall_score >= 85:
-        level = "high_performing"
-    elif overall_score >= 70:
-        level = "performing"
-    elif overall_score >= 55:
-        level = "developing"
-    else:
-        level = "forming"
-    
-    return {
-        "score": overall_score,
-        "level": level,
-        "indicators": maturity_indicators
-    }
-
-
-def _assess_retrospective_quality_trend(retros: List[RetrospectiveData]) -> Dict[str, Any]:
-    """Assess the quality trend of retrospectives over time."""
-    quality_scores = []
-    
-    for retro in retros:
-        score = 0
-        
-        # Duration appropriateness (60-90 minutes is ideal)
-        if 60 <= retro.duration_minutes <= 90:
-            score += 25
-        elif 45 <= retro.duration_minutes <= 120:
-            score += 15
+def load_retros(data: Dict[str, Any]):
+    raw = data.get("retrospectives")
+    if not isinstance(raw, list):
+        raise InputError("no 'retrospectives' list found (see assets/sample_sprint_data.json)")
+    retros, notes, seen = [], [], set()
+    for index, record in enumerate(raw, 1):
+        label = f"retrospectives[{index}]"
+        if not isinstance(record, dict):
+            notes.append(f"{label}: skipped, not an object")
+        elif number(record.get("sprint_number")) is None:
+            notes.append(f"{label}: skipped, missing or non-numeric sprint_number")
+        elif not any(isinstance(record.get(k), list) for k in ("went_well", "to_improve", "action_items")):
+            notes.append(f"{label}: skipped, none of went_well, to_improve, action_items is a list")
+        elif record["sprint_number"] in seen:
+            notes.append(f"{label}: skipped, duplicate sprint_number {record['sprint_number']}")
         else:
-            score += 5
-        
-        # Participation
-        score += min(25, retro.attendance_rate * 25)
-        
-        # Balance of content
-        went_well_count = len(retro.went_well)
-        to_improve_count = len(retro.to_improve)
-        total_items = went_well_count + to_improve_count
-        
-        if total_items > 0:
-            balance = min(went_well_count, to_improve_count) / total_items
-            score += balance * 25
-        
-        # Action items quality (not too many, not too few)
-        action_count = len(retro.action_items)
-        if 2 <= action_count <= 5:
-            score += 25
-        elif 1 <= action_count <= 7:
-            score += 15
-        else:
-            score += 5
-        
-        quality_scores.append(score)
-    
-    if len(quality_scores) >= 2:
-        trend = _calculate_trend(quality_scores)
-    else:
-        trend = {"direction": "insufficient_data", "strength": 0.0}
-    
-    return {
-        "quality_scores": quality_scores,
-        "average_quality": statistics.mean(quality_scores),
-        "trend": trend,
-        "latest_quality": quality_scores[-1] if quality_scores else 0
-    }
+            seen.add(record["sprint_number"])
+            retros.append(Retro(record))
+    if not retros:
+        detail = "; ".join(notes[:3]) if notes else "the list is empty"
+        raise InputError(f"no usable retrospectives ({detail})")
+    retros.sort(key=lambda r: r.sprint_number)
+    return retros, notes
 
 
-def _calculate_improvement_velocity(retros: List[RetrospectiveData]) -> Dict[str, Any]:
-    """Calculate how quickly the team improves based on retrospective patterns."""
-    if len(retros) < 4:
-        return {"velocity": "insufficient_data"}
-    
-    # Look at theme evolution - are persistent issues being resolved?
-    theme_counts = defaultdict(list)
-    for retro in retros:
-        for theme, count in retro.themes.items():
-            theme_counts[theme].append(count)
-    
-    resolved_themes = 0
-    persistent_themes = 0
-    
-    for theme, counts in theme_counts.items():
-        if len(counts) >= 3:
-            recent_avg = statistics.mean(counts[-2:])
-            early_avg = statistics.mean(counts[:2])
-            
-            if recent_avg < early_avg * 0.7:  # 30% reduction
-                resolved_themes += 1
-            elif recent_avg > early_avg * 0.9:  # Still persistent
-                persistent_themes += 1
-    
-    total_themes = resolved_themes + persistent_themes
-    if total_themes > 0:
-        resolution_rate = resolved_themes / total_themes
-    else:
-        resolution_rate = 0.5  # Neutral if no data
-    
-    # Action item completion trends
-    if len(retros) >= 4:
-        recent_action_density = sum(len(r.action_items) for r in retros[-2:]) / 2
-        early_action_density = sum(len(r.action_items) for r in retros[:2]) / 2
-        
-        action_efficiency = 1.0
-        if early_action_density > 0:
-            action_efficiency = min(1.0, early_action_density / max(recent_action_density, 1))
-    else:
-        action_efficiency = 0.5
-    
-    # Overall velocity score
-    velocity_score = (resolution_rate * 0.6) + (action_efficiency * 0.4)
-    
-    if velocity_score >= 0.8:
-        velocity = "high"
-    elif velocity_score >= 0.6:
-        velocity = "moderate"
-    elif velocity_score >= 0.4:
-        velocity = "low"
-    else:
-        velocity = "stagnant"
-    
-    return {
-        "velocity": velocity,
-        "velocity_score": velocity_score,
-        "theme_resolution_rate": resolution_rate,
-        "action_efficiency": action_efficiency,
-        "resolved_themes": resolved_themes,
-        "persistent_themes": persistent_themes
-    }
-
-
-def generate_recommendations(result: RetroAnalysisResult) -> List[str]:
-    """Generate actionable recommendations based on retrospective analysis."""
-    recommendations = []
-    
-    # Action item recommendations
-    action_analysis = result.action_item_analysis
-    completion_rate = action_analysis.get("completion_rate", 0)
-    
-    if completion_rate < 0.5:
-        recommendations.append("CRITICAL: Low action item completion rate (<50%). Reduce action items per retro and focus on realistic, achievable goals.")
-    elif completion_rate < 0.7:
-        recommendations.append("Improve action item follow-through. Consider assigning owners and due dates more systematically.")
-    elif completion_rate > 0.9:
-        recommendations.append("Excellent action item completion! Consider taking on more ambitious improvement initiatives.")
-    
-    overdue_rate = action_analysis.get("overdue_rate", 0)
-    if overdue_rate > 0.3:
-        recommendations.append("High overdue rate suggests unrealistic timelines. Review estimation and prioritization process.")
-    
-    # Theme recommendations
-    theme_analysis = result.theme_analysis
-    persistent_issues = theme_analysis.get("persistent_issues", [])
-    if len(persistent_issues) >= 2:
-        recommendations.append(f"Address {len(persistent_issues)} persistent issues that keep recurring across retrospectives.")
-        for issue in persistent_issues[:2]:  # Top 2 issues
-            recommendations.append(f"Focus on resolving recurring {issue['theme']} issues (appears in {issue['frequency']:.0%} of retros).")
-    
-    # Trend-based recommendations
-    improvement_trends = result.improvement_trends
-    if "team_maturity_score" in improvement_trends:
-        maturity = improvement_trends["team_maturity_score"]
-        level = maturity.get("level", "forming")
-        
-        if level == "forming":
-            recommendations.append("Team is in forming stage. Focus on establishing basic retrospective disciplines and psychological safety.")
-        elif level == "developing":
-            recommendations.append("Team is developing. Work on action item follow-through and deeper root cause analysis.")
-        elif level == "performing":
-            recommendations.append("Good team maturity. Consider advanced techniques like continuous improvement tracking.")
-        elif level == "high_performing":
-            recommendations.append("Excellent retrospective maturity! Share practices with other teams and focus on innovation.")
-    
-    # Quality recommendations
-    if "retrospective_quality_trend" in improvement_trends:
-        quality_trend = improvement_trends["retrospective_quality_trend"]
-        avg_quality = quality_trend.get("average_quality", 50)
-        
-        if avg_quality < 60:
-            recommendations.append("Retrospective quality is below average. Review facilitation techniques and engagement strategies.")
-        
-        trend_direction = quality_trend.get("trend", {}).get("direction", "stable")
-        if trend_direction == "decreasing":
-            recommendations.append("Retrospective quality is declining. Consider changing facilitation approach or addressing team engagement issues.")
-    
-    return recommendations
-
-
-# ---------------------------------------------------------------------------
-# Main Analysis Function
-# ---------------------------------------------------------------------------
-
-def analyze_retrospectives(data: Dict[str, Any]) -> RetroAnalysisResult:
-    """Perform comprehensive retrospective analysis."""
+def analyze_retrospectives(data: Dict[str, Any], as_of: Optional[str] = None) -> RetroAnalysisResult:
     result = RetroAnalysisResult()
-    
-    try:
-        # Parse retrospective data
-        retro_records = data.get("retrospectives", [])
-        retros = [RetrospectiveData(record) for record in retro_records]
-        
-        if not retros:
-            raise ValueError("No retrospective data found")
-        
-        # Sort by sprint number
-        retros.sort(key=lambda r: r.sprint_number)
-        
-        # Basic summary
-        result.summary = {
-            "total_retrospectives": len(retros),
-            "date_range": {
-                "first": retros[0].date if retros else "",
-                "last": retros[-1].date if retros else "",
-                "span_sprints": retros[-1].sprint_number - retros[0].sprint_number + 1 if retros else 0
-            },
-            "average_duration": statistics.mean([r.duration_minutes for r in retros if r.duration_minutes > 0]),
-            "average_attendance": statistics.mean([r.attendance_rate for r in retros]),
-        }
-        
-        # Action item analysis
-        result.action_item_analysis = analyze_action_item_completion(retros)
-        
-        # Theme analysis
-        result.theme_analysis = analyze_recurring_themes(retros)
-        
-        # Improvement trends
-        result.improvement_trends = analyze_improvement_trends(retros)
-        
-        # Generate recommendations
-        result.recommendations = generate_recommendations(result)
-        
-    except Exception as e:
-        result.summary = {"error": str(e)}
-    
+    retros, notes = load_retros(data)
+    if as_of is not None and _parse_date(as_of) is None:
+        raise InputError(f"--as-of must be YYYY-MM-DD, got '{as_of}'")
+    dates = [d for d in (_parse_date(r.date) for r in retros) if d]
+    ref = _parse_date(as_of) if as_of else (max(dates) if dates else None)
+    result.as_of = ref.strftime("%Y-%m-%d") if ref else ""
+    result.data_read = {"retros_in_file": len(data["retrospectives"]), "retros_used": len(retros), "skipped": notes,
+                        "reference_date_for_overdue": result.as_of or "none (no retro dates; overdue not assessed)"}
+
+    team = data.get("team_info") if isinstance(data.get("team_info"), dict) else {}
+    team_size = number(team.get("size"))
+    attendance = None
+    if team_size and team_size > 0:
+        rates = [len(r.attendees) / team_size for r in retros if r.attendees is not None]
+        attendance = statistics.mean(rates) if rates else None
+    durations = [r.duration for r in retros if r.duration]
+    result.summary = {
+        "total_retrospectives": len(retros),
+        "first_sprint": retros[0].sprint_number,
+        "last_sprint": retros[-1].sprint_number,
+        "average_duration_minutes": statistics.mean(durations) if durations else None,
+        "average_attendance": attendance,
+        "attendance_note": None if attendance is not None else "not reported: needs team_info.size and attendees lists",
+    }
+
+    latest = retros[-1].sprint_number
+    all_items = [i for r in retros for i in r.action_items]
+    due_items = [i for i in all_items if i.created_sprint < latest]  # items from the latest retro are not yet due
+    completed = [i for i in due_items if i.is_completed]
+    cancelled = [i for i in due_items if i.normalized_status == "cancelled"]
+    counted = [i for i in due_items if i.normalized_status != "cancelled"]
+    open_items = [i for i in counted if i.is_open]
+    overdue = []
+    for item in all_items:
+        due = _parse_date(item.due_date)
+        if ref and due and due < ref and item.is_open:
+            overdue.append(item)
+    times = [i.completed_sprint - i.created_sprint for i in completed
+             if i.completed_sprint is not None and i.completed_sprint >= i.created_sprint]
+    result.action_item_analysis = {
+        "total_action_items": len(all_items),
+        "items_from_earlier_retros": len(due_items),
+        "completed": len(completed),
+        "cancelled_excluded": len(cancelled),
+        "completion_rate": len(completed) / len(counted) if counted else None,
+        "average_sprints_to_complete": statistics.mean(times) if times else None,
+        "overdue": [{"id": i.id, "due_date": i.due_date, "status": i.status_raw} for i in overdue],
+        "unknown_status": [i.id for i in all_items if i.normalized_status == "unknown"],
+    }
+
+    # Recurring problems: to_improve lines tagged with the same theme in many retros.
+    per_theme: Dict[str, Dict[int, List[str]]] = {}
+    for r in retros:
+        for theme, lines in r.improve_themes().items():
+            per_theme.setdefault(theme, {})[r.sprint_number] = lines
+    persistent = []
+    for theme, by_sprint in per_theme.items():
+        share = len(by_sprint) / len(retros)
+        if len(by_sprint) >= PERSISTENT_MIN_RETROS and share >= PERSISTENT_MIN_SHARE:
+            persistent.append({"theme": theme, "retros": sorted(by_sprint), "share": share,
+                               "examples": {str(s): by_sprint[s][0] for s in sorted(by_sprint)[:3]}})
+    persistent.sort(key=lambda p: (-p["share"], p["theme"]))
+    result.theme_analysis = {
+        "method": "keyword match on to_improve lines (heuristic)",
+        "themes": {t: {"retros_mentioning": len(v), "share": len(v) / len(retros)} for t, v in sorted(per_theme.items())},
+        "persistent": persistent,
+    }
+
+    # ----- findings -----
+    findings: List[Dict[str, str]] = []
+    rate = result.action_item_analysis["completion_rate"]
+    if rate is not None and rate < MIN_COMPLETION_RATE:
+        listed = "; ".join(i.quote() for i in open_items[:3])
+        findings.append(finding(
+            "action-items-not-landing",
+            f"{len(completed)} of {len(counted)} action items from retros before sprint {latest} are done "
+            f"({rate:.0%}); still open: {listed}",
+            f"at least {MIN_COMPLETION_RATE:.0%} completed by the next retro (internal heuristic)",
+            f"Open sprint {latest + 1}'s retro by closing or dropping {open_items[0].id} and the other "
+            f"{len(open_items) - 1} open item(s), and write at most 3 new actions, each with an owner and a date."))
+    for item in overdue[:3]:
+        findings.append(finding(
+            "action-overdue", f"{item.quote()} was due {item.due_date}, reference date {result.as_of}",
+            "open past its due date",
+            f"Ask {item.owner or 'the owner (none recorded)'} on {item.id}: finish it this sprint, set a new date, or cancel it."))
+    if len(overdue) > 3:
+        findings.append(finding(
+            "action-overdue", f"{len(overdue) - 3} more overdue: " + ", ".join(i.id for i in overdue[3:]),
+            "open past its due date", "Triage these in the same retro opener: finish, re-date or cancel each."))
+    unowned = [i for i in all_items if i.is_open and (not i.owner or not i.due_date)]
+    if unowned:
+        findings.append(finding(
+            "action-missing-owner-or-date",
+            "; ".join(f"{i.id} \"{i.description}\" (owner: {i.owner or 'missing'}, due: {i.due_date or 'missing'})" for i in unowned[:3]),
+            "every open action needs an owner and a due date",
+            "Set both fields on each listed item before the next sprint starts."))
+    for r in retros:
+        if len(r.action_items) > MAX_ACTIONS_PER_RETRO:
+            findings.append(finding(
+                "too-many-actions", f"sprint {r.sprint_number} retro produced {len(r.action_items)} action items",
+                f"more than {MAX_ACTIONS_PER_RETRO} per retro (internal heuristic)",
+                f"Keep the top 3 by impact for sprint {r.sprint_number + 1}; move the rest to the backlog."))
+    for p in persistent[:2]:
+        ex = "; ".join(f"S{s}: \"{line}\"" for s, line in p["examples"].items())
+        findings.append(finding(
+            "recurring-problem", f"theme '{p['theme']}' in to_improve in {len(p['retros'])} of {len(retros)} retros ({p['share']:.0%}) - {ex}",
+            f"in {PERSISTENT_MIN_RETROS}+ retros and at least {PERSISTENT_MIN_SHARE:.0%} of them (internal heuristic, keyword match)",
+            f"Spend the next retro on one 5-whys for '{p['theme']}' using those lines, and attach one owned experiment instead of a new generic action."))
+    result.findings = findings
     return result
 
 
-# ---------------------------------------------------------------------------
-# Output Formatting
-# ---------------------------------------------------------------------------
-
 def format_text_output(result: RetroAnalysisResult) -> str:
-    """Format analysis results as readable text report."""
-    lines = []
-    lines.append("="*60)
-    lines.append("RETROSPECTIVE ANALYSIS REPORT")
-    lines.append("="*60)
+    dr, s, a = result.data_read, result.summary, result.action_item_analysis
+    lines = ["=" * 60, "RETROSPECTIVE ANALYSIS REPORT", "=" * 60, "",
+             f"Read {dr['retros_used']} of {dr['retros_in_file']} retrospectives (sprints {s['first_sprint']}-{s['last_sprint']}). "
+             f"Overdue reference date: {dr['reference_date_for_overdue']}."]
+    lines += [f"  {n}" for n in dr["skipped"]]
+    lines += ["", "ACTION ITEMS", "-" * 30,
+              f"Total: {a['total_action_items']}; from earlier retros: {a['items_from_earlier_retros']}"]
+    if a["completion_rate"] is None:
+        lines.append("Completion rate: not measurable (no action items from earlier retros)")
+    else:
+        lines.append(f"Completion rate: {a['completion_rate']:.0%} ({a['completed']} done, {a['cancelled_excluded']} cancelled excluded)")
+    if a["average_sprints_to_complete"] is not None:
+        lines.append(f"Average sprints to complete: {a['average_sprints_to_complete']:.1f}")
+    lines.append(f"Overdue: {len(a['overdue'])}")
+    if a["unknown_status"]:
+        lines.append(f"Unrecognised or missing status: {', '.join(a['unknown_status'])}")
+    lines += ["", "SESSION", "-" * 30]
+    lines.append("Average duration: " + (f"{s['average_duration_minutes']:.0f} min" if s["average_duration_minutes"] else "not reported"))
+    lines.append("Average attendance: " + (f"{s['average_attendance']:.0%}" if s["average_attendance"] is not None else s["attendance_note"]))
+    lines += ["", "THEMES IN to_improve (keyword heuristic)", "-" * 30]
+    themes = result.theme_analysis["themes"]
+    lines += [f"{t.replace('_', ' ')}: {v['retros_mentioning']} retros ({v['share']:.0%})" for t, v in themes.items()] or ["none matched"]
     lines.append("")
-    
-    if "error" in result.summary:
-        lines.append(f"ERROR: {result.summary['error']}")
-        return "\n".join(lines)
-    
-    # Summary section
-    summary = result.summary
-    lines.append("RETROSPECTIVE SUMMARY")
-    lines.append("-"*30)
-    lines.append(f"Total Retrospectives: {summary['total_retrospectives']}")
-    lines.append(f"Sprint Range: {summary['date_range']['span_sprints']} sprints")
-    lines.append(f"Average Duration: {summary.get('average_duration', 0):.0f} minutes")
-    lines.append(f"Average Attendance: {summary.get('average_attendance', 0):.1%}")
-    lines.append("")
-    
-    # Action item analysis
-    action_analysis = result.action_item_analysis
-    lines.append("ACTION ITEM ANALYSIS")
-    lines.append("-"*30)
-    lines.append(f"Total Action Items: {action_analysis.get('total_action_items', 0)}")
-    lines.append(f"Completion Rate: {action_analysis.get('completion_rate', 0):.1%}")
-    lines.append(f"Average Completion Time: {action_analysis.get('average_completion_time', 0):.1f} sprints")
-    lines.append(f"Overdue Items: {action_analysis.get('overdue_items', 0)} ({action_analysis.get('overdue_rate', 0):.1%})")
-    
-    priority_analysis = action_analysis.get('priority_analysis', {})
-    if priority_analysis:
-        lines.append("Priority-based completion rates:")
-        for priority, data in priority_analysis.items():
-            lines.append(f"  {priority.title()}: {data['completion_rate']:.1%} ({data['completed']}/{data['total']})")
-    lines.append("")
-    
-    # Theme analysis
-    theme_analysis = result.theme_analysis
-    lines.append("THEME ANALYSIS")
-    lines.append("-"*30)
-    recurring_themes = theme_analysis.get("recurring_themes", {})
-    if recurring_themes:
-        lines.append("Top recurring themes:")
-        sorted_themes = sorted(recurring_themes.items(), key=lambda x: x[1]['frequency'], reverse=True)
-        for theme, data in sorted_themes[:5]:
-            lines.append(f"  {theme.replace('_', ' ').title()}: {data['frequency']:.1%} frequency, {data['trend']['direction']} trend")
-    
-    persistent_issues = theme_analysis.get("persistent_issues", [])
-    if persistent_issues:
-        lines.append("Persistent issues requiring attention:")
-        for issue in persistent_issues:
-            lines.append(f"  {issue['theme'].replace('_', ' ').title()}: {issue['frequency']:.1%} frequency")
-    lines.append("")
-    
-    # Improvement trends
-    improvement_trends = result.improvement_trends
-    if "team_maturity_score" in improvement_trends:
-        maturity = improvement_trends["team_maturity_score"]
-        lines.append("TEAM MATURITY")
-        lines.append("-"*30)
-        lines.append(f"Maturity Level: {maturity['level'].replace('_', ' ').title()}")
-        lines.append(f"Maturity Score: {maturity['score']:.0f}/100")
-        lines.append("")
-    
-    if "improvement_velocity" in improvement_trends:
-        velocity = improvement_trends["improvement_velocity"]
-        lines.append("IMPROVEMENT VELOCITY")
-        lines.append("-"*30)
-        lines.append(f"Velocity: {velocity['velocity'].title()}")
-        lines.append(f"Theme Resolution Rate: {velocity.get('theme_resolution_rate', 0):.1%}")
-        lines.append("")
-    
-    # Recommendations
-    if result.recommendations:
-        lines.append("RECOMMENDATIONS")
-        lines.append("-"*30)
-        for i, rec in enumerate(result.recommendations, 1):
-            lines.append(f"{i}. {rec}")
-    
+    lines += render_findings(result.findings)
+    lines += ["", verdict(result.findings)]
     return "\n".join(lines)
 
 
 def format_json_output(result: RetroAnalysisResult) -> Dict[str, Any]:
-    """Format analysis results as JSON."""
-    return {
-        "summary": result.summary,
-        "action_item_analysis": result.action_item_analysis,
-        "theme_analysis": result.theme_analysis,
-        "improvement_trends": result.improvement_trends,
-        "recommendations": result.recommendations,
-    }
+    return {"verdict": verdict(result.findings), "data_read": result.data_read, "summary": result.summary,
+            "action_item_analysis": result.action_item_analysis, "theme_analysis": result.theme_analysis,
+            "findings": result.findings, "next_actions": [f["fix"] for f in result.findings[:3]]}
 
-
-# ---------------------------------------------------------------------------
-# CLI Interface
-# ---------------------------------------------------------------------------
 
 def main() -> int:
-    """Main CLI entry point."""
     parser = argparse.ArgumentParser(
-        description="Analyze retrospective data for continuous improvement insights"
-    )
-    parser.add_argument(
-        "data_file", 
-        help="JSON file containing retrospective data"
-    )
-    parser.add_argument(
-        "--format", 
-        choices=["text", "json"], 
-        default="text",
-        help="Output format (default: text)"
-    )
-    
+        description="Analyze retrospective data: action-item follow-through and recurring problems. "
+                    "Exit 0 no findings, 1 findings, 2 unusable input.")
+    parser.add_argument("data_file", help="JSON file with a 'retrospectives' list (see assets/sample_sprint_data.json)")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", dest="format", action="store_const", const="json", help="Alias for --format json")
+    parser.add_argument("--as-of", help="YYYY-MM-DD reference date for overdue items (default: latest retro date in the file)")
     args = parser.parse_args()
-    
     try:
-        # Load and validate data
-        with open(args.data_file, 'r') as f:
-            data = json.load(f)
-        
-        # Perform analysis
-        if not isinstance(data, dict):
-            raise ValueError("top level must be a JSON object (see assets/sample_sprint_data.json)")
-        result = analyze_retrospectives(data)
-        if isinstance(result.summary, dict) and "error" in result.summary:
-            raise ValueError(result.summary["error"])
-        
-        # Output results
-        if args.format == "json":
-            output = format_json_output(result)
-            print(json.dumps(output, indent=2))
-        else:
-            output = format_text_output(result)
-            print(output)
-        
-        return 0
-        
-    except FileNotFoundError:
-        print(f"Error: File '{args.data_file}' not found", file=sys.stderr)
+        result = analyze_retrospectives(load_object(args.data_file), args.as_of)
+    except InputError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
         return 2
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in '{args.data_file}': {e}", file=sys.stderr)
-        return 2
-    except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        return 2
+    if args.format == "json":
+        print(json.dumps(format_json_output(result), indent=2, default=str))
+    else:
+        print(format_text_output(result))
+    return 1 if result.findings else 0
 
 
 if __name__ == "__main__":

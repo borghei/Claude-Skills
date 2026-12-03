@@ -1,0 +1,3 @@
+{"org_name":"Flawed Co","as_of":"2026-11-30","teams":[
+ {"id":"billing","name":"Billing","engineers":9,"deploys_per_week":0.1,"lead_time_hours_median":900,"mttr_hours_median":200,"change_fail_rate_pct":40,"uptime_pct":99.2,"sev1_quarter":4,"on_call_pages_per_week":14,"after_hours_page_pct":45,"ci_minutes_median":38,"pr_review_hours_median":60,"devex_score":41,"test_flake_pct":7,"platform_adoption_pct":25},
+ {"id":"growth","name":"Growth","engineers":5,"deploys_per_week":8,"lead_time_hours_median":10,"change_fail_rate_pct":4}]}

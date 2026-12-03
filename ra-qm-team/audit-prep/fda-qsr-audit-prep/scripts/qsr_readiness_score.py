@@ -2,13 +2,16 @@
 """
 qsr_readiness_score.py — Score FDA QSR / QMSR audit readiness per Subpart.
 
-Reads a controls YAML; emits per-subpart score + overall + sprint recommendation.
+Reads a controls YAML (subparts -> item: true/false); reports per-subpart score,
+the missing items with a fix each, and a sprint length (internal heuristic).
 
-Stdlib only. Markdown or JSON.
+Stdlib only. Text or JSON.
 
 Usage:
-    python3 qsr_readiness_score.py --config qsr-controls.yaml
+    python3 qsr_readiness_score.py qsr-controls.yaml
     python3 qsr_readiness_score.py --config qsr-controls.yaml --format json
+
+Exit codes: 0 every reported item is in place, 1 gaps found, 2 unusable input.
 """
 
 from __future__ import annotations
@@ -16,7 +19,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any
 
@@ -197,123 +199,145 @@ QSR_CHECKLIST = {
 }
 
 
-@dataclass
-class SubpartScore:
-    subpart: str
-    score: int
-    missing_items: list[str]
+
+CITATIONS = {
+    "Subpart_B_Management_Responsibility": "21 CFR 820.20",
+    "Subpart_C_Design_Controls": "21 CFR 820.30",
+    "Subpart_D_Document_Controls": "21 CFR 820.40",
+    "Subpart_E_Purchasing_Controls": "21 CFR 820.50",
+    "Subpart_G_Production_Process_Controls": "21 CFR 820.70-820.75",
+    "Subpart_I_Nonconforming_Product": "21 CFR 820.90",
+    "Subpart_J_CAPA": "21 CFR 820.100",
+    "Subpart_M_Records": "21 CFR 820.180-820.198",
+    "MDR_Compliance": "21 CFR Part 803",
+    "Complaint_Handling": "21 CFR 820.198",
+}
+CRITICAL = ["Subpart_J_CAPA", "Subpart_C_Design_Controls", "Complaint_Handling", "MDR_Compliance"]
+CRITICAL_BELOW = 60  # internal heuristic, not an FDA threshold
 
 
-@dataclass
-class Report:
-    overall_score: int
-    subpart_scores: list[SubpartScore]
-    recommended_sprint_weeks: int
-    sprint_reasoning: str
-    high_risk_subparts: list[str]
+class InputError(Exception):
+    pass
 
 
-def score_subpart(subpart: str, controls: dict[str, Any]) -> SubpartScore:
-    checklist = QSR_CHECKLIST.get(subpart, {})
-    earned = 0
-    missing = []
-    for item, weight in checklist.items():
-        if controls.get(item, False):
-            earned += weight
-        else:
-            missing.append(item)
-    return SubpartScore(subpart=subpart, score=earned, missing_items=missing)
+def _fix(subpart: str, item: str) -> str:
+    return (f"Collect the evidence for '{item}' ({CITATIONS.get(subpart, '')}), file it where an "
+            f"inspector can pull it, then set `{item}: true` under {subpart}.")
 
 
-def recommend_sprint(overall: int, high_risk: list[str]) -> tuple[int, str]:
+def assess(doc: Any) -> dict[str, Any]:
+    if not isinstance(doc, dict) or not isinstance(doc.get("subparts"), dict):
+        raise InputError("no 'subparts:' mapping found; expected subparts -> <Subpart_name> -> item: true/false")
+    data = doc["subparts"]
+    known = [k for k in data if k in QSR_CHECKLIST]
+    if not known:
+        raise InputError("none of the subpart names are recognised (" + ", ".join(list(QSR_CHECKLIST)[:3]) + ", ...)")
+    unknown = [k for k in data if k not in QSR_CHECKLIST]
+    rows, gaps, notes = [], [], []
+    for subpart, checklist in QSR_CHECKLIST.items():
+        controls = data.get(subpart)
+        if not isinstance(controls, dict) or not controls:
+            rows.append({"subpart": subpart, "reported": False, "score": None, "missing_items": [], "not_reported_items": list(checklist)})
+            continue
+        earned, missing, unreported = 0, [], []
+        for item, weight in checklist.items():
+            v = controls.get(item)
+            if isinstance(v, bool):
+                if v:
+                    earned += weight
+                else:
+                    missing.append(item)
+                    gaps.append({"subpart": subpart, "item": item, "weight": weight, "citation": CITATIONS[subpart],
+                                 "input": f"{item}: false", "fix": _fix(subpart, item)})
+            elif item in controls:
+                unreported.append(item)
+                notes.append(f"{subpart}.{item}: value {v!r} is not true/false; not scored")
+            else:
+                unreported.append(item)
+        total = sum(w for i, w in checklist.items() if i not in unreported)
+        score = round(100 * earned / total) if total else None
+        rows.append({"subpart": subpart, "reported": True, "score": score, "missing_items": missing, "not_reported_items": unreported})
+    scored = [r["score"] for r in rows if r["score"] is not None]
+    overall = round(sum(scored) / len(scored)) if scored else None
+    not_reported = [r["subpart"] for r in rows if not r["reported"]]
+    high_risk = [r["subpart"] for r in rows if r["subpart"] in CRITICAL and r["score"] is not None and r["score"] < CRITICAL_BELOW]
+    if overall is None:
+        raise InputError("no item in the file is a true/false value")
     if overall >= 90:
-        return 2, "Highly ready; 2-week sprint for inspection prep"
-    if overall >= 75:
-        return 8, "Moderate gaps; 8-week sprint"
-    if overall >= 60:
-        if "Subpart_J_CAPA" in high_risk or "Subpart_C_Design_Controls" in high_risk:
-            return 12, "Significant gaps in high-risk areas (CAPA / Design); 12-week sprint mandatory"
-        return 12, "Significant gaps; 12-week sprint"
-    return 0, "Substantial gaps; defer inspection if possible; multi-quarter remediation"
+        weeks, why = 2, "mature; inspection-prep sprint"
+    elif overall >= 75:
+        weeks, why = 8, "moderate gaps"
+    elif overall >= 60:
+        weeks, why = 12, "significant gaps" + ("; CAPA/Design among them" if {"Subpart_J_CAPA", "Subpart_C_Design_Controls"} & set(high_risk) else "")
+    else:
+        weeks, why = None, "substantial gaps; multi-quarter remediation, discuss deferral with regulatory counsel"
+    gaps.sort(key=lambda g: (g["subpart"] not in CRITICAL, -g["weight"], g["item"]))
+    return {"rows": rows, "gaps": gaps, "overall": overall, "high_risk": high_risk, "not_reported": not_reported,
+            "unknown_subparts": unknown, "notes": notes, "sprint_weeks": weeks,
+            "sprint_basis": "internal heuristic (score bands 90/75/60), not FDA guidance: " + why,
+            "next_actions": [f"{g['subpart']}: {g['item']} - {g['fix']}" for g in gaps[:3]]}
 
 
-def report(doc: dict[str, Any]) -> Report:
-    subparts_data = doc.get("subparts", {}) or {}
-    scores: list[SubpartScore] = []
-    for subpart in QSR_CHECKLIST:
-        controls = subparts_data.get(subpart, {}) or {}
-        scores.append(score_subpart(subpart, controls))
-    overall = sum(s.score for s in scores) // len(scores) if scores else 0
-    # High-risk = score < 60 in critical subparts
-    critical = ["Subpart_J_CAPA", "Subpart_C_Design_Controls", "Complaint_Handling", "MDR_Compliance"]
-    high_risk = [s.subpart for s in scores if s.subpart in critical and s.score < 60]
-    weeks, reasoning = recommend_sprint(overall, high_risk)
-    return Report(
-        overall_score=overall,
-        subpart_scores=scores,
-        recommended_sprint_weeks=weeks,
-        sprint_reasoning=reasoning,
-        high_risk_subparts=high_risk,
-    )
+def verdict(r: dict[str, Any]) -> str:
+    if r["gaps"]:
+        return f"FIX {len(r['gaps'])} gaps (overall {r['overall']}/100 over {len(r['rows']) - len(r['not_reported'])} reported subparts)"
+    return f"PASS: every reported item is in place (overall {r['overall']}/100)" + (
+        f"; {len(r['not_reported'])} subparts not reported" if r["not_reported"] else "")
 
 
-def render_markdown(r: Report) -> str:
-    out = ["# QSR / QMSR Readiness Score", ""]
-    out.append(f"## Overall: {r.overall_score}/100")
-    out.append("")
-    out.append(f"**Recommendation**: {r.sprint_reasoning}")
-    out.append("")
-    if r.high_risk_subparts:
-        out.append(f"**⚠️ High-risk subparts** (most-cited 483 areas with low score): {', '.join(r.high_risk_subparts)}")
-        out.append("")
-    out.append("## Per-Subpart Scores")
-    out.append("")
-    out.append("| Subpart | Score | Missing Items |")
-    out.append("|---------|-------|---------------|")
-    for s in r.subpart_scores:
-        out.append(f"| {s.subpart} | {s.score}/100 | {len(s.missing_items)} items |")
-    out.append("")
-    out.append("## Gaps")
-    out.append("")
-    for s in r.subpart_scores:
-        if s.missing_items:
-            out.append(f"### {s.subpart}")
-            for m in s.missing_items:
-                out.append(f"- [ ] {m}")
-            out.append("")
+def render_text(r: dict[str, Any]) -> str:
+    out = ["# QSR / QMSR Readiness", "", verdict(r), ""]
+    sp = "defer / multi-quarter" if r["sprint_weeks"] is None else f"{r['sprint_weeks']} weeks"
+    out += [f"Sprint: {sp} ({r['sprint_basis']})", ""]
+    if r["high_risk"]:
+        out += [f"High-risk (critical subpart below {CRITICAL_BELOW}): {', '.join(r['high_risk'])}", ""]
+    out += ["| Subpart | Score | Missing |", "|---|---|---|"]
+    for x in r["rows"]:
+        out.append(f"| {x['subpart']} | " + (f"{x['score']}/100 | {len(x['missing_items'])}" if x["reported"] else "not reported | -") + " |")
+    if r["unknown_subparts"]:
+        out += ["", "Ignored (unrecognised subpart names): " + ", ".join(r["unknown_subparts"])]
+    if r["notes"]:
+        out += ["", "Not scored:"] + [f"- {n}" for n in r["notes"]]
+    if r["gaps"]:
+        out += ["", "## Gaps (critical subparts first, then largest weight)"]
+        for g in r["gaps"]:
+            out.append(f"- [ ] {g['subpart']} / `{g['input']}` (weight {g['weight']}, {g['citation']}). Fix: {g['fix']}")
+        out += ["", "## Next actions"] + [f"{i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
     return "\n".join(out)
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Score FDA QSR/QMSR audit readiness",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--config", required=True, help="QSR controls YAML")
-    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
-    p.add_argument("--output", help="Output file path")
-    return p.parse_args()
-
-
 def main() -> int:
-    args = parse_args()
-    try:
-        doc = parse_yaml(Path(args.config).read_text())
-    except OSError as e:
-        print(f"error: {e}", file=sys.stderr)
+    p = argparse.ArgumentParser(description="Score FDA QSR/QMSR audit readiness from a controls YAML",
+                                epilog="Exit codes: 0 clean, 1 gaps, 2 unusable input.")
+    p.add_argument("input", nargs="?", help="QSR controls YAML")
+    p.add_argument("--config", help="same as the positional input")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output", help="write the report to this file")
+    args = p.parse_args()
+    path = args.config or args.input
+    if not path:
+        print("error: give a controls YAML file", file=sys.stderr)
         return 2
-    r = report(doc)
-    if args.format == "json":
-        out = json.dumps(asdict(r), indent=2, default=str)
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+        r = assess(parse_yaml(text))
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"error: cannot read {path}: {e}", file=sys.stderr)
+        return 2
+    except InputError as e:
+        print(f"error: {path}: {e}", file=sys.stderr)
+        return 2
+    if args.json or args.format == "json":
+        out = json.dumps({"verdict": verdict(r), **r}, indent=2)
     else:
-        out = render_markdown(r)
+        out = render_text(r)
     if args.output:
-        Path(args.output).write_text(out)
+        Path(args.output).write_text(out + "\n", encoding="utf-8")
         print(f"wrote {args.output}", file=sys.stderr)
     else:
         print(out)
-    return 0
+    return 1 if r["gaps"] else 0
 
 
 if __name__ == "__main__":

@@ -1,112 +1,82 @@
 Interview Question Bank: Product Manager (Senior Level)
 ======================================================================
-Generated: 2026-02-16T13:27:41.303329
-Total Questions: 20
+Generated: 2026-12-03T02:23:50.233405
+Total Questions: 14
 Question Types: technical, behavioral, situational
-Target Competencies: strategy, analytics, business_strategy, product_strategy, stakeholder_management, p&l_responsibility, leadership, team_leadership, user_research, data_analysis
+Target Competencies: product_strategy, user_research, data_analysis, stakeholder_management, business_strategy, team_leadership, p&l_responsibility
 
 INTERVIEW QUESTIONS
 --------------------------------------------------
 
-1. What challenges have you faced related to p&l responsibility and how did you overcome them?
+1. Estimate the market for the service you own in a new region. Walk me through your assumptions and which one you would test first.
    Competency: P&L Responsibility
-   Type: Challenge_Based
-   Focus Areas: problem_solving, learning_from_experience
+   Type: Technical
+   Focus Areas: market_sizing, assumption_testing
 
-2. Analyze conversion funnel data to identify the biggest drop-off point and propose solutions.
-   Competency: Data Analysis
-   Type: Analytical
-   Time Limit: 45 minutes
-
-3. What challenges have you faced related to team leadership and how did you overcome them?
+2. Two senior engineers on your team disagree on an architecture choice and work has stalled for a week. What do you do?
    Competency: Team Leadership
-   Type: Challenge_Based
-   Focus Areas: problem_solving, learning_from_experience
+   Type: Situational
+   Focus Areas: decision_making, conflict_resolution
 
-4. Design a go-to-market strategy for a new B2B SaaS product entering a competitive market.
-   Competency: Product Strategy
-   Type: Strategic
-   Time Limit: 60 minutes
-
-5. What challenges have you faced related to business strategy and how did you overcome them?
-   Competency: Business Strategy
-   Type: Challenge_Based
-   Focus Areas: problem_solving, learning_from_experience
-
-6. Describe your experience with business strategy in your current or previous role.
-   Competency: Business Strategy
-   Type: Experience
-   Focus Areas: experience_depth, practical_application
-
-7. Describe your experience with team leadership in your current or previous role.
-   Competency: Team Leadership
-   Type: Experience
-   Focus Areas: experience_depth, practical_application
-
-8. Describe a situation where you had to influence someone without having direct authority over them.
-   Competency: Leadership
-   Type: Behavioral
-   Focus Areas: influence, persuasion, stakeholder_management
-
-9. Given a dataset of user activities, calculate the daily active users for the past month.
-   Competency: Data Analysis
-   Type: Analytical
-   Time Limit: 30 minutes
-
-10. Describe your experience with analytics in your current or previous role.
-   Competency: Analytics
-   Type: Experience
-   Focus Areas: experience_depth, practical_application
-
-11. How would you prioritize features for a mobile app with limited engineering resources?
+3. How would you prioritize features for a mobile app with limited engineering resources?
    Competency: Product Strategy
    Type: Case_Study
    Time Limit: 45 minutes
 
-12. Describe your experience with stakeholder management in your current or previous role.
+4. Analyze conversion funnel data to identify the biggest drop-off point and propose solutions.
+   Competency: Data Analysis
+   Type: Analytical
+   Time Limit: 45 minutes
+
+5. Design a go-to-market strategy for a new B2B SaaS product entering a competitive market.
+   Competency: Product Strategy
+   Type: Strategic
+   Time Limit: 60 minutes
+
+6. Usage of the service you own has plateaued for two quarters. What would you investigate, and how would you decide what to build next?
+   Competency: Product Strategy
+   Type: Situational
+   Focus Areas: diagnosis, prioritisation
+
+7. A stakeholder keeps adding requirements to the service you own after sign-off. How do you handle it over the next two quarters?
    Competency: Stakeholder Management
-   Type: Experience
-   Focus Areas: experience_depth, practical_application
+   Type: Situational
+   Focus Areas: expectation_setting, scope_control
 
-13. What challenges have you faced related to stakeholder management and how did you overcome them?
-   Competency: Stakeholder Management
-   Type: Challenge_Based
-   Focus Areas: problem_solving, learning_from_experience
-
-14. What challenges have you faced related to user research and how did you overcome them?
-   Competency: User Research
-   Type: Challenge_Based
-   Focus Areas: problem_solving, learning_from_experience
-
-15. What challenges have you faced related to strategy and how did you overcome them?
-   Competency: Strategy
-   Type: Challenge_Based
-   Focus Areas: problem_solving, learning_from_experience
-
-16. Describe your experience with user research in your current or previous role.
-   Competency: User Research
-   Type: Experience
-   Focus Areas: experience_depth, practical_application
-
-17. Describe your experience with p&l responsibility in your current or previous role.
+8. Leadership asks whether the service you own is worth more investment next two quarters. What numbers would you bring and how would you frame the decision?
    Competency: P&L Responsibility
-   Type: Experience
-   Focus Areas: experience_depth, practical_application
+   Type: Situational
+   Focus Areas: unit_economics, business_case
 
-18. Describe your experience with strategy in your current or previous role.
-   Competency: Strategy
-   Type: Experience
-   Focus Areas: experience_depth, practical_application
+9. Design an A/B testing framework to measure the impact of a new recommendation algorithm.
+   Competency: Data Analysis
+   Type: Analytical
+   Time Limit: 60 minutes
 
-19. Tell me about a time when you had to lead a team through a significant change or challenge.
-   Competency: Leadership
+10. Tell me about a strategy you set for the service you own that turned out wrong. How did you notice, and what did you change?
+   Competency: Business Strategy
    Type: Behavioral
-   Focus Areas: change_management, team_motivation, communication
+   Focus Areas: feedback_loops, course_correction
 
-20. What challenges have you faced related to analytics and how did you overcome them?
-   Competency: Analytics
-   Type: Challenge_Based
-   Focus Areas: problem_solving, learning_from_experience
+11. Tell me about a time the service you own was off track. What did you notice first, what did you change, and what happened?
+   Competency: Team Leadership
+   Type: Behavioral
+   Focus Areas: ownership, course_correction
+
+12. You have two weeks to find out why trial users of the service you own do not convert. What research do you run?
+   Competency: User Research
+   Type: Situational
+   Focus Areas: research_planning, method_choice
+
+13. What should the service you own look like at the end of two quarters? Name the two bets you would make and the one thing you would stop doing.
+   Competency: Business Strategy
+   Type: Situational
+   Focus Areas: vision, focus, trade_offs
+
+14. Given a dataset of user activities, calculate the daily active users for the past month.
+   Competency: Data Analysis
+   Type: Analytical
+   Time Limit: 30 minutes
 
 
 SCORING RUBRICS
@@ -166,7 +136,7 @@ Common Mistakes to Avoid:
 
 CALIBRATION EXAMPLES
 --------------------------------------------------
-Question: What challenges have you faced related to p&l responsibility and how did you overcome them?
+Question: Estimate the market for the service you own in a new region. Walk me through your assumptions and which one you would test first.
 
 Sample Answer Quality Levels:
   Poor Answer (Score 1-2):
@@ -175,3 +145,5 @@ Sample Answer Quality Levels:
     Strengths: Clear structure, Demonstrates competency, Adequate detail
   Great Answer (Score 4):
     Strengths: Exceptional detail, Strong evidence, Strategic thinking, Goes beyond requirements
+
+OK: 14 questions across 7 competencies

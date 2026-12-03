@@ -1,317 +1,300 @@
 #!/usr/bin/env python3
-"""
-Video Content Planner
+"""Video Content Planner
 
-Plans video content calendar from topics, audience data, and content pillars.
-Distributes topics across weeks, assigns production slots, and balances
-content mix by pillar and funnel stage.
+Builds a publishing calendar from YOUR topics and content pillars, picking each
+slot's topic so the pillar mix tracks the ratios you set, then checks the plan.
 
-Expected JSON input with: channel, audience, content_pillars, topics
+Input JSON: {"channel": str, "content_pillars": [{"name","ratio","format","avg_length_min"}],
+             "topics": [{"title","pillar","priority","format","funnel_stage"}]}
 
 Usage:
-    python video_content_planner.py topics.json
-    python video_content_planner.py topics.json --weeks 8 --frequency 3
-    python video_content_planner.py topics.json --platforms youtube,tiktok
-    python video_content_planner.py topics.json --format json
-"""
+    python video_content_planner.py topics.json --weeks 4 --frequency 2 --start-date 2026-01-05
+    python video_content_planner.py topics.json --platforms youtube --format json
 
+Exit codes: 0 plan is complete and balanced, 1 findings (empty slots, off-ratio pillars,
+unknown pillar, over-length), 2 unusable input.
+"""
 import argparse
 import json
 import sys
 from collections import defaultdict
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional, Tuple
 
-
-PLATFORM_DEFAULTS = {
-    "youtube": {"optimal_length_min": 12, "max_length_min": 25, "best_days": ["Tuesday", "Thursday", "Saturday"]},
-    "tiktok": {"optimal_length_min": 1, "max_length_min": 3, "best_days": ["Tuesday", "Wednesday", "Thursday", "Friday"]},
-    "linkedin": {"optimal_length_min": 2, "max_length_min": 10, "best_days": ["Tuesday", "Wednesday", "Thursday"]},
-    "instagram": {"optimal_length_min": 1, "max_length_min": 1.5, "best_days": ["Monday", "Wednesday", "Friday"]},
-    "shorts": {"optimal_length_min": 0.75, "max_length_min": 1, "best_days": ["Monday", "Wednesday", "Friday", "Saturday"]},
+# Heuristics (internal rules of thumb, not platform-published rules).
+PLATFORMS = {
+    "youtube": {"max_min": 25, "days": ["Tuesday", "Thursday", "Saturday"]},
+    "tiktok": {"max_min": 3, "days": ["Tuesday", "Wednesday", "Thursday", "Friday"]},
+    "linkedin": {"max_min": 10, "days": ["Tuesday", "Wednesday", "Thursday"]},
+    "instagram": {"max_min": 1.5, "days": ["Monday", "Wednesday", "Friday"]},
+    "shorts": {"max_min": 1, "days": ["Monday", "Wednesday", "Friday", "Saturday"]},
 }
-
-FUNNEL_STAGES = {
-    "tofu": {"label": "Top of Funnel", "target_ratio": 0.50},
-    "mofu": {"label": "Middle of Funnel", "target_ratio": 0.30},
-    "bofu": {"label": "Bottom of Funnel", "target_ratio": 0.20},
-}
-
-DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+FUNNEL = {"tofu": 0.50, "mofu": 0.30, "bofu": 0.20}  # heuristic target mix
+PRIORITY = {"high": 3, "medium": 2, "low": 1}
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+TOLERANCE = 0.10  # heuristic: pillar share may drift 10 points from its ratio
+# Production lead times in days before publishing (heuristic, edit to your team's pace).
+LEAD = {"script_due": 7, "film_date": 4, "edit_due": 2}
 
 
-def load_topics(filepath: str) -> Dict[str, Any]:
-    """Load topics and channel data from JSON."""
-    with open(filepath, "r", encoding="utf-8") as f:
-        return json.load(f)
+class Bad(Exception):
+    pass
 
 
-def assign_funnel_stage(topic: Dict) -> str:
-    """Assign funnel stage based on topic properties."""
-    stage = topic.get("funnel_stage", "").lower()
-    if stage in FUNNEL_STAGES:
-        return stage
-
-    # Infer from format/pillar
-    fmt = topic.get("format", "").lower()
-    pillar = topic.get("pillar", "").lower()
-
-    if any(kw in pillar for kw in ["how", "tutorial", "guide", "education"]):
-        return "tofu"
-    if any(kw in pillar for kw in ["case study", "demo", "review", "comparison"]):
-        return "mofu"
-    if any(kw in pillar for kw in ["testimonial", "conversion", "pricing"]):
-        return "bofu"
-    if fmt in ("tutorial", "commentary"):
-        return "tofu"
-    if fmt in ("interview", "vlog"):
-        return "mofu"
-    return "tofu"
-
-
-def prioritize_topics(topics: List[Dict]) -> List[Dict]:
-    """Sort topics by priority score."""
-    priority_values = {"high": 3, "medium": 2, "low": 1}
-    return sorted(topics, key=lambda t: priority_values.get(t.get("priority", "medium"), 2), reverse=True)
-
-
-def distribute_to_calendar(
-    topics: List[Dict],
-    pillars: List[Dict],
-    weeks: int,
-    frequency: int,
-    platforms: List[str],
-    start_date: datetime,
-) -> List[Dict]:
-    """Distribute topics across weekly calendar slots."""
-    sorted_topics = prioritize_topics(list(topics))
-
-    # Build pillar lookup
-    pillar_map = {}
+def load(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except OSError as e:
+        raise Bad(f"cannot read {path}: {e.strerror}")
+    except ValueError:
+        raise Bad(f"{path} is not valid JSON")
+    if not isinstance(data, dict):
+        raise Bad("top level must be a JSON object with content_pillars and topics")
+    topics = data.get("topics")
+    pillars = data.get("content_pillars")
+    if not isinstance(topics, list) or not topics:
+        raise Bad("no topics: add a non-empty 'topics' list")
+    if not isinstance(pillars, list) or not pillars:
+        raise Bad("no content_pillars: add a non-empty 'content_pillars' list")
+    for t in topics:
+        if not isinstance(t, dict) or not str(t.get("title", "")).strip():
+            raise Bad("every topic needs a non-empty 'title'")
     for p in pillars:
-        pillar_map[p["name"].lower()] = p
+        if not isinstance(p, dict) or not str(p.get("name", "")).strip():
+            raise Bad("every pillar needs a non-empty 'name'")
+        r = p.get("ratio")
+        if r is not None and (isinstance(r, bool) or not isinstance(r, (int, float)) or r < 0):
+            raise Bad(f"pillar {p['name']!r} has ratio {r!r}: must be a number >= 0 or omitted")
+    return data
 
-    # Calculate slots
-    total_slots = weeks * frequency
-    calendar = []
-    topic_idx = 0
-    used_pillars = defaultdict(int)
 
-    for week in range(weeks):
-        week_start = start_date + timedelta(weeks=week)
-        week_entries = []
+def funnel_stage(topic, pillar):
+    """Return (stage, inferred). Explicit funnel_stage wins; otherwise keyword inference."""
+    s = str(topic.get("funnel_stage", "")).lower()
+    if s in FUNNEL:
+        return s, False
+    text = (str(topic.get("pillar", "")) + " " + str(topic.get("format", pillar.get("format", "")))).lower()
+    if any(k in text for k in ("testimonial", "conversion", "pricing")):
+        return "bofu", True
+    if any(k in text for k in ("case study", "demo", "review", "comparison", "interview", "vlog")):
+        return "mofu", True
+    return "tofu", True
 
-        # Determine which days to publish this week
-        primary_platform = platforms[0] if platforms else "youtube"
-        best_days = PLATFORM_DEFAULTS.get(primary_platform, {}).get("best_days", ["Tuesday", "Thursday"])
 
-        publish_days = []
-        for day_name in best_days[:frequency]:
-            day_idx = DAY_NAMES.index(day_name)
-            publish_date = week_start + timedelta(days=(day_idx - week_start.weekday()) % 7)
-            if publish_date < week_start:
-                publish_date += timedelta(weeks=1)
-            publish_days.append(publish_date)
+def pick_dates(week_start, freq, primary):
+    days = PLATFORMS.get(primary, PLATFORMS["youtube"])["days"][:freq]
+    dates = [week_start + timedelta(days=DAYS.index(d)) for d in days]
+    d = 0
+    while len(dates) < freq:  # more slots than preferred days: fill remaining days
+        c = week_start + timedelta(days=d % 7)
+        if c not in dates:
+            dates.append(c)
+        d += 1
+        if d > 14:
+            break
+    return sorted(dates)
 
-        # Fill remaining slots if frequency > best_days
-        while len(publish_days) < frequency:
-            for day_idx in range(7):
-                candidate = week_start + timedelta(days=day_idx)
-                if candidate not in publish_days:
-                    publish_days.append(candidate)
-                    if len(publish_days) >= frequency:
-                        break
 
-        publish_days.sort()
-
-        for slot_idx, pub_date in enumerate(publish_days):
-            if topic_idx < len(sorted_topics):
-                topic = sorted_topics[topic_idx]
-                topic_idx += 1
+def build(data, weeks, freq, platforms, start):
+    pillars = data["content_pillars"]
+    pmap = {p["name"].lower(): p for p in pillars}
+    ratios = {}
+    for p in pillars:
+        r = p.get("ratio")
+        ratios[p["name"]] = float(r) if isinstance(r, (int, float)) and r > 0 else None
+    given = [r for r in ratios.values() if r]
+    equal = 1 / len(pillars)
+    targets = {n: (r if r else equal) for n, r in ratios.items()}
+    remaining = list(enumerate(data["topics"]))
+    used = defaultdict(int)
+    entries, slot = [], 0
+    for w in range(weeks):
+        for date in pick_dates(start + timedelta(weeks=w), freq, platforms[0]):
+            slot += 1
+            best = None
+            for i, t in remaining:
+                pname = str(t.get("pillar", ""))
+                real = pmap.get(pname.lower(), {}).get("name")
+                deficit = targets.get(real, 0) * slot - used[real] if real else -99
+                key = (deficit, PRIORITY.get(str(t.get("priority", "medium")).lower(), 2), -i)
+                if best is None or key > best[0]:
+                    best = (key, i, t)
+            if best:
+                _, i, t = best
+                remaining = [(j, x) for j, x in remaining if j != i]
+                pname = str(t.get("pillar", ""))
+                pinfo = pmap.get(pname.lower(), {})
+                real = pinfo.get("name")
+                if real:
+                    used[real] += 1
+                stage, inferred = funnel_stage(t, pinfo)
+                entry = {"week": w + 1, "publish_date": date.strftime("%Y-%m-%d"),
+                         "publish_day": DAYS[date.weekday()], "title": t["title"].strip(),
+                         "pillar": pname or None, "pillar_known": bool(real),
+                         "format": t.get("format") or pinfo.get("format"),
+                         "funnel_stage": stage, "funnel_inferred": inferred,
+                         "est_length_min": pinfo.get("avg_length_min"), "empty": False}
             else:
-                # Generate placeholder for remaining slots
-                topic = {
-                    "title": f"[TBD] Week {week + 1} Slot {slot_idx + 1}",
-                    "pillar": pillars[slot_idx % len(pillars)]["name"] if pillars else "General",
-                    "priority": "low",
-                    "placeholder": True,
-                }
-
-            pillar_name = topic.get("pillar", "General")
-            pillar_info = pillar_map.get(pillar_name.lower(), {})
-            funnel = assign_funnel_stage(topic)
-            used_pillars[pillar_name] += 1
-
-            # Calculate production dates
-            script_due = pub_date - timedelta(days=7)
-            film_date = pub_date - timedelta(days=4)
-            edit_due = pub_date - timedelta(days=2)
-
-            entry = {
-                "week": week + 1,
-                "publish_date": pub_date.strftime("%Y-%m-%d"),
-                "publish_day": DAY_NAMES[pub_date.weekday()],
-                "title": topic.get("title", "Untitled"),
-                "pillar": pillar_name,
-                "format": topic.get("format", pillar_info.get("format", "standard")),
-                "funnel_stage": funnel,
-                "priority": topic.get("priority", "medium"),
-                "est_length_min": pillar_info.get("avg_length_min", 10),
-                "platforms": platforms,
-                "production_schedule": {
-                    "script_due": script_due.strftime("%Y-%m-%d"),
-                    "film_date": film_date.strftime("%Y-%m-%d"),
-                    "edit_due": edit_due.strftime("%Y-%m-%d"),
-                },
-                "placeholder": topic.get("placeholder", False),
-            }
-            calendar.append(entry)
-
-    return calendar
+                entry = {"week": w + 1, "publish_date": date.strftime("%Y-%m-%d"),
+                         "publish_day": DAYS[date.weekday()], "title": None, "pillar": None,
+                         "pillar_known": False, "format": None, "funnel_stage": None,
+                         "funnel_inferred": False, "est_length_min": None, "empty": True}
+            entry["production_schedule"] = {k: (date - timedelta(days=v)).strftime("%Y-%m-%d")
+                                            for k, v in LEAD.items()}
+            entries.append(entry)
+    return entries, remaining, targets, bool(given), sum(given)
 
 
-def analyze_calendar_balance(calendar: List[Dict], pillars: List[Dict]) -> Dict[str, Any]:
-    """Analyze content mix balance in the calendar."""
-    pillar_counts = defaultdict(int)
-    funnel_counts = defaultdict(int)
-    format_counts = defaultdict(int)
-    total = len(calendar)
-
-    for entry in calendar:
-        if not entry.get("placeholder"):
-            pillar_counts[entry["pillar"]] += 1
-            funnel_counts[entry["funnel_stage"]] += 1
-            format_counts[entry["format"]] += 1
-
-    actual_total = sum(pillar_counts.values())
-
-    # Compare pillar distribution to targets
-    pillar_analysis = {}
-    for p in pillars:
+def analyse(entries, leftover, data, targets, platforms, any_ratio, ratio_sum, weeks, freq):
+    findings = []
+    planned = [e for e in entries if not e["empty"]]
+    empty = [e for e in entries if e["empty"]]
+    if empty:
+        n = len(empty)
+        findings.append({
+            "rule": "every slot has a topic", "quote": f"{len(planned)} topics for {len(entries)} slots",
+            "threshold": "slots == topics",
+            "fix": f"Add {n} topic(s) to 'topics' (first empty slot {empty[0]['publish_date']}), "
+                   f"or lower --frequency to {max(1, len(planned) // weeks)}."})
+    if leftover:
+        findings.append({
+            "rule": "all topics scheduled", "quote": "; ".join(t["title"] for _, t in leftover[:3]),
+            "threshold": f"{len(entries)} slots available",
+            "fix": f"{len(leftover)} topic(s) did not fit: raise --weeks to "
+                   f"{weeks + -(-len(leftover) // freq)} or --frequency."})
+    for e in planned:
+        if not e["pillar_known"]:
+            names = ", ".join(p["name"] for p in data["content_pillars"])
+            findings.append({
+                "rule": "topic pillar exists in content_pillars", "quote": f"'{e['title']}' pillar={e['pillar']!r}",
+                "threshold": "pillar name matches a defined pillar",
+                "fix": f"Set pillar to one of: {names}."})
+    if any_ratio and abs(ratio_sum - 1.0) > 0.01 and all(
+            isinstance(p.get("ratio"), (int, float)) for p in data["content_pillars"]):
+        findings.append({
+            "rule": "pillar ratios sum to 1", "quote": f"ratios sum to {ratio_sum:.2f}",
+            "threshold": "1.00 +/- 0.01",
+            "fix": "Rescale ratios, e.g. divide each by " + f"{ratio_sum:.2f}."})
+    missing = [p["name"] for p in data["content_pillars"] if not isinstance(p.get("ratio"), (int, float)) or p["ratio"] <= 0]
+    if missing:
+        findings.append({
+            "rule": "each pillar has a ratio", "quote": ", ".join(missing),
+            "threshold": "ratio > 0",
+            "fix": f"Add a ratio to each; equal share ({100 / len(data['content_pillars']):.0f}%) was assumed."})
+    counts = defaultdict(int)
+    for e in planned:
+        if e["pillar_known"]:
+            counts[e["pillar"]] += 1
+    known = sum(counts.values())
+    balance = {}
+    for p in data["content_pillars"]:
         name = p["name"]
-        target = p.get("ratio", 1 / len(pillars))
-        actual = pillar_counts.get(name, 0) / actual_total if actual_total > 0 else 0
-        deviation = abs(actual - target)
-        pillar_analysis[name] = {
-            "target_pct": round(target * 100, 1),
-            "actual_pct": round(actual * 100, 1),
-            "count": pillar_counts.get(name, 0),
-            "balanced": deviation < 0.10,
-        }
-
-    # Funnel analysis
-    funnel_analysis = {}
-    for stage, info in FUNNEL_STAGES.items():
-        actual = funnel_counts.get(stage, 0) / actual_total if actual_total > 0 else 0
-        funnel_analysis[stage] = {
-            "label": info["label"],
-            "target_pct": round(info["target_ratio"] * 100, 1),
-            "actual_pct": round(actual * 100, 1),
-            "count": funnel_counts.get(stage, 0),
-        }
-
-    issues = []
-    for name, data in pillar_analysis.items():
-        if not data["balanced"]:
-            if data["actual_pct"] < data["target_pct"] - 10:
-                issues.append(f"Under-represented pillar: {name} ({data['actual_pct']}% vs {data['target_pct']}% target)")
-            elif data["actual_pct"] > data["target_pct"] + 10:
-                issues.append(f"Over-represented pillar: {name} ({data['actual_pct']}% vs {data['target_pct']}% target)")
-
-    return {
-        "total_videos": total,
-        "planned_videos": actual_total,
-        "placeholder_videos": total - actual_total,
-        "pillar_balance": pillar_analysis,
-        "funnel_balance": funnel_analysis,
-        "format_mix": dict(format_counts),
-        "issues": issues,
-    }
+        actual = counts.get(name.lower(), 0)
+        actual = next((c for k, c in counts.items() if k.lower() == name.lower()), 0)
+        share = actual / known if known else 0
+        tgt = targets[name]
+        balance[name] = {"target_pct": round(tgt * 100, 1), "actual_pct": round(share * 100, 1), "count": actual}
+        if known and abs(share - tgt) > TOLERANCE:
+            gap = tgt * known - actual
+            verb = "Add" if gap > 0 else "Remove"
+            findings.append({
+                "rule": "pillar share within 10 points of ratio (heuristic)",
+                "quote": f"{name}: {share*100:.0f}% planned vs {tgt*100:.0f}% target",
+                "threshold": f"|actual - target| <= {int(TOLERANCE*100)} points",
+                "fix": f"{verb} about {abs(round(gap))} {name} topic(s) in this plan."})
+    for e in planned:
+        mx = min(PLATFORMS[p]["max_min"] for p in platforms if p in PLATFORMS)
+        if e["est_length_min"] and e["est_length_min"] > mx:
+            findings.append({
+                "rule": f"length within {'/'.join(platforms)} max (heuristic)",
+                "quote": f"'{e['title']}' ~{e['est_length_min']} min", "threshold": f"<= {mx} min",
+                "fix": f"Cut to {mx} min or a short-form edit; or drop the platform from --platforms."})
+            break
+    funnel = defaultdict(int)
+    for e in planned:
+        funnel[e["funnel_stage"]] += 1
+    funnel_mix = {s: {"target_pct": round(r * 100), "actual_pct": round(funnel.get(s, 0) / known * 100) if known else 0}
+                  for s, r in FUNNEL.items()}
+    return findings, balance, funnel_mix
 
 
-def print_human(calendar: List[Dict], analysis: Dict, channel: str) -> None:
-    """Print calendar in human-readable format."""
-    print("=" * 76)
-    print(f"  Video Content Calendar - {channel}")
-    print("=" * 76)
-    print(f"\n  Total Videos: {analysis['total_videos']} ({analysis['planned_videos']} planned, "
-          f"{analysis['placeholder_videos']} TBD)")
-
-    current_week = 0
-    for entry in calendar:
-        if entry["week"] != current_week:
-            current_week = entry["week"]
-            print(f"\n  --- Week {current_week} ---")
-
-        placeholder = " [TBD]" if entry.get("placeholder") else ""
-        print(f"  {entry['publish_date']} ({entry['publish_day']:<9}): {entry['title']}{placeholder}")
-        print(f"    Pillar: {entry['pillar']} | Format: {entry['format']} | "
-              f"Funnel: {entry['funnel_stage']} | ~{entry['est_length_min']} min")
-        sched = entry["production_schedule"]
-        print(f"    Script: {sched['script_due']} | Film: {sched['film_date']} | Edit: {sched['edit_due']}")
-
-    # Balance analysis
-    print(f"\n  {'=' * 72}")
-    print(f"  CONTENT MIX ANALYSIS")
-    print(f"  {'=' * 72}")
-
-    print(f"\n  Pillar Distribution:")
-    for name, data in analysis["pillar_balance"].items():
-        status = "OK" if data["balanced"] else "!!"
-        bar = "#" * max(1, int(data["actual_pct"] / 3))
-        print(f"    [{status}] {name:<25} {data['actual_pct']:>5.1f}% (target: {data['target_pct']:.1f}%)  {bar}")
-
-    print(f"\n  Funnel Distribution:")
-    for stage, data in analysis["funnel_balance"].items():
-        bar = "#" * max(1, int(data["actual_pct"] / 3))
-        print(f"    {data['label']:<20} {data['actual_pct']:>5.1f}% (target: {data['target_pct']:.1f}%)  {bar}")
-
-    if analysis["issues"]:
-        print(f"\n  Issues:")
-        for issue in analysis["issues"]:
-            print(f"    [!] {issue}")
-
-    print()
+def render(res, fmt):
+    entries, findings = res["calendar"], res["findings"]
+    verdict = "PASS" if not findings else f"FIX {len(findings)} issue{'s' * (len(findings) != 1)}"
+    res["verdict"] = verdict
+    if fmt == "json":
+        print(json.dumps(res, indent=2))
+        return
+    print(f"# Video calendar: {res['channel']}")
+    print(f"Read {res['read']['topics']} topics, {res['read']['pillars']} pillars; "
+          f"{res['read']['slots']} slots ({res['read']['weeks']} weeks x {res['read']['frequency']}/week, "
+          f"platforms: {', '.join(res['read']['platforms'])}).")
+    print("Publish days and production lead times (script -7d, film -4d, edit -2d) are heuristics.\n")
+    print("| Publish | Title | Pillar | Format | Funnel | ~Min | Script | Film | Edit |")
+    print("|---|---|---|---|---|---|---|---|---|")
+    for e in entries:
+        s = e["production_schedule"]
+        f = (e["funnel_stage"] or "-") + ("*" if e["funnel_inferred"] else "")
+        print(f"| {e['publish_date']} {e['publish_day'][:3]} | {e['title'] or '(EMPTY SLOT)'} | {e['pillar'] or '-'} | "
+              f"{e['format'] or '-'} | {f} | {e['est_length_min'] or '-'} | {s['script_due']} | {s['film_date']} | {s['edit_due']} |")
+    print("\n(* funnel stage inferred from pillar/format keywords; set funnel_stage to override)\n")
+    print("Pillar mix:")
+    for n, b in res["pillar_balance"].items():
+        print(f"  {n}: {b['actual_pct']}% planned vs {b['target_pct']}% target ({b['count']} videos)")
+    print("\nFunnel mix (heuristic 50/30/20 target): " + ", ".join(
+        f"{k} {v['actual_pct']}% (target {v['target_pct']}%)" for k, v in res["funnel_mix"].items()))
+    for i, f in enumerate(findings, 1):
+        print(f"\n[{i}] {f['rule']}\n    found: {f['quote']}\n    threshold: {f['threshold']}\n    fix: {f['fix']}")
+    if findings:
+        print("\nNext actions:")
+        for i, f in enumerate(findings[:3], 1):
+            print(f"  {i}. {f['fix']}")
+    print(f"\n{verdict}")
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="Plan video content calendar from topics and audience data"
-    )
-    parser.add_argument("file", help="JSON file with topics and channel data")
-    parser.add_argument("--format", choices=["human", "json"], default="human", help="Output format")
-    parser.add_argument("--weeks", type=int, default=4, help="Number of weeks to plan (default: 4)")
-    parser.add_argument("--frequency", type=int, default=2,
-                        help="Videos per week (default: 2)")
-    parser.add_argument("--platforms", default="youtube",
-                        help="Comma-separated target platforms (default: youtube)")
-    parser.add_argument("--start-date", help="Start date YYYY-MM-DD (default: next Monday)")
-    args = parser.parse_args()
-
-    data = load_topics(args.file)
-
-    channel = data.get("channel", "My Channel")
-    pillars = data.get("content_pillars", [])
-    topics = data.get("topics", [])
-    platforms = [p.strip() for p in args.platforms.split(",")]
-
-    if args.start_date:
-        start = datetime.strptime(args.start_date, "%Y-%m-%d")
-    else:
-        today = datetime.now()
-        days_until_monday = (7 - today.weekday()) % 7
-        if days_until_monday == 0:
-            days_until_monday = 7
-        start = today + timedelta(days=days_until_monday)
-
-    calendar = distribute_to_calendar(topics, pillars, args.weeks, args.frequency, platforms, start)
-    analysis = analyze_calendar_balance(calendar, pillars)
-
-    if args.format == "json":
-        print(json.dumps({"channel": channel, "calendar": calendar, "analysis": analysis}, indent=2))
-    else:
-        print_human(calendar, analysis, channel)
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Plan a video calendar from topics and content pillars")
+    ap.add_argument("file", nargs="?")
+    ap.add_argument("--input", dest="input")
+    ap.add_argument("--format", choices=["text", "human", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    ap.add_argument("--weeks", type=int, default=4)
+    ap.add_argument("--frequency", type=int, default=2, help="videos per week (1-7)")
+    ap.add_argument("--platforms", default="youtube")
+    ap.add_argument("--start-date", help="YYYY-MM-DD, first week start (default: next Monday)")
+    a = ap.parse_args(argv)
+    path = a.input or a.file
+    fmt = "json" if a.json else a.format
+    try:
+        if not path:
+            raise Bad("no input file given")
+        if a.weeks < 1 or not 1 <= a.frequency <= 7:
+            raise Bad("--weeks must be >= 1 and --frequency between 1 and 7")
+        platforms = [p.strip().lower() for p in a.platforms.split(",") if p.strip()]
+        bad = [p for p in platforms if p not in PLATFORMS]
+        if not platforms or bad:
+            raise Bad(f"unknown platform {bad or ''}; choose from {', '.join(PLATFORMS)}")
+        if a.start_date:
+            try:
+                start = datetime.strptime(a.start_date, "%Y-%m-%d")
+            except ValueError:
+                raise Bad("--start-date must be YYYY-MM-DD")
+        else:
+            t = datetime.now()
+            start = t + timedelta(days=(7 - t.weekday()) % 7 or 7)
+        data = load(path)
+    except Bad as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    entries, left, targets, any_ratio, rsum = build(data, a.weeks, a.frequency, platforms, start)
+    findings, balance, funnel = analyse(entries, left, data, targets, platforms, any_ratio, rsum, a.weeks, a.frequency)
+    res = {"channel": data.get("channel") or "(unnamed channel)",
+           "read": {"topics": len(data["topics"]), "pillars": len(data["content_pillars"]),
+                    "slots": len(entries), "weeks": a.weeks, "frequency": a.frequency, "platforms": platforms},
+           "calendar": entries, "pillar_balance": balance, "funnel_mix": funnel, "findings": findings}
+    render(res, fmt)
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

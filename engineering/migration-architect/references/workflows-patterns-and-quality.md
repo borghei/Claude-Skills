@@ -6,13 +6,13 @@ Read this when planning a migration: quick-start commands, the three core workfl
 
 ```bash
 # Generate a phased migration plan
-python scripts/migration_planner.py --input migration_spec.json --output plan.json --format both
+python3 scripts/migration_planner.py --input migration_spec.json --output plan.json --format both
 
 # Check schema compatibility between versions
-python scripts/compatibility_checker.py --before v1_schema.json --after v2_schema.json --type database
+python3 scripts/compatibility_checker.py --before v1_schema.json --after v2_schema.json --type database
 
 # Generate rollback runbook from a migration plan
-python scripts/rollback_generator.py --input plan.json --output runbook.json --format both
+python3 scripts/rollback_generator.py --input plan.json --output runbook.json --format both
 ```
 
 ## Core Workflows
@@ -26,9 +26,9 @@ python scripts/rollback_generator.py --input plan.json --output runbook.json --f
 5. **Validation checkpoint:** Zero unaddressed breaking changes; every phase has rollback steps; downtime within `max_downtime_minutes` constraint
 
 ```bash
-python scripts/compatibility_checker.py --before v1.json --after v2.json --type database --format json
-python scripts/migration_planner.py --input spec.json --output plan.json
-python scripts/rollback_generator.py --input plan.json --output runbook.json
+python3 scripts/compatibility_checker.py --before v1.json --after v2.json --type database --format json
+python3 scripts/migration_planner.py --input spec.json --output plan.json
+python3 scripts/rollback_generator.py --input plan.json --output runbook.json
 ```
 
 ### Workflow 2: Plan a Service Migration (Strangler Fig)

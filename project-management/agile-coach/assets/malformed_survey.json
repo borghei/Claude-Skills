@@ -1,0 +1,20 @@
+{
+  "team": "Team Gamma",
+  "respondents": [
+    {
+      "name": "Hal",
+      "scores": {
+        "psychological_safety": 3,
+        "delivery_pace": 3,
+        "code_quality": 3,
+        "learning": 3,
+        "collaboration": 3,
+        "fun": 3,
+        "mission_clarity": 3,
+        "autonomy": 3,
+        "support": 3,
+        "sustainable_pace": 3
+      }
+    }
+  ]
+}

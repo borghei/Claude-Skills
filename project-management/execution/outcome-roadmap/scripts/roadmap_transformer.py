@@ -9,7 +9,7 @@ with baseline and target, and (for Now) a counter-metric. Items with no outcome
 get the "so what?" prompts for their type.
 
 Usage:
-    python roadmap_transformer.py --input ../assets/sample_roadmap_clean.json
+    python roadmap_transformer.py ../assets/sample_roadmap_clean.json
     python roadmap_transformer.py --demo --format markdown
     python roadmap_transformer.py --input roadmap.json --as-of "Q4 2026" --format json
 
@@ -71,37 +71,62 @@ def horizon(q, as_of):
     return "Now" if distance <= 0 else "Next" if distance == 1 else "Later"
 
 
+VAGUE = ("more productive", "succeed", "be successful", "have a better experience", "better experience",
+         "be more efficient", "work better", "be happier")
+
+
 def check_item(item, h):
-    """Return a list of (severity, message) for one initiative."""
+    """Return a list of (severity, message) for one initiative. Each message quotes the
+    offending value and ends with a fix."""
     out = []
+    title = str(item.get("title") or "Untitled")
     outcome = str(item.get("outcome") or "").strip()
-    metric = item.get("metric") if isinstance(item.get("metric"), dict) else {}
+    raw_metric = item.get("metric")
+    metric = raw_metric if isinstance(raw_metric, dict) else {}
+    if raw_metric not in (None, "") and not isinstance(raw_metric, dict):
+        out.append(("error", f"metric {raw_metric!r} is not an object; fix: "
+                            '"metric": {"name": "...", "baseline": "...", "target": "..."}'))
     if h == "Later":
         if not outcome:
             out.append(("info", "no outcome yet; fine for Later, required before it moves to Next"))
         return out
     if not outcome:
-        out.append(("error", "no outcome statement"))
+        out.append(("error", f"no outcome statement for '{title}'; fix: write "
+                             "'Enable [segment] to [outcome] so that [impact]' (prompts below)"))
     else:
-        first = outcome.split()[0].lower()
+        first = outcome.split()[0].lower().strip(",.:")
         if first in OUTPUT_VERBS:
-            out.append(("error", f"outcome starts with '{first}' and reads like an output; "
-                                 "say what changes for the customer"))
+            out.append(("error", f"outcome {outcome!r} starts with '{first}', which reads like an output; "
+                                 "fix: start with 'Enable [segment] to ...' and say what changes for them"))
+        elif not outcome.lower().startswith("enable"):
+            out.append(("warn", f"outcome {outcome!r} does not follow 'Enable [segment] to [outcome] so that [impact]'"))
         if "so that" not in outcome.lower():
-            out.append(("warn", "outcome has no 'so that ...' business impact"))
+            out.append(("warn", f"outcome {outcome!r} has no 'so that ...' business impact; "
+                                "fix: append 'so that [the number that moves]'"))
+        hit = next((v for v in VAGUE if v in outcome.lower()), None)
+        if hit:
+            out.append(("warn", f"outcome says '{hit}', which fits any item; "
+                                "fix: name the segment, the job and a number"))
     if not metric.get("name"):
-        out.append(("error", "no success metric"))
+        if isinstance(raw_metric, dict):
+            out.append(("error", f"metric for '{title}' is empty; fix: give it a name, baseline and target"))
+        elif raw_metric in (None, ""):
+            out.append(("error", f"no success metric for '{title}'; fix: add "
+                                 '"metric": {"name": ..., "baseline": ..., "target": ...}'))
     else:
         for key in ("baseline", "target"):
             if metric.get(key) in (None, ""):
-                out.append(("error", f"metric '{metric['name']}' has no {key}"))
+                out.append(("error", f"metric '{metric['name']}' has no {key}; "
+                                     f"fix: measure it today or set \"{key}\" to a number with a unit"))
     if h == "Now" and not item.get("counter_metric"):
-        out.append(("warn", "no counter-metric to catch the outcome being gamed"))
+        out.append(("warn", f"no counter-metric for '{title}'; fix: add one that would catch the outcome "
+                            "being gamed (e.g. a quality or support-ticket measure)"))
     return out
 
 
 def analyze(data, as_of_text):
     items = data["initiatives"]
+    notes = []
     quarters = [parse_quarter(i.get("quarter")) for i in items]
     if as_of_text:
         as_of = parse_quarter(as_of_text)
@@ -117,12 +142,13 @@ def analyze(data, as_of_text):
         h = horizon(q, as_of) if q else "Later"
         issues = check_item(item, h)
         if not q:
-            issues.insert(0, ("error", f"quarter {item.get('quarter')!r} is not 'Q[1-4] YYYY'"))
+            issues.insert(0, ("error", f"quarter {item.get('quarter')!r} is not 'Q[1-4] YYYY'; fix: write it like 'Q3 2026'"))
         elif q < as_of:
-            issues.insert(0, ("warn", f"{item.get('quarter')} is before {as_of_text}: shipped, slipped, or re-plan?"))
-        entry = {"title": item.get("title", "Untitled"), "quarter": item.get("quarter", ""),
+            issues.insert(0, ("warn", f"{item.get('quarter')} is before {'Q%d %d' % (as_of[1], as_of[0])}: "
+                                      "fix: mark it shipped, or move it to the current quarter"))
+        entry = {"title": str(item.get("title") or "Untitled"), "quarter": item.get("quarter", ""),
                  "type": item.get("type", "feature"), "horizon": h,
-                 "outcome": item.get("outcome") or None,
+                 "outcome": str(item["outcome"]) if item.get("outcome") else None,
                  "issues": [{"severity": s, "message": m} for s, m in issues]}
         if not item.get("outcome"):
             entry["so_what_prompts"] = SO_WHAT.get(entry["type"], SO_WHAT["feature"])
@@ -131,18 +157,43 @@ def analyze(data, as_of_text):
     now = [r["title"] for r in results if r["horizon"] == "Now"]
     if len(now) > NOW_CAP:
         roadmap_issues.append({"severity": "error", "message":
-                               f"{len(now)} Now items (cap {NOW_CAP}); move the rest to Next"})
+                               f"{len(now)} Now items {now} (cap {NOW_CAP}); fix: move the {len(now) - NOW_CAP} lowest-priority to Next"})
+    seen = {}
+    for r in results:
+        if r["outcome"]:
+            seen.setdefault(r["outcome"].strip().lower(), []).append(r["title"])
+    for text, titles in seen.items():
+        if len(titles) > 1:
+            roadmap_issues.append({"severity": "error", "message":
+                                   f"items {titles} share the outcome {text!r}; fix: give each its own segment and number"})
     errors = sum(1 for r in results for i in r["issues"] if i["severity"] == "error")
     errors += sum(1 for i in roadmap_issues if i["severity"] == "error")
     counts = {h: sum(1 for r in results if r["horizon"] == h) for h in ("Now", "Next", "Later")}
-    return {"as_of": f"Q{as_of[1]} {as_of[0]}", "horizon_counts": counts, "errors": errors,
+    parsed = len(items)
+    warns = sum(1 for r in results for i in r["issues"] if i["severity"] == "warn")
+    next_actions = []
+    if len(now) > NOW_CAP:
+        next_actions.append(f"Move {len(now) - NOW_CAP} Now item(s) to Next.")
+    missing = [r["title"] for r in results if r["horizon"] != "Later"
+               and any(i["severity"] == "error" for i in r["issues"])]
+    if missing:
+        next_actions.append("Write outcome and metric (baseline, target) for: " + ", ".join(missing[:5]) + ".")
+    if warns:
+        next_actions.append(f"Resolve {warns} warning(s), starting with Now items.")
+    verdict = "PASS" if not errors else f"FIX {errors} issue{'s' if errors != 1 else ''}"
+    return {"verdict": verdict, "initiatives_read": parsed, "as_of": f"Q{as_of[1]} {as_of[0]}",
+            "horizon_counts": counts, "errors": errors, "warnings": warns,
+            "next_actions": next_actions[:3],
             "roadmap_issues": roadmap_issues, "initiatives": results}
 
 
 def format_text(report):
     lines = [f"Outcome roadmap check (as of {report['as_of']})",
              "  " + " | ".join(f"{k}: {v}" for k, v in report["horizon_counts"].items()),
-             f"  Errors: {report['errors']}", ""]
+             f"  Read {report['initiatives_read']} initiatives. Errors: {report['errors']}, warnings: {report['warnings']}",
+             ""]
+    if report.get("demo"):
+        lines.insert(0, "DEMO DATA (built-in sample, not your roadmap)")
     for i in report["roadmap_issues"]:
         lines.append(f"  [{i['severity'].upper()}] roadmap: {i['message']}")
     for h in ("Now", "Next", "Later"):
@@ -158,6 +209,9 @@ def format_text(report):
                 lines.append(f"      [{i['severity'].upper()}] {i['message']}")
             for p in r.get("so_what_prompts", []) if h != "Later" else []:
                 lines.append(f"      ? {p}")
+    if report["next_actions"]:
+        lines += ["", "Next actions:"] + [f"  {n}. {a}" for n, a in enumerate(report["next_actions"], 1)]
+    lines += ["", report["verdict"]]
     return "\n".join(lines)
 
 
@@ -180,6 +234,9 @@ def format_markdown(report):
             for p in r.get("so_what_prompts", []) if h != "Later" else []:
                 lines.append(f"- [ ] {p}")
             lines.append("")
+    if report["next_actions"]:
+        lines += ["## Next actions", ""] + [f"{n}. {a}" for n, a in enumerate(report["next_actions"], 1)] + [""]
+    lines.append(f"**{report['verdict']}**")
     return "\n".join(lines)
 
 
@@ -206,21 +263,33 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Place roadmap initiatives in Now/Next/Later and check each is outcome-ready. "
                     "Exit 0 no errors, 1 errors found, 2 bad input.")
-    src = parser.add_mutually_exclusive_group(required=True)
-    src.add_argument("--input", help="JSON file with an 'initiatives' list")
+    src = parser.add_mutually_exclusive_group()
+    src.add_argument("input_pos", nargs="?", metavar="INPUT", help="JSON file with an 'initiatives' list")
+    src.add_argument("--input", help="JSON file with an 'initiatives' list (same as positional INPUT)")
     src.add_argument("--demo", action="store_true", help="Run on built-in output-style roadmap (exits 1)")
     parser.add_argument("--as-of", help="Current quarter, e.g. 'Q4 2026' (default: earliest quarter in the data)")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     parser.add_argument("--format", choices=["text", "json", "markdown"], default="text")
     parser.add_argument("--output", help="Write to this file instead of stdout")
     args = parser.parse_args(argv)
 
-    data = DEMO_DATA if args.demo else load(args.input)
+    path = args.input or args.input_pos
+    if not args.demo and not path:
+        return _fail("give a roadmap JSON file (positional or --input), or --demo")
+    if args.json:
+        args.format = "json"
+    data = DEMO_DATA if args.demo else load(path)
     try:
         report = analyze(data, args.as_of)
     except ValueError as e:
         return _fail(str(e))
+    report["demo"] = bool(args.demo)
     render = {"json": lambda r: json.dumps(r, indent=2), "markdown": format_markdown, "text": format_text}
+    if args.demo and args.format == "json":
+        report["label"] = "DEMO DATA"
     out = render[args.format](report)
+    if args.demo and args.format == "markdown":
+        out = "> DEMO DATA (built-in sample, not your roadmap)\n\n" + out
     if args.output:
         try:
             with open(args.output, "w", encoding="utf-8") as f:

@@ -1,0 +1,15 @@
+{
+  "initiatives": [
+    {"title": "Build advanced search", "quarter": "Q3 2026", "type": "feature"},
+    {"title": "Improve onboarding flow", "quarter": "Q3 2026", "type": "improvement",
+     "outcome": "Redesign onboarding with a checklist",
+     "metric": {"name": "Day-7 activation", "baseline": null, "target": "45%"}},
+    {"title": "Launch mobile app", "quarter": "Q3 2026", "type": "feature",
+     "outcome": "Enable users to be more productive so that we grow revenue",
+     "metric": {"name": "Mobile MAU", "baseline": "0", "target": "5000"}},
+    {"title": "Migrate to new database", "quarter": "Q3 2026", "type": "infrastructure"},
+    {"title": "Add team collaboration", "quarter": "Q4 2026", "type": "feature",
+     "outcome": "Enable users to be more productive so that we grow revenue",
+     "metric": "DAU"}
+  ]
+}

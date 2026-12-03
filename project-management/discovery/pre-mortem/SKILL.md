@@ -58,12 +58,29 @@ Ask about the two or three inputs that matter most for this request, not the who
 4. Done when the tool exits 0, every launch-blocker has an owner and a decision date, and each elephant has a person who will raise it.
 
 ```bash
-python3 project-management/discovery/pre-mortem/scripts/risk_categorizer.py project-management/discovery/pre-mortem/assets/sample_risks.json          # exit 0
-python3 project-management/discovery/pre-mortem/scripts/risk_categorizer.py project-management/discovery/pre-mortem/assets/sample_risks_flawed.json   # exit 1
-python3 project-management/discovery/pre-mortem/scripts/risk_categorizer.py --demo --format json
+python3 project-management/discovery/pre-mortem/scripts/risk_categorizer.py project-management/discovery/pre-mortem/assets/sample_risks_flawed.json
 ```
 
-The tool groups risks by category and urgency, flags elephants whose text carries escalation signals (no owner, blocked, security, compliance, legal and similar), and reports two findings a rushed session skips: a launch-blocking tiger with no `owner` or `decision_date`, and a tiger whose evidence is speculative ("might", "could", "we think"), which makes it a paper tiger until shown otherwise. Exit codes: 0 no findings, 1 findings, 2 bad input (missing file, invalid JSON, missing fields). Document the session with `assets/pre_mortem_template.md`.
+Real output (excerpt):
+
+```
+FIX 2 issue(s)
+FINDINGS (fix before the session closes):
+  - launch-blocking tiger 'Authentication service has had 3 outages in the last month; ' has no owner or decision_date. Fix: add 'owner' and 'decision_date' to this risk before the session closes
+  - tiger 'CSV export does not handle unicode characters correctly' rests on speculative evidence "We think the export could break for some accounts" (guess words: could, think). Fix: cite an incident, metric or test result, or change category to 'paper_tiger'
+```
+
+Other runs: `assets/sample_risks.json` (exit 0), `--format json` (or `--json`) for machine output, `--input FILE` as an alternative to the positional file, and `--demo` for built-in example data (labelled `DEMO DATA`, never your risks).
+
+The tool groups risks by category and urgency, flags elephants whose text carries whole-word escalation signals (a heuristic list: blocked, security, compliance, legal, burnout and similar), and reports two findings a rushed session skips: a launch-blocking tiger with no `owner` or `decision_date`, and a tiger whose evidence is speculative ("might", "could", "we think"), which makes it a paper tiger until shown otherwise. Each finding quotes the risk and gives the fix; the output ends with up to three next actions. Document the session with `assets/pre_mortem_template.md`.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `PASS`: no findings |
+| 1 | `FIX n issue(s)`: findings to resolve |
+| 2 | Unusable input: missing or unreadable file, invalid JSON, no `risks` list, missing or wrongly typed fields (one-line message, no traceback) |
 
 ## Anti-Patterns
 
@@ -105,7 +122,8 @@ Load the reference that matches the task — keep this file lean and pull detail
 | File | Purpose |
 |------|---------|
 | `scripts/risk_categorizer.py` | Categorizes risks, flags elephants to escalate, gates on unowned launch-blockers and speculative tigers |
-| `assets/sample_risks.json`, `assets/sample_risks_flawed.json` | Runnable inputs: sound (exit 0) and flawed (exit 1) |
+| `assets/sample_risks.json`, `assets/sample_risks_flawed.json`, `assets/malformed_risks.json` | Runnable inputs: sound (exit 0), flawed (exit 1), malformed (exit 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/pre_mortem_template.md` | Session template |
 | `examples/shared-dashboards-v1-pre-mortem.md` | Worked session |
 | `references/*.md` | See References |

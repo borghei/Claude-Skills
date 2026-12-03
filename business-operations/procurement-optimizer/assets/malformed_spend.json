@@ -1,0 +1,7 @@
+{
+  "currency": "USD",
+  "tools": [
+    {"name": "Broken Tool", "category": "crm", "annual_cost": "lots",
+     "seats_purchased": 10, "seats_active_30d": 25}
+  ]
+}

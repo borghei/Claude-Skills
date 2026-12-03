@@ -1,0 +1,23 @@
+{
+  "topic": "Series B timing",
+  "contributions": {
+    "CFO": {
+      "recommendation": "Proceed with fundraising in Q2. Metrics are strong enough.",
+      "confidence": "High",
+      "key_points": ["Burn multiple at 1.8x is fundable", "Runway covers 15 months"],
+      "key_concern": "Market window may close if we wait",
+      "action_items": [{"action": "Engage 3 investment banks", "owner": "CFO"}]
+    },
+    "CRO": {
+      "recommendation": "Wait until Q3. Pipeline needs one more quarter to show sustained growth.",
+      "confidence": "Low",
+      "key_points": ["Q2 pipeline depends on new SDR team ramping"],
+      "key_concern": "Pipeline story may not be convincing yet",
+      "action_items": [{"action": "Deliver Q1 pipeline targets", "owner": "CRO", "deadline": "End of Q1"}]
+    },
+    "CTO": {
+      "recommendation": "Hmm, hard to say.",
+      "key_points": ["Platform migration finishes in Q2"]
+    }
+  }
+}

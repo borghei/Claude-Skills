@@ -1,6 +1,12 @@
 {
-  "quota": 500000,
-  "stages": ["Discovery", "Qualification", "Proposal", "Negotiation", "Closed Won"],
+  "quota": 350000,
+  "stages": [
+    "Discovery",
+    "Qualification",
+    "Proposal",
+    "Negotiation",
+    "Closed Won"
+  ],
   "average_cycle_days": 45,
   "deals": [
     {
@@ -98,7 +104,7 @@
       "name": "Vertex Solutions",
       "stage": "Proposal",
       "value": 110000,
-      "age_days": 95,
+      "age_days": 70,
       "close_date": "2025-03-01",
       "owner": "rep_2"
     },
@@ -155,6 +161,19 @@
       "age_days": 44,
       "close_date": "2025-02-10",
       "owner": "rep_1"
+    },
+    {
+      "id": "D018",
+      "name": "Falcon Retail",
+      "stage": "Closed Lost",
+      "value": 40000,
+      "age_days": 50,
+      "close_date": "2025-01-20",
+      "owner": "rep_2"
     }
+  ],
+  "as_of": "2025-02-01",
+  "lost_stages": [
+    "Closed Lost"
   ]
 }

@@ -1,0 +1,63 @@
+{
+  "categories": {
+    "visual_hierarchy": {
+      "score": 9.0,
+      "findings": []
+    },
+    "typography": {
+      "score": 9.0,
+      "findings": []
+    },
+    "color_contrast": {
+      "score": 9.0,
+      "findings": []
+    },
+    "spacing_layout": {
+      "score": 9.0,
+      "findings": []
+    },
+    "interaction_states": {
+      "score": 9.0,
+      "findings": []
+    },
+    "navigation_ia": {
+      "score": 9.0,
+      "findings": [
+        {
+          "description": "Breadcrumb navigation missing on product detail pages",
+          "priority": "low",
+          "fix": "Add breadcrumb component showing Category > Subcategory > Product",
+          "impact": 4
+        }
+      ]
+    },
+    "responsive": {
+      "score": 9.0,
+      "findings": []
+    },
+    "accessibility": {
+      "score": 9.0,
+      "findings": []
+    },
+    "motion_animation": {
+      "score": 9.0,
+      "findings": []
+    },
+    "content_microcopy": {
+      "score": 9.0,
+      "findings": []
+    },
+    "ai_slop": {
+      "score": 9.0,
+      "findings": []
+    },
+    "performance_design": {
+      "score": 9.0,
+      "findings": []
+    }
+  },
+  "coherence": {
+    "score": 9.0,
+    "notes": "Typography, color and spacing follow one token set; no off-system elements found in the audited pages."
+  }
+}

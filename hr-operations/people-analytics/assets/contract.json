@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/people_common.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/attrition_predictor.py",
+      "args": [
+        "assets/sample_employees.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/attrition_predictor.py",
+      "args": [
+        "assets/flawed_employees.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/attrition_predictor.py",
+      "args": [
+        "assets/malformed_employees.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/attrition_predictor.py",
+      "args": [
+        "assets/flawed_employees.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/headcount_planner.py",
+      "args": [
+        "assets/sample_workforce.csv",
+        "--growth",
+        "0.1",
+        "--attrition",
+        "0.1"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/headcount_planner.py",
+      "args": [
+        "assets/flawed_workforce.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/headcount_planner.py",
+      "args": [
+        "assets/malformed_workforce.csv",
+        "--growth",
+        "0.1",
+        "--attrition",
+        "0.1"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/headcount_planner.py",
+      "args": [
+        "assets/flawed_workforce.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/survey_analyzer.py",
+      "args": [
+        "assets/sample_survey.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/survey_analyzer.py",
+      "args": [
+        "assets/flawed_survey.csv",
+        "--prior",
+        "assets/prior_survey.csv",
+        "--total-employees",
+        "100"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/survey_analyzer.py",
+      "args": [
+        "assets/malformed_survey.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/survey_analyzer.py",
+      "args": [
+        "assets/flawed_survey.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

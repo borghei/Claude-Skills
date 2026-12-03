@@ -1,8 +1,8 @@
 ---
 name: interview-synthesis
 description: >
-  Turns customer interview notes into evidenced themes, an opportunity tree and
-  follow-up questions. Use when you have just run interviews, need to show what
+  Turns customer interview notes into evidenced themes, an opportunity tree,
+  evidence-gap findings and follow-up questions. Use when you have just run interviews, need to show what
   customers said, or must find evidence gaps before the next round.
 license: MIT + Commons Clause
 metadata:
@@ -67,11 +67,36 @@ Ask about the two or three inputs that matter most for this request, not the who
 4. Done when every opportunity rests on a strength-2+ theme and the follow-up questions are scheduled for the next interviews. To audit the resulting tree, use `discovery/opportunity-solution-tree`.
 
 ```bash
-python3 project-management/discovery/interview-synthesis/scripts/interview_synthesizer.py --input project-management/discovery/interview-synthesis/assets/interview_input_template.json --format markdown
-python3 project-management/discovery/interview-synthesis/scripts/interview_synthesizer.py --demo --format mermaid --min-strength 2
+python3 project-management/discovery/interview-synthesis/scripts/interview_synthesizer.py project-management/discovery/interview-synthesis/assets/flawed_interviews.json
+python3 project-management/discovery/interview-synthesis/scripts/interview_synthesizer.py my_interviews.json --format json --min-strength 2
 ```
 
-Formats: `markdown` (default), `json`, `mermaid`, `confluence`, `notion`, `linear`; `--output` writes a file, `--outcome` overrides the tree root, `--min-strength` drops weaker themes. Exit 0 on success, 2 on bad input (missing file, invalid JSON, wrong shape).
+Real output (excerpt) for the flawed sample, 2 interviews with no outcome and one participant id missing:
+
+```
+**Verdict:** FIX 5 issues
+**Outcome:** (outcome not set)
+**Read:** 2 interviews, 2 answers, 2 coded snippets; 0 themes, 0 opportunities
+
+1. **sample-size (heuristic: 3+ interviews)** -- 2 interview(s) supplied
+   Fix: Run 1 more interview(s) before treating any theme as a pattern.
+2. **outcome-missing** -- study.outcome and --outcome are both empty
+   Fix: Set study.outcome (or pass --outcome "<measurable outcome>") so the tree has a root.
+```
+
+Input is a positional file or `--input`. Formats: `text` (default, markdown), `json` (also `--json`), `markdown`, `mermaid`, `confluence`, `notion`, `linear`. `--output` writes a file, `--outcome` overrides the tree root, `--min-strength` drops weaker themes, `--demo` runs a built-in fixture labelled DEMO DATA. The tool never invents an outcome or a participant id: missing ones become findings. Every finding quotes the input and carries a fix; the output ends with at most three next actions.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No evidence gaps: 3+ interviews, outcome set, every theme has 2+ participants |
+| 1 | Evidence gaps found (single-participant theme, weak opportunity, missing outcome/ids, no themes, fewer than 3 interviews). Findings are in the output |
+| 2 | Unusable input: missing file, invalid JSON, no `interviews` list, no non-empty answers. One-line message, no traceback |
+
+The 3-interview floor and the 2-participant rule are this skill's own heuristics, not external benchmarks. Theme clustering is keyword-based (pain, gain, emotion lexicons); opportunity solutions are generic seeds to edit, not findings.
+
+Samples in `assets/`: `sound_interviews.json` (exit 0), `flawed_interviews.json` (1), `nonsense_interviews.json` (1, no themes), `malformed_interviews.json` (2). `assets/contract.json` lists every run.
 
 ## Anti-Patterns
 
@@ -128,7 +153,8 @@ Load the reference that matches the task — keep this file lean and pull detail
 | File | Purpose |
 |------|---------|
 | `scripts/interview_synthesizer.py` | Interview notes to themes, opportunity tree and follow-ups in six formats |
-| `assets/interview_input_template.json` | Input shape and runnable sample (3 interviews) |
+| `assets/interview_input_template.json` | Input shape and runnable sample (3 interviews; exits 1 on its single-participant theme) |
+| `assets/*_interviews.json`, `assets/contract.json` | Sound / flawed / nonsense / malformed samples and the run contract |
 | `assets/opportunity_tree_template.md` | Tree worksheet |
 | `examples/wayfinder-8-interview-synthesis.md` | Worked synthesis |
 | `references/*.md` | See References |

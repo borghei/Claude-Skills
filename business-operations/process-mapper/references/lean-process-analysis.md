@@ -24,7 +24,7 @@ work when they touch it) and a terrible PCE (the work sits in queues 95% of the
 time). The first is a work-design problem; the second is a scheduling problem,
 and they have completely different fixes. Always compute both.
 
-### PCE benchmarks for transactional processes [PROVEN]
+### PCE benchmarks for transactional processes [HEURISTIC]
 
 | PCE | Band | Typical situation |
 |-----|------|-------------------|
@@ -32,11 +32,10 @@ and they have completely different fixes. Always compute both.
 | 5-15% | Below average | Some flow established; queues still control lead time. |
 | 15-25% | Average | Reasonable for a process crossing three or more teams. |
 | 25-50% | Good | Strong flow. Remaining gains come from batch size and automation. |
-| Above 50% | World class | Rare outside single-owner or automated processes. Verify the data first. |
+| Above 50% | Exceptional | Rare outside single-owner or automated processes. Verify the data first. |
 
-Manufacturing benchmarks (often quoted at 25-30% for "world class") do not
-transfer to office processes. A cross-functional approval process at 20% PCE is
-performing well.
+These bands are heuristics of this skill, not a published benchmark. Judge PCE
+against your own baseline and the previous run.
 
 ### First-pass yield: the compounding trap
 

@@ -1,12 +1,13 @@
 ---
 name: feature-flags-architect
 description: >
-  Feature flag strategy, lifecycle, and operations. Use when designing a flag taxonomy,
-  planning a gradual rollout, building kill switches, auditing flag debt, defining governance,
-  running progressive delivery, or rolling back via flags.
+  Feature flag strategy, lifecycle, and operations, with three scripts: audit flag debt against a
+  control-plane export, simulate a rollout ramp, generate a kill-switch runbook. Use when designing
+  a flag taxonomy, planning a gradual rollout, building kill switches, auditing stale or orphaned
+  flags, defining flag governance, or rolling back via flags.
 license: MIT + Commons Clause
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   author: borghei
   category: engineering
   domain: engineering
@@ -72,22 +73,64 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
+Run from the skill folder; the sample files are in `assets/`.
+
 ```bash
-python3 scripts/flag_audit.py --path assets --flag-export assets/sample_flag_export.json --as-of 2026-06-01   # 1 dead, 1 orphan, 1 stranded at 100%
+python3 scripts/flag_audit.py --path assets/flawed_checkout.ts --flag-export assets/flawed_flag_export.json --as-of 2026-06-01
 python3 scripts/rollout_simulator.py --users 500000 --profile standard
 python3 scripts/kill_switch_runbook.py --flag ops.recs.kill_switch --feature Recommendations --dependency recs-svc \
   --owner-team recs-team --oncall recs-oncall --flag-console-url https://flags.example.com/flags/ops.recs.kill_switch
 ```
 
+Real output of the first command (excerpt, exit code 1):
+
+```text
+Read: 1 source file(s) scanned, 4 flag read(s) found; 4 export entries read
+By category:
+  active_healthy                      2
+  stranded_at_100                     1
+  orphan_reference                    1
+  dead_unreferenced                   1
+
+[dead_unreferenced] release.holiday_theme
+  Type: release   Owner: web-team   Value(prod): off   Days at value: 154
+  Fix:  Delete `release.holiday_theme` in the flag console: no code reads it.
+
+[stranded_at_100] release.old_banner
+  Type: release   Owner: growth-team   Value(prod): 100%   Days at value: 210
+  Fix:  Release flag `release.old_banner` at 100% for 210 days (> 30, heuristic). Delete the flag and keep the enabled branch at the reads listed below.
+    @ assets/flawed_checkout.ts:7  const banner = getFlag("release.old_banner"); // shipped to 100% long ago
+
+FIX 3 flags with debt
+```
+
 ## Tools Overview
 
-| Tool | What it does | Key flags | Exit codes |
-|------|--------------|-----------|------------|
-| `flag_audit.py` | Find flag reads in code, join with a control-plane export, classify each flag (dead, orphan, stranded at 0/100%, should-be-config, ghost owner, healthy) with an action | `--path`, `--flag-export`, `--as-of`, `--pattern <regex>` (repeatable), `--owner-team`, `--include-active`, `--format json|markdown|human` | 0 report, 2 bad path, export or pattern |
-| `rollout_simulator.py` | Per-step blast radius, time to detect, recommended schedule | `--users`, `--profile`, `--format` | 0, 2 bad arguments |
-| `kill_switch_runbook.py` | Runbook: default state, fail mode, flip procedure, validation, escalation | `--flag`, `--feature`, `--dependency`, `--owner-team`, `--oncall`, `--flag-console-url`, `--fail-mode open|closed`, thresholds | 0, 2 bad arguments |
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `flag_audit.py` | Find flag reads in code (file or directory), join with a control-plane export, classify each flag (dead, orphan, stranded at 0/100%, should-be-config, no owner, healthy) with a fix and up to three ranked next actions | `--path`, `--flag-export`, `--as-of`, `--pattern <regex>` (repeatable, group 1 = key), `--owner-team`, `--include-active`, `--format text\|json\|markdown`, `--output` |
+| `rollout_simulator.py` | Per-step exposure, schedule, stop thresholds; blast radius when you give session and detection numbers; lints custom ramps (descending, jumps over 10x, no canary, never reaching 100%) | `--users`, `--profile`, `--custom-steps`, `--sessions-per-user-per-day`, `--time-to-detect`, `--time-to-mitigate`, `--baseline-error-rate`, `--baseline-latency-p99-ms`, `--severity`, `--format text\|json` |
+| `kill_switch_runbook.py` | Runbook: default state, fail mode, flip procedure, validation, flip-back, escalation, test schedule | `--flag`, `--feature`, `--dependency`, `--owner-team`, `--oncall`, `--flag-console-url` (all required), `--fail-mode open\|closed`, `--error-threshold-pct`, `--latency-threshold-ms`, `--error-window-min`, `--format text\|json` |
 
-`flag_audit.py` recognises LaunchDarkly (`variation`, `boolVariation`), OpenFeature (`getBooleanValue`, `useBooleanFlagValue`), Statsig (`checkGate`), Unleash (`isEnabled`), generic `flags.isEnabled/evaluate/getVariant`, homegrown helpers (`getFlag`, `useFlag`, `isFeatureEnabled`, `get_feature_flag`) and flag decorators. For other SDKs pass `--pattern` with a regex whose first group is the flag key. Flags read through variables built at runtime are not found; grep for those by hand. The runbook defaults (`unknown-team`, a placeholder console URL) are there to be overridden.
+Always pass `--flag-export` to `flag_audit.py`: without it only code reads are found, dead, stranded and orphan checks are skipped, and the run reports no debt (exit 0). An empty `--path` and bad argument values exit 2 with a one-line message.
+
+All three accept `--output <file>` and a legacy `--json` alias for `--format json`.
+
+### Exit codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `flag_audit.py` | no flag debt | debt found (report still printed) | path missing, no source files and no export, no flag reads and no export, unreadable/empty/wrong-shape export, owner not in export, bad `--pattern` or `--as-of` |
+| `rollout_simulator.py` | plan produced | custom ramp has problems (plan still printed) | `--users` not above 0, bad or out-of-range `--custom-steps`, bad date, negative inputs |
+| `kill_switch_runbook.py` | runbook generated | not used | empty value, spaces in the flag key, console URL that is not a real http(s) URL (placeholders like `<...>` are rejected), out-of-range threshold |
+
+Every text run ends with a verdict line (`PASS ...` or `FIX n ...`); JSON carries it under `verdict`.
+
+### What the tools will not invent
+
+- `flag_audit.py` reports files scanned, flag reads found and export entries read. A flag with no `lastModified` is reported as age unknown and skipped by the stale checks, not treated as new. The 30-day (stranded) and 180-day (should be config) limits are heuristics and say so in each finding. Recognised SDKs: LaunchDarkly (`variation`, `boolVariation`), OpenFeature (`getBooleanValue`, `useBooleanFlagValue`), Statsig (`checkGate`), Unleash (`isEnabled`), generic `flags.isEnabled/evaluate/getVariant`, homegrown helpers (`getFlag`, `useFlag`, `isFeatureEnabled`, `get_feature_flag`) and flag decorators; for others pass `--pattern`. Flags read through variables built at runtime are not found.
+- `rollout_simulator.py`: the ramp profiles and stop multipliers are heuristic templates, not benchmarks. Blast radius (`AT_RISK`) and absolute stop thresholds print only when you pass the inputs; otherwise they read `n/a` / `not computed`.
+- `kill_switch_runbook.py`: flip triggers with numbers appear only if you pass them; unset ones are written into the runbook as `NOT SET`. The 30-minute flip-back and post-mortem figures are labelled suggestions.
 
 ## Anti-Patterns
 
@@ -106,7 +149,7 @@ python3 scripts/kill_switch_runbook.py --flag ops.recs.kill_switch --feature Rec
 ## Files
 
 - `scripts/flag_audit.py`, `scripts/rollout_simulator.py`, `scripts/kill_switch_runbook.py` — the tools above.
-- `assets/sample_checkout.ts` (flag reads through three SDK shapes), `assets/sample_flag_export.json` (control-plane export).
+- `assets/sample_checkout.ts` + `assets/sample_flag_export.json` (sound, exit 0); `assets/flawed_checkout.ts` + `assets/flawed_flag_export.json` (stranded, dead and orphan flags, exit 1); `assets/malformed_flag_export.json` (exit 2); `assets/contract.json` (the runs `scripts/skill_contract_check.py` replays).
 
 ## Reference Documentation
 

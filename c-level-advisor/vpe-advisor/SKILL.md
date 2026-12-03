@@ -1,9 +1,11 @@
 ---
 name: vpe-advisor
 description: >
-  VP of Engineering advisor on org design, productivity, quality, delivery, and
-  capacity planning. Use when scoring engineering org health, designing the eng
-  org, planning capacity, or building the productivity dashboard.
+  VP of Engineering advisor with three offline tools: score engineering org
+  health from your own state file, classify teams by DORA band, and project
+  engineering capacity against demand. Use when a VPE or founder asks about
+  org health, slowing delivery, hiring and capacity plans, attrition, org
+  shape, or the engineering section of a board deck.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -67,8 +69,7 @@ If `~/.claude/company-context.md` exists (written by `cs-onboard`), start from i
 3. Translate prioritized gaps into a quarterly OKR for engineering.
 
 ```bash
-python3 vpe-advisor/scripts/eng_org_health_scorer.py \
-  --input eng_state.json --format markdown
+python3 scripts/eng_org_health_scorer.py assets/sample_eng_state.json
 ```
 
 ### Workflow 2 — Build the productivity dashboard (DORA + DevEx)
@@ -79,8 +80,7 @@ python3 vpe-advisor/scripts/eng_org_health_scorer.py \
 3. Use output for the weekly engineering review and the board section.
 
 ```bash
-python3 vpe-advisor/scripts/eng_productivity_dashboard.py \
-  --input team_metrics.json --format markdown
+python3 scripts/eng_productivity_dashboard.py assets/sample_team_metrics.json
 ```
 
 ### Workflow 3 — Plan capacity for the next 2–4 quarters
@@ -93,9 +93,54 @@ python3 vpe-advisor/scripts/eng_productivity_dashboard.py \
 3. Reconcile against product roadmap commitments.
 
 ```bash
-python3 vpe-advisor/scripts/eng_capacity_planner.py \
-  --input capacity_inputs.json --format markdown
+python3 scripts/eng_capacity_planner.py assets/sample_capacity.json
 ```
+
+## Running the tools
+
+Run from this skill's folder. Each tool takes the JSON file as a positional argument or `--input`,
+`--format text|json` (`markdown` is an alias for text, `--json` an alias for json) and `--output FILE`.
+Copy a file from `assets/` and replace the values with yours; the `sample_*` files are sound,
+`flawed_*` trigger findings, `malformed_*` are rejected.
+
+Every planning parameter and metric must come from your file. The tools never fill in defaults:
+missing metrics are listed as missing and left out of the score, and the capacity planner refuses to
+run without `overhead_pct`, `ramp_curve`, `regrettable_attrition_pct_annual`, a horizon and
+per-team demand.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no gaps, deficits or flagged metrics |
+| 1 | Findings: each quotes the value, the rule and a fix |
+| 2 | Unusable input (empty, invalid JSON, wrong shape, out-of-range number, too little data): one-line `error:` on stderr |
+
+### Example
+
+```bash
+python3 scripts/eng_capacity_planner.py assets/flawed_capacity.json
+```
+
+Excerpt of the real output (text starts with the verdict line):
+
+```
+FIX 2 issue(s)
+
+Read 2 team(s), 4 quarters from Q1-2027; overhead 35%, attrition 15%/yr, ramp [0.3, 0.6, 0.9, 1.0].
+No hiring plan given (assumed zero hires): Search
+
+- [deficit] Payments: useful 20.6 vs demand 41.0 engineer-quarters over 4 quarters (deficit 20.4); worst quarter Q4-2027 (-6.0)
+  Rule: usable capacity (headcount after attrition, ramp and overhead) must cover demand
+  Fix: hire 12 more engineer(s) in the first quarter (each adds 1.8 usable engineer-quarters over the horizon at this ramp), or cut 20.4 engineer-quarters of demand
+- [oversupply] Search: demand 12.0 uses 50.7% of 23.7 usable engineer-quarters
+  Rule: utilization below 75% (internal heuristic)
+  Fix: pull forward 11.7 engineer-quarters of roadmap work, move engineers to a deficit team, or defer the planned hires
+```
+
+Thresholds: DORA bands approximate the DORA State of DevOps 2023 performance clusters; every other
+threshold (squad size, EM span, CI time, uptime tiers, oversupply at under 75% utilization) is an
+internal heuristic and is labelled that way in each finding.
 
 ## Decision frameworks
 
@@ -163,7 +208,7 @@ engineering at scale.
 5. Triangulate with DevEx survey (developer-reported friction).
 
 ### "Help me plan engineering hiring for next year"
-1. Pull product roadmap commitments and translate to capacity (use `eng_capacity_planner.py`).
+1. Pull product roadmap commitments and translate to capacity (use `scripts/eng_capacity_planner.py`).
 2. Subtract current capacity (headcount × utilization × attrition).
 3. Identify the bottleneck capabilities (full-stack, ML, platform, security).
 4. Build the hire plan with stage gates.

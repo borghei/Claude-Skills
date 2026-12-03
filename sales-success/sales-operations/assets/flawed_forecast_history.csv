@@ -1,0 +1,8 @@
+quarter,rep,category,forecast,actual
+Q1-2026,Ana,commit,700000,470000
+Q1-2026,Ben,commit,650000,535000
+Q2-2026,Ana,commit,720000,515000
+Q2-2026,Ben,commit,690000,525000
+Q3-2026,Ana,commit,780000,548000
+Q3-2026,Ben,commit,760000,602000
+Q4-2026,Ana,commit,800000,

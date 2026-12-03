@@ -21,45 +21,45 @@ pricing problem, checking success criteria, or avoiding common anti-patterns.
 
 ### 1. pricing_model_analyzer.py
 
-Analyzes a SaaS pricing model against best practices. Evaluates value metric alignment, tier architecture, feature allocation, and identifies pricing anti-patterns. Outputs a health scorecard with prioritized recommendations.
+Analyzes a SaaS pricing model against best practices. Evaluates value metric alignment, tier architecture, feature allocation, and identifies pricing anti-patterns. Outputs findings (each quoting the input, with a fix); there is no composite score.
 
 ```bash
-python scripts/pricing_model_analyzer.py pricing.json --format text
-python scripts/pricing_model_analyzer.py pricing.json --format json
+python3 scripts/pricing_model_analyzer.py pricing.json --format text
+python3 scripts/pricing_model_analyzer.py pricing.json --format json
 ```
 
 | Flag | Type | Description |
 |------|------|-------------|
 | `pricing.json` | positional | Path to JSON file with pricing model configuration |
-| `--format` | optional | Output format: `text` (default) or `json` |
+| `--format` | optional | Output format: `text` (default) or `json` (`--json` alias); exit 0 clean, 1 findings, 2 unusable input |
 
 ### 2. price_sensitivity_calculator.py
 
 Implements the Van Westendorp Price Sensitivity Meter. Takes survey responses (too cheap, bargain, expensive, too expensive) and calculates the optimal price point, acceptable price range, and indifference price point.
 
 ```bash
-python scripts/price_sensitivity_calculator.py survey.json --format text
-python scripts/price_sensitivity_calculator.py survey.json --format json
+python3 scripts/price_sensitivity_calculator.py survey.json --format text
+python3 scripts/price_sensitivity_calculator.py survey.json --format json
 ```
 
 | Flag | Type | Description |
 |------|------|-------------|
 | `survey.json` | positional | Path to JSON file with Van Westendorp survey responses |
-| `--format` | optional | Output format: `text` (default) or `json` |
+| `--format` | optional | Output format: `text` (default) or `json` (`--json` alias); exit 0 clean, 1 findings, 2 unusable input |
 
 ### 3. price_increase_modeler.py
 
-Models the revenue impact of price increases at various retention scenarios. Takes current customer base, pricing, and proposed increase, then projects revenue impact at 80%, 90%, and 100% retention with break-even analysis.
+Models the revenue impact of price increases at various retention scenarios. Takes current customer base, pricing, and proposed increase, then projects MRR at each retention scenario you list (default grid 100/95/90/85/80, labelled as a grid) with break-even retention and an optional verdict against `expected_retention_pct`.
 
 ```bash
-python scripts/price_increase_modeler.py increase.json --format text
-python scripts/price_increase_modeler.py increase.json --format json
+python3 scripts/price_increase_modeler.py increase.json --format text
+python3 scripts/price_increase_modeler.py increase.json --format json
 ```
 
 | Flag | Type | Description |
 |------|------|-------------|
 | `increase.json` | positional | Path to JSON file with price increase scenario data |
-| `--format` | optional | Output format: `text` (default) or `json` |
+| `--format` | optional | Output format: `text` (default) or `json` (`--json` alias); exit 0 clean, 1 findings, 2 unusable input |
 
 ---
 

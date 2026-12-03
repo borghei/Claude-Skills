@@ -1,9 +1,10 @@
 ---
 name: tech-debt-tracker
 description: >
-  Scan codebases for technical debt with AST parsing, prioritize by impact, and generate trend
-  dashboards. Use when tracking tech debt, prioritizing refactoring, calculating cost-of-
-  delay, planning sprint debt, or reporting debt to execs.
+  Scan a codebase for technical debt (AST for Python, patterns for other languages), rank the
+  inventory by cost of delay, WSJF or RICE, and compare snapshots over time. Use when you need
+  a debt inventory with file:line evidence and a fix per item, a ranked sprint plan for debt
+  work, or a health trend to justify debt investment to leadership.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -50,23 +51,54 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 | Tool | Purpose | Command |
 |------|---------|---------|
-| `debt_scanner.py` | Scan a directory for debt signals; output JSON inventory + text report | `python scripts/debt_scanner.py <dir> --output scan_results --format both` |
-| `debt_prioritizer.py` | Enrich inventory with cost-of-delay/WSJF/RICE and sprint allocation | `python scripts/debt_prioritizer.py scan_results.json --framework wsjf --team-size 8` |
-| `debt_dashboard.py` | Trend analysis, velocity, forecasts, and exec summary across snapshots | `python scripts/debt_dashboard.py --input-dir ./debt_scans/ --period quarterly` |
+| `debt_scanner.py` | Scan a directory; each item has file:line, the quoted source line, the rule and a fix | `python3 scripts/debt_scanner.py <dir> --format json --output scan_results` |
+| `debt_prioritizer.py` | Rank an inventory by cost of delay, WSJF or RICE and fill sprints | `python3 scripts/debt_prioritizer.py scan_results.json --framework wsjf --team-size 8` |
+| `debt_dashboard.py` | Health, trend and velocity across two or more snapshots | `python3 scripts/debt_dashboard.py scan_jan.json scan_feb.json --period monthly` |
+
+All three take `--format text|json` (default `text`; `--json` is an alias), write progress to stderr and
+only write files when you pass `--output`. Unsupported file extensions are skipped and counted in the report.
 
 Runnable on the bundled samples:
 
 ```bash
-python scripts/debt_scanner.py assets/sample_codebase --format text
-python scripts/debt_prioritizer.py assets/sample_debt_inventory.json --framework cost_of_delay
-python scripts/debt_dashboard.py assets/historical_debt_2024-01-15.json assets/historical_debt_2024-02-01.json
+python3 scripts/debt_scanner.py assets/sample_codebase
+python3 scripts/debt_prioritizer.py assets/sample_debt_inventory.json --framework cost_of_delay
+python3 scripts/debt_dashboard.py assets/historical_debt_2024-01-15.json assets/historical_debt_2024-02-01.json
 ```
 
-The scanner reports each duplicated region once (overlapping windows are merged and
-repetitive runs inside one file are ignored), so the 986-line sample yields about 60 items.
-Health score is `100 - severity-weighted items per 1,000 lines` (critical 5, high 3, medium 1,
-low 0.5), so it compares codebases of different sizes. Exit codes: `0` ok; `2` bad input
-(missing directory or file, unreadable inventory).
+Real output of the first command (excerpt):
+
+```
+SUMMARY
+Files Scanned: 3
+Lines Scanned: 986
+Total Debt Items: 61
+Health Score: 52.8/100 (heuristic, severity-weighted items per 1,000 lines)
+
+1. [MEDIUM] DEBT-0015 Function 'process_payment' has high complexity: 36
+   Where: src/payment_processor.py:20
+   Quote: def process_payment(self, amount, currency, payment_method, ...
+   Rule: cyclomatic complexity above max_complexity
+   Fix: Reduce branches to at most 10: replace nested if/elif chains with early returns ...
+...
+FIX 61 debt items in 3 files
+```
+
+## Exit Codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `debt_scanner.py` | no debt signals | one or more debt items | missing directory, no supported source files, bad config |
+| `debt_prioritizer.py` | no critical or high items | any critical or high item | unreadable inventory, no items with a `type`, bad numeric option |
+| `debt_dashboard.py` | status excellent or good | status fair or poor (any open critical item forces fair) | no usable snapshot |
+
+Exit 1 is a finding, not a crash. In CI, gate on the prioritizer (critical/high only), not on the scanner.
+
+## What the numbers are
+
+- **Scanner health score:** `100 - severity-weighted items per 1,000 lines` (critical 5, high 3, medium 1, low 0.5). A heuristic for comparing scans of the same code over time. An empty or unsupported directory exits 2 instead of scoring 100.
+- **Prioritizer effort, impact and interest:** fixed per-type tables inside the script (heuristic estimates, not measurements). Cost of delay is in developer-hours, not currency. The 20% debt share is a rule of thumb; change it with `--debt-share`.
+- **Dashboard health:** a heuristic composite of debt density, complexity, test/doc/security ratios. If an inventory has no files-scanned count, density is excluded and reported as unknown. Trends are straight-line extrapolations; fewer than 4 snapshots is indicative only. New vs resolved items are inferred from net counts.
 
 ## References
 
@@ -126,7 +158,8 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/debt_scanner.py` | Codebase scan to a debt inventory with health score |
 | `scripts/debt_prioritizer.py` | Cost-of-delay, WSJF or RICE ranking and sprint allocation |
 | `scripts/debt_dashboard.py` | Trends, velocity and forecasts across snapshots |
-| `assets/sample_codebase/` | Three-file codebase with planted debt |
-| `assets/sample_debt_inventory.json`, `historical_debt_*.json` | Inventory and snapshots for the prioritizer and dashboard |
+| `assets/sample_codebase/`, `clean_codebase/`, `malformed_codebase/` | Flawed, sound and unusable scanner inputs |
+| `assets/sample_debt_inventory.json`, `sound_inventory.json`, `malformed_inventory.json` | Flawed, sound and unusable prioritizer inputs |
+| `assets/historical_debt_*.json`, `sound_snapshot_*.json`, `flawed_snapshot_*.json`, `malformed_snapshot.json` | Dashboard inputs; `assets/contract.json` lists every run |
 | `expected_outputs/*.json` | Reference outputs for the samples |
 | `references/*.md` | Methodology, tool reference, dashboards, taxonomy, prioritization, communication templates, quadrant and roadmap |

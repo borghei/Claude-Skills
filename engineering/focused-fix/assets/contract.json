@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/diff_scope_check.py", "args": ["--diff", "assets/sample_focused.diff", "--allow", "src/auth/*"], "exit": 0},
+    {"tool": "scripts/diff_scope_check.py", "args": ["--diff", "assets/sample_sprawling.diff", "--allow", "src/auth/*"], "exit": 1},
+    {"tool": "scripts/diff_scope_check.py", "args": ["--diff", "assets/malformed.diff"], "exit": 2},
+    {"tool": "scripts/diff_scope_check.py", "args": ["--diff", "assets/sample_sprawling.diff", "--allow", "src/auth/*", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/change_scope_analyzer.py", "args": ["--bug", "Login fails when email has + character", "--path", "assets/sample_repo"], "exit": 0},
+    {"tool": "scripts/change_scope_analyzer.py", "args": ["--bug", "zxqv plugh frobnicate", "--path", "assets/sample_repo"], "exit": 1},
+    {"tool": "scripts/change_scope_analyzer.py", "args": ["--bug", "", "--path", "assets/sample_repo"], "exit": 2},
+    {"tool": "scripts/change_scope_analyzer.py", "args": ["--bug", "Login fails when email has + character", "--path", "assets/sample_repo", "--format", "json"], "exit": 0, "json": true}
+  ]
+}

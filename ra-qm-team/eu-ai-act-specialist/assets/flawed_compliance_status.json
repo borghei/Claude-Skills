@@ -1,0 +1,104 @@
+{
+  "system_name": "Resume Screener",
+  "risk_level": "HIGH",
+  "role": "provider",
+  "risk_management": {
+    "process_established": true,
+    "risks_identified": true,
+    "risks_evaluated": true,
+    "measures_adopted": true,
+    "residual_risk_acceptable": true,
+    "testing_performed": false,
+    "lifecycle_coverage": true
+  },
+  "data_governance": {
+    "design_choices_documented": true,
+    "preparation_documented": true,
+    "assumptions_documented": true,
+    "data_sufficient": true,
+    "data_representative": true,
+    "bias_examined": false,
+    "bias_mitigated": false,
+    "special_categories_handled": true
+  },
+  "technical_documentation": {
+    "system_description": true,
+    "development_process": true,
+    "monitoring_description": true,
+    "risk_management_docs": true,
+    "data_governance_docs": true,
+    "performance_metrics": true,
+    "training_data_info": true,
+    "lifecycle_changes": true,
+    "kept_up_to_date": true
+  },
+  "record_keeping": {
+    "automatic_logging": true,
+    "usage_period_logged": true,
+    "reference_db_logged": true,
+    "input_matches_logged": true,
+    "verification_persons_logged": true,
+    "retention_period_defined": true
+  },
+  "transparency": {
+    "instructions_provided": true,
+    "provider_identity": true,
+    "capabilities_limitations": true,
+    "intended_purpose_stated": true,
+    "accuracy_levels_declared": true,
+    "risk_circumstances_documented": true,
+    "group_performance_documented": true,
+    "input_specs_provided": true,
+    "oversight_measures_described": true,
+    "resource_needs_stated": true,
+    "lifetime_maintenance_described": true,
+    "logging_mechanism_described": true
+  },
+  "human_oversight": {
+    "oversight_level_defined": true,
+    "understand_capacities": true
+  },
+  "accuracy_robustness_cybersecurity": {
+    "accuracy_levels_achieved": true,
+    "robustness_ensured": true,
+    "redundancy_failsafe": true,
+    "data_poisoning_protection": true,
+    "adversarial_protection": true,
+    "model_manipulation_protection": true,
+    "confidentiality_protection": true,
+    "security_proportionate": true
+  },
+  "quality_management": {
+    "compliance_strategy": true,
+    "design_verification": true,
+    "development_processes": true,
+    "test_procedures": true,
+    "standards_documented": true,
+    "data_management_systems": true,
+    "risk_management_integrated": true,
+    "post_market_monitoring": true,
+    "incident_reporting_procedures": true,
+    "authority_communication": true,
+    "record_keeping_procedures": true,
+    "resource_management": true,
+    "accountability_framework": true
+  },
+  "conformity_assessment": {
+    "path_determined": true,
+    "documentation_compiled": true,
+    "assessment_completed": true,
+    "declaration_signed": true
+  },
+  "ce_marking": {
+    "marking_affixed": true,
+    "notified_body_number": true,
+    "precedes_market_placement": true
+  },
+  "eu_database": {
+    "provider_registered": true,
+    "system_description_entered": true,
+    "conformity_status_entered": true,
+    "member_states_entered": true,
+    "restrictions_documented": true
+  }
+}

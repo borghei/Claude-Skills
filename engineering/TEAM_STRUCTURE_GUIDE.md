@@ -310,7 +310,7 @@ cat SKILL.md
 ls references/
 
 # Try the scripts
-python scripts/model_deployment_pipeline.py --help
+python3 scripts/model_deployment_pipeline.py --help
 ```
 
 ### **4. Customize for Your Needs**
@@ -330,23 +330,23 @@ Each skill is a starting point:
 ```bash
 # 1. Design system architecture
 cd senior-architect
-python scripts/architecture_diagram_generator.py --type system --output docs/
+python3 scripts/architecture_diagram_generator.py --type system --output docs/
 
 # 2. Build data pipeline
 cd ../senior-data-engineer
-python scripts/pipeline_orchestrator.py --input raw/ --output processed/
+python3 scripts/pipeline_orchestrator.py --input raw/ --output processed/
 
 # 3. Train ML model
 cd ../senior-ml-engineer
-python scripts/model_deployment_pipeline.py --input deployment_spec.json --output deploy/
+python3 scripts/model_deployment_pipeline.py --input deployment_spec.json --output deploy/
 
 # 4. Optimize prompts
 cd ../senior-prompt-engineer
-python scripts/prompt_optimizer.py --model gpt-4 --task classification
+python3 scripts/prompt_optimizer.py --model gpt-4 --task classification
 
 # 5. Deploy with DevOps
 cd ../senior-devops
-python scripts/deployment_manager.py deploy-ml-api.json
+python3 scripts/deployment_manager.py deploy-ml-api.json
 ```
 
 ### **Workflow 2: Complete Application Development**
@@ -354,23 +354,23 @@ python scripts/deployment_manager.py deploy-ml-api.json
 ```bash
 # 1. Architecture design
 cd senior-architect
-python scripts/project_architect.py my-app --pattern microservices
+python3 scripts/project_architect.py my-app --pattern microservices
 
 # 2. Backend API
 cd ../senior-backend
-python scripts/api_scaffolder.py my-app-api --type graphql
+python3 scripts/api_scaffolder.py my-app-api --type graphql
 
 # 3. Frontend
 cd ../senior-frontend
-python scripts/frontend_scaffolder.py my-app-web --framework nextjs
+python3 scripts/frontend_scaffolder.py my-app-web --framework nextjs
 
 # 4. Testing
 cd ../senior-qa
-python scripts/test_suite_generator.py ../my-app --coverage
+python3 scripts/test_suite_generator.py ../my-app --coverage
 
 # 5. CI/CD
 cd ../senior-devops
-python scripts/pipeline_generator.py ../my-app --platform github-actions
+python3 scripts/pipeline_generator.py ../my-app --platform github-actions
 ```
 
 ### **Workflow 3: Data Science Project**
@@ -378,18 +378,18 @@ python scripts/pipeline_generator.py ../my-app --platform github-actions
 ```bash
 # 1. Design experiment
 cd senior-data-scientist
-python scripts/experiment_designer.py --baseline 0.10 --mde 0.02 --power 0.8
+python3 scripts/experiment_designer.py --baseline 0.10 --mde 0.02 --power 0.8
 
 # 2. Feature engineering
-python scripts/feature_engineering_pipeline.py --input data/raw.csv --output data/features
+python3 scripts/feature_engineering_pipeline.py --input data/raw.csv --output data/features
 
 # 3. Build data pipeline
 cd ../senior-data-engineer
-python scripts/pipeline_orchestrator.py --schedule daily --destination warehouse
+python3 scripts/pipeline_orchestrator.py --schedule daily --destination warehouse
 
 # 4. Deploy model
 cd ../senior-ml-engineer
-python scripts/model_deployment_pipeline.py --input deployment_spec.json --output deploy/
+python3 scripts/model_deployment_pipeline.py --input deployment_spec.json --output deploy/
 ```
 
 ---

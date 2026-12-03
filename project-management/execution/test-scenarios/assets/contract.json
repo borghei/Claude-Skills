@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/test_scenario_generator.py",
+      "args": [
+        "assets/sample_scenarios.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/test_scenario_generator.py",
+      "args": [
+        "assets/sample_scenarios_flawed.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/test_scenario_generator.py",
+      "args": [
+        "assets/malformed_scenarios.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/test_scenario_generator.py",
+      "args": [
+        "assets/sample_scenarios_flawed.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

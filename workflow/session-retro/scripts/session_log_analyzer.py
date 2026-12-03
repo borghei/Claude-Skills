@@ -12,7 +12,7 @@ Usage:
   python3 session_log_analyzer.py --input session.jsonl --expected-skills tdd,code-reviewer --format json
 
 Exit codes: 0 = no finding at or above --fail-on, 1 = at least one such finding,
-2 = input could not be read or parsed. Standard library only; no network, no LLM.
+2 = input could not be read, parsed, or contained no tool calls. Standard library only; no network, no LLM.
 """
 from __future__ import annotations
 
@@ -58,12 +58,15 @@ def load_calls(path: Path) -> List[Dict[str, Any]]:
                 event = json.loads(raw)
             except json.JSONDecodeError as exc:
                 raise ValueError(f"line {lineno}: not valid JSON ({exc.msg})") from exc
+            if not isinstance(event, dict):
+                raise ValueError(f"line {lineno}: expected a JSON object, got {type(event).__name__}")
             if "tool" in event:  # normalized format
                 calls.append({"tool": str(event["tool"]), "input": event.get("input") or {},
                               "is_error": bool(event.get("is_error")), "output": _text(event.get("output"))})
                 continue
-            message = event.get("message") or {}
+            message = event.get("message") if isinstance(event.get("message"), dict) else {}
             blocks = message.get("content") if isinstance(message.get("content"), list) else []
+
             for block in blocks:
                 if not isinstance(block, dict):
                     continue
@@ -77,6 +80,9 @@ def load_calls(path: Path) -> List[Dict[str, Any]]:
                     if call is not None:
                         call["output"] = _text(block.get("content"))
                         call["is_error"] = bool(block.get("is_error"))
+    if not calls:
+        raise ValueError("no tool calls found (expected Claude Code tool_use/tool_result events "
+                         "or normalized {\"tool\": ...} lines)")
     for index, call in enumerate(calls, 1):
         call["n"] = index
         match = EXIT_CODE_RE.search(call["output"])
@@ -96,15 +102,26 @@ def target_path(call: Dict[str, Any]) -> Optional[str]:
     return None
 
 
+def describe(call: Dict[str, Any], width: int = 90) -> str:
+    """Short quote of what a call did (command, path or pattern), taken from the input."""
+    data = call["input"] if isinstance(call["input"], dict) else {"input": call["input"]}
+    for key in ("command", "file_path", "pattern", "path", "skill", "query", "input"):
+        if data.get(key):
+            text = " ".join(str(data[key]).split())
+            return f"{call['tool']} `{text[:width]}{'...' if len(text) > width else ''}`"
+    return call["tool"]
+
+
 def signature(call: Dict[str, Any]) -> str:
     """Stable key for 'the same call again'."""
     return call["tool"] + ":" + json.dumps(call["input"], sort_keys=True, default=str)
 
 
-def finding(category: str, severity: str, title: str, evidence: List[int], fix: str) -> Dict[str, Any]:
-    """Build one finding record."""
-    return {"category": category, "severity": severity, "title": title,
-            "evidence_calls": evidence[:12], "suggested_fix": fix}
+def finding(category: str, severity: str, title: str, evidence: List[int], fix: str,
+            quote: str = "", rule: str = "") -> Dict[str, Any]:
+    """Build one finding record (quote = the offending call from the log)."""
+    return {"category": category, "severity": severity, "title": title, "rule": rule,
+            "quote": quote, "evidence_calls": evidence[:12], "suggested_fix": fix}
 
 
 def analyze(calls: List[Dict[str, Any]], args: argparse.Namespace) -> Dict[str, Any]:
@@ -112,6 +129,7 @@ def analyze(calls: List[Dict[str, Any]], args: argparse.Namespace) -> Dict[str, 
     out: List[Dict[str, Any]] = []
     tools = Counter(c["tool"] for c in calls)
     failed = [c for c in calls if c["is_error"]]
+    at = {c["n"]: c for c in calls}
 
     last_failed: Dict[str, int] = {}
     retries: List[int] = []
@@ -128,7 +146,9 @@ def analyze(calls: List[Dict[str, Any]], args: argparse.Namespace) -> Dict[str, 
     if retries:
         sev = "high" if len(retries) >= 3 else "medium"
         out.append(finding("tool-economy", sev, f"{len(retries)} identical retries after a failure", retries,
-                           "Fix the cause the retry ignored: add a check, a usage note, or a wrapper script."))
+                           f"Fix the cause the retry ignored. For {describe(at[retries[0]])}: put the working "
+                           "invocation in the steering file or a wrapper script.",
+                           describe(at[retries[0]]), "same call repeated after a failure with no edit between (heuristic)"))
 
     reads: Dict[str, List[int]] = defaultdict(list)
     redundant: Dict[str, List[int]] = defaultdict(list)
@@ -147,19 +167,25 @@ def analyze(calls: List[Dict[str, Any]], args: argparse.Namespace) -> Dict[str, 
         worst = max(redundant, key=lambda p: len(redundant[p]))
         sev = "high" if len(evidence) >= 5 else "medium" if len(evidence) >= 2 else "low"
         out.append(finding("navigation", sev, f"{len(evidence)} re-reads of unchanged files (worst: {worst})",
-                           evidence, "Add a navigation pointer or summary so the file is read once."))
+                           evidence, f"Add a pointer to `{worst}` (what it holds, which function matters) in CLAUDE.md/AGENTS.md "
+                           "so it is read once.", f"`{worst}`",
+                           "file read again with no edit in between (heuristic)"))
 
     shell_failed = [c["n"] for c in failed if c["tool"] in SHELL_TOOLS and not PERMISSION_RE.search(c["output"])]
     if shell_failed:
         sev = "high" if len(shell_failed) >= 4 else "medium"
         out.append(finding("missing-check", sev, f"{len(shell_failed)} failed shell commands", shell_failed,
-                           "Document the right command in the steering file or wrap it in a script with --help."))
+                           f"Document the working form of {describe(at[shell_failed[0]])} in the steering file, "
+                           "or wrap it in a script with --help.",
+                           describe(at[shell_failed[0]]), "shell call returned an error or non-zero exit code (3+ is medium, 4+ high: heuristic)"))
 
     denied = [c["n"] for c in calls if c["is_error"] and PERMISSION_RE.search(c["output"])]
     if denied:
         sev = "high" if len(denied) >= 3 else "medium"
         out.append(finding("permission-friction", sev, f"{len(denied)} calls blocked by permissions", denied,
-                           "Allowlist the safe read-only commands, or state the approved alternative."))
+                           f"Allowlist the safe form of {describe(at[denied[0]])} in .claude/settings.json, or add a "
+                           "named script (e.g. `make clean`) and allowlist that instead.",
+                           describe(at[denied[0]]), "tool output matched a permission/denied pattern"))
 
     empty, streak, worst_streak = [], 0, 0
     for c in calls:
@@ -173,29 +199,33 @@ def analyze(calls: List[Dict[str, Any]], args: argparse.Namespace) -> Dict[str, 
     if len(empty) >= 2:
         sev = "high" if worst_streak >= 3 else "medium"
         out.append(finding("navigation", sev, f"{len(empty)} empty searches (longest run {worst_streak})", empty,
-                           "Add a 'where things live' pointer to CLAUDE.md/AGENTS.md for the searched area."))
+                           f"Add a 'where things live' pointer to CLAUDE.md/AGENTS.md for what {describe(at[empty[0]])} was looking for.",
+                           describe(at[empty[0]]), "search returned nothing; 2+ flagged, run of 3+ is high (heuristic)"))
 
     big = [c["n"] for c in calls if len(c["output"]) > args.large_output]
     if big:
         out.append(finding("tool-economy", "medium" if len(big) >= 2 else "low",
                            f"{len(big)} outputs over {args.large_output} chars", big,
-                           "Narrow the command (limit, filter, --format json) or add a summary flag to the tool."))
+                           f"Narrow {describe(at[big[0]])} (limit, filter, --format json) or add a summary flag to the tool.",
+                           describe(at[big[0]]), f"output longer than --large-output ({args.large_output} chars)"))
 
     first_write = next((c["n"] for c in calls if c["tool"] in WRITE_TOOLS), None)
     if first_write and first_write - 1 > args.orientation_budget:
         out.append(finding("navigation", "medium", f"{first_write - 1} calls before the first edit",
                            list(range(1, min(first_write, 13))),
-                           "Add the entry points for this kind of change to the steering file."))
+                           f"Add the entry points for this kind of change to the steering file; first edit was {describe(at[first_write])}.",
+                           describe(at[first_write]), f"more than --orientation-budget ({args.orientation_budget}) calls before the first edit (heuristic)"))
 
     ran_skills = {str((c["input"] or {}).get("skill", "")) for c in calls if c["tool"] == "Skill"}
     expected = [s.strip() for s in (args.expected_skills or "").split(",") if s.strip()]
     missed = [s for s in expected if s not in ran_skills]
     if missed:
         out.append(finding("skill-miss", "medium", f"expected skills never invoked: {', '.join(missed)}", [],
-                           "Sharpen each missed skill's description triggers or add a pointer in the steering file."))
+                           f"Sharpen the description of `{missed[0]}` so its triggers match this task, or add a one-line pointer "
+                           "to it in the steering file.", ", ".join(missed), "skill passed in --expected-skills had no Skill call"))
 
     out.sort(key=lambda f: (-SEVERITY_RANK[f["severity"]], -len(f["evidence_calls"])))
-    return {"calls": len(calls), "failed": len(failed), "tools": dict(tools.most_common()),
+    return {"calls_read": len(calls), "calls": len(calls), "failed": len(failed), "tools": dict(tools.most_common()),
             "skills_invoked": sorted(s for s in ran_skills if s), "findings": out}
 
 
@@ -207,11 +237,14 @@ def render_text(report: Dict[str, Any]) -> str:
         lines.append("Skills invoked: " + ", ".join(report["skills_invoked"]))
     lines.append("")
     if not report["findings"]:
-        lines.append("No findings. The session was clean on every detector.")
+        lines.append(f"PASS: {report['calls']} calls read, no findings on any detector.")
     for i, f in enumerate(report["findings"], 1):
         ev = ", ".join(f"#{n}" for n in f["evidence_calls"]) or "n/a"
         lines += [f"{i}. [{f['severity'].upper()}] {f['category']}: {f['title']}",
-                  f"   evidence: calls {ev}", f"   fix: {f['suggested_fix']}"]
+                  f"   quote: {f['quote'] or 'n/a'}", f"   evidence: calls {ev}",
+                  f"   rule: {f['rule']}", f"   fix: {f['suggested_fix']}"]
+    if report["findings"]:
+        lines += ["", f"FIX {len(report['findings'])} findings (highest first); confirm each against the cited calls"]
     return "\n".join(lines)
 
 
@@ -225,10 +258,11 @@ def main() -> None:
     parser.add_argument("--fail-on", choices=["low", "medium", "high"], default="medium",
                         help="lowest severity that makes the exit code 1")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="output format")
+    parser.add_argument("--json", dest="format", action="store_const", const="json", help="alias for --format json")
     args = parser.parse_args()
     try:
         calls = load_calls(Path(args.input))
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, UnicodeDecodeError) as exc:
         print(f"error: cannot analyze {args.input}: {exc}", file=sys.stderr)
         sys.exit(2)
     report = analyze(calls, args)

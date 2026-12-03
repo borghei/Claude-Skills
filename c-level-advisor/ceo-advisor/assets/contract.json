@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/financial_scenario_analyzer.py",
+      "args": [
+        "assets/sample_scenarios.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/financial_scenario_analyzer.py",
+      "args": [
+        "assets/flawed_scenarios.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/financial_scenario_analyzer.py",
+      "args": [
+        "assets/malformed_scenarios.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/financial_scenario_analyzer.py",
+      "args": [
+        "assets/flawed_scenarios.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/strategy_analyzer.py",
+      "args": [
+        "assets/sample_company.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/strategy_analyzer.py",
+      "args": [
+        "assets/flawed_company.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/strategy_analyzer.py",
+      "args": [
+        "assets/malformed_company.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/strategy_analyzer.py",
+      "args": [
+        "assets/flawed_company.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

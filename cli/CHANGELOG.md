@@ -4,6 +4,14 @@ All notable changes to the npm CLI. The skills library itself is versioned separ
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-03
+
+### Added
+
+- `agents` lists the 16 Claude Code agents with what each does and the skills it uses.
+- `add-agent <name>` installs an agent into `.claude/agents/` together with every skill it preloads, and records it in the lockfile.
+- `remove <agent>` removes an installed agent; the skills it brought stay installed.
+
 ## [0.2.0] - 2026-09-22
 
 ### Added

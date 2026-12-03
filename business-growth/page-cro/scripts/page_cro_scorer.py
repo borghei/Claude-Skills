@@ -6,9 +6,16 @@ Score a marketing page across the 7 CRO dimensions: value proposition
 clarity, headline effectiveness, CTA hierarchy, visual hierarchy,
 social proof, objection handling, and friction points.
 
+Input is a JSON audit: {"page": {"url": ..., "type": ..., "checks": {key: true|false}}}.
+A check may also be {"pass": bool, "evidence": "quote from the page"}. Checks left
+out of the file are reported as NOT ASSESSED and excluded from the score (they are
+never counted as failures). Weights are an internal heuristic, not a study.
+
 Usage:
-    python page_cro_scorer.py page_audit.json
-    python page_cro_scorer.py page_audit.json --json
+    python3 scripts/page_cro_scorer.py assets/sample_audit.json
+    python3 scripts/page_cro_scorer.py assets/flawed_audit.json --format json
+
+Exit codes: 0 every assessed check passes, 1 at least one failed check, 2 unusable input.
 """
 
 import argparse
@@ -94,181 +101,177 @@ DIMENSIONS = {
 }
 
 
+FIXES = {
+    "benefit_stated_explicitly": "Rewrite the headline as verb + result + timeframe, e.g. \"Cut weekly reporting from 10 hours to 1\".",
+    "customer_language": "Replace product terms with the words customers use in reviews or support tickets.",
+    "differentiator_clear": "Add one sentence: \"The only [category] that [unique capability]\" and back it with a proof point.",
+    "specific_numbers": "Add one measured number with a timeframe to the headline or subheadline.",
+    "passes_5_second_test": "Show a stranger the hero for 5 seconds; if they cannot say what it is, who for and why, rewrite headline + subheadline.",
+    "communicates_core_value": "Put the outcome in the headline, not the product category.",
+    "specific_not_generic": "Swap vague words (powerful, seamless) for a number or named result.",
+    "addresses_target_audience": "Name the audience in the headline or the line under it (\"for [role]\").",
+    "matches_traffic_source": "Reuse the ad/email/keyword wording and offer in the headline.",
+    "one_clear_primary_cta": "Keep one primary button style; demote the others to text links.",
+    "cta_above_fold": "Move the primary CTA into the first viewport (about 600px on desktop, 500px on mobile).",
+    "cta_communicates_value": "Change generic labels (Submit, Learn more) to verb + value, e.g. \"Start free trial\".",
+    "cta_repeated": "Repeat the same CTA after the benefits and after the proof section.",
+    "secondary_cta_distinct": "Style the secondary action as a text link or outline button, never the primary colour.",
+    "headline_most_prominent": "Make the headline the largest text on the page; shrink nav and hero image competition.",
+    "scannable_in_10_seconds": "Add subheadings and bullets so each section's point is visible without reading paragraphs.",
+    "adequate_whitespace": "Add at least 48px vertical spacing between sections and cap text width near 70 characters.",
+    "images_support_message": "Replace stock imagery with a product screenshot showing the promised outcome.",
+    "customer_logos": "Add a logo strip of real customers under the hero CTA (only with permission).",
+    "testimonials_specific": "Replace generic praise with a quote containing a number or concrete result.",
+    "testimonials_attributed": "Attribute every testimonial: name, title, company, photo.",
+    "trust_badges": "Add the security/compliance badges you actually hold next to the CTA or form.",
+    "numbers_based_proof": "State a true scale figure (customers, users, reviews) near the headline.",
+    "price_value_addressed": "State the price or starting price and what it replaces (time or cost saved).",
+    "fit_addressed": "Add a \"Who it's for\" section with 2-3 use cases or industries.",
+    "risk_reduction": "Offer and state a risk reversal: free trial, guarantee or no card required.",
+    "setup_complexity_addressed": "State setup time or steps (\"live in 3 steps\") near the CTA.",
+    "faq_present": "Add an FAQ answering setup time, cancellation, trial contents, integrations, alternatives.",
+    "form_optimized": "Cut the form to the fields needed for the first conversion; label each clearly.",
+    "next_step_clear": "End every section with the same next-step CTA or link.",
+    "mobile_responsive": "Test at 375px width: no horizontal scroll, tap targets at least 44px.",
+    "load_time_acceptable": "Measure with a lab tool and bring largest-contentful-paint under 2.5s (web.dev guidance).",
+}
+
+
+def _read_check(value):
+    """Return (passed, evidence) or raise ValueError."""
+    if isinstance(value, bool):
+        return value, ""
+    if isinstance(value, dict) and isinstance(value.get("pass"), bool):
+        return value["pass"], str(value.get("evidence", ""))
+    raise ValueError("must be true/false or {\"pass\": bool, \"evidence\": str}")
+
+
 def score_page(data: dict) -> dict:
-    """Score page across 7 CRO dimensions."""
-    page = data.get("page", {})
-    page_type = page.get("type", "landing-page")
-    page_url = page.get("url", "unknown")
-    checks = page.get("checks", {})
+    """Score assessed checks across the 7 CRO dimensions."""
+    page = data["page"]
+    checks = page["checks"]
+    known = {k for d in DIMENSIONS.values() for k, _ in d["checks"]}
+    unknown = sorted(k for k in checks if k not in known)
 
     dimension_results = []
-    total_score = 0
-    total_max = 0
-
-    for dim_key, dim_config in DIMENSIONS.items():
-        weight = dim_config["weight"]
-        dim_checks = dim_config["checks"]
-        passed = 0
-        check_results = []
-
-        for check_key, check_label in dim_checks:
-            is_present = checks.get(check_key, False)
-            if is_present:
-                passed += 1
-            check_results.append({
-                "check": check_label,
-                "key": check_key,
-                "passed": is_present,
-            })
-
-        dim_score = (passed / len(dim_checks) * weight) if dim_checks else 0
-        total_score += dim_score
-        total_max += weight
-
-        # Severity
-        dim_pct = (dim_score / weight * 100) if weight > 0 else 0
-        if dim_pct >= 80:
-            severity = "OK"
-        elif dim_pct >= 50:
-            severity = "WARNING"
-        else:
-            severity = "CRITICAL"
-
+    earned = possible = 0.0
+    failed, not_assessed = [], []
+    for dim_key, cfg in DIMENSIONS.items():
+        weight = cfg["weight"]
+        per = weight / len(cfg["checks"])
+        rows, passed, assessed = [], 0, 0
+        for key, label in cfg["checks"]:
+            if key not in checks:
+                not_assessed.append(key)
+                rows.append({"check": label, "key": key, "passed": None, "evidence": ""})
+                continue
+            ok, ev = _read_check(checks[key])
+            assessed += 1
+            passed += ok
+            rows.append({"check": label, "key": key, "passed": ok, "evidence": ev})
+            if not ok:
+                failed.append({"dimension": cfg["label"], "check": label, "key": key,
+                               "evidence": ev, "weight": round(per, 1), "fix": FIXES[key]})
+        pts = passed * per
+        pos = assessed * per
+        earned += pts
+        possible += pos
+        pct = round(pts / pos * 100, 1) if pos else None
+        sev = None if pct is None else ("OK" if pct >= 80 else "WARNING" if pct >= 50 else "CRITICAL")
         dimension_results.append({
-            "dimension": dim_key,
-            "label": dim_config["label"],
-            "score": round(dim_score, 1),
-            "max_score": weight,
-            "percentage": round(dim_pct, 1),
-            "severity": severity,
-            "checks_passed": passed,
-            "checks_total": len(dim_checks),
-            "checks": check_results,
+            "dimension": dim_key, "label": cfg["label"], "weight": weight,
+            "checks_assessed": assessed, "checks_passed": passed, "checks_total": len(cfg["checks"]),
+            "percentage": pct, "severity": sev, "checks": rows,
         })
-
-    overall_pct = (total_score / total_max * 100) if total_max > 0 else 0
-
-    if overall_pct >= 80:
-        grade = "A"
-    elif overall_pct >= 65:
-        grade = "B"
-    elif overall_pct >= 50:
-        grade = "C"
-    elif overall_pct >= 35:
-        grade = "D"
-    else:
-        grade = "F"
-
-    # Quick wins (failed checks in high-weight dimensions)
-    quick_wins = []
-    for dim in dimension_results:
-        if dim["severity"] in ("CRITICAL", "WARNING"):
-            for check in dim["checks"]:
-                if not check["passed"]:
-                    quick_wins.append({
-                        "dimension": dim["label"],
-                        "fix": check["check"],
-                        "impact_weight": dim["max_score"],
-                    })
-
-    quick_wins.sort(key=lambda x: x["impact_weight"], reverse=True)
-
+    failed.sort(key=lambda f: -f["weight"])
+    pct = round(earned / possible * 100, 1) if possible else None
     return {
-        "page_url": page_url,
-        "page_type": page_type,
-        "overall_score": round(total_score, 1),
-        "max_score": total_max,
-        "overall_percentage": round(overall_pct, 1),
-        "grade": grade,
+        "page_url": page.get("url", "not given"),
+        "page_type": page.get("type", "not given"),
+        "read": {"checks_given": len(checks) - len(unknown), "checks_known": len(known),
+                 "unknown_keys": unknown},
+        "not_assessed": not_assessed,
+        "assessed_percentage": pct,
+        "score_basis": "weights are an internal heuristic; score covers assessed checks only",
         "dimensions": dimension_results,
-        "quick_wins": quick_wins[:7],
-        "recommendations": _generate_recommendations(dimension_results, overall_pct),
+        "failed_checks": failed,
+        "next_actions": [f"{f['fix']} ({f['dimension']})" for f in failed[:3]],
+        "pass": not failed,
     }
 
 
-def _generate_recommendations(dimensions: list, overall: float) -> list:
-    """Generate recommendations."""
-    recs = []
-    critical = [d for d in dimensions if d["severity"] == "CRITICAL"]
-    for d in critical:
-        recs.append({
-            "priority": "HIGH",
-            "recommendation": f"{d['label']} scores {d['percentage']:.0f}%. Address failed checks in this dimension first.",
-        })
+def format_text(r: dict) -> str:
+    L = [f"Page: {r['page_url']}  Type: {r['page_type']}",
+         f"Read {r['read']['checks_given']} of {r['read']['checks_known']} checks; "
+         f"{len(r['not_assessed'])} not assessed (excluded from the score)."]
+    if r["read"]["unknown_keys"]:
+        L.append("Ignored unknown keys: " + ", ".join(r["read"]["unknown_keys"]))
+    L.append(f"Assessed score: {r['assessed_percentage']}% ({r['score_basis']})")
+    L.append("")
+    for d in r["dimensions"]:
+        if d["percentage"] is None:
+            L.append(f"  {d['label']:<32} not assessed")
+        else:
+            L.append(f"  {d['label']:<32} {d['checks_passed']}/{d['checks_assessed']} passed  [{d['severity']}]")
+    for i, f in enumerate(r["failed_checks"], 1):
+        L.append(f"\nFINDING {i} [{f['dimension']}] failed: {f['check']}")
+        if f["evidence"]:
+            L.append(f"  evidence: \"{f['evidence']}\"")
+        L.append(f"  fix: {f['fix']}")
+    if r["next_actions"]:
+        L.append("\nNext actions:")
+        L += [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    if r["not_assessed"]:
+        L.append("\nNot assessed: " + ", ".join(r["not_assessed"]))
+    L.append("")
+    L.append("PASS" if r["pass"] else f"FIX {len(r['failed_checks'])} failed checks")
+    return "\n".join(L)
 
-    if overall < 50:
-        recs.append({
-            "priority": "HIGH",
-            "recommendation": "Overall score below 50%. Focus on value proposition clarity and CTA hierarchy before testing other elements.",
-        })
 
-    return recs
+def load(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except OSError as e:
+        raise SystemExit(_die(f"cannot read {path}: {e.strerror}"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise SystemExit(_die(f"{path} is not valid JSON: {e}"))
+    page = data.get("page") if isinstance(data, dict) else None
+    if not isinstance(page, dict) or not isinstance(page.get("checks"), dict) or not page["checks"]:
+        raise SystemExit(_die('expected {"page": {"checks": {...}}} with at least one check'))
+    known = {k for d in DIMENSIONS.values() for k, _ in d["checks"]}
+    if not (set(page["checks"]) & known):
+        raise SystemExit(_die("no recognised check keys; see DIMENSIONS in this script or SKILL.md"))
+    for k, v in page["checks"].items():
+        if k in known:
+            try:
+                _read_check(v)
+            except ValueError as e:
+                raise SystemExit(_die(f"check {k}: {e}"))
+    return data
 
 
-def format_text(result: dict) -> str:
-    """Format results as human-readable text."""
-    lines = []
-    lines.append("=" * 60)
-    lines.append(f"PAGE CRO AUDIT: {result['grade']} ({result['overall_score']}/{result['max_score']})")
-    lines.append("=" * 60)
+def _die(msg):
+    print(f"Error: {msg}", file=sys.stderr)
+    return 2
 
-    lines.append(f"\nPage: {result['page_url']}")
-    lines.append(f"Type: {result['page_type']}")
-    lines.append(f"Score: {result['overall_percentage']}%")
 
-    lines.append(f"\n--- Dimension Scores ---")
-    for dim in result["dimensions"]:
-        bar = "#" * int(dim["percentage"] / 5)
-        status = f"[{dim['severity']}]"
-        lines.append(f"  {dim['label']:<30} {dim['score']:>5.1f}/{dim['max_score']}  ({dim['percentage']:>5.1f}%) {status}")
-
-    lines.append(f"\n--- Detailed Checks ---")
-    for dim in result["dimensions"]:
-        lines.append(f"\n  {dim['label']}:")
-        for check in dim["checks"]:
-            status = "[PASS]" if check["passed"] else "[FAIL]"
-            lines.append(f"    {status} {check['check']}")
-
-    if result["quick_wins"]:
-        lines.append(f"\n--- Quick Wins (Fix First) ---")
-        for i, qw in enumerate(result["quick_wins"], 1):
-            lines.append(f"  {i}. {qw['fix']} ({qw['dimension']})")
-
-    if result["recommendations"]:
-        lines.append(f"\n--- Recommendations ---")
-        for r in result["recommendations"]:
-            lines.append(f"[{r['priority']}] {r['recommendation']}")
-
-    lines.append("")
-    return "\n".join(lines)
+def _one_line_error(message):
+    print("Error: " + message.splitlines()[0], file=sys.stderr)
+    sys.exit(2)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Score a marketing page across 7 CRO dimensions."
-    )
-    parser.add_argument("input_file", help="JSON file with page audit data")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-
-    args = parser.parse_args()
-
-    try:
-        with open(args.input_file, "r") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.input_file}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {args.input_file}: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    result = score_page(data)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_text(result))
+    p = argparse.ArgumentParser(description="Score a marketing page across 7 CRO dimensions from an audit JSON.")
+    p.error = _one_line_error
+    p.add_argument("input_file", help="JSON audit file")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    result = score_page(load(a.input_file))
+    print(json.dumps(result, indent=2) if (a.json or a.format == "json") else format_text(result))
+    return 0 if result["pass"] else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

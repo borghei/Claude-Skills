@@ -195,6 +195,10 @@ def main() -> None:
               "access; treat sandbox output as unavailable evidence",
               file=sys.stderr)
         sys.exit(2)
+    agent_dir = args.run_dir.expanduser() / "agents" / args.agent_id
+    if not agent_dir.is_dir():
+        print(f"ERROR: agent directory not found: {agent_dir}", file=sys.stderr)
+        sys.exit(2)
     report = run(args)
     if args.format == "json":
         print(json.dumps(report, indent=2))

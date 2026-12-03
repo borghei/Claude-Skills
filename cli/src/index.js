@@ -9,6 +9,7 @@ import { addCommand } from "./commands/add.js";
 import { createCommand } from "./commands/create.js";
 import { updateCommand } from "./commands/update.js";
 import { removeCommand } from "./commands/remove.js";
+import { addAgentCommand, agentsCommand } from "./commands/add-agent.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PKG_PATH = resolve(__dirname, "..", "package.json");
@@ -48,6 +49,18 @@ export async function run(argv) {
     .option("--dir <path>", "Install into a specific directory (overrides target detection)")
     .option("--force", "Overwrite if the skill's already installed")
     .action(addCommand);
+
+  program
+    .command("agents")
+    .description("List the Claude Code agents (specialists that run several skills end to end)")
+    .option("--json", "Output as JSON")
+    .action(agentsCommand);
+
+  program
+    .command("add-agent <agent>")
+    .description("Install a Claude Code agent and every skill it uses into .claude/")
+    .option("--force", "Overwrite the agent file if it's already installed")
+    .action(addAgentCommand);
 
   program
     .command("create <name>")

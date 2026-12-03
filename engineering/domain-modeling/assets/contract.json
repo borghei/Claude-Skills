@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/glossary_lint.py",
+      "args": [
+        "--glossary",
+        "assets/sound_GLOSSARY.md",
+        "--scan",
+        "assets/sound_feature_notes.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/glossary_lint.py",
+      "args": [
+        "--glossary",
+        "assets/sample_GLOSSARY.md",
+        "--scan",
+        "assets/sample_feature_notes.md"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/glossary_lint.py",
+      "args": [
+        "--glossary",
+        "assets/malformed_GLOSSARY.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/glossary_lint.py",
+      "args": [
+        "--glossary",
+        "assets/sample_GLOSSARY.md",
+        "--scan",
+        "assets/sample_feature_notes.md",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/adr_lint.py",
+      "args": [
+        "--input",
+        "assets/sound_adr_set.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/adr_lint.py",
+      "args": [
+        "--input",
+        "assets/sample_adr_set.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/adr_lint.py",
+      "args": [
+        "--input",
+        "assets/malformed_adr_set.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/adr_lint.py",
+      "args": [
+        "--input",
+        "assets/sample_adr_set.json",
+        "--next-title",
+        "Publish events for billing",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/term_extract.py",
+      "args": [
+        "--paths",
+        "assets/sound_notes.txt",
+        "--glossary",
+        "assets/sound_GLOSSARY.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/term_extract.py",
+      "args": [
+        "--paths",
+        "assets/sample_conversation.txt",
+        "--glossary",
+        "assets/sample_GLOSSARY.md"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/term_extract.py",
+      "args": [
+        "--paths",
+        "assets/malformed_notes.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/term_extract.py",
+      "args": [
+        "--paths",
+        "assets/sample_conversation.txt",
+        "--glossary",
+        "assets/sample_GLOSSARY.md",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

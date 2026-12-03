@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/codex_skill_converter.py", "args": ["assets/sample_skill/SKILL.md", "--output-dir", "out"], "exit": 0},
+    {"tool": "scripts/codex_skill_converter.py", "args": ["assets/malformed_skill/SKILL.md", "--output-dir", "out"], "exit": 2},
+    {"tool": "scripts/codex_skill_converter.py", "args": ["assets/sample_skill/SKILL.md", "--output-dir", "out", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/cross_platform_validator.py", "args": ["assets/converted_skill"], "exit": 0},
+    {"tool": "scripts/cross_platform_validator.py", "args": ["assets/flawed_skill"], "exit": 1},
+    {"tool": "scripts/cross_platform_validator.py", "args": ["assets/not_a_skill"], "exit": 2},
+    {"tool": "scripts/cross_platform_validator.py", "args": ["assets/flawed_skill", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/skills_index_builder.py", "args": ["assets/skills_library", "--format", "text"], "exit": 0},
+    {"tool": "scripts/skills_index_builder.py", "args": ["assets/not_a_skill"], "exit": 2},
+    {"tool": "scripts/skills_index_builder.py", "args": ["assets/skills_library"], "exit": 0, "json": true}
+  ]
+}

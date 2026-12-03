@@ -1,9 +1,10 @@
 ---
 name: soc2-audit-prep
 description: >
-  SOC 2 audit-prep playbook: the 4/8/12-week sprint to audit-ready for a Type I or
-  Type II observation. Use when the audit is scheduled, when readiness assessment
-  surfaced gaps and you need a sprint plan, or when evidence is missing or stale.
+  SOC 2 audit-prep playbook plus two checkers: score a controls file per Trust
+  Services Criterion and list missing, undated or stale evidence, then run the
+  4/8/12-week sprint. Use when a SOC 2 Type I or II audit is scheduled, when
+  readiness surfaced gaps and you need a sprint plan, or when evidence is missing or stale.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -159,14 +160,40 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick start
 
-1. **Run readiness score**: `python3 scripts/soc2_readiness_score.py --config controls.yaml`
-2. **Identify evidence gaps**: `python3 scripts/evidence_gap_finder.py --evidence evidence.yaml --tsc CC6`
-3. **Pick sprint length** based on score:
-   - Score > 90: 4-week sprint
-   - Score 75-90: 8-week sprint
-   - Score < 75: 12-week sprint or postpone audit
+1. **Check readiness**: `python3 scripts/soc2_readiness_score.py assets/flawed_controls.yaml` (use your own controls file; copy the shape from `assets/sample_controls.yaml`)
+2. **Find evidence gaps**: `python3 scripts/evidence_gap_finder.py assets/flawed_evidence.yaml --as-of 2026-12-01 --tsc CC6`
+3. **Pick sprint length** from the overall score (internal planning heuristic, not an AICPA rule):
+   - 90 or more: 4-week sprint
+   - 75-89: 8-week sprint
+   - 60-74: 12-week sprint or postpone the audit
+   - below 60: postpone; multi-quarter remediation
 4. **Execute sprint** per [references/evidence-collection-sprint-plan.md](references/evidence-collection-sprint-plan.md)
 5. **Pre-audit checkpoint** with auditor 1 week before
+
+Real output (`evidence_gap_finder.py assets/flawed_evidence.yaml --as-of 2026-12-01`, excerpt):
+
+```
+| Sev | TSC | Item | Status | Value | Week |
+| critical | CC6 | mfa_enforcement_proof | undated | no date | W1 |
+| critical | CC6 | quarterly_access_review_records | stale | 2024-03-01 (1005 days old) | W1 |
+| critical | CC9 | vendor_inventory | missing | absent | W1 |
+...
+FIX 6 gaps
+```
+
+## Input files
+
+- Controls file (YAML subset or JSON): `tsc:` maps each criterion (CC1..CC9, A1, PI1, C1, P1) to `control_name: true|false`. Optional `in_scope_tscs:` list. CC1-CC9 (Security) are mandatory. Unanswered controls are reported as unanswered, not counted as met.
+- Evidence file: `evidence:` maps criterion to item to `date: YYYY-MM-DD` (plus any notes). Stale = older than 365 days (quarterly access reviews: 120); both are internal heuristics.
+- `--as-of YYYY-MM-DD` fixes the reference date (default today). `--format text|json`, `--output FILE`.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: every in-scope control met / no evidence gaps |
+| 1 | Findings: gaps, invalid answers or unknown names (each with a fix) |
+| 2 | Unusable input: missing, empty, not a mapping, no known criteria, bad `--tsc` / `--as-of` |
 
 ---
 
@@ -186,8 +213,9 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 | Script | Purpose |
 |--------|---------|
-| `scripts/soc2_readiness_score.py` | Score current state (0-100) per TSC; identify pillars needing attention |
-| `scripts/evidence_gap_finder.py` | Cross-reference required evidence vs collected; output gap list with priorities |
+| `scripts/soc2_readiness_score.py` | Weighted share of controls met per TSC (0-100), unmet controls with fixes, sprint suggestion |
+| `scripts/evidence_gap_finder.py` | Missing / undated / future / stale evidence vs the usual audit request list, with sprint week and fix |
+| `scripts/miniyaml.py` | Library: YAML-subset/JSON loader used by both tools |
 
 ---
 

@@ -49,6 +49,22 @@ COMMAND_RE = re.compile(r"`[^`]+`|^\s*(?:\$\s*)?(?:npm|pnpm|yarn|make|pytest|pyt
                         r"bundle|rake|mvn|gradle|dotnet|bash|sh|curl|gh)\b", re.IGNORECASE)
 
 
+FIXES = {
+    "missing-section": "add the section; every brief needs category, summary, current/desired behavior, acceptance criteria, out of scope, verification",
+    "missing-interfaces": "name the types, commands or contracts the change touches (not file paths)",
+    "human-reason": "add 'Why not delegated:' naming the judgment, access or public contract that needs a person",
+    "long-summary": "cut the summary to one line under 120 characters",
+    "file-path": "replace the path with the behaviour or interface name",
+    "line-number": "delete the line reference; describe the behaviour instead",
+    "placeholder": "replace the <placeholder> with the real value",
+    "procedural": "rewrite as the end state, e.g. 'X returns Y when Z', not the steps to get there",
+    "thin-criteria": "add an edge-case criterion (empty input, failure path, unchanged behaviour)",
+    "vague-criterion": "replace with an observable outcome and a value, e.g. 'returns HTTP 200 with a JSON body'",
+    "compound-criterion": "split into one criterion per check",
+    "verification": "give the exact command, e.g. `make test TEST=name`, or the manual check",
+}
+
+
 def parse_markdown(text: str) -> List[Dict[str, Any]]:
     """Split markdown into briefs at '## Agent Brief' headings and read '**Field:**' blocks."""
     chunks = re.split(r"^##\s+Agent Brief.*$", text, flags=re.MULTILINE | re.IGNORECASE)[1:]
@@ -110,7 +126,7 @@ def lint_brief(brief: Dict[str, Any]) -> List[Dict[str, str]]:
     out: List[Dict[str, str]] = []
 
     def add(sev: str, rule: str, msg: str) -> None:
-        out.append({"severity": sev, "brief": bid, "rule": rule, "message": msg})
+        out.append({"severity": sev, "brief": bid, "rule": rule, "message": msg, "fix": FIXES.get(rule, "")})
 
     for key in REQUIRED:
         if not as_list(brief.get(key)):
@@ -180,18 +196,33 @@ def output(report: Dict[str, Any], fmt: str) -> None:
         print(f"  {row['brief']:<14} {mark:<8} errors={row['errors']} warnings={row['warnings']}")
     for f in sorted(report["findings"], key=lambda x: (x["brief"], x["severity"] != "error")):
         print(f"  [{f['severity']:5}] {f['brief']:<14} {f['rule']:<19} {f['message']}")
+        if f.get("fix"):
+            print(f"{'':25}fix: {f['fix']}")
+    if report["errors"]:
+        print(f"FIX {report['errors']} error(s) before hand-off")
 
 
 def main() -> None:
     """Parse arguments, lint the briefs, and exit with the gate code."""
     parser = argparse.ArgumentParser(description="Lint agent briefs for completeness, durability and testability.")
-    parser.add_argument("--input", required=True, help="briefs as JSON ({'briefs': [...]}) or markdown")
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="briefs as JSON ({'briefs': [...]}) or markdown")
+    parser.add_argument("--input", dest="input_opt", help="same as the positional INPUT")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="output format (default: text)")
+    parser.add_argument("--json", dest="as_json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
+    if args.as_json:
+        args.format = "json"
+    args.input = args.input_opt or args.input_pos
+    if not args.input:
+        print("error: no input file given (pass INPUT or --input)", file=sys.stderr)
+        sys.exit(2)
     try:
         report = lint(load_briefs(Path(args.input)))
     except FileNotFoundError:
         print(f"error: input file not found: {args.input}", file=sys.stderr)
+        sys.exit(2)
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"error: cannot read {args.input}: {exc}", file=sys.stderr)
         sys.exit(2)
     except (json.JSONDecodeError, ValueError, AttributeError, TypeError) as exc:
         print(f"error: invalid brief input: {exc}", file=sys.stderr)

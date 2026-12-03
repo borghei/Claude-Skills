@@ -48,25 +48,35 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
-All three are Python standard library only, read local files, make no network calls and never run other programs. Each prints readable text by default and JSON with `--json`, and exits 2 with a one-line `error:` message on bad input (0 otherwise).
+All three are Python standard library only, read local files, make no network calls and never run other programs. Each prints readable text by default and JSON with `--format json` (`--json` still works), and ends text output with a verdict line (`PASS` or `FIX n issue(s)`).
 
 | Tool | Purpose | Command |
 |------|---------|---------|
-| `pipeline_generator.py` | Detect the stack (Node with npm/yarn/pnpm, Python with pip/uv/poetry, Go, Rust, Maven, Gradle, Dockerfile) and generate a CI config with cached install, lint, test, build and optional Docker build | `python scripts/pipeline_generator.py <project-path> --json` |
-| `terraform_scaffolder.py` | Scaffold a Terraform module, per-environment root modules with remote state and locking, tfvars and a README | `python scripts/terraform_scaffolder.py <target-path> --json` |
-| `deployment_manager.py` | Read a JSON deployment spec and plan the release: strategy with reasons, steps, probe thresholds, rollback triggers and runbook | `python scripts/deployment_manager.py <spec.json> --json` |
+| `pipeline_generator.py` | Detect the stack (Node with npm/yarn/pnpm, Python with pip/uv/poetry, Go, Rust, Maven, Gradle, Dockerfile) and generate a CI config with cached install, lint, test, build and optional Docker build | `python3 scripts/pipeline_generator.py <project-path>` |
+| `terraform_scaffolder.py` | Scaffold a Terraform module, per-environment root modules with remote state and locking, tfvars and a README | `python3 scripts/terraform_scaffolder.py <target-path>` |
+| `deployment_manager.py` | Read a JSON deployment spec and plan the release: strategy with reasons, steps, probe thresholds, rollback triggers and runbook | `python3 scripts/deployment_manager.py <spec.json>` |
 
 **Flags.**
 - `pipeline_generator.py`: `--platform github-actions|gitlab-ci|circleci|jenkins` (default `github-actions`), `--no-docker`, `--output/-o PATH` (relative to the project; refuses to overwrite without `--force`), `--verbose/-v`. Without `--output` it only prints. Version files are honoured only for Node 18 to 26 and Python 3.8 to 3.14 (otherwise Node 22 or Python 3.12, with a warning). GitHub Actions are pinned to major-version tags by design; pin to commit SHAs for high-assurance repositories (see `references/cicd_pipeline_guide.md`).
 - `terraform_scaffolder.py`: `--provider aws|gcp|azure` (S3 + DynamoDB, GCS or azurerm backend), `--name` (default `app`), `--envs` (default `dev,staging,prod`), `--force`, `--dry-run`, `--verbose/-v`. Refuses to write if any target `.tf` or `.tfvars` file exists, unless `--force`; an existing `README.md` or `.gitignore` is always kept, never overwritten. Names must be lowercase with single inner hyphens (`orders-api`). Azure scaffolds include the `subscription_id` that azurerm 4.x requires, keep the environment suffix in the 24-character storage account name, and limit environments to 12 characters without hyphens. The generated README notes that `dev` sets `force_destroy = true` and that bucket names must be globally unique.
 - `deployment_manager.py`: `--strategy rolling|blue-green|canary` to override the choice, `--example` to print a sample spec, `--output/-o PATH` to save the JSON plan, `--verbose/-v` to include the resolved spec. It only plans; it executes nothing. `service` must be a Kubernetes name and `version` an image tag, because both appear in the runbook commands.
 
-**Sample inputs** in `assets/`: `sample-node-app/` and `sample-python-app/` (tiny projects), and `deploy-canary.json`, `deploy-blue-green.json`, `deploy-rolling.json` (one spec per strategy).
+**Exit codes.**
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean. `deployment_manager.py` and `pipeline_generator.py`: no warnings. `terraform_scaffolder.py`: scaffold written (or planned with `--dry-run`). |
+| 1 | Output produced but with findings to fix: spec or project warnings (missing `baseline`/`slo`, same `version` and `previous_version`, breaking schema change, no lockfile, no lint/test script, unsupported version file). |
+| 2 | Unusable input: missing path, invalid JSON, wrong field type, no supported manifest, invalid `--name`, existing files without `--force`. One-line `error:` on stderr. |
+
+`deployment_manager.py` sets no error-rate or latency rollback thresholds when `baseline` and `slo` are absent; it warns instead of using example numbers.
+
+**Sample inputs** in `assets/`: `sample-node-app/` and `sample-python-app/` (sound, exit 0), `flawed-node-app/` (no lockfile, no lint/test scripts, exit 1), `malformed-project/` (exit 2), `deploy-canary.json`, `deploy-blue-green.json`, `deploy-rolling.json` (sound, one per strategy), `flawed-deploy.json` (exit 1) and `malformed-deploy.json` (exit 2). `assets/contract.json` lists every run; check with `python3 scripts/skill_contract_check.py --skill engineering/senior-devops` from the repository root.
 
 **Example output.**
 
 ```
-$ python scripts/pipeline_generator.py assets/sample-node-app
+$ python3 scripts/pipeline_generator.py assets/sample-node-app
 Detected: node 22 (npm), Docker: yes
 Stages: install, lint, test, build, docker
 
@@ -83,7 +93,7 @@ permissions:
 ```
 
 ```
-$ python scripts/terraform_scaffolder.py ./infra --provider aws --name orders-api --envs dev,prod
+$ python3 scripts/terraform_scaffolder.py ./infra --provider aws --name orders-api --envs dev,prod
 Created 18 files (aws, s3 backend, envs: dev, prod)
 infra/
   .gitignore
@@ -96,7 +106,7 @@ infra/
 ```
 
 ```
-$ python scripts/deployment_manager.py assets/deploy-canary.json
+$ python3 scripts/deployment_manager.py assets/deploy-canary.json
 Deployment plan: checkout-api 2.3.1 -> 2.4.0  [canary]
   Why: User-facing, medium risk, 400 rps: enough traffic to judge a small slice before exposing everyone.
 
@@ -109,6 +119,8 @@ Automatic rollback when any of these holds:
   - p99 latency > 330 ms (3 consecutive 1-min windows)
 ...
 ```
+
+The canary spec ends with `PASS: plan complete, no spec issues` (exit 0); `flawed-deploy.json` ends with `FIX n issue(s) in the spec before releasing` (exit 1).
 
 `deploy-blue-green.json` picks blue-green (high risk, 1-minute rollback tolerance, capacity can double) and `deploy-rolling.json` picks rolling (low risk, internal worker).
 

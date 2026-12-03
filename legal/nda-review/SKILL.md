@@ -2,8 +2,9 @@
 name: nda-review
 description: >
   Deep clause-by-clause NDA review from Recipient or Discloser perspective.
-  Produces issue log with redlines, fallbacks, rationales, owners, deadlines.
-  Use when reviewing NDAs for negotiation or approval.
+  Produces an issue log that quotes the offending clause, with redline, fallback,
+  rationale, owner and deadline. Use when you have the NDA as a .txt or .md file
+  and need to negotiate or approve it; refuses text that is not an NDA (exit 2).
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -59,18 +60,43 @@ Ask about the two or three inputs that matter most for this request, not the who
 Performs deep analysis of NDA text, extracting and classifying each clause against best practices. Detects overbroad definitions, missing carveouts, problematic residuals, IP grants, indemnification, and audit rights.
 
 ```bash
-# Review from recipient perspective (default)
-python scripts/nda_clause_reviewer.py nda_draft.txt
-
-# Review from discloser perspective
-python scripts/nda_clause_reviewer.py nda_draft.txt --perspective discloser
-
-# JSON output for integration
-python scripts/nda_clause_reviewer.py nda_draft.txt --json
-
-# Save issue log
-python scripts/nda_clause_reviewer.py nda_draft.txt --output issues.json --json
+python3 scripts/nda_clause_reviewer.py assets/flawed_nda.txt
+python3 scripts/nda_clause_reviewer.py assets/flawed_nda.txt --perspective discloser
+python3 scripts/nda_clause_reviewer.py assets/flawed_nda.txt --format json --output issues.json
 ```
+
+Real output (first lines of the first command):
+
+```
+NDA CLAUSE REVIEW -- ISSUE LOG
+=======================================================
+File: flawed_nda.txt
+Perspective: Recipient
+Read: 128 words, 10 sentences; 17 clause rules checked
+FIX 13 issues (H:7 M:6 L:0)
+
+  1  [H]  Definition of Confidential Information: Overbroad definition with no clear boundaries
+        Evidence:  FOUND
+        Quote:     "Confidential Information means all information of any kind relating to the Disclosing Party, in oral, written, visual or electronic form, whether or not marked."
+        Preferred: Narrow definition to information specifically marked or designated as Confidential, with 10-day written confirmation for oral disclosures
+        Fallback:  Add marking requirement for written information; 10-day confirmation window for oral disclosures
+        Rationale: Overbroad definition traps all shared information as confidential, restricting normal business operations
+        Owner: legal | Deadline: pre-signing
+
+  2  [H]  Standard Carveouts: Missing public knowledge carveout
+```
+
+Each finding is either FOUND (with the quoted sentence) or ABSENT (a missing protection, anchored to the
+definition sentence). Mentions negated in the same sentence ("no non-compete") are not flagged. Text under
+40 words or with fewer than 4 confidentiality terms is refused rather than reviewed.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No issues detected |
+| 1 | One or more issues found (verdict line `FIX n issues`) |
+| 2 | Unusable input: missing, empty, binary, or not an NDA (one-line `ERROR:` on stderr) |
 
 **What it produces:**
 - Clause-by-clause issue log with H/M/L risk ratings
@@ -304,7 +330,7 @@ Different NDA contexts require different review emphasis.
 **Usage:**
 
 ```bash
-python scripts/nda_clause_reviewer.py <nda_file> [--perspective PERSPECTIVE] [--json] [--output FILE]
+python3 scripts/nda_clause_reviewer.py <nda_file> [--perspective recipient|discloser] [--format text|json] [--output FILE]
 ```
 
 **Flags:**
@@ -313,56 +339,9 @@ python scripts/nda_clause_reviewer.py <nda_file> [--perspective PERSPECTIVE] [--
 |------|-------|---------|-------------|
 | `nda_file` | *(positional)* | | Path to NDA text file (.txt or .md) |
 | `--perspective` | `-p` | `recipient` | Review perspective: `recipient` or `discloser` |
-| `--json` | | off | Output in JSON format |
+| `--format` | | `text` | `text` or `json` (`--json` is a legacy alias) |
 | `--output` | `-o` | *(stdout)* | Write output to file |
 
-**Example Output (JSON):**
-
-```json
-{
-  "file": "vendor_nda.txt",
-  "perspective": "recipient",
-  "issues": [
-    {
-      "id": 1,
-      "clause": "Definition of Confidential Information",
-      "issue": "Overbroad definition with no marking requirement",
-      "risk": "H",
-      "preferred_redline": "Narrow to information marked Confidential or confirmed in writing within 10 days",
-      "fallback": "Add marking requirement for written; 10-day confirmation for oral",
-      "rationale": "Overbroad definition traps all shared information as confidential",
-      "owner": "legal",
-      "deadline": "pre-signing"
-    }
-  ],
-  "summary": {
-    "total_issues": 5,
-    "high": 2,
-    "medium": 2,
-    "low": 1
-  }
-}
-```
-
-**Example Output (Text):**
-
-```
-NDA CLAUSE REVIEW — ISSUE LOG
-==============================
-File: vendor_nda.txt
-Perspective: Recipient
-Issues Found: 5 (H:2 M:2 L:1)
-
- #  Risk  Clause                           Issue
- 1  H     Definition of Confidential Info  Overbroad definition; no marking requirement
-        Preferred: Narrow to marked information with 10-day oral confirmation
-        Fallback:  Add marking requirement for written; 10-day confirmation for oral
-        Rationale: Overbroad definition traps all shared information
-        Owner: legal | Deadline: pre-signing
-
- 2  H     Standard Carveouts               Missing independent development carveout
-        Preferred: Add standard independent development exception
-        Fallback:  Add with documentary evidence requirement
-        Rationale: Missing carveout blocks internal R&D
-        Owner: legal | Deadline: pre-signing
-```
+**JSON shape:** `file`, `perspective`, `read` (words, sentences, rules_checked), `verdict`, `issues[]`
+(`id`, `issue_key`, `clause`, `issue`, `risk`, `evidence`, `quote`, `preferred_redline`, `fallback`,
+`rationale`, `owner`, `deadline`), `summary` (total_issues, high, medium, low) and `next_actions` (max 3).

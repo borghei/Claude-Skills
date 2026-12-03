@@ -2,8 +2,9 @@
 name: changelog-generator
 description: >
   Generate changelogs and release notes from Conventional Commits with semver bump detection,
-  Keep a Changelog formatting, and monorepo scopes. Use when preparing releases, enforcing
-  commit standards, or automating release notes.
+  Keep a Changelog formatting, and monorepo scopes. Use when preparing a release, turning git
+  history into release notes, checking that commits are Conventional Commits, or finding
+  undeclared breaking changes before choosing a version.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -61,27 +62,55 @@ formatter reads that JSON (never raw `git log`). Pipe one into the other:
 
 ```bash
 # Real history: everything since the last tag
-git log v1.3.2..HEAD --pretty=format:'%H%n%s%n%b%n---COMMIT_END---' --no-merges \
-  | python scripts/commit_parser.py --json \
-  | python scripts/changelog_formatter.py --auto-version 1.3.2 --repo-url https://github.com/org/repo
+git log v1.3.2..HEAD --pretty=format:'%H%n%s%n%b%n---COMMIT_END---' --no-merges > /tmp/log.txt
+python3 scripts/breaking_change_detector.py /tmp/log.txt
+python3 scripts/commit_parser.py /tmp/log.txt --format json \
+  | python3 scripts/changelog_formatter.py --auto-version 1.3.2 --repo-url https://github.com/org/repo
 
 # Bundled sample (7 commits: one breaking feat, feat, fix, perf, docs, chore, one non-conventional)
-python scripts/commit_parser.py -f assets/sample_commit_log.txt --json \
-  | python scripts/changelog_formatter.py --version 2.0.0 --date 2026-11-01
-python scripts/breaking_change_detector.py -f assets/sample_commit_log.txt --severity high
+python3 scripts/commit_parser.py assets/sample_commit_log.txt --format json \
+  | python3 scripts/changelog_formatter.py --auto-version 1.3.2 --date 2026-11-01
+```
+
+Real output of the second command (the formatter notes on stderr that docs/chore commits are left out):
+
+```
+## [2.0.0] - 2026-11-01
+
+### BREAKING CHANGES
+
+- **api**: requests without X-API-Version now return 400.
+
+### Added
+...
+```
+
+Running the parser alone on the same sample ends with its verdict and the commit it could not read:
+
+```
+Skipped commits (not Conventional Commits):
+  0718293  "updated stuff"
+           fix: Reword as '<type>(<scope>): <description>' with type one of feat, fix, ...
+FIX 1 non-conventional commit(s): reword them or they are missing from the changelog.
 ```
 
 ## Tools Overview
 
 | Tool | Purpose | Key flags |
 |------|---------|-----------|
-| `commit_parser.py` | Conventional Commit parser: type, scope, breaking marker, footers; skips non-conventional subjects and counts them | `-f FILE` or stdin, `--json`, `--scope api,ui`, `--types feat,fix`, `--user-facing` |
-| `changelog_formatter.py` | Keep a Changelog or GitHub release notes, BREAKING first; computes the next version from commit types | `--version` or `--auto-version BASE`, `--date` (default today), `--format keepachangelog\|github`, `--repo-url`, `--unreleased` |
-| `breaking_change_detector.py` | Confirmed (`!`, `BREAKING CHANGE:`) and suspected (keyword, optional diff) breaking changes | `-f FILE`, `--diff-file`, `--severity`, `--confirmed-only`, `--json` |
+| `commit_parser.py` | Conventional Commit parser: type, scope, breaking marker, footers; quotes every non-conventional subject with a fix | `FILE` / `--file` / stdin, `--format text\|json` (`--json` alias), `--scope`, `--types`, `--user-facing` |
+| `changelog_formatter.py` | Keep a Changelog or GitHub release notes, BREAKING first; computes the next version from commit types | `FILE` / `--file` / stdin, `--version` or `--auto-version BASE`, `--date`, `--style keepachangelog\|github`, `--format text\|json`, `--repo-url`, `--unreleased` |
+| `breaking_change_detector.py` | Confirmed (`!`, `BREAKING CHANGE:`) and suspected (keyword heuristic, optional `--diff-file`) breaking changes, each with a fix | `FILE` / `--file`, `--diff-file`, `--severity`, `--confirmed-only`, `--format text\|json` |
 
-**Exit codes (all three):** `0` output written; `2` missing or unreadable file, no input on stdin,
-or (formatter) input that is not `commit_parser.py --json` output. None of them gate on content:
-read the "Skipped (invalid)" count and the breaking-change report.
+Keyword matching in the detector is an internal heuristic, not a guarantee; review suspected hits by hand.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `commit_parser.py` / `breaking_change_detector.py`: clean. `changelog_formatter.py`: changelog written. |
+| 1 | Parser: at least one non-conventional commit was skipped. Detector: at least one breaking-change signal found. |
+| 2 | Unusable input: unreadable file, no input on stdin, no commits found (empty or not a git log in the delimiter format), formatter input that is not `commit_parser.py --format json` output, or a malformed `--auto-version`. One-line message, no traceback. |
 
 **Done when:**
 1. Every commit in the range is either in the changelog or deliberately skipped (docs, chore, non-conventional).
@@ -109,7 +138,7 @@ read the "Skipped (invalid)" count and the breaking-change report.
 ## Files
 
 - `scripts/commit_parser.py`, `scripts/changelog_formatter.py`, `scripts/breaking_change_detector.py` — the three CLIs above.
-- `assets/sample_commit_log.txt` — seven-commit sample in the delimiter format.
+- `assets/sample_commit_log.txt` (one non-conventional commit), `sound_commit_log.txt`, `flawed_commit_log.txt`, `malformed_commit_log.txt`, `sample_parsed.json`, `malformed_parsed.json`, and `contract.json` (checked by `scripts/skill_contract_check.py`).
 - `references/` — commit grammar and rendering, generation and linting, quality checklist.
 
 ## Reference Documentation

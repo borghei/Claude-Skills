@@ -12,125 +12,125 @@
   "contribution_per_unit": 2.0,
   "contribution_margin": 0.1429,
   "break_even_per_day": 240.0,
-  "margin_at_plan": -0.0714,
-  "monthly_profit_at_plan": -4800.0,
-  "year1_operating_profit": -58500.0,
-  "year1_after_startup": -82500.0,
-  "cash_needed": 82500.0,
+  "margin_at_plan": -0.1429,
+  "monthly_profit_at_plan": -7200.0,
+  "year1_operating_profit": -86400.0,
+  "year1_after_startup": -110400.0,
+  "cash_needed": 110400.0,
   "payback_month": null,
   "months": [
     {
       "month": 1,
-      "units": 4500,
-      "revenue": 63000.0,
-      "operating_profit": -5400.0,
-      "cumulative_cash": -29400.0
+      "units": 3600,
+      "revenue": 50400.0,
+      "operating_profit": -7200.0,
+      "cumulative_cash": -31200.0
     },
     {
       "month": 2,
-      "units": 4650,
-      "revenue": 65100.0,
-      "operating_profit": -5100.0,
-      "cumulative_cash": -34500.0
+      "units": 3600,
+      "revenue": 50400.0,
+      "operating_profit": -7200.0,
+      "cumulative_cash": -38400.0
     },
     {
       "month": 3,
-      "units": 4800,
-      "revenue": 67200.0,
-      "operating_profit": -4800.0,
-      "cumulative_cash": -39300.0
+      "units": 3600,
+      "revenue": 50400.0,
+      "operating_profit": -7200.0,
+      "cumulative_cash": -45600.0
     },
     {
       "month": 4,
-      "units": 4800,
-      "revenue": 67200.0,
-      "operating_profit": -4800.0,
-      "cumulative_cash": -44100.0
+      "units": 3600,
+      "revenue": 50400.0,
+      "operating_profit": -7200.0,
+      "cumulative_cash": -52800.0
     },
     {
       "month": 5,
-      "units": 4800,
-      "revenue": 67200.0,
-      "operating_profit": -4800.0,
-      "cumulative_cash": -48900.0
+      "units": 3600,
+      "revenue": 50400.0,
+      "operating_profit": -7200.0,
+      "cumulative_cash": -60000.0
     },
     {
       "month": 6,
-      "units": 4800,
-      "revenue": 67200.0,
-      "operating_profit": -4800.0,
-      "cumulative_cash": -53700.0
+      "units": 3600,
+      "revenue": 50400.0,
+      "operating_profit": -7200.0,
+      "cumulative_cash": -67200.0
     },
     {
       "month": 7,
-      "units": 4800,
-      "revenue": 67200.0,
-      "operating_profit": -4800.0,
-      "cumulative_cash": -58500.0
+      "units": 3600,
+      "revenue": 50400.0,
+      "operating_profit": -7200.0,
+      "cumulative_cash": -74400.0
     },
     {
       "month": 8,
-      "units": 4800,
-      "revenue": 67200.0,
-      "operating_profit": -4800.0,
-      "cumulative_cash": -63300.0
+      "units": 3600,
+      "revenue": 50400.0,
+      "operating_profit": -7200.0,
+      "cumulative_cash": -81600.0
     },
     {
       "month": 9,
-      "units": 4800,
-      "revenue": 67200.0,
-      "operating_profit": -4800.0,
-      "cumulative_cash": -68100.0
+      "units": 3600,
+      "revenue": 50400.0,
+      "operating_profit": -7200.0,
+      "cumulative_cash": -88800.0
     },
     {
       "month": 10,
-      "units": 4800,
-      "revenue": 67200.0,
-      "operating_profit": -4800.0,
-      "cumulative_cash": -72900.0
+      "units": 3600,
+      "revenue": 50400.0,
+      "operating_profit": -7200.0,
+      "cumulative_cash": -96000.0
     },
     {
       "month": 11,
-      "units": 4800,
-      "revenue": 67200.0,
-      "operating_profit": -4800.0,
-      "cumulative_cash": -77700.0
+      "units": 3600,
+      "revenue": 50400.0,
+      "operating_profit": -7200.0,
+      "cumulative_cash": -103200.0
     },
     {
       "month": 12,
-      "units": 4800,
-      "revenue": 67200.0,
-      "operating_profit": -4800.0,
-      "cumulative_cash": -82500.0
+      "units": 3600,
+      "revenue": 50400.0,
+      "operating_profit": -7200.0,
+      "cumulative_cash": -110400.0
     }
   ],
   "what_ifs": [
     {
       "case": "price -10%",
-      "margin_at_plan": -0.1905,
-      "year1_operating_profit": -138510.0,
-      "cash_needed": 162510.0,
+      "margin_at_plan": -0.2698,
+      "year1_operating_profit": -146880.0,
+      "cash_needed": 170880.0,
       "payback_month": null
     },
     {
       "case": "volume -20%",
-      "margin_at_plan": -0.125,
-      "year1_operating_profit": -81360.0,
-      "cash_needed": 105360.0,
+      "margin_at_plan": -0.1429,
+      "year1_operating_profit": -86400.0,
+      "cash_needed": 110400.0,
       "payback_month": null
     },
     {
       "case": "unit costs +15%",
-      "margin_at_plan": -0.2,
-      "year1_operating_profit": -161370.0,
-      "cash_needed": 185370.0,
+      "margin_at_plan": -0.2714,
+      "year1_operating_profit": -164160.0,
+      "cash_needed": 188160.0,
       "payback_month": null
     },
     {
       "case": "fixed costs +10%",
-      "margin_at_plan": -0.0929,
-      "year1_operating_profit": -75780.0,
-      "cash_needed": 99780.0,
+      "margin_at_plan": -0.1714,
+      "year1_operating_profit": -103680.0,
+      "cash_needed": 127680.0,
       "payback_month": null
     }
   ],
@@ -138,32 +138,45 @@
   "findings": [
     {
       "severity": "fail",
-      "message": "year one runs at an operating loss of 58,500"
+      "message": "year one runs at an operating loss of 86,400",
+      "fix": "price of 15.00 per order breaks even at plan volume (160/day); otherwise cut fixed costs below 9,600/month"
     },
     {
       "severity": "fail",
-      "message": "break-even needs 240/day but capacity is 120/day"
+      "message": "break-even needs 240/day but capacity is 120/day",
+      "fix": "raise price to 16.00 (break-even at capacity) or cut fixed costs below 7,200/month"
     },
     {
       "severity": "fail",
-      "message": "plan of 160/day exceeds capacity of 120/day"
+      "message": "plan of 160/day exceeds capacity of 120/day",
+      "fix": "set plan_per_day to 120 or less, or add capacity"
     },
     {
       "severity": "fail",
-      "message": "the ramp exceeds capacity in at least one month"
+      "message": "the ramp peaks at 160/day against capacity 120/day",
+      "fix": "cap every ramp month at 120/day"
     },
     {
       "severity": "warn",
-      "message": "startup spend is not earned back inside year one"
+      "message": "startup spend is not earned back inside year one",
+      "fix": "fund the cash trough of 110,400 and plan for payback after month 12, or cut startup spend"
     },
     {
       "severity": "warn",
-      "message": "month 1 volume is 94% of plan; ramps this fast need evidence"
+      "message": "month 1 volume is 94% of plan; ramps this fast need evidence",
+      "fix": "set month 1 to about 80/day (50% of plan) unless a pre-sale or pilot measured more, and cite it"
     },
     {
       "severity": "warn",
-      "message": "100% of cost lines by value are estimates; get quotes"
+      "message": "100% of cost lines by value are estimates (heuristic limit 50%)",
+      "fix": "get quotes for the largest estimates: 'Kitchen equipment' (18,000.00), 'Night staff' (9,600.00), 'Launch ads' (6,000.00)"
     }
   ],
-  "fail_count": 4
+  "fail_count": 4,
+  "verdict": "FIX 4 issues",
+  "next_actions": [
+    "price of 15.00 per order breaks even at plan volume (160/day); otherwise cut fixed costs below 9,600/month",
+    "raise price to 16.00 (break-even at capacity) or cut fixed costs below 7,200/month",
+    "set plan_per_day to 120 or less, or add capacity"
+  ]
 }

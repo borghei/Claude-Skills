@@ -1,29 +1,30 @@
 ---
 name: doc-drift-detector
 description: >
-  Detect documentation drift against code changes, score staleness, validate API docs via AST
-  parsing, and audit link integrity. Use when docs fall out of sync with code, preparing
-  releases, running CI doc gates, or auditing doc accuracy.
+  Finds documentation that no longer matches the code: git-history drift, a heuristic staleness
+  score, Python API docs checked against the AST, and broken links/anchors, each finding quoted with
+  a fix. Use when docs may be out of sync with code, before a release, in a CI doc gate, or after a
+  refactor that renamed or moved files.
 license: MIT + Commons Clause
 metadata:
-  version: 2.1.0
+  version: 2.2.0
   author: borghei
   category: engineering
   domain: documentation
-  updated: 2026-11-08
+  updated: 2026-12-03
   tags: [documentation, staleness, api-docs, drift-analysis]
   python-tools: drift_analyzer.py, doc_staleness_scorer.py, api_doc_validator.py, link_checker.py
   tech-stack: python, git, markdown, documentation
 ---
 # Documentation Drift Detector
 
-The agent detects documentation drift by mapping code directories to their docs, comparing git modification histories, extracting Python function signatures via AST, validating every markdown link and anchor, and scoring freshness on a weighted 0-100 scale. All four CLI tools use the Python standard library only.
+The agent detects documentation drift by mapping code directories to their docs, comparing git modification histories, extracting Python function signatures via AST, validating every markdown link and anchor, and scoring freshness on a heuristic 0-100 scale. All four CLI tools use the Python standard library only.
 
 ## Core Capabilities
 
 - **Full drift analysis** — map docs to code, compare git histories, detect renamed files, version drift, broken references, and structural gaps; classify each issue by category, severity, and fix type.
 - **API doc validation** — AST-based extraction of Python signatures/classes compared against markdown API docs (undocumented items, phantom docs, parameter mismatches, deprecations).
-- **Staleness scoring** — weighted 0-100 freshness score across five dimensions with CI threshold gates and README-focused mode.
+- **Staleness scoring** — heuristic 0-100 freshness score across five dimensions (unmeasurable ones excluded) with CI threshold gates and README-focused mode.
 - **Link integrity audit** — validate local files, anchors, cross-document anchors, images, case-sensitivity, and duplicate anchors; optional external URL checks.
 - **Drift classification** — structural, factual, referential, temporal, semantic categories, each tagged `[AUTO]`/`[SEMI]`/`[MANUAL]` for fix routing.
 - **CI/CD integration** — non-zero exit codes, JSON output, GitHub Actions and pre-commit recipes for ongoing monitoring.
@@ -58,22 +59,49 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python3 scripts/link_checker.py . --broken-only                       # this skill's own docs: clean (exit 0)
-python3 scripts/api_doc_validator.py scripts references --recursive    # undocumented helpers are reported
-python3 scripts/drift_analyzer.py /path/to/repo --min-severity medium --fail-on high
-python3 scripts/doc_staleness_scorer.py /path/to/repo --threshold 60 --json
+python3 scripts/link_checker.py assets/links_flawed                      # exit 1, each broken link with a fix
+python3 scripts/api_doc_validator.py assets/api_flawed/src assets/api_flawed/docs   # exit 1
+python3 scripts/drift_analyzer.py assets/flawed_repo.bundle --as-of 2026-12-01      # exit 1
+python3 scripts/doc_staleness_scorer.py assets/flawed_repo.bundle --as-of 2026-12-01 --format json
 ```
+
+Real output (`doc_staleness_scorer.py assets/flawed_repo.bundle --as-of 2026-12-01`, excerpt):
+
+```text
+Aggregate: 0.0/100 (abandoned), gate 60
+FINDINGS (worst file first):
+  README.md [code_doc_alignment]
+    Input: references missing: docs/setup.md, lib/old_parser.py, src/missing.py
+    Fix:   Point each reference at the file's current path, or delete the sentence that mentions it
+FIX aggregate 0.0 is below 60 across 1 doc(s)
+```
+
+On your own repo use a checkout path instead of the `.bundle` file. `assets/sound_repo.bundle` and
+`assets/flawed_repo.bundle` are frozen git histories (`git bundle create`); the tools clone a bundle into a
+temporary directory, so no history is needed on disk. `--as-of` pins "today" so results are reproducible.
 
 ## Tools Overview
 
-| Tool | What it does | Key flags | Exit codes |
-|------|--------------|-----------|------------|
-| `link_checker.py <path>` | Local files, anchors (GitHub slug rules), cross-doc anchors, images, case mismatches, duplicate anchors; ignores fenced and inline code | `--broken-only`, `--check-external`, `--json` | 0 clean, 1 broken links or duplicate anchors, 2 bad path |
-| `api_doc_validator.py <src> <docs>` | Python AST vs docs: missing, undocumented and mismatched functions/classes/parameters | `--recursive`, `--include-private`, `--json` | 0 no documented-but-missing items, 1 mismatches, 2 bad path |
-| `drift_analyzer.py <repo>` | Structural, factual, referential, temporal and semantic drift from git history | `--min-severity` (what to report), `--fail-on` (what fails, default high), `--scope`, `--doc-patterns`, `--json` | 0, 1 issue at/above `--fail-on`, 2 not a directory or not a git checkout |
-| `doc_staleness_scorer.py <repo>` | Weighted 0-100 freshness per doc (age, code alignment, links, completeness, accuracy) | `--threshold`, `--readme-focus`, `--required-sections`, `--weight-*`, `--json` | 0, 1 aggregate below threshold, 2 bad path |
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `link_checker.py <dir-or-file>` | Local files, anchors (GitHub slug rules), cross-doc anchors, images, duplicate anchors; ignores fenced and inline code. External URLs are "not checked" unless asked | `--broken-only`, `--check-external`, `--format text\|json` |
+| `api_doc_validator.py <src> <docs>` | Python AST vs markdown docs: documented-but-missing, undocumented, parameter mismatches; builtins and third-party names in docs are ignored | `--recursive`, `--include-private`, `--format` |
+| `drift_analyzer.py <repo\|.bundle>` | Structural, factual, referential, temporal, semantic drift from git history; quotes the doc line and gives a fix | `--min-severity`, `--fail-on`, `--scope`, `--doc-patterns`, `--as-of`, `--format` |
+| `doc_staleness_scorer.py <repo\|.bundle>` | Heuristic 0-100 score per doc from five dimensions; unmeasurable dimensions are excluded, not defaulted | `--threshold` (default 60), `--readme-focus`, `--required-sections`, `--weight-*`, `--as-of`, `--format` |
 
-All tools are Python stdlib only; `drift_analyzer.py` and the scorer read git history through the `git` command.
+`--json` still works as an alias of `--format json`. Standard library only; the git tools call the `git` command.
+`scripts/_repo_input.py` is a helper module, not a command.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no broken links; no high/medium API issue; no drift at or above `--fail-on` (default high); aggregate score at or above the threshold |
+| 1 | Findings to act on (each prints the quoted input and a fix); for the scorer, aggregate below the threshold or nothing measurable |
+| 2 | Unusable input, one `BLOCKED:` line on stderr: missing path, not a git repo or valid bundle, no commits, no docs, no Python functions or classes, bad `--as-of` |
+
+The scorer's weights, the age curve, the 60 gate and the drift tool's severity cut-offs (more than 5 or 20 changed
+files, 180 or 365 days) are internal heuristics, not published benchmarks; the report says so.
 
 ## Anti-Patterns
 
@@ -101,7 +129,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 ## Files
 
 - `scripts/link_checker.py`, `scripts/api_doc_validator.py`, `scripts/drift_analyzer.py`, `scripts/doc_staleness_scorer.py` — the tools above.
-- [assets/drift_report_template.md](assets/drift_report_template.md) — report template; [assets/sample_drift_data.json](assets/sample_drift_data.json) — example of a combined report's shape (illustrative data, not tool input).
+- [assets/drift_report_template.md](assets/drift_report_template.md) — report template; [assets/sample_drift_data.json](assets/sample_drift_data.json) — example of a combined report's shape (illustrative data, not tool input); `assets/*_repo.bundle`, `assets/api_*`, `assets/links_*` — sound / flawed / malformed samples listed in `assets/contract.json`.
 
 ## Scope & Limitations
 

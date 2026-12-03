@@ -11,8 +11,10 @@ Usage:
     python bundle_analyzer.py /path/to/project --min-score 70   # CI gate
 
 Rule tables live in references/bundle_rules.json.
-Exit codes: 0 ok, 1 score below --min-score (only when the flag is given),
-2 bad input (missing directory, no valid package.json, unreadable rules).
+Exit codes: 0 clean (optimization tips alone do not count), 1 findings (heavy or misplaced
+dependency, bad import) or score below --min-score, 2 unusable input (missing directory,
+no valid package.json, no dependencies declared, unreadable rules).
+Sizes in the rule table are rough minified figures (heuristic, not measured).
 """
 
 import argparse
@@ -178,9 +180,13 @@ def analyze_imports(project_dir: Path) -> Dict:
                 try:
                     content = file_path.read_text()
                     for pattern, message in IMPORT_PATTERNS:
-                        if re.search(pattern, content):
+                        m = re.search(pattern, content)
+                        if m:
+                            line_no = content.count("\n", 0, m.start()) + 1
                             issues.append({"file": str(file_path.relative_to(project_dir)),
-                                           "issue": message})
+                                           "line": line_no,
+                                           "quote": " ".join(m.group(0).split()),
+                                           "issue": message, "fix": message})
                 except Exception:
                     continue
 
@@ -223,6 +229,19 @@ def recommendations(analysis: Dict) -> List[str]:
     return recs
 
 
+def has_findings(analysis: Dict) -> bool:
+    deps = analysis["dependencies"]
+    return bool(deps["issues"] or deps["warnings"] or analysis.get("imports", {}).get("issues")
+                or analysis.get("nextjs", {}).get("found") is False)
+
+
+def verdict(analysis: Dict) -> str:
+    deps = analysis["dependencies"]
+    n = (len(deps["issues"]) + len(deps["warnings"]) + len(analysis.get("imports", {}).get("issues", []))
+         + (1 if analysis.get("nextjs", {}).get("found") is False else 0))
+    return f"FIX {n} issue{'s' if n != 1 else ''}" if n else "PASS"
+
+
 def print_report(analysis: Dict) -> None:
     """Print human-readable report."""
     score, grade = calculate_score(analysis)
@@ -236,12 +255,15 @@ def print_report(analysis: Dict) -> None:
     deps = analysis["dependencies"]
     print(f"\nDependencies: {deps['total_dependencies']} production, {deps['total_dev_dependencies']} dev")
 
+    if "imports" in analysis:
+        print(f"Source files scanned: {analysis['imports']['files_checked']}")
+
     if deps["issues"]:
         print("\n--- HEAVY DEPENDENCIES ---")
         for issue in deps["issues"]:
-            print(f"\n  {issue['package']} ({issue['size']})")
+            print(f"\n  {issue['package']} (~{issue['size']} minified, heuristic) declared in dependencies")
             print(f"    Reason: {issue['reason']}")
-            print(f"    Alternative: {issue['alternative']}")
+            print(f"    Fix: replace with {issue['alternative']}")
 
     if deps["warnings"]:
         print("\n--- WARNINGS ---")
@@ -264,13 +286,14 @@ def print_report(analysis: Dict) -> None:
     if analysis.get("imports", {}).get("issues"):
         print("\n--- IMPORT ISSUES ---")
         for issue in analysis["imports"]["issues"][:10]:  # Limit to 10
-            print(f"  - {issue['file']}: {issue['issue']}")
+            print(f"  - {issue['file']}:{issue['line']}: `{issue['quote']}` -> fix: {issue['fix']}")
 
     print("\n--- RECOMMENDATIONS ---")
-    for i, rec in enumerate(recommendations(analysis), 1):
+    for i, rec in enumerate(recommendations(analysis)[:3], 1):
         print(f"  {i}. {rec}")
-    if not (deps["issues"] or deps["warnings"] or analysis.get("imports", {}).get("issues")):
-        print("  Bundle is well-optimized!")
+    if not has_findings(analysis):
+        print("  Nothing to fix.")
+    print(f"\n{verdict(analysis)}")
 
     print("\n" + "=" * 60)
 
@@ -300,6 +323,11 @@ def main():
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(2)
 
+    if not package_json["dependencies"] and not package_json["devDependencies"]:
+        print(f"Error: {project_dir / 'package.json'} declares no dependencies; nothing to analyze",
+              file=sys.stderr)
+        sys.exit(2)
+
     framework = detect_framework(package_json)
     analysis = {"project": str(project_dir), "framework": framework,
                 "dependencies": analyze_dependencies(package_json)}
@@ -310,6 +338,8 @@ def main():
         analysis["imports"] = analyze_imports(project_dir)
 
     analysis["score"], analysis["grade"] = calculate_score(analysis)
+    analysis["verdict"] = verdict(analysis)
+    analysis["next_actions"] = recommendations(analysis)[:3]
 
     if args.json or args.format == "json":
         print(json.dumps(analysis, indent=2))
@@ -319,6 +349,8 @@ def main():
     if args.min_score is not None and analysis["score"] < args.min_score:
         print(f"Bundle health score {analysis['score']} is below --min-score {args.min_score}",
               file=sys.stderr)
+        sys.exit(1)
+    if has_findings(analysis):
         sys.exit(1)
 
 

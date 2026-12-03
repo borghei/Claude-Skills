@@ -28,7 +28,7 @@ Documentation freshness is scored on a **0-100 scale** where **100 = perfectly c
 
 ```bash
 # Override default weights
-python scripts/doc_staleness_scorer.py /path/to/repo \
+python3 scripts/doc_staleness_scorer.py /path/to/repo \
   --weight-updated 0.25 \
   --weight-alignment 0.25 \
   --weight-links 0.15 \
@@ -36,7 +36,7 @@ python scripts/doc_staleness_scorer.py /path/to/repo \
   --weight-accuracy 0.15
 
 # Set staleness thresholds
-python scripts/doc_staleness_scorer.py /path/to/repo --threshold 60
+python3 scripts/doc_staleness_scorer.py /path/to/repo --threshold 60
 ```
 
 ## Drift Categories

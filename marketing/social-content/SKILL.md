@@ -2,9 +2,11 @@
 name: social-content
 description: >
   Create social media content across LinkedIn, Twitter/X, Instagram, TikTok, and
-  Facebook with platform formats, hook formulas, and content pillars. Use when
-  creating social posts, planning calendars, or writing LinkedIn posts and
-  threads.
+  Facebook with platform formats, hook formulas, and content pillars, plus three
+  scripts: engagement report against your own baseline, hashtag check, dated
+  posting calendar. Use when writing social posts or threads, planning a content
+  calendar, checking a post's hashtags, or reviewing which posts and formats
+  underperform.
 license: MIT
 metadata:
   version: 1.0.0
@@ -201,7 +203,7 @@ Choose 3-5 pillars that sit at the intersection of:
 | Formula | Example |
 |---------|---------|
 | "I analyzed [X] [things]. Here's the data:" | "I analyzed 500 LinkedIn posts. Here's the data:" |
-| "[Surprising statistic]." | "93% of B2B buyers research online before talking to sales." |
+| "[Surprising statistic]." | "[your sourced stat]" |
 | "[X] vs [Y]: the numbers don't lie." | "Short posts vs. long posts: the numbers don't lie." |
 
 ---
@@ -371,8 +373,8 @@ What fails:
 
 | Metric | What It Tells You | Target |
 |--------|-------------------|--------|
-| Engagement rate | Content resonance | 2-5% (LinkedIn), 1-3% (Twitter) |
-| Follower growth rate | Audience building momentum | 2-5% monthly |
+| Engagement rate | Content resonance | Beat your own trailing median (no universal benchmark is reliable) |
+| Follower growth rate | Audience building momentum | Positive trend vs your last quarter |
 | Comments per post | Conversation quality | Higher value than likes |
 | Saves/bookmarks | Content utility | High saves = high value content |
 | Shares/reposts | Content amplification | Indicates strong resonance |
@@ -449,14 +451,14 @@ What fails:
 | Followers growing but not converting | Wrong audience or no CTAs | Adjust pillar mix toward more business-relevant content. Add intentional CTAs. |
 | Hashtags not driving discovery (2026) | Instagram/LinkedIn reduced hashtag weight | Use 3-5 niche hashtags max. Shares and saves now outweigh hashtag reach on most platforms. |
 | Content feels stale | Not repurposing or only one content source | Use the repurposing system: one pillar piece becomes 5-10 social derivatives. |
-| Low comment-to-like ratio | Posts don't invite conversation | End posts with specific questions. Polls and hot takes drive 3-5x more comments. |
+| Low comment-to-like ratio | Posts don't invite conversation | End posts with specific questions. Test polls and opinionated takes against your own comment counts. |
 
 ---
 
 ## Success Criteria
 
-- Engagement rate above platform average: 2-5% LinkedIn, 1-3% Twitter/X, 2-5% Instagram
-- Follower growth rate of 2-5% monthly (quality followers matching ICP)
+- Engagement rate at or above your own trailing 8-week median (platform averages vary widely by account size and industry)
+- Follower growth trending up quarter over quarter (quality followers matching ICP)
 - Comments per post consistently higher than likes-only engagement
 - Content pillar mix: no more than 10-15% promotional content
 - 1-2 weeks of scheduled content maintained at all times
@@ -475,26 +477,49 @@ What fails:
 
 ## Python Automation Tools
 
-### 1. Engagement Calculator (`scripts/engagement_calculator.py`)
-Calculates engagement rates by post and format, benchmarks against platform standards, identifies top performers.
+All three are standard-library Python, read your input, and never call the network. Each supports
+`--format text|json` (`--json` is an alias).
+
+| Tool | Input | What it does |
+|------|-------|--------------|
+| `scripts/engagement_calculator.py` | posts JSON (file, `--input`, or `-` for stdin) | Engagement rate per post and format; flags posts, formats and comment ratios that fall below your own median. No external benchmarks. |
+| `scripts/hashtag_analyzer.py` | text file, `-`, or `--text` | Counts tags for the platform, flags duplicates, generic and over-long tags, proposes specific replacements and a paste-ready line. |
+| `scripts/post_scheduler.py` | flags or `--config` JSON | Dated calendar with pillar mix and formats. Day/time slots are heuristics; start date is explicit so results repeat. |
+
+### Real run
 
 ```bash
-python scripts/engagement_calculator.py posts.json
-python scripts/engagement_calculator.py --sample --json
+python3 scripts/engagement_calculator.py assets/flawed_posts.json
 ```
 
-### 2. Post Scheduler (`scripts/post_scheduler.py`)
-Generates optimal posting schedules with pillar allocation, format suggestions, and platform-specific timing.
+```
+Read 5 of 6 posts (1 skipped). Median rate 4.06%, overall 3.41%.
+...
+2. post below your own baseline: post 4 (image, 2026-03-07): 0.71% on 7000 impressions
+   - Threshold: under 60% of your median 4.06% = 2.44% (heuristic)
+   - Fix: Post 4 (image) reached 0.71%; your carousel posts average 5.25%. Redo the topic as a carousel.
+...
+FIX 4 issues
+```
+
+More commands:
 
 ```bash
-python scripts/post_scheduler.py --platform linkedin --posts-per-week 5
-python scripts/post_scheduler.py --platform instagram --posts-per-week 5 --json
+python3 scripts/hashtag_analyzer.py assets/flawed_post.txt --platform linkedin
+python3 scripts/hashtag_analyzer.py --text "Launch day #saas #b2bmarketing #growth" --platform instagram
+python3 scripts/post_scheduler.py --platform linkedin --posts-per-week 4 --start 2026-01-05
+python3 scripts/post_scheduler.py --config assets/sample_schedule.json --format json
 ```
 
-### 3. Hashtag Analyzer (`scripts/hashtag_analyzer.py`)
-Analyzes hashtag strategy for relevance, platform limits, and discovery potential. Flags overly broad tags.
+Posts JSON shape (`platform` is required; `impressions` is required per post, other counts default to 0):
+`{"platform": "linkedin", "posts": [{"id": "1", "type": "carousel", "impressions": 8500, "likes": 280, "comments": 45, "shares": 32, "saves": 18, "clicks": 95, "date": "2026-03-01"}]}`
 
-```bash
-python scripts/hashtag_analyzer.py "#saas #b2bmarketing #growth"
-python scripts/hashtag_analyzer.py --file post.txt --platform instagram --json
-```
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean (engagement, hashtags) or calendar produced (scheduler) |
+| 1 | Findings to act on (engagement, hashtags). The scheduler never exits 1 |
+| 2 | Unusable input: empty, unreadable, bad JSON, unknown platform or timezone, out-of-range cadence, fewer than 3 usable posts. One-line `BLOCKED:` message on stderr |
+
+Samples for every command live in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2) and are declared in `assets/contract.json`.

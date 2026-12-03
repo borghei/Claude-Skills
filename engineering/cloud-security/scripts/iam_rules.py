@@ -6,13 +6,9 @@ privilege-escalation path catalog, and the primitives that flatten policy
 statements, match wildcard actions, and classify effective privilege. The
 per-principal checks, scoring, and CLI live in iam_least_privilege.py.
 
-Usage:
-    python3 iam_rules.py --list-rules
+Library module: no command line. `--list-rules` on the auditor prints these rules.
 """
 
-import argparse
-import json
-import sys
 from typing import Any, Dict, Iterable, List, Tuple
 
 SEVERITY_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3}
@@ -141,43 +137,3 @@ def rule_catalog() -> Dict[str, Any]:
         "escalation_paths": [{"name": p["name"], "requires": p["all_of"],
                               "why": p["why"]} for p in ESCALATION_PATHS],
     }
-
-
-def output(catalog: Dict[str, Any], fmt: str) -> None:
-    """Print the rule catalog as JSON or human-readable text."""
-    if fmt == "json":
-        print(json.dumps(catalog, indent=2))
-        return
-    print("Severity weights (summed into the per-principal risk score)")
-    for severity, weight in catalog["severity_weight"].items():
-        print(f"  {severity:<10} {weight}")
-    print(f"\nActions treated as admin: {', '.join(catalog['admin_grants'])}")
-    print(f"Substrings treated as writes: {', '.join(catalog['write_verbs'])}")
-    print("\nPrivilege-escalation paths")
-    for path in catalog["escalation_paths"]:
-        print(f"  {path['name']}")
-        for group in path["requires"]:
-            print(f"    needs one of: {', '.join(group)}")
-        print(f"    {path['why']}")
-
-
-def main() -> None:
-    """Parse arguments and print the rule catalog."""
-    parser = argparse.ArgumentParser(
-        description="IAM rule data for iam_least_privilege.py; run --list-rules "
-                    "to inspect the severity weights, admin vocabulary, and the "
-                    "privilege-escalation path catalog.")
-    parser.add_argument("--list-rules", action="store_true",
-                        help="Print every tunable rule input.")
-    parser.add_argument("--format", choices=["text", "json"], default="text",
-                        help="Output format (default: text).")
-    args = parser.parse_args()
-
-    if not args.list_rules:
-        parser.print_help()
-        sys.exit(0)
-    output(rule_catalog(), args.format)
-
-
-if __name__ == "__main__":
-    main()

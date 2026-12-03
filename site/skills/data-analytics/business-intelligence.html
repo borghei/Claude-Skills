@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Business Intelligence - Claude Skills</title>
-  <meta name="description" content="Business intelligence across dashboard design, visualization, and reporting automation. Use when designing dashboards, building KPI frameworks, automating reports, creating data stories, or optimizing">
+  <meta name="description" content="Compute KPIs from CSV/JSON against targets (RAG status), validate metric definitions, and generate dashboard layout specs; plus guidance on dashboard design and report automation. Use when designing d">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/data-analytics/business-intelligence.html">
   <meta property="og:title" content="Business Intelligence - Claude Skills">
-  <meta property="og:description" content="Business intelligence across dashboard design, visualization, and reporting automation. Use when designing dashboards, building KPI frameworks, automating reports, creating data stories, or optimizing">
+  <meta property="og:description" content="Compute KPIs from CSV/JSON against targets (RAG status), validate metric definitions, and generate dashboard layout specs; plus guidance on dashboard design and report automation. Use when designing d">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/data-analytics/business-intelligence.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Business Intelligence", "description": "Business intelligence across dashboard design, visualization, and reporting automation. Use when designing dashboards, building KPI frameworks, automating reports, creating data stories, or optimizing BI tool performance.", "applicationCategory": "Data Analytics", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/data-analytics/business-intelligence.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Business Intelligence", "description": "Compute KPIs from CSV/JSON against targets (RAG status), validate metric definitions, and generate dashboard layout specs; plus guidance on dashboard design and report automation. Use when designing dashboards, defining or checking KPI/metric definitions, scoring actuals against targets, automating reports, or optimizing BI performance.", "applicationCategory": "Data Analytics", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/data-analytics/business-intelligence.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Business Intelligence</h1>
-    <p class="page-subtitle">Business intelligence across dashboard design, visualization, and reporting automation. Use when designing dashboards, building KPI frameworks, automating reports, creating data stories, or optimizing BI tool performance.</p>
+    <p class="page-subtitle">Compute KPIs from CSV/JSON against targets (RAG status), validate metric definitions, and generate dashboard layout specs; plus guidance on dashboard design and report automation. Use when designing dashboards, defining or checking KPI/metric definitions, scoring actuals against targets, automating reports, or optimizing BI performance.</p>
     <div class="badge-bar"><span class="badge badge-domain">Data Analytics</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">bi</span><span class="tag">dashboards</span><span class="tag">visualization</span><span class="tag">reporting</span><span class="tag">insights</span></div>
   </div>
@@ -393,9 +395,13 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Business Intelligence (Data Analytics domain).
 
-Business intelligence across dashboard design, visualization, and reporting automation. Use when designing dashboards, building KPI frameworks, automating reports, creating data stories, or optimizing BI tool performance.
+Compute KPIs from CSV/JSON against targets (RAG status), validate metric definitions, and generate dashboard layout specs; plus guidance on dashboard design and report automation. Use when designing dashboards, defining or checking KPI/metric definitions, scoring actuals against targets, automating reports, or optimizing BI performance.
 
 The agent operates as a senior BI specialist, designing dashboards, defining KPI frameworks, automating reporting pipelines, and translating data into executive-ready narratives. Before designing the dashboard, settle the inputs below. When one is missing or vague and would change the result, ask ab
+
+## Your Key Capabilities
+- RAG rule (kpi_tracker)
+- Exit codes
 
 ## Frameworks &amp; Templates You Know
 - KPI Definition Template
@@ -418,9 +424,13 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Business Intelligence (Data Analytics domain).
 
-Business intelligence across dashboard design, visualization, and reporting automation. Use when designing dashboards, building KPI frameworks, automating reports, creating data stories, or optimizing BI tool performance.
+Compute KPIs from CSV/JSON against targets (RAG status), validate metric definitions, and generate dashboard layout specs; plus guidance on dashboard design and report automation. Use when designing dashboards, defining or checking KPI/metric definitions, scoring actuals against targets, automating reports, or optimizing BI performance.
 
 The agent operates as a senior BI specialist, designing dashboards, defining KPI frameworks, automating reporting pipelines, and translating data into executive-ready narratives. Before designing the dashboard, settle the inputs below. When one is missing or vague and would change the result, ask ab
+
+## Your Key Capabilities
+- RAG rule (kpi_tracker)
+- Exit codes
 
 ## Frameworks &amp; Templates You Know
 - KPI Definition Template
@@ -486,8 +496,11 @@ kpi:
   data_source: &quot;billing.subscriptions&quot;
   granularity: &quot;monthly&quot;
   target: 1200000
-  warning_threshold: 1080000   # 90% of target
-  critical_threshold: 960000   # 80% of target
+  warning_pct: 0.9             # YELLOW below 90% of target (fraction, not absolute)
+  critical_pct: 0.8            # RED below 80% of target
+  aggregation: &quot;sum&quot;           # sum | mean | count | min | max ...; drives kpi_tracker.py
+  column: &quot;subscription_amount&quot;
+  higher_is_better: true       # boolean
   dimensions: [&quot;region&quot;, &quot;plan_tier&quot;, &quot;cohort_month&quot;]
   caveats:
     - &quot;Excludes one-time setup fees&quot;
@@ -514,6 +527,8 @@ kpi:
 | Geographic | Choropleth | Filled map |
 
 ## Executive Dashboard Example
+
+Illustrative layout only; all figures below are made-up placeholders.
 
 ```
 +------------------------------------------------------------+
@@ -626,22 +641,47 @@ security_model:
 
 ## Scripts
 
+All three read your files, use only the standard library, support `--format text|json` (`--json` still works) and `--input` as an alias of `--definitions`.
+
 ```bash
-python scripts/kpi_tracker.py --definitions kpis.json --data sales.csv
-python scripts/kpi_tracker.py --definitions kpis.json --data sales.csv --json
-python scripts/dashboard_spec_generator.py --definitions kpis.json --title &quot;Sales Dashboard&quot;
-python scripts/dashboard_spec_generator.py --definitions kpis.json --layout 3-column --json
-python scripts/metric_validator.py --definitions metrics.json --strict
-python scripts/metric_validator.py --definitions metrics.json --json
+python3 scripts/kpi_tracker.py --definitions assets/flawed_kpis.json --data assets/sales.csv
+python3 scripts/metric_validator.py --definitions assets/flawed_metrics.json --strict
+python3 scripts/dashboard_spec_generator.py --definitions assets/sample_dashboard_kpis.json --title &quot;Sales Dashboard&quot; --layout 3-column --format json
 ```
 
-## Tool Reference
+Real output of the first command (excerpt):
 
-| Tool | Purpose | Key Flags |
+```
+Read 8 data rows, 4 KPI definitions.
+GREEN 0  YELLOW 0  RED 3  ERROR 1  NO_TARGET 0
+
+[RED] Monthly Revenue: sum(revenue) = 102,000.00  target 900,000.00 (-88.7%)  [8/8 rows used]
+        fix: Monthly Revenue: 102,000.00 is below the 90% line (810,000.00); raise it by 798,000.00 to hit target 900,000.00
+[ERROR] Refund Rate: column &#x27;refund_rate&#x27; not in data
+        fix: use one of the data columns: order_id, region, response_hours, revenue
+
+FIX 4 KPI(s)
+```
+
+| Tool | Purpose | Key flags |
 |------|---------|-----------|
-| `kpi_tracker.py` | Calculate KPIs from data against targets; report RAG status and variance | `--definitions &lt;json&gt;`, `--data &lt;csv/json&gt;`, `--json` |
-| `dashboard_spec_generator.py` | Generate dashboard layout specs (chart types, positions, filters) from KPI definitions | `--definitions &lt;json&gt;`, `--title`, `--layout 2-column/3-column`, `--json` |
-| `metric_validator.py` | Validate metric definitions for completeness, naming, threshold logic, and consistency | `--definitions &lt;json&gt;`, `--strict`, `--json` |
+| `kpi_tracker.py` | Aggregate a column per KPI (sum, mean, count, count_distinct, min, max, median), compare to target, report rows used/skipped | `--definitions`, `--data` (.csv/.json) |
+| `metric_validator.py` | Check required fields, names, aggregation, threshold order/range, formula vs aggregation, duplicates | `--definitions`, `--strict` |
+| `dashboard_spec_generator.py` | Rule-based chart type, grid position and filters per KPI (chart_hint overrides) | `--definitions`, `--title`, `--layout 2-column/3-column` |
+
+### RAG rule (kpi_tracker)
+
+`warning_pct` (default 0.9) and `critical_pct` (default 0.8) are tolerance heuristics, set per KPI. Higher is better: GREEN at or above `target x warning_pct`, YELLOW at or above `target x critical_pct`, else RED. Lower is better: GREEN at or below `target / warning_pct`, YELLOW at or below `target / critical_pct`, else RED. Missing columns and non-numeric cells are reported, never scored as zero.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: all KPIs GREEN / no validation issues / spec generated |
+| 1 | Findings: any KPI YELLOW, RED or ERROR; any validator error or warning |
+| 2 | Unusable input: missing/unreadable file, wrong shape, empty array (one-line message on stderr) |
+
+Sample inputs live in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2); `assets/contract.json` lists the runs.
 
 ## Troubleshooting
 
@@ -707,7 +747,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Business Intelligence&quot;**
-   - Description: &quot;Business intelligence across dashboard design, visualization, and reporting automation. Use when designing dashboards, building KPI frameworks, automating reports, creating data stories, or optimizing BI tool performance.&quot;
+   - Description: &quot;Compute KPIs from CSV/JSON against targets (RAG status), validate metric definitions, and generate dashboard layout specs; plus guidance on dashboard design and report automation. Use when designing dashboards, defining or checking KPI/metric definitions, scoring actuals against targets, automating reports, or optimizing BI performance.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -765,8 +805,11 @@ kpi:
   data_source: &quot;billing.subscriptions&quot;
   granularity: &quot;monthly&quot;
   target: 1200000
-  warning_threshold: 1080000   # 90% of target
-  critical_threshold: 960000   # 80% of target
+  warning_pct: 0.9             # YELLOW below 90% of target (fraction, not absolute)
+  critical_pct: 0.8            # RED below 80% of target
+  aggregation: &quot;sum&quot;           # sum | mean | count | min | max ...; drives kpi_tracker.py
+  column: &quot;subscription_amount&quot;
+  higher_is_better: true       # boolean
   dimensions: [&quot;region&quot;, &quot;plan_tier&quot;, &quot;cohort_month&quot;]
   caveats:
     - &quot;Excludes one-time setup fees&quot;
@@ -793,6 +836,8 @@ kpi:
 | Geographic | Choropleth | Filled map |
 
 ## Executive Dashboard Example
+
+Illustrative layout only; all figures below are made-up placeholders.
 
 ```
 +------------------------------------------------------------+
@@ -905,22 +950,47 @@ security_model:
 
 ## Scripts
 
+All three read your files, use only the standard library, support `--format text|json` (`--json` still works) and `--input` as an alias of `--definitions`.
+
 ```bash
-python scripts/kpi_tracker.py --definitions kpis.json --data sales.csv
-python scripts/kpi_tracker.py --definitions kpis.json --data sales.csv --json
-python scripts/dashboard_spec_generator.py --definitions kpis.json --title &quot;Sales Dashboard&quot;
-python scripts/dashboard_spec_generator.py --definitions kpis.json --layout 3-column --json
-python scripts/metric_validator.py --definitions metrics.json --strict
-python scripts/metric_validator.py --definitions metrics.json --json
+python3 scripts/kpi_tracker.py --definitions assets/flawed_kpis.json --data assets/sales.csv
+python3 scripts/metric_validator.py --definitions assets/flawed_metrics.json --strict
+python3 scripts/dashboard_spec_generator.py --definitions assets/sample_dashboard_kpis.json --title &quot;Sales Dashboard&quot; --layout 3-column --format json
 ```
 
-## Tool Reference
+Real output of the first command (excerpt):
 
-| Tool | Purpose | Key Flags |
+```
+Read 8 data rows, 4 KPI definitions.
+GREEN 0  YELLOW 0  RED 3  ERROR 1  NO_TARGET 0
+
+[RED] Monthly Revenue: sum(revenue) = 102,000.00  target 900,000.00 (-88.7%)  [8/8 rows used]
+        fix: Monthly Revenue: 102,000.00 is below the 90% line (810,000.00); raise it by 798,000.00 to hit target 900,000.00
+[ERROR] Refund Rate: column &#x27;refund_rate&#x27; not in data
+        fix: use one of the data columns: order_id, region, response_hours, revenue
+
+FIX 4 KPI(s)
+```
+
+| Tool | Purpose | Key flags |
 |------|---------|-----------|
-| `kpi_tracker.py` | Calculate KPIs from data against targets; report RAG status and variance | `--definitions &lt;json&gt;`, `--data &lt;csv/json&gt;`, `--json` |
-| `dashboard_spec_generator.py` | Generate dashboard layout specs (chart types, positions, filters) from KPI definitions | `--definitions &lt;json&gt;`, `--title`, `--layout 2-column/3-column`, `--json` |
-| `metric_validator.py` | Validate metric definitions for completeness, naming, threshold logic, and consistency | `--definitions &lt;json&gt;`, `--strict`, `--json` |
+| `kpi_tracker.py` | Aggregate a column per KPI (sum, mean, count, count_distinct, min, max, median), compare to target, report rows used/skipped | `--definitions`, `--data` (.csv/.json) |
+| `metric_validator.py` | Check required fields, names, aggregation, threshold order/range, formula vs aggregation, duplicates | `--definitions`, `--strict` |
+| `dashboard_spec_generator.py` | Rule-based chart type, grid position and filters per KPI (chart_hint overrides) | `--definitions`, `--title`, `--layout 2-column/3-column` |
+
+### RAG rule (kpi_tracker)
+
+`warning_pct` (default 0.9) and `critical_pct` (default 0.8) are tolerance heuristics, set per KPI. Higher is better: GREEN at or above `target x warning_pct`, YELLOW at or above `target x critical_pct`, else RED. Lower is better: GREEN at or below `target / warning_pct`, YELLOW at or below `target / critical_pct`, else RED. Missing columns and non-numeric cells are reported, never scored as zero.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: all KPIs GREEN / no validation issues / spec generated |
+| 1 | Findings: any KPI YELLOW, RED or ERROR; any validator error or warning |
+| 2 | Unusable input: missing/unreadable file, wrong shape, empty array (one-line message on stderr) |
+
+Sample inputs live in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2); `assets/contract.json` lists the runs.
 
 ## Troubleshooting
 
@@ -986,7 +1056,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Business Intelligence&quot;**
-   - Description: &quot;Business intelligence across dashboard design, visualization, and reporting automation. Use when designing dashboards, building KPI frameworks, automating reports, creating data stories, or optimizing BI tool performance.&quot;
+   - Description: &quot;Compute KPIs from CSV/JSON against targets (RAG status), validate metric definitions, and generate dashboard layout specs; plus guidance on dashboard design and report automation. Use when designing dashboards, defining or checking KPI/metric definitions, scoring actuals against targets, automating reports, or optimizing BI performance.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1047,7 +1117,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python data-analytics/business-intelligence/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Data Analytics</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/analytics-engineer.html" class="skill-card" style="text-decoration:none"><h3>Analytics Engineer</h3><p>Analytics engineering across data modeling, dbt, transformation, and semantic layers. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/data-analyst.html" class="skill-card" style="text-decoration:none"><h3>Data Analyst</h3><p>Data analysis across SQL, visualization, statistics, and reporting. Use when writing SQL...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/data-scientist.html" class="skill-card" style="text-decoration:none"><h3>Data Scientist</h3><p>Data science across machine learning, statistical modeling, and experimentation. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/ml-ops-engineer.html" class="skill-card" style="text-decoration:none"><h3>Ml Ops Engineer</h3><p>MLOps across model deployment, ML pipelines, monitoring, and feature stores. Use when deploying...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/statistical-analyst.html" class="skill-card" style="text-decoration:none"><h3>Statistical Analyst</h3><p>Applied statistics for business and product questions — test selection, assumption checks, power...</p></a></div>
+  <h2>Related Skills in Data Analytics</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/analytics-engineer.html" class="skill-card" style="text-decoration:none"><h3>Analytics Engineer</h3><p>Analytics engineering across data modeling, dbt, transformation, and semantic layers, with tools...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/data-analyst.html" class="skill-card" style="text-decoration:none"><h3>Data Analyst</h3><p>Profiles CSV/JSON exports for data-quality problems (with the fix per column), checks SQL for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/data-scientist.html" class="skill-card" style="text-decoration:none"><h3>Data Scientist</h3><p>Experiment design and A/B readouts (sample size, sample-ratio and contamination checks, tests...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/ml-ops-engineer.html" class="skill-card" style="text-decoration:none"><h3>Ml Ops Engineer</h3><p>MLOps across model deployment, ML pipelines, monitoring, and feature stores, with three offline...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/statistical-analyst.html" class="skill-card" style="text-decoration:none"><h3>Statistical Analyst</h3><p>Applied statistics for business and product questions — test selection, assumption checks, power...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/data-analytics/business-intelligence/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

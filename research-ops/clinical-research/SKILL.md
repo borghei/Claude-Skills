@@ -1,9 +1,11 @@
 ---
 name: clinical-research
 description: >
-  Clinical study operations — protocol structure, endpoint selection,
-  eligibility design, sample-size and power planning, site feasibility, and
-  documentation readiness. Use when planning, auditing, or costing a study.
+  Clinical study operations: computes sample size and power for simple parallel
+  designs, audits a protocol outline against ICH E6 sections, and tests whether
+  a site network can hit an enrolment target. Use when planning a study,
+  checking a draft protocol before ethics or sponsor review, or diagnosing
+  under-accrual.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -81,13 +83,29 @@ Ask about the two or three inputs that matter most for this request, not the who
 4. Run the calculator. Read both the analysed n and the enrol n — the dropout
    inflation is the number that drives the budget.
 5. If you have a fixed n constrained by budget or accrual, pass it as
-   `planned_n_per_group` and read the achieved power instead.
+   `planned_n_per_group` and read the achieved power instead. `alpha`, `sided`,
+   `power`, `allocation_ratio` and `dropout_rate` are required: the tool does
+   not assume them (a missing one exits 2).
 6. Take the result to a biostatistician. This step is not optional.
 
 ```bash
 python3 research-ops/clinical-research/scripts/sample_size_calculator.py \
-  --input research-ops/clinical-research/assets/sample_power_spec.json \
-  --format text
+  research-ops/clinical-research/assets/flawed_power_spec.json
+```
+
+Real output (excerpt) for the flawed sample, whose planned 160/group is too few:
+
+```text
+Sample size — Adjunctive digital adherence support vs standard of care
+Verdict: FIX 1 issue(s)
+...
+  analysed total     346
+  to enrol (dropout 15%)  408
+
+Planned 160/group gives 76.9% power
+
+Warnings:
+  - planned n of 160/group gives 77% power, below the 80% target. Fix: raise planned_n_per_group to 173 or accept a lower target explicitly
 ```
 
 ### Workflow 2 — Audit a protocol outline
@@ -104,8 +122,7 @@ python3 research-ops/clinical-research/scripts/sample_size_calculator.py \
 
 ```bash
 python3 research-ops/clinical-research/scripts/protocol_auditor.py \
-  --input research-ops/clinical-research/assets/sample_protocol.json \
-  --format text
+  research-ops/clinical-research/assets/flawed_protocol.json
 ```
 
 ### Workflow 3 — Test the site network against the enrolment target
@@ -124,9 +141,26 @@ python3 research-ops/clinical-research/scripts/protocol_auditor.py \
 
 ```bash
 python3 research-ops/clinical-research/scripts/site_feasibility_scorer.py \
-  --input research-ops/clinical-research/assets/sample_sites.json \
-  --select 5 --format text
+  research-ops/clinical-research/assets/flawed_sites.json --select 5
 ```
+
+## Exit codes and output
+
+All three tools take the input file as a positional argument or `--input`,
+and `--format text|json` (`--json` is a legacy alias). Text output carries a
+`Verdict:` line (`PASS` or `FIX n issue(s)`); every finding names the offending
+value and a concrete fix.
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no warnings (calculator), no blocking findings (auditor), no shortfall or weak sites (scorer) |
+| 1 | Findings to act on (under-powered plan, blocking protocol defects, accrual shortfall) |
+| 2 | Unusable input: missing file, invalid JSON, empty object, wrong shape or missing required field. One-line message, no traceback |
+
+Samples in `assets/`: `sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2.
+The site scorer's discount (0.55), competing-study penalty, 25% yearly
+enrolment yield and 0.5 default attainment are internal heuristics, printed
+with every run; calibrate them against your own completed studies.
 
 ## Decision frameworks
 
@@ -135,7 +169,7 @@ python3 research-ops/clinical-research/scripts/site_feasibility_scorer.py \
 | Endpoint type | Design | Sample driver | Typical relative n |
 |---------------|--------|---------------|--------------------|
 | **Continuous** (change in a scale) | Two means | Standardised effect size δ/σ | Smallest |
-| **Binary** (responder yes/no) | Two proportions | Absolute difference and baseline rate | 2-4x the continuous equivalent |
+| **Binary** (responder yes/no) | Two proportions | Absolute difference and baseline rate | Larger than the continuous equivalent (varies by threshold) |
 | **Time-to-event** | Log-rank | Hazard ratio and event probability | Driven by events, not enrolment |
 | **Count / rate** | Poisson or negative binomial | Rate ratio and dispersion | Requires a statistician |
 | **Composite** | Depends on components | The component that dominates | Interpretation risk is high |
@@ -151,8 +185,8 @@ only when the threshold itself is what is clinically meaningful.
 |--------|-------------|------------|
 | Large completed trial in the same population | **[PROVEN]** highest | Use as-is |
 | Meta-analysis of comparable trials | **[PROVEN]** high | Use the pooled estimate; check heterogeneity |
-| Single published trial, different population | **[RECOMMENDED]** moderate | Discount by 20-30%; effects rarely transfer intact |
-| Internal pilot study | **[RECOMMENDED]** moderate | Add 10-15% to n; a pilot SD is imprecise |
+| Single published trial, different population | **[RECOMMENDED]** moderate | Discount the effect (rule of thumb, not a published figure); effects rarely transfer intact |
+| Internal pilot study | **[RECOMMENDED]** moderate | Inflate n (rule of thumb); a pilot SD is imprecise; ask a biostatistician for the allowance |
 | Clinician consensus on the minimum meaningful difference | **[RECOMMENDED]** | Best basis for the *target*, not for the variance |
 | The effect needed to make the business case work | Not a source | This is how under-powered studies get funded |
 
@@ -162,7 +196,7 @@ is uninterpretable — you cannot distinguish "no effect" from "not enough peopl
 
 ### Eligibility restrictiveness
 
-Every criterion trades internal validity for accrual and generalisability.
+Every criterion trades internal validity for accrual and generalisability. The bands below are practitioner heuristics, not published thresholds.
 
 | Criteria count | Typical effect |
 |----------------|----------------|
@@ -240,6 +274,8 @@ integrity even when nothing is acted on.
 
 | File | Purpose |
 |------|---------|
+| `assets/contract.json` | Declares the runs `scripts/skill_contract_check.py` executes |
+| `assets/sample_*.json`, `flawed_*.json`, `malformed_*.json` | Sound (exit 0), flawed (exit 1) and malformed (exit 2) inputs for each tool |
 | `scripts/sample_size_calculator.py` | Sample size and power CLI: input validation, dropout inflation, planning warnings, and reporting |
 | `scripts/power_formulas.py` | Design formulas imported by `sample_size_calculator.py`: the two-proportion, two-mean (with t-correction), and log-rank sample-size calculations, the achieved-power inversions, and the method notes reported with every result. Edit here to revise the statistics |
 | `scripts/protocol_auditor.py` | Audits a protocol outline against ICH E6 elements, endpoint definitions, and eligibility consistency |
@@ -248,9 +284,6 @@ integrity even when nothing is acted on.
 | `references/protocol-and-endpoint-design.md` | ICH E6 protocol contents, endpoint hierarchies, eligibility design, estimand framing |
 | `references/statistical-planning.md` | Formulas, worked examples, design effects, interim analysis, and when to escalate to a statistician |
 | `assets/protocol-outline-template.md` | The protocol skeleton with every required element |
-| `assets/sample_power_spec.json` | Runnable input for the sample size calculator |
-| `assets/sample_protocol.json` | Runnable input for the protocol auditor |
-| `assets/sample_sites.json` | Runnable input for the site feasibility scorer |
 
 ## Scope & Limitations
 
@@ -268,6 +301,6 @@ integrity even when nothing is acted on.
 
 **Important Caveats:**
 - All inputs are entered by the user as JSON. The tools have no access to patient data, EDC systems or site registries.
-- The site feasibility discount on self-reported accrual is a fixed heuristic. Real site performance can differ in either direction.
+- The site feasibility discount on self-reported accrual is a fixed internal heuristic. Real site performance can differ in either direction.
 - The protocol audit checks structure and internal consistency only. Nothing here replaces review by an ethics committee or IRB, the sponsor, a regulator or a qualified biostatistician.
 - The ICH E6 rule table in `scripts/protocol_rules.py` reflects the guideline as written into the skill and needs updating when the guideline changes.

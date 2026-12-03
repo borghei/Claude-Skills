@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/audit_log_analyzer.py",
+      "args": [
+        "--log-file",
+        "assets/sample_audit_sound.log"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/audit_log_analyzer.py",
+      "args": [
+        "--log-file",
+        "assets/sample_audit_flawed.log"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/audit_log_analyzer.py",
+      "args": [
+        "--log-file",
+        "assets/malformed_audit.log"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/audit_log_analyzer.py",
+      "args": [
+        "--log-file",
+        "assets/sample_audit_flawed.log",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/rotation_planner.py",
+      "args": [
+        "--inventory",
+        "assets/sample_inventory_sound.json",
+        "--as-of",
+        "2026-12-01"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/rotation_planner.py",
+      "args": [
+        "--inventory",
+        "assets/sample_inventory_flawed.json",
+        "--as-of",
+        "2026-12-01"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/rotation_planner.py",
+      "args": [
+        "--inventory",
+        "assets/malformed_inventory.json",
+        "--as-of",
+        "2026-12-01"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/rotation_planner.py",
+      "args": [
+        "--inventory",
+        "assets/sample_inventory_flawed.json",
+        "--format",
+        "json",
+        "--as-of",
+        "2026-12-01"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/rotation_planner.py",
+      "args": [
+        "--inventory",
+        "assets/sample_inventory_sound.json",
+        "--policy",
+        "assets/rotation_policy.json",
+        "--as-of",
+        "2026-12-01"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/rotation_planner.py",
+      "args": [
+        "--generate-sample"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/vault_config_generator.py",
+      "args": [
+        "--env",
+        "production",
+        "--secrets-engines",
+        "kv,database,transit"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/vault_config_generator.py",
+      "args": [
+        "--env",
+        "staging",
+        "--secrets-engines",
+        "kv,pki",
+        "--auth-methods",
+        "kubernetes",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/vault_config_generator.py",
+      "args": [
+        "--env",
+        "production",
+        "--secrets-engines",
+        "nonsense"
+      ],
+      "exit": 2
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "name": "Team Alpha Board",
+  "type": "kanban",
+  "team_size": 6,
+  "filter_jql": "project = ALPHA AND type in (Story, Bug, Task)",
+  "columns": [
+    {
+      "name": "Backlog",
+      "statuses": [
+        "Backlog"
+      ]
+    },
+    {
+      "name": "In Progress",
+      "wip_limit": 9,
+      "statuses": [
+        "In Progress"
+      ]
+    },
+    {
+      "name": "In Review",
+      "wip_limit": 6,
+      "statuses": [
+        "In Review"
+      ]
+    },
+    {
+      "name": "Done",
+      "auto_close": true,
+      "statuses": [
+        "Done"
+      ]
+    }
+  ],
+  "swimlanes": [
+    {
+      "name": "Expedite",
+      "jql": "priority = Highest"
+    }
+  ],
+  "card_fields": [
+    "assignee",
+    "priority",
+    "story_points"
+  ]
+}

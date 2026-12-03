@@ -1,0 +1,190 @@
+{
+  "customers": [
+    {
+      "customer_id": "OK-001",
+      "name": "Northwind Labs",
+      "segment": "enterprise",
+      "arr": 150000,
+      "contract_end_date": "2027-11-30",
+      "usage": {
+        "login_frequency": 95,
+        "feature_adoption": 85,
+        "dau_mau_ratio": 0.55
+      },
+      "engagement": {
+        "support_ticket_volume": 1,
+        "meeting_attendance": 96,
+        "nps_score": 9,
+        "csat_score": 4.7
+      },
+      "support": {
+        "open_tickets": 1,
+        "escalation_rate": 0.02,
+        "avg_resolution_hours": 10
+      },
+      "relationship": {
+        "executive_sponsor_engagement": 92,
+        "multi_threading_depth": 6,
+        "renewal_sentiment": "positive"
+      },
+      "previous_period": {
+        "usage_score": 85,
+        "engagement_score": 85,
+        "support_score": 90,
+        "relationship_score": 85,
+        "overall_score": 86
+      },
+      "usage_decline": {
+        "login_trend": 3,
+        "feature_adoption_change": 2,
+        "dau_mau_change": 0.02
+      },
+      "engagement_drop": {
+        "meeting_cancellations": 0,
+        "response_time_days": 1,
+        "nps_change": 1
+      },
+      "support_issues": {
+        "open_escalations": 0,
+        "unresolved_critical": 0,
+        "satisfaction_trend": "improving"
+      },
+      "relationship_signals": {
+        "champion_left": false,
+        "sponsor_change": false,
+        "competitor_mentions": 0
+      },
+      "commercial_factors": {
+        "contract_type": "multi-year",
+        "pricing_complaints": false,
+        "budget_cuts_mentioned": false
+      },
+      "contract": {
+        "licensed_seats": 100,
+        "active_seats": 70,
+        "plan_tier": "enterprise_plus",
+        "available_tiers": [
+          "professional",
+          "enterprise",
+          "enterprise_plus"
+        ]
+      },
+      "product_usage": {
+        "core_platform": {
+          "adopted": true,
+          "usage_pct": 90
+        },
+        "analytics_module": {
+          "adopted": true,
+          "usage_pct": 75
+        },
+        "security_module": {
+          "adopted": true,
+          "usage_pct": 60
+        }
+      },
+      "departments": {
+        "current": [
+          "ops",
+          "finance"
+        ],
+        "potential": [
+          "ops"
+        ]
+      }
+    },
+    {
+      "customer_id": "OK-002",
+      "name": "Harbor Logistics",
+      "segment": "mid-market",
+      "arr": 60000,
+      "contract_end_date": "2027-09-30",
+      "usage": {
+        "login_frequency": 95,
+        "feature_adoption": 85,
+        "dau_mau_ratio": 0.55
+      },
+      "engagement": {
+        "support_ticket_volume": 1,
+        "meeting_attendance": 96,
+        "nps_score": 9,
+        "csat_score": 4.7
+      },
+      "support": {
+        "open_tickets": 1,
+        "escalation_rate": 0.02,
+        "avg_resolution_hours": 10
+      },
+      "relationship": {
+        "executive_sponsor_engagement": 92,
+        "multi_threading_depth": 6,
+        "renewal_sentiment": "positive"
+      },
+      "previous_period": {
+        "usage_score": 85,
+        "engagement_score": 85,
+        "support_score": 90,
+        "relationship_score": 85,
+        "overall_score": 86
+      },
+      "usage_decline": {
+        "login_trend": 3,
+        "feature_adoption_change": 2,
+        "dau_mau_change": 0.02
+      },
+      "engagement_drop": {
+        "meeting_cancellations": 0,
+        "response_time_days": 1,
+        "nps_change": 1
+      },
+      "support_issues": {
+        "open_escalations": 0,
+        "unresolved_critical": 0,
+        "satisfaction_trend": "improving"
+      },
+      "relationship_signals": {
+        "champion_left": false,
+        "sponsor_change": false,
+        "competitor_mentions": 0
+      },
+      "commercial_factors": {
+        "contract_type": "multi-year",
+        "pricing_complaints": false,
+        "budget_cuts_mentioned": false
+      },
+      "contract": {
+        "licensed_seats": 100,
+        "active_seats": 70,
+        "plan_tier": "enterprise_plus",
+        "available_tiers": [
+          "professional",
+          "enterprise",
+          "enterprise_plus"
+        ]
+      },
+      "product_usage": {
+        "core_platform": {
+          "adopted": true,
+          "usage_pct": 90
+        },
+        "analytics_module": {
+          "adopted": true,
+          "usage_pct": 75
+        },
+        "security_module": {
+          "adopted": true,
+          "usage_pct": 60
+        }
+      },
+      "departments": {
+        "current": [
+          "ops",
+          "finance"
+        ],
+        "potential": [
+          "ops"
+        ]
+      }
+    }
+  ]
+}

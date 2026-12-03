@@ -1,0 +1,12 @@
+{
+  "metadata": {"version": "v1", "personal_data": true},
+  "clauses": {
+    "parties": "[CLIENT LEGAL NAME] and Northwind Studio LLC",
+    "scope_of_work": "Build the portal.",
+    "payment_terms": "TBD",
+    "ip_assignment": "Provider assigns rights to Client.",
+    "confidentiality": "Three years.",
+    "termination": "Either party may terminate.",
+    "governing_law": "Delaware"
+  }
+}

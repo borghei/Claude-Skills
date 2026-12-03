@@ -39,6 +39,10 @@ from collections import defaultdict
 
 
 
+LEVELS = ("junior", "mid", "senior", "staff", "principal")
+QUESTION_TYPES = ("technical", "behavioral", "situational")
+
+
 class QuestionBankGenerator:
     """Generates comprehensive interview question banks with scoring criteria."""
     
@@ -551,10 +555,19 @@ class QuestionBankGenerator:
                               num_questions: int = 20) -> Dict[str, Any]:
         """Generate a comprehensive question bank for the specified role and competencies."""
         
-        # Normalize inputs
+        # Normalize and validate inputs
+        if not role or not str(role).strip():
+            raise ValueError("role is empty")
+        if str(level).lower().strip() not in LEVELS:
+            raise ValueError(f"unrecognised level '{level}'. Use one of: {', '.join(LEVELS)}")
+        if not isinstance(num_questions, int) or isinstance(num_questions, bool) or num_questions < 1:
+            raise ValueError(f"num_questions must be a whole number of at least 1 (got {num_questions!r})")
+        bad = [t for t in (question_types or []) if t not in QUESTION_TYPES]
+        if bad or (question_types is not None and not question_types):
+            raise ValueError(f"unrecognised question type(s) {bad or question_types}. Use: {', '.join(QUESTION_TYPES)}")
         self._role = role
         role_key = self._normalize_role(role)
-        level_key = level.lower()
+        level_key = level.lower().strip()
         
         # Get competency requirements
         role_competencies = self._get_role_competencies(role_key, level_key, competencies)
@@ -593,7 +606,9 @@ class QuestionBankGenerator:
             "competencies": role_competencies,
             "question_types": question_types,
             "generated_at": datetime.now().isoformat(),
+            "requested_questions": num_questions,
             "total_questions": len(questions),
+            "generic_questions": sum(1 for q in questions if q.get("generic")),
             "questions": questions,
             "scoring_rubrics": scoring_rubrics,
             "follow_up_probes": follow_up_probes,
@@ -620,8 +635,9 @@ class QuestionBankGenerator:
             if any(var in role_lower for var in variations):
                 return standard_role
         
-        # Default fallback
-        return "software_engineer"
+        raise ValueError(
+            f"unrecognised role '{self._role}': no role family matches. Use a title containing one of: "
+            + ", ".join(sorted({v for vs in role_mappings.values() for v in vs})))
     
     def _get_role_competencies(self, role_key: str, level_key: str, 
                               custom_competencies: Optional[List[str]]) -> List[str]:
@@ -644,7 +660,7 @@ class QuestionBankGenerator:
                            level: str, num_questions: int) -> List[Dict[str, Any]]:
         """Generate questions based on competencies and types."""
         questions = []
-        questions_per_competency = max(1, num_questions // len(competencies))
+        questions_per_competency = max(1, -(-num_questions // len(competencies)))  # ceiling; the list is trimmed to num_questions below
         
         for competency in competencies:
             competency_questions = []
@@ -684,7 +700,7 @@ class QuestionBankGenerator:
             questions.extend(competency_questions[:questions_per_competency])
         
         # Shuffle and limit to requested number
-        random.shuffle(questions)
+        random.Random(f"{getattr(self, '_role', '')}|{level}|{','.join(competencies)}|{num_questions}").shuffle(questions)
         return questions[:num_questions]
     
     def _generate_situational_questions(self, competency: str, count: int) -> List[Dict[str, Any]]:
@@ -895,7 +911,7 @@ class QuestionBankGenerator:
             "common_mistakes": [
                 "Don't ask all questions mechanically",
                 "Don't skip follow-up questions",
-                "Don't forget to assess cultural fit alongside competencies",
+                "Don't substitute 'culture fit' for the written, job-related competencies",
                 "Don't let one strong/weak area bias overall assessment"
             ],
             "calibration_reminders": [
@@ -994,6 +1010,8 @@ def format_human_readable(question_bank: Dict[str, Any]) -> str:
             if 'strengths' in details:
                 output.append(f"    Strengths: {', '.join(details['strengths'])}")
     
+    output.append("")
+    output.append(_verdict(question_bank))
     return "\n".join(output)
 
 
@@ -1001,91 +1019,106 @@ GENERIC_PREFIXES = ("Describe your experience with", "What challenges have you f
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Generate comprehensive interview question banks with scoring criteria")
+    parser = argparse.ArgumentParser(
+        description="Generate an interview question bank (questions, rubrics, probes, anchors) for a role, level "
+                    "and competencies. Exit 0 on success, 2 on unusable input. Questions marked generic must be "
+                    "replaced with team-specific ones.")
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="Role requirements JSON; same as --input")
     parser.add_argument("--role", type=str, help="Job role title (e.g., 'Frontend Engineer')")
     parser.add_argument("--level", type=str, default="senior", help="Experience level (junior, mid, senior, staff, principal)")
     parser.add_argument("--competencies", type=str, help="Comma-separated list of competencies to focus on")
     parser.add_argument("--question-types", type=str, help="Comma-separated list of question types (technical, behavioral, situational)")
     parser.add_argument("--num-questions", type=int, default=20, help="Number of questions to generate")
     parser.add_argument("--input", type=str, help="Input JSON file with role requirements")
-    parser.add_argument("--output", type=str, help="Output directory or file path")
-    parser.add_argument("--format", choices=["json", "text", "both"], default="both", help="Output format")
-    
+    parser.add_argument("--output", type=str, help="Write files to this directory or path instead of stdout")
+    parser.add_argument("--format", choices=["json", "text", "both"], default="text",
+                        help="Output format (text by default; 'both' only matters with --output)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
-    
+    if args.json:
+        args.format = "json"
+
     generator = QuestionBankGenerator()
-    
-    # Handle input
-    if args.input:
+    path = args.input or args.input_pos
+    if path:
         try:
-            with open(args.input, 'r') as f:
+            with open(path, 'r') as f:
                 role_data = json.load(f)
-            role = role_data.get('role') or role_data.get('title', '')
+            if isinstance(role_data, list):
+                if not role_data:
+                    raise ValueError("the file holds an empty list of roles")
+                print(f"Note: {path} holds {len(role_data)} roles; using the first.", file=sys.stderr)
+                role_data = role_data[0]
+            if not isinstance(role_data, dict):
+                raise ValueError("expected a JSON object with 'role' (or 'title')")
+            role = role_data.get('role') or role_data.get('title') or ''
+            if not role:
+                raise ValueError("the role definition needs 'role' (or 'title')")
             level = role_data.get('level', 'senior')
             competencies = role_data.get('competencies')
             question_types = role_data.get('question_types')
             num_questions = role_data.get('num_questions', 20)
-        except Exception as e:
-            print(f"Error reading input file: {e}", file=sys.stderr)
+            if competencies is not None and not isinstance(competencies, list):
+                raise ValueError("'competencies' must be a list of names")
+        except (OSError, ValueError, UnicodeDecodeError) as e:
+            print(f"Error reading input file {path}: {e}", file=sys.stderr)
             sys.exit(2)
     else:
         if not args.role:
-            print("Error: --role is required when not using --input", file=sys.stderr)
+            print("Error: --role is required when not using an input file", file=sys.stderr)
             sys.exit(2)
-        
-        role = args.role
-        level = args.level
-        competencies = args.competencies.split(',') if args.competencies else None
-        question_types = args.question_types.split(',') if args.question_types else None
-        num_questions = args.num_questions
-    
-    # Generate question bank
+        role, level, num_questions = args.role, args.level, args.num_questions
+        competencies = [c.strip() for c in args.competencies.split(',') if c.strip()] if args.competencies else None
+        question_types = [t.strip() for t in args.question_types.split(',') if t.strip()] if args.question_types else None
+
     try:
         question_bank = generator.generate_question_bank(
-            role=role,
-            level=level,
-            competencies=competencies,
-            question_types=question_types,
-            num_questions=num_questions
-        )
-        
-        # Handle output
-        if args.output:
-            output_path = args.output
-            if os.path.isdir(output_path):
-                safe_role = "".join(c for c in role.lower() if c.isalnum() or c in (' ', '-', '_')).replace(' ', '_')
-                base_filename = f"{safe_role}_{level}_questions"
-                json_path = os.path.join(output_path, f"{base_filename}.json")
-                text_path = os.path.join(output_path, f"{base_filename}.txt")
-            else:
-                json_path = output_path if output_path.endswith('.json') else f"{output_path}.json"
-                text_path = output_path.replace('.json', '.txt') if output_path.endswith('.json') else f"{output_path}.txt"
-        else:  # no --output: print to stdout, write nothing
-            print(json.dumps(question_bank, indent=2, default=str) if args.format == "json"
-                  else format_human_readable(question_bank))
-            return
-        
-        # Write outputs
-        if args.format in ["json", "both"]:
-            with open(json_path, 'w') as f:
-                json.dump(question_bank, f, indent=2, default=str)
-            print(f"JSON output written to: {json_path}")
-        
-        if args.format in ["text", "both"]:
-            with open(text_path, 'w') as f:
-                f.write(format_human_readable(question_bank))
-            print(f"Text output written to: {text_path}")
-        
-        # Print summary
-        print(f"\nQuestion Bank Summary:")
-        print(f"Role: {question_bank['role']} ({question_bank['level'].title()})")
-        print(f"Total Questions: {question_bank['total_questions']}")
-        print(f"Competencies Covered: {len(question_bank['competencies'])}")
-        print(f"Question Types: {', '.join(question_bank['question_types'])}")
-        
-    except Exception as e:
-        print(f"Error generating question bank: {e}", file=sys.stderr)
+            role=str(role), level=str(level), competencies=competencies,
+            question_types=question_types, num_questions=num_questions)
+    except ValueError as e:
+        print(f"Error: {e}", file=sys.stderr)
         sys.exit(2)
+    except Exception as e:
+        print(f"Error: could not generate a question bank from this input ({e})", file=sys.stderr)
+        sys.exit(2)
+
+    text = format_human_readable(question_bank)
+    if args.output:
+        out = args.output
+        try:
+            if out.endswith(("/", os.sep)):
+                os.makedirs(out, exist_ok=True)
+            elif os.path.dirname(out):
+                os.makedirs(os.path.dirname(out), exist_ok=True)
+        except OSError as e:
+            print(f"Error: cannot create output location '{out}' ({e})", file=sys.stderr)
+            sys.exit(2)
+        if os.path.isdir(out):
+            safe_role = "".join(c for c in str(role).lower() if c.isalnum() or c in (' ', '-', '_')).replace(' ', '_')
+            base = os.path.join(out, f"{safe_role}_{level}_questions")
+        else:
+            base = out[:-5] if out.endswith('.json') else (out[:-4] if out.endswith('.txt') else out)
+        if args.format in ("json", "both"):
+            with open(base + ".json", 'w') as f:
+                json.dump(question_bank, f, indent=2, default=str)
+            print(f"JSON output written to: {base}.json")
+        if args.format in ("text", "both"):
+            with open(base + ".txt", 'w') as f:
+                f.write(text)
+            print(f"Text output written to: {base}.txt")
+        print()
+        print(_verdict(question_bank))
+    else:
+        print(json.dumps(question_bank, indent=2, default=str) if args.format == "json" else text)
+    if question_bank["total_questions"] < question_bank["requested_questions"]:
+        print(f"Note: {question_bank['total_questions']} questions produced for {question_bank['requested_questions']} requested "
+              "(the bank only has that many distinct questions for these competencies).", file=sys.stderr)
+
+
+def _verdict(qb):
+    g = qb.get("generic_questions", 0)
+    tail = f"; {g} generic - replace with team-specific questions" if g else ""
+    return f"OK: {qb['total_questions']} questions across {len(qb['competencies'])} competencies{tail}"
 
 
 if __name__ == "__main__":

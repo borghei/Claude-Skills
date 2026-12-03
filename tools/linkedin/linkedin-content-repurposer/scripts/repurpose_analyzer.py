@@ -15,8 +15,8 @@ Usage:
         --target-max 1400 --fail-on blocker
 
 Exit codes:
-    0  analysis completed (and no finding reached the --fail-on level)
-    1  gate failed: a finding at or above --fail-on exists
+    0  no finding at or above --fail-on (default: rework)
+    1  a finding at or above --fail-on exists (use --fail-on none to always exit 0)
     2  bad input: file missing, unreadable, or too short to analyse
 """
 
@@ -29,8 +29,8 @@ from typing import Any, Dict, List
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from repurpose_rules import (  # noqa: E402
-    ARTEFACTS, FIRST_PERSON_RE, NUMBER_RE, OPENING_CHARS, SEVERITY_RANK,
-    TARGET_MAX_CHARS, TARGET_MIN_CHARS, WORD_RE, fail, finding, load_text,
+    ARTEFACTS, DEFAULT_FAIL_ON, FAIL_LEVELS, FIRST_PERSON_RE, NUMBER_RE, OPENING_CHARS, SEVERITY_RANK,
+    TARGET_MAX_CHARS, TARGET_MIN_CHARS, WORD_RE, fail, finding, gate_exit, load_text,
     scan_artefacts, sentences, stale_opening)
 
 SOURCE_TYPES = ["auto", "thread", "transcript", "talk", "article", "newsletter", "note"]
@@ -185,6 +185,8 @@ def analyse(text: str, kind: str, target_min: int, target_max: int,
                      "first_person_uses": len(FIRST_PERSON_RE.findall(text))},
         "target_band": {"min_chars": target_min, "max_chars": target_max,
                         "opening_chars": opening_chars},
+        "verdict": ("PASS" if not any(f["severity"] != "note" for f in findings)
+                    else "FIX"),
         "move": move,
         "posts_in_source": posts,
         "units": [" ".join(clean(u).split()[:12]) + " ..." for u in units],
@@ -200,6 +202,12 @@ def output(report: Dict[str, Any], fmt: str) -> None:
         print(json.dumps(report, indent=2))
         return
     m, band = report["measures"], report["target_band"]
+    counts = report["counts"]
+    total = counts["blocker"] + counts["rework"]
+    verdict = ("PASS: source needs no rework before repurposing" if not total
+               else f"FIX {total} issue(s) before drafting ({counts['blocker']} blocker, "
+                    f"{counts['rework']} rework)")
+    print(verdict)
     print(f"Repurposing analysis (source type: {report['source_type']})")
     print(f"Size: {m['characters']} characters, {m['words']} words, "
           f"{m['sentences']} sentences, {m['paragraphs']} paragraphs")
@@ -252,8 +260,11 @@ def main() -> None:
                         help="How many spine candidates to list (default: 5).")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="Output format (default: text).")
-    parser.add_argument("--fail-on", choices=["blocker", "rework"], default=None,
-                        help="Exit 1 if any finding at or above this level exists.")
+    parser.add_argument("--json", dest="format", action="store_const", const="json",
+                        help="Alias for --format json.")
+    parser.add_argument("--fail-on", choices=FAIL_LEVELS, default=DEFAULT_FAIL_ON,
+                        help=f"Exit 1 if any finding at or above this level exists "
+                             f"(default: {DEFAULT_FAIL_ON}; 'none' always exits 0).")
     args = parser.parse_args()
     if not 0 < args.target_min < args.target_max:
         fail("--target-min must be above 0 and below --target-max.")
@@ -263,9 +274,7 @@ def main() -> None:
     report = analyse(text, args.source_type, args.target_min, args.target_max,
                      args.opening_chars, args.spine)
     output(report, args.format)
-    if args.fail_on and any(SEVERITY_RANK[f["severity"]] <= SEVERITY_RANK[args.fail_on]
-                            for f in report["findings"]):
-        sys.exit(1)
+    sys.exit(gate_exit(report["findings"], args.fail_on))
 
 
 if __name__ == "__main__":

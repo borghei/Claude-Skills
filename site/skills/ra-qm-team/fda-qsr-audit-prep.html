@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Fda Qsr Audit Prep - Claude Skills</title>
-  <meta name="description" content="FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices. Use when an FDA inspection is announced, when preparing for the new QMSR (2026), or when a 483 / Warning Lett">
+  <meta name="description" content="FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices, with a per-subpart readiness scorer and a DHF completeness checker. Use when an FDA inspection is announced, ">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/fda-qsr-audit-prep.html">
   <meta property="og:title" content="Fda Qsr Audit Prep - Claude Skills">
-  <meta property="og:description" content="FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices. Use when an FDA inspection is announced, when preparing for the new QMSR (2026), or when a 483 / Warning Lett">
+  <meta property="og:description" content="FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices, with a per-subpart readiness scorer and a DHF completeness checker. Use when an FDA inspection is announced, ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/fda-qsr-audit-prep.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Fda Qsr Audit Prep", "description": "FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices. Use when an FDA inspection is announced, when preparing for the new QMSR (2026), or when a 483 / Warning Letter response is needed.", "applicationCategory": "Compliance", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/ra-qm-team/fda-qsr-audit-prep.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Fda Qsr Audit Prep", "description": "FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices, with a per-subpart readiness scorer and a DHF completeness checker. Use when an FDA inspection is announced, when preparing for the new QMSR (2026), when a 483 / Warning Letter response is needed, or to check a Design History File for gaps.", "applicationCategory": "Compliance", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/ra-qm-team/fda-qsr-audit-prep.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Fda Qsr Audit Prep</h1>
-    <p class="page-subtitle">FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices. Use when an FDA inspection is announced, when preparing for the new QMSR (2026), or when a 483 / Warning Letter response is needed.</p>
+    <p class="page-subtitle">FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices, with a per-subpart readiness scorer and a DHF completeness checker. Use when an FDA inspection is announced, when preparing for the new QMSR (2026), when a 483 / Warning Letter response is needed, or to check a Design History File for gaps.</p>
     <div class="badge-bar"><span class="badge badge-domain">Compliance</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">fda</span><span class="tag">qsr</span><span class="tag">qmsr</span><span class="tag">21-cfr-820</span><span class="tag">medical-devices</span><span class="tag">audit-prep</span><span class="tag">483-response</span><span class="tag">warning-letter</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Fda Qsr Audit Prep (Compliance domain).
 
-FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices. Use when an FDA inspection is announced, when preparing for the new QMSR (2026), or when a 483 / Warning Letter response is needed.
+FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices, with a per-subpart readiness scorer and a DHF completeness checker. Use when an FDA inspection is announced, when preparing for the new QMSR (2026), when a 483 / Warning Letter response is needed, or to check a Design History File for gaps.
 
 Operational playbook for FDA inspection preparation under Quality System Regulation (21 CFR 820) and the transitioning Quality Management System Regulation (QMSR, fully effective 2026, harmonizing with ISO 13485:2016). When to use this skill vs. fda-consultant-specialist: - **This skill**: FDA inspe
 
@@ -426,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Fda Qsr Audit Prep (Compliance domain).
 
-FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices. Use when an FDA inspection is announced, when preparing for the new QMSR (2026), or when a 483 / Warning Letter response is needed.
+FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices, with a per-subpart readiness scorer and a DHF completeness checker. Use when an FDA inspection is announced, when preparing for the new QMSR (2026), when a 483 / Warning Letter response is needed, or to check a Design History File for gaps.
 
 Operational playbook for FDA inspection preparation under Quality System Regulation (21 CFR 820) and the transitioning Quality Management System Regulation (QMSR, fully effective 2026, harmonizing with ISO 13485:2016). When to use this skill vs. fda-consultant-specialist: - **This skill**: FDA inspe
 
@@ -482,7 +484,7 @@ When to use this skill vs. fda-consultant-specialist:
 | Situation | Skill applies |
 |-----------|---------------|
 | FDA inspection announced (or unannounced visit imminent) | Yes — start immediately |
-| Form 483 observation received | Yes — `scripts/qsr_readiness_score.py` to assess + plan response |
+| Form 483 observation received | Yes — `python3 scripts/qsr_readiness_score.py &lt;controls.yaml&gt;` to assess + plan response |
 | Warning Letter received | Yes — plus engage outside FDA counsel |
 | Annual readiness assessment | Yes — periodic sprint |
 | Building QMS from scratch | Use `ra-qm-team/fda-consultant-specialist` |
@@ -552,10 +554,33 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick start
 
-1. **Run readiness score**: `python3 scripts/qsr_readiness_score.py --config qsr-controls.yaml`
-2. **Check DHF completeness for in-scope devices**: `python3 scripts/dhf_completeness_checker.py --dhf device-dhf.yaml`
-3. **Pick sprint length** based on score + known issues
+1. **Run readiness score**: `python3 scripts/qsr_readiness_score.py assets/flawed_controls.yaml` (use your own `qsr-controls.yaml`; copy the shape from `assets/sample_controls.yaml`)
+2. **Check DHF completeness per in-scope device**: `python3 scripts/dhf_completeness_checker.py assets/flawed_dhf.yaml`
+3. **Pick sprint length** from the score and known issues (the tool&#x27;s sprint length is an internal heuristic, not FDA guidance)
 4. **Execute sprint** per [references/fda-qsr-pre-inspection-checklist.md](references/fda-qsr-pre-inspection-checklist.md)
+
+Real output (excerpt) of `python3 scripts/qsr_readiness_score.py assets/flawed_controls.yaml`:
+
+```
+FIX 25 gaps (overall 50/100 over 10 reported subparts)
+High-risk (critical subpart below 60): Subpart_C_Design_Controls, Subpart_J_CAPA, Complaint_Handling
+| Subpart_J_CAPA | 0/100 | 5 |
+## Next actions
+1. MDR_Compliance: mdr_procedure_documented - Collect the evidence for &#x27;mdr_procedure_documented&#x27; (21 CFR Part 803) ...
+```
+
+Input rules: every item is `true` or `false`. A subpart or section you leave out is reported as
+&quot;not reported&quot; and is not scored as zero; an item with any other value is listed as not scored.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Every reported item is in place |
+| 1 | Gaps found (each quotes the input line and gives a fix) |
+| 2 | Unusable input: missing or unreadable file, empty file, no recognised subparts/sections |
+
+Both tools accept `--format text|json` (`--json` is an alias), a positional file or `--config` / `--dhf`, and `--output FILE`.
 
 ---
 
@@ -675,7 +700,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Fda Qsr Audit Prep&quot;**
-   - Description: &quot;FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices. Use when an FDA inspection is announced, when preparing for the new QMSR (2026), or when a 483 / Warning Letter response is needed.&quot;
+   - Description: &quot;FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices, with a per-subpart readiness scorer and a DHF completeness checker. Use when an FDA inspection is announced, when preparing for the new QMSR (2026), when a 483 / Warning Letter response is needed, or to check a Design History File for gaps.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -713,7 +738,7 @@ When to use this skill vs. fda-consultant-specialist:
 | Situation | Skill applies |
 |-----------|---------------|
 | FDA inspection announced (or unannounced visit imminent) | Yes — start immediately |
-| Form 483 observation received | Yes — `scripts/qsr_readiness_score.py` to assess + plan response |
+| Form 483 observation received | Yes — `python3 scripts/qsr_readiness_score.py &lt;controls.yaml&gt;` to assess + plan response |
 | Warning Letter received | Yes — plus engage outside FDA counsel |
 | Annual readiness assessment | Yes — periodic sprint |
 | Building QMS from scratch | Use `ra-qm-team/fda-consultant-specialist` |
@@ -783,10 +808,33 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick start
 
-1. **Run readiness score**: `python3 scripts/qsr_readiness_score.py --config qsr-controls.yaml`
-2. **Check DHF completeness for in-scope devices**: `python3 scripts/dhf_completeness_checker.py --dhf device-dhf.yaml`
-3. **Pick sprint length** based on score + known issues
+1. **Run readiness score**: `python3 scripts/qsr_readiness_score.py assets/flawed_controls.yaml` (use your own `qsr-controls.yaml`; copy the shape from `assets/sample_controls.yaml`)
+2. **Check DHF completeness per in-scope device**: `python3 scripts/dhf_completeness_checker.py assets/flawed_dhf.yaml`
+3. **Pick sprint length** from the score and known issues (the tool&#x27;s sprint length is an internal heuristic, not FDA guidance)
 4. **Execute sprint** per [references/fda-qsr-pre-inspection-checklist.md](references/fda-qsr-pre-inspection-checklist.md)
+
+Real output (excerpt) of `python3 scripts/qsr_readiness_score.py assets/flawed_controls.yaml`:
+
+```
+FIX 25 gaps (overall 50/100 over 10 reported subparts)
+High-risk (critical subpart below 60): Subpart_C_Design_Controls, Subpart_J_CAPA, Complaint_Handling
+| Subpart_J_CAPA | 0/100 | 5 |
+## Next actions
+1. MDR_Compliance: mdr_procedure_documented - Collect the evidence for &#x27;mdr_procedure_documented&#x27; (21 CFR Part 803) ...
+```
+
+Input rules: every item is `true` or `false`. A subpart or section you leave out is reported as
+&quot;not reported&quot; and is not scored as zero; an item with any other value is listed as not scored.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Every reported item is in place |
+| 1 | Gaps found (each quotes the input line and gives a fix) |
+| 2 | Unusable input: missing or unreadable file, empty file, no recognised subparts/sections |
+
+Both tools accept `--format text|json` (`--json` is an alias), a positional file or `--config` / `--dhf`, and `--output FILE`.
 
 ---
 
@@ -906,7 +954,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Fda Qsr Audit Prep&quot;**
-   - Description: &quot;FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices. Use when an FDA inspection is announced, when preparing for the new QMSR (2026), or when a 483 / Warning Letter response is needed.&quot;
+   - Description: &quot;FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices, with a per-subpart readiness scorer and a DHF completeness checker. Use when an FDA inspection is announced, when preparing for the new QMSR (2026), when a 483 / Warning Letter response is needed, or to check a Design History File for gaps.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -966,13 +1014,18 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python ra-qm-team/audit-prep/fda-qsr-audit-prep/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2>1. **Run readiness score**: `python3 scripts/qsr_readiness_score.py --config qsr-controls.yaml`
-2. **Check DHF completeness for in-scope devices**: `python3 scripts/dhf_completeness_checker.py --dhf device-dhf.yaml`
-3. **Pick sprint length** based on score + known issues
+  <h2>Quick Start</h2>1. **Run readiness score**: `python3 scripts/qsr_readiness_score.py assets/flawed_controls.yaml` (use your own `qsr-controls.yaml`; copy the shape from `assets/sample_controls.yaml`)
+2. **Check DHF completeness per in-scope device**: `python3 scripts/dhf_completeness_checker.py assets/flawed_dhf.yaml`
+3. **Pick sprint length** from the score and known issues (the tool's sprint length is an internal heuristic, not FDA guidance)
 4. **Execute sprint** per [references/fda-qsr-pre-inspection-checklist.md](references/fda-qsr-pre-inspection-checklist.md)
 
----
-  <h2>Related Skills in Compliance</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/ai-act-readiness.html" class="skill-card" style="text-decoration:none"><h3>Ai Act Readiness</h3><p>EU AI Act readiness assessment and sprint playbook. Use when preparing for the high-risk AI...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/aims-audit.html" class="skill-card" style="text-decoration:none"><h3>Aims Audit</h3><p>ISO 42001 AI Management System (AIMS) audit-prep playbook. Use when an ISO 42001 certification...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/compliance-readiness.html" class="skill-card" style="text-decoration:none"><h3>Compliance Readiness</h3><p>Cross-framework compliance readiness orchestrator. Use when preparing for multi-framework...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/gdpr-audit-prep.html" class="skill-card" style="text-decoration:none"><h3>Gdpr Audit Prep</h3><p>GDPR audit-prep playbook: sprint to prepare for a supervisory authority inquiry, DPA audit, or...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/soc2-audit-prep.html" class="skill-card" style="text-decoration:none"><h3>Soc2 Audit Prep</h3><p>SOC 2 audit-prep playbook: the 4/8/12-week sprint to audit-ready for a Type I or Type II...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/capa-officer.html" class="skill-card" style="text-decoration:none"><h3>Capa Officer</h3><p>CAPA system management for medical device QMS, covering root cause analysis, corrective action...</p></a></div>
+Real output (excerpt) of `python3 scripts/qsr_readiness_score.py assets/flawed_controls.yaml`:
+
+```
+FIX 25 gaps (overall 50/100 over 10 reported subparts)
+High-risk (critical subpart below 60): Subpart_C_Design_Controls, Subpart_J_CAPA, Complaint_Handling
+| Subpart_J_CAPA | 0/100 | 5 |
+  <h2>Related Skills in Compliance</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/ai-act-readiness.html" class="skill-card" style="text-decoration:none"><h3>Ai Act Readiness</h3><p>Checks a declared EU AI Act readiness file article by article (high-risk Arts. 4, 9-17, 72-73)...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/aims-audit.html" class="skill-card" style="text-decoration:none"><h3>Aims Audit</h3><p>ISO 42001 AI Management System (AIMS) audit-prep playbook with two checkers: a controls-YAML...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/compliance-readiness.html" class="skill-card" style="text-decoration:none"><h3>Compliance Readiness</h3><p>Cross-framework compliance readiness: scores readiness from a controls YAML you fill in, finds...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/gdpr-audit-prep.html" class="skill-card" style="text-decoration:none"><h3>Gdpr Audit Prep</h3><p>Scores GDPR audit readiness from a controls YAML and checks a ROPA against Article 30, quoting...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/soc2-audit-prep.html" class="skill-card" style="text-decoration:none"><h3>Soc2 Audit Prep</h3><p>SOC 2 audit-prep playbook plus two checkers: score a controls file per Trust Services Criterion...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/capa-officer.html" class="skill-card" style="text-decoration:none"><h3>Capa Officer</h3><p>CAPA system management for medical device QMS: root cause analysis, corrective action planning,...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/ra-qm-team/audit-prep/fda-qsr-audit-prep/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

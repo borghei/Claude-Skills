@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from tell_rules import fail, normalise, paragraphs, read_text, sentences, words  # noqa: E402
+from tell_rules import MIN_DRAFT_WORDS, fail, normalise, paragraphs, read_text, sentences, words  # noqa: E402
 
 STOPWORDS = set("""a about after again all also am an and any are as at back be because been
 before being but by can could did do does doing done down each even every for from get go got
@@ -201,7 +201,7 @@ def main() -> None:
     if args.max_drift < 0:
         fail("--max-drift must be zero or a positive whole number.")
 
-    posts = split_posts(read_text(args.input))
+    posts = split_posts(read_text(args.input, what="past-posts"))
     if not posts or all(len(words(p)) < 15 for p in posts):
         fail(f"{args.input} has no usable posts. Paste at least three full posts, "
              "separated by a line containing only ---")
@@ -209,7 +209,7 @@ def main() -> None:
         print(f"WARNING: only {len(posts)} post(s) supplied; five or more gives a "
               "fingerprint worth trusting.", file=sys.stderr)
     fingerprint = build(posts)
-    result = compare(fingerprint, read_text(args.compare), args.max_drift) if args.compare else {}
+    result = compare(fingerprint, read_text(args.compare, MIN_DRAFT_WORDS), args.max_drift) if args.compare else {}
     output(fingerprint, result, args.format)
     sys.exit(0 if not result or result["passed"] else 1)
 

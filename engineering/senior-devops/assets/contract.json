@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/deployment_manager.py",
+      "args": [
+        "assets/deploy-canary.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/deployment_manager.py",
+      "args": [
+        "assets/deploy-blue-green.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/deployment_manager.py",
+      "args": [
+        "assets/deploy-rolling.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/deployment_manager.py",
+      "args": [
+        "assets/flawed-deploy.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/deployment_manager.py",
+      "args": [
+        "assets/malformed-deploy.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/deployment_manager.py",
+      "args": [
+        "assets/flawed-deploy.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/deployment_manager.py",
+      "args": [
+        "--example"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/pipeline_generator.py",
+      "args": [
+        "assets/sample-node-app"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/pipeline_generator.py",
+      "args": [
+        "assets/sample-python-app",
+        "--platform",
+        "gitlab-ci"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/pipeline_generator.py",
+      "args": [
+        "assets/flawed-node-app"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/pipeline_generator.py",
+      "args": [
+        "assets/flawed-node-app",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/pipeline_generator.py",
+      "args": [
+        "assets/malformed-project"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/terraform_scaffolder.py",
+      "args": [
+        "out-sound",
+        "--name",
+        "orders-api",
+        "--envs",
+        "dev,prod"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/terraform_scaffolder.py",
+      "args": [
+        "out-gcp",
+        "--provider",
+        "gcp",
+        "--dry-run",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/terraform_scaffolder.py",
+      "args": [
+        "out-bad",
+        "--name",
+        "BAD NAME"
+      ],
+      "exit": 2
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "library": ["scripts/lint_checks.py"],
+  "runs": [
+    {"tool": "scripts/skill_lint.py", "args": ["--skill", "."], "exit": 0},
+    {"tool": "scripts/skill_lint.py", "args": ["--skill", "assets/flawed_skill"], "exit": 1},
+    {"tool": "scripts/skill_lint.py", "args": ["--skill", "assets/malformed_skill"], "exit": 2},
+    {"tool": "scripts/skill_lint.py", "args": ["--skill", "assets/flawed_skill", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/skill_lint.py", "args": ["--selftest"], "exit": 0},
+    {"tool": "scripts/skill_scaffold.py", "args": ["--input", "assets/sample_skill_spec.json", "--dry-run"], "exit": 0},
+    {"tool": "scripts/skill_scaffold.py", "args": ["--input", "assets/malformed_skill_spec.json", "--dry-run"], "exit": 2},
+    {"tool": "scripts/skill_scaffold.py", "args": ["--input", "assets/sample_skill_spec.json", "--dry-run", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/description_audit.py", "args": ["--input", "assets/sound_descriptions.json"], "exit": 0},
+    {"tool": "scripts/description_audit.py", "args": ["--input", "assets/sample_descriptions.json"], "exit": 1},
+    {"tool": "scripts/description_audit.py", "args": ["--input", "assets/malformed_descriptions.json"], "exit": 2},
+    {"tool": "scripts/description_audit.py", "args": ["--input", "assets/sample_descriptions.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

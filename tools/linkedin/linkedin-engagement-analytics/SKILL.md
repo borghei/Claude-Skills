@@ -78,6 +78,29 @@ Before analysing, settle the inputs below. When one is missing or vague and woul
 
 Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
 
+## Exit codes and output
+
+| Code | Meaning |
+|------|---------|
+| 0 | Readout produced and the post did not miss (a sample below `min_sample` never counts as a miss) |
+| 1 | Core share is below the goal (or baseline) on an adequate sample; `segment_rules.py --classify` could not recognise the headline |
+| 2 | Unusable input: missing, empty or unreadable export, no headline column, no headline classifiable, bad target file |
+
+Text output ends with `PASS` or `FIX`. Real output of the quick start:
+
+```
+Engagement readout: What we changed about on-call after the March outage
+Exports: 1   engagers: 56   duplicate rows merged: 1   rows skipped (no headline): 1
+Own company: 7 (12%)   external: 49   classified: 46 (94% of external)
+Fit with the target audience (external, classified)
+  core        19   41%   95% interval 28% to 56%
+...
+Verdict
+  Core share 41% is not distinguishable from your goal of 30%.
+  Core share 41% is above your trailing baseline of 21%.
+  PASS: no miss against the reference.
+```
+
 ## Workflows
 
 ### Workflow 1 — Quick start: read one post's audience
@@ -125,9 +148,9 @@ python3 tools/linkedin/linkedin-engagement-analytics/scripts/engager_segmenter.p
 3. Fill in `assets/post_readout_template.md`. Verify that no cell describes a
    single person and that the wording of the verdict matches where the
    baseline sits relative to the interval.
-4. Optionally use `--fail-on-miss` as a quality gate in a content review:
-   it exits 1 only when the sample is adequate and the core share is below
-   the goal (or the baseline if no goal is set).
+4. The segmenter is a quality gate by default: it exits 1 only when the
+   sample is adequate and the core share is below the goal (or the baseline
+   if no goal is set).
 
 ```bash
 python3 tools/linkedin/linkedin-engagement-analytics/scripts/segment_rules.py \
@@ -136,7 +159,7 @@ python3 tools/linkedin/linkedin-engagement-analytics/scripts/segment_rules.py \
 python3 tools/linkedin/linkedin-engagement-analytics/scripts/engager_segmenter.py \
   --input tools/linkedin/linkedin-engagement-analytics/assets/sample_engagers.csv \
   --target tools/linkedin/linkedin-engagement-analytics/assets/sample_target_audience.json \
-  --min-sample 40 --fail-on-miss
+  --min-sample 40
 ```
 
 ## Decision frameworks
@@ -221,13 +244,16 @@ Tools overview and reference documentation for this skill:
 
 | File | Purpose |
 |------|---------|
-| `scripts/engager_segmenter.py` | Reads one or more CSV or JSON exports, merges duplicates, sets aside colleagues, segments by seniority, function and company, and judges core share against the user's goal and baseline with a Wilson interval; aggregate output only; `--fail-on-miss` turns it into a gate |
+| `scripts/engager_segmenter.py` | Reads one or more CSV or JSON exports, merges duplicates, sets aside colleagues, segments by seniority, function and company, and judges core share against the user's goal and baseline with a Wilson interval; aggregate output only; exits 1 when the post misses its goal or baseline |
 | `scripts/segment_rules.py` | Ordered seniority and function patterns, headline splitting, the fit rule, target validation and the interval calculation; `--list-rules` prints the patterns, `--classify` tests one headline |
 | `references/metrics-layers.md` | The four measurement layers, what an export can and cannot show, definitions and formulas, building a trailing baseline, reading intervals, small samples |
 | `references/segmentation-method.md` | Export sources and format, cleaning, headline parsing, bands and functions, writing a target, fit levels, extending patterns, known weaknesses |
 | `references/data-handling.md` | Purpose limits, minimisation, local storage, segments-not-dossiers, no enrichment, retention, sharing, untrusted text, rules for an agent |
 | `assets/sample_engagers.csv` | Invented export of 58 rows with duplicates, colleagues, slogans and a blank headline |
 | `assets/sample_engagers_earlier_post.json` | Smaller invented export in JSON form, for pooling into a baseline |
+| `assets/flawed_engagers.csv` | Invented export of 42 rows, almost none on target: exits 1 against the sample target |
+| `assets/malformed_engagers.csv`, `assets/malformed_nonsense_headlines.csv` | No headline column; headlines nothing can classify: both exit 2 |
+| `assets/contract.json` | Runs the contract checker replays for every command |
 | `assets/sample_target_audience.json` | Target audience, own-company names, goal and baseline for the sample |
 | `assets/target_audience_template.json` | Blank target audience file |
 | `assets/post_readout_template.md` | One-page readout and baseline log that identifies no one |
@@ -236,7 +262,7 @@ Tools overview and reference documentation for this skill:
 
 **In Scope:**
 - Reads one or more CSV or JSON engagement exports, merges duplicates, sets aside colleagues, and segments engagers by seniority band, function and company from their headlines (`engager_segmenter.py`).
-- Compares the share of core-audience engagers with a target audience written beforehand and with the author's own baseline, using a Wilson interval; `--fail-on-miss` turns this into a gate.
+- Compares the share of core-audience engagers with a target audience written beforehand and with the author's own baseline, using a Wilson interval; exit 1 when the post misses.
 - Aggregate output only, with data-handling rules for minimisation, local storage, no enrichment and deletion.
 
 **Out of Scope:**

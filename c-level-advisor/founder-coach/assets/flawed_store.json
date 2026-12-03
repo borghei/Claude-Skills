@@ -1,0 +1,45 @@
+{
+  "milestones": [
+    {
+      "id": 1,
+      "category": "delegation",
+      "milestone": "Identified 5 tasks to delegate",
+      "counted": true,
+      "date_achieved": "2026-02-10",
+      "notes": ""
+    },
+    {
+      "id": 2,
+      "category": "delegation",
+      "milestone": "Hired first manager",
+      "counted": true,
+      "date_achieved": "2026-03-10",
+      "notes": ""
+    },
+    {
+      "id": 3,
+      "category": "wellbeing",
+      "milestone": "Established exercise routine (3+ days/week)",
+      "counted": true,
+      "date_achieved": "2026-04-10",
+      "notes": ""
+    },
+    {
+      "id": 4,
+      "category": "wellbeing",
+      "milestone": "Meditated once",
+      "counted": false,
+      "date_achieved": "2026-05-10",
+      "notes": ""
+    },
+    {
+      "id": 5,
+      "category": "delegation",
+      "milestone": "Hired first manager",
+      "counted": true,
+      "date_achieved": "2026-05-11",
+      "notes": ""
+    }
+  ],
+  "next_id": 6
+}

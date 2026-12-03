@@ -4,7 +4,10 @@ description: >
   Literature review for academic and R&D research: search strategy, source
   assessment, synthesis, and citation management. Use when conducting a
   systematic literature review, building a bibliography, or preparing a
-  research-grounded report.
+  research-grounded report. Builds per-database Boolean queries, triages
+  sources on quality and relevance, and builds a theme evidence table with
+  gaps. Use when you have a research question, a list of sources with
+  metadata, or tagged findings to check.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -50,42 +53,63 @@ Before building the review, settle the inputs below. When one is missing or vagu
 
 Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
 
-## Workflows
+## Commands
 
-### Workflow 1 — Plan and execute the search
+Run from the skill folder. Each tool reads a JSON file (positional or `--input`, `-` for stdin), supports `--format text|json` (`markdown` is an alias of `text`; `--json` is an alias of `--format json`) and `--output FILE`. Schemas are in each script's `--help`; working inputs are in `assets/`.
 
-1. Refine the research question (PICO / PEO format works).
-2. Run `search_strategy_builder.py` against the question + criteria to
-   produce a search strategy (database list, queries, filters).
-3. Execute searches; capture results.
+### 1. Plan and run the search
 
 ```bash
-python3 litreview/scripts/search_strategy_builder.py \
-  --input question.json --format markdown
+python3 scripts/search_strategy_builder.py assets/sample_question.json
 ```
 
-### Workflow 2 — Score source quality and relevance
+Real output (excerpt):
 
-1. Capture each source with metadata (authors, date, venue, methodology).
-2. Run `source_quality_scorer.py` to grade each on 6 quality dimensions
-   + relevance to question.
-3. Triage: include / exclude / read-in-full.
+```
+Search strategy: Does time-restricted eating lower HbA1c in adults with type 2 diabetes?
+Read: 4 concepts, 10 terms, 3 databases (frame pico)
+
+[PubMed]
+  ("adults with type 2 diabetes" OR T2DM OR "type 2 diabetes mellitus")[Title/Abstract] AND ...
+...
+PASS
+```
+
+It flags empty or single-synonym concepts, unknown databases, a single database, inverted year ranges and missing filters, each with a fix. Year, language and study-type filters are listed, not encoded in the queries: set them in each database.
+
+### 2. Triage sources
 
 ```bash
-python3 litreview/scripts/source_quality_scorer.py \
-  --input sources.json --format markdown
+python3 scripts/source_quality_scorer.py assets/flawed_sources.json
 ```
 
-### Workflow 3 — Synthesize findings into themes
+Real output (excerpt):
 
-1. Tag each source with themes + key findings.
-2. Run `thematic_synthesis_builder.py` to cluster sources by theme,
-   surface evidence strength, identify gaps.
+```
+S-001  EXCLUDE       met 6/6 recorded, 0 not recorded  Time-restricted eating and HbA1c: a randomised trial
+S-003  CANNOT DECIDE met 0/0 recorded, 6 not recorded  Untitled import with no metadata
+  1. S-001 '...' -> exclude: retracted
+     Fix: remove it from the review and cite the retraction notice in the exclusion log
+FIX 3 source(s)
+```
+
+Six checks per source (methodology, sample, peer review, reproducibility, recency, citation rate). A missing field is "not recorded", never a pass or a fail. There is no composite score; the decision rules are in the script's `--help` and are an internal heuristic. Recency and citation-rate thresholds (`--max-age`, 3 citations per year) are heuristics.
+
+### 3. Synthesise themes
 
 ```bash
-python3 litreview/scripts/thematic_synthesis_builder.py \
-  --input tagged_sources.json --format markdown
+python3 scripts/thematic_synthesis_builder.py assets/flawed_tagged.json
 ```
+
+Classifies each theme as strong, moderate, contested, disconfirmed, anecdotal or gap by counting supporting and disconfirming sources by quality, and reports tagging problems (unknown theme, bad stance, missing quality).
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | no findings (the verdict line says `PASS`) |
+| 1 | findings to act on (the verdict line says `FIX n ...`) |
+| 2 | unusable input: missing file, empty, not JSON, not an object, wrong field types (one-line `error:` on stderr) |
 
 ## Decision frameworks
 

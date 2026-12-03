@@ -1,253 +1,213 @@
 #!/usr/bin/env python3
-"""
-Channel Mix Optimizer - Optimize marketing budget allocation across channels.
+"""Channel Mix Optimizer: reallocate a fixed budget across channels using a diminishing-returns model.
 
-Analyzes historical channel performance and recommends budget reallocation
-based on ROI, efficiency frontiers, and diminishing returns modeling.
-"""
+Each channel's response is modelled as value = observed_value * (spend / current_spend) ** b, where
+b = 1 - saturation_pct/100 (your own estimate). Channels with no saturation_pct, or no current spend,
+are held at current spend because their response curve is unknown. The budget is spent in small steps
+on whichever channel gains most from the next step, honouring min_spend and max_spend.
+The projection is a model of your inputs, not a forecast.
 
+Exit codes: 0 allocation already within 10% of optimal, 1 moves recommended, 2 unusable input.
+"""
 import argparse
 import json
-import sys
-from datetime import datetime
 import math
+import sys
+
+MOVE_THRESHOLD_PCT = 10.0  # heuristic: moves smaller than this are noise given attribution error
+GOALS = {"roi": "revenue_attributed", "pipeline": "pipeline_generated", "volume": "customers_won"}
+STEPS = 400
 
 
-def optimize_mix(data: dict) -> dict:
-    """Optimize channel budget allocation."""
-    channels = data.get("channels", [])
-    total_budget = data.get("total_budget", 0)
-    target_cac = data.get("target_cac", None)
-    optimization_goal = data.get("optimization_goal", "roi")  # roi, pipeline, volume
+class BadInput(Exception):
+    pass
 
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "total_budget": total_budget,
-        "optimization_goal": optimization_goal,
-        "current_allocation": [],
-        "recommended_allocation": [],
-        "reallocation_summary": [],
-        "projected_impact": {},
-        "constraints": [],
-        "recommendations": [],
-    }
 
-    # Analyze current performance
-    channel_metrics = []
-    for ch in channels:
-        name = ch.get("name", "")
-        spend = ch.get("current_spend", 0)
-        pipeline = ch.get("pipeline_generated", 0)
-        customers = ch.get("customers_won", 0)
-        revenue = ch.get("revenue_attributed", 0)
+def load(path):
+    try:
+        raw = sys.stdin.read() if path == "-" else open(path, encoding="utf-8").read()
+    except OSError as e:
+        raise BadInput(f"cannot read {path}: {e.strerror}")
+    if not raw.strip():
+        raise BadInput("input is empty")
+    try:
+        return json.loads(raw)
+    except ValueError as e:
+        raise BadInput(f"not valid JSON: {e}")
 
-        roi = ((revenue - spend) / spend) if spend > 0 else 0
-        cac = spend / customers if customers > 0 else float("inf")
-        pipeline_per_dollar = pipeline / spend if spend > 0 else 0
-        efficiency = revenue / spend if spend > 0 else 0
 
-        # Diminishing returns factor (higher spend = lower marginal return)
-        saturation = ch.get("saturation_pct", 50) / 100
-        marginal_efficiency = efficiency * (1 - saturation * 0.5)
+def num(v, label, required=True):
+    if v is None:
+        if required:
+            raise BadInput(f"{label} is required")
+        return None
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0:
+        raise BadInput(f"{label} must be a finite non-negative number, got {v!r}")
+    return float(v)
 
-        channel_metrics.append({
-            "name": name,
-            "current_spend": spend,
-            "pct_of_budget": round(spend / total_budget * 100, 1) if total_budget > 0 else 0,
-            "roi": round(roi, 2),
-            "cac": round(cac) if cac != float("inf") else 0,
-            "pipeline_per_dollar": round(pipeline_per_dollar, 2),
-            "efficiency": round(efficiency, 2),
-            "marginal_efficiency": round(marginal_efficiency, 2),
-            "saturation_pct": ch.get("saturation_pct", 50),
-            "min_spend": ch.get("min_spend", 0),
-            "max_spend": ch.get("max_spend", spend * 3),
-            "customers_won": customers,
-            "pipeline_generated": pipeline,
-            "revenue_attributed": revenue,
-        })
 
-    results["current_allocation"] = channel_metrics
+def money(v):
+    return f"${v:,.0f}"
 
-    # Optimize based on goal
-    if optimization_goal == "roi":
-        sort_key = "marginal_efficiency"
-    elif optimization_goal == "pipeline":
-        sort_key = "pipeline_per_dollar"
-    else:
-        sort_key = "customers_won"
 
-    # Sort by efficiency metric
-    ranked = sorted(channel_metrics, key=lambda x: x[sort_key], reverse=True)
+def optimise(data, goal_override=None, budget_override=None):
+    if not isinstance(data, dict) or not isinstance(data.get("channels"), list) or not data["channels"]:
+        raise BadInput("top level must be an object with a non-empty 'channels' list")
+    goal = goal_override or data.get("optimization_goal") or "roi"
+    if goal not in GOALS:
+        raise BadInput(f"goal must be one of {sorted(GOALS)}, got {goal!r}")
+    vkey = GOALS[goal]
+    chans, notes = [], []
+    for i, c in enumerate(data["channels"]):
+        if not isinstance(c, dict) or not isinstance(c.get("name"), str) or not c["name"].strip():
+            raise BadInput(f"channels[{i}] needs a text 'name'")
+        n = c["name"]
+        ch = {"name": n, "cur": num(c.get("current_spend"), f"{n}.current_spend"),
+              "value": num(c.get(vkey), f"{n}.{vkey} (needed for goal '{goal}')"),
+              "customers": num(c.get("customers_won"), f"{n}.customers_won", False),
+              "pipeline": num(c.get("pipeline_generated"), f"{n}.pipeline_generated", False),
+              "revenue": num(c.get("revenue_attributed"), f"{n}.revenue_attributed", False),
+              "min": num(c.get("min_spend"), f"{n}.min_spend", False) or 0.0,
+              "max": num(c.get("max_spend"), f"{n}.max_spend", False),
+              "sat": num(c.get("saturation_pct"), f"{n}.saturation_pct", False)}
+        if ch["sat"] is not None and ch["sat"] > 100:
+            raise BadInput(f"{n}.saturation_pct must be 0-100, got {ch['sat']:g}")
+        if ch["max"] is not None and ch["max"] < ch["min"]:
+            raise BadInput(f"{n}: max_spend {ch['max']:g} is below min_spend {ch['min']:g}")
+        chans.append(ch)
+    cur_total = sum(c["cur"] for c in chans)
+    if budget_override is not None and not math.isfinite(budget_override):
+        raise BadInput(f"--budget must be a finite number, got {budget_override!r}")
+    budget = budget_override if budget_override is not None else num(data.get("total_budget"), "total_budget", False)
+    if budget is None:
+        budget = cur_total
+        notes.append(f"No total_budget given: using the sum of current spend ({money(cur_total)}).")
+    if budget <= 0:
+        raise BadInput("budget must be greater than zero")
+    if sum(c["min"] for c in chans) > budget:
+        raise BadInput(f"budget {money(budget)} is below the sum of min_spend ({money(sum(c['min'] for c in chans))})")
+    target_cac = num(data.get("target_cac"), "target_cac", False)
 
-    # Allocate budget using efficiency-weighted distribution
-    remaining_budget = total_budget
-    recommended = []
-
-    # First pass: ensure minimums
-    for ch in ranked:
-        min_spend = ch["min_spend"]
-        if min_spend > 0:
-            remaining_budget -= min_spend
-
-    # Second pass: allocate by efficiency
-    total_efficiency = sum(ch[sort_key] for ch in ranked if ch[sort_key] > 0)
-
-    for ch in ranked:
-        if total_efficiency > 0 and ch[sort_key] > 0:
-            share = ch[sort_key] / total_efficiency
-            allocated = ch["min_spend"] + remaining_budget * share
-            allocated = min(allocated, ch["max_spend"])
-            allocated = max(allocated, ch["min_spend"])
+    # Allocation
+    for c in chans:
+        modelled = c["sat"] is not None and c["cur"] > 0
+        c["modelled"] = modelled
+        c["b"] = 1 - c["sat"] / 100 if modelled else None
+        if modelled:
+            c["alloc"] = c["min"]
         else:
-            allocated = ch["min_spend"]
+            c["alloc"] = c["cur"]
+            why = "no saturation_pct" if c["sat"] is None else "no current spend to scale from"
+            notes.append(f"{c['name']}: {why}; response curve unknown, held at {money(c['alloc'])}.")
+    left = budget - sum(c["alloc"] for c in chans)
+    if left < -1e-6:
+        raise BadInput(f"held channels plus minimums ({money(budget - left)}) exceed budget {money(budget)}")
+    step = max(budget / STEPS, 1.0)
 
-        change = allocated - ch["current_spend"]
-        change_pct = (change / ch["current_spend"] * 100) if ch["current_spend"] > 0 else 0
+    def resp(c, s):
+        return c["value"] * (s / c["cur"]) ** c["b"]
 
-        # Project new performance (linear approximation adjusted for saturation)
-        scale_factor = allocated / ch["current_spend"] if ch["current_spend"] > 0 else 1
-        # Apply diminishing returns
-        effective_scale = 1 + (scale_factor - 1) * (1 - ch["saturation_pct"] / 200)
-        proj_pipeline = ch["pipeline_generated"] * effective_scale
-        proj_customers = ch["customers_won"] * effective_scale
-        proj_revenue = ch["revenue_attributed"] * effective_scale
+    while left > 1e-9:
+        d = min(step, left)
+        best, gain = None, 0.0
+        for c in chans:
+            if not c["modelled"] or (c["max"] is not None and c["alloc"] + d > c["max"] + 1e-9):
+                continue
+            g = resp(c, c["alloc"] + d) - resp(c, c["alloc"])
+            if g > gain:
+                best, gain = c, g
+        if best is None:
+            break
+        best["alloc"] += d
+        left -= d
+    if left > 1.0:
+        notes.append(f"{money(left)} could not be placed (max_spend reached or no channel with a positive response); it is left unallocated.")
 
-        rec = {
-            "name": ch["name"],
-            "current_spend": ch["current_spend"],
-            "recommended_spend": round(allocated),
-            "change": round(change),
-            "change_pct": round(change_pct, 1),
-            "action": "Increase" if change > 0 else "Decrease" if change < 0 else "Maintain",
-            "projected_pipeline": round(proj_pipeline),
-            "projected_customers": round(proj_customers),
-            "projected_revenue": round(proj_revenue),
-            "projected_cac": round(allocated / proj_customers) if proj_customers > 0 else 0,
-        }
-        recommended.append(rec)
-
-        if abs(change_pct) > 10:
-            results["reallocation_summary"].append({
-                "channel": ch["name"],
-                "action": rec["action"],
-                "amount": abs(round(change)),
-                "reason": f"{'High' if change > 0 else 'Low'} marginal efficiency ({ch[sort_key]:.2f})",
-            })
-
-    results["recommended_allocation"] = recommended
-
-    # Projected impact
-    current_total_pipeline = sum(ch["pipeline_generated"] for ch in channel_metrics)
-    current_total_customers = sum(ch["customers_won"] for ch in channel_metrics)
-    current_total_revenue = sum(ch["revenue_attributed"] for ch in channel_metrics)
-
-    new_total_pipeline = sum(r["projected_pipeline"] for r in recommended)
-    new_total_customers = sum(r["projected_customers"] for r in recommended)
-    new_total_revenue = sum(r["projected_revenue"] for r in recommended)
-
-    results["projected_impact"] = {
-        "pipeline_change_pct": round((new_total_pipeline - current_total_pipeline) / current_total_pipeline * 100, 1) if current_total_pipeline > 0 else 0,
-        "customer_change_pct": round((new_total_customers - current_total_customers) / current_total_customers * 100, 1) if current_total_customers > 0 else 0,
-        "revenue_change_pct": round((new_total_revenue - current_total_revenue) / current_total_revenue * 100, 1) if current_total_revenue > 0 else 0,
-        "new_blended_cac": round(total_budget / new_total_customers) if new_total_customers > 0 else 0,
-        "current_blended_cac": round(total_budget / current_total_customers) if current_total_customers > 0 else 0,
-    }
-
-    # Recommendations
-    increases = [r for r in recommended if r["action"] == "Increase"]
-    decreases = [r for r in recommended if r["action"] == "Decrease"]
-    if increases:
-        results["recommendations"].append(
-            f"Increase spend on {len(increases)} channel(s): {', '.join(r['name'] for r in increases[:3])}"
-        )
-    if decreases:
-        results["recommendations"].append(
-            f"Reduce spend on {len(decreases)} channel(s): {', '.join(r['name'] for r in decreases[:3])}"
-        )
-    if target_cac and results["projected_impact"]["new_blended_cac"] > target_cac:
-        results["recommendations"].append(
-            f"Projected CAC ${results['projected_impact']['new_blended_cac']:,.0f} exceeds target ${target_cac:,.0f}. Further optimization needed."
-        )
-
-    return results
+    rows, moves = [], []
+    for c in chans:
+        scale = c["alloc"] / c["cur"] if c["cur"] > 0 else 1.0
+        b = c["b"] if c["modelled"] else 1.0
+        eff = scale ** b if c["cur"] > 0 else 1.0
+        r = {"name": c["name"], "current_spend": c["cur"], "recommended_spend": round(c["alloc"]),
+             "change": round(c["alloc"] - c["cur"]),
+             "change_pct": (c["alloc"] - c["cur"]) / c["cur"] * 100 if c["cur"] > 0 else None,
+             "modelled": c["modelled"],
+             "projected_" + vkey: c["value"] * eff,
+             "projected_customers": c["customers"] * eff if c["customers"] is not None else None}
+        rows.append(r)
+        if r["change_pct"] is not None and abs(r["change_pct"]) > MOVE_THRESHOLD_PCT and c["modelled"]:
+            moves.append(r)
+    cur_val = sum(c["value"] for c in chans)
+    new_val = sum(r["projected_" + vkey] for r in rows)
+    cust_known = all(c["customers"] is not None for c in chans)
+    cur_c = sum(c["customers"] for c in chans) if cust_known else None
+    new_c = sum(r["projected_customers"] for r in rows) if cust_known else None
+    impact = {"metric": vkey, "current": cur_val, "projected": new_val,
+              "change_pct": (new_val - cur_val) / cur_val * 100 if cur_val > 0 else None,
+              "current_cac": cur_total / cur_c if cur_c else None,
+              "projected_cac": sum(r["recommended_spend"] for r in rows) / new_c if new_c else None,
+              "basis": "model of your inputs (diminishing returns from your saturation_pct), not a forecast"}
+    findings = []
+    for r in sorted(moves, key=lambda r: -abs(r["change"])):
+        verb = "Raise" if r["change"] > 0 else "Cut"
+        findings.append({"rule": "reallocate", "quote": f"{r['name']}: current {money(r['current_spend'])} ({r['change_pct']:+.0f}% to optimum)",
+                         "threshold": f"|change| > {MOVE_THRESHOLD_PCT:.0f}% (heuristic noise floor)",
+                         "fix": f"{verb} {r['name']} from {money(r['current_spend'])} to {money(r['recommended_spend'])}.",
+                         "impact": abs(r["change"])})
+    if target_cac and impact["projected_cac"] and impact["projected_cac"] > target_cac:
+        findings.append({"rule": "cac-above-target", "quote": f"Projected blended CAC {money(impact['projected_cac'])} vs target {money(target_cac)}",
+                         "threshold": "projected CAC > target_cac",
+                         "fix": f"Reallocation alone does not reach the target; at {int(new_c)} projected customers the budget must fall to {money(target_cac * new_c)} or customers rise to {budget / target_cac:.0f}.",
+                         "impact": 0})
+    return {"goal": goal, "budget": budget, "read": {"channels": len(chans), "notes": notes},
+            "allocation": rows, "projected_impact": impact, "findings": findings,
+            "next_actions": [f["fix"] for f in findings[:3]]}
 
 
-def format_text(results: dict) -> str:
-    """Format as human-readable report."""
-    lines = [
-        "=" * 80,
-        "CHANNEL MIX OPTIMIZATION",
-        "=" * 80,
-        f"Budget: ${results['total_budget']:,.0f}  |  Goal: {results['optimization_goal'].upper()}",
-        "",
-        f"{'Channel':<16} {'Current':>10} {'Recommend':>10} {'Change':>10} {'Proj Pipeline':>14} {'Proj CAC':>9}",
-        "-" * 80,
-    ]
-
-    for r in results["recommended_allocation"]:
-        sign = "+" if r["change"] > 0 else ""
-        lines.append(
-            f"{r['name']:<16} ${r['current_spend']:>9,.0f} ${r['recommended_spend']:>9,.0f} "
-            f"{sign}${r['change']:>8,.0f} ${r['projected_pipeline']:>13,.0f} ${r['projected_cac']:>8,.0f}"
-        )
-
-    pi = results["projected_impact"]
-    lines.extend([
-        "",
-        "PROJECTED IMPACT:",
-        f"  Pipeline: {pi['pipeline_change_pct']:+.1f}%  |  Customers: {pi['customer_change_pct']:+.1f}%  |  Revenue: {pi['revenue_change_pct']:+.1f}%",
-        f"  Blended CAC: ${pi['current_blended_cac']:,.0f} -> ${pi['new_blended_cac']:,.0f}",
-    ])
-
-    if results["reallocation_summary"]:
-        lines.extend(["", "KEY MOVES:"])
-        for r in results["reallocation_summary"]:
-            lines.append(f"  {r['action'].upper()}: {r['channel']} by ${r['amount']:,.0f} ({r['reason']})")
-
-    if results["recommendations"]:
-        lines.extend(["", "RECOMMENDATIONS:"])
-        for r in results["recommendations"]:
-            lines.append(f"  -> {r}")
-
-    lines.extend(["", "=" * 80])
-    return "\n".join(lines)
+def render(res):
+    im = res["projected_impact"]
+    out = [f"CHANNEL MIX ({res['goal']}): budget {money(res['budget'])}, {res['read']['channels']} channels read", ""]
+    out += ["| Channel | Current | Recommended | Change |", "|---|---|---|---|"]
+    for r in res["allocation"]:
+        ch = "held" if not r["modelled"] else f"{r['change']:+,.0f}"
+        out.append(f"| {r['name']} | {money(r['current_spend'])} | {money(r['recommended_spend'])} | {ch} |")
+    cp = "n/a" if im["change_pct"] is None else f"{im['change_pct']:+.1f}%"
+    out += ["", f"Modelled {im['metric']}: {cp}. CAC {money(im['current_cac']) if im['current_cac'] else 'n/a'} -> "
+            f"{money(im['projected_cac']) if im['projected_cac'] else 'n/a'}. Basis: {im['basis']}."]
+    for n in res["read"]["notes"]:
+        out.append(f"Note: {n}")
+    if res["findings"]:
+        out += ["", "FINDINGS"]
+        for i, f in enumerate(res["findings"], 1):
+            out += [f"{i}. [{f['rule']}] {f['quote']}", f"   Rule: {f['threshold']}", f"   Fix: {f['fix']}"]
+        out += ["", "NEXT ACTIONS"] + [f"{i}. {a}" for i, a in enumerate(res["next_actions"], 1)]
+        out += ["", f"FIX {len(res['findings'])} issue(s)"]
+    else:
+        out += ["", "PASS: current allocation is within the noise floor of the modelled optimum"]
+    return "\n".join(out)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Optimize marketing channel budget allocation")
-    parser.add_argument("--input", "-i", help="JSON file with channel performance data")
-    parser.add_argument("--budget", type=float, help="Total marketing budget")
-    parser.add_argument("--goal", choices=["roi", "pipeline", "volume"], default="roi", help="Optimization goal")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    if args.input:
-        with open(args.input) as f:
-            data = json.load(f)
-    else:
-        data = {
-            "total_budget": 600000,
-            "optimization_goal": args.goal,
-            "target_cac": 18000,
-            "channels": [
-                {"name": "Paid Search", "current_spend": 150000, "pipeline_generated": 840000, "customers_won": 14, "revenue_attributed": 420000, "saturation_pct": 60, "min_spend": 50000, "max_spend": 250000},
-                {"name": "Content", "current_spend": 80000, "pipeline_generated": 660000, "customers_won": 11, "revenue_attributed": 330000, "saturation_pct": 30, "min_spend": 40000, "max_spend": 200000},
-                {"name": "LinkedIn Ads", "current_spend": 120000, "pipeline_generated": 480000, "customers_won": 8, "revenue_attributed": 240000, "saturation_pct": 45, "min_spend": 30000, "max_spend": 200000},
-                {"name": "Events", "current_spend": 100000, "pipeline_generated": 360000, "customers_won": 6, "revenue_attributed": 180000, "saturation_pct": 70, "min_spend": 20000, "max_spend": 150000},
-                {"name": "Outbound", "current_spend": 90000, "pipeline_generated": 300000, "customers_won": 5, "revenue_attributed": 100000, "saturation_pct": 40, "min_spend": 30000, "max_spend": 150000},
-                {"name": "Referral", "current_spend": 10000, "pipeline_generated": 480000, "customers_won": 8, "revenue_attributed": 320000, "saturation_pct": 20, "min_spend": 5000, "max_spend": 50000},
-            ],
-        }
-        if args.budget:
-            data["total_budget"] = args.budget
-
-    results = optimize_mix(data)
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+    ap = argparse.ArgumentParser(description="Reallocate a marketing budget across channels from a JSON file.",
+                                 epilog="Exit codes: 0 near-optimal, 1 moves recommended, 2 unusable input.")
+    ap.add_argument("input", nargs="?", help="JSON file, or - for stdin")
+    ap.add_argument("--input", "-i", dest="input_opt", help="same as the positional argument")
+    ap.add_argument("--goal", choices=sorted(GOALS), help="overrides optimization_goal in the file (default roi)")
+    ap.add_argument("--budget", type=float, help="overrides total_budget in the file")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    a = ap.parse_args()
+    path = a.input_opt or a.input
+    try:
+        if not path:
+            raise BadInput("no input file given (pass a JSON file or - for stdin)")
+        res = optimise(load(path), a.goal, a.budget)
+    except BadInput as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(res, indent=2) if a.json or a.format == "json" else render(res))
+    return 1 if res["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

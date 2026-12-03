@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Ab Test Setup - Claude Skills</title>
-  <meta name="description" content="Design and analyze A/B tests: sample size, test duration, and statistical significance for conversion experiments. Use when setting up an A/B test, calculating sample size, designing an experiment, or">
+  <meta name="description" content="Calculates A/B test sample size and duration, writes a reviewable test plan, and analyzes conversion results (z-test, confidence interval, sample ratio check, ship/revert/inconclusive verdict). Use wh">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/marketing/ab-test-setup.html">
   <meta property="og:title" content="Ab Test Setup - Claude Skills">
-  <meta property="og:description" content="Design and analyze A/B tests: sample size, test duration, and statistical significance for conversion experiments. Use when setting up an A/B test, calculating sample size, designing an experiment, or">
+  <meta property="og:description" content="Calculates A/B test sample size and duration, writes a reviewable test plan, and analyzes conversion results (z-test, confidence interval, sample ratio check, ship/revert/inconclusive verdict). Use wh">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/marketing/ab-test-setup.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Ab Test Setup", "description": "Design and analyze A/B tests: sample size, test duration, and statistical significance for conversion experiments. Use when setting up an A/B test, calculating sample size, designing an experiment, or analyzing results.", "applicationCategory": "Marketing", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/marketing/ab-test-setup.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Ab Test Setup", "description": "Calculates A/B test sample size and duration, writes a reviewable test plan, and analyzes conversion results (z-test, confidence interval, sample ratio check, ship/revert/inconclusive verdict). Use when setting up an A/B test, sizing an experiment, checking whether a test ran long enough, or deciding whether to ship a variant from visitor and conversion counts.", "applicationCategory": "Marketing", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/marketing/ab-test-setup.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Ab Test Setup</h1>
-    <p class="page-subtitle">Design and analyze A/B tests: sample size, test duration, and statistical significance for conversion experiments. Use when setting up an A/B test, calculating sample size, designing an experiment, or analyzing results.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Marketing</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
+    <p class="page-subtitle">Calculates A/B test sample size and duration, writes a reviewable test plan, and analyzes conversion results (z-test, confidence interval, sample ratio check, ship/revert/inconclusive verdict). Use when setting up an A/B test, sizing an experiment, checking whether a test ran long enough, or deciding whether to ship a variant from visitor and conversion counts.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Marketing</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">ab-testing</span><span class="tag">experimentation</span><span class="tag">statistics</span><span class="tag">sample-size</span><span class="tag">conversion-rate</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,17 +395,14 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Ab Test Setup (Marketing domain).
 
-Design and analyze A/B tests: sample size, test duration, and statistical significance for conversion experiments. Use when setting up an A/B test, calculating sample size, designing an experiment, or analyzing results.
+Calculates A/B test sample size and duration, writes a reviewable test plan, and analyzes conversion results (z-test, confidence interval, sample ratio check, ship/revert/inconclusive verdict). Use when setting up an A/B test, sizing an experiment, checking whether a test ran long enough, or deciding whether to ship a variant from visitor and conversion counts.
 
 Production-ready A/B testing toolkit for calculating sample sizes, designing rigorous test plans, and analyzing results with statistical significance testing. Designed for growth teams, product managers, and marketers who need to make data-driven decisions from controlled experiments. Before designi
 
 ## Your Key Capabilities
 - New A/B Test Setup
 - Test Results Analysis
-- Experimentation Program Review
-- Pattern: Test Configuration JSON
-- Pattern: Test Results JSON
-- Quick Reference: Common Effect Sizes
+- Program Review
 
 ## How to Help
 When the user asks for help in this domain:
@@ -423,17 +422,14 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Ab Test Setup (Marketing domain).
 
-Design and analyze A/B tests: sample size, test duration, and statistical significance for conversion experiments. Use when setting up an A/B test, calculating sample size, designing an experiment, or analyzing results.
+Calculates A/B test sample size and duration, writes a reviewable test plan, and analyzes conversion results (z-test, confidence interval, sample ratio check, ship/revert/inconclusive verdict). Use when setting up an A/B test, sizing an experiment, checking whether a test ran long enough, or deciding whether to ship a variant from visitor and conversion counts.
 
 Production-ready A/B testing toolkit for calculating sample sizes, designing rigorous test plans, and analyzing results with statistical significance testing. Designed for growth teams, product managers, and marketers who need to make data-driven decisions from controlled experiments. Before designi
 
 ## Your Key Capabilities
 - New A/B Test Setup
 - Test Results Analysis
-- Experimentation Program Review
-- Pattern: Test Configuration JSON
-- Pattern: Test Results JSON
-- Quick Reference: Common Effect Sizes
+- Program Review
 
 ## How to Help
 When the user asks for help in this domain:
@@ -481,101 +477,78 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Calculate required sample sizes for a test
-python scripts/sample_size_calculator.py --baseline 0.05 --mde 0.10 --power 0.80
-
-# Design a complete A/B test plan
-python scripts/test_designer.py test_config.json
-
-# Analyze A/B test results
-python scripts/results_analyzer.py results.json
+python3 scripts/sample_size_calculator.py --baseline 0.05 --mde 0.10 --daily-traffic 1000
+python3 scripts/test_designer.py assets/sample_config.json
+python3 scripts/results_analyzer.py assets/flawed_results.json
 ```
+
+Real output (excerpt) of the last command:
+
+```
+Difference: +0.139 pp (+3.08% relative)
+z = 0.511, p = 0.6093 (alpha 0.05), 95% CI [-0.394, +0.672] pp, Cohen&#x27;s h 0.007
+
+Verdict: INVALID (sample ratio mismatch)
+- sample ratio mismatch, p &lt; 0.001 (allocation from input): `control=12500, treatment=11200, expected 11850 / 11850 (chi2 p=3.1e-17)`. Fix: Do not trust this result. Audit assignment, bot filtering and redirects, then re-run
+FIX 1 of 1 test(s) need action
+```
+
+Every finding quotes the offending input and gives a fix. All tools accept `--format text|json` (`--json` is an alias).
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `sample_size_calculator`: plan fits `--max-days` (or no traffic given). `test_designer`: no gaps. `results_analyzer`: every test is a significant win with a healthy split |
+| 1 | Findings to act on: plan too long, config gaps, loss, inconclusive result, sample ratio mismatch, thin data |
+| 2 | Unusable input (bad flag value, empty or non-JSON file, missing field, conversions greater than visitors). One `BLOCKED:` line, no traceback |
 
 ## Tools Overview
 
-| Tool | Purpose | Input | Output |
-|------|---------|-------|--------|
-| `sample_size_calculator.py` | Sample size calculation | Baseline rate, MDE, power | Required samples + duration |
-| `test_designer.py` | Test plan design | JSON test config | Complete test plan document |
-| `results_analyzer.py` | Results analysis | JSON with test results | Statistical analysis + recommendation |
+| Tool | Purpose | Input |
+|------|---------|-------|
+| `sample_size_calculator.py` | Visitors per arm and days needed | `--baseline`, `--mde` (relative lift), optional `--daily-traffic`, `--variants`, `--max-days` |
+| `test_designer.py` | Test plan with decision rule, timeline, checklist | JSON config (required fields below) |
+| `results_analyzer.py` | Z-test, CI, Cohen&#x27;s h, sample ratio mismatch check, verdict | JSON counts; `--batch` for many tests; `--bayesian` adds a seeded Beta-Binomial comparison |
+| `abstats.py` | Shared helper module (not a command) | |
+
+Notes on behaviour: with more than 2 variants the sample size uses a Bonferroni alpha (alpha / (variants - 1)). The 14-day floor, 30-day and 56-day length limits, 3-secondary-metric limit and the 1% low-baseline flag are internal heuristics, labelled as such in the output. The sample-ratio alarm (p &lt; 0.001) is a common platform convention. `test_designer` never invents defaults: missing required fields exit 2, and a missing `daily_traffic`, hypothesis or guardrail list is reported as a gap.
 
 ## Workflows
 
 ### Workflow 1: New A/B Test Setup
-
-1. Define hypothesis and success metric
-2. Run `sample_size_calculator.py` with baseline conversion and minimum detectable effect
-3. Create test configuration JSON (see Common Patterns)
-4. Run `test_designer.py` to generate complete test plan
-5. Share plan with stakeholders for alignment before launch
+1. Define the hypothesis and the single primary metric.
+2. `python3 scripts/sample_size_calculator.py --baseline &lt;rate&gt; --mde &lt;lift&gt; --daily-traffic &lt;n&gt;`; if it exits 1, apply the suggested MDE or add traffic.
+3. Write the config (see below; `assets/sample_config.json`) and run `python3 scripts/test_designer.py &lt;config&gt;`; close every gap until it prints PASS.
+4. Share the plan before launch; check the visitor split after day 1.
 
 ### Workflow 2: Test Results Analysis
+1. Put counts in JSON (`assets/sample_results.json`); include `allocation` so the split check uses your real design.
+2. `python3 scripts/results_analyzer.py &lt;file&gt; --bayesian`
+3. Act on the verdict: SHIP, REVERT, INCONCLUSIVE (the fix states the lift your sample could detect) or INVALID (fix assignment first).
 
-1. Collect test results into JSON format
-2. Run `results_analyzer.py` to get statistical significance
-3. Review confidence interval, p-value, and effect size
-4. Check for segment-level effects if overall result is inconclusive
-5. Make ship/no-ship decision based on analysis
-
-### Workflow 3: Experimentation Program Review
-
-1. Compile results from multiple past tests
-2. Run `results_analyzer.py --batch` on all results
-3. Review win rate, average effect size, and velocity
-4. Identify patterns in winning vs losing tests
-5. Optimize test pipeline based on learnings
+### Workflow 3: Program Review
+`python3 scripts/results_analyzer.py assets/sample_batch.json --batch` reports ship / revert / inconclusive / invalid counts across tests.
 
 ## Reference Documentation
 
-See `references/ab-testing-guide.md` for comprehensive methodology covering:
-- Statistical foundations (z-tests, confidence intervals)
-- Sample size theory and trade-offs
-- Common experimentation pitfalls
-- Multi-variant and sequential testing
-- Bayesian vs frequentist approaches
+`references/ab-testing-guide.md`: statistical foundations, sample size theory, pitfalls, sequential and Bayesian approaches.
 
-## Common Patterns
+## Config and Results Formats
 
-### Pattern: Test Configuration JSON
+Config (`test_designer.py`; required: `test_name`, `hypothesis`, `metric_primary`, `baseline_rate`, `minimum_detectable_effect`, `variants`; `daily_traffic` means eligible visitors per day, all arms combined):
 ```json
-{
-  &quot;test_name&quot;: &quot;Homepage CTA Button Color&quot;,
-  &quot;hypothesis&quot;: &quot;Changing the CTA button from blue to green will increase click-through rate&quot;,
-  &quot;metric_primary&quot;: &quot;cta_click_rate&quot;,
-  &quot;metric_secondary&quot;: [&quot;signup_rate&quot;, &quot;bounce_rate&quot;],
-  &quot;baseline_rate&quot;: 0.045,
-  &quot;minimum_detectable_effect&quot;: 0.10,
-  &quot;significance_level&quot;: 0.05,
-  &quot;power&quot;: 0.80,
-  &quot;variants&quot;: [
-    {&quot;name&quot;: &quot;control&quot;, &quot;description&quot;: &quot;Current blue CTA button&quot;},
-    {&quot;name&quot;: &quot;treatment&quot;, &quot;description&quot;: &quot;Green CTA button&quot;}
-  ],
-  &quot;daily_traffic&quot;: 5000,
-  &quot;allocation&quot;: {&quot;control&quot;: 0.50, &quot;treatment&quot;: 0.50}
-}
+{&quot;test_name&quot;: &quot;Homepage CTA colour&quot;, &quot;hypothesis&quot;: &quot;... will increase cta_click_rate because ...&quot;,
+ &quot;metric_primary&quot;: &quot;cta_click_rate&quot;, &quot;baseline_rate&quot;: 0.045, &quot;minimum_detectable_effect&quot;: 0.15,
+ &quot;daily_traffic&quot;: 5000, &quot;variants&quot;: [{&quot;name&quot;: &quot;control&quot;, &quot;description&quot;: &quot;Blue&quot;}, {&quot;name&quot;: &quot;treatment&quot;, &quot;description&quot;: &quot;Green&quot;}],
+ &quot;guardrail_metrics&quot;: [{&quot;metric&quot;: &quot;bounce_rate&quot;, &quot;threshold&quot;: &quot;no more than +5% relative&quot;}]}
 ```
 
-### Pattern: Test Results JSON
+Results (`results_analyzer.py`; exactly two arms named `control` and `treatment`, or a list of two):
 ```json
-{
-  &quot;test_name&quot;: &quot;Homepage CTA Button Color&quot;,
-  &quot;variants&quot;: {
-    &quot;control&quot;: {&quot;visitors&quot;: 12500, &quot;conversions&quot;: 563},
-    &quot;treatment&quot;: {&quot;visitors&quot;: 12500, &quot;conversions&quot;: 625}
-  },
-  &quot;metric&quot;: &quot;cta_click_rate&quot;,
-  &quot;significance_level&quot;: 0.05
-}
+{&quot;test_name&quot;: &quot;Homepage CTA colour&quot;, &quot;allocation&quot;: {&quot;control&quot;: 0.5, &quot;treatment&quot;: 0.5},
+ &quot;variants&quot;: {&quot;control&quot;: {&quot;visitors&quot;: 12500, &quot;conversions&quot;: 563}, &quot;treatment&quot;: {&quot;visitors&quot;: 12480, &quot;conversions&quot;: 702}}}
 ```
-
-### Quick Reference: Common Effect Sizes
-
-| Context | Small Effect | Medium Effect | Large Effect |
-|---------|-------------|---------------|--------------|
-| Conversion Rate | 2-5% relative | 5-15% relative | &gt; 15% relative |
-| Revenue per User | 1-3% | 3-8% | &gt; 8% |
-| Engagement Rate | 3-5% | 5-10% | &gt; 10% |
 
 ## Scope &amp; Limitations
 
@@ -592,10 +565,9 @@ See `references/ab-testing-guide.md` for comprehensive methodology covering:
 - Deciding what to test on a page or form (see `business-growth/page-cro/` and `business-growth/form-cro/`)
 
 **Important Caveats:**
-- The tools model binary conversion metrics only. Visitor and conversion counts are entered by hand in JSON.
-- `results_analyzer.py` compares two variants (control and treatment). For A/B/n tests it does not compare every arm, and `sample_size_calculator.py` does not adjust alpha for multiple variants.
-- The tools do not check for sample ratio mismatch, segment effects, novelty effects or peeking. The reference guide explains these, but you have to check for them yourself.
-- The effect-size table is a rough guide. Your own baseline and MDE should drive the plan.
+- The tools model binary conversion metrics only. Visitor and conversion counts are entered by hand in JSON. `examples/test_results.csv` is a raw-log example only; the tools do not read CSV.
+- `results_analyzer.py` compares two variants (control and treatment). It exits 2 for A/B/n input; analyze arms pairwise in separate files. `sample_size_calculator.py` applies a Bonferroni alpha for more than 2 variants.
+- `results_analyzer.py` checks sample ratio mismatch; segment effects, novelty effects and peeking are not checked (see the reference guide).
 
 ---
 
@@ -623,7 +595,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Ab Test Setup&quot;**
-   - Description: &quot;Design and analyze A/B tests: sample size, test duration, and statistical significance for conversion experiments. Use when setting up an A/B test, calculating sample size, designing an experiment, or analyzing results.&quot;
+   - Description: &quot;Calculates A/B test sample size and duration, writes a reviewable test plan, and analyzes conversion results (z-test, confidence interval, sample ratio check, ship/revert/inconclusive verdict). Use when setting up an A/B test, sizing an experiment, checking whether a test ran long enough, or deciding whether to ship a variant from visitor and conversion counts.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -666,101 +638,78 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Calculate required sample sizes for a test
-python scripts/sample_size_calculator.py --baseline 0.05 --mde 0.10 --power 0.80
-
-# Design a complete A/B test plan
-python scripts/test_designer.py test_config.json
-
-# Analyze A/B test results
-python scripts/results_analyzer.py results.json
+python3 scripts/sample_size_calculator.py --baseline 0.05 --mde 0.10 --daily-traffic 1000
+python3 scripts/test_designer.py assets/sample_config.json
+python3 scripts/results_analyzer.py assets/flawed_results.json
 ```
+
+Real output (excerpt) of the last command:
+
+```
+Difference: +0.139 pp (+3.08% relative)
+z = 0.511, p = 0.6093 (alpha 0.05), 95% CI [-0.394, +0.672] pp, Cohen&#x27;s h 0.007
+
+Verdict: INVALID (sample ratio mismatch)
+- sample ratio mismatch, p &lt; 0.001 (allocation from input): `control=12500, treatment=11200, expected 11850 / 11850 (chi2 p=3.1e-17)`. Fix: Do not trust this result. Audit assignment, bot filtering and redirects, then re-run
+FIX 1 of 1 test(s) need action
+```
+
+Every finding quotes the offending input and gives a fix. All tools accept `--format text|json` (`--json` is an alias).
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `sample_size_calculator`: plan fits `--max-days` (or no traffic given). `test_designer`: no gaps. `results_analyzer`: every test is a significant win with a healthy split |
+| 1 | Findings to act on: plan too long, config gaps, loss, inconclusive result, sample ratio mismatch, thin data |
+| 2 | Unusable input (bad flag value, empty or non-JSON file, missing field, conversions greater than visitors). One `BLOCKED:` line, no traceback |
 
 ## Tools Overview
 
-| Tool | Purpose | Input | Output |
-|------|---------|-------|--------|
-| `sample_size_calculator.py` | Sample size calculation | Baseline rate, MDE, power | Required samples + duration |
-| `test_designer.py` | Test plan design | JSON test config | Complete test plan document |
-| `results_analyzer.py` | Results analysis | JSON with test results | Statistical analysis + recommendation |
+| Tool | Purpose | Input |
+|------|---------|-------|
+| `sample_size_calculator.py` | Visitors per arm and days needed | `--baseline`, `--mde` (relative lift), optional `--daily-traffic`, `--variants`, `--max-days` |
+| `test_designer.py` | Test plan with decision rule, timeline, checklist | JSON config (required fields below) |
+| `results_analyzer.py` | Z-test, CI, Cohen&#x27;s h, sample ratio mismatch check, verdict | JSON counts; `--batch` for many tests; `--bayesian` adds a seeded Beta-Binomial comparison |
+| `abstats.py` | Shared helper module (not a command) | |
+
+Notes on behaviour: with more than 2 variants the sample size uses a Bonferroni alpha (alpha / (variants - 1)). The 14-day floor, 30-day and 56-day length limits, 3-secondary-metric limit and the 1% low-baseline flag are internal heuristics, labelled as such in the output. The sample-ratio alarm (p &lt; 0.001) is a common platform convention. `test_designer` never invents defaults: missing required fields exit 2, and a missing `daily_traffic`, hypothesis or guardrail list is reported as a gap.
 
 ## Workflows
 
 ### Workflow 1: New A/B Test Setup
-
-1. Define hypothesis and success metric
-2. Run `sample_size_calculator.py` with baseline conversion and minimum detectable effect
-3. Create test configuration JSON (see Common Patterns)
-4. Run `test_designer.py` to generate complete test plan
-5. Share plan with stakeholders for alignment before launch
+1. Define the hypothesis and the single primary metric.
+2. `python3 scripts/sample_size_calculator.py --baseline &lt;rate&gt; --mde &lt;lift&gt; --daily-traffic &lt;n&gt;`; if it exits 1, apply the suggested MDE or add traffic.
+3. Write the config (see below; `assets/sample_config.json`) and run `python3 scripts/test_designer.py &lt;config&gt;`; close every gap until it prints PASS.
+4. Share the plan before launch; check the visitor split after day 1.
 
 ### Workflow 2: Test Results Analysis
+1. Put counts in JSON (`assets/sample_results.json`); include `allocation` so the split check uses your real design.
+2. `python3 scripts/results_analyzer.py &lt;file&gt; --bayesian`
+3. Act on the verdict: SHIP, REVERT, INCONCLUSIVE (the fix states the lift your sample could detect) or INVALID (fix assignment first).
 
-1. Collect test results into JSON format
-2. Run `results_analyzer.py` to get statistical significance
-3. Review confidence interval, p-value, and effect size
-4. Check for segment-level effects if overall result is inconclusive
-5. Make ship/no-ship decision based on analysis
-
-### Workflow 3: Experimentation Program Review
-
-1. Compile results from multiple past tests
-2. Run `results_analyzer.py --batch` on all results
-3. Review win rate, average effect size, and velocity
-4. Identify patterns in winning vs losing tests
-5. Optimize test pipeline based on learnings
+### Workflow 3: Program Review
+`python3 scripts/results_analyzer.py assets/sample_batch.json --batch` reports ship / revert / inconclusive / invalid counts across tests.
 
 ## Reference Documentation
 
-See `references/ab-testing-guide.md` for comprehensive methodology covering:
-- Statistical foundations (z-tests, confidence intervals)
-- Sample size theory and trade-offs
-- Common experimentation pitfalls
-- Multi-variant and sequential testing
-- Bayesian vs frequentist approaches
+`references/ab-testing-guide.md`: statistical foundations, sample size theory, pitfalls, sequential and Bayesian approaches.
 
-## Common Patterns
+## Config and Results Formats
 
-### Pattern: Test Configuration JSON
+Config (`test_designer.py`; required: `test_name`, `hypothesis`, `metric_primary`, `baseline_rate`, `minimum_detectable_effect`, `variants`; `daily_traffic` means eligible visitors per day, all arms combined):
 ```json
-{
-  &quot;test_name&quot;: &quot;Homepage CTA Button Color&quot;,
-  &quot;hypothesis&quot;: &quot;Changing the CTA button from blue to green will increase click-through rate&quot;,
-  &quot;metric_primary&quot;: &quot;cta_click_rate&quot;,
-  &quot;metric_secondary&quot;: [&quot;signup_rate&quot;, &quot;bounce_rate&quot;],
-  &quot;baseline_rate&quot;: 0.045,
-  &quot;minimum_detectable_effect&quot;: 0.10,
-  &quot;significance_level&quot;: 0.05,
-  &quot;power&quot;: 0.80,
-  &quot;variants&quot;: [
-    {&quot;name&quot;: &quot;control&quot;, &quot;description&quot;: &quot;Current blue CTA button&quot;},
-    {&quot;name&quot;: &quot;treatment&quot;, &quot;description&quot;: &quot;Green CTA button&quot;}
-  ],
-  &quot;daily_traffic&quot;: 5000,
-  &quot;allocation&quot;: {&quot;control&quot;: 0.50, &quot;treatment&quot;: 0.50}
-}
+{&quot;test_name&quot;: &quot;Homepage CTA colour&quot;, &quot;hypothesis&quot;: &quot;... will increase cta_click_rate because ...&quot;,
+ &quot;metric_primary&quot;: &quot;cta_click_rate&quot;, &quot;baseline_rate&quot;: 0.045, &quot;minimum_detectable_effect&quot;: 0.15,
+ &quot;daily_traffic&quot;: 5000, &quot;variants&quot;: [{&quot;name&quot;: &quot;control&quot;, &quot;description&quot;: &quot;Blue&quot;}, {&quot;name&quot;: &quot;treatment&quot;, &quot;description&quot;: &quot;Green&quot;}],
+ &quot;guardrail_metrics&quot;: [{&quot;metric&quot;: &quot;bounce_rate&quot;, &quot;threshold&quot;: &quot;no more than +5% relative&quot;}]}
 ```
 
-### Pattern: Test Results JSON
+Results (`results_analyzer.py`; exactly two arms named `control` and `treatment`, or a list of two):
 ```json
-{
-  &quot;test_name&quot;: &quot;Homepage CTA Button Color&quot;,
-  &quot;variants&quot;: {
-    &quot;control&quot;: {&quot;visitors&quot;: 12500, &quot;conversions&quot;: 563},
-    &quot;treatment&quot;: {&quot;visitors&quot;: 12500, &quot;conversions&quot;: 625}
-  },
-  &quot;metric&quot;: &quot;cta_click_rate&quot;,
-  &quot;significance_level&quot;: 0.05
-}
+{&quot;test_name&quot;: &quot;Homepage CTA colour&quot;, &quot;allocation&quot;: {&quot;control&quot;: 0.5, &quot;treatment&quot;: 0.5},
+ &quot;variants&quot;: {&quot;control&quot;: {&quot;visitors&quot;: 12500, &quot;conversions&quot;: 563}, &quot;treatment&quot;: {&quot;visitors&quot;: 12480, &quot;conversions&quot;: 702}}}
 ```
-
-### Quick Reference: Common Effect Sizes
-
-| Context | Small Effect | Medium Effect | Large Effect |
-|---------|-------------|---------------|--------------|
-| Conversion Rate | 2-5% relative | 5-15% relative | &gt; 15% relative |
-| Revenue per User | 1-3% | 3-8% | &gt; 8% |
-| Engagement Rate | 3-5% | 5-10% | &gt; 10% |
 
 ## Scope &amp; Limitations
 
@@ -777,10 +726,9 @@ See `references/ab-testing-guide.md` for comprehensive methodology covering:
 - Deciding what to test on a page or form (see `business-growth/page-cro/` and `business-growth/form-cro/`)
 
 **Important Caveats:**
-- The tools model binary conversion metrics only. Visitor and conversion counts are entered by hand in JSON.
-- `results_analyzer.py` compares two variants (control and treatment). For A/B/n tests it does not compare every arm, and `sample_size_calculator.py` does not adjust alpha for multiple variants.
-- The tools do not check for sample ratio mismatch, segment effects, novelty effects or peeking. The reference guide explains these, but you have to check for them yourself.
-- The effect-size table is a rough guide. Your own baseline and MDE should drive the plan.
+- The tools model binary conversion metrics only. Visitor and conversion counts are entered by hand in JSON. `examples/test_results.csv` is a raw-log example only; the tools do not read CSV.
+- `results_analyzer.py` compares two variants (control and treatment). It exits 2 for A/B/n input; analyze arms pairwise in separate files. `sample_size_calculator.py` applies a Bonferroni alpha for more than 2 variants.
+- `results_analyzer.py` checks sample ratio mismatch; segment effects, novelty effects and peeking are not checked (see the reference guide).
 
 ---
 
@@ -808,7 +756,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Ab Test Setup&quot;**
-   - Description: &quot;Design and analyze A/B tests: sample size, test duration, and statistical significance for conversion experiments. Use when setting up an A/B test, calculating sample size, designing an experiment, or analyzing results.&quot;
+   - Description: &quot;Calculates A/B test sample size and duration, writes a reviewable test plan, and analyzes conversion results (z-test, confidence interval, sample ratio check, ship/revert/inconclusive verdict). Use when setting up an A/B test, sizing an experiment, checking whether a test ran long enough, or deciding whether to ship a variant from visitor and conversion counts.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -868,16 +816,23 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python marketing/ab-test-setup/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code># Calculate required sample sizes for a test
-python scripts/sample_size_calculator.py --baseline 0.05 --mde 0.10 --power 0.80
-
-# Design a complete A/B test plan
-python scripts/test_designer.py test_config.json
-
-# Analyze A/B test results
-python scripts/results_analyzer.py results.json
+  <h2>Quick Start</h2><pre><code>python3 scripts/sample_size_calculator.py --baseline 0.05 --mde 0.10 --daily-traffic 1000
+python3 scripts/test_designer.py assets/sample_config.json
+python3 scripts/results_analyzer.py assets/flawed_results.json
 </code></pre>
-  <h2>Related Skills in Marketing</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ad-creative.html" class="skill-card" style="text-decoration:none"><h3>Ad Creative</h3><p>Design ad creative across Google, Meta, LinkedIn, Twitter/X, and TikTok with platform format...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/aeo.html" class="skill-card" style="text-decoration:none"><h3>Aeo</h3><p>Answer Engine Optimization (AEO): optimize content to be cited by LLMs (ChatGPT, Claude,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-content-disclosure.html" class="skill-card" style="text-decoration:none"><h3>Ai Content Disclosure</h3><p>Check AI-generated marketing content and reviews for required disclosures under the EU AI Act,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-seo.html" class="skill-card" style="text-decoration:none"><h3>Ai Seo</h3><p>Optimize content to rank in AI search engines (AI Overviews, Perplexity, ChatGPT) via generative...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/analytics-tracking.html" class="skill-card" style="text-decoration:none"><h3>Analytics Tracking</h3><p>End-to-end analytics implementation for web and SaaS: GA4, Google Tag Manager, event taxonomy,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/app-store-optimization.html" class="skill-card" style="text-decoration:none"><h3>App Store Optimization</h3><p>App Store Optimization toolkit for researching keywords, optimizing metadata, and tracking...</p></a></div>
+
+Real output (excerpt) of the last command:
+
+<pre><code>Difference: +0.139 pp (+3.08% relative)
+z = 0.511, p = 0.6093 (alpha 0.05), 95% CI [-0.394, +0.672] pp, Cohen&#x27;s h 0.007
+
+Verdict: INVALID (sample ratio mismatch)
+- sample ratio mismatch, p &lt; 0.001 (allocation from input): `control=12500, treatment=11200, expected 11850 / 11850 (chi2 p=3.1e-17)`. Fix: Do not trust this result. Audit assignment, bot filtering and redirects, then re-run
+FIX 1 of 1 test(s) need action
+</code></pre>
+
+Every finding quotes the offending input and gives a fix. All tools accept `--format text|json` (`--json` is an alias).
+  <h2>Related Skills in Marketing</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ad-creative.html" class="skill-card" style="text-decoration:none"><h3>Ad Creative</h3><p>Design ad creative across Google, Meta, LinkedIn, Twitter/X, and TikTok with platform format...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/aeo.html" class="skill-card" style="text-decoration:none"><h3>Aeo</h3><p>Answer Engine Optimization (AEO): checks a page for the structures LLM answers quote (definition...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-content-disclosure.html" class="skill-card" style="text-decoration:none"><h3>Ai Content Disclosure</h3><p>Check AI-generated marketing content and reviews for required disclosures under the EU AI Act,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/ai-seo.html" class="skill-card" style="text-decoration:none"><h3>Ai Seo</h3><p>Optimize content to rank in AI search engines (AI Overviews, Perplexity, ChatGPT) via generative...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/analytics-tracking.html" class="skill-card" style="text-decoration:none"><h3>Analytics Tracking</h3><p>Analytics implementation for web and SaaS (GA4, Google Tag Manager, event taxonomy, conversion...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/marketing/app-store-optimization.html" class="skill-card" style="text-decoration:none"><h3>App Store Optimization</h3><p>App Store Optimization toolkit for researching keywords, optimizing metadata, and tracking...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/marketing/ab-test-setup/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

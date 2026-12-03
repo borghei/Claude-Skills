@@ -1,9 +1,10 @@
 ---
 name: research-summarizer
 description: >
-  Synthesize raw user research (interviews, surveys, tickets) into themed
-  findings and decision-ready briefs. Use when synthesizing user interviews,
-  building a findings brief, or communicating research to stakeholders.
+  Cluster tagged user research into themes, grade insights as keep / refine /
+  demote, and build a linted findings brief. Use when synthesizing user
+  interviews, survey comments or tickets, checking whether an insight has enough
+  evidence, or writing a research readout for stakeholders.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -54,39 +55,68 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Workflows
 
-### Workflow 1 — Organize and theme raw research
+All commands run from this skill's folder (`product-team/research-summarizer/`). Each tool
+reads your JSON file (schemas are in each script's `--help`), prints a verdict line, and
+supports `--format text|json` (`--json` is an alias). `--demo` runs on labelled DEMO DATA.
 
-1. Capture raw research items (one per row) with source, date, segment.
-2. Run `research_synthesis_organizer.py` to surface theme clusters
-   based on tagging, computed frequencies, and segment cross-cuts.
-3. Refine themes manually; promote to insights.
+### Workflow 1 - Organize and theme raw research
 
-```bash
-python3 research-summarizer/scripts/research_synthesis_organizer.py \
-  --input research_items.json --format markdown
-```
-
-### Workflow 2 — Score insight quality
-
-1. List proposed insights with supporting evidence count + segment coverage.
-2. Run `insight_quality_scorer.py` to grade each insight on Confidence,
-   Specificity, Action-readiness, and Bias risk.
-3. Keep High / Medium insights; demote Low to "questions for further research."
+1. Capture raw items (one per row) with `source`, `segment`, `tags`, `quote`.
+2. Cluster by tag, counting distinct sources and segments per theme:
 
 ```bash
-python3 research-summarizer/scripts/insight_quality_scorer.py \
-  --input insights.json --format markdown
+python3 scripts/research_synthesis_organizer.py --input assets/sample_items.json
+python3 scripts/research_synthesis_organizer.py --input assets/flawed_items.json --format json
 ```
 
-### Workflow 3 — Generate a findings brief
+Themes come from the tags you assigned; the tool does not read text for meaning. It flags
+themes with under 3 sources, single-segment themes, items with no source or tags, and one
+source supplying over 40% of items (internal heuristics).
 
-1. Capture the question, top insights, supporting evidence, decisions.
-2. Run `findings_brief_generator.py` to produce the structured brief.
+### Workflow 2 - Score insight quality
+
+1. List proposed insights with evidence counts, segment coverage and bias checks.
+2. Grade each one (keep 75+, refine 50-74, demote below 50; heuristic weights):
 
 ```bash
-python3 research-summarizer/scripts/findings_brief_generator.py \
-  --input findings.json --format markdown
+python3 scripts/insight_quality_scorer.py --input assets/flawed_insights.json
 ```
+
+Real output (excerpt):
+
+```text
+Insight quality - Onboarding interviews Q2 (no date)
+Read 2 insights. keep 0, refine 1, demote 1, cannot grade 0. Scores are heuristics.
+
+INS-002  refine  60/100
+  "Trial users abandon onboarding when the import option is hidden."
+  - disconfirming evidence not checked. Fix: search the data for sessions that contradict this and report the count
+  - single segment (selection-bias risk). Fix: add at least one session from a second segment
+```
+
+A missing evidence count gives "cannot grade", never a zero score.
+
+### Workflow 3 - Generate a findings brief
+
+```bash
+python3 scripts/findings_brief_generator.py --input assets/sample_findings.json
+python3 scripts/findings_brief_generator.py --input assets/sample_findings.json --section one-pager
+```
+
+Sections: `one-pager`, `memo`, `quote-bank`, `full`. The brief is always written; the lint
+that follows flags evidence-free insights, "high" confidence on under 5 sources, missing
+owners and a missing sample size.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | clean: all insights keep, all themes sound, brief complete |
+| 1 | findings to act on (output lists each with a quote and a fix) |
+| 2 | unusable input: missing, unreadable, invalid JSON, empty or wrong shape (one-line message) |
+
+Samples for each outcome live in `assets/`; `assets/contract.json` lists the runs the
+contract check executes.
 
 ## Decision frameworks
 

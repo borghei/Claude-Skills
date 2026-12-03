@@ -1,0 +1,8 @@
+{
+  "name": "Resume Screener",
+  "description": "Screens CVs of job candidates and ranks them for hiring",
+  "domain": "employment",
+  "interacts_with_persons": true,
+  "decision_type": "automated_with_review",
+  "eu_deployment": true
+}

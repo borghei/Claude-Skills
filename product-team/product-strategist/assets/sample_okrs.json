@@ -1,0 +1,19 @@
+{
+  "quarter": "Q1 2027",
+  "product_contribution": 0.3,
+  "teams": [
+    {"name": "Growth", "keywords": ["signup", "activation"]},
+    {"name": "Platform", "keywords": ["latency", "uptime"]},
+    {"name": "Insights", "keywords": [], "owns": ["CO-2-KR2"]}
+  ],
+  "company": {"objectives": [
+    {"id": "CO-1", "title": "Grow the active user base", "key_results": [
+      {"id": "CO-1-KR1", "title": "Weekly active users from 100000 to 150000 (signup funnel)", "current": 100000, "target": 150000, "unit": "users"},
+      {"id": "CO-1-KR2", "title": "Activation rate within 7 days", "current": 32, "target": 45, "unit": "%"}
+    ]},
+    {"id": "CO-2", "title": "Make the product reliable", "key_results": [
+      {"id": "CO-2-KR1", "title": "p95 API latency", "current": 900, "target": 600, "unit": "ms"},
+      {"id": "CO-2-KR2", "title": "Weekly report open rate", "current": 21, "target": 30, "unit": "%"}
+    ]}
+  ]}
+}

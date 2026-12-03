@@ -1,253 +1,163 @@
 #!/usr/bin/env python3
-"""
-Product Portfolio Analyzer - BCG matrix classification and portfolio health scoring.
+"""Product Portfolio Analyzer - BCG classification, investment posture and alignment.
 
-Classifies products as Star/Cash Cow/Question Mark/Dog, calculates portfolio health,
-identifies investment misalignment, and generates rebalancing recommendations.
+Reads {"company", "growth_threshold_pct" (default 20), "share_threshold" (default 1.0),
+"products": [{"name", "growth_rate_pct", "relative_market_share", "revenue",
+"engineering_investment_pct", "retention_trend", optional "d30_retention_pct",
+"quarters_as_qm"}]}. Missing required product fields exit 2; nothing is defaulted.
 
 Usage:
-    python product_portfolio_analyzer.py --input portfolio.json
-    python product_portfolio_analyzer.py --input portfolio.json --json
+    python3 product_portfolio_analyzer.py portfolio.json
+    python3 product_portfolio_analyzer.py --input portfolio.json --format json
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 """
 
 import argparse
-import json
-import sys
-from datetime import datetime
+
+from cpo_common import InputError, add_common_args, number, run
+
+REQUIRED = ["name", "growth_rate_pct", "relative_market_share", "revenue",
+            "engineering_investment_pct", "retention_trend"]
+TRENDS = ("improving", "stable", "declining")
+# Posture -> engineering share bounds (percent). Internal heuristics, 2026.
+BOUNDS = {"Invest": (25, None), "Maintain": (10, 30), "Harvest": (None, 15), "Kill": (None, 10)}
 
 
-def load_data(path):
-    with open(path, "r") as f:
-        return json.load(f)
+def classify(growth, share, g_thr, s_thr):
+    hg, hs = growth >= g_thr, share >= s_thr
+    return "Star" if hg and hs else "Cash Cow" if hs else "Question Mark" if hg else "Dog"
 
 
-def classify_bcg(growth_rate, relative_market_share, growth_threshold=20, share_threshold=1.0):
-    """Classify product using BCG matrix."""
-    high_growth = growth_rate >= growth_threshold
-    high_share = relative_market_share >= share_threshold
-
-    if high_growth and high_share:
-        return "Star"
-    elif not high_growth and high_share:
-        return "Cash Cow"
-    elif high_growth and not high_share:
-        return "Question Mark"
-    else:
-        return "Dog"
+def posture_for(bcg, trend):
+    if bcg == "Star":
+        return "Invest"
+    if bcg == "Cash Cow":
+        return "Harvest" if trend == "declining" else "Maintain"
+    if bcg == "Question Mark":
+        return "Invest" if trend == "improving" else "Kill"
+    return "Kill"
 
 
-def determine_posture(bcg_class, retention_trend, revenue_pct):
-    """Map BCG classification to investment posture."""
-    posture_map = {
-        "Star": "Invest",
-        "Cash Cow": "Maintain",
-        "Question Mark": "Invest" if retention_trend == "improving" else "Kill",
-        "Dog": "Kill",
-    }
-    posture = posture_map.get(bcg_class, "Maintain")
+def analyze(data, args):
+    raw = data.get("products")
+    if not isinstance(raw, list) or not raw:
+        raise InputError('"products" must be a non-empty list')
+    g_thr = number(data.get("growth_threshold_pct", 20), "growth_threshold_pct")
+    s_thr = number(data.get("share_threshold", 1.0), "share_threshold", 0)
+    prods = []
+    for i, p in enumerate(raw, 1):
+        if not isinstance(p, dict):
+            raise InputError(f"products[{i}] must be an object")
+        missing = [k for k in REQUIRED if k not in p]
+        if missing:
+            raise InputError(f"products[{i}] ({p.get('name', 'unnamed')}) is missing: {', '.join(missing)}")
+        if not isinstance(p["name"], str) or not p["name"].strip():
+            raise InputError(f"products[{i}].name must be a non-empty string")
+        n = p["name"]
+        if p["retention_trend"] not in TRENDS:
+            raise InputError(f'"{n}".retention_trend must be one of {", ".join(TRENDS)}')
+        prods.append({
+            "name": n,
+            "growth": number(p["growth_rate_pct"], f'"{n}".growth_rate_pct'),
+            "share": number(p["relative_market_share"], f'"{n}".relative_market_share', 0),
+            "revenue": number(p["revenue"], f'"{n}".revenue', 0),
+            "eng": number(p["engineering_investment_pct"], f'"{n}".engineering_investment_pct', 0, 100),
+            "trend": p["retention_trend"],
+            "d30": number(p["d30_retention_pct"], f'"{n}".d30_retention_pct', 0, 100) if "d30_retention_pct" in p else None,
+            "qm_q": number(p["quarters_as_qm"], f'"{n}".quarters_as_qm', 0) if "quarters_as_qm" in p else None,
+        })
+    total_rev = sum(p["revenue"] for p in prods)
+    if total_rev <= 0:
+        raise InputError("total revenue is 0; revenue shares cannot be computed")
 
-    # Override: Cash Cows with declining retention may need Harvest
-    if bcg_class == "Cash Cow" and retention_trend == "declining":
-        posture = "Harvest"
+    findings, out = [], []
+    for p in prods:
+        bcg = classify(p["growth"], p["share"], g_thr, s_thr)
+        posture = posture_for(bcg, p["trend"])
+        rev_pct = round(p["revenue"] / total_rev * 100, 1)
+        lo, hi = BOUNDS[posture]
+        eng = p["eng"]
+        issue = None
+        if lo is not None and eng < lo:
+            issue = f"{eng}% engineering is below the {lo}% floor for {posture}"
+            fix = f'move at least {lo - eng:g} points of engineering capacity to "{p["name"]}" (take it from Kill/Harvest products), or lower its posture'
+        elif hi is not None and eng > hi:
+            issue = f"{eng}% engineering is above the {hi}% ceiling for {posture}"
+            fix = f'cut "{p["name"]}" by {eng - hi:g} points of engineering and reassign to an Invest product'
+        if issue:
+            findings.append({"product": p["name"], "rule": "misaligned_investment", "quote": f'{p["name"]}: {issue}',
+                             "threshold": "posture bounds (internal heuristic)", "fix": fix})
+        if bcg == "Question Mark" and p["qm_q"] is not None and p["qm_q"] > 2:
+            findings.append({"product": p["name"], "rule": "stale_question_mark",
+                             "quote": f'{p["name"]}: Question Mark for {p["qm_q"]:g} quarters',
+                             "threshold": "more than 2 quarters",
+                             "fix": f'decide this quarter: fund "{p["name"]}" to reach share >= {s_thr}x or set a sunset date'})
+        if bcg == "Dog":
+            findings.append({"product": p["name"], "rule": "kill_candidate",
+                             "quote": f'{p["name"]}: growth {p["growth"]}% < {g_thr}% and share {p["share"]}x < {s_thr}x',
+                             "threshold": "BCG Dog",
+                             "fix": f'set a sunset date and migration plan for "{p["name"]}", or document the strategic reason to keep it'})
+        out.append({"name": p["name"], "bcg": bcg, "posture": posture, "revenue_pct": rev_pct,
+                    "growth_rate_pct": p["growth"], "relative_market_share": p["share"],
+                    "engineering_investment_pct": eng, "d30_retention_pct": p["d30"],
+                    "retention_trend": p["trend"], "aligned": issue is None})
 
-    return posture
+    eng_total = sum(p["eng"] for p in prods)
+    if eng_total > 100:
+        findings.append({"product": "ALL", "rule": "engineering_over_100",
+                         "quote": f"engineering shares sum to {eng_total:g}%", "threshold": "<= 100%",
+                         "fix": "correct engineering_investment_pct so the shares sum to at most 100"})
+    invest_rev = round(sum(p["revenue_pct"] for p in out if p["posture"] == "Invest"), 1)
+    kill_eng = round(sum(p["engineering_investment_pct"] for p in out if p["posture"] == "Kill"), 1)
+    if invest_rev < 40:
+        findings.append({"product": "ALL", "rule": "low_invest_revenue",
+                         "quote": f"{invest_rev}% of revenue from Invest products",
+                         "threshold": "< 40% unhealthy, > 60% healthy (portfolio scorecard, internal heuristic)",
+                         "fix": "revenue is concentrated in non-growth products; fund the best Question Mark or Star to reach 40%+ of revenue within the plan horizon"})
+    if kill_eng > 20:
+        findings.append({"product": "ALL", "rule": "kill_engineering_high",
+                         "quote": f"{kill_eng}% of engineering on Kill-posture products",
+                         "threshold": "> 20% unhealthy, < 10% healthy (internal heuristic)",
+                         "fix": "reassign engineers from Kill products to Invest products this quarter"})
 
-
-def check_investment_alignment(product):
-    """Check if engineering investment aligns with posture."""
-    posture = product["posture"]
-    eng_pct = product.get("engineering_investment_pct", 0)
-    revenue_pct = product.get("revenue_pct", 0)
-
-    alignment_rules = {
-        "Invest": {"min_eng": 25, "check": eng_pct >= 25},
-        "Maintain": {"min_eng": 10, "check": 10 <= eng_pct <= 30},
-        "Harvest": {"min_eng": 0, "check": eng_pct <= 15},
-        "Kill": {"min_eng": 0, "check": eng_pct <= 10},
-    }
-
-    rule = alignment_rules.get(posture, {"check": True})
-    aligned = rule["check"]
-
-    misalignment = None
-    if not aligned:
-        if posture == "Invest" and eng_pct < 25:
-            misalignment = f"Underinvested: {eng_pct}% eng for Invest posture (need >=25%)"
-        elif posture == "Kill" and eng_pct > 10:
-            misalignment = f"Over-invested: {eng_pct}% eng on Kill candidate"
-        elif posture == "Harvest" and eng_pct > 15:
-            misalignment = f"Over-invested: {eng_pct}% eng on Harvest product"
-
-    return aligned, misalignment
-
-
-def analyze_portfolio(data):
-    """Run full portfolio analysis."""
-    products = data.get("products", [])
-    company = data.get("company", "Company")
-    growth_threshold = data.get("growth_threshold_pct", 20)
-    share_threshold = data.get("share_threshold", 1.0)
-
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "company": company,
-        "product_count": len(products),
-        "products": [],
-        "bcg_distribution": {"Star": 0, "Cash Cow": 0, "Question Mark": 0, "Dog": 0},
-        "posture_distribution": {"Invest": 0, "Maintain": 0, "Harvest": 0, "Kill": 0},
-        "portfolio_health": {},
-        "misalignments": [],
-        "recommendations": [],
-    }
-
-    total_revenue = sum(p.get("revenue", 0) for p in products)
-    total_eng = sum(p.get("engineering_investment_pct", 0) for p in products)
-
-    for prod in products:
-        name = prod.get("name", "Unknown")
-        growth = prod.get("growth_rate_pct", 0)
-        market_share = prod.get("relative_market_share", 0)
-        revenue = prod.get("revenue", 0)
-        revenue_pct = round((revenue / max(total_revenue, 1)) * 100, 1)
-        retention = prod.get("d30_retention_pct", 0)
-        retention_trend = prod.get("retention_trend", "stable")
-        eng_pct = prod.get("engineering_investment_pct", 0)
-
-        bcg = classify_bcg(growth, market_share, growth_threshold, share_threshold)
-        posture = determine_posture(bcg, retention_trend, revenue_pct)
-
-        product_entry = {
-            "name": name,
-            "bcg_classification": bcg,
-            "posture": posture,
-            "growth_rate_pct": growth,
-            "relative_market_share": market_share,
-            "revenue": revenue,
-            "revenue_pct": revenue_pct,
-            "engineering_investment_pct": eng_pct,
-            "d30_retention_pct": retention,
-            "retention_trend": retention_trend,
-        }
-
-        aligned, misalignment = check_investment_alignment(product_entry)
-        product_entry["investment_aligned"] = aligned
-        if misalignment:
-            product_entry["misalignment"] = misalignment
-            results["misalignments"].append({"product": name, "issue": misalignment, "posture": posture})
-
-        results["products"].append(product_entry)
-        results["bcg_distribution"][bcg] += 1
-        results["posture_distribution"][posture] += 1
-
-    # Portfolio health metrics
-    invest_revenue_pct = sum(
-        p["revenue_pct"] for p in results["products"] if p["posture"] == "Invest"
-    )
-    kill_eng_pct = sum(
-        p["engineering_investment_pct"] for p in results["products"] if p["posture"] == "Kill"
-    )
-    no_posture = sum(1 for p in results["products"] if p["posture"] not in ("Invest", "Maintain", "Harvest", "Kill"))
-    qm_over_2q = sum(
-        1 for p in results["products"]
-        if p["bcg_classification"] == "Question Mark" and prod.get("quarters_as_qm", 0) > 2
-    )
-
-    health_score = 100
-    health_issues = []
-
-    if invest_revenue_pct < 40:
-        health_score -= 20
-        health_issues.append(f"Only {invest_revenue_pct}% revenue from Invest products (target >60%)")
-    if kill_eng_pct > 20:
-        health_score -= 20
-        health_issues.append(f"{kill_eng_pct}% engineering on Kill candidates (target <10%)")
-    if len(results["misalignments"]) > 0:
-        health_score -= 10 * len(results["misalignments"])
-        health_issues.append(f"{len(results['misalignments'])} products with investment misalignment")
-
-    results["portfolio_health"] = {
-        "score": max(0, health_score),
-        "label": "Healthy" if health_score >= 70 else ("At Risk" if health_score >= 40 else "Unhealthy"),
-        "invest_revenue_pct": round(invest_revenue_pct, 1),
-        "kill_engineering_pct": round(kill_eng_pct, 1),
-        "issues": health_issues,
+    actions = []
+    for f in findings:
+        if f["fix"] not in actions:
+            actions.append(f["fix"])
+    bcg_dist = {k: sum(1 for p in out if p["bcg"] == k) for k in ("Star", "Cash Cow", "Question Mark", "Dog")}
+    post_dist = {k: sum(1 for p in out if p["posture"] == k) for k in BOUNDS}
+    return {
+        "company": data.get("company"),
+        "read": {"products": len(out), "total_revenue": total_rev, "growth_threshold_pct": g_thr, "share_threshold": s_thr},
+        "products": out, "bcg_distribution": bcg_dist, "posture_distribution": post_dist,
+        "invest_revenue_pct": invest_rev, "kill_engineering_pct": kill_eng,
+        "findings": findings, "next_actions": actions[:3],
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}",
     }
 
-    # Recommendations
-    recs = results["recommendations"]
-    if results["bcg_distribution"]["Dog"] > 0:
-        dogs = [p["name"] for p in results["products"] if p["bcg_classification"] == "Dog"]
-        recs.append(f"Kill candidates: {', '.join(dogs)} -- set sunset dates and migration plans")
-    if results["bcg_distribution"]["Question Mark"] > 0:
-        qms = [p["name"] for p in results["products"] if p["bcg_classification"] == "Question Mark"]
-        recs.append(f"Decision needed: {', '.join(qms)} -- invest or kill within 90 days")
-    for m in results["misalignments"]:
-        recs.append(f"Realign: {m['product']} -- {m['issue']}")
-    if invest_revenue_pct < 40:
-        recs.append("Portfolio risk: majority of revenue from non-growth products")
 
-    return results
-
-
-def format_text(results):
-    lines = [
-        "=" * 60,
-        "PRODUCT PORTFOLIO ANALYSIS",
-        "=" * 60,
-        f"Company: {results['company']}",
-        f"Products: {results['product_count']}",
-        f"Analysis Date: {results['timestamp'][:10]}",
-        "",
-        f"PORTFOLIO HEALTH: {results['portfolio_health']['score']}/100 ({results['portfolio_health']['label']})",
-    ]
-
-    for issue in results["portfolio_health"]["issues"]:
-        lines.append(f"  ! {issue}")
-
-    lines.append("")
-    lines.append("BCG DISTRIBUTION")
-    for cls, count in results["bcg_distribution"].items():
-        lines.append(f"  {cls}: {count}")
-
-    lines.append("")
-    lines.append("PRODUCT DETAIL")
-    for p in results["products"]:
-        aligned = "OK" if p["investment_aligned"] else "MISALIGNED"
-        lines.append(f"\n  {p['name']}")
-        lines.append(f"    BCG: {p['bcg_classification']} | Posture: {p['posture']} | Investment: {aligned}")
-        lines.append(f"    Growth: {p['growth_rate_pct']}% | Market Share: {p['relative_market_share']}x")
-        lines.append(f"    Revenue: {p['revenue_pct']}% | Eng Investment: {p['engineering_investment_pct']}%")
-        lines.append(f"    D30 Retention: {p['d30_retention_pct']}% ({p['retention_trend']})")
-        if p.get("misalignment"):
-            lines.append(f"    ALERT: {p['misalignment']}")
-
-    if results["recommendations"]:
-        lines.append("")
-        lines.append("RECOMMENDATIONS")
-        for rec in results["recommendations"]:
-            lines.append(f"  * {rec}")
-
-    return "\n".join(lines)
+def render(r):
+    L = [f"{r['verdict']}  company={r['company'] or 'not given'}",
+         f"Read: {r['read']['products']} products, total revenue {r['read']['total_revenue']:,.0f}; "
+         f"BCG cut-offs growth >= {r['read']['growth_threshold_pct']:g}%, share >= {r['read']['share_threshold']:g}x",
+         f"Invest products carry {r['invest_revenue_pct']}% of revenue; Kill products hold {r['kill_engineering_pct']}% of engineering", "",
+         "| Product | BCG | Posture | Revenue % | Eng % | Aligned |", "|---|---|---|---|---|---|"]
+    for p in r["products"]:
+        L.append(f"| {p['name']} | {p['bcg']} | {p['posture']} | {p['revenue_pct']} | {p['engineering_investment_pct']:g} | {'yes' if p['aligned'] else 'NO'} |")
+    if r["findings"]:
+        L += ["", "## Findings"]
+        for f in r["findings"]:
+            L += [f"- [{f['rule']}] {f['quote']} (rule: {f['threshold']})", f"  Fix: {f['fix']}"]
+    if r["next_actions"]:
+        L += ["", "## Next actions"] + [f"{i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Analyze product portfolio using BCG matrix and investment alignment")
-    parser.add_argument("--input", required=True, help="Path to JSON portfolio data file")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-    args = parser.parse_args()
-
-    try:
-        data = load_data(args.input)
-    except (FileNotFoundError, json.JSONDecodeError) as e:
-        print(f"Error loading input file: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    results = analyze_portfolio(data)
-
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+    p = argparse.ArgumentParser(description="BCG classification and investment alignment for a product portfolio. Exit 0 clean, 1 findings, 2 bad input.")
+    add_common_args(p, "a portfolio file")
+    run(p, analyze, render)
 
 
 if __name__ == "__main__":

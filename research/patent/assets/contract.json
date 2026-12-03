@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/prior_art_search_planner.py",
+      "args": [
+        "assets/sample_invention.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/prior_art_search_planner.py",
+      "args": [
+        "assets/flawed_invention.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/prior_art_search_planner.py",
+      "args": [
+        "assets/malformed_invention.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/prior_art_search_planner.py",
+      "args": [
+        "assets/flawed_invention.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/claim_landscape_mapper.py",
+      "args": [
+        "assets/sample_patents.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/claim_landscape_mapper.py",
+      "args": [
+        "assets/flawed_patents.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/claim_landscape_mapper.py",
+      "args": [
+        "assets/malformed_patents.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/claim_landscape_mapper.py",
+      "args": [
+        "assets/flawed_patents.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/patentability_scorer.py",
+      "args": [
+        "assets/sample_patentability.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/patentability_scorer.py",
+      "args": [
+        "assets/flawed_patentability.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/patentability_scorer.py",
+      "args": [
+        "assets/malformed_patentability.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/patentability_scorer.py",
+      "args": [
+        "assets/flawed_patentability.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

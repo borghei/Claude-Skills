@@ -11,7 +11,7 @@ Stdlib only. JSON or markdown output.
 
 Usage:
     python3 canvas_validator.py --input canvas.json
-    python3 canvas_validator.py --input canvas.json --format markdown
+    python3 canvas_validator.py --input canvas.json --format json
 
 Input schema:
 {
@@ -63,6 +63,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -82,19 +83,68 @@ REQUIRED_BLOCKS = [
 ]
 
 
+# (regex on message, fix text). First match wins. Heuristic rules, see SKILL.md.
+FIX_RULES = [
+    (r"no segments defined", 'add "customer_segments": [{"name": "<who, size, sector, use case>", "primary": true}]'),
+    (r"uses generic term", "replace the generic word with a named group: size band, sector and the job they hire you for"),
+    (r"may be too vague", "name the size, sector or use case, e.g. 'Mid-market HR teams (200-2,000 employees)'"),
+    (r"consider whether all are real", "keep the 1-3 segments you can reach this year; move the rest to a backlog list"),
+    (r"none marked primary", 'set "primary": true on the one beachhead segment'),
+    (r"no value propositions", 'add "value_propositions": [{"target_segment": "<segment name>", "statement": "<measurable change>"}]'),
+    (r"VP contains generic", "state the measurable change, e.g. 'Cut monthly reporting from 3 days to 4 hours'"),
+    (r"VP statement short", "add the metric, the before/after and who gets it"),
+    (r"lacks outcome-language", "add a number or a before/after, e.g. 'from X to Y' or 'reduce Z by N%'"),
+    (r"doesn't match a defined segment", "set target_segment to the exact name of a segment in customer_segments"),
+    (r"has no matching VP", "add a value proposition whose target_segment is that segment's name, or drop the segment"),
+    (r"no channels defined", 'add "channels": [{"target_segment": "<segment name>", "channel": "<how you reach them>", "phases_covered": ["awareness", "purchase"]}]'),
+    (r"channel .* uses generic", "name the concrete channel, e.g. 'Outbound SDR to HR directors' or 'Partner marketplace listing'"),
+    (r"no phases declared", 'add "phases_covered" with the phases (awareness, evaluation, purchase, delivery, after-sales) this channel really serves'),
+    (r"claims all 5 phases", "keep only the phases this channel demonstrably covers"),
+    (r"has no channel mapped", "add a channel whose target_segment is that segment's name"),
+    (r"no customer relationships", 'add "customer_relationships": [{"target_segment": "<segment name>", "type": "<e.g. self-service, named CSM above $20K ARR>"}]'),
+    (r"too generic", "describe the actual relationship model: who talks to the customer, when, and at what account size"),
+    (r"no revenue streams", 'add "revenue_streams": [{"target_segment": "...", "type": "subscription", "mechanism": "tiered fixed list price", "per_unit": "per seat per month"}]'),
+    (r"missing pricing mechanism", 'add "mechanism" (fixed list price, negotiation, auction, yield management)'),
+    (r"missing per-unit", 'add "per_unit" (per seat, per transaction, per workspace)'),
+    (r"no key resources", 'add "key_resources": ["<the 3-6 assets the model cannot run without>"]'),
+    (r"contains generic terms", "replace the generic words with a concrete outcome: who gets what result, measured how (e.g. 'cuts invoice chasing from 6 hours to 30 minutes a week for freelancers')"),
+    (r"is generic", "name the specific asset (a dataset, a certification, a team of N engineers)"),
+    (r"resources .*trimming", "keep the 3-6 the model cannot run without"),
+    (r"no key activities", 'add "key_activities": ["<the 3-5 things you must do every week>"]'),
+    (r"activities .*pick the top", "cut to the 3-5 activities the value proposition depends on"),
+    (r"no partnerships defined", 'if you have none, ignore; otherwise add {"partner": "...", "role": "what they give and what they get"}'),
+    (r"missing role", 'add "role": what the partner provides and what they get back'),
+    (r"no cost structure", 'add "cost_structure": {"fixed_pct_estimate": 70, "top_lines": ["<3 largest cost lines>"]}'),
+    (r"no top cost lines", 'add "top_lines" with the 3 largest cost lines'),
+    (r"fewer than 3 cost lines", "add the next largest cost lines until three are listed"),
+    (r"orientation not declared", 'set "orientation": "value-driven" or "cost-driven" at the top level'),
+    (r"no assumptions identified", 'add "assumptions" with your 3 riskiest beliefs, each rated evidence/risk/testability'),
+    (r"high-risk \+ low-evidence", "design one cheap experiment per assumption and run it before building further"),
+]
+
+
+def fix_for(message: str) -> str:
+    for pat, fix in FIX_RULES:
+        if re.search(pat, message):
+            return fix
+    return "revise the block named in this finding"
+
+
 @dataclass
 class Issue:
     severity: str  # fail|warn|info
     block: str
     message: str
+    fix: str = ""
 
 
 def is_generic(text: str) -> list[str]:
     """Return list of generic terms found in text."""
     if not text:
         return []
-    text_lower = text.lower()
-    return [g for g in GENERIC_TERMS if g in text_lower]
+    text_lower = str(text).lower()
+    return sorted(g for g in GENERIC_TERMS
+                  if re.search(r"(?<![a-z])" + re.escape(g) + r"(?![a-z])", text_lower))
 
 
 def check_segments(c: dict[str, Any]) -> list[Issue]:
@@ -135,22 +185,20 @@ def check_value_props(c: dict[str, Any]) -> list[Issue]:
         gen = is_generic(stmt)
         if gen:
             issues.append(Issue("warn", "value_propositions",
-                f"VP contains generic terms: {', '.join(gen)}"))
+                f"VP \"{stmt}\" contains generic terms: {', '.join(gen)}"))
         if len(stmt) < 30:
             issues.append(Issue("warn", "value_propositions",
-                f"VP statement short ({len(stmt)} chars) — add specifics + outcomes"))
+                f"VP \"{stmt}\" is short ({len(stmt)} chars, heuristic minimum 30)"))
         # Outcome language check
-        has_outcome = any(k in stmt.lower() for k in
-                         ["cut", "reduce", "save", "increase", "boost", "%", "x ",
-                          "x.", "fewer", "more", "faster", "instead of"])
+        has_outcome = bool(re.search(
+            r"\b(cut|reduce|save|increase|boost|fewer|more|faster|instead of)\b|%|\d", stmt.lower()))
         if not has_outcome:
             issues.append(Issue("info", "value_propositions",
-                f"VP for {vp.get('target_segment', '?')} lacks outcome-language "
-                "(measurable change) — consider strengthening"))
+                f"VP \"{stmt}\" lacks outcome-language (no number or before/after)"))
         target = vp.get("target_segment", "")
         if seg_names and target and not any(target in s or s in target for s in seg_names):
             issues.append(Issue("warn", "value_propositions",
-                f"VP targets '{target}' which doesn't match a defined segment"))
+                f"VP target_segment '{target}' which doesn't match a defined segment"))
     # Segments without VP
     for s in segs:
         sname = s.get("name", "")
@@ -316,83 +364,105 @@ CHECKERS = [
 ]
 
 
+LIST_OF_DICTS = ["customer_segments", "value_propositions", "channels",
+                 "customer_relationships", "revenue_streams", "key_partnerships",
+                 "assumptions"]
+LIST_OF_STR = ["key_resources", "key_activities"]
+
+
+def shape_errors(c: dict[str, Any]) -> list[str]:
+    """Return one-line problems when the input is not a canvas at all."""
+    errs = []
+    if not any(c.get(b) for b in REQUIRED_BLOCKS):
+        errs.append("no canvas blocks found (expected keys such as customer_segments, "
+                    "value_propositions, ...; see --help for the schema)")
+    for b in LIST_OF_DICTS:
+        v = c.get(b)
+        if v is not None and not (isinstance(v, list) and all(isinstance(x, dict) for x in v)):
+            errs.append(f"'{b}' must be a list of objects")
+    for b in LIST_OF_STR:
+        v = c.get(b)
+        if v is not None and not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
+            errs.append(f"'{b}' must be a list of strings")
+    v = c.get("cost_structure")
+    if v is not None and not isinstance(v, dict):
+        errs.append("'cost_structure' must be an object")
+    return errs
+
+
 def validate(canvas: dict[str, Any]) -> dict[str, Any]:
     all_issues: list[Issue] = []
     for chk in CHECKERS:
         all_issues.extend(chk(canvas))
+    for i in all_issues:
+        i.fix = fix_for(i.message)
 
     sev = {"fail": 0, "warn": 0, "info": 0}
     for i in all_issues:
         sev[i.severity] += 1
 
-    # Block completeness
-    completeness: dict[str, str] = {}
-    for block in REQUIRED_BLOCKS:
-        v = canvas.get(block)
-        if not v:
-            completeness[block] = "empty"
-        elif isinstance(v, list) and len(v) == 0:
-            completeness[block] = "empty"
-        elif isinstance(v, dict) and not v:
-            completeness[block] = "empty"
-        else:
-            completeness[block] = "populated"
-
-    # Score
+    completeness = {b: ("populated" if canvas.get(b) else "empty") for b in REQUIRED_BLOCKS}
     populated_count = sum(1 for s in completeness.values() if s == "populated")
     completeness_pct = round((populated_count / len(REQUIRED_BLOCKS)) * 100)
-    penalty = sev["fail"] * 10 + sev["warn"] * 3 + sev["info"] * 1
-    quality_pct = max(0, completeness_pct - penalty)
-
+    actionable = sev["fail"] + sev["warn"]
+    # Ranked next actions: fails first, then warns; at most three.
+    rank = {"fail": 0, "warn": 1}
+    ranked = [i for i in sorted(all_issues, key=lambda i: rank.get(i.severity, 9))
+              if i.severity in rank][:3]
     return {
+        "verdict": "PASS" if actionable == 0 else f"FIX {actionable} issue{'s' if actionable != 1 else ''}",
         "canvas_name": canvas.get("canvas_name", ""),
         "as_of": canvas.get("as_of", ""),
+        "read": {"blocks_populated": populated_count, "blocks_total": len(REQUIRED_BLOCKS),
+                 "assumptions": len(canvas.get("assumptions") or [])},
         "completeness_pct": completeness_pct,
-        "quality_pct": quality_pct,
         "block_completeness": completeness,
         "severity_counts": sev,
-        "issues": [
-            {"severity": i.severity, "block": i.block, "message": i.message}
-            for i in all_issues
-        ],
+        "issues": [{"severity": i.severity, "block": i.block, "message": i.message, "fix": i.fix}
+                   for i in all_issues],
+        "next_actions": [f"[{i.block}] {i.fix}" for i in ranked],
     }
 
 
-def render_markdown(report: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# BMC Validation — {report.get('canvas_name','(unnamed)')}\n")
-    lines.append(f"_as of {report['as_of']}_\n")
-    lines.append(f"**Completeness:** {report['completeness_pct']}% of blocks populated")
-    lines.append(f"**Quality:** {report['quality_pct']}/100 (after issue penalties)\n")
+def render_text(report: dict[str, Any]) -> str:
     sc = report["severity_counts"]
-    lines.append(f"**Severity:** fail {sc['fail']} | warn {sc['warn']} | info {sc['info']}\n")
-    lines.append("## Block status")
-    lines.append("| Block | Status |")
-    lines.append("|-------|--------|")
-    for b, s in report["block_completeness"].items():
-        lines.append(f"| {b} | {s} |")
+    r = report["read"]
+    lines = [f"# BMC validation: {report.get('canvas_name') or '(unnamed)'}"]
+    if report["as_of"]:
+        lines.append(f"as of {report['as_of']}")
+    lines.append(f"Read: {r['blocks_populated']}/{r['blocks_total']} blocks populated "
+                 f"({report['completeness_pct']}%), {r['assumptions']} assumption(s)")
+    lines.append(f"Findings: fail {sc['fail']} | warn {sc['warn']} | info {sc['info']} "
+                 "(fail and warn need action; info is advice)")
+    empty = [b for b, st in report["block_completeness"].items() if st == "empty"]
+    if empty:
+        lines.append("Empty blocks: " + ", ".join(empty))
+    order = {"fail": 0, "warn": 1, "info": 2}
     lines.append("")
-    sev_order = {"fail": 0, "warn": 1, "info": 2}
-    sorted_issues = sorted(report["issues"], key=lambda i: sev_order.get(i["severity"], 9))
-    lines.append("## Issues")
-    if not sorted_issues:
-        lines.append("_No issues detected._")
-    else:
-        lines.append("| Severity | Block | Message |")
-        lines.append("|----------|-------|---------|")
-        for i in sorted_issues:
-            lines.append(f"| {i['severity']} | {i['block']} | {i['message']} |")
+    for i in sorted(report["issues"], key=lambda i: order.get(i["severity"], 9)):
+        lines.append(f"- {i['severity'].upper()} [{i['block']}] {i['message']}")
+        lines.append(f"    fix: {i['fix']}")
+    if report["next_actions"]:
+        lines.append("")
+        lines.append("Next actions:")
+        for n, a in enumerate(report["next_actions"], 1):
+            lines.append(f"{n}. {a}")
+    lines.append("")
+    lines.append(report["verdict"])
     return "\n".join(lines)
 
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(
-        description="Validate a Business Model Canvas",
+        description="Validate a Business Model Canvas. Exit 0 = no fail/warn findings, "
+                    "1 = findings to fix, 2 = unusable input.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
-    p.add_argument("--input", required=True, help="JSON canvas")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
+    p.add_argument("--input", required=True, help="JSON canvas file, or - for stdin")
+    p.add_argument("--format", choices=["text", "json", "markdown"], default="text",
+                   help="text (default) or json; 'markdown' is a legacy alias for text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     p.add_argument("--output", help="Write to file instead of stdout")
     return p.parse_args()
 
@@ -400,8 +470,12 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     args = parse_args()
     try:
-        canvas = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    except OSError as e:
+        raw = sys.stdin.read() if args.input == "-" else Path(args.input).read_text(encoding="utf-8")
+        if not raw.strip():
+            print("error: empty input (expected a JSON canvas object)", file=sys.stderr)
+            return 2
+        canvas = json.loads(raw)
+    except (OSError, UnicodeDecodeError) as e:
         print(f"error: cannot read input: {e}", file=sys.stderr)
         return 2
     except json.JSONDecodeError as e:
@@ -411,20 +485,29 @@ def main() -> int:
     if not isinstance(canvas, dict):
         print("error: top level must be a JSON object (see the schema in --help)", file=sys.stderr)
         return 2
+    errs = shape_errors(canvas)
+    if errs:
+        print("error: not a usable canvas: " + "; ".join(errs), file=sys.stderr)
+        return 2
     try:
         report = validate(canvas)
     except (AttributeError, TypeError, KeyError, ValueError) as e:
         print(f"error: unexpected input shape ({type(e).__name__}: {e})", file=sys.stderr)
         return 2
-    out = render_markdown(report) if args.format == "markdown" else json.dumps(report, indent=2)
+    as_json = args.json or args.format == "json"
+    out = json.dumps(report, indent=2) if as_json else render_text(report)
 
     if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
+        try:
+            Path(args.output).write_text(out + "\n", encoding="utf-8")
+        except OSError as e:
+            print(f"error: cannot write output: {e}", file=sys.stderr)
+            return 2
         print(f"wrote {args.output}", file=sys.stderr)
     else:
         print(out)
-    # Gate: 1 when any finding has severity "fail", else 0.
-    return 1 if report.get("severity_counts", {}).get("fail") else 0
+    sc = report["severity_counts"]
+    return 1 if sc["fail"] or sc["warn"] else 0
 
 
 if __name__ == "__main__":

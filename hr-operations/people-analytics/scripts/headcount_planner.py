@@ -1,286 +1,197 @@
 #!/usr/bin/env python3
 """
-Headcount Planner - Workforce planning calculations and scenario modeling.
+Headcount Planner - quarter-by-quarter headcount plan from growth and attrition rates.
 
-Reads current workforce data and computes future headcount needs based on
-growth targets, attrition assumptions, and hiring capacity. Supports
-multi-quarter forecasting and department-level breakdowns.
+Per department: expected attrition (backfills) + growth hires + approved open roles (filled in Q1)
+are the hires needed; an optional --hiring-capacity caps hires per quarter per department.
+Fractional attrition/growth is accumulated and rounded cumulatively, so small departments are not
+inflated by per-quarter rounding. Costs are shown only when avg_cost_per_hire / avg_salary are in
+the file; nothing is defaulted.
 
 Usage:
-    python headcount_planner.py --file workforce.csv --growth 0.15 --attrition 0.12
-    python headcount_planner.py --file workforce.csv --growth 0.15 --attrition 0.12 --quarters 4 --json
-    python headcount_planner.py --file workforce.csv --growth 0.20 --attrition 0.10 --hiring-capacity 15
+    python3 headcount_planner.py workforce.csv --growth 0.15 --attrition 0.12
+    python3 headcount_planner.py --file workforce.csv --growth 0.15 --attrition 0.12 --hiring-capacity 3 --format json
 
-Input CSV columns:
-    department          - Department name
-    current_headcount   - Current headcount in department
-    open_roles          - Number of open/approved roles
-    attrition_rate      - Department-specific attrition rate (optional, overrides --attrition)
-    avg_cost_per_hire   - Average cost per hire for department (optional)
-    avg_salary          - Average salary for department (optional)
-    growth_rate         - Department-specific growth rate (optional, overrides --growth)
+Columns: department, current_headcount (required); open_roles, attrition_rate, growth_rate
+         (annual fractions, override the flags per row), hiring_capacity (hires per quarter,
+         overrides --hiring-capacity per row), avg_cost_per_hire, avg_salary (optional).
 
-Output: Quarter-by-quarter headcount plan with hiring needs, costs, and gap analysis.
+Exit codes: 0 every department reaches its target, 1 at least one department falls short of
+            its target (capacity-limited), 2 unusable input.
 """
 
 import argparse
-import csv
 import json
 import math
 import os
 import sys
 
-
-def read_csv(path: str) -> list:
-    """Read CSV file and return list of dicts."""
-    if not os.path.isfile(path):
-        print(f"Error: File not found: {path}", file=sys.stderr)
-        sys.exit(1)
-    with open(path, "r", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        rows = list(reader)
-    required = {"department", "current_headcount"}
-    if rows:
-        missing = required - set(rows[0].keys())
-        if missing:
-            print(f"Error: Missing required columns: {', '.join(missing)}", file=sys.stderr)
-            sys.exit(1)
-    return rows
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from people_common import add_format, die, num, read_csv, want_json  # noqa: E402
 
 
-def safe_float(val: str, default: float = 0.0) -> float:
-    """Safely parse float."""
-    try:
-        return float(val)
-    except (ValueError, TypeError):
-        return default
+def rnd(x):
+    return int(math.floor(x + 0.5))
 
 
-def safe_int(val: str, default: int = 0) -> int:
-    """Safely parse int."""
-    try:
-        return int(float(val))
-    except (ValueError, TypeError):
-        return default
-
-
-def forecast_department(dept: dict, growth_rate: float, attrition_rate: float,
-                        quarters: int, hiring_capacity: int = None) -> dict:
-    """Forecast headcount for a single department over N quarters."""
-    name = dept["department"]
-    current_hc = safe_int(dept.get("current_headcount", 0))
-    open_roles = safe_int(dept.get("open_roles", 0))
-    dept_attrition = safe_float(dept.get("attrition_rate"), attrition_rate)
-    dept_growth = safe_float(dept.get("growth_rate"), growth_rate)
-    avg_cost = safe_float(dept.get("avg_cost_per_hire", 4500))
-    avg_salary = safe_float(dept.get("avg_salary", 100000))
-
-    # Quarterly rates
-    quarterly_attrition = dept_attrition / 4
-    quarterly_growth = dept_growth / 4
-
-    # Target headcount at end of planning horizon
-    target_hc = math.ceil(current_hc * (1 + dept_growth))
-
-    quarterly_plan = []
-    running_hc = current_hc
-    total_hires_needed = 0
-    total_cost = 0
-    total_salary_cost = 0
-
+def project(hc, open_roles, growth, attr, quarters, cap):
+    """Run the quarter loop. Returns (plan rows, final headcount)."""
+    plan, running = [], hc
+    cum_attr = cum_grow = 0.0
+    done_attr = done_grow = 0
     for q in range(1, quarters + 1):
-        # Expected attrition this quarter
-        expected_attrition = math.ceil(running_hc * quarterly_attrition)
-
-        # Growth hires this quarter
-        growth_target = math.ceil(current_hc * quarterly_growth)
-
-        # Total hires needed = backfill + growth + remaining open roles
-        backfill = expected_attrition
-        growth_hires = growth_target
-        open_fill = open_roles if q == 1 else 0  # Fill open roles in Q1
-
-        total_q_hires = backfill + growth_hires + open_fill
-
-        # Apply hiring capacity constraint
-        if hiring_capacity is not None:
-            total_q_hires = min(total_q_hires, hiring_capacity)
-
-        # Net change
-        net_change = total_q_hires - expected_attrition
-
-        # End of quarter headcount
-        end_hc = running_hc + net_change
-
-        # Costs
-        hiring_cost = total_q_hires * avg_cost
-        incremental_salary = total_q_hires * avg_salary * 0.25  # Partial quarter
-
-        quarterly_plan.append({
-            "quarter": f"Q{q}",
-            "start_headcount": running_hc,
-            "expected_attrition": expected_attrition,
-            "backfill_hires": backfill,
-            "growth_hires": growth_hires,
-            "open_role_fills": open_fill,
-            "total_hires": total_q_hires,
-            "net_change": net_change,
-            "end_headcount": end_hc,
-            "hiring_cost": round(hiring_cost),
-            "incremental_salary_cost": round(incremental_salary),
-        })
-
-        total_hires_needed += total_q_hires
-        total_cost += hiring_cost
-        total_salary_cost += incremental_salary
-        running_hc = end_hc
-
-    gap = target_hc - running_hc
-
-    return {
-        "department": name,
-        "current_headcount": current_hc,
-        "open_roles": open_roles,
-        "target_headcount": target_hc,
-        "final_headcount": running_hc,
-        "gap_to_target": gap,
-        "growth_rate": dept_growth,
-        "attrition_rate": dept_attrition,
-        "total_hires_needed": total_hires_needed,
-        "total_hiring_cost": round(total_cost),
-        "total_incremental_salary": round(total_salary_cost),
-        "quarterly_plan": quarterly_plan,
-    }
+        cum_attr += running * attr / 4
+        cum_grow += hc * growth / 4
+        a = rnd(cum_attr) - done_attr
+        g = rnd(cum_grow) - done_grow
+        done_attr += a
+        done_grow += g
+        op = open_roles if q == 1 else 0
+        need = a + g + op
+        hires = min(need, cap) if cap is not None else need
+        end = running + hires - a
+        plan.append({"quarter": f"Q{q}", "start_headcount": running, "expected_attrition": a,
+                     "growth_hires": g, "open_role_fills": op, "hires_needed": need,
+                     "hires": hires, "unfilled": need - hires, "end_headcount": end})
+        running = end
+    return plan, running
 
 
-def compute_org_summary(forecasts: list) -> dict:
-    """Compute organization-level summary."""
-    total_current = sum(f["current_headcount"] for f in forecasts)
-    total_target = sum(f["target_headcount"] for f in forecasts)
-    total_final = sum(f["final_headcount"] for f in forecasts)
-    total_hires = sum(f["total_hires_needed"] for f in forecasts)
-    total_hiring_cost = sum(f["total_hiring_cost"] for f in forecasts)
-    total_salary_cost = sum(f["total_incremental_salary"] for f in forecasts)
-    total_open = sum(f["open_roles"] for f in forecasts)
-
-    # Aggregate quarterly
-    quarters_count = len(forecasts[0]["quarterly_plan"]) if forecasts else 0
-    quarterly_totals = []
-    for q in range(quarters_count):
-        q_data = {
-            "quarter": f"Q{q+1}",
-            "total_hires": sum(f["quarterly_plan"][q]["total_hires"] for f in forecasts),
-            "total_attrition": sum(f["quarterly_plan"][q]["expected_attrition"] for f in forecasts),
-            "net_change": sum(f["quarterly_plan"][q]["net_change"] for f in forecasts),
-            "hiring_cost": sum(f["quarterly_plan"][q]["hiring_cost"] for f in forecasts),
-        }
-        quarterly_totals.append(q_data)
-
-    return {
-        "current_total_headcount": total_current,
-        "target_total_headcount": total_target,
-        "projected_final_headcount": total_final,
-        "total_open_roles": total_open,
-        "total_hires_needed": total_hires,
-        "total_hiring_cost": total_hiring_cost,
-        "total_incremental_salary_cost": total_salary_cost,
-        "total_investment": total_hiring_cost + total_salary_cost,
-        "net_growth": total_final - total_current,
-        "net_growth_pct": round((total_final - total_current) / total_current * 100, 1) if total_current > 0 else 0,
-        "quarterly_totals": quarterly_totals,
-    }
-
-
-def format_human(forecasts: list, summary: dict, quarters: int) -> str:
-    """Format results for human-readable output."""
-    lines = []
-    lines.append("=" * 75)
-    lines.append("WORKFORCE HEADCOUNT PLAN")
-    lines.append("=" * 75)
-    lines.append("")
-    lines.append(f"  Planning Horizon:          {quarters} quarters")
-    lines.append(f"  Current Headcount:         {summary['current_total_headcount']}")
-    lines.append(f"  Target Headcount:          {summary['target_total_headcount']}")
-    lines.append(f"  Projected Final:           {summary['projected_final_headcount']}")
-    lines.append(f"  Net Growth:                {summary['net_growth']} ({summary['net_growth_pct']}%)")
-    lines.append(f"  Open Roles to Fill:        {summary['total_open_roles']}")
-    lines.append(f"  Total Hires Needed:        {summary['total_hires_needed']}")
-    lines.append(f"  Total Hiring Cost:         ${summary['total_hiring_cost']:,.0f}")
-    lines.append(f"  Incremental Salary Cost:   ${summary['total_incremental_salary_cost']:,.0f}")
-    lines.append(f"  Total Investment:          ${summary['total_investment']:,.0f}")
-
-    # Quarterly overview
-    lines.append("")
-    lines.append("-" * 75)
-    lines.append("QUARTERLY OVERVIEW (ALL DEPARTMENTS)")
-    lines.append("-" * 75)
-    lines.append(f"  {'Quarter':<10} {'Hires':>8} {'Attrition':>10} {'Net':>8} {'Hiring Cost':>14}")
-    lines.append(f"  {'-'*10} {'-'*8} {'-'*10} {'-'*8} {'-'*14}")
-    for qt in summary["quarterly_totals"]:
-        lines.append(f"  {qt['quarter']:<10} {qt['total_hires']:>8} {qt['total_attrition']:>10} {qt['net_change']:>+8} ${qt['hiring_cost']:>12,.0f}")
-
-    # Department detail
-    lines.append("")
-    lines.append("-" * 75)
-    lines.append("DEPARTMENT BREAKDOWN")
-    lines.append("-" * 75)
-    lines.append(f"  {'Department':<20} {'Current':>8} {'Target':>8} {'Final':>8} {'Hires':>8} {'Gap':>6} {'Cost':>12}")
-    lines.append(f"  {'-'*20} {'-'*8} {'-'*8} {'-'*8} {'-'*8} {'-'*6} {'-'*12}")
-    for f in forecasts:
-        lines.append(
-            f"  {f['department']:<20} {f['current_headcount']:>8} {f['target_headcount']:>8} "
-            f"{f['final_headcount']:>8} {f['total_hires_needed']:>8} {f['gap_to_target']:>+6} "
-            f"${f['total_hiring_cost']:>10,.0f}"
-        )
-
-    # Detailed quarterly plans per department
-    for f in forecasts:
-        lines.append("")
-        lines.append(f"  --- {f['department']} (Attrition: {f['attrition_rate']*100:.0f}%, Growth: {f['growth_rate']*100:.0f}%) ---")
-        lines.append(f"  {'Qtr':<6} {'Start':>7} {'Attrit':>7} {'Back':>6} {'Grow':>6} {'Open':>6} {'Total':>6} {'End':>7}")
-        for qp in f["quarterly_plan"]:
-            lines.append(
-                f"  {qp['quarter']:<6} {qp['start_headcount']:>7} {qp['expected_attrition']:>7} "
-                f"{qp['backfill_hires']:>6} {qp['growth_hires']:>6} {qp['open_role_fills']:>6} "
-                f"{qp['total_hires']:>6} {qp['end_headcount']:>7}"
-            )
-
-    lines.append("")
-    return "\n".join(lines)
+def forecast(row, line, g_default, a_default, quarters, cap_default):
+    name = row["department"]
+    hc, st = num(row.get("current_headcount"))
+    if st != "ok" or hc < 0 or hc != int(hc):
+        return None, f"line {line} ({name or '?'}): current_headcount={row.get('current_headcount')!r} is not a whole number >= 0"
+    hc = int(hc)
+    out = {}
+    for col, default in (("attrition_rate", a_default), ("growth_rate", g_default)):
+        v, st = num(row.get(col))
+        if st == "invalid":
+            return None, f"line {line} ({name}): {col}={row.get(col)!r} is not a number"
+        v = default if v is None else v
+        if v is None:
+            return None, f"line {line} ({name}): no {col} in the row and no --{'attrition' if col.startswith('a') else 'growth'} flag"
+        if not -1 <= v <= 1.5 or (col == "attrition_rate" and v < 0):
+            return None, f"line {line} ({name}): {col}={v:g} must be an annual fraction (0.12 = 12%), not a percent"
+        out[col] = v
+    cap, st = num(row.get("hiring_capacity"))
+    if st == "invalid" or (cap is not None and (cap < 0 or cap != int(cap))):
+        return None, f"line {line} ({name}): hiring_capacity={row.get('hiring_capacity')!r} is not a whole number >= 0"
+    cap = int(cap) if cap is not None else cap_default
+    orv, st = num(row.get("open_roles"))
+    if st == "invalid" or (orv is not None and (orv < 0 or orv != int(orv))):
+        return None, f"line {line} ({name}): open_roles={row.get('open_roles')!r} is not a whole number >= 0"
+    open_roles = int(orv or 0)
+    cost, cst = num(row.get("avg_cost_per_hire"))
+    sal, sst = num(row.get("avg_salary"))
+    if "invalid" in (cst, sst):
+        return None, f"line {line} ({name}): avg_cost_per_hire/avg_salary must be numeric"
+    growth, attr = out["growth_rate"], out["attrition_rate"]
+    target = rnd(hc * (1 + growth))
+    plan, final = project(hc, open_roles, growth, attr, quarters, cap)
+    total_hires = sum(p["hires"] for p in plan)
+    uncapped_plan, _ = project(hc, open_roles, growth, attr, quarters, None)
+    needed_cap = max(p["hires_needed"] for p in uncapped_plan)
+    res = {"department": name, "current_headcount": hc, "open_roles": open_roles, "growth_rate": growth,
+           "attrition_rate": attr, "hiring_capacity": cap, "target_headcount": target, "final_headcount": final,
+           "gap_to_target": target - final, "total_hires": total_hires,
+           "capacity_needed_per_quarter": needed_cap,
+           "hiring_cost": round(total_hires * cost) if cost is not None else None,
+           "net_new_salary_runrate": round((final - hc) * sal) if sal is not None else None,
+           "quarterly_plan": plan}
+    return res, None
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Workforce headcount planning and scenario modeling."
-    )
-    parser.add_argument("--file", required=True, help="Path to workforce data CSV")
-    parser.add_argument("--growth", type=float, required=True, help="Annual growth rate (e.g., 0.15 for 15%%)")
-    parser.add_argument("--attrition", type=float, required=True, help="Annual attrition rate (e.g., 0.12 for 12%%)")
-    parser.add_argument("--quarters", type=int, default=4, help="Number of quarters to forecast (default: 4)")
-    parser.add_argument("--hiring-capacity", type=int, default=None, help="Max hires per quarter per department")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    args = parser.parse_args()
+    p = argparse.ArgumentParser(description="Quarter-by-quarter headcount plan.")
+    p.add_argument("input", nargs="?", help="workforce CSV (or --file / --input); '-' reads stdin")
+    p.add_argument("--file", "--input", dest="file", help="workforce CSV")
+    p.add_argument("--growth", type=float, default=None, help="annual growth rate, 0.15 = 15%% (rows may override)")
+    p.add_argument("--attrition", type=float, default=None, help="annual attrition rate, 0.12 = 12%% (rows may override)")
+    p.add_argument("--quarters", type=int, default=4, help="quarters to plan (default 4)")
+    p.add_argument("--hiring-capacity", type=int, default=None, help="max hires per quarter per department")
+    add_format(p)
+    a = p.parse_args()
 
-    rows = read_csv(args.file)
-    if not rows:
-        print("Error: No data found in CSV file.", file=sys.stderr)
-        sys.exit(1)
+    path = a.file or a.input
+    if not path:
+        die("no input file: pass workforce.csv or --file workforce.csv")
+    if not 1 <= a.quarters <= 40:
+        die("--quarters must be between 1 and 40")
+    if a.hiring_capacity is not None and a.hiring_capacity < 0:
+        die("--hiring-capacity must be 0 or more")
+    for flag, val, lo in (("--growth", a.growth, -1), ("--attrition", a.attrition, 0)):
+        if val is not None and not lo <= val <= 1.5:
+            die(f"{flag} {val:g} must be an annual fraction (0.12 = 12%), not a percent")
+    rows, _ = read_csv(path, ["department", "current_headcount"], "workforce CSV")
 
-    forecasts = []
-    for row in rows:
-        forecast = forecast_department(row, args.growth, args.attrition, args.quarters, args.hiring_capacity)
-        forecasts.append(forecast)
+    fcs, bad = [], []
+    for i, row in enumerate(rows, start=2):
+        if not row.get("department"):
+            bad.append(f"line {i}: department is blank")
+            continue
+        f, err = forecast(row, i, a.growth, a.attrition, a.quarters, a.hiring_capacity)
+        (fcs.append(f) if f else bad.append(err))
+    if not fcs:
+        die(f"no department could be planned; first problem: {bad[0]}")
 
-    summary = compute_org_summary(forecasts)
+    short = [f for f in fcs if f["gap_to_target"] > 0]
+    tot = lambda k: sum(f[k] for f in fcs)  # noqa: E731
+    costs_known = all(f["hiring_cost"] is not None for f in fcs)
+    sal_known = all(f["net_new_salary_runrate"] is not None for f in fcs)
+    summary = {"current_headcount": tot("current_headcount"), "target_headcount": tot("target_headcount"),
+               "projected_headcount": tot("final_headcount"), "total_hires": tot("total_hires"),
+               "total_open_roles": tot("open_roles"),
+               "hiring_cost": tot("hiring_cost") if costs_known else None,
+               "net_new_salary_runrate": tot("net_new_salary_runrate") if sal_known else None}
+    findings = []
+    for f in short:
+        findings.append({"department": f["department"],
+                         "finding": (f"{f['department']}: plan ends at {f['final_headcount']} vs target {f['target_headcount']} "
+                                     f"(short {f['gap_to_target']}) with hiring capacity {f['hiring_capacity']}/quarter"),
+                         "fix": (f"Raise per-quarter hiring capacity for {f['department']} to "
+                                 f"{f['capacity_needed_per_quarter']} (needed in the busiest quarter), or lower its growth target")})
+    verdict = (f"FIX {len(short)} of {len(fcs)} departments miss their target headcount" if short
+               else f"PASS: all {len(fcs)} departments reach their target headcount")
+    actions = [x["fix"] for x in findings][:3]
+    if bad and len(actions) < 3:
+        actions.append(f"Fix {len(bad)} unplanned row(s) listed under 'Not planned' and re-run.")
+    table = ["| Department | Current | Target | Projected | Hires | Gap |", "|---|---|---|---|---|---|"]
+    table += [f"| {f['department']} | {f['current_headcount']} | {f['target_headcount']} | {f['final_headcount']} | {f['total_hires']} | {f['gap_to_target']:+d} |" for f in fcs]
+    table_md = "\n".join(table)
 
-    if args.json:
-        output = {
-            "summary": summary,
-            "departments": forecasts,
-        }
-        print(json.dumps(output, indent=2))
+    if want_json(a):
+        print(json.dumps({"verdict": verdict, "exit_code": 1 if short else 0,
+                          "read": {"rows": len(rows), "planned": len(fcs), "not_planned": bad},
+                          "assumptions": "open roles are added to Q1 hires on top of growth hires; hires start at the start of the quarter; rates are annual and applied quarterly (/4)",
+                          "summary": summary, "findings": findings, "departments": fcs,
+                          "next_actions": actions, "artifact": {"plan_markdown": table_md}}, indent=2))
     else:
-        print(format_human(forecasts, summary, args.quarters))
+        out = [f"Read {len(rows)} rows, planned {len(fcs)}, not planned {len(bad)}; horizon {a.quarters} quarters", verdict, "",
+               f"Headcount {summary['current_headcount']} -> projected {summary['projected_headcount']} "
+               f"(target {summary['target_headcount']}); hires {summary['total_hires']}; open roles in Q1 {summary['total_open_roles']}"]
+        out.append("Hiring cost: " + (f"${summary['hiring_cost']:,}" if costs_known else "n/a (avg_cost_per_hire missing in file)"))
+        out.append("Net-new salary run-rate: " + (f"${summary['net_new_salary_runrate']:,}/yr" if sal_known else "n/a (avg_salary missing in file)"))
+        out.append("Assumptions: open roles are added to Q1 hires on top of growth hires; rates are annual, applied /4 per quarter.")
+        out += ["", "Plan (paste-ready):", table_md, ""]
+        for f in fcs:
+            out.append(f"{f['department']} (growth {f['growth_rate']:.0%}, attrition {f['attrition_rate']:.0%})")
+            for q in f["quarterly_plan"]:
+                un = f"  unfilled {q['unfilled']}" if q["unfilled"] else ""
+                out.append(f"  {q['quarter']}: start {q['start_headcount']}  attrition {q['expected_attrition']}  growth {q['growth_hires']}"
+                           f"  open {q['open_role_fills']}  hires {q['hires']}  end {q['end_headcount']}{un}")
+        if findings:
+            out.append("\nFindings:")
+            for x in findings:
+                out += [f"  - {x['finding']}", f"    fix: {x['fix']}"]
+        if bad:
+            out.append("\nNot planned:")
+            out += [f"  {b}" for b in bad[:20]]
+        if actions:
+            out += ["", "Next actions:"] + [f"  {i}. {x}" for i, x in enumerate(actions, 1)]
+        out += ["", verdict]
+        print("\n".join(out))
+    sys.exit(1 if short else 0)
 
 
 if __name__ == "__main__":

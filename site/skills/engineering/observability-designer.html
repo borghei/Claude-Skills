@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Observability Designer - Claude Skills</title>
-  <meta name="description" content="Design observability strategies: SLI/SLO frameworks, alerting, and dashboards. Use when instrumenting a production service, tuning alert rules, designing Grafana dashboards, defining SLOs and error bu">
+  <meta name="description" content="Generate SLI/SLO frameworks with error budgets and burn-rate alerts, audit alert rules for noise, duplicates, coverage gaps and missing runbooks, and generate Grafana dashboard JSON. Use when instrume">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/observability-designer.html">
   <meta property="og:title" content="Observability Designer - Claude Skills">
-  <meta property="og:description" content="Design observability strategies: SLI/SLO frameworks, alerting, and dashboards. Use when instrumenting a production service, tuning alert rules, designing Grafana dashboards, defining SLOs and error bu">
+  <meta property="og:description" content="Generate SLI/SLO frameworks with error budgets and burn-rate alerts, audit alert rules for noise, duplicates, coverage gaps and missing runbooks, and generate Grafana dashboard JSON. Use when instrume">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/observability-designer.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Observability Designer", "description": "Design observability strategies: SLI/SLO frameworks, alerting, and dashboards. Use when instrumenting a production service, tuning alert rules, designing Grafana dashboards, defining SLOs and error budgets, or reducing alert fatigue.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/observability-designer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Observability Designer", "description": "Generate SLI/SLO frameworks with error budgets and burn-rate alerts, audit alert rules for noise, duplicates, coverage gaps and missing runbooks, and generate Grafana dashboard JSON. Use when instrumenting a production service, tuning or reviewing an alerts.json, defining SLOs and error budgets, building a dashboard, or reducing alert fatigue.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/observability-designer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Observability Designer</h1>
-    <p class="page-subtitle">Design observability strategies: SLI/SLO frameworks, alerting, and dashboards. Use when instrumenting a production service, tuning alert rules, designing Grafana dashboards, defining SLOs and error budgets, or reducing alert fatigue.</p>
+    <p class="page-subtitle">Generate SLI/SLO frameworks with error budgets and burn-rate alerts, audit alert rules for noise, duplicates, coverage gaps and missing runbooks, and generate Grafana dashboard JSON. Use when instrumenting a production service, tuning or reviewing an alerts.json, defining SLOs and error budgets, building a dashboard, or reducing alert fatigue.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.2.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">observability</span><span class="tag">slo</span><span class="tag">alerting</span><span class="tag">dashboards</span><span class="tag">monitoring</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Observability Designer (Engineering domain).
 
-Design observability strategies: SLI/SLO frameworks, alerting, and dashboards. Use when instrumenting a production service, tuning alert rules, designing Grafana dashboards, defining SLOs and error budgets, or reducing alert fatigue.
+Generate SLI/SLO frameworks with error budgets and burn-rate alerts, audit alert rules for noise, duplicates, coverage gaps and missing runbooks, and generate Grafana dashboard JSON. Use when instrumenting a production service, tuning or reviewing an alerts.json, defining SLOs and error budgets, building a dashboard, or reducing alert fatigue.
 
 Design production-ready observability strategies that combine the three pillars (metrics, logs, traces) with SLI/SLO frameworks, golden-signals monitoring, multi-window burn-rate alerting, and alert-noise optimization. - **SLI/SLO frameworks** — select SLIs from the golden signals, map them to Prome
 
@@ -415,7 +417,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Observability Designer (Engineering domain).
 
-Design observability strategies: SLI/SLO frameworks, alerting, and dashboards. Use when instrumenting a production service, tuning alert rules, designing Grafana dashboards, defining SLOs and error budgets, or reducing alert fatigue.
+Generate SLI/SLO frameworks with error budgets and burn-rate alerts, audit alert rules for noise, duplicates, coverage gaps and missing runbooks, and generate Grafana dashboard JSON. Use when instrumenting a production service, tuning or reviewing an alerts.json, defining SLOs and error budgets, building a dashboard, or reducing alert fatigue.
 
 Design production-ready observability strategies that combine the three pillars (metrics, logs, traces) with SLI/SLO frameworks, golden-signals monitoring, multi-window burn-rate alerting, and alert-noise optimization. - **SLI/SLO frameworks** — select SLIs from the golden signals, map them to Prome
 
@@ -453,7 +455,7 @@ Design production-ready observability strategies that combine the three pillars 
 
 - **SLI/SLO frameworks** — select SLIs from the golden signals, map them to Prometheus expressions, set SLO targets by criticality tier, and compute error budgets.
 - **Burn-rate alerting** — multi-window burn-rate rules with severity routing, hysteresis, suppression, and grouping to keep alert noise below 10%.
-- **Dashboard design** — Grafana specs following the Overview &gt; Service &gt; Component &gt; Instance hierarchy, ≤7 panels per screen, role-based views (SRE/Dev/Exec/Ops).
+- **Dashboard design** — Grafana specs following the Overview &gt; Service &gt; Component &gt; Instance hierarchy, role-based views (SRE/Dev/Exec/Ops).
 - **Structured logging &amp; tracing** — JSON log format with correlation IDs, log-level discipline, and head/tail/adaptive trace sampling strategies.
 - **Runbooks &amp; validation** — runbook template per critical alert; coverage validation that every T1 service has metrics, logs, traces, and a runbook.
 - **Cost optimization** — metric/log/trace retention tiers and cardinality management.
@@ -479,11 +481,39 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools Overview
 
+All three read your file (or flags), write nothing unless you pass `--output`/`--report`/`--doc-output`, and support `--format text|json`.
+
 | Tool | Purpose | Command |
 |------|---------|---------|
-| `slo_designer.py` | Generate SLI/SLO framework, error budgets, and burn-rate alerts from a service definition | `python scripts/slo_designer.py --service-type api --criticality high --user-facing true` |
-| `alert_optimizer.py` | Analyze alert configs for noise, coverage gaps, and duplicates; emit an optimization report | `python scripts/alert_optimizer.py --input alerts.json --analyze-only` |
-| `dashboard_generator.py` | Produce Grafana-compatible dashboard JSON with golden signals and role-based views | `python scripts/dashboard_generator.py --service-type api --name &quot;Payment Service&quot;` |
+| `slo_designer.py` | SLIs, SLOs, error budgets and multi-window burn-rate alert conditions from a service definition | `python3 scripts/slo_designer.py assets/sample_service_api.json` |
+| `alert_optimizer.py` | Audit alert rules: noisy alerts, duplicates, missing golden signals, missing runbooks, fatigue | `python3 scripts/alert_optimizer.py assets/sample_alerts.json` |
+| `dashboard_generator.py` | Dashboard spec (or Grafana JSON with `--grafana`) with golden signals and role views (`--role sre\|developer\|executive\|ops`) | `python3 scripts/dashboard_generator.py assets/sample_service_api.json` |
+
+Service definition (SLO designer and dashboard generator) requires `name`, `type` (api, web, database, queue, batch, ml), `criticality` (critical, high, medium, low); the SLO designer also requires `user_facing` (true/false). Missing fields are rejected, never defaulted. Alert rules file: `{&quot;alerts&quot;: [{&quot;alert&quot;, &quot;expr&quot;, &quot;for&quot;, &quot;labels&quot;, &quot;annotations&quot;, &quot;historical_data&quot;}]}`; an optional `services` list enables per-service coverage checks. Without flags: `--service-type api --criticality high --user-facing true --service-name checkout`.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `slo_designer`/`dashboard_generator`: generated. `alert_optimizer`: no findings |
+| 1 | `alert_optimizer` only: findings to act on (`FIX n issues`) |
+| 2 | Unusable input: missing/unreadable file, invalid JSON, no alerts, missing or invalid service fields. One-line message on stderr |
+
+## Example
+
+```
+$ python3 scripts/alert_optimizer.py assets/sample_alerts.json
+Read 10 alerts; 0 have no historical_data (fire rate not measured, not guessed)
+
+1. [service-without-alerts] user-service
+   input:     service user-service: 0 alerts
+   rule:      every listed service needs alerts (threshold: &gt;= 1 alert)
+   fix:       Add an availability alert, e.g. `up{service=&quot;user-service&quot;} == 0` for 1m
+...
+FIX 9 issues
+```
+
+Each finding quotes your expression, names the rule and threshold, and gives the fix. Thresholds marked &quot;internal heuristic&quot; are not industry standards; golden signals and burn-rate windows cite the Google SRE book (2016) and SRE Workbook (2018). Without `historical_data` an alert&#x27;s firing rate is reported as not measured, not guessed. `--output optimized.json` writes a corrected rule set; added alerts are templates whose metric names and thresholds you must replace.
 
 ## Reference Documentation
 
@@ -514,9 +544,12 @@ Load the reference that matches the task — keep this file lean and pull detail
 
 | File | Purpose |
 |------|---------|
-| `scripts/slo_designer.py`, `scripts/alert_optimizer.py`, `scripts/dashboard_generator.py` | Stdlib CLIs; exit 0 on success, 2 on unusable input |
+| `scripts/slo_designer.py`, `scripts/alert_optimizer.py`, `scripts/dashboard_generator.py` | Stdlib CLIs; see Exit Codes |
 | `assets/sample_service_api.json`, `assets/sample_service_web.json` | Service definitions for the SLO designer and dashboard generator |
-| `assets/sample_alerts.json` | Ten alert rules with noise and duplication for the optimizer |
+| `assets/sample_alerts.json`, `assets/flawed_alerts.json` | Alert rules with noise, duplicates and gaps (exit 1) |
+| `assets/sound_alerts.json` | Clean alert rules (exit 0) |
+| `assets/malformed_alerts.json`, `assets/malformed_service.json` | Unusable input (exit 2) |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
 
 The dashboard generator emits Grafana JSON with `schemaVersion` 30; current Grafana versions migrate older schema versions on import, so check the result in your Grafana before committing it.
 
@@ -560,7 +593,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Observability Designer&quot;**
-   - Description: &quot;Design observability strategies: SLI/SLO frameworks, alerting, and dashboards. Use when instrumenting a production service, tuning alert rules, designing Grafana dashboards, defining SLOs and error budgets, or reducing alert fatigue.&quot;
+   - Description: &quot;Generate SLI/SLO frameworks with error budgets and burn-rate alerts, audit alert rules for noise, duplicates, coverage gaps and missing runbooks, and generate Grafana dashboard JSON. Use when instrumenting a production service, tuning or reviewing an alerts.json, defining SLOs and error budgets, building a dashboard, or reducing alert fatigue.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -591,7 +624,7 @@ Design production-ready observability strategies that combine the three pillars 
 
 - **SLI/SLO frameworks** — select SLIs from the golden signals, map them to Prometheus expressions, set SLO targets by criticality tier, and compute error budgets.
 - **Burn-rate alerting** — multi-window burn-rate rules with severity routing, hysteresis, suppression, and grouping to keep alert noise below 10%.
-- **Dashboard design** — Grafana specs following the Overview &gt; Service &gt; Component &gt; Instance hierarchy, ≤7 panels per screen, role-based views (SRE/Dev/Exec/Ops).
+- **Dashboard design** — Grafana specs following the Overview &gt; Service &gt; Component &gt; Instance hierarchy, role-based views (SRE/Dev/Exec/Ops).
 - **Structured logging &amp; tracing** — JSON log format with correlation IDs, log-level discipline, and head/tail/adaptive trace sampling strategies.
 - **Runbooks &amp; validation** — runbook template per critical alert; coverage validation that every T1 service has metrics, logs, traces, and a runbook.
 - **Cost optimization** — metric/log/trace retention tiers and cardinality management.
@@ -617,11 +650,39 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools Overview
 
+All three read your file (or flags), write nothing unless you pass `--output`/`--report`/`--doc-output`, and support `--format text|json`.
+
 | Tool | Purpose | Command |
 |------|---------|---------|
-| `slo_designer.py` | Generate SLI/SLO framework, error budgets, and burn-rate alerts from a service definition | `python scripts/slo_designer.py --service-type api --criticality high --user-facing true` |
-| `alert_optimizer.py` | Analyze alert configs for noise, coverage gaps, and duplicates; emit an optimization report | `python scripts/alert_optimizer.py --input alerts.json --analyze-only` |
-| `dashboard_generator.py` | Produce Grafana-compatible dashboard JSON with golden signals and role-based views | `python scripts/dashboard_generator.py --service-type api --name &quot;Payment Service&quot;` |
+| `slo_designer.py` | SLIs, SLOs, error budgets and multi-window burn-rate alert conditions from a service definition | `python3 scripts/slo_designer.py assets/sample_service_api.json` |
+| `alert_optimizer.py` | Audit alert rules: noisy alerts, duplicates, missing golden signals, missing runbooks, fatigue | `python3 scripts/alert_optimizer.py assets/sample_alerts.json` |
+| `dashboard_generator.py` | Dashboard spec (or Grafana JSON with `--grafana`) with golden signals and role views (`--role sre\|developer\|executive\|ops`) | `python3 scripts/dashboard_generator.py assets/sample_service_api.json` |
+
+Service definition (SLO designer and dashboard generator) requires `name`, `type` (api, web, database, queue, batch, ml), `criticality` (critical, high, medium, low); the SLO designer also requires `user_facing` (true/false). Missing fields are rejected, never defaulted. Alert rules file: `{&quot;alerts&quot;: [{&quot;alert&quot;, &quot;expr&quot;, &quot;for&quot;, &quot;labels&quot;, &quot;annotations&quot;, &quot;historical_data&quot;}]}`; an optional `services` list enables per-service coverage checks. Without flags: `--service-type api --criticality high --user-facing true --service-name checkout`.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `slo_designer`/`dashboard_generator`: generated. `alert_optimizer`: no findings |
+| 1 | `alert_optimizer` only: findings to act on (`FIX n issues`) |
+| 2 | Unusable input: missing/unreadable file, invalid JSON, no alerts, missing or invalid service fields. One-line message on stderr |
+
+## Example
+
+```
+$ python3 scripts/alert_optimizer.py assets/sample_alerts.json
+Read 10 alerts; 0 have no historical_data (fire rate not measured, not guessed)
+
+1. [service-without-alerts] user-service
+   input:     service user-service: 0 alerts
+   rule:      every listed service needs alerts (threshold: &gt;= 1 alert)
+   fix:       Add an availability alert, e.g. `up{service=&quot;user-service&quot;} == 0` for 1m
+...
+FIX 9 issues
+```
+
+Each finding quotes your expression, names the rule and threshold, and gives the fix. Thresholds marked &quot;internal heuristic&quot; are not industry standards; golden signals and burn-rate windows cite the Google SRE book (2016) and SRE Workbook (2018). Without `historical_data` an alert&#x27;s firing rate is reported as not measured, not guessed. `--output optimized.json` writes a corrected rule set; added alerts are templates whose metric names and thresholds you must replace.
 
 ## Reference Documentation
 
@@ -652,9 +713,12 @@ Load the reference that matches the task — keep this file lean and pull detail
 
 | File | Purpose |
 |------|---------|
-| `scripts/slo_designer.py`, `scripts/alert_optimizer.py`, `scripts/dashboard_generator.py` | Stdlib CLIs; exit 0 on success, 2 on unusable input |
+| `scripts/slo_designer.py`, `scripts/alert_optimizer.py`, `scripts/dashboard_generator.py` | Stdlib CLIs; see Exit Codes |
 | `assets/sample_service_api.json`, `assets/sample_service_web.json` | Service definitions for the SLO designer and dashboard generator |
-| `assets/sample_alerts.json` | Ten alert rules with noise and duplication for the optimizer |
+| `assets/sample_alerts.json`, `assets/flawed_alerts.json` | Alert rules with noise, duplicates and gaps (exit 1) |
+| `assets/sound_alerts.json` | Clean alert rules (exit 0) |
+| `assets/malformed_alerts.json`, `assets/malformed_service.json` | Unusable input (exit 2) |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
 
 The dashboard generator emits Grafana JSON with `schemaVersion` 30; current Grafana versions migrate older schema versions on import, so check the result in your Grafana before committing it.
 
@@ -698,7 +762,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Observability Designer&quot;**
-   - Description: &quot;Design observability strategies: SLI/SLO frameworks, alerting, and dashboards. Use when instrumenting a production service, tuning alert rules, designing Grafana dashboards, defining SLOs and error budgets, or reducing alert fatigue.&quot;
+   - Description: &quot;Generate SLI/SLO frameworks with error budgets and burn-rate alerts, audit alert rules for noise, duplicates, coverage gaps and missing runbooks, and generate Grafana dashboard JSON. Use when instrumenting a production service, tuning or reviewing an alerts.json, defining SLOs and error budgets, building a dashboard, or reducing alert fatigue.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -759,7 +823,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python engineering/observability-designer/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/observability-designer/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

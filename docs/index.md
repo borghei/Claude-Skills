@@ -14,7 +14,7 @@ Production-ready skill packages that bundle domain expertise, best practices, an
 <div class="label">Skills</div>
 </div>
 <div class="stat">
-<div class="number">973</div>
+<div class="number">1,044</div>
 <div class="label">Python Tools</div>
 </div>
 <div class="stat">
@@ -43,10 +43,10 @@ cd Claude-Skills
 ls engineering/ marketing/ product-team/ c-level-advisor/
 
 # Run a Python tool directly
-python engineering/senior-fullstack/scripts/code_quality_analyzer.py /path/to/project
+python3 engineering/senior-fullstack/scripts/code_quality_analyzer.py engineering/senior-fullstack/assets/sound_project   # or your own project directory
 
 # Install a skill to your project
-python scripts/skill-installer.py install senior-fullstack --agent claude
+python3 scripts/skill-installer.py install senior-fullstack --agent claude
 ```
 
 See [Installation](getting-started/installation.md) for per-skill install, auto-update setup, and platform-specific instructions.
@@ -183,7 +183,7 @@ The LinkedIn suite: story interviews, planning, post writing, humanizing, commen
 | | |
 |---|---|
 | **403 Skills** | Production-ready expertise across 21 professional domains. Project Management is the most-used (74 skills). |
-| **973 Python Tools** | CLI scripts for code quality, SEO, DCF valuation, compliance auditing, flow metrics, capacity planning, statistical testing, clinical study sizing -- all standard library, no ML dependencies |
+| **1,044 Python Tools** | CLI scripts for code quality, SEO, DCF valuation, compliance auditing, flow metrics, capacity planning, statistical testing, clinical study sizing -- all standard library, no ML dependencies |
 | **25 Role-Based Agents** | Specialized AI personas (Tech Lead, CFO, CISO, Compliance Auditor, etc.) that orchestrate multiple skills |
 | **6 Subagents** | Autonomous Claude Code agents for code review, security audit, QA, docs, changelog, and git workflows |
 | **12 CI/CD Workflows** | Ready-to-use GitHub Actions for quality gates, release drafting, skill validation |
@@ -196,7 +196,7 @@ The LinkedIn suite: story interviews, planning, post writing, humanizing, commen
 **Run a Python tool:**
 
 ```bash
-python engineering/claude-code-mastery/scripts/claudemd_optimizer.py CLAUDE.md
+python3 engineering/claude-code-mastery/scripts/claudemd_optimizer.py CLAUDE.md
 ```
 
 ```

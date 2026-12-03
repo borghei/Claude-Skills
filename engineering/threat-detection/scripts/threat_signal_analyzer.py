@@ -7,7 +7,8 @@ unusual access patterns, and other threat indicators. Lines are URL-decoded
 (twice, to catch double encoding) before matching; evidence keeps the raw line.
 
 Counts are per file, not per time window: slice long logs by time before running.
-Exit codes: 0 no critical signal, 1 at least one critical signal, 2 bad input.
+Exit codes: 0 no signal, 1 at least one signal reported, 2 unusable input
+(missing, empty, binary or no recognisable log lines).
 """
 
 import argparse
@@ -118,6 +119,9 @@ class ThreatAnalyzer:
         self.failed_logins: Dict[str, List[str]] = defaultdict(list)
         self.request_counts: Dict[str, int] = defaultdict(int)
         self.ip_status_codes: Dict[str, Dict[int, int]] = defaultdict(lambda: defaultdict(int))
+        self.lines_read = 0
+        self.lines_with_ip = 0
+        self.lines_with_ts = 0
 
     def analyze_file(self, filepath: Path) -> List[ThreatSignal]:
         """Analyze a log file for threats."""
@@ -130,6 +134,7 @@ class ThreatAnalyzer:
         for line in lines:
             if not line.strip():
                 continue
+            self.lines_read += 1
             self._analyze_line(line)
 
         # Post-analysis aggregation checks
@@ -157,7 +162,10 @@ class ThreatAnalyzer:
         ts = self._extract_timestamp(line)
 
         if ip:
+            self.lines_with_ip += 1
             self.request_counts[ip] += 1
+        if ts:
+            self.lines_with_ts += 1
 
         # Track HTTP status codes
         status_match = HTTP_STATUS_PATTERN.search(line)
@@ -287,7 +295,7 @@ class ThreatAnalyzer:
                     source_ip=ip,
                     timestamp=timestamps[0],
                     message=f"Brute force attack: {len(timestamps)} failed login attempts from {ip}.",
-                    evidence=f"Failed attempts: {len(timestamps)}, First: {timestamps[0]}, Last: {timestamps[-1]}",
+                    evidence=f"Rule: >=5 failed-login lines per IP per file (heuristic). Failed attempts: {len(timestamps)}, First: {timestamps[0]}, Last: {timestamps[-1]}",
                     recommendation=f"Block IP {ip}. Enforce account lockout. Check if any attempts succeeded.",
                 ))
             elif len(timestamps) >= 3:
@@ -297,7 +305,7 @@ class ThreatAnalyzer:
                     source_ip=ip,
                     timestamp=timestamps[0],
                     message=f"Possible brute force: {len(timestamps)} failed login attempts from {ip}.",
-                    evidence=f"Failed attempts: {len(timestamps)}",
+                    evidence=f"Rule: 3-4 failed-login lines per IP per file (heuristic). Failed attempts: {len(timestamps)}",
                     recommendation=f"Monitor IP {ip} for continued attempts.",
                 ))
 
@@ -314,7 +322,7 @@ class ThreatAnalyzer:
                     source_ip=ip,
                     timestamp=None,
                     message=f"Request flooding: {count} requests from {ip}.",
-                    evidence=f"Total requests: {count}",
+                    evidence=f"Rule: >500 lines per IP per file (heuristic). Total requests: {count}",
                     recommendation=f"Rate limit or block IP {ip}. Check if this is a legitimate bot or attack.",
                 ))
             elif count > 200:
@@ -324,7 +332,7 @@ class ThreatAnalyzer:
                     source_ip=ip,
                     timestamp=None,
                     message=f"High request volume: {count} requests from {ip}.",
-                    evidence=f"Total requests: {count}",
+                    evidence=f"Rule: >200 lines per IP per file (heuristic). Total requests: {count}",
                     recommendation=f"Monitor IP {ip}. Consider rate limiting.",
                 ))
 
@@ -334,13 +342,23 @@ class ThreatAnalyzer:
         return [s for s in self.signals if SEVERITY_ORDER.get(s.severity, 3) <= min_order]
 
 
-def format_text(signals: List[ThreatSignal], filepath: str) -> str:
+def verdict(signals) -> str:
+    if not signals:
+        return "PASS: no threat signals"
+    crit = sum(1 for s in signals if s.severity == "critical")
+    return f"FIX {len(signals)} signals ({crit} critical)"
+
+
+def format_text(signals: List[ThreatSignal], filepath: str, stats: str = "") -> str:
     """Format as human-readable text."""
     lines = []
     lines.append("=" * 60)
     lines.append("THREAT SIGNAL ANALYSIS REPORT")
     lines.append("=" * 60)
     lines.append(f"Log file: {filepath}")
+    if stats:
+        lines.append(stats)
+    lines.append(verdict(signals))
     lines.append(f"Signals detected: {len(signals)}")
 
     by_severity = {}
@@ -375,10 +393,12 @@ def format_text(signals: List[ThreatSignal], filepath: str) -> str:
     return "\n".join(lines)
 
 
-def format_json(signals: List[ThreatSignal], filepath: str) -> str:
+def format_json(signals: List[ThreatSignal], filepath: str, stats=None) -> str:
     """Format as JSON."""
     return json.dumps({
         "file": filepath,
+        "verdict": verdict(signals),
+        "read": stats or {},
         "signals": [asdict(s) for s in signals],
         "summary": {
             "total": len(signals),
@@ -396,6 +416,7 @@ def main():
         description="Analyze log files for suspicious activity and threat signals."
     )
     parser.add_argument("--file", "-f", required=True, help="Path to log file")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
     parser.add_argument("--min-severity", choices=["critical", "high", "medium", "low"],
                        default="low", help="Minimum severity to report")
@@ -408,21 +429,31 @@ def main():
         print(f"error: file not found: {args.file}", file=sys.stderr)
         sys.exit(2)
     try:
-        path.read_text(errors="replace")
+        raw = path.read_bytes()
     except OSError as exc:
         print(f"error: cannot read {args.file}: {exc}", file=sys.stderr)
+        sys.exit(2)
+    if not raw.strip():
+        print(f"error: {args.file} is empty", file=sys.stderr)
+        sys.exit(2)
+    if b"\x00" in raw[:8192]:
+        print(f"error: {args.file} looks binary, expected a text log", file=sys.stderr)
         sys.exit(2)
 
     analyzer = ThreatAnalyzer(min_severity=args.min_severity, category=args.category)
     signals = analyzer.analyze_file(path)
+    if not signals and analyzer.lines_with_ip == 0 and analyzer.lines_with_ts == 0:
+        print(f"error: no recognisable log lines in {args.file} (no IP address or timestamp on any of {analyzer.lines_read} lines)", file=sys.stderr)
+        sys.exit(2)
 
-    if args.format == "json":
-        print(format_json(signals, str(path)))
+    stats = {"lines": analyzer.lines_read, "with_ip": analyzer.lines_with_ip, "with_timestamp": analyzer.lines_with_ts}
+    stats_txt = f"Read: {stats['lines']} lines, {stats['with_ip']} with an IP, {stats['with_timestamp']} with a timestamp"
+    if args.format == "json" or args.json:
+        print(format_json(signals, str(path), stats))
     else:
-        print(format_text(signals, str(path)))
+        print(format_text(signals, str(path), stats_txt))
 
-    if any(s.severity == "critical" for s in signals):
-        sys.exit(1)
+    sys.exit(1 if signals else 0)
 
 
 if __name__ == "__main__":

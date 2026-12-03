@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/experiment_prioritizer.py",
+      "args": [
+        "assets/sample_experiments.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/experiment_prioritizer.py",
+      "args": [
+        "assets/flawed_experiments.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/experiment_prioritizer.py",
+      "args": [
+        "assets/malformed_experiments.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/viral_coefficient_calculator.py",
+      "args": [
+        "assets/sample_referrals.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/viral_coefficient_calculator.py",
+      "args": [
+        "assets/flawed_referrals.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/viral_coefficient_calculator.py",
+      "args": [
+        "assets/malformed_referrals.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/growth_loop_modeler.py",
+      "args": [
+        "assets/sample_loop.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/growth_loop_modeler.py",
+      "args": [
+        "assets/flawed_loop.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/growth_loop_modeler.py",
+      "args": [
+        "assets/malformed_loop.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/experiment_prioritizer.py",
+      "args": [
+        "assets/sample_rice.json",
+        "--framework",
+        "rice"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/experiment_prioritizer.py",
+      "args": [
+        "assets/flawed_experiments.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/experiment_prioritizer.py",
+      "args": [
+        "--demo"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/viral_coefficient_calculator.py",
+      "args": [
+        "assets/flawed_referrals.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/growth_loop_modeler.py",
+      "args": [
+        "assets/flawed_loop.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/growth_loop_modeler.py",
+      "args": [
+        "--type",
+        "content",
+        "--traffic",
+        "2000",
+        "--pieces",
+        "4",
+        "--traffic-per-piece",
+        "200",
+        "--decay",
+        "0.1",
+        "--conversion",
+        "0.02",
+        "--months",
+        "12"
+      ],
+      "exit": 0
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "sequence_name": "Northwind SDR ramp - Q1",
+  "emails": [
+    {"position": 1, "day": 1, "subject": "Northwind's 4 SDR roles", "sent": 500, "delivered": 494, "bounced": 6, "opened": 260, "replied": 19, "unsubscribed": 2, "complaints": 0},
+    {"position": 2, "day": 4, "subject": "Brightline: 1.8% to 4.1% replies", "sent": 470, "delivered": 466, "bounced": 4, "opened": 220, "replied": 14, "unsubscribed": 2, "complaints": 0},
+    {"position": 3, "day": 9, "subject": "ramping 4 reps at once", "sent": 450, "delivered": 447, "bounced": 3, "opened": 190, "replied": 10, "unsubscribed": 3, "complaints": 0},
+    {"position": 4, "day": 16, "subject": "who owns SDR onboarding at Northwind?", "sent": 432, "delivered": 430, "bounced": 2, "opened": 150, "replied": 8, "unsubscribed": 2, "complaints": 0},
+    {"position": 5, "day": 25, "subject": "closing the loop on Northwind", "sent": 420, "delivered": 418, "bounced": 2, "opened": 160, "replied": 11, "unsubscribed": 3, "complaints": 0}
+  ]
+}

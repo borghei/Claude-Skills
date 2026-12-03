@@ -2,265 +2,267 @@
 """
 Headline Scorer
 
-Score headline effectiveness against a 5-criteria rubric and generate
-alternative copy suggestions across benefit, problem, and social proof axes.
+Check a headline against five copy rules (internal heuristic, not a published
+study) and print findings that quote the headline, each with a rewrite hint
+built from its own words. Nothing is invented: a criterion that cannot be
+judged from the text alone (traffic match without ad copy) is reported as
+"not assessed" and left out of the score.
 
 Usage:
-    python headline_scorer.py --headline "Marketing Automation Software"
-    python headline_scorer.py --headline "Marketing Automation Software" --audience "B2B marketers" --json
+    python3 scripts/headline_scorer.py --headline "Save 10 hours a week on reporting" --audience "agency owners"
+    python3 scripts/headline_scorer.py --headline "Marketing Automation Software" --traffic-source paid-social --format json
+    python3 scripts/headline_scorer.py --input headlines.txt        # one headline per line
+
+Exit codes: 0 every headline passes, 1 at least one finding, 2 unusable input.
 """
 
 import argparse
 import json
-import sys
 import re
+import sys
 
-
-CRITERIA = [
-    {"key": "communicates_value", "label": "Communicates core value", "max": 2},
-    {"key": "specific", "label": "Specific (numbers, outcomes)", "max": 2},
-    {"key": "addresses_audience", "label": "Addresses target audience", "max": 2},
-    {"key": "matches_traffic", "label": "Matches traffic source", "max": 2},
-    {"key": "emotional_logical_hook", "label": "Emotional or logical hook", "max": 2},
-]
-
+PASS_AT = 7          # of 10, heuristic
 WEAK_WORDS = [
     "innovative", "revolutionary", "powerful", "cutting-edge", "next-generation",
     "world-class", "best-in-class", "state-of-the-art", "leading", "premier",
-    "ultimate", "advanced", "seamless", "robust", "scalable",
+    "ultimate", "advanced", "seamless", "robust", "scalable", "solution", "solutions",
+    "platform", "software",
 ]
-
-STRONG_SIGNALS = {
-    "numbers": r'\d+',
-    "percentages": r'\d+%',
-    "time_savings": r'\d+\s*(hour|minute|day|week|month)',
-    "money": r'\$\d+',
-    "audience_words": r'(for|your|you)',
-    "outcome_words": r'(save|grow|increase|reduce|boost|generate|get|build|start|achieve)',
-    "specificity": r'(without|in \d|within)',
+OUTCOME_VERBS = {
+    "save", "grow", "increase", "reduce", "boost", "generate", "get", "build", "start",
+    "achieve", "cut", "launch", "win", "close", "stop", "automate", "turn", "hit",
+    "double", "triple", "find", "see", "keep", "ship", "fix", "reach", "learn", "book",
 }
+EMOTION = {"stop", "never", "finally", "imagine", "tired", "hate", "love", "without", "worry", "effortless"}
+YOU = {"you", "your", "you're"}
+HOOK_Q = {"stop", "tired", "why", "how", "what", "imagine", "finally", "never"}
+TIME_RE = re.compile(r"\b(minutes?|seconds?|hours?|days?|weeks?|months?|years?|overnight|instantly|daily|weekly|monthly)\b", re.I)
+NUM_RE = re.compile(r"\d[\d,.]*\s*(%|x|k|hours?|minutes?|days?|weeks?|months?|min|hrs?)?|\$\s?\d", re.I)
+CRITERIA = ["value", "specific", "audience", "traffic", "hook"]
 
 
-def score_headline(headline: str, audience: str, traffic_source: str) -> dict:
-    """Score headline effectiveness."""
-    headline_lower = headline.lower()
-    word_count = len(headline.split())
+def words(text):
+    return re.findall(r"[a-z0-9$%'-]+", text.lower())
 
-    scores = {}
-    analysis = []
 
-    # --- Criterion 1: Communicates core value ---
-    has_outcome = bool(re.search(STRONG_SIGNALS["outcome_words"], headline_lower))
-    has_benefit = any(w in headline_lower for w in ["save", "grow", "increase", "reduce", "get", "free"])
-    if has_outcome and has_benefit:
-        scores["communicates_value"] = 2
-        analysis.append({"criterion": "Core value", "score": 2, "note": "Clear benefit/outcome communicated"})
-    elif has_outcome or has_benefit:
-        scores["communicates_value"] = 1
-        analysis.append({"criterion": "Core value", "score": 1, "note": "Partial -- outcome implied but not explicit"})
+def stem_hit(token, vocab):
+    return token in vocab or any(token == v + "s" or token == v + "ing" for v in vocab)
+
+
+def score_headline(headline, audience, traffic):
+    h = headline.strip()
+    toks = words(h)
+    findings, scores, notes = [], {}, {}
+    weak = [w for w in WEAK_WORDS if re.search(r"(?<![a-z-])" + re.escape(w) + r"(?![a-z-])", h.lower())]
+    has_num = bool(NUM_RE.search(h) or TIME_RE.search(h))
+    verbs = [t for t in toks if stem_hit(t, OUTCOME_VERBS)]
+    aud_words = [t for t in words(audience) if len(t) > 3] if audience else []
+    aud_hit = [t for t in aud_words if t in toks or t.rstrip("s") in toks]
+    you = [t for t in toks if t in YOU]
+
+    # 1 value: names an outcome, not a product category
+    if verbs and len(toks) >= 4:
+        scores["value"] = 2
+    elif verbs or len(toks) >= 4 and not weak:
+        scores["value"] = 1
     else:
-        scores["communicates_value"] = 0
-        analysis.append({"criterion": "Core value", "score": 0, "note": "No clear benefit -- reads as a product description"})
+        scores["value"] = 0
+    if scores["value"] < 2:
+        findings.append({
+            "criterion": "value", "quote": h,
+            "rule": "headline should name an outcome (verb + result), not a product category",
+            "fix": value_fix(h),
+        })
 
-    # --- Criterion 2: Specific ---
-    has_number = bool(re.search(STRONG_SIGNALS["numbers"], headline))
-    has_specificity = bool(re.search(STRONG_SIGNALS["specificity"], headline_lower))
-    weak_count = sum(1 for w in WEAK_WORDS if w in headline_lower)
-
-    if has_number and weak_count == 0:
+    # 2 specific: a number/timeframe and no vague superlatives
+    if has_num and not weak:
         scores["specific"] = 2
-        analysis.append({"criterion": "Specificity", "score": 2, "note": "Includes concrete numbers/data"})
-    elif has_number or has_specificity:
+    elif has_num or (not weak and len(toks) >= 5):
         scores["specific"] = 1
-        analysis.append({"criterion": "Specificity", "score": 1, "note": "Somewhat specific"})
     else:
         scores["specific"] = 0
-        note = f"Generic. Weak words found: {', '.join(w for w in WEAK_WORDS if w in headline_lower)}" if weak_count > 0 else "Generic -- no numbers or specifics"
-        analysis.append({"criterion": "Specificity", "score": 0, "note": note})
+    if scores["specific"] < 2:
+        bits = []
+        if weak:
+            bits.append("vague words: " + ", ".join(f'"{w}"' for w in weak))
+        if not has_num:
+            bits.append("no number, timeframe or amount")
+        findings.append({
+            "criterion": "specific", "quote": h,
+            "rule": "specific = at least one real number or timeframe and no vague superlatives (" + "; ".join(bits) + ")",
+            "fix": f"Replace the vague part with a measured result you can prove, e.g. \"{strip_weak(h) or '[outcome]'}: [N] [unit] in [timeframe]\"",
+        })
 
-    # --- Criterion 3: Addresses audience ---
-    has_audience = bool(re.search(STRONG_SIGNALS["audience_words"], headline_lower))
-    if audience != "general" and audience.lower().split()[0] in headline_lower:
-        scores["addresses_audience"] = 2
-        analysis.append({"criterion": "Audience", "score": 2, "note": "Explicitly addresses target audience"})
-    elif has_audience:
-        scores["addresses_audience"] = 1
-        analysis.append({"criterion": "Audience", "score": 1, "note": "Implies audience with 'you/your'"})
+    # 3 audience
+    if aud_hit:
+        scores["audience"] = 2
+    elif you or (audience and False):
+        scores["audience"] = 1
     else:
-        scores["addresses_audience"] = 0
-        analysis.append({"criterion": "Audience", "score": 0, "note": "No audience targeting"})
+        scores["audience"] = 0
+    if scores["audience"] < 1:
+        who = audience or "[your audience]"
+        findings.append({
+            "criterion": "audience", "quote": h,
+            "rule": "name who it is for (audience words from --audience) or address the reader with \"you\"",
+            "fix": f"\"{strip_weak(h) or h} for {who}\"" if audience else f"Add the audience: \"{h} for [who it is for]\" (pass --audience to get a ready rewrite)",
+        })
 
-    # --- Criterion 4: Traffic source match ---
-    if traffic_source == "paid-search":
-        # Paid search needs exact keyword match
-        scores["matches_traffic"] = 1  # Can't verify without keyword
-        analysis.append({"criterion": "Traffic match", "score": 1, "note": "Verify headline matches paid search keywords"})
-    elif traffic_source == "paid-social":
-        # Social needs hook
-        if "?" in headline or any(w in headline_lower for w in ["stop", "tired", "why", "how"]):
-            scores["matches_traffic"] = 2
-            analysis.append({"criterion": "Traffic match", "score": 2, "note": "Good hook for social traffic"})
+    # 4 traffic: only judgeable for paid-social from the text; others need ad copy
+    if traffic == "paid-social":
+        if "?" in h or any(t in HOOK_Q for t in toks):
+            scores["traffic"] = 2
         else:
-            scores["matches_traffic"] = 0
-            analysis.append({"criterion": "Traffic match", "score": 0, "note": "Social traffic needs a stronger hook (question, pain point)"})
+            scores["traffic"] = 0
+            findings.append({
+                "criterion": "traffic", "quote": h,
+                "rule": "paid-social visitors are interrupted: open with a question or pain hook",
+                "fix": f"\"Tired of [pain]? {h}\" or \"Why {lower_first(h)}?\"",
+            })
     else:
-        scores["matches_traffic"] = 1
-        analysis.append({"criterion": "Traffic match", "score": 1, "note": "Organic/email/referral -- moderate match assumed"})
+        notes["traffic"] = f"not assessed: message match for {traffic} needs the ad/email/keyword text; compare it to the headline by hand"
 
-    # --- Criterion 5: Hook ---
-    has_question = "?" in headline
-    has_emotion = any(w in headline_lower for w in ["stop", "never", "finally", "imagine", "tired", "hate", "love"])
-    has_logic = has_number
-
-    if (has_emotion or has_question) and has_logic:
-        scores["emotional_logical_hook"] = 2
-        analysis.append({"criterion": "Hook", "score": 2, "note": "Both emotional and logical elements"})
-    elif has_emotion or has_question or has_logic:
-        scores["emotional_logical_hook"] = 1
-        analysis.append({"criterion": "Hook", "score": 1, "note": "One type of hook present"})
+    # 5 hook
+    emo = [t for t in toks if t in EMOTION]
+    if (emo or "?" in h) and has_num:
+        scores["hook"] = 2
+    elif emo or "?" in h or has_num:
+        scores["hook"] = 1
     else:
-        scores["emotional_logical_hook"] = 0
-        analysis.append({"criterion": "Hook", "score": 0, "note": "No emotional or logical hook"})
+        scores["hook"] = 0
+    if scores["hook"] < 1:
+        findings.append({
+            "criterion": "hook", "quote": h,
+            "rule": "a hook is a logical element (number) plus an emotional one (pain, relief, question)",
+            "fix": f"Pair a number with a pain: \"Stop [pain]: {strip_weak(h) or h} in [N] [unit]\"",
+        })
 
+    n = len(scores)
     total = sum(scores.values())
-    max_total = 10
-
-    if total >= 8:
-        grade = "STRONG"
-    elif total >= 6:
-        grade = "ADEQUATE"
-    elif total >= 4:
-        grade = "NEEDS IMPROVEMENT"
-    else:
-        grade = "REWRITE NEEDED"
-
-    # Length assessment
-    if word_count <= 8:
-        length_assessment = "Good -- concise"
-    elif word_count <= 12:
-        length_assessment = "Acceptable"
-    else:
-        length_assessment = "Too long -- trim to under 10 words"
-
-    # Weak words found
-    weak_found = [w for w in WEAK_WORDS if w in headline_lower]
-
+    pct = round(total / (2 * n) * 100)
+    if len(toks) > 12:
+        findings.append({
+            "criterion": "length", "quote": h,
+            "rule": f"{len(toks)} words; keep to 12 or fewer (heuristic)",
+            "fix": f"Cut to the outcome and the audience: \"{' '.join(h.split()[:8])}...\" then move detail to the subheadline",
+        })
+    passed = pct >= PASS_AT * 10 and len(findings) <= 1
     return {
-        "headline": headline,
-        "audience": audience,
-        "traffic_source": traffic_source,
-        "total_score": total,
-        "max_score": max_total,
-        "grade": grade,
-        "word_count": word_count,
-        "length_assessment": length_assessment,
-        "weak_words_found": weak_found,
-        "scores": scores,
-        "analysis": analysis,
-        "alternatives": _generate_alternatives(headline, audience),
-        "recommendations": _generate_recommendations(total, analysis, weak_found),
+        "headline": h, "audience": audience, "traffic_source": traffic,
+        "word_count": len(toks),
+        "score_pct": pct, "assessed_criteria": n, "scores": scores,
+        "not_assessed": notes, "weak_words_found": weak,
+        "pass": passed, "pass_threshold_pct": PASS_AT * 10,
+        "score_basis": "internal heuristic, not a published benchmark",
+        "findings": findings,
+        "alternatives": alternatives(h, audience),
     }
 
 
-def _generate_alternatives(headline: str, audience: str) -> list:
-    """Generate headline alternative frameworks."""
+def strip_weak(h):
+    out = h
+    for w in sorted(WEAK_WORDS, key=len, reverse=True):
+        out = re.sub(r"(?<![A-Za-z-])" + re.escape(w) + r"(?![A-Za-z-])\s*", "", out, flags=re.I)
+    return out.strip(" -:,")
+
+
+def lower_first(s):
+    return s[:1].lower() + s[1:] if s else s
+
+
+def is_outcome(h):
+    t = words(h)
+    return bool(t) and stem_hit(t[0], OUTCOME_VERBS)
+
+
+def value_fix(h):
+    core = strip_weak(h) or "[product]"
+    if is_outcome(h):
+        return f"Add a timeframe or proof to the outcome: \"{core} in [timeframe], with [product]\""
+    return f"Lead with the result the visitor gets: \"Get [result] in [timeframe] with {core}\""
+
+
+def alternatives(h, audience):
+    core = strip_weak(h) or "[what you sell]"
+    who = audience or "[your audience]"
+    if is_outcome(h):
+        return [
+            {"axis": "outcome", "copy": f"{core}, without [main cost or effort]"},
+            {"axis": "problem", "copy": f"Stop [pain]. {core}"},
+            {"axis": "social proof", "copy": f"{core}: how [N]+ {who} did it with [product]"},
+        ]
     return [
-        {
-            "axis": "Outcome-focused",
-            "template": f"[Specific outcome with number] for {audience if audience != 'general' else '[your audience]'}",
-            "example": "Generate 3X More Qualified Leads Without Adding Headcount",
-        },
-        {
-            "axis": "Problem-focused",
-            "template": "Stop [pain point] Because [root cause]",
-            "example": "Stop Losing Leads Because Your Team Can't Follow Up Fast Enough",
-        },
-        {
-            "axis": "Social proof",
-            "template": "How [number]+ [audience] [achieve outcome]",
-            "example": "How 2,000+ Marketing Teams Hit Their Pipeline Targets",
-        },
+        {"axis": "outcome", "copy": f"Get [measurable result] with {core}, without [main cost or effort]"},
+        {"axis": "problem", "copy": f"Stop [pain] for {who}: {core}"},
+        {"axis": "social proof", "copy": f"How [N]+ {who} use {core} to [result]"},
     ]
 
 
-def _generate_recommendations(score: int, analysis: list, weak_words: list) -> list:
-    """Generate recommendations."""
-    recs = []
-    if score < 6:
-        recs.append({
-            "priority": "HIGH",
-            "recommendation": "Headline scores below 6/10 -- rewrite recommended. Focus on a specific, measurable outcome.",
-        })
-    if weak_words:
-        recs.append({
-            "priority": "MEDIUM",
-            "recommendation": f"Remove vague superlatives: {', '.join(weak_words)}. Replace with specific numbers or outcomes.",
-        })
-
-    low_scores = [a for a in analysis if a["score"] == 0]
-    for ls in low_scores[:2]:
-        recs.append({
-            "priority": "HIGH",
-            "recommendation": f"Fix: {ls['criterion']} -- {ls['note']}",
-        })
-
-    return recs
-
-
-def format_text(result: dict) -> str:
-    """Format results as human-readable text."""
+def render_text(results):
     lines = []
-    lines.append("=" * 60)
-    lines.append(f"HEADLINE SCORER: {result['grade']} ({result['total_score']}/{result['max_score']})")
-    lines.append("=" * 60)
-
-    lines.append(f"\nHeadline: \"{result['headline']}\"")
-    lines.append(f"Audience: {result['audience']}")
-    lines.append(f"Traffic Source: {result['traffic_source']}")
-    lines.append(f"Word Count: {result['word_count']} ({result['length_assessment']})")
-
-    if result["weak_words_found"]:
-        lines.append(f"Weak Words: {', '.join(result['weak_words_found'])}")
-
-    lines.append(f"\n--- Criteria Scores ---")
-    for a in result["analysis"]:
-        lines.append(f"  {a['criterion']:<20} {a['score']}/2  {a['note']}")
-
-    lines.append(f"\n--- Alternative Frameworks ---")
-    for alt in result["alternatives"]:
-        lines.append(f"\n  [{alt['axis']}]")
-        lines.append(f"  Template: {alt['template']}")
-        lines.append(f"  Example:  \"{alt['example']}\"")
-
-    if result["recommendations"]:
-        lines.append(f"\n--- Recommendations ---")
-        for r in result["recommendations"]:
-            lines.append(f"[{r['priority']}] {r['recommendation']}")
-
-    lines.append("")
+    for r in results:
+        lines.append(f"Headline: \"{r['headline']}\"  ({r['word_count']} words)")
+        lines.append(f"Heuristic score: {r['score_pct']}% over {r['assessed_criteria']} assessed criteria "
+                     f"(pass at {r['pass_threshold_pct']}%; {r['score_basis']})")
+        for k, v in r["scores"].items():
+            lines.append(f"  {k:<10} {v}/2")
+        for k, v in r["not_assessed"].items():
+            lines.append(f"  {k:<10} {v}")
+        for i, f in enumerate(r["findings"], 1):
+            lines.append(f"FINDING {i} [{f['criterion']}] {f['rule']}")
+            lines.append(f"  quote: \"{f['quote']}\"")
+            lines.append(f"  fix:   {f['fix']}")
+        if r["findings"]:
+            lines.append("Alternatives (fill the brackets with facts you can prove):")
+            for a in r["alternatives"]:
+                lines.append(f"  [{a['axis']}] {a['copy']}")
+        lines.append("")
+    bad = sum(1 for r in results if not r["pass"])
+    lines.append("PASS" if not bad else f"FIX {sum(len(r['findings']) for r in results)} findings in {bad} of {len(results)} headline(s)")
     return "\n".join(lines)
 
 
+def _one_line_error(message):
+    print("Error: " + message.splitlines()[0], file=sys.stderr)
+    sys.exit(2)
+
+
 def main():
-    parser = argparse.ArgumentParser(
-        description="Score headline effectiveness and generate copy alternatives."
-    )
-    parser.add_argument("--headline", required=True, help="The headline text to score")
-    parser.add_argument("--audience", default="general", help="Target audience description")
-    parser.add_argument("--traffic-source", default="organic",
-                        choices=["organic", "paid-search", "paid-social", "email", "referral"],
-                        help="Primary traffic source")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-
-    args = parser.parse_args()
-
-    result = score_headline(args.headline, args.audience, args.traffic_source)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
+    p = argparse.ArgumentParser(description="Check headline copy against five heuristic rules and print rewrites.")
+    p.error = _one_line_error
+    p.add_argument("--headline", help="Headline text to check")
+    p.add_argument("--input", help="Text file with one headline per line (or - for stdin)")
+    p.add_argument("--audience", default="", help="Who the page is for, e.g. 'agency owners'")
+    p.add_argument("--traffic-source", default="organic",
+                   choices=["organic", "paid-search", "paid-social", "email", "referral"])
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    fmt = "json" if a.json else a.format
+    heads = []
+    if a.headline is not None:
+        heads.append(a.headline)
+    if a.input:
+        try:
+            raw = sys.stdin.read() if a.input == "-" else open(a.input, encoding="utf-8").read()
+        except (OSError, UnicodeDecodeError) as e:
+            print(f"Error: cannot read {a.input}: {e}", file=sys.stderr)
+            return 2
+        heads += [l.strip() for l in raw.splitlines() if l.strip()]
+    heads = [h for h in heads if h.strip()]
+    if not heads:
+        print("Error: give a non-empty --headline or --input file with at least one line", file=sys.stderr)
+        return 2
+    if any(not re.search(r"[A-Za-z]{2}", h) for h in heads):
+        print("Error: headline has no words to score", file=sys.stderr)
+        return 2
+    results = [score_headline(h, a.audience.strip(), a.traffic_source) for h in heads]
+    if fmt == "json":
+        print(json.dumps({"results": results, "pass": all(r["pass"] for r in results)}, indent=2))
     else:
-        print(format_text(result))
+        print(render_text(results))
+    return 0 if all(r["pass"] for r in results) else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -1,0 +1,6 @@
+{"prospects": [
+  {"name": "Northwind Software", "employees": 120, "industry": "saas", "geography": "us", "pain_level": 4},
+  {"name": "Bigco Manufacturing", "employees": 9000, "industry": "manufacturing", "geography": "uk", "pain_level": 2},
+  {"name": "Corner Shop", "employees": "unknown", "industry": "retail"},
+  {"name": "Mystery Ltd", "geography": "us"}
+]}

@@ -117,8 +117,8 @@ A story is Done when:
 
 | Tool | Purpose | Command |
 |------|---------|---------|
-| `refinement_scorer.py` | Grade stories against INVEST and emit readiness verdicts | `python scripts/refinement_scorer.py --input backlog.json --format markdown` |
-| `refinement_scorer.py --demo` | Inspect demo data and output format | `python scripts/refinement_scorer.py --demo --format markdown` |
+| `refinement_scorer.py` | Grade stories against INVEST and emit readiness verdicts | `python3 scripts/refinement_scorer.py backlog.json` |
+| `refinement_scorer.py --demo` | Inspect demo data and output format | `python3 scripts/refinement_scorer.py --demo` |
 
 ## Troubleshooting
 
@@ -150,9 +150,11 @@ Grades each story in a JSON backlog file against the six INVEST criteria and emi
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
-| `--input` | string | (required unless `--demo`) | Path to JSON file containing backlog items |
-| `--demo` | flag | false | Use built-in demo backlog data |
-| `--format` | choice | markdown | Output format: json, markdown, mermaid, confluence, notion, linear |
+| `path` / `--input` | string | (required unless `--demo`) | Path to JSON file containing backlog items |
+| `--demo` | flag | false | Tiny built-in backlog, labelled DEMO DATA |
+| `--max-days` | float | 5 | Largest estimate that counts as Small (heuristic) |
+| `--min-acs` | int | 4 | Observable acceptance criteria needed for Testable (heuristic) |
+| `--format` | choice | text | text (alias markdown), json, mermaid, confluence, notion, linear; `--json` is an alias for json |
 | `--output` | string | stdout | Output file path |
 | `--threshold` | int | 5 | Minimum score for a story to be flagged "READY" (default 5/6) |
 
@@ -164,7 +166,7 @@ Grades each story in a JSON backlog file against the six INVEST criteria and emi
     {
       "id": "STORY-1",
       "title": "Add SSO login for enterprise users",
-      "why": "Enterprise customers cite missing SSO as the #1 blocker; supports $2M ARR expansion target",
+      "why": "Enterprise customers cite missing SSO as the #1 blocker; supports the enterprise expansion OKR (illustrative)",
       "what": "Add SAML 2.0 SSO option to the login page. Users with company email domains see SSO as the primary login method; password login remains as fallback.",
       "acceptance_criteria": [
         "Users with configured domains see SSO as primary login option",

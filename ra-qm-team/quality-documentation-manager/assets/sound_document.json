@@ -1,0 +1,32 @@
+{
+  "number": "SOP-02-001",
+  "title": "Document Control Procedure",
+  "doc_type": "SOP",
+  "revision": "03",
+  "status": "Effective",
+  "effective_date": "2024-01-15",
+  "review_date": "2030-01-15",
+  "author": "J. Smith",
+  "approver": "M. Jones",
+  "approval_date": "2024-01-10",
+  "change_history": [
+    {
+      "revision": "01",
+      "date": "2022-01-01",
+      "description": "Initial release"
+    },
+    {
+      "revision": "02",
+      "date": "2023-01-15",
+      "description": "Updated approval workflow"
+    },
+    {
+      "revision": "03",
+      "date": "2024-01-15",
+      "description": "Added e-signature requirements"
+    }
+  ],
+  "has_audit_trail": true,
+  "has_electronic_signature": true,
+  "signature_components": 2
+}

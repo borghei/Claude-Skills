@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Test Scenarios - Claude Skills</title>
-  <meta name="description" content="Writes QA cases from a feature spec across happy, edge, error, empty, concurrent, accessibility and security paths, then audits coverage. Use when planning QA for a feature, or finding coverage gaps a">
+  <meta name="description" content="Audits a hand-written QA scenario list (JSON) for coverage gaps across happy, edge, error, empty, concurrent, accessibility and security paths. Use when planning QA for a feature, or finding coverage ">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/project-management/test-scenarios.html">
   <meta property="og:title" content="Test Scenarios - Claude Skills">
-  <meta property="og:description" content="Writes QA cases from a feature spec across happy, edge, error, empty, concurrent, accessibility and security paths, then audits coverage. Use when planning QA for a feature, or finding coverage gaps a">
+  <meta property="og:description" content="Audits a hand-written QA scenario list (JSON) for coverage gaps across happy, edge, error, empty, concurrent, accessibility and security paths. Use when planning QA for a feature, or finding coverage ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/project-management/test-scenarios.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Test Scenarios", "description": "Writes QA cases from a feature spec across happy, edge, error, empty, concurrent, accessibility and security paths, then audits coverage. Use when planning QA for a feature, or finding coverage gaps after an incident.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/test-scenarios.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Test Scenarios", "description": "Audits a hand-written QA scenario list (JSON) for coverage gaps across happy, edge, error, empty, concurrent, accessibility and security paths. Use when planning QA for a feature, or finding coverage gaps after an incident.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/test-scenarios.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Test Scenarios</h1>
-    <p class="page-subtitle">Writes QA cases from a feature spec across happy, edge, error, empty, concurrent, accessibility and security paths, then audits coverage. Use when planning QA for a feature, or finding coverage gaps after an incident.</p>
+    <p class="page-subtitle">Audits a hand-written QA scenario list (JSON) for coverage gaps across happy, edge, error, empty, concurrent, accessibility and security paths. Use when planning QA for a feature, or finding coverage gaps after an incident.</p>
     <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">test-scenarios</span><span class="tag">edge-cases</span><span class="tag">qa</span><span class="tag">test-coverage</span><span class="tag">acceptance-testing</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Test Scenarios (Project Management domain).
 
-Writes QA cases from a feature spec across happy, edge, error, empty, concurrent, accessibility and security paths, then audits coverage. Use when planning QA for a feature, or finding coverage gaps after an incident.
+Audits a hand-written QA scenario list (JSON) for coverage gaps across happy, edge, error, empty, concurrent, accessibility and security paths. Use when planning QA for a feature, or finding coverage gaps after an incident.
 
 The agent writes the scenarios from the spec; `test_scenario_generator.py` then audits the list by counting scenarios per category against what the feature type needs. The script generates nothing despite its name. **Done looks like:** every user goal has a happy path; each input has boundary and we
 
@@ -423,7 +425,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Test Scenarios (Project Management domain).
 
-Writes QA cases from a feature spec across happy, edge, error, empty, concurrent, accessibility and security paths, then audits coverage. Use when planning QA for a feature, or finding coverage gaps after an incident.
+Audits a hand-written QA scenario list (JSON) for coverage gaps across happy, edge, error, empty, concurrent, accessibility and security paths. Use when planning QA for a feature, or finding coverage gaps after an incident.
 
 The agent writes the scenarios from the spec; `test_scenario_generator.py` then audits the list by counting scenarios per category against what the feature type needs. The script generates nothing despite its name. **Done looks like:** every user goal has a happy path; each input has boundary and we
 
@@ -492,13 +494,13 @@ Ask about the two or three inputs that matter most for this request, not the who
 ```bash
 # Signup form with full coverage: exit 0
 python3 project-management/execution/test-scenarios/scripts/test_scenario_generator.py \
-  --input project-management/execution/test-scenarios/assets/sample_scenarios.json --format markdown
+  project-management/execution/test-scenarios/assets/sample_scenarios.json
 ```
 
 ```bash
 # Payment step with no error or security scenarios and a mistyped category: exit 1
 python3 project-management/execution/test-scenarios/scripts/test_scenario_generator.py \
-  --input project-management/execution/test-scenarios/assets/sample_scenarios_flawed.json --format markdown
+  project-management/execution/test-scenarios/assets/sample_scenarios_flawed.json
 ```
 
 ```bash
@@ -510,7 +512,15 @@ python3 project-management/execution/test-scenarios/scripts/test_scenario_genera
 
 `test_scenario_generator.py` is the quality gate for this skill. **What the audit checks:** scenario counts per category against the feature type&#x27;s recommended range (fail when happy path, edge, error or security has none; warn when below range; info when above); unknown category names; concurrency for collaborative features; localization when several locales are supported; cross-platform coverage; at least one P0. It counts; it does not judge whether a scenario is any good.
 
-**Exit codes:** `0` no fail findings · `1` at least one fail (a core category with zero scenarios) · `2` unreadable file, invalid JSON or a top level that is not an object. JSON by default, `--format markdown`, `--output FILE`.
+**Exit codes:** `0` no fail or warn findings · `1` at least one fail (a core category with zero scenarios) or warn (below range, unknown category or priority, duplicate, no P0) · `2` unreadable file, invalid JSON, or `scenarios` missing, empty or not a list of objects. Input is a positional file or `--input`; `--format text|json` (`markdown` and `--json` are aliases), `--output FILE`. Every finding quotes the scenario and gives a fix; the ranges are an internal heuristic, not a benchmark.
+
+Real output (`sample_scenarios_flawed.json`, trimmed):
+
+```
+- [fail] error: 0 error scenario(s); heuristic range for payment is 8-12. Fix: add failure cases, e.g. ...
+- [warn] category: scenario S-003 &#x27;Card declined shows a message&#x27; has unknown category &quot;eror&quot;; it is not counted. Fix: use &#x27;error&#x27;
+FIX 2 gap(s) and 8 warning(s)
+```
 
 ## Workflow
 
@@ -567,6 +577,8 @@ More gaps with fixes: `references/coverage-anti-patterns.md`.
 | `scripts/test_scenario_generator.py` | Coverage audit by category (it does not generate scenarios) |
 | `assets/sample_scenarios.json` | Signup form, 19 scenarios; exits 0 |
 | `assets/sample_scenarios_flawed.json` | Under-covered payment step; exits 1 |
+| `assets/malformed_scenarios.json` | `scenarios` is a string; exits 2 |
+| `assets/contract.json` | Declared runs for the contract check |
 | `assets/scenario_template.md` | Scenario template |
 
 ## Reference Documentation
@@ -608,7 +620,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Test Scenarios&quot;**
-   - Description: &quot;Writes QA cases from a feature spec across happy, edge, error, empty, concurrent, accessibility and security paths, then audits coverage. Use when planning QA for a feature, or finding coverage gaps after an incident.&quot;
+   - Description: &quot;Audits a hand-written QA scenario list (JSON) for coverage gaps across happy, edge, error, empty, concurrent, accessibility and security paths. Use when planning QA for a feature, or finding coverage gaps after an incident.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -662,13 +674,13 @@ Ask about the two or three inputs that matter most for this request, not the who
 ```bash
 # Signup form with full coverage: exit 0
 python3 project-management/execution/test-scenarios/scripts/test_scenario_generator.py \
-  --input project-management/execution/test-scenarios/assets/sample_scenarios.json --format markdown
+  project-management/execution/test-scenarios/assets/sample_scenarios.json
 ```
 
 ```bash
 # Payment step with no error or security scenarios and a mistyped category: exit 1
 python3 project-management/execution/test-scenarios/scripts/test_scenario_generator.py \
-  --input project-management/execution/test-scenarios/assets/sample_scenarios_flawed.json --format markdown
+  project-management/execution/test-scenarios/assets/sample_scenarios_flawed.json
 ```
 
 ```bash
@@ -680,7 +692,15 @@ python3 project-management/execution/test-scenarios/scripts/test_scenario_genera
 
 `test_scenario_generator.py` is the quality gate for this skill. **What the audit checks:** scenario counts per category against the feature type&#x27;s recommended range (fail when happy path, edge, error or security has none; warn when below range; info when above); unknown category names; concurrency for collaborative features; localization when several locales are supported; cross-platform coverage; at least one P0. It counts; it does not judge whether a scenario is any good.
 
-**Exit codes:** `0` no fail findings · `1` at least one fail (a core category with zero scenarios) · `2` unreadable file, invalid JSON or a top level that is not an object. JSON by default, `--format markdown`, `--output FILE`.
+**Exit codes:** `0` no fail or warn findings · `1` at least one fail (a core category with zero scenarios) or warn (below range, unknown category or priority, duplicate, no P0) · `2` unreadable file, invalid JSON, or `scenarios` missing, empty or not a list of objects. Input is a positional file or `--input`; `--format text|json` (`markdown` and `--json` are aliases), `--output FILE`. Every finding quotes the scenario and gives a fix; the ranges are an internal heuristic, not a benchmark.
+
+Real output (`sample_scenarios_flawed.json`, trimmed):
+
+```
+- [fail] error: 0 error scenario(s); heuristic range for payment is 8-12. Fix: add failure cases, e.g. ...
+- [warn] category: scenario S-003 &#x27;Card declined shows a message&#x27; has unknown category &quot;eror&quot;; it is not counted. Fix: use &#x27;error&#x27;
+FIX 2 gap(s) and 8 warning(s)
+```
 
 ## Workflow
 
@@ -737,6 +757,8 @@ More gaps with fixes: `references/coverage-anti-patterns.md`.
 | `scripts/test_scenario_generator.py` | Coverage audit by category (it does not generate scenarios) |
 | `assets/sample_scenarios.json` | Signup form, 19 scenarios; exits 0 |
 | `assets/sample_scenarios_flawed.json` | Under-covered payment step; exits 1 |
+| `assets/malformed_scenarios.json` | `scenarios` is a string; exits 2 |
+| `assets/contract.json` | Declared runs for the contract check |
 | `assets/scenario_template.md` | Scenario template |
 
 ## Reference Documentation
@@ -778,7 +800,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Test Scenarios&quot;**
-   - Description: &quot;Writes QA cases from a feature spec across happy, edge, error, empty, concurrent, accessibility and security paths, then audits coverage. Use when planning QA for a feature, or finding coverage gaps after an incident.&quot;
+   - Description: &quot;Audits a hand-written QA scenario list (JSON) for coverage gaps across happy, edge, error, empty, concurrent, accessibility and security paths. Use when planning QA for a feature, or finding coverage gaps after an incident.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -840,12 +862,12 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
   
   <h2>Quick Start</h2><pre><code># Signup form with full coverage: exit 0
 python3 project-management/execution/test-scenarios/scripts/test_scenario_generator.py \
-  --input project-management/execution/test-scenarios/assets/sample_scenarios.json --format markdown
+  project-management/execution/test-scenarios/assets/sample_scenarios.json
 </code></pre>
 
 <pre><code># Payment step with no error or security scenarios and a mistyped category: exit 1
 python3 project-management/execution/test-scenarios/scripts/test_scenario_generator.py \
-  --input project-management/execution/test-scenarios/assets/sample_scenarios_flawed.json --format markdown
+  project-management/execution/test-scenarios/assets/sample_scenarios_flawed.json
 </code></pre>
 
 <pre><code># Input schema and flags

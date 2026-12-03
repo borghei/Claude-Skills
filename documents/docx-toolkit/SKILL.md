@@ -60,10 +60,33 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/docx_auditor.py contract.docx
+python3 scripts/docx_auditor.py contract.docx
 ```
 
-Outputs: word count, paragraph count, heading hierarchy, comment count, tracked-changes status, hyperlink count, list of unique paragraph styles used.
+Real run on the bundled flawed sample (`python3 scripts/docx_auditor.py assets/flawed_redline.docx`, exit 1):
+
+```
+Read: 14 words, 6 paragraphs, 0 tables, 0 hyperlinks, 0 images, 1 comments, 2 tracked-change marks
+...
+1. open comment: Dana: "Check this cap with counsel"
+   Fix: Resolve or delete this comment in Word (Review > Delete) before sending.
+2. tracked changes present: 2 mark(s) in 1 paragraph(s), first near: "Payment due in 3060 days."
+   Fix: Review > Accept All Changes (or Reject All), then turn Track Changes off.
+3. heading level skipped: H1 -> H3 at "Termination"
+   Fix: Restyle "Termination" as Heading 2 or add the missing Heading 2.
+
+FIX 3 issue(s) before handoff
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `PASS`, no pre-handoff issues |
+| 1 | `FIX n issue(s)`: comments, tracked changes, heading gaps, empty heading, first heading not H1, style sprawl or a style outside `--allowed-styles` |
+| 2 | `BLOCKED`: file missing, not a ZIP/.docx, no `word/document.xml`, or no text to audit (message on stderr) |
+
+Samples: `assets/sample_clean.docx` (0), `assets/flawed_redline.docx` (1), `assets/malformed.docx` and `assets/empty.docx` (2).
 
 ---
 
@@ -74,12 +97,12 @@ Outputs: word count, paragraph count, heading hierarchy, comment count, tracked-
 **Goal:** Catch the issues that embarrass a sender — leftover comments, unresolved track changes, broken heading hierarchy — before the document leaves.
 
 **Steps:**
-1. Run: `python scripts/docx_auditor.py document.docx`
+1. Run: `python3 scripts/docx_auditor.py document.docx`
 2. Review the audit output:
    - Comment count > 0 → resolve or remove before sending
    - Tracked changes detected → accept or reject before sending
    - Heading-hierarchy gaps (H1 → H3 with no H2) → restructure
-   - Style sprawl (more than 8 paragraph styles) → consolidate
+   - Style sprawl (more than 8 paragraph styles, an internal heuristic; change with `--max-styles`) → consolidate
 3. Re-run until clean
 
 **Time Estimate:** 5-15 minutes per document.
@@ -90,7 +113,7 @@ Outputs: word count, paragraph count, heading hierarchy, comment count, tracked-
 
 **Steps:**
 1. Run audit on the returned `.docx`
-2. Comment count > 20 or tracked-change paragraphs > 30% → expect a heavy review pass; schedule time
+2. Comment count > 20 or tracked-change paragraphs > 30% (rules of thumb, not standards; the audit JSON gives `audit.comment_count` and `audit.tracked_change_paragraphs`, nested under the top-level `audit` key next to `verdict` and `findings`) → expect a heavy review pass; schedule time
 3. Comment count < 5 → likely cosmetic; quick turnaround possible
 4. Use `references/docx_review_checklist.md` for the actual content review
 
@@ -102,8 +125,8 @@ Outputs: word count, paragraph count, heading hierarchy, comment count, tracked-
 
 **Steps:**
 1. Define allowed styles in your style guide (see `assets/style_compliance_template.md`)
-2. Run audit on candidate documents
-3. Flag any document using styles outside the allowed set
+2. Run `python3 scripts/docx_auditor.py candidate.docx --allowed-styles Normal,Heading1,Heading2` (style ids as Word stores them, e.g. `Heading1`)
+3. Every style outside the set is reported with its paragraph count (exit 1)
 4. Map non-conforming paragraphs back to standard styles
 
 **Time Estimate:** 2-5 minutes per document.
@@ -118,17 +141,19 @@ Reads a `.docx` file as a ZIP archive and parses OOXML directly. No external dep
 
 ```bash
 # Human-readable
-python scripts/docx_auditor.py document.docx
+python3 scripts/docx_auditor.py document.docx
 
 # JSON
-python scripts/docx_auditor.py document.docx --json
+python3 scripts/docx_auditor.py document.docx --format json
 ```
 
 **Reports:**
 - Word and paragraph counts
 - Heading hierarchy (with gap detection)
 - Number of comments
-- Whether tracked changes are present
+- Tracked changes (count, paragraphs affected, sample text)
+- Comment authors and text
+- Findings, each with the quoted evidence and a fix
 - Unique paragraph styles used
 - Hyperlink count
 - Image count
@@ -153,7 +178,7 @@ python scripts/docx_auditor.py document.docx --json
 
 ## Best Practices
 
-- **Audit before every external send.** A 30-second audit catches 80% of avoidable embarrassment.
+- **Audit before every external send.** A 30-second audit is cheap insurance (opinion, not a measured figure).
 - **Resolve comments before "Final v3.docx".** Files named "final" with active comments are how lawyers get tickled.
 - **Lock heading hierarchy.** H1 → H3 with no H2 breaks navigation, accessibility, and table-of-contents generation.
 - **Prefer styles over inline formatting.** A style change in one place beats hundreds of inline overrides.
@@ -176,7 +201,7 @@ python scripts/docx_auditor.py document.docx --json
 
 **Important Caveats:**
 - The auditor reports counts and structure. It does not render the document, so layout, page breaks and visual formatting are not checked.
-- It does not compare styles against your allowed list. Style-guide enforcement means reading its style list against the template in `assets/` by hand.
+- Style enforcement uses the ids you pass in `--allowed-styles`; it does not read a style guide document.
 - It does not check cross-references or a table of contents for broken targets.
 - The triage thresholds, such as more than 20 comments or style sprawl, are rules of thumb. Content errors like a wrong name, jurisdiction or figure need a human read, as the review checklist states.
 

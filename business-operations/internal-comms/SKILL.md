@@ -1,9 +1,11 @@
 ---
 name: internal-comms
 description: >
-  Plan, sequence, and pressure-test internal announcements before they send.
-  Use when announcing a reorg, policy, or product change, drafting an all-hands
-  or exec update, or deciding who hears what and in which order.
+  Audits an internal announcement draft for the five required elements, jargon and
+  reading level; sequences a change by audience and blast radius; ranks channels for
+  a message profile. Use when announcing a reorg, policy or product change, before
+  sending an all-hands or exec update, or when deciding who hears what, in what order,
+  and on which channel.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -60,24 +62,32 @@ Ask about the two or three inputs that matter most for this request, not the who
 Run this on every announcement that reaches more than ~50 people. It takes 30 seconds and
 catches the failure modes that generate the most follow-up questions.
 
-1. Save the draft as JSON with `title`, `body`, `audience`, and `channel`.
-2. Run the auditor. It scores five required elements (what changed, why, who is affected,
-   what to do, where to ask), reading grade, jargon density, and hedging.
-3. Fix every `FAIL` element. Treat `WARN` on reading grade as advisory unless the audience
-   includes non-native speakers or frontline staff, in which case treat it as `FAIL`.
-4. Re-run until the score clears 75.
+1. Save the draft as JSON with `title`, `body` (at least 20 words), `audience`, `channel`.
+2. Run the auditor. It checks five required elements (what changed, why, who is affected,
+   what to do, where to ask), reading grade, jargon, hedging and long sentences. Each finding
+   quotes your text and gives a rewrite.
+3. Fix every finding, then re-run until it prints `PASS`.
 
 ```bash
 python3 business-operations/internal-comms/scripts/announcement_auditor.py \
-  --input business-operations/internal-comms/assets/sample_announcement.json \
-  --min-score 75 --format text
+  business-operations/internal-comms/assets/flawed_announcement.json
+```
+
+Real output (excerpt):
+
+```
+Required elements:
+  [ok] what changed
+  [MISSING] why
+  ...
+FIX 22 issues (score 18, threshold 75)
 ```
 
 ### Workflow 2 — Sequence a change communication
 
 1. Describe the change and list audiences with impact and headcount.
-2. Run the sequencer. It computes blast radius, orders audiences by a
-   *impact-then-influence* rule, and assigns T-offsets in days relative to broadcast.
+2. Run the sequencer. It computes blast radius, orders audiences by role (exec, manager,
+   customer-facing, individual contributor, external), and assigns T-offsets in days relative to broadcast.
 3. Review the manager-enablement step — if the plan says you need one and you skip it,
    managers learn about the change from their own reports, which is the single most
    common reorg comms failure.
@@ -85,23 +95,33 @@ python3 business-operations/internal-comms/scripts/announcement_auditor.py \
 
 ```bash
 python3 business-operations/internal-comms/scripts/comms_sequencer.py \
-  --input business-operations/internal-comms/assets/sample_change.json \
-  --format text
+  business-operations/internal-comms/assets/flawed_change.json
 ```
 
 ### Workflow 3 — Pick the channel
 
 1. Characterise the message on six dimensions: urgency, complexity, audience size,
    sensitivity, whether it needs two-way discussion, and whether it needs a durable record.
-2. Run the scorer to rank channels and see which are actively disqualified.
+2. Run the scorer (all six fields are required) to rank channels and see which are disqualified.
+   Exit 1 means no single channel fits; use the printed primary + record pairing.
 3. Use the top-ranked channel as the primary, and the highest-ranked *durable* channel
    as the system of record. Never let a chat message be the record.
 
 ```bash
 python3 business-operations/internal-comms/scripts/channel_fit_scorer.py \
-  --input business-operations/internal-comms/assets/sample_message_profile.json \
-  --top 4 --format json
+  business-operations/internal-comms/assets/flawed_message_profile.json --top 4
 ```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: auditor passes / plan has no warnings / one channel satisfies the profile |
+| 1 | Findings: fix the quoted items, or (scorer) use the primary + record pairing |
+| 2 | Unusable input: missing, unreadable, not JSON, or fields missing/out of range; one-line message |
+
+All three scripts take the file as a positional path or `--input`, and `--format text|json`
+(`--json` is an alias). Scores and bands are internal heuristics, labelled as such in the output.
 
 ## Decision frameworks
 
@@ -194,16 +214,15 @@ and hallway conversations become the version of the message people remember.
 
 | File | Purpose |
 |------|---------|
-| `scripts/announcement_auditor.py` | Scores a draft on required elements, reading grade, jargon, hedging, and structure |
+| `scripts/announcement_auditor.py` | Checks a draft for required elements, reading grade, jargon, hedging and long sentences |
 | `scripts/comms_sequencer.py` | Builds an ordered, T-offset communication plan from a change description and audience list |
 | `scripts/channel_fit_scorer.py` | Ranks communication channels against a six-dimension message profile |
 | `references/announcement-archetypes.md` | Eight announcement archetypes with structure, length, and worked openings |
 | `references/change-comms-cadence.md` | Timing grids, reinforcement schedules, and manager-enablement content |
 | `assets/announcement-template.md` | Fill-in template enforcing the five required elements |
 | `assets/comms-plan-template.md` | Sequencing plan table with owner, channel, and T-offset columns |
-| `assets/sample_announcement.json` | Runnable input for `announcement_auditor.py` |
-| `assets/sample_change.json` | Runnable input for `comms_sequencer.py` |
-| `assets/sample_message_profile.json` | Runnable input for `channel_fit_scorer.py` |
+| `assets/{sample,flawed,malformed}_{announcement,change,message_profile}.json` | Sound (exit 0), flawed (exit 1) and malformed (exit 2) inputs for the three scripts |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope & Limitations
 

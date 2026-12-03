@@ -1,0 +1,3 @@
+{"feature":"Saved searches","layers":["db","api","ui"],"tickets":[
+ {"id":"A","title":"Create tables","layers":["db"],"blocked_by":["B"],"acceptance":["tables exist"]},
+ {"id":"B","title":"Build API","layers":["api"],"blocked_by":["A","Z"]}]}

@@ -1,0 +1,7 @@
+{"company": "Acme", "features": [
+ {"name": "AI assistant", "reach": 5000, "impact": 9, "confidence": 30, "effort": 1, "category": "ai"},
+ {"name": "Bulk import", "reach": 800, "impact": 2, "confidence": 30, "effort": 3, "category": "onboarding"},
+ {"name": "Dark mode", "reach": 100, "impact": 0.5, "confidence": 30, "effort": 2, "category": "ux"},
+ {"name": "Audit log", "reach": 90, "impact": 2, "confidence": 30, "effort": 3, "category": "enterprise"},
+ {"name": "Export API", "impact": 2, "confidence": 30, "effort": 3}
+]}

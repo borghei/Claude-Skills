@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/common.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/retention_cohort_analyzer.py",
+      "args": [
+        "assets/sample_retention.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/retention_cohort_analyzer.py",
+      "args": [
+        "assets/flawed_retention.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/retention_cohort_analyzer.py",
+      "args": [
+        "assets/malformed_retention.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/retention_cohort_analyzer.py",
+      "args": [
+        "assets/flawed_retention.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/metric_tree_designer.py",
+      "args": [
+        "assets/sample_metric_tree.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/metric_tree_designer.py",
+      "args": [
+        "assets/flawed_metric_tree.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/metric_tree_designer.py",
+      "args": [
+        "assets/malformed_metric_tree.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/metric_tree_designer.py",
+      "args": [
+        "assets/flawed_metric_tree.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/event_taxonomy_auditor.py",
+      "args": [
+        "assets/sample_events.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/event_taxonomy_auditor.py",
+      "args": [
+        "assets/flawed_events.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/event_taxonomy_auditor.py",
+      "args": [
+        "assets/malformed_events.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/event_taxonomy_auditor.py",
+      "args": [
+        "assets/flawed_events.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

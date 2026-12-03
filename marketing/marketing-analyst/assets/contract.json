@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/channel_mix_optimizer.py",
+      "args": [
+        "assets/sample_channels.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/channel_mix_optimizer.py",
+      "args": [
+        "assets/flawed_channels.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/channel_mix_optimizer.py",
+      "args": [
+        "assets/malformed_channels.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/channel_mix_optimizer.py",
+      "args": [
+        "assets/flawed_channels.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/channel_mix_optimizer.py",
+      "args": [
+        "--demo"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/cohort_analyzer.py",
+      "args": [
+        "assets/sample_cohorts.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/cohort_analyzer.py",
+      "args": [
+        "assets/flawed_cohorts.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/cohort_analyzer.py",
+      "args": [
+        "assets/malformed_cohorts.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/cohort_analyzer.py",
+      "args": [
+        "assets/flawed_cohorts.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/cohort_analyzer.py",
+      "args": [
+        "--demo"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/marketing_forecast_generator.py",
+      "args": [
+        "assets/sample_history.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/marketing_forecast_generator.py",
+      "args": [
+        "assets/flawed_history.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/marketing_forecast_generator.py",
+      "args": [
+        "assets/malformed_history.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/marketing_forecast_generator.py",
+      "args": [
+        "assets/flawed_history.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/marketing_forecast_generator.py",
+      "args": [
+        "--demo"
+      ],
+      "exit": 0
+    }
+  ]
+}

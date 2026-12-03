@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/security_scanner.py",
+      "args": [
+        "assets/sample_app_sound"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/security_scanner.py",
+      "args": [
+        "assets/sample_app_flawed"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/security_scanner.py",
+      "args": [
+        "assets/malformed_nosource"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/security_scanner.py",
+      "args": [
+        "assets/sample_app_flawed",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/vulnerability_assessor.py",
+      "args": [
+        "assets/sample_app_sound"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/vulnerability_assessor.py",
+      "args": [
+        "assets/sample_app_flawed"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/vulnerability_assessor.py",
+      "args": [
+        "assets/malformed_nosource"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/vulnerability_assessor.py",
+      "args": [
+        "assets/sample_app_flawed",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/compliance_checker.py",
+      "args": [
+        "assets/sample_app_sound",
+        "--framework",
+        "soc2"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/compliance_checker.py",
+      "args": [
+        "assets/sample_app_flawed",
+        "--framework",
+        "soc2"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/compliance_checker.py",
+      "args": [
+        "assets/malformed_nosource",
+        "--framework",
+        "soc2"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/compliance_checker.py",
+      "args": [
+        "assets/sample_app_flawed",
+        "--framework",
+        "soc2",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/vulnerability_assessor.py",
+      "args": [
+        "assets/malformed_deps"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/security_scanner.py",
+      "args": [
+        "assets/sample_app_flawed",
+        "--severity",
+        "critical"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/compliance_checker.py",
+      "args": [
+        "assets/sample_app_flawed",
+        "--framework",
+        "pci-dss",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

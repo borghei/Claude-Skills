@@ -51,6 +51,20 @@ def relative_path(fpath, project_dir):
         return fpath
 
 
+def quote_line(line, limit=100):
+    """Return the offending line trimmed, with any key body masked."""
+    text = re.sub(r"((?:sk|pk|rk)_(?:live|test)_|whsec_)[A-Za-z0-9]+", r"\1****", line.strip())
+    return text if len(text) <= limit else text[: limit - 3] + "..."
+
+
+def first_match_line(content, pattern):
+    """Return (line_no, quoted line) of the first line matching pattern, else (None, None)."""
+    for n, line in enumerate(content.splitlines(), 1):
+        if re.search(pattern, line):
+            return n, quote_line(line)
+    return None, None
+
+
 def audit_hardcoded_keys(files, project_dir):
     """Detect hardcoded Stripe API keys in source code."""
     findings = []
@@ -74,7 +88,8 @@ def audit_hardcoded_keys(files, project_dir):
                         "message": message,
                         "file": rel,
                         "line": line_no,
-                        "fix": "Use environment variables: process.env.STRIPE_SECRET_KEY or os.environ['STRIPE_SECRET_KEY'].",
+                        "evidence": quote_line(line),
+                        "fix": "Delete the literal, rotate the key in the Stripe dashboard, and read it from the environment: process.env.STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET or os.environ[...].",
                     })
     return findings
 
@@ -84,11 +99,14 @@ def audit_api_version_pinning(files, project_dir):
     findings = []
     has_stripe_init = False
     has_version_pin = False
+    init_loc = None
 
     for fpath, content in files.items():
         # Detect Stripe client initialization
         if re.search(r'new\s+Stripe\s*\(', content) or re.search(r'stripe\s*=\s*stripe\.', content, re.IGNORECASE):
             has_stripe_init = True
+            ln, ev = first_match_line(content, r'new\s+Stripe\s*\(|stripe\s*=\s*stripe\.')
+            init_loc = (relative_path(fpath, project_dir), ln, ev)
             if re.search(r'apiVersion\s*[=:]\s*["\']', content) or re.search(r'api_version\s*[=:]\s*["\']', content):
                 has_version_pin = True
 
@@ -97,6 +115,7 @@ def audit_api_version_pinning(files, project_dir):
             "severity": "warning",
             "rule": "VER-001",
             "message": "Stripe client initialized without pinning apiVersion. Breaking changes may occur on Stripe updates.",
+            "file": init_loc[0], "line": init_loc[1], "evidence": init_loc[2],
             "fix": "Pin apiVersion in the Stripe constructor to the version your SDK ships with (stripe-node 23.1.0 ships 2026-10-28.endive), and upgrade it deliberately.",
         })
     elif has_stripe_init and has_version_pin:
@@ -126,11 +145,13 @@ def audit_idempotency_keys(files, project_dir):
             continue
 
         has_mutating = False
+        mut_line = None
         has_idempotency = bool(re.search(idempotency_pattern, content, re.IGNORECASE))
 
         for pattern in mutating_calls:
             if re.search(pattern, content):
                 has_mutating = True
+                mut_line = first_match_line(content, pattern)
                 break
 
         if has_mutating and not has_idempotency:
@@ -139,7 +160,9 @@ def audit_idempotency_keys(files, project_dir):
                 "rule": "IDEM-001",
                 "message": f"Stripe mutating API calls found without idempotency keys: {rel}",
                 "file": rel,
-                "fix": "Pass idempotencyKey to .create() calls to prevent duplicate charges on retries.",
+                "line": mut_line[0],
+                "evidence": mut_line[1],
+                "fix": "Pass a stable key as the second argument, e.g. stripe.<resource>.create(params, { idempotencyKey: `<action>-${userId}` }); Python: idempotency_key=...",
             })
 
     return findings
@@ -168,6 +191,7 @@ def audit_error_handling(files, project_dir):
                         "message": f"Stripe API call may lack error handling: {rel}:{i + 1}",
                         "file": rel,
                         "line": i + 1,
+                        "evidence": quote_line(line),
                         "fix": "Wrap Stripe API calls in try/catch to handle network errors and API failures gracefully.",
                     })
     return findings
@@ -194,7 +218,8 @@ def audit_price_id_handling(files, project_dir):
                     "message": f"Hardcoded price ID found: {rel}:{line_no}",
                     "file": rel,
                     "line": line_no,
-                    "fix": "Move price IDs to environment variables for test/production parity.",
+                    "evidence": quote_line(line),
+                    "fix": f"Replace the literal with process.env.STRIPE_PRICE_<PLAN> (or os.environ) and define it per environment: {quote_line(line, 60)}",
                 })
     return findings
 
@@ -209,12 +234,15 @@ def audit_metadata_on_checkout(files, project_dir):
         if re.search(r"checkout\.sessions\.create", content, re.IGNORECASE):
             # Check for metadata in the surrounding code block
             if not re.search(r"metadata\s*[=:{]", content):
+                ml, mev = first_match_line(content, r"(?i)checkout\.sessions\.create")
                 findings.append({
                     "severity": "critical",
                     "rule": "META-001",
                     "message": f"Checkout session created without metadata in {rel}. Cannot link subscription to user in webhooks.",
                     "file": rel,
-                    "fix": "Add metadata: { userId: user.id } to checkout session creation.",
+                    "line": ml,
+                    "evidence": mev,
+                    "fix": "Add `metadata: { userId: user.id }` next to mode/line_items in that create() call so webhooks can map the session to a user.",
                 })
 
     return findings
@@ -247,6 +275,8 @@ def audit_webhook_endpoint_security(files, project_dir):
                     "rule": "SEC-002",
                     "message": f"JSON parsing occurs before signature verification in {rel}. This can break signature checks.",
                     "file": rel,
+                    "line": json_parse_line + 1,
+                    "evidence": quote_line(lines[json_parse_line]),
                     "fix": "Read the raw request body first for signature verification, then parse JSON.",
                 })
 
@@ -303,20 +333,20 @@ def run_audit(project_dir, min_severity="info"):
         results["findings"].append({
             "severity": "warning",
             "rule": "SCAN-001",
-            "message": "No source files found to audit.",
+            "message": "No source files found to audit (looked for " + ", ".join(sorted(CODE_EXTENSIONS)) + ").",
         })
         results["summary"]["warning"] = 1
-        results["status"] = "PASS"
+        results["status"] = "UNUSABLE"
         return results
 
     if not any(re.search(r"stripe", c, re.IGNORECASE) for c in files.values()):
         results["findings"].append({
             "severity": "info",
             "rule": "SCAN-002",
-            "message": "No Stripe usage found in any source file; nothing was audited.",
+            "message": "No Stripe usage found in any source file; nothing was audited. Point the tool at a project that uses Stripe.",
         })
         results["summary"]["info"] = 1
-        results["status"] = "NO_STRIPE_CODE"
+        results["status"] = "UNUSABLE"
         return results
 
     # Run all audit checks
@@ -341,6 +371,23 @@ def run_audit(project_dir, min_severity="info"):
     # Overall status
     results["status"] = "FAIL" if results["summary"]["critical"] > 0 else "PASS"
     return results
+
+
+def verdict_line(results):
+    s = results["summary"]
+    if results["status"] == "UNUSABLE":
+        return "BLOCKED: " + results["findings"][0]["message"]
+    n = s["critical"] + s["warning"]
+    if results["status"] == "FAIL":
+        return f"FIX {n} issues ({s['critical']} critical)"
+    return "PASS" if n == 0 else f"PASS with {n} warnings"
+
+
+def next_actions(results, limit=3):
+    order = {"critical": 0, "warning": 1}
+    acts = [f for f in results["findings"] if f.get("severity") in order]
+    acts.sort(key=lambda f: order[f["severity"]])
+    return [f"{f['rule']}: {f['fix']}" for f in acts[:limit] if f.get("fix")]
 
 
 def format_human(results):
@@ -377,6 +424,8 @@ def format_human(results):
                     loc += f":{finding['line']}"
                 loc += ")"
             lines.append(f"\n  {icon} {finding['rule']}: {finding['message']}{loc}")
+            if "evidence" in finding:
+                lines.append(f"    Input: {finding['evidence']}")
             if "fix" in finding:
                 lines.append(f"    Fix: {finding['fix']}")
 
@@ -385,6 +434,11 @@ def format_human(results):
     lines.append(f"Summary: {s['critical']} critical, {s['warning']} warnings, {s['info']} info, {s['pass']} passed")
     lines.append(f"Status: {results['status']}")
     lines.append("=" * 64)
+    acts = next_actions(results)
+    if acts:
+        lines.append("Next actions (ranked):")
+        lines.extend(f"  {i}. {a}" for i, a in enumerate(acts, 1))
+    lines.append(verdict_line(results))
 
     return "\n".join(lines)
 
@@ -395,7 +449,8 @@ def main():
         epilog="Example: %(prog)s /path/to/project --severity warning --json",
     )
     parser.add_argument("project_dir", help="Path to the project directory to audit")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output results as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_const", const="json", dest="format", help="Alias for --format json")
     parser.add_argument(
         "--severity",
         choices=["critical", "warning", "info"],
@@ -407,16 +462,20 @@ def main():
 
     project_dir = Path(args.project_dir).resolve()
     if not project_dir.is_dir():
-        print(f"Error: '{project_dir}' is not a valid directory.", file=sys.stderr)
+        print(f"BLOCKED: '{project_dir}' is not a directory.", file=sys.stderr)
         sys.exit(2)
 
     results = run_audit(project_dir, min_severity=args.severity)
 
-    if args.json_output:
+    results["verdict"] = verdict_line(results)
+    results["next_actions"] = next_actions(results)
+    if args.format == "json":
         print(json.dumps(results, indent=2))
     else:
         print(format_human(results))
 
+    if results["status"] == "UNUSABLE":
+        sys.exit(2)
     sys.exit(1 if results["status"] == "FAIL" else 0)
 
 

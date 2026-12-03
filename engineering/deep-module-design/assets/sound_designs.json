@@ -1,0 +1,123 @@
+{
+  "module": "Order intake (sound sample)",
+  "required_responsibilities": [
+    "validate order fields",
+    "price the order",
+    "persist the order",
+    "reject duplicate submissions",
+    "publish order-placed event",
+    "retry transient storage failures"
+  ],
+  "designs": [
+    {
+      "name": "A: single command",
+      "constraint": "smallest possible surface",
+      "entry_points": [
+        {
+          "name": "place_order",
+          "params": [
+            "draft"
+          ],
+          "errors": [
+            "InvalidOrder",
+            "DuplicateOrder"
+          ],
+          "ordering": []
+        },
+        {
+          "name": "get_order",
+          "params": [
+            "order_id"
+          ],
+          "errors": [
+            "NotFound"
+          ],
+          "ordering": []
+        }
+      ],
+      "config_knobs": 0,
+      "hides": [
+        "validate order fields",
+        "price the order",
+        "persist the order",
+        "reject duplicate submissions",
+        "publish order-placed event",
+        "retry transient storage failures"
+      ],
+      "leaks": [],
+      "common_case_calls": 1,
+      "seams": {
+        "order storage": [
+          "relational adapter",
+          "in-memory adapter"
+        ],
+        "event publisher": [
+          "queue adapter",
+          "recording adapter"
+        ]
+      },
+      "usage_example": "placed = intake.place_order(draft)"
+    },
+    {
+      "name": "C: port-based",
+      "constraint": "port-based, events first",
+      "entry_points": [
+        {
+          "name": "submit",
+          "params": [
+            "draft",
+            "idempotency_key"
+          ],
+          "errors": [
+            "InvalidOrder",
+            "DuplicateOrder"
+          ],
+          "ordering": []
+        },
+        {
+          "name": "status",
+          "params": [
+            "order_id"
+          ],
+          "errors": [
+            "NotFound"
+          ],
+          "ordering": []
+        },
+        {
+          "name": "cancel",
+          "params": [
+            "order_id"
+          ],
+          "errors": [
+            "NotFound",
+            "TooLate"
+          ],
+          "ordering": []
+        }
+      ],
+      "config_knobs": 1,
+      "hides": [
+        "validate order fields",
+        "price the order",
+        "persist the order",
+        "reject duplicate submissions",
+        "publish order-placed event",
+        "retry transient storage failures"
+      ],
+      "leaks": [],
+      "common_case_calls": 1,
+      "seams": {
+        "order storage": [
+          "relational adapter",
+          "in-memory adapter"
+        ],
+        "event publisher": [
+          "queue adapter",
+          "recording adapter"
+        ]
+      },
+      "usage_example": "placed = intake.submit(draft, key)"
+    }
+  ]
+}

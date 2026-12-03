@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kubernetes Operator - Claude Skills</title>
-  <meta name="description" content="Design, build, and operate Kubernetes operators. Use when extending Kubernetes with a custom controller, choosing a framework, designing CRDs, implementing reconciliation loops, or auditing an operato">
+  <meta name="description" content="Design, scaffold and audit Kubernetes operators: validates CRD YAML, statically audits Go controllers for reconciliation anti-patterns, and scaffolds a controller-runtime project. Use when you have a ">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/kubernetes-operator.html">
   <meta property="og:title" content="Kubernetes Operator - Claude Skills">
-  <meta property="og:description" content="Design, build, and operate Kubernetes operators. Use when extending Kubernetes with a custom controller, choosing a framework, designing CRDs, implementing reconciliation loops, or auditing an operato">
+  <meta property="og:description" content="Design, scaffold and audit Kubernetes operators: validates CRD YAML, statically audits Go controllers for reconciliation anti-patterns, and scaffolds a controller-runtime project. Use when you have a ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/kubernetes-operator.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Kubernetes Operator", "description": "Design, build, and operate Kubernetes operators. Use when extending Kubernetes with a custom controller, choosing a framework, designing CRDs, implementing reconciliation loops, or auditing an operator for anti-patterns.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/kubernetes-operator.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Kubernetes Operator", "description": "Design, scaffold and audit Kubernetes operators: validates CRD YAML, statically audits Go controllers for reconciliation anti-patterns, and scaffolds a controller-runtime project. Use when you have a CRD or controller source to review, are starting a new operator, or are deciding whether an operator is the right tool.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/kubernetes-operator.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Kubernetes Operator</h1>
-    <p class="page-subtitle">Design, build, and operate Kubernetes operators. Use when extending Kubernetes with a custom controller, choosing a framework, designing CRDs, implementing reconciliation loops, or auditing an operator for anti-patterns.</p>
+    <p class="page-subtitle">Design, scaffold and audit Kubernetes operators: validates CRD YAML, statically audits Go controllers for reconciliation anti-patterns, and scaffolds a controller-runtime project. Use when you have a CRD or controller source to review, are starting a new operator, or are deciding whether an operator is the right tool.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">kubernetes</span><span class="tag">operator-pattern</span><span class="tag">crd</span><span class="tag">controller-runtime</span><span class="tag">kubebuilder</span><span class="tag">platform-engineering</span><span class="tag">sre</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Kubernetes Operator (Engineering domain).
 
-Design, build, and operate Kubernetes operators. Use when extending Kubernetes with a custom controller, choosing a framework, designing CRDs, implementing reconciliation loops, or auditing an operator for anti-patterns.
+Design, scaffold and audit Kubernetes operators: validates CRD YAML, statically audits Go controllers for reconciliation anti-patterns, and scaffolds a controller-runtime project. Use when you have a CRD or controller source to review, are starting a new operator, or are deciding whether an operator is the right tool.
 
 End-to-end Kubernetes operator design and construction. Covers the operator pattern (control loops for stateful workloads), CRD design (schema, validation, conversion, status), the reconciliation loop (idempotency, convergence, level- vs edge-triggered), framework selection (controller-runtime / Kub
 
@@ -415,7 +417,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Kubernetes Operator (Engineering domain).
 
-Design, build, and operate Kubernetes operators. Use when extending Kubernetes with a custom controller, choosing a framework, designing CRDs, implementing reconciliation loops, or auditing an operator for anti-patterns.
+Design, scaffold and audit Kubernetes operators: validates CRD YAML, statically audits Go controllers for reconciliation anti-patterns, and scaffolds a controller-runtime project. Use when you have a CRD or controller source to review, are starting a new operator, or are deciding whether an operator is the right tool.
 
 End-to-end Kubernetes operator design and construction. Covers the operator pattern (control loops for stateful workloads), CRD design (schema, validation, conversion, status), the reconciliation loop (idempotency, convergence, level- vs edge-triggered), framework selection (controller-runtime / Kub
 
@@ -493,27 +495,46 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python3 scripts/crd_validator.py --schema assets/sample_crd_weak.yaml                            # no status subresource, untyped spec (exit 1)
-python3 scripts/reconciliation_audit.py --controller-path assets --crd assets/sample_crd_weak.yaml  # missing finalizer/ownerRef, wildcard RBAC ... (exit 1)
-python3 scripts/operator_scaffold.py --name db-operator --group example.com --kind Database --out &quot;$(mktemp -d)/db-operator&quot;
+python3 scripts/crd_validator.py --schema assets/sample_crd_weak.yaml                  # exit 1
+python3 scripts/reconciliation_audit.py --controller-path assets/sample_controller_flawed.go --crd assets/sample_crd_weak.yaml   # exit 1
+python3 scripts/operator_scaffold.py --name db-operator --group example.com --kind Database --out &quot;$(mktemp -d)/db-operator&quot;      # exit 0
+```
+
+Real output (`crd_validator.py --severity critical`, tail):
+
+```
+| critical | v1alpha1 | `.spec.versions[v1alpha1].schema.properties.spec` | spec is untyped (preserve-unknown-fields with no properties) | Declare spec properties; the API server cannot validate an untyped spec. |
+| critical | v1alpha1 | `.spec.versions[v1alpha1].subresources.status` | Status subresource not enabled | Add &#x27;subresources: { status: {} }&#x27;. Always enable for production CRDs. |
+
+FIX 2 critical issue(s) (4 warning, 2 info) across 1 CRD(s)
 ```
 
 Then, in the scaffolded project:
 
 ```bash
 go mod tidy &amp;&amp; make generate manifests build
-python3 &lt;skill&gt;/scripts/reconciliation_audit.py --controller-path . --crd config/crd/bases/*.yaml   # 0 findings (exit 0)
+python3 &lt;skill&gt;/scripts/reconciliation_audit.py --controller-path . --crd config/crd/bases/*.yaml   # exit 0
 ```
 
 ## Tools Overview
 
-| Tool | What it does | Key flags | Exit codes |
-|------|--------------|-----------|------------|
-| `crd_validator.py` | CRD design checks: status subresource, structural schema (root or spec preserve-unknown-fields), descriptions, enums, printer columns, observedGeneration/conditions, storage versions and conversion, cluster scope, categories, shortNames | `--schema &lt;files/globs&gt;`, `--severity`, `--format markdown|json` | 0 no critical, 1 critical finding, 2 unreadable file or no CRD |
-| `operator_scaffold.py` | controller-runtime skeleton: go.mod (versions resolved by `go mod tidy`), Makefile with controller-gen targets, main.go with leader election flag, health and metrics, typed API, reconciler with finalizer and status handling, Dockerfile, Deployment, README | `--name`, `--group`, `--kind`, `--scope`, `--out`, `--go-module`, `--namespace`, `--categories` | 0, 2 output directory not empty |
-| `reconciliation_audit.py` | Static checks on Go controllers and CRDs: creates without finalizer, no owner reference, tight error requeue, status/spec mixing, hard-coded namespace, wildcard RBAC, no observedGeneration, manager without leader election | `--controller-path`, `--crd`, `--severity`, `--format` | 0 no critical, 1 critical finding, 2 bad path |
+All tools take `--format text|json` (text is the default; `markdown`/`human` and `--json` are aliases) and end text output with a verdict line (`PASS: ...` or `FIX n ...`).
 
-The scaffold targets Go 1.27 (go.mod and the Dockerfile&#x27;s `GO_VERSION` agree; keep them in step). To confirm it builds in your environment, run `go mod tidy &amp;&amp; make generate manifests build` in the generated project: it must finish without errors and write `bin/manager` and `config/crd/bases/*.yaml`. It is a starting skeleton, not a finished operator. The audit is pattern-based: it cannot see dynamic dispatch or code generated elsewhere, so pair it with envtest.
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `crd_validator.py` | CRD design checks: status subresource, structural schema, descriptions, enums, printer columns, observedGeneration/conditions, storage versions and conversion, cluster scope, categories, shortNames | `--schema &lt;files/globs&gt;`, `--severity`, `--format`, `--output` |
+| `operator_scaffold.py` | controller-runtime skeleton: go.mod, Makefile with controller-gen targets, main.go (leader election, health, metrics), typed API, reconciler with finalizer and status handling, Dockerfile, Deployment, README. Validates name (DNS-1123), group (DNS domain) and kind (CamelCase) | `--name`, `--group`, `--kind`, `--out` (required), `--scope`, `--go-module`, `--namespace`, `--categories` |
+| `reconciliation_audit.py` | Static checks on Go controllers (a directory or one `.go` file) and CRDs: creates without finalizer, no owner reference, tight error requeue, status/spec mixing, hard-coded namespace, wildcard RBAC, no observedGeneration, no leader election | `--controller-path`, `--crd`, `--severity`, `--format`, `--output` |
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no critical finding (warnings and info are listed but do not fail), or scaffold written |
+| 1 | At least one critical finding (`crd_validator.py`, `reconciliation_audit.py`) |
+| 2 | Unusable input: missing or unreadable file, no CRD in the files, no `.go` files under the path, invalid name/group/kind, or output directory not empty. One-line message on stderr, no traceback |
+
+The scaffold defaults to `github.com/your-org/&lt;name&gt;` as the Go module: pass `--go-module` with the real path. It targets Go 1.27 (go.mod and the Dockerfile&#x27;s `GO_VERSION` agree; keep them in step). To confirm it builds in your environment, run `go mod tidy &amp;&amp; make generate manifests build` in the generated project. It is a starting skeleton, not a finished operator. The audit is pattern-based: it cannot see dynamic dispatch or code generated elsewhere, so pair it with envtest. Samples live in `assets/` (`sample_crd_sound.yaml`, `sample_crd_weak.yaml`, `sound_controller/`, `sample_controller_flawed.go`, `malformed_*`); `assets/contract.json` declares the runs checked by `scripts/skill_contract_check.py`.
 
 ## Anti-Patterns
 
@@ -532,7 +553,7 @@ The scaffold targets Go 1.27 (go.mod and the Dockerfile&#x27;s `GO_VERSION` agre
 ## Files
 
 - `scripts/crd_validator.py`, `scripts/operator_scaffold.py`, `scripts/reconciliation_audit.py` — the tools above.
-- `assets/sample_crd_weak.yaml` (flawed CRD), `assets/sample_controller_flawed.go` (flawed reconciler).
+- `assets/` — sound, flawed and malformed samples for each tool, plus `contract.json`.
 
 ## Reference Documentation
 
@@ -584,7 +605,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Kubernetes Operator&quot;**
-   - Description: &quot;Design, build, and operate Kubernetes operators. Use when extending Kubernetes with a custom controller, choosing a framework, designing CRDs, implementing reconciliation loops, or auditing an operator for anti-patterns.&quot;
+   - Description: &quot;Design, scaffold and audit Kubernetes operators: validates CRD YAML, statically audits Go controllers for reconciliation anti-patterns, and scaffolds a controller-runtime project. Use when you have a CRD or controller source to review, are starting a new operator, or are deciding whether an operator is the right tool.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -655,27 +676,46 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python3 scripts/crd_validator.py --schema assets/sample_crd_weak.yaml                            # no status subresource, untyped spec (exit 1)
-python3 scripts/reconciliation_audit.py --controller-path assets --crd assets/sample_crd_weak.yaml  # missing finalizer/ownerRef, wildcard RBAC ... (exit 1)
-python3 scripts/operator_scaffold.py --name db-operator --group example.com --kind Database --out &quot;$(mktemp -d)/db-operator&quot;
+python3 scripts/crd_validator.py --schema assets/sample_crd_weak.yaml                  # exit 1
+python3 scripts/reconciliation_audit.py --controller-path assets/sample_controller_flawed.go --crd assets/sample_crd_weak.yaml   # exit 1
+python3 scripts/operator_scaffold.py --name db-operator --group example.com --kind Database --out &quot;$(mktemp -d)/db-operator&quot;      # exit 0
+```
+
+Real output (`crd_validator.py --severity critical`, tail):
+
+```
+| critical | v1alpha1 | `.spec.versions[v1alpha1].schema.properties.spec` | spec is untyped (preserve-unknown-fields with no properties) | Declare spec properties; the API server cannot validate an untyped spec. |
+| critical | v1alpha1 | `.spec.versions[v1alpha1].subresources.status` | Status subresource not enabled | Add &#x27;subresources: { status: {} }&#x27;. Always enable for production CRDs. |
+
+FIX 2 critical issue(s) (4 warning, 2 info) across 1 CRD(s)
 ```
 
 Then, in the scaffolded project:
 
 ```bash
 go mod tidy &amp;&amp; make generate manifests build
-python3 &lt;skill&gt;/scripts/reconciliation_audit.py --controller-path . --crd config/crd/bases/*.yaml   # 0 findings (exit 0)
+python3 &lt;skill&gt;/scripts/reconciliation_audit.py --controller-path . --crd config/crd/bases/*.yaml   # exit 0
 ```
 
 ## Tools Overview
 
-| Tool | What it does | Key flags | Exit codes |
-|------|--------------|-----------|------------|
-| `crd_validator.py` | CRD design checks: status subresource, structural schema (root or spec preserve-unknown-fields), descriptions, enums, printer columns, observedGeneration/conditions, storage versions and conversion, cluster scope, categories, shortNames | `--schema &lt;files/globs&gt;`, `--severity`, `--format markdown|json` | 0 no critical, 1 critical finding, 2 unreadable file or no CRD |
-| `operator_scaffold.py` | controller-runtime skeleton: go.mod (versions resolved by `go mod tidy`), Makefile with controller-gen targets, main.go with leader election flag, health and metrics, typed API, reconciler with finalizer and status handling, Dockerfile, Deployment, README | `--name`, `--group`, `--kind`, `--scope`, `--out`, `--go-module`, `--namespace`, `--categories` | 0, 2 output directory not empty |
-| `reconciliation_audit.py` | Static checks on Go controllers and CRDs: creates without finalizer, no owner reference, tight error requeue, status/spec mixing, hard-coded namespace, wildcard RBAC, no observedGeneration, manager without leader election | `--controller-path`, `--crd`, `--severity`, `--format` | 0 no critical, 1 critical finding, 2 bad path |
+All tools take `--format text|json` (text is the default; `markdown`/`human` and `--json` are aliases) and end text output with a verdict line (`PASS: ...` or `FIX n ...`).
 
-The scaffold targets Go 1.27 (go.mod and the Dockerfile&#x27;s `GO_VERSION` agree; keep them in step). To confirm it builds in your environment, run `go mod tidy &amp;&amp; make generate manifests build` in the generated project: it must finish without errors and write `bin/manager` and `config/crd/bases/*.yaml`. It is a starting skeleton, not a finished operator. The audit is pattern-based: it cannot see dynamic dispatch or code generated elsewhere, so pair it with envtest.
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `crd_validator.py` | CRD design checks: status subresource, structural schema, descriptions, enums, printer columns, observedGeneration/conditions, storage versions and conversion, cluster scope, categories, shortNames | `--schema &lt;files/globs&gt;`, `--severity`, `--format`, `--output` |
+| `operator_scaffold.py` | controller-runtime skeleton: go.mod, Makefile with controller-gen targets, main.go (leader election, health, metrics), typed API, reconciler with finalizer and status handling, Dockerfile, Deployment, README. Validates name (DNS-1123), group (DNS domain) and kind (CamelCase) | `--name`, `--group`, `--kind`, `--out` (required), `--scope`, `--go-module`, `--namespace`, `--categories` |
+| `reconciliation_audit.py` | Static checks on Go controllers (a directory or one `.go` file) and CRDs: creates without finalizer, no owner reference, tight error requeue, status/spec mixing, hard-coded namespace, wildcard RBAC, no observedGeneration, no leader election | `--controller-path`, `--crd`, `--severity`, `--format`, `--output` |
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no critical finding (warnings and info are listed but do not fail), or scaffold written |
+| 1 | At least one critical finding (`crd_validator.py`, `reconciliation_audit.py`) |
+| 2 | Unusable input: missing or unreadable file, no CRD in the files, no `.go` files under the path, invalid name/group/kind, or output directory not empty. One-line message on stderr, no traceback |
+
+The scaffold defaults to `github.com/your-org/&lt;name&gt;` as the Go module: pass `--go-module` with the real path. It targets Go 1.27 (go.mod and the Dockerfile&#x27;s `GO_VERSION` agree; keep them in step). To confirm it builds in your environment, run `go mod tidy &amp;&amp; make generate manifests build` in the generated project. It is a starting skeleton, not a finished operator. The audit is pattern-based: it cannot see dynamic dispatch or code generated elsewhere, so pair it with envtest. Samples live in `assets/` (`sample_crd_sound.yaml`, `sample_crd_weak.yaml`, `sound_controller/`, `sample_controller_flawed.go`, `malformed_*`); `assets/contract.json` declares the runs checked by `scripts/skill_contract_check.py`.
 
 ## Anti-Patterns
 
@@ -694,7 +734,7 @@ The scaffold targets Go 1.27 (go.mod and the Dockerfile&#x27;s `GO_VERSION` agre
 ## Files
 
 - `scripts/crd_validator.py`, `scripts/operator_scaffold.py`, `scripts/reconciliation_audit.py` — the tools above.
-- `assets/sample_crd_weak.yaml` (flawed CRD), `assets/sample_controller_flawed.go` (flawed reconciler).
+- `assets/` — sound, flawed and malformed samples for each tool, plus `contract.json`.
 
 ## Reference Documentation
 
@@ -746,7 +786,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Kubernetes Operator&quot;**
-   - Description: &quot;Design, build, and operate Kubernetes operators. Use when extending Kubernetes with a custom controller, choosing a framework, designing CRDs, implementing reconciliation loops, or auditing an operator for anti-patterns.&quot;
+   - Description: &quot;Design, scaffold and audit Kubernetes operators: validates CRD YAML, statically audits Go controllers for reconciliation anti-patterns, and scaffolds a controller-runtime project. Use when you have a CRD or controller source to review, are starting a new operator, or are deciding whether an operator is the right tool.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -806,17 +846,25 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python engineering/kubernetes-operator/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code>python3 scripts/crd_validator.py --schema assets/sample_crd_weak.yaml                            # no status subresource, untyped spec (exit 1)
-python3 scripts/reconciliation_audit.py --controller-path assets --crd assets/sample_crd_weak.yaml  # missing finalizer/ownerRef, wildcard RBAC ... (exit 1)
-python3 scripts/operator_scaffold.py --name db-operator --group example.com --kind Database --out &quot;$(mktemp -d)/db-operator&quot;
+  <h2>Quick Start</h2><pre><code>python3 scripts/crd_validator.py --schema assets/sample_crd_weak.yaml                  # exit 1
+python3 scripts/reconciliation_audit.py --controller-path assets/sample_controller_flawed.go --crd assets/sample_crd_weak.yaml   # exit 1
+python3 scripts/operator_scaffold.py --name db-operator --group example.com --kind Database --out &quot;$(mktemp -d)/db-operator&quot;      # exit 0
+</code></pre>
+
+Real output (`crd_validator.py --severity critical`, tail):
+
+<pre><code>| critical | v1alpha1 | `.spec.versions[v1alpha1].schema.properties.spec` | spec is untyped (preserve-unknown-fields with no properties) | Declare spec properties; the API server cannot validate an untyped spec. |
+| critical | v1alpha1 | `.spec.versions[v1alpha1].subresources.status` | Status subresource not enabled | Add &#x27;subresources: { status: {} }&#x27;. Always enable for production CRDs. |
+
+FIX 2 critical issue(s) (4 warning, 2 info) across 1 CRD(s)
 </code></pre>
 
 Then, in the scaffolded project:
 
 <pre><code>go mod tidy &amp;&amp; make generate manifests build
-python3 &lt;skill&gt;/scripts/reconciliation_audit.py --controller-path . --crd config/crd/bases/*.yaml   # 0 findings (exit 0)
+python3 &lt;skill&gt;/scripts/reconciliation_audit.py --controller-path . --crd config/crd/bases/*.yaml   # exit 0
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/kubernetes-operator/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

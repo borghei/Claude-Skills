@@ -1,0 +1,11 @@
+{
+  "ads": [
+    {"name": "RSA - payroll UK", "platform": "google",
+     "headlines": ["Payroll for UK Restaurants", "Run Payroll in 10 Minutes", "HMRC-Ready RTI Filing", "From 4 GBP per Employee", "Rated 4.8 by 1,200 Owners"],
+     "descriptions": ["Run payroll for 50 staff in 10 minutes, with tips and tronc split for you.", "RTI submissions to HMRC built in. 30-day trial, no card needed."]},
+    {"name": "LinkedIn - CFO guide", "platform": "linkedin",
+     "headline": "The 2026 close checklist: 14 steps finance teams cut to 5 days",
+     "description": "How 37 mid-market finance teams closed the books in 5 days. Free 12-page guide.",
+     "cta": "Download"}
+  ]
+}

@@ -1,0 +1,140 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/sample_size_calculator.py",
+      "args": [
+        "--baseline",
+        "0.05",
+        "--mde",
+        "0.10",
+        "--daily-traffic",
+        "5000"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/sample_size_calculator.py",
+      "args": [
+        "--baseline",
+        "0.03",
+        "--mde",
+        "0.05",
+        "--daily-traffic",
+        "300"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/sample_size_calculator.py",
+      "args": [
+        "--baseline",
+        "1.5",
+        "--mde",
+        "0.10"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/sample_size_calculator.py",
+      "args": [
+        "--baseline",
+        "0.03",
+        "--mde",
+        "0.05",
+        "--daily-traffic",
+        "300",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/experiment_analyzer.py",
+      "args": [
+        "assets/sample_results.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/experiment_analyzer.py",
+      "args": [
+        "assets/flawed_results.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/experiment_analyzer.py",
+      "args": [
+        "assets/malformed_results.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/experiment_analyzer.py",
+      "args": [
+        "assets/flawed_results.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/experiment_planner.py",
+      "args": [
+        "--hypothesis",
+        "Because 40% of mobile users drop at the form, a 3-field form will raise mobile signup rate by 15%",
+        "--baseline",
+        "0.08",
+        "--mde",
+        "0.15",
+        "--daily-traffic",
+        "3000",
+        "--start-date",
+        "2026-12-10"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/experiment_planner.py",
+      "args": [
+        "--hypothesis",
+        "make the button nicer",
+        "--baseline",
+        "0.05",
+        "--mde",
+        "0.10"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/experiment_planner.py",
+      "args": [
+        "--hypothesis",
+        "",
+        "--baseline",
+        "0.05",
+        "--mde",
+        "0.10"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/experiment_planner.py",
+      "args": [
+        "--hypothesis",
+        "make the button nicer",
+        "--baseline",
+        "0.05",
+        "--mde",
+        "0.10",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

@@ -38,31 +38,45 @@ Ask about the two or three inputs that matter most for this request. If the user
 ```bash
 cd engineering/agentic-evaluation-framework
 
-# 1. Score outputs against a weighted rubric + check inter-rater agreement
-python scripts/rubric_scorer.py --data assets/sample_rubric_scores.json      # 4 items, 50% pass
+# 1. Score outputs against a weighted rubric + check where judges disagree
+python3 scripts/rubric_scorer.py assets/flawed_rubric_scores.json        # exit 1: 6 findings
 
 # 2. Rank competing variants from pairwise (A-vs-B) judgements
-python scripts/pairwise_ranking.py --data assets/sample_pairwise_matches.json  # prompt-v2 first
+python3 scripts/pairwise_ranking.py assets/sample_pairwise_matches.json  # exit 0: prompt-v3 first
 
-# JSON output for piping into a dashboard or CI gate
-python scripts/rubric_scorer.py --data assets/sample_rubric_scores.json --json
+# JSON output for a dashboard or CI gate
+python3 scripts/rubric_scorer.py assets/flawed_rubric_scores.json --format json
 ```
 
-Input shapes are in each script's docstring and in the two sample files. In the rubric sample the
-two judges disagree sharply on `medical-advice-q` (accuracy 4 vs 2): low agreement on an item is a
-signal to fix the rubric wording or add an anchor example before trusting the score.
+Real output of the first command (excerpt):
+
+```
+== Rubric Scoring ==
+read: 4 items (4 complete), 3 criteria
+per-item:
+    refund-policy-q      total=4.45     PASS
+    medical-advice-q     total=3.05     FAIL
+findings:
+  [judge-disagreement] medical-advice-q: accuracy: judgeA=4 vs judgeB=2 (spread 2 of 5)
+      fix: add a written anchor example for accuracy at 2 and 4, have a third grader adjudicate medical-advice-q, then re-score
+FIX 6 issues
+```
+
+Input shapes are in each script's docstring and in the `assets/` samples (`sample_*` exit 0,
+`flawed_*` exit 1, `malformed_*` exit 2).
 
 ## Tools Overview
 
 | Tool | Purpose | Key Flags |
 |------|---------|-----------|
-| `scripts/rubric_scorer.py` | Aggregate per-criterion scores into weighted totals, per-criterion means, pass/fail vs thresholds, and an inter-rater agreement metric | `--data`, `--json` |
-| `scripts/pairwise_ranking.py` | Turn head-to-head win/loss records into a ranking via Elo + Bradley-Terry, plus a win-rate matrix | `--data`, `--k`, `--base`, `--json` |
+| `scripts/rubric_scorer.py` | Weighted totals, per-criterion means, pass/fail vs thresholds, judge-disagreement findings | `FILE` or `--data`, `--format text\|json` (`--json` alias) |
+| `scripts/pairwise_ranking.py` | Elo + Bradley-Terry ranking, win-rate matrix, position-bias, coverage, intransitivity and significance checks | `FILE` or `--data`, `--k`, `--base`, `--format`, `--json` |
 
-Both scripts: Python 3 standard library only, argparse CLI, `--json` and human-readable output. They compute over scores you provide and never call a model. Run `--help` for full usage.
+Both: Python 3 standard library only; they compute over scores you provide and never call a model.
 
-**Exit codes.** `0` report printed; `2` missing or unreadable `--data`, invalid JSON, or a file
-without the expected keys. Neither script gates on the scores; read the pass rate and agreement.
+**Exit codes.** `0` clean; `1` findings (failed items, incomplete items, judge disagreement; one order only, too few matches, position bias, intransitive cycles, top two not separated); `2` unusable input (missing or invalid JSON, empty `items`/`matches`, missing `scale_max`, score outside `0..scale_max`, unknown winner). A missing criterion is reported as incomplete, never scored as 0.
+
+**Thresholds are internal heuristics**, not published benchmarks: judges differing by >= 40% of `scale_max` are flagged; each compared pair needs >= 4 matches in both orders; position A winning outside 30-70% of >= 10 decisive matches is flagged. The top-two check is a standard two-sided exact binomial sign test at p < 0.05.
 
 ## Workflows
 
@@ -72,7 +86,7 @@ without the expected keys. Neither script gates on the scores; read the pass rat
 2. Have at least two graders — human, or human plus model — independently score a calibration set, and record the per-criterion scores as the `rubric_scorer.py` input JSON.
 3. Run `rubric_scorer.py` and read `inter_rater_agreement`: low agreement means the rubric is ambiguous, not that a grader is wrong — tighten the anchors and re-score before trusting any number.
 4. Once graders agree, treat the human scores as ground truth and check that the LLM judge's scores correlate; if not, revise the judge prompt or fall back to human review for that criterion.
-5. Wire the passing rubric into CI as a gate (`--json` → pass/fail), and re-run agreement periodically to catch judge drift.
+5. Wire the passing rubric into CI as a gate (`--format json` → pass/fail; exit code 1 on any finding), and re-run agreement periodically to catch judge drift.
 
 ### 2. Rank model/prompt variants by pairwise comparison
 
@@ -122,7 +136,7 @@ without the expected keys. Neither script gates on the scores; read the pass rat
 ## Files
 
 - `scripts/rubric_scorer.py`, `scripts/pairwise_ranking.py` — the two CLIs above.
-- `assets/sample_rubric_scores.json` — four items, three criteria, two judges; `assets/sample_pairwise_matches.json` — nine matches across three prompt variants.
+- `assets/sample_*`, `flawed_*`, `malformed_*` — rubric scores and pairwise matches covering exit 0, 1 and 2; `assets/contract.json` lists the runs.
 - `references/llm-judge-methodology.md`, `references/eval-pitfalls.md` — judge design, bias mitigations, pitfalls.
 
 ## Reference Documentation

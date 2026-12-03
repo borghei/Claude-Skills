@@ -1,9 +1,11 @@
 ---
 name: quality-manager-qmr
 description: >
-  Senior Quality Manager Responsible Person (QMR) for HealthTech and MedTech. Use
-  for management reviews, quality objectives and KPIs, quality culture, and
-  Notified Body / FDA inspection prep per ISO 13485 Clause 5.5.2.
+  Senior Quality Manager Responsible Person (QMR) for HealthTech and MedTech: management
+  review readiness check, quality objectives and KPIs, quality culture, and inspection prep
+  per ISO 13485 Clause 5.6. Use when preparing a management review, when you hold a review
+  data file (inputs, actions, metrics) and need to know what blocks it, or when setting
+  quality objectives and KPI targets.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -368,20 +370,47 @@ immediately    Yes-+-No
 
 ### Scripts
 
-| Tool | Purpose | Usage |
-|------|---------|-------|
-| [management_review_tracker.py](scripts/management_review_tracker.py) | Track review inputs, actions, metrics | `python management_review_tracker.py --help` |
+| Tool | Purpose |
+|------|---------|
+| [management_review_tracker.py](scripts/management_review_tracker.py) | Check a review data file: incomplete inputs, overdue actions, metrics off target |
 
 ```bash
-# Track input collection status from process owners
-python scripts/management_review_tracker.py --status inputs --period Q4-2025
+# Get a JSON template (labelled DEMO DATA), fill it with your own data
+python3 scripts/management_review_tracker.py --sample > review.json
 
-# Monitor action item completion and aging
-python scripts/management_review_tracker.py --status actions --overdue
+# Check readiness as of the review date
+python3 scripts/management_review_tracker.py assets/flawed_review.json --as-of 2026-01-20
 
-# Generate metrics summary for upcoming review
-python scripts/management_review_tracker.py --summary --format markdown
+# Only overdue actions, or machine-readable output
+python3 scripts/management_review_tracker.py review.json --status actions --overdue
+python3 scripts/management_review_tracker.py review.json --format json
 ```
+
+Real output (excerpt) from `assets/flawed_review.json --as-of 2026-01-20`:
+
+```
+INPUTS: 4 of 8 required inputs complete
+  incomplete: Process Performance, Product Conformity
+  missing: QMS Changes, Recommendations
+
+ACTIONS: 0 of 1 complete, 1 overdue
+  OVERDUE MR-2024-004 Update complaint handling SOP (RA Manager) 112d late
+
+FINDINGS
+  1. [metrics] audit_findings_major = 1
+     rule: any open major audit finding must be raised at the review
+     fix:  Put 1 major finding(s) on the agenda with owner, root cause and closure date.
+...
+FIX 10 issues
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to act on (`FIX n issues`) |
+| 2 | Unusable input: missing, empty, invalid JSON, bad date or status (`BLOCKED: <reason>` on stderr) |
 
 ### References
 
@@ -407,9 +436,9 @@ python scripts/management_review_tracker.py --summary --format markdown
 
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
-| Management review tracker shows "Not Collected" for all inputs | Input data JSON is empty or incorrectly structured | Verify the JSON file contains `inputs` with `topic`, `responsible`, `status`, and `data_period` fields. Use `--summary` to check the expected structure. |
+| Management review tracker shows "Not Collected" for all inputs | Input data JSON is empty or incorrectly structured | Verify the JSON file contains `inputs` with `topic`, `responsible`, `status`, and `data_period` fields. Run `--sample` to see the expected structure. |
 | Action items all showing as "Overdue" | Due dates in the data file are in the past with no completion dates | Update completed actions with `completion_date` and change status to `Complete` or `Verified`. For genuinely overdue items, escalate per the performance response matrix. |
-| Metrics summary produces zeros for all KPIs | Metrics section missing from review data JSON | Add a `metrics` object with fields for `complaint_rate`, `capa_open`, `capa_effectiveness`, `first_pass_yield`, `customer_satisfaction`, and `training_compliance`. |
+| Metrics reported as "not provided" | Metrics section or key missing from review data JSON | Add a `metrics` object with fields for `complaint_rate`, `capa_overdue`, `capa_effectiveness`, `first_pass_yield`, `customer_satisfaction`, and `training_compliance`. |
 | Quality culture survey response rate below 60% | Survey not communicated effectively or confidentiality concerns | Re-communicate the survey purpose with explicit confidentiality assurances. Extend the response window. Consider anonymous submission to increase participation. |
 | Quality objectives not measurable | Objectives written as aspirational statements rather than SMART criteria | Rewrite each objective with a quantifiable target, baseline, owner, timeline, and measurement method per the SMART format documented in this skill. |
 | KPI dashboard shows conflicting trends | Data collected from multiple sources with different time periods | Standardize data collection periods across all KPI sources. Ensure all metrics use the same calendar quarter or review period boundaries. |
@@ -467,15 +496,17 @@ python scripts/management_review_tracker.py --summary --format markdown
 
 ### management_review_tracker.py
 
-Tracks management review inputs, action items, and generates review metrics reports.
+Reads a review JSON file and reports input readiness, action status and metrics against targets. Missing metrics are reported as missing, never scored as zero.
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--data` | Yes (or `--interactive`) | Path to review data JSON file containing inputs, action items, and metrics for the review period |
-| `--interactive` | No | Launch interactive mode for guided data entry |
-| `--output` | No | Output format: `json` for structured output, omit for human-readable text |
-| `--status` | No | Filter view: `inputs` (show input collection status), `actions` (show action item status) |
-| `--overdue` | No | Show only overdue action items (use with `--status actions`) |
-| `--period` | No | Review period identifier (e.g., `Q4-2025`) to filter data |
-| `--summary` | No | Generate a metrics summary report for the current review period |
-| `--format` | No | Output format for summary: `markdown` for formatted text, omit for plain text |
+| Flag | Description |
+|------|-------------|
+| `FILE` or `--data FILE` / `--input FILE` | Review JSON: `review_date`, `review_type`, `period_start`, `period_end`, plus `inputs`, `actions`, `metrics`, optional `targets` |
+| `--format text\|json` | Output format (default text). `--output` and `--json` are legacy aliases |
+| `--as-of YYYY-MM-DD` | Evaluate overdue/due-soon as of this date (default today) |
+| `--status inputs\|actions` | Text view limited to inputs or actions |
+| `--overdue` | With `--status actions`, hide due-soon items |
+| `--sample` | Print a JSON template labelled DEMO DATA |
+
+Input shape: `inputs[]` = `topic`, `responsible`, `status` (Not Collected, In Progress, Complete, Reviewed), `data_period`; `actions[]` = `action_id`, `description`, `owner`, `due_date`, `priority` (High/Medium/Low), `status` (Not Started, In Progress, On Hold, Overdue, Complete, Verified); `metrics` keys: `complaint_rate`, `complaint_count`, `capa_open`, `capa_overdue`, `capa_effectiveness`, `audit_findings_open`, `audit_findings_major`, `first_pass_yield`, `customer_satisfaction`, `training_compliance`.
+
+Targets (complaint rate 0.1, CAPA overdue 0, CAPA effectiveness 85, first pass yield 95, satisfaction 4.0, training 95) are internal heuristics from this skill's KPI table, not regulatory limits. Override any of them with a top-level `"targets": {"first_pass_yield": 97}`; each metric row shows its `target_source`. The eight required inputs are a simplified internal checklist of ISO 13485:2016 clause 5.6.2, not the full clause list.

@@ -1,93 +1,87 @@
 #!/usr/bin/env python3
+"""Generate a markdown model page (dependencies, column dictionary, tests) from manifest.json.
+
+Exit codes: 0 page written to stdout, 1 page written but documentation gaps found
+(model or columns without descriptions, types missing), 2 unusable input.
+"""
 import argparse
 import json
 import os
 import sys
 
-def parse_args():
-    parser = argparse.ArgumentParser(description="Generate markdown documentation from dbt manifest/catalog.")
-    parser.add_argument("--model", required=True, help="Model name to generate documentation for")
-    parser.add_argument("--manifest", default="target/manifest.json", help="Path to manifest.json")
-    parser.add_argument("--catalog", default="target/catalog.json", help="Path to catalog.json (optional)")
-    return parser.parse_args()
+from dbt_common import UsageError, find_model, load_json, load_manifest
 
-def load_json(path):
-    if not os.path.exists(path):
-        return {}
-    with open(path, 'r') as f:
-        return json.load(f)
 
-def generate_markdown(manifest, catalog, model_name):
-    # Find model in manifest
-    model_node = None
-    for node_id, data in manifest.get("nodes", {}).items():
-        if data.get("name") == model_name and data.get("resource_type") == "model":
-            model_node = data
+def build(manifest, catalog, name):
+    node_id, node = find_model(manifest, name)
+    cat = None
+    for d in (catalog.get("nodes") or {}).values():
+        if isinstance(d, dict) and (d.get("metadata") or {}).get("name") == name:
+            cat = d
             break
-            
-    if not model_node:
-        print(f"Error: Model {model_name} not found.", file=sys.stderr)
-        sys.exit(1)
-        
-    description = model_node.get("description", "No description provided.")
-    columns = model_node.get("columns", {})
-    depends_on = model_node.get("depends_on", {}).get("nodes", [])
-    
-    # Try to overlay types from catalog
-    cat_node = None
-    for cat_id, data in catalog.get("nodes", {}).items():
-        if data.get("metadata", {}).get("name") == model_name:
-            cat_node = data
-            break
-            
-    md = [f"# Model: `{model_name}`\n"]
-    md.append(f"**Description:** {description}\n")
-    
-    md.append("## Dependencies")
-    if depends_on:
-        for dep in depends_on:
-            dep_name = dep.split('.')[-1]
-            md.append(f"- `{dep_name}`")
-    else:
-        md.append("*No dependencies*")
-    md.append("\n")
-    
-    md.append("## Column Dictionary")
-    md.append("| Column Name | Type | Description | Tests |")
-    md.append("|---|---|---|---|")
-    
-    for c_name, c_data in columns.items():
-        desc = c_data.get("description", "")
-        # Get tests
+    deps = [d.split(".")[-1] for d in (node.get("depends_on") or {}).get("nodes", [])]
+    cols, gaps = [], []
+    if not (node.get("description") or "").strip():
+        gaps.append(f"model '{name}' has no description: add `description:` under the model in its .yml")
+    for c, cd in (node.get("columns") or {}).items():
         tests = []
-        for child_id in manifest.get("child_map", {}).get(model_node["unique_id"], []):
-            if child_id.startswith("test."):
-                child_data = manifest.get("nodes", {}).get(child_id, {})
-                if child_data.get("column_name") == c_name:
-                    test_type = child_data.get("test_metadata", {}).get("name", child_id.split(".")[-1])
-                    tests.append(test_type)
-        
-        test_str = ", ".join(tests) if tests else "none"
-        
-        c_type = "UNKNOWN"
-        if cat_node and c_name in cat_node.get("columns", {}):
-            c_type = cat_node["columns"][c_name].get("type", "UNKNOWN")
-            
-        md.append(f"| `{c_name}` | `{c_type}` | {desc} | {test_str} |")
-        
+        for child in manifest.get("child_map", {}).get(node_id, []):
+            if child.startswith("test."):
+                t = manifest.get("nodes", {}).get(child, {})
+                if t.get("column_name") == c:
+                    tests.append((t.get("test_metadata") or {}).get("name", child.split(".")[-1]))
+        desc = (cd.get("description") or "").strip()
+        ctype = None
+        if cat and c in (cat.get("columns") or {}):
+            ctype = cat["columns"][c].get("type")
+        elif cat:
+            for k, v in cat["columns"].items():
+                if k.lower() == c.lower():
+                    ctype = v.get("type")
+        if not desc:
+            gaps.append(f"column '{c}' has no description: add `description:` for it in the .yml")
+        cols.append({"name": c, "type": ctype, "description": desc, "tests": tests})
+    return {"model": name, "description": (node.get("description") or "").strip(), "dependencies": deps,
+            "columns": cols, "catalog_read": cat is not None, "gaps": gaps}
+
+
+def to_markdown(r):
+    md = [f"# Model: `{r['model']}`", "", f"**Description:** {r['description'] or '(missing)'}", "",
+          "## Dependencies"]
+    md += [f"- `{d}`" for d in r["dependencies"]] or ["*No dependencies*"]
+    md += ["", "## Column Dictionary", "| Column | Type | Description | Tests |", "|---|---|---|---|"]
+    for c in r["columns"]:
+        md.append(f"| `{c['name']}` | {('`' + c['type'] + '`') if c['type'] else 'not in catalog'} | "
+                  f"{c['description'] or '(missing)'} | {', '.join(c['tests']) or 'none'} |")
     return "\n".join(md)
 
-def main():
-    args = parse_args()
-    manifest = load_json(args.manifest)
-    catalog = load_json(args.catalog)
-    
-    if not manifest:
-        print(f"Error: Manifest not found at {args.manifest}", file=sys.stderr)
-        sys.exit(1)
-        
-    md = generate_markdown(manifest, catalog, args.model)
-    print(md)
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description="Generate markdown documentation from dbt manifest/catalog.")
+    p.add_argument("--model", required=True, help="model name to document")
+    p.add_argument("--manifest", default="target/manifest.json", help="path to manifest.json")
+    p.add_argument("--catalog", default="target/catalog.json", help="path to catalog.json (optional, adds types)")
+    p.add_argument("--format", choices=["markdown", "text", "json"], default="markdown")
+    a = p.parse_args(argv)
+    try:
+        manifest = load_manifest(a.manifest)
+        catalog = load_json(a.catalog, "catalog") if os.path.exists(a.catalog) else {}
+        r = build(manifest, catalog, a.model)
+    except UsageError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    verdict = f"FIX {len(r['gaps'])} documentation gap(s)" if r["gaps"] else "PASS documentation complete"
+    if a.format == "json":
+        print(json.dumps({**r, "markdown": to_markdown(r), "verdict": verdict}, indent=2))
+    else:
+        print(to_markdown(r))
+        if not r["catalog_read"]:
+            print(f"\nNote: no catalog entry read from {a.catalog}; types are not available (run `dbt docs generate`).")
+        for g in r["gaps"]:
+            print(f"Gap: {g}")
+        print(verdict)
+    return 1 if r["gaps"] else 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

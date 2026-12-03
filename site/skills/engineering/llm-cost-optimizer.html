@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Llm Cost Optimizer - Claude Skills</title>
-  <meta name="description" content="Estimates LLM token counts and per-request cost across models, flags wasteful prompt text, and models prompt-cache break-even. Use when budgeting LLM spend, comparing models on cost, or trimming promp">
+  <meta name="description" content="Estimates LLM token counts and per-request cost from your own price file, flags wasteful prompt text with the rewritten line, and models prompt-cache break-even. Use when budgeting LLM spend, comparin">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/llm-cost-optimizer.html">
   <meta property="og:title" content="Llm Cost Optimizer - Claude Skills">
-  <meta property="og:description" content="Estimates LLM token counts and per-request cost across models, flags wasteful prompt text, and models prompt-cache break-even. Use when budgeting LLM spend, comparing models on cost, or trimming promp">
+  <meta property="og:description" content="Estimates LLM token counts and per-request cost from your own price file, flags wasteful prompt text with the rewritten line, and models prompt-cache break-even. Use when budgeting LLM spend, comparin">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/llm-cost-optimizer.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Llm Cost Optimizer", "description": "Estimates LLM token counts and per-request cost across models, flags wasteful prompt text, and models prompt-cache break-even. Use when budgeting LLM spend, comparing models on cost, or trimming prompt tokens.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/llm-cost-optimizer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Llm Cost Optimizer", "description": "Estimates LLM token counts and per-request cost from your own price file, flags wasteful prompt text with the rewritten line, and models prompt-cache break-even. Use when budgeting LLM spend, comparing models on cost, trimming prompt tokens, or deciding whether to cache a prompt prefix.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/llm-cost-optimizer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Llm Cost Optimizer</h1>
-    <p class="page-subtitle">Estimates LLM token counts and per-request cost across models, flags wasteful prompt text, and models prompt-cache break-even. Use when budgeting LLM spend, comparing models on cost, or trimming prompt tokens.</p>
+    <p class="page-subtitle">Estimates LLM token counts and per-request cost from your own price file, flags wasteful prompt text with the rewritten line, and models prompt-cache break-even. Use when budgeting LLM spend, comparing models on cost, trimming prompt tokens, or deciding whether to cache a prompt prefix.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.2.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">llm</span><span class="tag">tokens</span><span class="tag">cost-optimization</span><span class="tag">prompt-engineering</span><span class="tag">pricing</span></div>
   </div>
@@ -393,9 +395,9 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Llm Cost Optimizer (Engineering domain).
 
-Estimates LLM token counts and per-request cost across models, flags wasteful prompt text, and models prompt-cache break-even. Use when budgeting LLM spend, comparing models on cost, or trimming prompt tokens.
+Estimates LLM token counts and per-request cost from your own price file, flags wasteful prompt text with the rewritten line, and models prompt-cache break-even. Use when budgeting LLM spend, comparing models on cost, trimming prompt tokens, or deciding whether to cache a prompt prefix.
 
-The agent turns &quot;what will this cost?&quot; into a number with its assumptions shown: estimated tokens, cost per request and per 1,000 requests by model, savings from caching, and prompt text that costs tokens without changing the result. The built-in price table is an illustrative snapshot, not verified
+The agent turns &quot;what will this cost?&quot; into a number with its assumptions shown: estimated tokens, cost per request and per 1,000 requests by model, savings from caching, and prompt text that costs tokens without changing the result. There are no built-in prices to trust: copy rates from each provid
 
 ## Your Key Capabilities
 - Cost Estimation for New Project
@@ -421,9 +423,9 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Llm Cost Optimizer (Engineering domain).
 
-Estimates LLM token counts and per-request cost across models, flags wasteful prompt text, and models prompt-cache break-even. Use when budgeting LLM spend, comparing models on cost, or trimming prompt tokens.
+Estimates LLM token counts and per-request cost from your own price file, flags wasteful prompt text with the rewritten line, and models prompt-cache break-even. Use when budgeting LLM spend, comparing models on cost, trimming prompt tokens, or deciding whether to cache a prompt prefix.
 
-The agent turns &quot;what will this cost?&quot; into a number with its assumptions shown: estimated tokens, cost per request and per 1,000 requests by model, savings from caching, and prompt text that costs tokens without changing the result. The built-in price table is an illustrative snapshot, not verified
+The agent turns &quot;what will this cost?&quot; into a number with its assumptions shown: estimated tokens, cost per request and per 1,000 requests by model, savings from caching, and prompt text that costs tokens without changing the result. There are no built-in prices to trust: copy rates from each provid
 
 ## Your Key Capabilities
 - Cost Estimation for New Project
@@ -459,7 +461,7 @@ I want you to help me set up a reusable AI skill that I can use in future conver
 
 # LLM Cost Optimizer
 
-The agent turns &quot;what will this cost?&quot; into a number with its assumptions shown: estimated tokens, cost per request and per 1,000 requests by model, savings from caching, and prompt text that costs tokens without changing the result. The built-in price table is an illustrative snapshot, not verified current pricing: for real numbers, copy rates from each provider&#x27;s pricing page into a JSON file and pass it with `--prices FILE` (shape: `assets/sample_prices.json`).
+The agent turns &quot;what will this cost?&quot; into a number with its assumptions shown: estimated tokens, cost per request and per 1,000 requests by model, savings from caching, and prompt text that costs tokens without changing the result. There are no built-in prices to trust: copy rates from each provider&#x27;s pricing page into a JSON file and pass it with `--prices FILE` (shape: `assets/sample_prices.json`).
 
 ## When to Use
 
@@ -484,28 +486,63 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Count tokens and estimate costs. Built-in prices are illustrative; real numbers come from --prices FILE
-python3 scripts/token_counter.py --text &quot;Summarize the attached contract in five bullets.&quot; --models claude-opus-5-5 claude-sonnet gpt-4o-mini
+# Token estimate and per-model cost from YOUR price file (copy current rates from each provider&#x27;s pricing page)
+python3 scripts/token_counter.py assets/sample_prompt.txt --prices assets/sample_prices.json
 
-# Count tokens from stdin
-echo &quot;Hello world&quot; | python3 scripts/token_counter.py --stdin --models all
+# Token estimate only (no prices, no cost)
+python3 scripts/token_counter.py --text &quot;Summarize the attached contract in five bullets.&quot;
 
-# Costs from your own price file (copy current rates from the providers&#x27; pricing pages)
-python3 scripts/token_counter.py --file assets/sample_prompt.txt --prices assets/sample_prices.json
+# Find token waste in a prompt; every finding shows the rewritten line
+python3 scripts/prompt_optimizer.py assets/flawed_prompt.txt
 
-# Analyze a prompt: three findings, one per line (role preamble, CoT scaffold, all-caps emphasis)
-python3 scripts/prompt_optimizer.py --file assets/sample_prompt.txt
+# Does prompt caching pay off? Multipliers come from your provider&#x27;s pricing page
+python3 scripts/cache_savings_calculator.py --requests 500 --cached-tokens 8000 --uncached-tokens 300 \
+  --cache-write-multiplier 1.25 --cache-read-multiplier 0.1
 ```
 
-**Exit codes:** 0 report produced; 2 unusable input (missing file, empty input, invalid numbers, unreadable `--prices`).
+Real output of the last command (the 1.25 / 0.1 multipliers here are example inputs, not any vendor&#x27;s rates):
+
+```
+| Cost | Naive | Cached | Savings |
+|---|---|---|---|
+| Prefix | 4000000.000000 | 409200.000000 | 3590800.000000 (89.8%) |
+| Total bill | 4150000.000000 | 559200.000000 | 3590800.000000 (86.5%) |
+
+Break-even: 2 request(s) sharing the prefix
+...
+PASS: caching saves money at this volume
+```
+
+Real output excerpt of `prompt_optimizer.py assets/flawed_prompt.txt`:
+
+```
+2. [repetition] whole prompt, ~5 tokens, confidence high
+   Rule: Sentence repeated (an earlier copy exists): keep one
+   Before: Return the label as JSON
+   After:  [delete the repeated sentence]
+...
+FIX 9 issues
+```
+
+`token_counter.py` has no built-in prices; without `--prices` it reports tokens only.
+
+## Exit Codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `token_counter.py` | report produced | input exceeds a priced model&#x27;s context window | missing/empty/binary input, bad or empty `--prices`, unknown model, `--models` without prices |
+| `prompt_optimizer.py` | nothing to fix | one or more findings | missing/empty/binary input, fewer than 5 words, bad `--target-reduction` |
+| `cache_savings_calculator.py` | caching saves money at N requests | caching does not pay at N requests | non-finite or negative numbers, `--requests` &lt; 1, no prefix tokens |
+
+Usage errors (bad flag value, missing argument) print one `Error:` line and exit 2. All three accept `--format text|json` (`--json` is an alias). Samples live in `assets/`; `assets/contract.json` lists the expected exit code for each.
 
 ## Tools Overview
 
 | Tool | Purpose | Key Flags |
 |------|---------|-----------|
-| `token_counter.py` | Count tokens and estimate costs across models | `--file`, `--text`, `--stdin`, `--models`, `--output-ratio`, `--prices FILE` |
-| `prompt_optimizer.py` | Analyze prompts for token reduction opportunities | `--file`, `--target-reduction`, `--format` |
-| `cache_savings_calculator.py` | Model prompt-cache economics: naive vs cached cost, break-even reuse, % savings | `--requests`, `--cached-tokens`, `--cache-write-multiplier`, `--cache-read-multiplier`, `--base-input-price`, `--json` |
+| `token_counter.py` | Heuristic token count; per-model cost from a price file | `INPUT` or `--file/--text/--stdin`, `--prices FILE`, `--models`, `--output-ratio` |
+| `prompt_optimizer.py` | Token waste with the rewritten line for each finding | `INPUT` or `--file/--text/--stdin`, `--target-reduction`, `--format` |
+| `cache_savings_calculator.py` | Naive vs cached cost, break-even reuse count | `--requests`, `--cached-tokens`, `--uncached-tokens`, `--cache-write-multiplier`, `--cache-read-multiplier`, `--base-input-price` |
 
 ## Workflows
 
@@ -525,7 +562,7 @@ python3 scripts/prompt_optimizer.py --file assets/sample_prompt.txt
 ## Scope &amp; Limitations
 
 **In Scope:**
-- Token estimates for a prompt from a file, text or stdin, and per-request cost estimates across the OpenAI, Anthropic and Google models in `token_counter.py`&#x27;s built-in catalog, using an assumed output/input ratio (`--output-ratio`, default 1.5).
+- Token estimates for a prompt from a file, text or stdin, and per-request cost estimates for the models in your `--prices` file, using an assumed output/input ratio (`--output-ratio`, default 1.5).
 - Rule-based prompt review with `prompt_optimizer.py`: repeated content, filler phrases, redundant instructions and formatting overhead, with estimated savings checked against an optional `--target-reduction`.
 - Prompt-cache economics with `cache_savings_calculator.py`: naive versus cached cost, break-even reuse count and percentage savings from user-supplied prices and multipliers.
 - Guidance on model tiering, caching, batch processing, reasoning effort and structured-output overhead in `references/`.
@@ -538,19 +575,20 @@ python3 scripts/prompt_optimizer.py --file assets/sample_prompt.txt
 
 **Important Caveats:**
 - Token counts are heuristic estimates blended from character, word and piece counts with a per-model adjustment. The pricing guide notes that counts can differ by 10-20% between tokenizers.
-- Model prices and IDs in `token_counter.py` and `references/llm-pricing-guide.md` are an illustrative snapshot assembled in Q1 2026 and not verified against current provider pages. Use `--prices FILE` with rates from each provider&#x27;s pricing page for any budget decision.
+- No script or reference file ships model prices. Use `--prices FILE` with rates copied from each provider&#x27;s pricing page, and note the date.
 - `prompt_optimizer.py` lists suggested edits. It does not rewrite the prompt or judge whether a removed phrase mattered, so each change needs a quality check against the original.
-- The calculator&#x27;s defaults (1.25 write multiplier, 0.1 read multiplier, price unit 1.0) are placeholders, not any vendor&#x27;s published rates.
+- The calculator has no default multipliers: both are required. Its base price defaults to a neutral unit of 1.0, so results are in price units unless you pass `--base-input-price`.
+- Savings in `prompt_optimizer.py` are per-line capped estimates; overlapping findings are not double-counted, but the total is still a heuristic.
 
 ## Reference Documentation
 
-- [LLM Pricing Guide](references/llm-pricing-guide.md) - Current pricing for major LLM providers, token estimation methods
+- [LLM Pricing Guide](references/llm-pricing-guide.md) - Token estimation methods, tokenizer differences, where to get prices (no price table), cost strategies
 - [Caching &amp; Batch Economics](references/caching-and-batch-economics.md) - Prompt/context caching break-even math, batch-API cost tradeoff, reasoning-effort cost impact, structured-output token overhead (model-agnostic, user-supplied rates)
 
 ## Anti-Patterns
 
-**Mistake:** Budgeting from the built-in price snapshot.
-**Why it matters:** Prices and model lines change several times a year; a stale table can be off by a factor of two or more.
+**Mistake:** Budgeting from a remembered or copied price list.
+**Why it matters:** Prices and model lines change several times a year; a stale list can be off by a factor of two or more.
 **Instead:** Pass `--prices` with rates copied from each provider&#x27;s pricing page, and record the date.
 
 **Mistake:** Picking the cheapest model from a one-request estimate.
@@ -605,7 +643,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Llm Cost Optimizer&quot;**
-   - Description: &quot;Estimates LLM token counts and per-request cost across models, flags wasteful prompt text, and models prompt-cache break-even. Use when budgeting LLM spend, comparing models on cost, or trimming prompt tokens.&quot;
+   - Description: &quot;Estimates LLM token counts and per-request cost from your own price file, flags wasteful prompt text with the rewritten line, and models prompt-cache break-even. Use when budgeting LLM spend, comparing models on cost, trimming prompt tokens, or deciding whether to cache a prompt prefix.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -630,7 +668,7 @@ I want you to help me set up a reusable AI skill that I can use in future conver
 
 # LLM Cost Optimizer
 
-The agent turns &quot;what will this cost?&quot; into a number with its assumptions shown: estimated tokens, cost per request and per 1,000 requests by model, savings from caching, and prompt text that costs tokens without changing the result. The built-in price table is an illustrative snapshot, not verified current pricing: for real numbers, copy rates from each provider&#x27;s pricing page into a JSON file and pass it with `--prices FILE` (shape: `assets/sample_prices.json`).
+The agent turns &quot;what will this cost?&quot; into a number with its assumptions shown: estimated tokens, cost per request and per 1,000 requests by model, savings from caching, and prompt text that costs tokens without changing the result. There are no built-in prices to trust: copy rates from each provider&#x27;s pricing page into a JSON file and pass it with `--prices FILE` (shape: `assets/sample_prices.json`).
 
 ## When to Use
 
@@ -655,28 +693,63 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Count tokens and estimate costs. Built-in prices are illustrative; real numbers come from --prices FILE
-python3 scripts/token_counter.py --text &quot;Summarize the attached contract in five bullets.&quot; --models claude-opus-5-5 claude-sonnet gpt-4o-mini
+# Token estimate and per-model cost from YOUR price file (copy current rates from each provider&#x27;s pricing page)
+python3 scripts/token_counter.py assets/sample_prompt.txt --prices assets/sample_prices.json
 
-# Count tokens from stdin
-echo &quot;Hello world&quot; | python3 scripts/token_counter.py --stdin --models all
+# Token estimate only (no prices, no cost)
+python3 scripts/token_counter.py --text &quot;Summarize the attached contract in five bullets.&quot;
 
-# Costs from your own price file (copy current rates from the providers&#x27; pricing pages)
-python3 scripts/token_counter.py --file assets/sample_prompt.txt --prices assets/sample_prices.json
+# Find token waste in a prompt; every finding shows the rewritten line
+python3 scripts/prompt_optimizer.py assets/flawed_prompt.txt
 
-# Analyze a prompt: three findings, one per line (role preamble, CoT scaffold, all-caps emphasis)
-python3 scripts/prompt_optimizer.py --file assets/sample_prompt.txt
+# Does prompt caching pay off? Multipliers come from your provider&#x27;s pricing page
+python3 scripts/cache_savings_calculator.py --requests 500 --cached-tokens 8000 --uncached-tokens 300 \
+  --cache-write-multiplier 1.25 --cache-read-multiplier 0.1
 ```
 
-**Exit codes:** 0 report produced; 2 unusable input (missing file, empty input, invalid numbers, unreadable `--prices`).
+Real output of the last command (the 1.25 / 0.1 multipliers here are example inputs, not any vendor&#x27;s rates):
+
+```
+| Cost | Naive | Cached | Savings |
+|---|---|---|---|
+| Prefix | 4000000.000000 | 409200.000000 | 3590800.000000 (89.8%) |
+| Total bill | 4150000.000000 | 559200.000000 | 3590800.000000 (86.5%) |
+
+Break-even: 2 request(s) sharing the prefix
+...
+PASS: caching saves money at this volume
+```
+
+Real output excerpt of `prompt_optimizer.py assets/flawed_prompt.txt`:
+
+```
+2. [repetition] whole prompt, ~5 tokens, confidence high
+   Rule: Sentence repeated (an earlier copy exists): keep one
+   Before: Return the label as JSON
+   After:  [delete the repeated sentence]
+...
+FIX 9 issues
+```
+
+`token_counter.py` has no built-in prices; without `--prices` it reports tokens only.
+
+## Exit Codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `token_counter.py` | report produced | input exceeds a priced model&#x27;s context window | missing/empty/binary input, bad or empty `--prices`, unknown model, `--models` without prices |
+| `prompt_optimizer.py` | nothing to fix | one or more findings | missing/empty/binary input, fewer than 5 words, bad `--target-reduction` |
+| `cache_savings_calculator.py` | caching saves money at N requests | caching does not pay at N requests | non-finite or negative numbers, `--requests` &lt; 1, no prefix tokens |
+
+Usage errors (bad flag value, missing argument) print one `Error:` line and exit 2. All three accept `--format text|json` (`--json` is an alias). Samples live in `assets/`; `assets/contract.json` lists the expected exit code for each.
 
 ## Tools Overview
 
 | Tool | Purpose | Key Flags |
 |------|---------|-----------|
-| `token_counter.py` | Count tokens and estimate costs across models | `--file`, `--text`, `--stdin`, `--models`, `--output-ratio`, `--prices FILE` |
-| `prompt_optimizer.py` | Analyze prompts for token reduction opportunities | `--file`, `--target-reduction`, `--format` |
-| `cache_savings_calculator.py` | Model prompt-cache economics: naive vs cached cost, break-even reuse, % savings | `--requests`, `--cached-tokens`, `--cache-write-multiplier`, `--cache-read-multiplier`, `--base-input-price`, `--json` |
+| `token_counter.py` | Heuristic token count; per-model cost from a price file | `INPUT` or `--file/--text/--stdin`, `--prices FILE`, `--models`, `--output-ratio` |
+| `prompt_optimizer.py` | Token waste with the rewritten line for each finding | `INPUT` or `--file/--text/--stdin`, `--target-reduction`, `--format` |
+| `cache_savings_calculator.py` | Naive vs cached cost, break-even reuse count | `--requests`, `--cached-tokens`, `--uncached-tokens`, `--cache-write-multiplier`, `--cache-read-multiplier`, `--base-input-price` |
 
 ## Workflows
 
@@ -696,7 +769,7 @@ python3 scripts/prompt_optimizer.py --file assets/sample_prompt.txt
 ## Scope &amp; Limitations
 
 **In Scope:**
-- Token estimates for a prompt from a file, text or stdin, and per-request cost estimates across the OpenAI, Anthropic and Google models in `token_counter.py`&#x27;s built-in catalog, using an assumed output/input ratio (`--output-ratio`, default 1.5).
+- Token estimates for a prompt from a file, text or stdin, and per-request cost estimates for the models in your `--prices` file, using an assumed output/input ratio (`--output-ratio`, default 1.5).
 - Rule-based prompt review with `prompt_optimizer.py`: repeated content, filler phrases, redundant instructions and formatting overhead, with estimated savings checked against an optional `--target-reduction`.
 - Prompt-cache economics with `cache_savings_calculator.py`: naive versus cached cost, break-even reuse count and percentage savings from user-supplied prices and multipliers.
 - Guidance on model tiering, caching, batch processing, reasoning effort and structured-output overhead in `references/`.
@@ -709,19 +782,20 @@ python3 scripts/prompt_optimizer.py --file assets/sample_prompt.txt
 
 **Important Caveats:**
 - Token counts are heuristic estimates blended from character, word and piece counts with a per-model adjustment. The pricing guide notes that counts can differ by 10-20% between tokenizers.
-- Model prices and IDs in `token_counter.py` and `references/llm-pricing-guide.md` are an illustrative snapshot assembled in Q1 2026 and not verified against current provider pages. Use `--prices FILE` with rates from each provider&#x27;s pricing page for any budget decision.
+- No script or reference file ships model prices. Use `--prices FILE` with rates copied from each provider&#x27;s pricing page, and note the date.
 - `prompt_optimizer.py` lists suggested edits. It does not rewrite the prompt or judge whether a removed phrase mattered, so each change needs a quality check against the original.
-- The calculator&#x27;s defaults (1.25 write multiplier, 0.1 read multiplier, price unit 1.0) are placeholders, not any vendor&#x27;s published rates.
+- The calculator has no default multipliers: both are required. Its base price defaults to a neutral unit of 1.0, so results are in price units unless you pass `--base-input-price`.
+- Savings in `prompt_optimizer.py` are per-line capped estimates; overlapping findings are not double-counted, but the total is still a heuristic.
 
 ## Reference Documentation
 
-- [LLM Pricing Guide](references/llm-pricing-guide.md) - Current pricing for major LLM providers, token estimation methods
+- [LLM Pricing Guide](references/llm-pricing-guide.md) - Token estimation methods, tokenizer differences, where to get prices (no price table), cost strategies
 - [Caching &amp; Batch Economics](references/caching-and-batch-economics.md) - Prompt/context caching break-even math, batch-API cost tradeoff, reasoning-effort cost impact, structured-output token overhead (model-agnostic, user-supplied rates)
 
 ## Anti-Patterns
 
-**Mistake:** Budgeting from the built-in price snapshot.
-**Why it matters:** Prices and model lines change several times a year; a stale table can be off by a factor of two or more.
+**Mistake:** Budgeting from a remembered or copied price list.
+**Why it matters:** Prices and model lines change several times a year; a stale list can be off by a factor of two or more.
 **Instead:** Pass `--prices` with rates copied from each provider&#x27;s pricing page, and record the date.
 
 **Mistake:** Picking the cheapest model from a one-request estimate.
@@ -776,7 +850,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Llm Cost Optimizer&quot;**
-   - Description: &quot;Estimates LLM token counts and per-request cost across models, flags wasteful prompt text, and models prompt-cache break-even. Use when budgeting LLM spend, comparing models on cost, or trimming prompt tokens.&quot;
+   - Description: &quot;Estimates LLM token counts and per-request cost from your own price file, flags wasteful prompt text with the rewritten line, and models prompt-cache break-even. Use when budgeting LLM spend, comparing models on cost, trimming prompt tokens, or deciding whether to cache a prompt prefix.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -836,21 +910,44 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python engineering/llm-cost-optimizer/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code># Count tokens and estimate costs. Built-in prices are illustrative; real numbers come from --prices FILE
-python3 scripts/token_counter.py --text &quot;Summarize the attached contract in five bullets.&quot; --models claude-opus-5-5 claude-sonnet gpt-4o-mini
+  <h2>Quick Start</h2><pre><code># Token estimate and per-model cost from YOUR price file (copy current rates from each provider&#x27;s pricing page)
+python3 scripts/token_counter.py assets/sample_prompt.txt --prices assets/sample_prices.json
 
-# Count tokens from stdin
-echo &quot;Hello world&quot; | python3 scripts/token_counter.py --stdin --models all
+# Token estimate only (no prices, no cost)
+python3 scripts/token_counter.py --text &quot;Summarize the attached contract in five bullets.&quot;
 
-# Costs from your own price file (copy current rates from the providers&#x27; pricing pages)
-python3 scripts/token_counter.py --file assets/sample_prompt.txt --prices assets/sample_prices.json
+# Find token waste in a prompt; every finding shows the rewritten line
+python3 scripts/prompt_optimizer.py assets/flawed_prompt.txt
 
-# Analyze a prompt: three findings, one per line (role preamble, CoT scaffold, all-caps emphasis)
-python3 scripts/prompt_optimizer.py --file assets/sample_prompt.txt
+# Does prompt caching pay off? Multipliers come from your provider&#x27;s pricing page
+python3 scripts/cache_savings_calculator.py --requests 500 --cached-tokens 8000 --uncached-tokens 300 \
+  --cache-write-multiplier 1.25 --cache-read-multiplier 0.1
 </code></pre>
 
-**Exit codes:** 0 report produced; 2 unusable input (missing file, empty input, invalid numbers, unreadable `--prices`).
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+Real output of the last command (the 1.25 / 0.1 multipliers here are example inputs, not any vendor's rates):
+
+<pre><code>| Cost | Naive | Cached | Savings |
+|---|---|---|---|
+| Prefix | 4000000.000000 | 409200.000000 | 3590800.000000 (89.8%) |
+| Total bill | 4150000.000000 | 559200.000000 | 3590800.000000 (86.5%) |
+
+Break-even: 2 request(s) sharing the prefix
+...
+PASS: caching saves money at this volume
+</code></pre>
+
+Real output excerpt of `prompt_optimizer.py assets/flawed_prompt.txt`:
+
+<pre><code>2. [repetition] whole prompt, ~5 tokens, confidence high
+   Rule: Sentence repeated (an earlier copy exists): keep one
+   Before: Return the label as JSON
+   After:  [delete the repeated sentence]
+...
+FIX 9 issues
+</code></pre>
+
+`token_counter.py` has no built-in prices; without `--prices` it reports tokens only.
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/llm-cost-optimizer/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

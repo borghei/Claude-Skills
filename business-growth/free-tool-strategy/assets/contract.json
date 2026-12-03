@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/tool_idea_scorer.py", "args": ["assets/sample_ideas.json"], "exit": 0},
+    {"tool": "scripts/tool_idea_scorer.py", "args": ["assets/flawed_ideas.json"], "exit": 1},
+    {"tool": "scripts/tool_idea_scorer.py", "args": ["assets/malformed_ideas.json"], "exit": 2},
+    {"tool": "scripts/tool_idea_scorer.py", "args": ["assets/flawed_ideas.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/tool_roi_calculator.py", "args": ["--build-cost", "3000", "--monthly-traffic", "4000", "--conversion-rate", "6", "--lead-value", "40", "--monthly-hosting", "50"], "exit": 0},
+    {"tool": "scripts/tool_roi_calculator.py", "args": ["--build-cost", "12000", "--monthly-traffic", "300", "--conversion-rate", "2", "--lead-value", "20", "--monthly-hosting", "100"], "exit": 1},
+    {"tool": "scripts/tool_roi_calculator.py", "args": ["--build-cost", "-5", "--monthly-traffic", "0", "--conversion-rate", "150", "--lead-value", "20", "--monthly-hosting", "10"], "exit": 2},
+    {"tool": "scripts/tool_roi_calculator.py", "args": ["--build-cost", "12000", "--monthly-traffic", "300", "--conversion-rate", "2", "--lead-value", "20", "--monthly-hosting", "100", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/launch_checklist_generator.py", "args": ["--tool-type", "calculator", "--channels", "seo,producthunt,social", "--launch-date", "2027-02-02"], "exit": 0},
+    {"tool": "scripts/launch_checklist_generator.py", "args": ["--tool-type", "checker", "--channels", "email,carrierpigeon"], "exit": 2},
+    {"tool": "scripts/launch_checklist_generator.py", "args": ["--tool-type", "checker", "--channels", "seo,email", "--format", "json"], "exit": 0, "json": true}
+  ]
+}

@@ -8,7 +8,7 @@ rollback runbook. It only plans; it never runs kubectl, cloud CLIs or anything e
 
 Usage:
     python deployment_manager.py <spec.json>
-    python deployment_manager.py <spec.json> --strategy blue-green --json
+    python deployment_manager.py <spec.json> --strategy blue-green --format json
     python deployment_manager.py --example > deploy.json
 """
 
@@ -80,15 +80,19 @@ def load_spec(path: str) -> Dict:
             raise ValueError(f"{p}: '{key}' must be {KIND_TEXT.get(kind, 'one of: ' + ', '.join(kind))}")
     defaults = {"previous_version": "previous", "replicas": 3, "risk": "medium", "user_facing": True, "traffic_rps": 0,
                 "stateful": False, "schema_change": "none", "rollback_tolerance_minutes": 15, "can_double_capacity": False}
-    missing = [k for k in ("baseline", "slo") if k not in spec]
-    spec = {**defaults, **spec, "_warnings": []}
+    missing = [k for k in ("baseline", "slo") if k not in spec or not isinstance(spec.get(k), dict)
+               or not {"error_rate_pct", "p99_latency_ms"} <= set(spec[k])]
+    spec = {**defaults, **spec, "_warnings": [], "_missing": missing}
     if spec["previous_version"] == spec["version"]:
         spec["_warnings"].append(f"previous_version equals version ({spec['version']}): nothing changes, and rollback "
                                  "would redeploy the same build.")
     if missing:
-        spec["_warnings"].append(f"No {' or '.join(missing)} in the spec; rollback thresholds use the example values. Supply real numbers.")
+        spec["_warnings"].append(f"Incomplete {' and '.join(missing)} in the spec (needs error_rate_pct and p99_latency_ms): "
+                                 "no numeric rollback thresholds are set for error rate or latency. Add measured values.")
+    if "health" not in spec:
+        spec["_warnings"].append("No 'health' in the spec: probes use port 8080, /healthz, /ready, 20 s startup. Set the real values.")
     spec["health"] = {**EXAMPLE["health"], **spec.get("health", {})}
-    spec["baseline"] = {**EXAMPLE["baseline"], **spec.get("baseline", {})}
+    spec["baseline"] = {**EXAMPLE["baseline"], **spec.get("baseline", {})}  # unused when listed in _missing
     spec["slo"] = {**EXAMPLE["slo"], **spec.get("slo", {})}
     return spec
 
@@ -162,12 +166,14 @@ def health_and_triggers(spec: Dict) -> Tuple[Dict, List[Dict]]:
               "readiness": {"path": h["readiness_path"], "port": h["port"], "period_s": 5, "timeout_s": 2,
                             "failure_threshold": 3, "success_threshold": 1},
               "smoke_test": "Hit the readiness path and one read-only business endpoint on the new version before it gets traffic."}
-    err = round(min(max(b["error_rate_pct"] * 2, b["error_rate_pct"] + 0.5), slo["error_rate_pct"]), 2)
-    lat = int(min(b["p99_latency_ms"] * 1.5, slo["p99_latency_ms"]))
-    triggers = [{"signal": "error rate (5xx / total)", "threshold": f"> {err}%", "window": "2 consecutive 1-min windows"},
-                {"signal": "p99 latency", "threshold": f"> {lat} ms", "window": "3 consecutive 1-min windows"},
-                {"signal": "new pod readiness", "threshold": "not ready 5 min after start", "window": "any pod"},
-                {"signal": "container restarts", "threshold": ">= 2 restarts of a new pod", "window": "10 min"}]
+    triggers = []
+    if "baseline" not in spec["_missing"] and "slo" not in spec["_missing"]:
+        err = round(min(max(b["error_rate_pct"] * 2, b["error_rate_pct"] + 0.5), slo["error_rate_pct"]), 2)
+        lat = int(min(b["p99_latency_ms"] * 1.5, slo["p99_latency_ms"]))
+        triggers = [{"signal": "error rate (5xx / total)", "threshold": f"> {err}%", "window": "2 consecutive 1-min windows"},
+                    {"signal": "p99 latency", "threshold": f"> {lat} ms", "window": "3 consecutive 1-min windows"}]
+    triggers += [{"signal": "new pod readiness", "threshold": "not ready 5 min after start", "window": "any pod"},
+                 {"signal": "container restarts", "threshold": ">= 2 restarts of a new pod", "window": "10 min"}]
     return checks, triggers
 
 
@@ -192,7 +198,8 @@ def main() -> None:
     ap.add_argument("spec", nargs="?", help="deployment spec JSON file (or a directory containing deployment.json)")
     ap.add_argument("--strategy", choices=STRATEGIES, help="force a strategy instead of choosing one")
     ap.add_argument("--example", action="store_true", help="print a sample spec and exit")
-    ap.add_argument("--json", action="store_true", help="print the plan as JSON")
+    ap.add_argument("--format", choices=("text", "json"), default="text", help="output format (default: text)")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
     ap.add_argument("--output", "-o", help="also write the JSON plan to this file (refuses to overwrite)")
     ap.add_argument("--verbose", "-v", action="store_true", help="include the resolved spec in the output")
     args = ap.parse_args()
@@ -212,6 +219,7 @@ def main() -> None:
         checks, triggers = health_and_triggers(spec)
         steps = steps_for(strategy, spec)
         warnings += spec.pop("_warnings")
+        spec.pop("_missing", None)
         plan = {"service": spec["service"], "version": spec["version"], "previous_version": spec["previous_version"],
                 "strategy": strategy, "reasons": reasons, "warnings": warnings, "steps": steps,
                 "health_checks": checks, "rollback_triggers": triggers, "rollback_runbook": runbook(strategy, spec),
@@ -225,9 +233,10 @@ def main() -> None:
     except (ValueError, OSError, KeyError, TypeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         sys.exit(2)
-    if args.json:
+    code = 1 if warnings else 0
+    if args.json or args.format == "json":
         print(json.dumps(plan, indent=2))
-        return
+        sys.exit(code)
     print(f"Deployment plan: {plan['service']} {plan['previous_version']} -> {plan['version']}  [{strategy}]")
     for r in reasons:
         print(f"  Why: {r}")
@@ -249,6 +258,8 @@ def main() -> None:
         print(f"  {i}. {s}")
     if args.output:
         print(f"\nWrote {args.output}")
+    print(f"\nFIX {len(warnings)} issue(s) in the spec before releasing" if warnings else "\nPASS: plan complete, no spec issues")
+    sys.exit(code)
 
 
 if __name__ == "__main__":

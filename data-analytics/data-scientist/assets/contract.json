@@ -1,0 +1,330 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/stats_lib.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/hypothesis_tester.py",
+      "args": [
+        "abtest",
+        "--file",
+        "assets/sound_ab_test.csv",
+        "--group-col",
+        "variant",
+        "--metric-col",
+        "converted",
+        "--unit-col",
+        "user_id"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/hypothesis_tester.py",
+      "args": [
+        "abtest",
+        "--file",
+        "assets/flawed_ab_test.csv",
+        "--group-col",
+        "variant",
+        "--metric-col",
+        "converted",
+        "--unit-col",
+        "user_id"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/hypothesis_tester.py",
+      "args": [
+        "abtest",
+        "--file",
+        "assets/malformed_ab_test.csv",
+        "--group-col",
+        "variant",
+        "--metric-col",
+        "converted",
+        "--unit-col",
+        "user_id"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/hypothesis_tester.py",
+      "args": [
+        "abtest",
+        "--file",
+        "assets/flawed_ab_test.csv",
+        "--group-col",
+        "variant",
+        "--metric-col",
+        "converted",
+        "--unit-col",
+        "user_id",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/hypothesis_tester.py",
+      "args": [
+        "abtest",
+        "--file",
+        "assets/sound_ab_test.csv",
+        "--group-col",
+        "variant",
+        "--metric-col",
+        "revenue",
+        "--unit-col",
+        "user_id"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/hypothesis_tester.py",
+      "args": [
+        "chi-square",
+        "--file",
+        "assets/sound_contingency.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/hypothesis_tester.py",
+      "args": [
+        "chi-square",
+        "--file",
+        "assets/flawed_contingency.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/hypothesis_tester.py",
+      "args": [
+        "chi-square",
+        "--file",
+        "assets/malformed_contingency.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/hypothesis_tester.py",
+      "args": [
+        "proportion",
+        "--successes-a",
+        "412",
+        "--trials-a",
+        "5000",
+        "--successes-b",
+        "471",
+        "--trials-b",
+        "5000"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/hypothesis_tester.py",
+      "args": [
+        "sample-size",
+        "--baseline",
+        "0.08",
+        "--mde",
+        "0.10",
+        "--daily-traffic",
+        "4000"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/hypothesis_tester.py",
+      "args": [
+        "sample-size",
+        "--baseline",
+        "0.08",
+        "--mde",
+        "0.10",
+        "--available-per-group",
+        "4000",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/hypothesis_tester.py",
+      "args": [
+        "sample-size",
+        "--baseline",
+        "1.5",
+        "--mde",
+        "0.10"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/feature_selector.py",
+      "args": [
+        "assets/sound_churn.csv",
+        "--target",
+        "churned"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/feature_selector.py",
+      "args": [
+        "assets/flawed_churn.csv",
+        "--target",
+        "churned"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/feature_selector.py",
+      "args": [
+        "assets/malformed_churn.csv",
+        "--target",
+        "churned"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/feature_selector.py",
+      "args": [
+        "assets/flawed_churn.csv",
+        "--target",
+        "churned",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/model_evaluator.py",
+      "args": [
+        "assets/sound_predictions.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/model_evaluator.py",
+      "args": [
+        "assets/flawed_predictions.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/model_evaluator.py",
+      "args": [
+        "assets/malformed_predictions.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/model_evaluator.py",
+      "args": [
+        "assets/flawed_predictions.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/experiment_tracker.py",
+      "args": [
+        "compare",
+        "--log-file",
+        "assets/sound_experiments.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/experiment_tracker.py",
+      "args": [
+        "compare",
+        "--log-file",
+        "assets/flawed_experiments.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/experiment_tracker.py",
+      "args": [
+        "compare",
+        "--log-file",
+        "assets/malformed_experiments.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/experiment_tracker.py",
+      "args": [
+        "compare",
+        "--log-file",
+        "assets/flawed_experiments.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/experiment_tracker.py",
+      "args": [
+        "list",
+        "--log-file",
+        "assets/sound_experiments.json",
+        "--sort-by",
+        "val_logloss"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/experiment_tracker.py",
+      "args": [
+        "log",
+        "--log-file",
+        "new_runs.json",
+        "--name",
+        "gbm_depth5",
+        "--params",
+        "{\"max_depth\": 5}",
+        "--metrics",
+        "{\"val_auc\": 0.821}"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/experiment_tracker.py",
+      "args": [
+        "log",
+        "--log-file",
+        "new_runs.json",
+        "--name",
+        "bad",
+        "--metrics",
+        "{\"val_auc\": \"high\"}"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/hypothesis_tester.py",
+      "args": [
+        "ttest",
+        "--file",
+        "assets/sample_paired.csv",
+        "--col-a",
+        "before",
+        "--col-b",
+        "after",
+        "--paired"
+      ],
+      "exit": 0
+    }
+  ]
+}

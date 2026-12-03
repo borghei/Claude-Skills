@@ -1,0 +1,6 @@
+{"entries":[
+{"title":"Revolutionary Search","description":"Game-changing AI search is now live","type":"feature","ticket_id":"PROJ-301"},
+{"title":"Cache layer","description":"Refactored DashboardLoader to use cache_ttl in the handler module","type":"improvement"},
+{"title":"API change","description":"The /v1/users endpoint was replaced","type":"breaking"},
+{"title":"Fix","description":"Fixed crash","type":"bugfix"}
+]}

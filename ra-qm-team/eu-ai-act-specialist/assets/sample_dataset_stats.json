@@ -1,0 +1,49 @@
+{
+  "dataset_name": "Loan applications v2",
+  "total_samples": 3000,
+  "description": "Loan decisions 2022-2024",
+  "target_variable": "approved",
+  "demographics": {
+    "gender": {
+      "male": {
+        "count": 1480,
+        "positive_outcomes": 1000
+      },
+      "female": {
+        "count": 1520,
+        "positive_outcomes": 1020
+      }
+    },
+    "age_group": {
+      "18-30": {
+        "count": 900,
+        "positive_outcomes": 600
+      },
+      "31-50": {
+        "count": 1300,
+        "positive_outcomes": 890
+      },
+      "51+": {
+        "count": 800,
+        "positive_outcomes": 520
+      }
+    }
+  },
+  "population_distribution": {
+    "gender": {
+      "male": 0.49,
+      "female": 0.51
+    },
+    "age_group": {
+      "18-30": 0.3,
+      "31-50": 0.42,
+      "51+": 0.28
+    }
+  },
+  "feature_correlations": {
+    "income": {
+      "gender": 0.12,
+      "age_group": 0.2
+    }
+  }
+}

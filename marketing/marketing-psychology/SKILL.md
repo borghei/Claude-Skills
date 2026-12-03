@@ -2,9 +2,9 @@
 name: marketing-psychology
 description: >
   Apply behavioral psychology, cognitive biases, and 70+ mental models to
-  marketing for conversion optimization, pricing, copy, and campaigns. Use for
-  persuasion, behavioral science, why people buy, consumer behavior, or
-  neuromarketing.
+  marketing copy, pricing and campaigns, and audit a page or pricing tiers for
+  unverifiable urgency, unsourced proof and weak tier design. Use when copy or
+  a pricing page underperforms, or before publishing persuasion-heavy copy.
 license: MIT
 metadata:
   version: 1.1.0
@@ -74,15 +74,46 @@ Load the reference that matches the task — keep this file lean and pull detail
 
 ## Python Automation Tools
 
-- **`scripts/persuasion_auditor.py`** — audits copy for Cialdini's 7 principles plus behavioral economics techniques; flags what's applied and what's missing.
-- **`scripts/cognitive_bias_checker.py`** — identifies cognitive biases leveraged (or missed) in copy, pricing pages, and landing pages.
-- **`scripts/pricing_psychology_analyzer.py`** — analyzes pricing page structure for anchoring, decoy effect, charm pricing, framing, and tier design.
+All tools are stdlib-only and offline. Each reads your file, quotes the offending text, and gives a fix and its basis (a cited source, or "internal heuristic").
+
+- **`scripts/persuasion_auditor.py <file>`** - Cialdini principles in copy: missing social proof, authority and reciprocity; proof with no date or source; scarcity with no date.
+- **`scripts/cognitive_bias_checker.py <file>`** - biases the copy uses; flags unverifiable reference prices, scarcity and vague loss framing. Unused biases are listed as optional, not as faults.
+- **`scripts/pricing_psychology_analyzer.py <pricing.json>`** - tier count, recommended plan, anchor ratio, price endings, upgrade value, annual discount. Needs `tiers` with `name`, numeric `price` > 0 and numeric `features`. `--demo` runs labelled demo data.
+- `scripts/psy_common.py` is a shared helper, not a command.
+
+Copy files can be text or HTML and need at least 15 words. All tools accept `--format text|json` (`--json` is an alias).
 
 ```bash
-python scripts/persuasion_auditor.py page.html
-python scripts/cognitive_bias_checker.py pricing_page.html --json
-python scripts/pricing_psychology_analyzer.py pricing.json
+python3 scripts/persuasion_auditor.py assets/flawed_copy.txt
 ```
+
+```
+Persuasion audit (Cialdini)
+Read: 56 words
+Found: scarcity ('Limited')
+Not found: reciprocity, commitment_consistency, social_proof, authority, liking, unity
+
+1. [missing-social-proof] No social proof found.
+   Quote: (absent in 56 words read)
+   Fix:   Add one specific, sourced line near the CTA, e.g. "Used by 1,240 finance teams (customer count, <month year>) ..."
+...
+4. [unverifiable-scarcity] "Limited" gives no concrete date or cause, so a reader cannot tell it is real.
+   Quote: Limited time only!
+   Fix:   State the real constraint: "Cohort closes <date>; <n> seats because <reason>". If it is not real, delete the line.
+FIX 6 issue(s)
+```
+
+More runs: `python3 scripts/cognitive_bias_checker.py assets/sample_copy.txt` and `python3 scripts/pricing_psychology_analyzer.py assets/flawed_pricing.json --format json`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to fix (`FIX n issue(s)`) |
+| 2 | Unusable input: missing or unreadable file, under 15 words, bad JSON or missing/non-numeric tier fields (one-line `ERROR:` message) |
+
+Samples are in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2); `assets/contract.json` lists the runs, checked by `python3 scripts/skill_contract_check.py --skill marketing/marketing-psychology` from the repo root.
 
 ## Scope & Limitations
 

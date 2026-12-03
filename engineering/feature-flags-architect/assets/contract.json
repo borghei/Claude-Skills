@@ -1,0 +1,178 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/flag_audit.py",
+      "args": [
+        "--path",
+        "assets/sample_checkout.ts",
+        "--flag-export",
+        "assets/sample_flag_export.json",
+        "--as-of",
+        "2026-06-01"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/flag_audit.py",
+      "args": [
+        "--path",
+        "assets/flawed_checkout.ts",
+        "--flag-export",
+        "assets/flawed_flag_export.json",
+        "--as-of",
+        "2026-06-01"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/flag_audit.py",
+      "args": [
+        "--path",
+        "assets/sample_checkout.ts",
+        "--flag-export",
+        "assets/malformed_flag_export.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/flag_audit.py",
+      "args": [
+        "--path",
+        "assets/flawed_checkout.ts",
+        "--flag-export",
+        "assets/flawed_flag_export.json",
+        "--as-of",
+        "2026-06-01",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/rollout_simulator.py",
+      "args": [
+        "--users",
+        "500000",
+        "--profile",
+        "standard",
+        "--start-date",
+        "2026-06-01"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/rollout_simulator.py",
+      "args": [
+        "--users",
+        "100000",
+        "--profile",
+        "custom",
+        "--custom-steps",
+        "0.2,0.02,1"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/rollout_simulator.py",
+      "args": [
+        "--users",
+        "100000",
+        "--profile",
+        "custom",
+        "--custom-steps",
+        "a,b"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/rollout_simulator.py",
+      "args": [
+        "--users",
+        "500000",
+        "--profile",
+        "standard",
+        "--sessions-per-user-per-day",
+        "2",
+        "--time-to-detect",
+        "5",
+        "--time-to-mitigate",
+        "10",
+        "--baseline-error-rate",
+        "0.002",
+        "--baseline-latency-p99-ms",
+        "300",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/kill_switch_runbook.py",
+      "args": [
+        "--flag",
+        "ops.recs.kill_switch",
+        "--feature",
+        "Recommendations",
+        "--dependency",
+        "recs-svc",
+        "--owner-team",
+        "recs-team",
+        "--oncall",
+        "recs-oncall",
+        "--flag-console-url",
+        "https://flags.example.com/flags/ops.recs.kill_switch",
+        "--error-threshold-pct",
+        "5",
+        "--latency-threshold-ms",
+        "1500",
+        "--error-window-min",
+        "3"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/kill_switch_runbook.py",
+      "args": [
+        "--flag",
+        "ops.recs.kill_switch",
+        "--feature",
+        "Recommendations",
+        "--dependency",
+        "recs-svc",
+        "--owner-team",
+        "recs-team",
+        "--oncall",
+        "recs-oncall",
+        "--flag-console-url",
+        "https://<your-flag-console>/flags/<flag-key>"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/kill_switch_runbook.py",
+      "args": [
+        "--flag",
+        "ops.recs.kill_switch",
+        "--feature",
+        "Recommendations",
+        "--dependency",
+        "recs-svc",
+        "--owner-team",
+        "recs-team",
+        "--oncall",
+        "recs-oncall",
+        "--flag-console-url",
+        "https://flags.example.com/flags/ops.recs.kill_switch",
+        "--fail-mode",
+        "closed",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

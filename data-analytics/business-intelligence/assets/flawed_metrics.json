@@ -1,0 +1,6 @@
+[
+ {"name":"Monthly Revenue","formula":"SUM(amount)","data_source":"orders","aggregation":"mean","target":100000,"warning_pct":0.7,"critical_pct":0.8},
+ {"name":"Monthly Revenue","aggregation":"sum","data_source":"orders"},
+ {"name":"x!","aggregation":"median-ish"},
+ {"name":"Churn","aggregation":"rate","data_source":"subs","target":0.05,"warning_pct":1.4,"critical_pct":0.8,"higher_is_better":false,"dimensions":"region"}
+]

@@ -1,0 +1,9 @@
+{
+  "sprint_length_days": 10,
+  "team_members": [
+    {
+      "name": "A",
+      "role": "Dev"
+    }
+  ]
+}

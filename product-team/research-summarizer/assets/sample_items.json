@@ -1,0 +1,86 @@
+{
+  "study_name": "Onboarding interviews Q2",
+  "as_of": "2026-05-27",
+  "items": [
+    {
+      "id": "I-1",
+      "source": "interview-1",
+      "segment": "smb",
+      "tags": [
+        "import-hidden"
+      ],
+      "quote": "I looked everywhere for Import (interview-1).",
+      "sentiment": "negative"
+    },
+    {
+      "id": "I-2",
+      "source": "interview-1",
+      "segment": "smb",
+      "tags": [
+        "pricing-unclear"
+      ],
+      "quote": "I could not tell what the Pro plan costs (interview-1).",
+      "sentiment": "negative"
+    },
+    {
+      "id": "I-3",
+      "source": "interview-2",
+      "segment": "smb",
+      "tags": [
+        "import-hidden"
+      ],
+      "quote": "I looked everywhere for Import (interview-2).",
+      "sentiment": "negative"
+    },
+    {
+      "id": "I-4",
+      "source": "interview-2",
+      "segment": "smb",
+      "tags": [
+        "pricing-unclear"
+      ],
+      "quote": "I could not tell what the Pro plan costs (interview-2).",
+      "sentiment": "negative"
+    },
+    {
+      "id": "I-5",
+      "source": "interview-3",
+      "segment": "enterprise",
+      "tags": [
+        "import-hidden"
+      ],
+      "quote": "I looked everywhere for Import (interview-3).",
+      "sentiment": "negative"
+    },
+    {
+      "id": "I-6",
+      "source": "interview-3",
+      "segment": "enterprise",
+      "tags": [
+        "pricing-unclear"
+      ],
+      "quote": "I could not tell what the Pro plan costs (interview-3).",
+      "sentiment": "negative"
+    },
+    {
+      "id": "I-7",
+      "source": "interview-4",
+      "segment": "enterprise",
+      "tags": [
+        "import-hidden"
+      ],
+      "quote": "I looked everywhere for Import (interview-4).",
+      "sentiment": "negative"
+    },
+    {
+      "id": "I-8",
+      "source": "interview-4",
+      "segment": "enterprise",
+      "tags": [
+        "pricing-unclear"
+      ],
+      "quote": "I could not tell what the Pro plan costs (interview-4).",
+      "sentiment": "negative"
+    }
+  ]
+}

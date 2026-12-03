@@ -2,8 +2,10 @@
 name: agile-coach
 description: >
   Expert agile coaching: framework selection, maturity assessment, retrospective
-  facilitation, transformation roadmaps. Use when selecting an agile framework,
-  coaching teams, facilitating retrospectives, or designing a transformation.
+  facilitation, transformation roadmaps, plus evidence-checking tools for maturity
+  scores, team-health surveys and sprint velocity. Use when selecting an agile
+  framework, coaching teams, facilitating retrospectives, designing a transformation,
+  or when you have a maturity assessment, health survey or sprint history to check.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.1
@@ -54,14 +56,36 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
-Each tool reads one JSON file, prints a text report (`--json` for machine output) and exits
-0 on success or 2 on bad input (missing file, invalid JSON, wrong shape) with a one-line
-error. `--example` prints the input shape; the same shapes ship in `assets/`.
+Each tool reads one JSON file (positional path, or the legacy `--assessment` / `--survey` /
+`--sprints` flag), prints a text report ending in a verdict line (`PASS: ...` or
+`FIX n issue(s)`) and supports `--format text|json` (`--json` is a legacy alias). Every
+finding quotes the input and gives a concrete fix. `--example` prints the input shape.
+
+Exit codes: **0** clean (PASS), **1** findings reported (FIX), **2** unusable input (missing
+file, invalid JSON, wrong shape; one-line error, no traceback).
+
+```bash
+python3 project-management/agile-coach/scripts/velocity_analyzer.py project-management/agile-coach/assets/flawed_sprints.json; echo "exit $?"
+```
+
+Real excerpt (exit 1):
+
+```
+Commitment reliability: 55.4%
+Trend: -45.7%
+FINDING 3: recent velocity down more than 10% (heuristic)
+  Input: last 3 sprints average 16.7 vs 30.7 before (-45.7%)
+  Fix: Plan the next sprint at the recent average (17 points) and investigate capacity, carry-over and unplanned work.
+FIX 3 issue(s)
+```
+
+Sound samples (legacy flag form, exit 0):
 
 ```bash
 python3 project-management/agile-coach/scripts/agile_maturity_scorer.py --assessment project-management/agile-coach/assets/sample_assessment.json
 python3 project-management/agile-coach/scripts/team_health_checker.py --survey project-management/agile-coach/assets/sample_survey.json
 python3 project-management/agile-coach/scripts/velocity_analyzer.py --sprints project-management/agile-coach/assets/sample_sprints.json --forecast 3
+python3 project-management/agile-coach/scripts/team_health_checker.py project-management/agile-coach/assets/flawed_survey.json --format json
 ```
 
 | Tool | What it does |
@@ -80,7 +104,7 @@ python3 project-management/agile-coach/scripts/velocity_analyzer.py --sprints pr
 ### Maturity scores with no evidence
 **Mistake:** The assessment puts the team at Level 4 on all six dimensions when the evidence supports Level 2.
 **Why it happens:** Scores come from self-assessment, and nobody wants to rate their own team low.
-**Instead:** Write a one-sentence evidence statement for every dimension score in the `evidence` field; `agile_maturity_scorer.py` warns on every score that has none. No evidence, no score.
+**Instead:** Write a one-sentence evidence statement for every dimension score in the `evidence` field; `agile_maturity_scorer.py` groups all scores with no evidence into one finding. No evidence, no score.
 
 ### Retros that produce only complaints
 **Mistake:** The retro ends with a list of grievances, or the same three actions carry over sprint after sprint.
@@ -110,7 +134,10 @@ Eight more, each with a bad and a good example: `references/red-flags.md`.
 | File | Purpose |
 |------|---------|
 | `scripts/agile_maturity_scorer.py`, `scripts/team_health_checker.py`, `scripts/velocity_analyzer.py` | See Tools |
-| `assets/sample_assessment.json`, `assets/sample_survey.json`, `assets/sample_sprints.json` | Runnable inputs for each tool |
+| `assets/sample_*.json` | Sound inputs for each tool (exit 0) |
+| `assets/flawed_*.json` | Deliberately flawed inputs (exit 1) |
+| `assets/malformed_*.json` | Unusable inputs (exit 2) |
+| `assets/contract.json` | Command/exit-code contract run by `scripts/skill_contract_check.py` |
 | `references/*.md` | See References |
 
 Related skills: `scrum-master` runs sprint-level practice, `delivery-manager` takes roadmap milestones, `jira-expert` turns the framework into boards.

@@ -391,7 +391,7 @@ def validate_skill(skill_dir: str, strict: bool = False) -> Dict[str, Any]:
     else:
         checks.append(ValidationResult(
             "openai_yaml_exists", "codex-cli", False,
-            "agents/openai.yaml not found - required for Codex CLI",
+            "agents/openai.yaml not found - required for Codex CLI. Fix: python3 scripts/codex_skill_converter.py <skill>/SKILL.md",
             "error"
         ))
 
@@ -644,9 +644,13 @@ def main() -> None:
         help="Treat warnings as errors (fail if any warnings)",
     )
     parser.add_argument(
+        "--format", choices=["text", "json"], default="text",
+        help="Output format (default: text)",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
-        help="Output results in JSON format",
+        help="Alias for --format json",
     )
 
     args = parser.parse_args()
@@ -655,12 +659,23 @@ def main() -> None:
         print(f"Error: '{args.skill_dir}' is not a directory", file=sys.stderr)
         sys.exit(2)
 
-    report = validate_skill(args.skill_dir, strict=args.strict)
+    if not (Path(args.skill_dir) / "SKILL.md").is_file():
+        print(f"BLOCKED: no SKILL.md in '{args.skill_dir}'; pass a skill directory "
+              "(the folder that contains SKILL.md)", file=sys.stderr)
+        sys.exit(2)
 
-    if args.json:
+    report = validate_skill(args.skill_dir, strict=args.strict)
+    as_json = args.json or args.format == "json"
+
+    if as_json:
         print(json.dumps(report, indent=2))
     else:
         print(format_human_output(report))
+        if report["compatible"]:
+            print("PASS: compatible with Claude Code and Codex CLI")
+        else:
+            print(f"FIX {report['summary']['errors'] + report['summary']['warnings']} issue(s): "
+                  "see the [FAIL]/[WARN] lines above")
 
     if not report["compatible"]:
         sys.exit(1)

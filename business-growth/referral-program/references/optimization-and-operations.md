@@ -71,11 +71,11 @@ Example:
 
 ### 1. referral_economics_calculator.py
 
-Calculates referral program economics including reward sizing, K-factor, referral CAC, ROI projections, and break-even analysis. Models double-sided vs single-sided reward structures.
+Computes K-factor, reward sizing against 15% of LTV and 30% of first payment, referral vs other-channel CAC and first-year revenue vs reward cost, all from your numbers. Single- vs double-sided comparison only when you supply `single_sided_conversion_rate`.
 
 ```bash
-python scripts/referral_economics_calculator.py program.json --format text
-python scripts/referral_economics_calculator.py program.json --format json
+python3 scripts/referral_economics_calculator.py program.json --format text
+python3 scripts/referral_economics_calculator.py program.json --format json
 ```
 
 | Flag | Type | Description |
@@ -85,11 +85,11 @@ python scripts/referral_economics_calculator.py program.json --format json
 
 ### 2. referral_funnel_analyzer.py
 
-Analyzes the 4-stage referral loop (trigger, share, convert, reward) with stage-over-stage conversion, identifies the weakest stage, and provides prioritized improvement recommendations.
+Checks each referral-loop stage percentage against a good/target threshold (internal heuristics), names the weakest stage and gives one fix per failing stage. Stages you omit are reported as not assessed.
 
 ```bash
-python scripts/referral_funnel_analyzer.py funnel.json --format text
-python scripts/referral_funnel_analyzer.py funnel.json --format json
+python3 scripts/referral_funnel_analyzer.py funnel.json --format text
+python3 scripts/referral_funnel_analyzer.py funnel.json --format json
 ```
 
 | Flag | Type | Description |
@@ -99,11 +99,11 @@ python scripts/referral_funnel_analyzer.py funnel.json --format json
 
 ### 3. affiliate_commission_modeler.py
 
-Models affiliate program commission structures across tier levels. Calculates per-tier economics, lifetime partner value, and compares commission models (flat fee vs recurring percentage).
+Models commission tiers (you supply them; there are no default tiers): commission share of gross margin, loss-making and non-escalating tiers, partner payouts. Exit 0 clean, 1 findings, 2 unusable input.
 
 ```bash
-python scripts/affiliate_commission_modeler.py affiliate.json --format text
-python scripts/affiliate_commission_modeler.py affiliate.json --format json
+python3 scripts/affiliate_commission_modeler.py affiliate.json --format text
+python3 scripts/affiliate_commission_modeler.py affiliate.json --format json
 ```
 
 | Flag | Type | Description |

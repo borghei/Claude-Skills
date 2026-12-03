@@ -1,10 +1,11 @@
 ---
 name: analytics-tracking
 description: >
-  End-to-end analytics implementation for web and SaaS: GA4, Google Tag Manager,
-  event taxonomy, conversion tracking, and UTM strategy. Use when building a
-  tracking plan, debugging missing events, setting up GTM, or auditing existing
-  analytics.
+  Analytics implementation for web and SaaS (GA4, Google Tag Manager, event
+  taxonomy, conversion tracking, UTM strategy) with three checkers: UTM links,
+  event names/params/PII, and funnel drop-off. Use when building a tracking plan,
+  validating a UTM sheet or event list before launch, finding where a funnel
+  leaks, debugging missing events, or auditing existing analytics.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -262,13 +263,13 @@ router.events.on('routeChangeComplete', (url) => {
 4. Set attribution model: Data-driven (if 50+ conversions/month), otherwise Last-click
 5. Conversion window: 30 days for lead gen, 90 days for high-consideration B2B
 
-**Enhanced Conversions:** Enable for 15-30% better conversion measurement. Sends hashed first-party data (email, phone) to match conversions that cookies miss.
+**Enhanced Conversions:** Enable it. Sends hashed first-party data (email, phone) to match conversions that cookies miss; compare reported conversions before and after to measure the lift on your own account.
 
 ### Meta (Facebook/Instagram)
 
 1. Install Meta Pixel base code via GTM
 2. Configure standard events: `PageView`, `Lead`, `CompleteRegistration`, `Purchase`
-3. Conversions API (CAPI): strongly recommended -- client-side pixel loses approximately 30% of conversions due to ad blockers and iOS App Tracking Transparency
+3. Conversions API (CAPI): strongly recommended -- a client-side pixel misses conversions blocked by ad blockers and iOS App Tracking Transparency (measure the gap by comparing pixel and CAPI counts in your own account)
 4. Deduplication: when using both pixel and CAPI, send the same `event_id` to prevent double-counting
 
 ### LinkedIn Insight Tag
@@ -359,16 +360,12 @@ Required for EU compliance and for maintaining data quality in consent-heavy mar
 | Setting | No Consent Mode | Basic | Advanced |
 |---------|----------------|-------|----------|
 | User declines cookies | Zero data | Zero data | Modeled data (GA4 estimates) |
-| Data quality impact | 25-40% data loss in EU | 25-40% data loss | 5-15% data loss |
+| Data quality impact | Data lost for every decliner | Data lost for every decliner | Modeled data fills part of the gap (size varies by site; no fixed figure) |
 | Implementation effort | None | Medium | Medium-High |
 
 **Recommendation:** Implement Advanced Consent Mode v2 via GTM with a CMP (Cookiebot, OneTrust, Usercentrics).
 
-**Expected consent rates by region:**
-- EU/EEA: 60-75%
-- UK: 70-80%
-- US: 85-95%
-- Rest of world: 80-90%
+Consent rates vary widely by banner design and region; read yours from your CMP's reports instead of assuming a figure.
 
 ### Implementation via GTM
 
@@ -451,7 +448,7 @@ Surface these findings without being asked:
 - Events firing on every page load with identical parameters: misconfigured trigger causing data inflation
 - No `user_id` parameter on authenticated events: cannot connect analytics to CRM or understand cohorts
 - GA4 conversion count differs from Google Ads by more than 15%: attribution window or deduplication issue
-- No consent mode in EU markets: legal exposure and 25-40% data underreporting
+- No consent mode in EU markets: legal exposure and under-reported EU data
 - All pages showing as `/(not set)`: SPA routing not handled properly
 - `utm_source` showing as `direct` for known paid campaigns: UTMs missing or being stripped by redirects
 
@@ -472,7 +469,7 @@ Surface these findings without being asked:
 
 | Symptom | Likely Cause | Resolution |
 |---------|-------------|------------|
-| GA4 shows 50% less traffic than expected after privacy changes | Client-side tracking blocked by ad blockers and ITP/ETP cookie expiry | Implement server-side GTM tagging — recovers 20-40% of lost attribution data within first quarter |
+| GA4 shows 50% less traffic than expected after privacy changes | Client-side tracking blocked by ad blockers and ITP/ETP cookie expiry | Implement server-side GTM tagging — recovers part of the lost attribution data (measure the recovery on your own account) |
 | Conversion counts differ between GA4 and Google Ads by >15% | Attribution window mismatch or deduplication failure between pixel and CAPI | Align attribution windows across platforms and ensure matching `event_id` for deduplication |
 | Events fire in GTM Preview but do not appear in GA4 reports | Measurement ID mismatch, consent mode blocking, or data processing delay | Check Measurement ID in GA4 Configuration tag, verify consent state, wait 24-48 hours for standard reports |
 | UTM parameters show as (not set) in GA4 | UTMs stripped by redirects, social platform link wrappers, or internal links overwriting | Audit redirect chains, use UTM-safe shorteners, never tag internal links with UTMs |
@@ -486,9 +483,8 @@ Surface these findings without being asked:
 
 - All custom events follow consistent `noun_verb` snake_case naming convention with zero violations in schema audit
 - GA4 conversion counts match ad platform conversion counts within 10% variance
-- Server-side tracking recovers 20%+ of previously lost attribution data within 90 days of deployment
 - UTM parameter validation passes 100% on all active campaigns (no mixed case, no spaces, no missing required params)
-- Consent Mode v2 limits EU data loss to under 15% via behavioral modeling
+- Consent Mode v2 in Advanced mode, verified in GA4 (modeled data appears for EU traffic)
 - Event parameters contain zero PII violations as verified by automated schema checker
 - Data retention set to 14 months, internal traffic filtered, and cross-domain tracking verified
 
@@ -500,14 +496,46 @@ Surface these findings without being asked:
 
 **Out of Scope:** Product analytics platforms (Amplitude, Mixpanel), data warehouse configuration, custom ETL pipelines, mobile app tracking (Firebase), marketing attribution modeling (see marketing-analyst skill), A/B test statistical analysis (see ab-test-setup skill).
 
-**Limitations:** Server-side tracking requires a cloud-hosted GTM container (GCP, AWS, or third-party) with associated infrastructure costs. Privacy-first analytics with Consent Mode v2 produces modeled data for non-consented users — modeled data has 5-15% variance from actual. This skill does not make LLM or API calls; all validation is deterministic.
+**Limitations:** Server-side tracking requires a cloud-hosted GTM container (GCP, AWS, or third-party) with associated infrastructure costs. Privacy-first analytics with Consent Mode v2 produces modeled data for non-consented users — modeled data is an estimate, not a count. This skill does not make LLM or API calls; all validation is deterministic.
 
 ---
 
 ## Scripts
 
-| Script | Purpose | Usage |
-|--------|---------|-------|
-| `scripts/utm_validator.py` | Validate UTM parameters for consistency and naming conventions | `python scripts/utm_validator.py urls.csv --json` |
-| `scripts/event_schema_checker.py` | Validate event names and parameters against taxonomy, detect PII | `python scripts/event_schema_checker.py events.json --json` |
-| `scripts/funnel_drop_off_analyzer.py` | Analyze conversion funnels and identify biggest drop-off points | `python scripts/funnel_drop_off_analyzer.py --stages "Visitors:10000,Signups:1200,Paid:120"` |
+Three stdlib-only checkers. They read your files and print what they read, findings that quote your values, and a fix for each. No score is produced.
+
+| Script | Input | Use |
+|--------|-------|-----|
+| `scripts/utm_validator.py` | CSV with a `url` column or `utm_*` columns, or `--url` | Lowercase, spaces, missing source/medium/campaign, non-standard medium, UTMs on organic links |
+| `scripts/event_schema_checker.py` | JSON list of `{"event", "params"}` | snake_case noun_verb names, required params per event, value without currency, PII in param names and values |
+| `scripts/funnel_drop_off_analyzer.py` | JSON `[{name, count}]` or `--stages "A:100,B:40"` | Stage conversion, drops above `--max-drop` (default 70, a heuristic), later stages larger than earlier ones (tracking error) |
+
+All accept `--format text|json` (`--json` is an alias). `event_schema_checker.py --generate-schema` prints the built-in SaaS taxonomy to customize, then pass it with `--schema`.
+
+### Example
+
+```bash
+python3 scripts/event_schema_checker.py assets/flawed_events.json
+```
+
+```
+Read: 5 events, 5 unique
+
+ERROR (8)
+  [signupCompleted #0] 'signupCompleted' is not lowercase snake_case
+      fix: rename to 'signup_completed'
+  [signupCompleted #0] parameter name 'email' is a PII field
+      fix: remove 'email' or send a hashed/internal id (e.g. user_id)
+  ...
+FIX 10 issue(s) (8 errors, 2 warnings, 4 PII)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (info notes allowed) |
+| 1 | Findings to fix (errors or warnings) |
+| 2 | Unusable input: missing or unreadable file, empty file, wrong shape, no recognised columns. One `BLOCKED: <reason>` line on stderr |
+
+Samples in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2) are declared in `assets/contract.json`.

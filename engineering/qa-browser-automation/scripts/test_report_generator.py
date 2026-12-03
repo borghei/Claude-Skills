@@ -111,10 +111,13 @@ def load_session_data(filepath: str) -> dict[str, Any]:
     try:
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
-    except json.JSONDecodeError as exc:
-        print(f"Error: Invalid JSON in {filepath}: {exc}", file=sys.stderr)
+    except (ValueError, OSError) as exc:
+        print(f"Error: Cannot read {filepath} as UTF-8 JSON: {exc}".splitlines()[0], file=sys.stderr)
         sys.exit(2)
 
+    findings = _sibling("qa_health_scorer").validate_session(data, filepath)
+    if not isinstance(data, dict):
+        data = {"findings": findings}
     return data
 
 
@@ -133,7 +136,7 @@ def load_history(filepath: str | None) -> list[dict[str, Any]]:
         if isinstance(data, dict) and "history" in data:
             return data["history"]
         return []
-    except (json.JSONDecodeError, OSError):
+    except (ValueError, OSError):
         return []
 
 
@@ -596,10 +599,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--format",
-        choices=["markdown", "json"],
+        choices=["markdown", "text", "json"],
         default="markdown",
         dest="output_format",
-        help="Output format (default: markdown)",
+        help="Output format: markdown (alias text) or json (default: markdown)",
     )
     parser.add_argument(
         "-o", "--output",
@@ -631,7 +634,7 @@ def main() -> None:
         out_path = Path(args.output)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(output, encoding="utf-8")
-        print(f"Report written to: {args.output}")
+        print(f"PASS report written to: {args.output}")
     else:
         print(output)
 

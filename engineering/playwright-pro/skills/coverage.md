@@ -29,7 +29,7 @@ Scan the test directory and extract:
 
 Use `coverage_mapper.py` to match tests against flows:
 ```bash
-python scripts/coverage_mapper.py --tests ./tests/e2e/ --flows flows.json
+python3 scripts/coverage_mapper.py --tests ./tests/e2e/ --flows flows.json
 ```
 
 Matching heuristics:

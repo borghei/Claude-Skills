@@ -1,0 +1,7 @@
+{"agent_id": "agent_1", "documents": [
+ {"filename": "nda_acme_beta.txt", "extractions": {
+  "Parties": {"value": "Acme Corp and Beta LLC", "citation": "line 2", "confidence": "HIGH"},
+  "Governing Law": {"value": "Delaware", "citation": "line 3", "confidence": "HIGH"}}},
+ {"filename": "msa_acme_gamma.md", "extractions": {
+  "Parties": {"value": "Acme Corp and Gamma Inc", "citation": "line 2", "confidence": "HIGH"},
+  "Governing Law": {"value": "New York", "citation": "line 4", "confidence": "MEDIUM"}}}]}

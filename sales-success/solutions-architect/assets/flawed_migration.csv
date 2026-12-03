@@ -1,0 +1,3 @@
+name,source_platform,target_platform,application_count,infrastructure_type,database_count,architecture_style,compliance_requirements,downtime_tolerance,data_volume_gb
+Umbrella core banking,Mainframe,Public cloud,120,mainframe,60,legacy,financial,zero,45000
+Hooli pilot,VMs,Cloud,6,virtual,3,spaceship,none,moderate,500

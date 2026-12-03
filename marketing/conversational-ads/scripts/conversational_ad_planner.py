@@ -13,9 +13,9 @@ Deterministic, standard library only.
 
 Exit codes:
     0  plan produced, no blockers
-    1  tool error (bad path, malformed JSON, missing fields)
-    2  plan produced but blocked: no eligible platform, or budget too small for a
-       readable holdout test at the target CPA
+    1  findings: plan produced but blocked (no eligible platform, no conversion tracking, or
+       a budget too small for a readable holdout test at the target CPA)
+    2  unusable input: bad path, malformed JSON, missing or mistyped fields
 
 Usage:
     python3 conversational_ad_planner.py assets/sample_plan_input.json
@@ -106,7 +106,8 @@ def placement_mix(intents: list[dict[str, Any]], elig: dict[str, dict[str, Any]]
     return {p: round(v / total, 3) for p, v in score.items()} if total else {p: 0.0 for p in score}
 
 
-def test_plan(brief: dict[str, Any], mix: dict[str, float], min_conv: int, holdout: float) -> dict[str, Any]:
+def test_plan(brief: dict[str, Any], mix: dict[str, float], min_conv: int, holdout: float,
+              premium: float) -> dict[str, Any]:
     """Budget split, holdout design, expected conversions and KPI targets."""
     budget, cpa = float(brief["monthly_budget"]), float(brief["target_cpa"])
     weeks = int(brief.get("test_weeks", 6))
@@ -116,7 +117,7 @@ def test_plan(brief: dict[str, Any], mix: dict[str, float], min_conv: int, holdo
         if share <= 0:
             continue
         arm_spend = spend * share
-        exp_conv = arm_spend / (cpa * 1.3)  # assume 30% CPA premium while platforms learn
+        exp_conv = arm_spend / (cpa * (1 + premium))  # learning-period CPA premium: heuristic, --learning-premium
         arms.append({"platform": p, "share": share, "test_spend": round(arm_spend, 2),
                      "expected_conversions": round(exp_conv, 1),
                      "readable": exp_conv >= min_conv})
@@ -128,7 +129,8 @@ def test_plan(brief: dict[str, Any], mix: dict[str, float], min_conv: int, holdo
                     "holdout_share": holdout,
                     "read": "incremental conversions = treated - holdout (scaled); "
                             "compare with platform-reported conversions"},
-        "kpi_targets": {"target_cpa": cpa, "max_cpa_during_learning": round(cpa * 1.3, 2),
+        "kpi_targets": {"target_cpa": cpa, "max_cpa_during_learning": round(cpa * (1 + premium), 2),
+                        "learning_premium_assumption": f"{premium:.0%} (heuristic, not a benchmark; set with --learning-premium)",
                         "roas_at_target_cpa": round(aov / cpa, 2) if aov else None,
                         "min_conversions_per_arm": min_conv,
                         "min_ctr_note": "no public benchmark yet; set baseline in weeks 1-2"},
@@ -156,17 +158,65 @@ def readiness(brief: dict[str, Any], intents: list[dict[str, Any]]) -> list[dict
     return out
 
 
-def build(brief: dict[str, Any], min_conv: int, holdout: float) -> dict[str, Any]:
-    """Validate brief and assemble the plan."""
+FLAGS = ("has_conversion_tracking", "has_product_feed", "landing_pages_answer_first", "has_utm_convention",
+         "has_logo_asset", "uses_broad_match_pmax_or_shopping", "can_geo_split")
+
+
+def num(brief: dict[str, Any], key: str) -> float:
+    """Read a strictly positive number or raise."""
+    v = brief.get(key)
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not v > 0 or v != v or v == float("inf"):
+        raise ValueError(f"'{key}' must be a positive number, got {v!r}")
+    return float(v)
+
+
+def validate(brief: Any) -> None:
+    """Reject missing or mistyped fields with a one-line reason."""
+    if not isinstance(brief, dict):
+        raise ValueError("brief must be a JSON object")
     for key in ("product", "category", "regions", "monthly_budget", "target_cpa", "intents"):
         if key not in brief:
             raise ValueError(f"brief missing required field '{key}'")
+    for key in ("product", "category"):
+        if not isinstance(brief[key], str) or not brief[key].strip():
+            raise ValueError(f"'{key}' must be non-empty text")
+    reg = brief["regions"]
+    if not isinstance(reg, list) or not reg or not all(isinstance(r, str) and r.strip() for r in reg):
+        raise ValueError("'regions' must be a non-empty list of region codes, e.g. [\"US\", \"CA\"]")
+    if not isinstance(brief.get("language", "en"), str):
+        raise ValueError("'language' must be text, e.g. \"en\"")
+    for key in ("monthly_budget", "target_cpa"):
+        num(brief, key)
+    if "avg_order_value" in brief and brief["avg_order_value"] is not None:
+        num(brief, "avg_order_value")
+    weeks = brief.get("test_weeks", 6)
+    if isinstance(weeks, bool) or not isinstance(weeks, int) or not 1 <= weeks <= 52:
+        raise ValueError(f"'test_weeks' must be a whole number of weeks, 1-52, got {weeks!r}")
+    for key in FLAGS:
+        if key in brief and not isinstance(brief[key], bool):
+            raise ValueError(f"'{key}' must be true or false, got {brief[key]!r}")
     intents = brief["intents"]
     if not isinstance(intents, list) or not intents:
         raise ValueError("'intents' must be a non-empty list of {prompt, stage}")
+    for n, it in enumerate(intents, 1):
+        if not isinstance(it, dict) or not isinstance(it.get("prompt"), str) or not it["prompt"].strip():
+            raise ValueError(f"intent #{n} needs a non-empty 'prompt'")
+        if it.get("stage") not in STAGE_WEIGHTS:
+            raise ValueError(f"intent #{n}: 'stage' must be one of {sorted(STAGE_WEIGHTS)}, got {it.get('stage')!r}")
+        w = it.get("weight", 1)
+        if isinstance(w, bool) or not isinstance(w, (int, float)) or not w > 0:
+            raise ValueError(f"intent #{n}: 'weight' must be a positive number")
+
+
+def build(brief: dict[str, Any], min_conv: int, holdout: float, premium: float = 0.3) -> dict[str, Any]:
+    """Validate brief and assemble the plan."""
+    validate(brief)
+    brief = {**brief, "regions": [r.strip().upper() for r in brief["regions"]],
+             "category": brief["category"].strip(), "language": brief.get("language", "en").strip()}
+    intents = brief["intents"]
     elig = eligibility(brief)
     mix = placement_mix(intents, elig)
-    plan = test_plan(brief, mix, min_conv, holdout)
+    plan = test_plan(brief, mix, min_conv, holdout, premium)
     blockers = []
     if not any(e["eligible"] for e in elig.values()):
         blockers.append("no eligible conversational placement for this category/region/language")
@@ -177,6 +227,8 @@ def build(brief: dict[str, Any], min_conv: int, holdout: float) -> dict[str, Any
         blockers.append(f"budget too small for >= {min_conv} conversions per arm on: {', '.join(unreadable)} "
                         "- concentrate budget on fewer platforms or extend the test")
     return {"product": brief["product"], "as_of": "2026-09", "eligibility": elig, "placement_mix": mix,
+            "assumptions": ["stage-to-platform weights are a planning heuristic, not measured data",
+                            f"learning-period CPA premium {premium:.0%} is a heuristic (--learning-premium)"],
             "test_plan": plan, "readiness": readiness(brief, intents), "blockers": blockers}
 
 
@@ -186,7 +238,7 @@ def render_text(r: dict[str, Any]) -> str:
     for p, e in r["eligibility"].items():
         L.append(f"  {'YES' if e['eligible'] else 'NO '} {p}")
         L += [f"        buy: {e['buy']}"] + [f"        - {x}" for x in e["reasons"]]
-    L += ["", "PLACEMENT MIX"] + [f"  {p:22} {s:6.1%}" for p, s in r["placement_mix"].items()]
+    L += ["", "PLACEMENT MIX (heuristic stage weights, eligible platforms only)"] + [f"  {p:22} {s:6.1%}" for p, s in r["placement_mix"].items()]
     t = r["test_plan"]
     L += ["", f"TEST PLAN ({t['test_weeks']} weeks, spend {t['total_test_spend']:,.2f})"]
     for a in t["arms"]:
@@ -207,18 +259,26 @@ def main() -> None:
     ap.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
     ap.add_argument("--min-conversions", type=int, default=50,
                     help="Minimum expected conversions per platform arm for a readable test (default 50)")
-    ap.add_argument("--holdout", type=float, default=0.2, help="Holdout share, 0.1-0.5 (default 0.2)")
+    ap.add_argument("--holdout", type=float, default=0.2, help="Holdout share, 0.05-0.5 (default 0.2)")
+    ap.add_argument("--learning-premium", type=float, default=0.3,
+                    help="Assumed CPA premium while platforms learn, 0-1 (heuristic, default 0.3)")
+    ap.add_argument("--json", action="store_true", help="Alias for --format json")
     args = ap.parse_args()
     try:
+        if args.min_conversions < 1:
+            raise ValueError("--min-conversions must be at least 1")
+        if not 0 <= args.learning_premium <= 1:
+            raise ValueError("--learning-premium must be between 0 and 1")
         if not 0.05 <= args.holdout <= 0.5:
             raise ValueError("--holdout must be between 0.05 and 0.5")
-        brief = json.loads(Path(args.brief).read_text(encoding="utf-8"))
-        result = build(brief, args.min_conversions, args.holdout)
-    except (OSError, json.JSONDecodeError, ValueError, TypeError) as exc:
+        brief = json.loads(Path(args.brief).read_text(encoding="utf-8-sig"))
+        result = build(brief, args.min_conversions, args.holdout, args.learning_premium)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
-        sys.exit(1)
-    print(json.dumps(result, indent=2) if args.format == "json" else render_text(result))
-    sys.exit(2 if result["blockers"] else 0)
+        sys.exit(2)
+    as_json = args.json or args.format == "json"
+    print(json.dumps(result, indent=2) if as_json else render_text(result))
+    sys.exit(1 if result["blockers"] else 0)
 
 
 if __name__ == "__main__":

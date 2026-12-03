@@ -1,0 +1,5 @@
+{"entity": "Acme Analytics",
+ "strengths": [{"description": "Fastest onboarding in segment", "impact": 8, "confidence": 8}, {"description": "Loyal mid-market base", "impact": 6, "confidence": 7}],
+ "weaknesses": [{"description": "Thin enterprise security docs", "impact": 5, "confidence": 6}, {"description": "Small partner network", "impact": 4, "confidence": 6}],
+ "opportunities": [{"description": "Rival One retiring its free tier", "impact": 7, "confidence": 7}, {"description": "EU data-residency demand", "impact": 6, "confidence": 5}],
+ "threats": [{"description": "Rival One bundling analytics", "impact": 6, "confidence": 5}, {"description": "Buyer budget freezes", "impact": 5, "confidence": 5}]}

@@ -1,8 +1,8 @@
 ---
 name: activation-funnel
 description: >
-  Designs and analyzes activation funnels: stage conversion, drop-off, bottlenecks and
-  the aha event that predicts retention. Use when a funnel leaks, signups grow but
+  Designs and analyzes activation funnels from a JSON of stage counts: conversion, drop-off,
+  bottlenecks, grounded findings with fixes. Use when a funnel leaks, signups grow but
   activation is flat, or you must pick an activation event.
 license: MIT + Commons Clause
 metadata:
@@ -26,7 +26,7 @@ metadata:
 
 A funnel is the single most useful diagnostic tool a growth or onboarding PM owns. It turns a fuzzy product story ("users drop off somewhere") into a numbered, actionable picture ("76% land, 41% start setup, 9% finish setup, 4% take the activation action -- the biggest drop is between start and finish setup at 32 percentage points").
 
-This skill specifies funnel structures using **Dave McClure's AARRR** (Acquisition, Activation, Retention, Revenue, Referral) and its broader cousin **AAARRR** (which adds Awareness on the front), and analyzes them with a stdlib Python tool (`funnel_analyzer.py`). The tool ingests a JSON funnel definition (stages with counts) and outputs stage-by-stage conversion and drop-off, a Mermaid flowchart, and a bottleneck call-out — in all six SHARED_OUTPUT_SCHEMA formats so the analysis travels into Jira, Linear, Confluence, Notion, or a PR.
+This skill specifies funnel structures using **Dave McClure's AARRR** (Acquisition, Activation, Retention, Revenue, Referral) and its broader cousin **AAARRR** (which adds Awareness on the front), and analyzes them with a stdlib Python tool (`funnel_analyzer.py`). The tool ingests a JSON funnel definition (stages with counts) and outputs stage-by-stage conversion and drop-off, a Mermaid flowchart, and a bottleneck call-out — in six output formats so the analysis travels into Jira, Linear, Confluence, Notion, or a PR.
 
 The activation step is the centerpiece. Sean Ellis defined the "activated user" as one who has done the thing that statistically predicts retention (Slack's 2000 messages, Facebook's "7 friends in 10 days", Dropbox's "1 file in 1 folder on 1 device"). Pin the activation event before you optimize the funnel that leads to it.
 
@@ -66,11 +66,33 @@ Ask about the two or three inputs that matter most for this request, not the who
 4. Done when the chosen bottleneck has a hypothesis, a primary metric and a counter-metric, and the activation event is shown to predict retention.
 
 ```bash
-python3 project-management/execution/activation-funnel/scripts/funnel_analyzer.py --input project-management/execution/activation-funnel/assets/sample_funnel.json --format markdown
-python3 project-management/execution/activation-funnel/scripts/funnel_analyzer.py --demo --format mermaid
+python3 project-management/execution/activation-funnel/scripts/funnel_analyzer.py project-management/execution/activation-funnel/assets/flawed_funnel.json
+python3 project-management/execution/activation-funnel/scripts/funnel_analyzer.py project-management/execution/activation-funnel/assets/sample_funnel.json --format json
+python3 project-management/execution/activation-funnel/scripts/funnel_analyzer.py --demo --format mermaid   # labelled DEMO DATA
 ```
 
-Formats: `markdown`, `json`, `mermaid`, `confluence`, `notion`, `linear` (the past-acquisition bottleneck appears in `markdown` and `json`). Exit 0 on success, 2 on bad input (missing file, invalid JSON, malformed stages).
+Real output (excerpt) for `assets/flawed_funnel.json`:
+
+```
+FIX 4 issue(s) -- read 5 stages from assets/flawed_funnel.json
+...
+1. **nested-counts** (stage: Weekly active in week 4)
+   Evidence: 'Weekly active in week 4' has 61 users, more than the prior stage 'Invited a teammate' (49).
+2. **post-acquisition conversion below 20.0% (internal heuristic)** (stage: Invited a teammate)
+   Evidence: 'Project created' -> 'Invited a teammate': 620 -> 49 = 7.9%.
+```
+
+Input is a positional path or `--input`. Formats: `text` (default, same as `markdown`), `markdown`, `json` (`--json` is an alias), `mermaid`, `confluence`, `notion`, `linear`. Every format except `mermaid` carries the findings and next actions. Findings: counts that grow between stages, post-acquisition steps under 20% conversion (internal heuristic, not a benchmark), bottleneck without a counter-metric, stages under 30 users (heuristic), no `activation` stage, no cohort.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to act on (`FIX n issue(s)`) |
+| 2 | Unusable input: missing file, invalid JSON, non-object, malformed or non-numeric stages, top stage 0, no input given |
+
+Samples: `assets/sample_funnel.json` (exit 0), `assets/flawed_funnel.json` (exit 1), `assets/malformed_funnel.json` (exit 2); runs are declared in `assets/contract.json`.
 
 ## Anti-Patterns
 

@@ -54,9 +54,9 @@ Creates Grafana-compatible dashboard JSON from service/system descriptions. Cove
 
 **Usage:**
 ```bash
-python slo_designer.py --input service_definition.json --output slo_framework.json
-python slo_designer.py --service-type api --criticality high --user-facing true
-python slo_designer.py --service-type web --criticality critical --user-facing true --summary-only
+python3 slo_designer.py --input service_definition.json --output slo_framework.json
+python3 slo_designer.py --service-type api --criticality high --user-facing true --service-name payment-api
+python3 slo_designer.py --service-type web --criticality critical --user-facing true --service-name payment-api
 ```
 
 **Flags/Parameters:**
@@ -69,13 +69,12 @@ python slo_designer.py --service-type web --criticality critical --user-facing t
 | `--criticality` | -- | No* | Service criticality level: `critical`, `high`, `medium`, `low` |
 | `--user-facing` | -- | No* | Whether service is user-facing: `true`, `false` |
 | `--service-name` | -- | No | Service name (defaults to `{service_type}_service`) |
-| `--summary-only` | -- | No | Only display summary, do not save JSON |
 
 *Either `--input` or all three of `--service-type`, `--criticality`, and `--user-facing` are required.
 
 **Example:**
 ```bash
-python slo_designer.py --service-type api --criticality high --user-facing true --service-name payment-api --output payment_slo.json
+python3 slo_designer.py --service-type api --criticality high --user-facing true --service-name payment-api --output payment_slo.json
 ```
 
 **Output Formats:** JSON file containing `metadata`, `slis`, `slos`, `error_budgets`, `sla_recommendations`, `monitoring_recommendations`, and `implementation_guide`. Also prints a human-readable summary to stdout.
@@ -88,9 +87,9 @@ python slo_designer.py --service-type api --criticality high --user-facing true 
 
 **Usage:**
 ```bash
-python alert_optimizer.py --input alerts.json --analyze-only
-python alert_optimizer.py --input alerts.json --output optimized_alerts.json
-python alert_optimizer.py --input alerts.json --report report.html --format html
+python3 alert_optimizer.py --input alerts.json
+python3 alert_optimizer.py --input alerts.json --output optimized_alerts.json
+python3 alert_optimizer.py --input alerts.json --report report.html --report-format html
 ```
 
 **Flags/Parameters:**
@@ -101,11 +100,10 @@ python alert_optimizer.py --input alerts.json --report report.html --format html
 | `--output` | `-o` | No | Output optimized configuration JSON file (defaults to `optimized_alerts.json`) |
 | `--report` | `-r` | No | Generate analysis report to specified file path |
 | `--format` | -- | No | Report format: `json` (default), `html` |
-| `--analyze-only` | -- | No | Only perform analysis, do not generate optimized config |
 
 **Example:**
 ```bash
-python alert_optimizer.py --input prod_alerts.json --analyze-only --report analysis.json --format json
+python3 alert_optimizer.py --input prod_alerts.json --report analysis.json --report-format json
 ```
 
 **Output Formats:** JSON or HTML report containing noise analysis (scored alerts with reasons and recommendations), coverage gap analysis (missing categories and golden signals), duplicate detection (exact and semantic duplicates), and optimization recommendations. When not using `--analyze-only`, also outputs a rewritten alert configuration file.
@@ -118,9 +116,9 @@ python alert_optimizer.py --input prod_alerts.json --analyze-only --report analy
 
 **Usage:**
 ```bash
-python dashboard_generator.py --input service_definition.json --output dashboard_spec.json
-python dashboard_generator.py --service-type api --name "Payment Service" --output payment_dashboard.json
-python dashboard_generator.py --service-type web --name "Frontend" --role developer --format grafana
+python3 dashboard_generator.py --input service_definition.json --output dashboard_spec.json
+python3 dashboard_generator.py --service-type api --name "Payment Service" --criticality high --output payment_dashboard.json
+python3 dashboard_generator.py --service-type web --name "Frontend" --criticality medium --role developer --format grafana
 ```
 
 **Flags/Parameters:**
@@ -135,13 +133,12 @@ python dashboard_generator.py --service-type web --name "Frontend" --role develo
 | `--role` | -- | No | Target role for dashboard optimization: `sre` (default), `developer`, `executive`, `ops` |
 | `--format` | -- | No | Output format: `json` (default), `grafana` |
 | `--doc-output` | -- | No | Generate documentation file at specified path |
-| `--summary-only` | -- | No | Only display summary, do not save files |
 
 *Either `--input` or both `--service-type` and `--name` are required.
 
 **Example:**
 ```bash
-python dashboard_generator.py --service-type database --name "orders-db" --criticality high --role sre --format grafana --output orders_db_dashboard.json
+python3 dashboard_generator.py --service-type database --name "orders-db" --criticality high --role sre --format grafana --output orders_db_dashboard.json
 ```
 
 **Output Formats:** JSON specification or Grafana-compatible JSON containing `metadata`, `configuration`, `layout`, `panels` (with Prometheus query expressions, visualization types, grid positions), `variables`, `alerts_integration`, and `drill_down_paths`. Optionally generates a Markdown documentation file via `--doc-output`.

@@ -1,0 +1,230 @@
+{
+  "scan_metadata": {
+    "directory": "/repo/src",
+    "scan_date": "2024-04-01T09:00:00",
+    "scanner_version": "1.0.0"
+  },
+  "summary": {
+    "total_files_scanned": 4,
+    "total_lines_scanned": 2400,
+    "total_debt_items": 24
+  },
+  "debt_items": [
+    {
+      "id": "DEBT-0001",
+      "type": "security_risk",
+      "description": "Hardcoded API key in payment_processor.py",
+      "file_path": "src/payment_processor.py",
+      "severity": "critical",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0002",
+      "type": "high_complexity",
+      "description": "process_payment has cyclomatic complexity 36",
+      "file_path": "src/payment_processor.py",
+      "severity": "high",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0003",
+      "type": "large_function",
+      "description": "process_payment is 196 lines long",
+      "file_path": "src/payment_processor.py",
+      "severity": "high",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0004",
+      "type": "duplicate_code",
+      "description": "Card validation duplicated in 3 places",
+      "file_path": "src/user_service.py",
+      "severity": "medium",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0005",
+      "type": "architecture_debt",
+      "description": "Payment and user code share one module",
+      "file_path": "src/user_service.py",
+      "severity": "high",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0006",
+      "type": "test_debt",
+      "description": "No tests for refund flow",
+      "file_path": "src/refunds.py",
+      "severity": "high",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0007",
+      "type": "empty_catch",
+      "description": "Empty except block in update_user",
+      "file_path": "src/user_service.py",
+      "severity": "medium",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0008",
+      "type": "sql_injection_risk",
+      "description": "SQL built with string formatting",
+      "file_path": "src/db.py",
+      "severity": "critical",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0009",
+      "type": "security_risk",
+      "description": "Hardcoded API key in payment_processor.py",
+      "file_path": "src/payment_processor.py",
+      "severity": "critical",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0010",
+      "type": "high_complexity",
+      "description": "process_payment has cyclomatic complexity 36",
+      "file_path": "src/payment_processor.py",
+      "severity": "high",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0011",
+      "type": "large_function",
+      "description": "process_payment is 196 lines long",
+      "file_path": "src/payment_processor.py",
+      "severity": "high",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0012",
+      "type": "duplicate_code",
+      "description": "Card validation duplicated in 3 places",
+      "file_path": "src/user_service.py",
+      "severity": "medium",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0013",
+      "type": "architecture_debt",
+      "description": "Payment and user code share one module",
+      "file_path": "src/user_service.py",
+      "severity": "high",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0014",
+      "type": "test_debt",
+      "description": "No tests for refund flow",
+      "file_path": "src/refunds.py",
+      "severity": "high",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0015",
+      "type": "empty_catch",
+      "description": "Empty except block in update_user",
+      "file_path": "src/user_service.py",
+      "severity": "medium",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0016",
+      "type": "sql_injection_risk",
+      "description": "SQL built with string formatting",
+      "file_path": "src/db.py",
+      "severity": "critical",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0017",
+      "type": "security_risk",
+      "description": "Hardcoded API key in payment_processor.py",
+      "file_path": "src/payment_processor.py",
+      "severity": "critical",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0018",
+      "type": "high_complexity",
+      "description": "process_payment has cyclomatic complexity 36",
+      "file_path": "src/payment_processor.py",
+      "severity": "high",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0019",
+      "type": "large_function",
+      "description": "process_payment is 196 lines long",
+      "file_path": "src/payment_processor.py",
+      "severity": "high",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0020",
+      "type": "duplicate_code",
+      "description": "Card validation duplicated in 3 places",
+      "file_path": "src/user_service.py",
+      "severity": "medium",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0021",
+      "type": "architecture_debt",
+      "description": "Payment and user code share one module",
+      "file_path": "src/user_service.py",
+      "severity": "high",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0022",
+      "type": "test_debt",
+      "description": "No tests for refund flow",
+      "file_path": "src/refunds.py",
+      "severity": "high",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0023",
+      "type": "empty_catch",
+      "description": "Empty except block in update_user",
+      "file_path": "src/user_service.py",
+      "severity": "medium",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    },
+    {
+      "id": "DEBT-0024",
+      "type": "sql_injection_risk",
+      "description": "SQL built with string formatting",
+      "file_path": "src/db.py",
+      "severity": "critical",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    }
+  ]
+}

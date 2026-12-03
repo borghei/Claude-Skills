@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Linkedin Employee Advocacy - Claude Skills</title>
-  <meta name="description" content="Designs and runs an employee advocacy programme: who posts what and how often, review rules, and what is never scripted. Use when getting a team posting, writing an advocacy policy, or fixing a progra">
+  <meta name="description" content="Designs and runs an employee advocacy programme: who posts what and how often, review rules, and what is never scripted. Checks a roster file for consent and governance gaps and sizes each person&#x27;s ca">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/tools/linkedin-employee-advocacy.html">
   <meta property="og:title" content="Linkedin Employee Advocacy - Claude Skills">
-  <meta property="og:description" content="Designs and runs an employee advocacy programme: who posts what and how often, review rules, and what is never scripted. Use when getting a team posting, writing an advocacy policy, or fixing a progra">
+  <meta property="og:description" content="Designs and runs an employee advocacy programme: who posts what and how often, review rules, and what is never scripted. Checks a roster file for consent and governance gaps and sizes each person&#x27;s ca">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/tools/linkedin-employee-advocacy.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Linkedin Employee Advocacy", "description": "Designs and runs an employee advocacy programme: who posts what and how often, review rules, and what is never scripted. Use when getting a team posting, writing an advocacy policy, or fixing a programme that has stalled.", "applicationCategory": "Tools", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/tools/linkedin-employee-advocacy.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Linkedin Employee Advocacy", "description": "Designs and runs an employee advocacy programme: who posts what and how often, review rules, and what is never scripted. Checks a roster file for consent and governance gaps and sizes each person's cadence to their hours. Use when getting a team posting, writing an advocacy policy, gating a launch on governance blockers, or fixing a programme that has stalled.", "applicationCategory": "Tools", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/tools/linkedin-employee-advocacy.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Linkedin Employee Advocacy</h1>
-    <p class="page-subtitle">Designs and runs an employee advocacy programme: who posts what and how often, review rules, and what is never scripted. Use when getting a team posting, writing an advocacy policy, or fixing a programme that has stalled.</p>
+    <p class="page-subtitle">Designs and runs an employee advocacy programme: who posts what and how often, review rules, and what is never scripted. Checks a roster file for consent and governance gaps and sizes each person&#x27;s cadence to their hours. Use when getting a team posting, writing an advocacy policy, gating a launch on governance blockers, or fixing a programme that has stalled.</p>
     <div class="badge-bar"><span class="badge badge-domain">Tools</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">linkedin</span><span class="tag">employee-advocacy</span><span class="tag">governance</span><span class="tag">team-cadence</span><span class="tag">social-policy</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Linkedin Employee Advocacy (Tools domain).
 
-Designs and runs an employee advocacy programme: who posts what and how often, review rules, and what is never scripted. Use when getting a team posting, writing an advocacy policy, or fixing a programme that has stalled.
+Designs and runs an employee advocacy programme: who posts what and how often, review rules, and what is never scripted. Checks a roster file for consent and governance gaps and sizes each person&#x27;s cadence to their hours. Use when getting a team posting, writing an advocacy policy, gating a launch on governance blockers, or fixing a programme that has stalled.
 
 Advocacy programmes usually fail the same way. Marketing writes a post, sends it to thirty people with &quot;please share&quot;, and eight of them paste it on the same morning. Colleagues like each other&#x27;s copies for a week. A manager starts
 
@@ -429,7 +431,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Linkedin Employee Advocacy (Tools domain).
 
-Designs and runs an employee advocacy programme: who posts what and how often, review rules, and what is never scripted. Use when getting a team posting, writing an advocacy policy, or fixing a programme that has stalled.
+Designs and runs an employee advocacy programme: who posts what and how often, review rules, and what is never scripted. Checks a roster file for consent and governance gaps and sizes each person&#x27;s cadence to their hours. Use when getting a team posting, writing an advocacy policy, gating a launch on governance blockers, or fixing a programme that has stalled.
 
 Advocacy programmes usually fail the same way. Marketing writes a post, sends it to thirty people with &quot;please share&quot;, and eight of them paste it on the same morning. Colleagues like each other&#x27;s copies for a week. A manager starts
 
@@ -545,7 +547,21 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 python3 tools/linkedin/linkedin-employee-advocacy/scripts/advocacy_planner.py \
-  --input tools/linkedin/linkedin-employee-advocacy/assets/sample_roster.json
+  --input tools/linkedin/linkedin-employee-advocacy/assets/flawed_roster.json
+```
+
+Real output (excerpt):
+
+```
+Advocacy plan: Fieldwork Co - team voices   goal: pipeline   week 6
+Planned members: 4   weekly: 6.0 posts, 34 comments, 4 reshares, 6.8 h
+...
+Findings
+[BLOCKER] GV-01  programme: Participation is not stated as voluntary
+          evidence: voluntary is false
+          fix: Write it into the charter: joining, pausing and leaving are the employee&#x27;s choice.
+...
+FIX 6 issues (5 blocker, 1 warning)
 ```
 
 ### Workflow 2 — Write the charter and clear the gate
@@ -563,7 +579,7 @@ python3 tools/linkedin/linkedin-employee-advocacy/scripts/advocacy_planner.py \
 ```bash
 python3 tools/linkedin/linkedin-employee-advocacy/scripts/advocacy_planner.py \
   --input tools/linkedin/linkedin-employee-advocacy/assets/sample_roster.json \
-  --fail-on blocker
+  --fail-on blocker   # exit 1 only on blockers; sound_roster.json exits 0
 
 python3 tools/linkedin/linkedin-employee-advocacy/scripts/advocacy_rules.py --list-rules
 ```
@@ -585,6 +601,18 @@ python3 tools/linkedin/linkedin-employee-advocacy/scripts/advocacy_planner.py \
   --input tools/linkedin/linkedin-employee-advocacy/assets/sample_roster.json \
   --week 8 --minutes-per-post 55 --format json
 ```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Plan produced and no finding at or above `--fail-on` (`advocacy_rules.py`: tables printed) |
+| 1 | At least one finding. Default gate is any finding; `--fail-on blocker` gates on blockers only, `--fail-on never` always exits 0 |
+| 2 | Unusable input: missing or invalid JSON, no `members`, bad role/seniority/experience/hours, bad `--week` |
+
+Both scripts accept `--format text|json`; the planner also accepts `--json`.
+Samples: `assets/sound_roster.json` (exit 0), `assets/flawed_roster.json` (exit 1),
+`assets/malformed_roster.json` (exit 2).
 
 ## Decision frameworks
 
@@ -673,6 +701,7 @@ Tools overview and reference documentation for this skill:
 | `references/programme-design.md` | Design principles, who to invite, how cadence is sized, stages, topic allocation, the weekly note, launch sequence, calibration |
 | `references/governance-and-consent.md` | Consent, account ownership, the never-scripted list, disclosure, review by trigger, escalation, restricted roles, incident pause, leavers, audit |
 | `references/measuring-the-programme.md` | Three measurement levels, what not to measure, building a baseline from your own history, honest attribution, health indicators, review rhythm |
+| `assets/sound_roster.json`, `assets/flawed_roster.json`, `assets/malformed_roster.json` | Contract samples (exit 0, 1, 2) |
 | `assets/sample_roster.json` | Invented nine-person roster with deliberate governance and roster gaps |
 | `assets/roster_template.json` | Blank roster with every governance key and member field |
 | `assets/advocacy_charter_template.md` | Fill-in charter covering consent, never-scripted list, disclosure, triggers, pause, leavers and agreed plans |
@@ -721,7 +750,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Linkedin Employee Advocacy&quot;**
-   - Description: &quot;Designs and runs an employee advocacy programme: who posts what and how often, review rules, and what is never scripted. Use when getting a team posting, writing an advocacy policy, or fixing a programme that has stalled.&quot;
+   - Description: &quot;Designs and runs an employee advocacy programme: who posts what and how often, review rules, and what is never scripted. Checks a roster file for consent and governance gaps and sizes each person&#x27;s cadence to their hours. Use when getting a team posting, writing an advocacy policy, gating a launch on governance blockers, or fixing a programme that has stalled.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -816,7 +845,21 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 python3 tools/linkedin/linkedin-employee-advocacy/scripts/advocacy_planner.py \
-  --input tools/linkedin/linkedin-employee-advocacy/assets/sample_roster.json
+  --input tools/linkedin/linkedin-employee-advocacy/assets/flawed_roster.json
+```
+
+Real output (excerpt):
+
+```
+Advocacy plan: Fieldwork Co - team voices   goal: pipeline   week 6
+Planned members: 4   weekly: 6.0 posts, 34 comments, 4 reshares, 6.8 h
+...
+Findings
+[BLOCKER] GV-01  programme: Participation is not stated as voluntary
+          evidence: voluntary is false
+          fix: Write it into the charter: joining, pausing and leaving are the employee&#x27;s choice.
+...
+FIX 6 issues (5 blocker, 1 warning)
 ```
 
 ### Workflow 2 — Write the charter and clear the gate
@@ -834,7 +877,7 @@ python3 tools/linkedin/linkedin-employee-advocacy/scripts/advocacy_planner.py \
 ```bash
 python3 tools/linkedin/linkedin-employee-advocacy/scripts/advocacy_planner.py \
   --input tools/linkedin/linkedin-employee-advocacy/assets/sample_roster.json \
-  --fail-on blocker
+  --fail-on blocker   # exit 1 only on blockers; sound_roster.json exits 0
 
 python3 tools/linkedin/linkedin-employee-advocacy/scripts/advocacy_rules.py --list-rules
 ```
@@ -856,6 +899,18 @@ python3 tools/linkedin/linkedin-employee-advocacy/scripts/advocacy_planner.py \
   --input tools/linkedin/linkedin-employee-advocacy/assets/sample_roster.json \
   --week 8 --minutes-per-post 55 --format json
 ```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Plan produced and no finding at or above `--fail-on` (`advocacy_rules.py`: tables printed) |
+| 1 | At least one finding. Default gate is any finding; `--fail-on blocker` gates on blockers only, `--fail-on never` always exits 0 |
+| 2 | Unusable input: missing or invalid JSON, no `members`, bad role/seniority/experience/hours, bad `--week` |
+
+Both scripts accept `--format text|json`; the planner also accepts `--json`.
+Samples: `assets/sound_roster.json` (exit 0), `assets/flawed_roster.json` (exit 1),
+`assets/malformed_roster.json` (exit 2).
 
 ## Decision frameworks
 
@@ -944,6 +999,7 @@ Tools overview and reference documentation for this skill:
 | `references/programme-design.md` | Design principles, who to invite, how cadence is sized, stages, topic allocation, the weekly note, launch sequence, calibration |
 | `references/governance-and-consent.md` | Consent, account ownership, the never-scripted list, disclosure, review by trigger, escalation, restricted roles, incident pause, leavers, audit |
 | `references/measuring-the-programme.md` | Three measurement levels, what not to measure, building a baseline from your own history, honest attribution, health indicators, review rhythm |
+| `assets/sound_roster.json`, `assets/flawed_roster.json`, `assets/malformed_roster.json` | Contract samples (exit 0, 1, 2) |
 | `assets/sample_roster.json` | Invented nine-person roster with deliberate governance and roster gaps |
 | `assets/roster_template.json` | Blank roster with every governance key and member field |
 | `assets/advocacy_charter_template.md` | Fill-in charter covering consent, never-scripted list, disclosure, triggers, pause, leavers and agreed plans |
@@ -992,7 +1048,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Linkedin Employee Advocacy&quot;**
-   - Description: &quot;Designs and runs an employee advocacy programme: who posts what and how often, review rules, and what is never scripted. Use when getting a team posting, writing an advocacy policy, or fixing a programme that has stalled.&quot;
+   - Description: &quot;Designs and runs an employee advocacy programme: who posts what and how often, review rules, and what is never scripted. Checks a roster file for consent and governance gaps and sizes each person&#x27;s cadence to their hours. Use when getting a team posting, writing an advocacy policy, gating a launch on governance blockers, or fixing a programme that has stalled.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 

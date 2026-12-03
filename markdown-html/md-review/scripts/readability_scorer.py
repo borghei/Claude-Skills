@@ -5,7 +5,7 @@ Implements Flesch Reading Ease and Flesch-Kincaid Grade Level from a built-in sy
 flags long sentences and passive constructions, and audits prose against a configurable
 preferred/disallowed term map. No network, no external packages.
 Usage: python3 readability_scorer.py --input article.md --config review_config.json [--format json]
-Exit codes: 0 = within thresholds, 1 = tool error, 2 = thresholds breached.
+Exit codes: 0 = within thresholds, 1 = thresholds breached, 2 = unusable input (missing/empty/no prose/bad config).
 """
 
 import argparse
@@ -31,6 +31,12 @@ FLESCH_BANDS = [(90.0, "very easy (5th grade)"), (80.0, "easy (6th grade)"),
                 (0.0, "very difficult (graduate)")]
 
 
+def die(message: str) -> None:
+    """Report unusable input on one line and exit 2."""
+    print(message, file=sys.stderr)
+    sys.exit(2)
+
+
 @dataclass
 class Issue:
     """A readability, sentence-health, or terminology finding tied to a source line."""
@@ -45,23 +51,30 @@ def load_config(path: str) -> Dict[str, Any]:
     if not path:
         return {}
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8"))
+        cfg = json.loads(Path(path).read_text(encoding="utf-8"))
+        if not isinstance(cfg, dict):
+            die(f"error: config must be a JSON object, got {type(cfg).__name__}: {path}")
+        return cfg
     except FileNotFoundError:
-        raise SystemExit(f"error: config file not found: {path}")
+        die(f"error: config file not found: {path}")
     except json.JSONDecodeError as exc:
-        raise SystemExit(f"error: config file is not valid JSON ({exc})")
+        die(f"error: config file is not valid JSON ({exc})")
 
 def extract_prose(path: Path) -> List[Tuple[int, str]]:
     """Return (line_number, text) prose lines, stripped of frontmatter, code, tables, and markup."""
     try:
         raw = path.read_text(encoding="utf-8").splitlines()
     except FileNotFoundError:
-        raise SystemExit(f"error: input file not found: {path}")
+        die(f"error: input file not found: {path}")
     except UnicodeDecodeError:
-        raise SystemExit(f"error: input file is not UTF-8 text: {path}")
+        die(f"error: input file is not UTF-8 text: {path}")
+    if not "".join(raw).strip():
+        die(f"error: input file is empty: {path}")
     start = 0
     if raw and raw[0].strip() == "---":
         start = next((i + 1 for i in range(1, len(raw)) if raw[i].strip() == "---"), 0)
+        if not start:
+            die("error: frontmatter opens with --- on line 1 but is never closed; add a closing --- line")
     prose: List[Tuple[int, str]] = []
     fenced = False
     for number, line in enumerate(raw[start:], start=start + 1):
@@ -137,7 +150,7 @@ def find_long_sentences(sentences: List[Tuple[int, str]], cfg: Dict[str, Any]) -
         count = len(WORD_RE.findall(sentence))
         if count >= hard:
             issues.append(Issue("readability.very-long-sentence", "error", number,
-                                f"{count}-word sentence; split it: \"{sentence[:60]}...\""))
+                                f"{count}-word sentence (limit {hard}); split at a conjunction or comma into two sentences: \"{sentence[:60]}...\""))
         elif count > limit:
             issues.append(Issue("readability.long-sentence", "warning", number,
                                 f"{count}-word sentence (limit {limit}): \"{sentence[:60]}...\""))
@@ -163,7 +176,8 @@ def find_passive(sentences: List[Tuple[int, str]]) -> List[Issue]:
                     break
         if hits:
             issues.append(Issue("readability.passive-voice", "info", number,
-                                f"{len(hits)} passive construction(s): " + ", ".join(f"'{h}'" for h in hits[:3])))
+                                f"{len(hits)} passive construction(s): " + ", ".join(f"'{h}'" for h in hits[:3])
+                                + "; name the actor as the subject (\"the reader confirms X\" instead of \"X is confirmed\"). Heuristic."))
     return issues
 
 def check_terminology(prose: List[Tuple[int, str]], term_map: Dict[str, List[str]]) -> List[Issue]:
@@ -193,7 +207,8 @@ def evaluate(scores: Dict[str, float], issues: List[Issue], cfg: Dict[str, Any])
     reasons: List[str] = []
     low, high = float(cfg.get("target_flesch_min", 0.0)), float(cfg.get("target_flesch_max", 100.0))
     if scores["sentences"] and scores["flesch"] < low:
-        reasons.append(f"Flesch {scores['flesch']} below target floor {low} (harder than the audience band)")
+        reasons.append(f"Flesch {scores['flesch']} below target floor {low} (harder than the audience band); "
+                       "shorten sentences and swap 3+ syllable words for plain ones")
     elif scores["sentences"] and scores["flesch"] > high:
         issues.append(Issue("readability.simpler-than-band", "info", 1,
                             f"Flesch {scores['flesch']} above band ceiling {high}; easier than required"))
@@ -219,7 +234,7 @@ def output(path: Path, scores: Dict[str, float], issues: List[Issue], passed: bo
         return
     print(f"Readability & terminology — {path}\n  sentences {scores['sentences']}   "
           f"words {scores['words']}   syllables {scores['syllables']}")
-    print(f"  Flesch Reading Ease : {scores['flesch']}  ({band_for(scores['flesch'])})")
+    print(f"  Flesch Reading Ease : {scores['flesch']}  ({band_for(scores['flesch'])}; bands per Flesch 1948, syllables counted by heuristic)")
     print(f"  Flesch-Kincaid grade: {scores['fk_grade']}")
     print(f"  mean sentence length: {scores['mean_sentence_words']} words   "
           f"3+ syllable words: {scores['complex_word_pct']}%\n" + "-" * 72)
@@ -228,17 +243,18 @@ def output(path: Path, scores: Dict[str, float], issues: List[Issue], passed: bo
     for issue in sorted(issues, key=lambda i: (i.line, i.rule)):
         print(f"  [{issue.severity.upper():7}] line {issue.line:>4}  {issue.rule}: {issue.message}")
     print("-" * 72)
-    for reason in reasons:
+    for reason in reasons[:3]:
         print(f"  breach: {reason}")
-    print(f"  RESULT: {'PASS' if passed else 'FAIL'}")
+    print(f"  {'PASS' if passed else 'FIX ' + str(max(len(reasons), 1)) + ' issues'}")
 
 def main() -> None:
     """Parse arguments, score the document, print the report, and set the exit code."""
     parser = argparse.ArgumentParser(
         description="Score Markdown prose for Flesch Reading Ease, Flesch-Kincaid grade, long "
                     "sentences, passive voice, and terminology consistency against a term map.",
-        epilog="Exit codes: 0 within thresholds, 1 tool error, 2 thresholds breached.")
-    parser.add_argument("--input", required=True, help="Markdown file to score.")
+        epilog="Exit codes: 0 within thresholds, 1 thresholds breached, 2 unusable input.")
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="Markdown file to score (or use --input).")
+    parser.add_argument("--input", default=None, help="Markdown file to score.")
     parser.add_argument("--config", default="",
                         help="Review config JSON supplying 'readability' thresholds and the "
                              "'terminology' preferred/disallowed term map.")
@@ -248,10 +264,15 @@ def main() -> None:
                              "'terminology' hits only, or 'never'.")
     parser.add_argument("--no-passive", action="store_true", help="Skip the passive-voice heuristic.")
     args = parser.parse_args()
+    args.input = args.input or args.input_pos
+    if not args.input:
+        die("error: no input file; pass a Markdown file as INPUT or --input")
     try:
         path, cfg = Path(args.input), load_config(args.config)
         prose = extract_prose(path)
         sentences = split_sentences(prose)
+        if not sentences:
+            die(f"error: no prose sentences (3+ words) found in {path}; nothing to score")
         scores = score_readability(sentences)
         issues = find_long_sentences(sentences, cfg.get("readability", {}))
         if not args.no_passive:
@@ -264,12 +285,12 @@ def main() -> None:
         if term_issues and args.fail_on in ("any", "terminology"):
             reasons.append(f"{len(term_issues)} disallowed term usage(s)")
         output(path, scores, issues, passed, reasons, args.format)
-        sys.exit(0 if passed else 2)
+        sys.exit(0 if passed else 1)
     except SystemExit:
         raise
     except Exception as exc:  # pragma: no cover - defensive CLI guard
         print(f"error: readability scoring failed: {exc}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
 
 
 if __name__ == "__main__":

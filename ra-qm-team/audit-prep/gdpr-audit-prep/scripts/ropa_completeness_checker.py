@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
 """
-ropa_completeness_checker.py — Validate ROPA (Records of Processing Activities)
-structure and completeness per GDPR Article 30.
+ropa_completeness_checker.py - Check a ROPA (Records of Processing Activities) YAML
+against GDPR Article 30 fields.
 
-Reads a ROPA YAML; emits per-activity completeness check, missing fields,
-warnings for stale or incomplete entries.
+Reads `activities:` (a list). Each entry is checked for the Article 30 fields, for
+inconsistent answers (special-category data without an Art. 9 condition, transfers
+without a mechanism, vague retention, invalid lawful basis) and for staleness.
+The completeness figure is a plain count of fields present, not a legal opinion.
 
-Stdlib only. Markdown or JSON.
+Exit codes: 0 every activity complete with no warnings, 1 findings,
+            2 unusable input (missing/unreadable/empty file, no activities list).
+
+Stdlib only.
 
 Usage:
-    python3 ropa_completeness_checker.py --ropa ropa.yaml
+    python3 ropa_completeness_checker.py ropa.yaml
     python3 ropa_completeness_checker.py --ropa ropa.yaml --format json
 """
 
@@ -17,9 +22,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
-from dataclasses import dataclass, asdict
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +32,7 @@ from typing import Any
 def parse_yaml(text: str) -> dict[str, Any]:
     lines: list[tuple[int, str]] = []
     for raw in text.splitlines():
-        line = raw.split("#", 1)[0].rstrip()
+        line = re.sub(r"(^|\s)#.*$", "", raw).rstrip()
         if not line.strip():
             continue
         indent = len(line) - len(line.lstrip(" "))
@@ -130,153 +135,184 @@ def _scalar(s: str):
     return s
 
 
-REQUIRED_ARTICLE_30_FIELDS = [
-    "purpose",
-    "data_subjects",
-    "data_categories",
-    "recipients",
-    "international_transfers",
-    "retention_period",
-    "security_measures",
-    "lawful_basis",
-]
-
-OPTIONAL_BUT_RECOMMENDED = [
-    "dpia_reference",
-    "special_category_data_flag",
-    "controller_contact",
-    "dpo_contact",
-    "last_updated",
-]
 
 
-@dataclass
-class ActivityCheck:
-    activity_name: str
-    missing_required: list[str]
-    missing_recommended: list[str]
-    warnings: list[str]
-    completeness_score: int
+# field -> (Article 30 reference, fix)
+REQUIRED = {
+    "purpose": ("Art. 30(1)(b)", "State the purpose in one sentence, e.g. purpose: Payroll processing."),
+    "data_subjects": ("Art. 30(1)(c)", "List the categories of data subjects, e.g. data_subjects: employees."),
+    "data_categories": ("Art. 30(1)(c)", "List the categories of personal data, e.g. data_categories: name, IBAN, salary."),
+    "recipients": ("Art. 30(1)(d)", "List recipients or write 'none' if there are none."),
+    "international_transfers": ("Art. 30(1)(e)", "Write the third countries and set transfer_mechanism, or write 'none'."),
+    "retention_period": ("Art. 30(1)(f)", "Give a concrete period, e.g. retention_period: 6 years after contract end."),
+    "security_measures": ("Art. 30(1)(g)", "Summarise Art. 32 measures, e.g. security_measures: AES-256 at rest, role-based access."),
+    "lawful_basis": ("Art. 6(1)", "Use one of: consent, contract, legal_obligation, vital_interests, public_task, legitimate_interests."),
+}
+RECOMMENDED = {
+    "dpia_reference": "Add the DPIA id or write 'not required' with the reason.",
+    "special_category_data_flag": "Set special_category_data_flag: true or false.",
+    "controller_contact": "Add the controller contact (Art. 30(1)(a)).",
+    "dpo_contact": "Add the DPO contact, or 'none appointed'.",
+    "last_updated": "Add last_updated: YYYY-MM-DD.",
+}
+VALID_BASES = ["consent", "contract", "legal_obligation", "vital_interests", "public_task", "legitimate_interests"]
+VAGUE_RETENTION = ("as long as necessary", "as needed", "ongoing", "indefinite", "indefinitely", "forever",
+                   "n/a", "tbd", "unknown")
+NO_TRANSFER = ("none", "no", "false", "n/a", "no transfers", "no international transfers")
+STALE_DAYS = 365  # internal heuristic: annual review
 
 
-def check_activity(activity: dict[str, Any]) -> ActivityCheck:
-    name = activity.get("name", "<unnamed>")
-    missing_req = [f for f in REQUIRED_ARTICLE_30_FIELDS if not activity.get(f)]
-    missing_rec = [f for f in OPTIONAL_BUT_RECOMMENDED if not activity.get(f)]
-    warnings: list[str] = []
+def present(v: Any) -> bool:
+    """A declared answer. False/0 count as answers (e.g. special_category_data_flag: false)."""
+    if v is None:
+        return False
+    if isinstance(v, str):
+        return bool(v.strip())
+    if isinstance(v, (list, dict)):
+        return bool(v)
+    return True
 
-    # Specific quality checks
-    lawful_basis = str(activity.get("lawful_basis", "")).lower()
-    valid_bases = ["consent", "contract", "legal_obligation", "vital_interests",
-                   "public_task", "legitimate_interests"]
-    if lawful_basis and lawful_basis not in valid_bases:
-        warnings.append(f"Lawful basis '{lawful_basis}' is not one of the 6 GDPR-recognized bases")
 
-    if activity.get("special_category_data_flag") and not activity.get("article_9_lawful_basis"):
-        warnings.append("Special-category data flagged but Article 9 lawful basis missing")
+def no_transfer(v: Any) -> bool:
+    return v is False or (isinstance(v, str) and v.strip().lower() in NO_TRANSFER)
 
-    if activity.get("international_transfers") and not activity.get("transfer_mechanism"):
-        warnings.append("International transfer indicated but no transfer mechanism documented")
 
-    last_updated = activity.get("last_updated")
-    if last_updated:
+def parse_date(v: Any) -> datetime:
+    if isinstance(v, (datetime, date)):
+        d = datetime(v.year, v.month, v.day)
+    else:
+        d = datetime.fromisoformat(str(v).strip().replace("Z", "+00:00"))
+    return d.astimezone(timezone.utc) if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def check_activity(index: int, activity: Any, today: datetime) -> dict[str, Any]:
+    if not isinstance(activity, dict):
+        return {"activity": f"#{index}", "completeness_percent": 0, "findings": [{
+            "field": "(entry)", "quote": repr(activity)[:80], "rule": "each activity must be a mapping of fields",
+            "fix": "Write the entry as 'name:' plus the Article 30 fields."}]}
+    name = str(activity.get("name") or "").strip()
+    label = name or f"#{index}"
+    findings: list[dict[str, str]] = []
+
+    def add(field: str, quote: str, rule: str, fix: str) -> None:
+        findings.append({"field": field, "quote": quote, "rule": rule, "fix": fix})
+
+    if not name:
+        add("name", "name: <absent>", "entries need a name to be traceable", "Add name: <activity name>.")
+    for f, (ref, fix) in REQUIRED.items():
+        if not present(activity.get(f)):
+            add(f, f"{f}: {activity.get(f)!r}" if f in activity else f"{f}: <absent>", f"required by {ref}", fix)
+    for f, fix in RECOMMENDED.items():
+        if not present(activity.get(f)):
+            add(f, f"{f}: <absent>", "recommended field (internal)", fix)
+
+    basis_raw = activity.get("lawful_basis")
+    if present(basis_raw):
+        basis = re.sub(r"[\s-]+", "_", str(basis_raw).strip().lower())
+        basis = {"legitimate_interest": "legitimate_interests",
+                 "legal_obligations": "legal_obligation",
+                 "contracts": "contract"}.get(basis, basis)
+        if basis not in VALID_BASES:
+            add("lawful_basis", f"lawful_basis: {basis_raw}", "Art. 6(1) lists six bases",
+                f"Replace with one of: {', '.join(VALID_BASES)}.")
+    if activity.get("special_category_data_flag") is True and not present(activity.get("article_9_lawful_basis")):
+        add("article_9_lawful_basis", "special_category_data_flag: true; article_9_lawful_basis: <absent>",
+            "Art. 9(2) needs a condition for special-category data",
+            "Add article_9_lawful_basis: explicit_consent (or the applicable Art. 9(2) condition).")
+    tr = activity.get("international_transfers")
+    if present(tr) and not no_transfer(tr) and not present(activity.get("transfer_mechanism")):
+        add("transfer_mechanism", f"international_transfers: {tr}; transfer_mechanism: <absent>",
+            "Art. 30(1)(e) and Chapter V: a transfer needs a safeguard",
+            "Add transfer_mechanism: adequacy | SCCs-2021 | BCRs, per recipient country.")
+    ret = activity.get("retention_period")
+    if present(ret) and str(ret).strip().lower() in VAGUE_RETENTION:
+        add("retention_period", f"retention_period: {ret}", "Art. 30(1)(f) envisaged time limits; vague wording is not a period",
+            "Replace with a period or deletion trigger, e.g. '6 years after contract end'.")
+    lu = activity.get("last_updated")
+    if present(lu):
         try:
-            d = datetime.fromisoformat(str(last_updated).replace("Z", "+00:00"))
-            age_days = (datetime.now(timezone.utc) - d).days
-            if age_days > 365:
-                warnings.append(f"Activity not updated in {age_days} days (>365)")
+            age = (today - parse_date(lu)).days
+            if age > STALE_DAYS:
+                add("last_updated", f"last_updated: {lu}", f"{age} days old; over {STALE_DAYS} (internal annual-review heuristic)",
+                    f"Review the entry and set last_updated: {today.date().isoformat()}.")
+            elif age < 0:
+                add("last_updated", f"last_updated: {lu}", "date is in the future", "Correct the date.")
         except ValueError:
-            warnings.append(f"Invalid last_updated date format: {last_updated}")
+            add("last_updated", f"last_updated: {lu}", "not an ISO date", "Use YYYY-MM-DD.")
 
-    retention = str(activity.get("retention_period", "")).lower()
-    if retention in ("as long as necessary", "ongoing", "indefinite", ""):
-        warnings.append("Retention period is vague; should be specific time period or specific criteria")
-
-    total_fields = len(REQUIRED_ARTICLE_30_FIELDS) + len(OPTIONAL_BUT_RECOMMENDED)
-    earned = total_fields - len(missing_req) - len(missing_rec)
-    completeness = int(100 * earned / total_fields)
-
-    return ActivityCheck(
-        activity_name=name,
-        missing_required=missing_req,
-        missing_recommended=missing_rec,
-        warnings=warnings,
-        completeness_score=completeness,
-    )
+    findings.sort(key=lambda f: f["rule"].startswith("recommended"))  # required and consistency first
+    total = len(REQUIRED) + len(RECOMMENDED)
+    have = sum(1 for f in list(REQUIRED) + list(RECOMMENDED) if present(activity.get(f)))
+    return {"activity": label, "completeness_percent": round(100 * have / total), "findings": findings}
 
 
-def render_markdown(checks: list[ActivityCheck]) -> str:
-    out = ["# ROPA Completeness Report", ""]
-    out.append(f"_Activities analyzed: {len(checks)}_")
-    out.append("")
-    avg = sum(c.completeness_score for c in checks) // len(checks) if checks else 0
-    out.append(f"**Average completeness**: {avg}/100")
-    out.append("")
-    fully_compliant = sum(1 for c in checks if not c.missing_required and not c.warnings)
-    out.append(f"**Fully compliant activities**: {fully_compliant}/{len(checks)}")
-    out.append("")
-    out.append("## Per-Activity Summary")
-    out.append("")
-    out.append("| Activity | Score | Missing Required | Warnings |")
-    out.append("|----------|-------|------------------|----------|")
-    for c in checks:
-        out.append(f"| {c.activity_name} | {c.completeness_score} | {len(c.missing_required)} | {len(c.warnings)} |")
-    out.append("")
-    out.append("## Detailed Issues")
-    out.append("")
-    for c in checks:
-        if c.missing_required or c.warnings:
-            out.append(f"### {c.activity_name} ({c.completeness_score}/100)")
-            if c.missing_required:
-                out.append("- **Missing required (Article 30)**:")
-                for m in c.missing_required:
-                    out.append(f"  - [ ] {m}")
-            if c.missing_recommended:
-                out.append("- **Missing recommended**:")
-                for m in c.missing_recommended:
-                    out.append(f"  - [ ] {m}")
-            if c.warnings:
-                out.append("- **Warnings**:")
-                for w in c.warnings:
-                    out.append(f"  - ⚠️ {w}")
-            out.append("")
+def verdict(results: list[dict[str, Any]], skipped: int) -> str:
+    n = sum(len(r["findings"]) for r in results)
+    bad = sum(1 for r in results if r["findings"])
+    if n == 0:
+        return f"PASS: {len(results)} activities complete, no warnings"
+    return f"FIX {n} issue{'s' if n != 1 else ''} across {bad} of {len(results)} activities"
+
+
+def render_text(results: list[dict[str, Any]], source: str, skipped: int) -> str:
+    out = ["# ROPA Completeness", "", f"_Read: {source}; {len(results)} activities_", "",
+           f"**Verdict**: {verdict(results, skipped)}", "",
+           "Completeness = share of the 13 Article 30 + recommended fields present (a field count, not a legal opinion).", "",
+           "| Activity | Fields present | Findings |", "|---|---|---|"]
+    for r in results:
+        out.append(f"| {r['activity']} | {r['completeness_percent']}% | {len(r['findings'])} |")
+    flat = [(r["activity"], f) for r in results for f in r["findings"]]
+    if flat:
+        out += ["", "## Findings", ""]
+        for act, f in flat:
+            out += [f"- **{act} / {f['field']}**: `{f['quote']}`", f"  - Rule: {f['rule']}", f"  - Fix: {f['fix']}"]
+        pick = ([(a, f) for a, f in flat if not f["rule"].startswith("recommended")] or flat)[:3]
+        out += ["", "## Next actions", ""] + [f"{i}. {a}: {f['fix']}" for i, (a, f) in enumerate(pick, 1)]
+    out += ["", verdict(results, skipped)]
     return "\n".join(out)
 
 
 def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Validate ROPA completeness per GDPR Article 30",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--ropa", required=True, help="ROPA YAML")
-    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
-    p.add_argument("--output", help="Output file path")
+    p = argparse.ArgumentParser(description="Check a ROPA YAML against GDPR Article 30",
+                                epilog="Exit codes: 0 clean, 1 findings, 2 unusable input.")
+    p.add_argument("input", nargs="?", help="ROPA YAML")
+    p.add_argument("--ropa", dest="ropa", help="ROPA YAML (same as the positional argument)")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output", help="write the report to this file")
     return p.parse_args()
 
 
 def main() -> int:
     args = parse_args()
+    path = args.ropa or args.input
+    if not path:
+        print("error: give a ROPA YAML file (positional or --ropa)", file=sys.stderr)
+        return 2
     try:
-        doc = parse_yaml(Path(args.ropa).read_text())
-    except OSError as e:
-        print(f"error: {e}", file=sys.stderr)
+        text = Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"error: cannot read {path}: {e}", file=sys.stderr)
         return 2
-    activities = doc.get("activities", []) or []
-    if not activities:
-        print("error: no activities found in ROPA YAML (expected 'activities:' list)", file=sys.stderr)
+    if not text.strip():
+        print(f"error: {path} is empty", file=sys.stderr)
         return 2
-    checks = [check_activity(a) for a in activities if isinstance(a, dict)]
-    if args.format == "json":
-        out = json.dumps({"checks": [asdict(c) for c in checks]}, indent=2, default=str)
+    activities = parse_yaml(text).get("activities")
+    if not isinstance(activities, list) or not activities:
+        print(f"error: {path}: no 'activities:' list found", file=sys.stderr)
+        return 2
+    today = datetime.now(timezone.utc)
+    results = [check_activity(i, a, today) for i, a in enumerate(activities, 1)]
+    if args.json or args.format == "json":
+        out = json.dumps({"source": path, "verdict": verdict(results, 0), "activities": results}, indent=2)
     else:
-        out = render_markdown(checks)
+        out = render_text(results, path, 0)
     if args.output:
-        Path(args.output).write_text(out)
+        Path(args.output).write_text(out, encoding="utf-8")
         print(f"wrote {args.output}", file=sys.stderr)
     else:
         print(out)
-    return 0
+    return 1 if any(r["findings"] for r in results) else 0
 
 
 if __name__ == "__main__":

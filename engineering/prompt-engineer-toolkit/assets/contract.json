@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "library": [],
+  "runs": [
+    {
+      "tool": "scripts/prompt_analyzer.py",
+      "args": [
+        "assets/prompt_v2.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/prompt_analyzer.py",
+      "args": [
+        "assets/prompt_v1.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/prompt_analyzer.py",
+      "args": [
+        "assets/malformed_prompt.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/prompt_analyzer.py",
+      "args": [
+        "assets/prompt_v1.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/prompt_diff.py",
+      "args": [
+        "assets/prompt_v1.txt",
+        "assets/prompt_v2.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/prompt_diff.py",
+      "args": [
+        "assets/prompt_v2.txt",
+        "assets/prompt_v3_regressed.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/prompt_diff.py",
+      "args": [
+        "assets/prompt_v1.txt",
+        "assets/malformed_prompt_empty.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/prompt_diff.py",
+      "args": [
+        "assets/prompt_v2.txt",
+        "assets/prompt_v3_regressed.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/eval_scorer.py",
+      "args": [
+        "assets/sound_eval_suite.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/eval_scorer.py",
+      "args": [
+        "assets/sample_eval_suite.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/eval_scorer.py",
+      "args": [
+        "assets/malformed_eval_suite.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/eval_scorer.py",
+      "args": [
+        "assets/sample_eval_suite.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

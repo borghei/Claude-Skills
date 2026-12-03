@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/alert_optimizer.py",
+      "args": [
+        "assets/sound_alerts.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/alert_optimizer.py",
+      "args": [
+        "assets/flawed_alerts.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/alert_optimizer.py",
+      "args": [
+        "assets/malformed_alerts.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/alert_optimizer.py",
+      "args": [
+        "assets/sample_alerts.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/alert_optimizer.py",
+      "args": [
+        "assets/flawed_alerts.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/slo_designer.py",
+      "args": [
+        "assets/sample_service_api.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/slo_designer.py",
+      "args": [
+        "assets/sample_service_web.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/slo_designer.py",
+      "args": [
+        "assets/malformed_service.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/slo_designer.py",
+      "args": [
+        "assets/sample_service_api.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/dashboard_generator.py",
+      "args": [
+        "assets/sample_service_api.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dashboard_generator.py",
+      "args": [
+        "assets/sample_service_web.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dashboard_generator.py",
+      "args": [
+        "assets/malformed_service.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dashboard_generator.py",
+      "args": [
+        "assets/sample_service_api.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/dashboard_generator.py",
+      "args": [
+        "assets/sample_service_web.json",
+        "--grafana",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

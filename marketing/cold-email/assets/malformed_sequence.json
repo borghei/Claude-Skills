@@ -1,0 +1,6 @@
+{
+  "sequence_name": "broken export",
+  "emails": [
+    {"position": 1, "day": 1, "subject": "Northwind's 4 SDR roles", "sent": 100, "delivered": 98, "replied": 140}
+  ]
+}

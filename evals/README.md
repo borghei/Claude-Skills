@@ -72,16 +72,16 @@ A criterion passes (full weight) or fails (zero). For partial credit, use multip
 
 ```bash
 # Score one skill's worked example
-python evals/run.py --skill create-prd
+python3 evals/run.py --skill create-prd
 
 # Score all skills
-python evals/run.py --all
+python3 evals/run.py --all
 
 # Score a specific artifact file (any markdown)
-python evals/run.py --skill create-prd --artifact path/to/my-prd.md
+python3 evals/run.py --skill create-prd --artifact path/to/my-prd.md
 
 # JSON output for CI
-python evals/run.py --all --format json
+python3 evals/run.py --all --format json
 ```
 
 ## Output

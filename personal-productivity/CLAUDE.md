@@ -35,7 +35,7 @@ Utility skills for individual workflows that don't fit cleanly into a single bus
 | Sales sequence design after lead qualification | `marketing/cold-email/` |
 | Content rewriting for a tailored resume cover letter | `marketing/copywriting/` |
 | User-story authoring from customer-interview pains | `product-team/user-story/` |
-| Cash-flow forecasting from monthly invoice summaries | `c-level-advisor/cs-cfo-advisor` |
+| Cash-flow forecasting from monthly invoice summaries | `c-level-advisor/agents/cs-ceo-advisor` (runs the CFO tools) |
 | Brand-narrative work after picking a domain name | `marketing/brand-strategist/` |
 
 ## Adding a New Skill to This Domain

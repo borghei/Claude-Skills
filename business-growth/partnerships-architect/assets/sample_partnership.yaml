@@ -1,0 +1,23 @@
+partnership_name: Northwind Integration
+revenue_year1: 500000
+revenue_year2: 1200000
+revenue_year3: 1800000
+costs:
+  pm_headcount_y1: 200000
+  eng_integration_y1: 250000
+  marketing_y1: 50000
+  enablement_y1: 40000
+  travel_events_y1: 30000
+  exec_time_y1: 40000
+  pm_headcount_y2: 200000
+  eng_ongoing_y2: 90000
+  marketing_y2: 70000
+  enablement_y2: 30000
+  travel_events_y2: 40000
+  exec_time_y2: 30000
+  pm_headcount_y3: 200000
+  eng_ongoing_y3: 70000
+  marketing_y3: 60000
+  enablement_y3: 25000
+  travel_events_y3: 40000
+  exec_time_y3: 25000

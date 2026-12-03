@@ -1,259 +1,219 @@
 #!/usr/bin/env python3
-"""
-Social Media Engagement Calculator
+"""Engagement calculator: judge your own posts against your own baseline.
 
-Calculates engagement rates, benchmarks performance against
-industry standards, and identifies top-performing content patterns.
+Reads a posts file (JSON), computes engagement rate per post and per format,
+and flags posts and formats that fall well below the account's own median.
+No invented industry benchmarks: the comparison is internal.
 
 Usage:
-    python engagement_calculator.py posts.json
-    python engagement_calculator.py posts.json --json
-    python engagement_calculator.py --sample
+    python3 engagement_calculator.py posts.json
+    python3 engagement_calculator.py posts.json --format json
+    cat posts.json | python3 engagement_calculator.py -
 
 Input JSON:
-{
-    "platform": "linkedin",
-    "posts": [
-        {
-            "id": "post_1",
-            "type": "text",
-            "impressions": 5000,
-            "likes": 120,
-            "comments": 25,
-            "shares": 15,
-            "saves": 8,
-            "clicks": 45,
-            "date": "2026-03-01"
-        }
-    ]
-}
+    {"platform": "linkedin", "posts": [
+      {"id": "1", "type": "carousel", "impressions": 8500, "likes": 280,
+       "comments": 45, "shares": 32, "saves": 18, "clicks": 95, "date": "2026-03-01"}]}
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 """
 
 import argparse
 import json
+import statistics
 import sys
 from pathlib import Path
 
-BENCHMARKS = {
-    "linkedin": {
-        "engagement_rate": {"poor": 1.0, "average": 2.0, "good": 3.5, "excellent": 5.0},
-        "by_format": {
-            "carousel": {"avg_engagement": 4.5},
-            "text": {"avg_engagement": 2.8},
-            "image": {"avg_engagement": 2.2},
-            "video": {"avg_engagement": 3.0},
-            "poll": {"avg_engagement": 5.0},
-            "document": {"avg_engagement": 4.2},
-        },
-    },
-    "twitter": {
-        "engagement_rate": {"poor": 0.3, "average": 0.7, "good": 1.5, "excellent": 3.0},
-        "by_format": {
-            "thread": {"avg_engagement": 2.0},
-            "text": {"avg_engagement": 0.8},
-            "image": {"avg_engagement": 1.2},
-            "video": {"avg_engagement": 1.5},
-            "poll": {"avg_engagement": 2.5},
-        },
-    },
-    "instagram": {
-        "engagement_rate": {"poor": 0.5, "average": 1.5, "good": 3.0, "excellent": 5.0},
-        "by_format": {
-            "reel": {"avg_engagement": 4.0},
-            "carousel": {"avg_engagement": 3.5},
-            "image": {"avg_engagement": 1.8},
-            "story": {"avg_engagement": 2.0},
-        },
-    },
-    "tiktok": {
-        "engagement_rate": {"poor": 1.0, "average": 3.0, "good": 6.0, "excellent": 10.0},
-        "by_format": {
-            "video": {"avg_engagement": 5.0},
-        },
-    },
-}
-
-SAMPLE = {
-    "platform": "linkedin",
-    "follower_count": 5000,
-    "posts": [
-        {"id": "1", "type": "carousel", "impressions": 8500, "likes": 280, "comments": 45, "shares": 32, "saves": 18, "clicks": 95, "date": "2026-03-01"},
-        {"id": "2", "type": "text", "impressions": 3200, "likes": 85, "comments": 22, "shares": 8, "saves": 5, "clicks": 30, "date": "2026-03-03"},
-        {"id": "3", "type": "text", "impressions": 4100, "likes": 110, "comments": 35, "shares": 12, "saves": 10, "clicks": 55, "date": "2026-03-05"},
-        {"id": "4", "type": "image", "impressions": 2800, "likes": 65, "comments": 8, "shares": 3, "saves": 2, "clicks": 20, "date": "2026-03-07"},
-        {"id": "5", "type": "poll", "impressions": 6200, "likes": 150, "comments": 88, "shares": 25, "saves": 12, "clicks": 40, "date": "2026-03-10"},
-        {"id": "6", "type": "video", "impressions": 5500, "likes": 195, "comments": 42, "shares": 28, "saves": 15, "clicks": 65, "date": "2026-03-12"},
-        {"id": "7", "type": "carousel", "impressions": 9200, "likes": 320, "comments": 55, "shares": 40, "saves": 25, "clicks": 110, "date": "2026-03-15"},
-    ],
-}
+PLATFORMS = {"linkedin", "twitter", "instagram", "tiktok", "facebook"}
+METRICS = ("likes", "comments", "shares", "saves", "clicks")
+MIN_POSTS = 3                 # fewer rows cannot define a baseline
+LOW_VS_MEDIAN = 0.6           # heuristic: below 60% of your median rate is a laggard
+MIN_FORMAT_POSTS = 2          # format verdicts need at least 2 posts
+LOW_COMMENT_RATIO = 0.05      # heuristic: comments per like across the set
 
 
-def calc_engagement(post: dict) -> dict:
-    impressions = post.get("impressions", 0)
-    likes = post.get("likes", 0)
-    comments = post.get("comments", 0)
-    shares = post.get("shares", 0)
-    saves = post.get("saves", 0)
-    clicks = post.get("clicks", 0)
-
-    total_engagements = likes + comments + shares + saves + clicks
-    engagement_rate = (total_engagements / impressions * 100) if impressions > 0 else 0
-
-    # Weighted engagement (comments and shares more valuable)
-    weighted = likes * 1 + comments * 3 + shares * 4 + saves * 2 + clicks * 1.5
-    weighted_rate = (weighted / impressions * 100) if impressions > 0 else 0
-
-    return {
-        "id": post.get("id", ""),
-        "type": post.get("type", "unknown"),
-        "date": post.get("date", ""),
-        "impressions": impressions,
-        "total_engagements": total_engagements,
-        "engagement_rate": round(engagement_rate, 2),
-        "weighted_engagement_rate": round(weighted_rate, 2),
-        "breakdown": {
-            "likes": likes,
-            "comments": comments,
-            "shares": shares,
-            "saves": saves,
-            "clicks": clicks,
-        },
-    }
+class InputError(Exception):
+    pass
 
 
-def analyze_posts(data: dict) -> dict:
-    platform = data.get("platform", "linkedin").lower()
-    follower_count = data.get("follower_count", 0)
-    posts = data.get("posts", [])
-    bench = BENCHMARKS.get(platform, BENCHMARKS["linkedin"])
+def fail(msg):
+    print(f"BLOCKED: {msg}", file=sys.stderr)
+    sys.exit(2)
 
-    post_results = [calc_engagement(p) for p in posts]
 
-    # Sort by engagement rate
-    post_results.sort(key=lambda x: x["engagement_rate"], reverse=True)
+def load(args):
+    try:
+        raw = sys.stdin.read() if args.file == "-" else Path(args.file).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        raise InputError(f"cannot read {args.file}: {e}")
+    if not raw.strip():
+        raise InputError("input is empty")
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise InputError(f"not valid JSON ({e})")
+    if not isinstance(data, dict) or not isinstance(data.get("posts"), list):
+        raise InputError('expected an object with a "posts" list')
+    platform = str(data.get("platform", "")).lower()
+    if platform not in PLATFORMS:
+        raise InputError(f'"platform" must be one of {sorted(PLATFORMS)} (got {data.get("platform")!r})')
+    if not data["posts"]:
+        raise InputError('"posts" is empty')
+    return platform, data["posts"]
 
-    # Aggregates
-    total_impressions = sum(p["impressions"] for p in post_results)
-    total_engagements = sum(p["total_engagements"] for p in post_results)
-    avg_engagement = (total_engagements / total_impressions * 100) if total_impressions > 0 else 0
 
-    # By format
-    format_stats = {}
-    for p in post_results:
-        fmt = p["type"]
-        if fmt not in format_stats:
-            format_stats[fmt] = {"count": 0, "total_impressions": 0, "total_engagements": 0}
-        format_stats[fmt]["count"] += 1
-        format_stats[fmt]["total_impressions"] += p["impressions"]
-        format_stats[fmt]["total_engagements"] += p["total_engagements"]
+def num(v):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0:
+        return None
+    return v
 
-    for fmt in format_stats:
-        f = format_stats[fmt]
-        f["avg_engagement_rate"] = round(f["total_engagements"] / f["total_impressions"] * 100, 2) if f["total_impressions"] > 0 else 0
-        fmt_bench = bench.get("by_format", {}).get(fmt, {})
-        f["benchmark"] = fmt_bench.get("avg_engagement", "N/A")
 
-    # Classify overall performance
-    eng_bench = bench["engagement_rate"]
-    if avg_engagement >= eng_bench["excellent"]:
-        performance = "excellent"
-    elif avg_engagement >= eng_bench["good"]:
-        performance = "good"
-    elif avg_engagement >= eng_bench["average"]:
-        performance = "average"
-    else:
-        performance = "below_average"
+def parse_posts(posts):
+    ok, skipped = [], []
+    for i, p in enumerate(posts, 1):
+        pid = str(p.get("id", f"row {i}")) if isinstance(p, dict) else f"row {i}"
+        if not isinstance(p, dict):
+            skipped.append({"id": pid, "reason": "not an object"})
+            continue
+        imp = num(p.get("impressions"))
+        if not imp:
+            skipped.append({"id": pid, "reason": f"impressions missing or not a positive number ({p.get('impressions')!r})"})
+            continue
+        vals = {m: num(p.get(m, 0)) for m in METRICS}
+        bad = [m for m, v in vals.items() if v is None]
+        if bad:
+            skipped.append({"id": pid, "reason": f"non-numeric {', '.join(bad)}"})
+            continue
+        total = sum(vals.values())
+        ok.append({
+            "id": pid, "type": (str(p["type"]).strip() or None) if p.get("type") is not None else None,
+            "has_comments": "comments" in p, "date": str(p.get("date", "")),
+            "impressions": imp, "engagements": total,
+            "rate": round(total / imp * 100, 2), **vals,
+        })
+    return ok, skipped
 
-    # Top and bottom performers
-    top_3 = post_results[:3] if len(post_results) >= 3 else post_results
-    bottom_3 = post_results[-3:] if len(post_results) >= 3 else post_results
 
-    # Recommendations
-    recs = []
-    if performance in ("below_average", "average"):
-        recs.append("Try more engaging formats: carousels and polls typically outperform text posts.")
-        recs.append("Strengthen hooks -- the first 2 lines determine engagement on most platforms.")
+def analyze(platform, posts):
+    ok, skipped = parse_posts(posts)
+    findings = []
+    for s in skipped:
+        findings.append({
+            "rule": "unparseable row", "quote": f'{s["id"]}: {s["reason"]}',
+            "threshold": "each post needs a positive numeric impressions value",
+            "fix": f'Fill in impressions for "{s["id"]}" from the platform analytics export, or delete the row.',
+        })
+    if len(ok) < MIN_POSTS:
+        raise InputError(f"only {len(ok)} usable post(s); need at least {MIN_POSTS} to form a baseline")
 
-    best_format = max(format_stats.items(), key=lambda x: x[1]["avg_engagement_rate"])[0] if format_stats else "unknown"
-    recs.append(f"Best performing format: {best_format}. Consider increasing its share in your content mix.")
+    rates = [p["rate"] for p in ok]
+    median = statistics.median(rates)
+    total_imp = sum(p["impressions"] for p in ok)
+    overall = round(sum(p["engagements"] for p in ok) / total_imp * 100, 2)
 
-    # Engagement quality
-    total_comments = sum(p["breakdown"]["comments"] for p in post_results)
-    total_likes = sum(p["breakdown"]["likes"] for p in post_results)
-    if total_likes > 0:
-        comment_ratio = total_comments / total_likes
-        if comment_ratio < 0.1:
-            recs.append("Low comment-to-like ratio. Add questions or prompts to drive conversations.")
-        elif comment_ratio > 0.3:
-            recs.append("Strong comment-to-like ratio. Your content is sparking conversations.")
+    untyped = [p for p in ok if not p["type"]]
+    fmt = {}
+    for p in ok:
+        if not p["type"]:
+            continue
+        f = fmt.setdefault(p["type"], {"posts": 0, "impressions": 0, "engagements": 0})
+        f["posts"] += 1; f["impressions"] += p["impressions"]; f["engagements"] += p["engagements"]
+    for f in fmt.values():
+        f["rate"] = round(f["engagements"] / f["impressions"] * 100, 2)
+    ranked = sorted(((k, v) for k, v in fmt.items() if v["posts"] >= MIN_FORMAT_POSTS),
+                    key=lambda kv: -kv[1]["rate"])
+    best = ranked[0] if ranked else None
 
+    floor = median * LOW_VS_MEDIAN
+    for p in sorted(ok, key=lambda x: x["rate"]):
+        if p["rate"] < floor:
+            fix = f'Do not repeat the "{p["type"]}" treatment of post {p["id"]} as is.' if p["type"] else f'Review the hook and topic of post {p["id"]}; it has no "type", so no format comparison is possible.'
+            if best and p["type"] and best[0] != p["type"]:
+                fix = (f'Post {p["id"]} ({p["type"]}) reached {p["rate"]}%; your {best[0]} posts average '
+                       f'{best[1]["rate"]}%. Redo the topic as a {best[0]}.')
+            findings.append({
+                "rule": "post below your own baseline",
+                "quote": f'post {p["id"]} ({p["type"] or "no type"}, {p["date"] or "no date"}): {p["rate"]}% on {int(p["impressions"])} impressions',
+                "threshold": f"under {LOW_VS_MEDIAN:.0%} of your median {median:.2f}% = {floor:.2f}% (heuristic)",
+                "fix": fix,
+            })
+    withc = [p for p in ok if p["has_comments"]]
+    likes = sum(p["likes"] for p in withc); comments = sum(p["comments"] for p in withc)
+    if likes and comments / likes < LOW_COMMENT_RATIO:
+        findings.append({
+            "rule": "few comments relative to likes",
+            "quote": f"{int(comments)} comments vs {int(likes)} likes ({comments / likes:.3f} per like)",
+            "threshold": f"under {LOW_COMMENT_RATIO} comments per like (heuristic)",
+            "fix": "End the next 3 posts with one specific question that can be answered in one line, and reply to every comment in the first hour.",
+        })
+    for k, v in fmt.items():
+        if v["posts"] >= MIN_FORMAT_POSTS and v["rate"] < floor and not any(k in x["quote"] for x in findings if x["rule"].startswith("post below")):
+            findings.append({
+                "rule": "format below your own baseline",
+                "quote": f'{k}: {v["rate"]}% across {v["posts"]} posts',
+                "threshold": f"under {floor:.2f}% (heuristic)",
+                "fix": f"Cut {k} posts from the next 2 weeks and replace them with " + (best[0] if best else "your best format") + ".",
+            })
+
+    actions = []
+    if untyped:
+        actions.append(f'Add a "type" (carousel, text, video ...) to {len(untyped)} post(s) to enable format comparison.')
+    if best:
+        actions.append(f'Shift the next 2 weeks toward {best[0]} ({best[1]["rate"]}% over {best[1]["posts"]} posts).')
+    if any(f["rule"] == "unparseable row" for f in findings):
+        actions.append("Complete the rows listed as unparseable, then re-run.")
+    if any(f["rule"].startswith("post below") for f in findings):
+        actions.append("Review the lowest posts for hook and format before reusing the topic.")
     return {
         "platform": platform,
-        "follower_count": follower_count,
-        "post_count": len(post_results),
-        "aggregate": {
-            "total_impressions": total_impressions,
-            "total_engagements": total_engagements,
-            "avg_engagement_rate": round(avg_engagement, 2),
-            "performance_vs_benchmark": performance,
-            "benchmark_range": f"{eng_bench['average']}-{eng_bench['good']}%",
-        },
-        "by_format": format_stats,
-        "top_performers": top_3,
-        "bottom_performers": bottom_3,
-        "all_posts": post_results,
-        "recommendations": recs,
+        "read": {"posts_total": len(posts), "posts_used": len(ok), "posts_skipped": len(skipped)},
+        "median_rate": round(median, 2), "overall_rate": overall,
+        "by_format": fmt,
+        "posts": sorted(ok, key=lambda x: -x["rate"]),
+        "findings": findings,
+        "next_actions": actions[:3], "posts_without_type": len(untyped),
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}",
+        "note": "Comparisons are against your own posts. No external benchmark is applied.",
     }
 
 
-def format_human(result: dict) -> str:
-    lines = ["\n" + "=" * 65, "  SOCIAL MEDIA ENGAGEMENT CALCULATOR", "=" * 65]
-    agg = result["aggregate"]
-    lines.append(f"\n  Platform: {result['platform'].title()} | Posts: {result['post_count']} | Followers: {result['follower_count']}")
-    lines.append(f"  Avg Engagement: {agg['avg_engagement_rate']}% ({agg['performance_vs_benchmark']})")
-    lines.append(f"  Benchmark: {agg['benchmark_range']}")
-
-    lines.append(f"\n  By Format:")
-    for fmt, stats in sorted(result["by_format"].items(), key=lambda x: -x[1]["avg_engagement_rate"]):
-        lines.append(f"    {fmt:<12} {stats['avg_engagement_rate']}% avg ({stats['count']} posts) | benchmark: {stats['benchmark']}%")
-
-    lines.append(f"\n  Top Performers:")
-    for p in result["top_performers"]:
-        lines.append(f"    [{p['type']}] {p['engagement_rate']}% -- {p['impressions']} impressions -- {p['date']}")
-
-    if result["recommendations"]:
-        lines.append(f"\n  Recommendations:")
-        for r in result["recommendations"]:
-            lines.append(f"    > {r}")
-
-    lines.append("")
-    return "\n".join(lines)
+def render(r):
+    L = [f"# Engagement report ({r['platform']})", "",
+         f"Read {r['read']['posts_used']} of {r['read']['posts_total']} posts "
+         f"({r['read']['posts_skipped']} skipped). Median rate {r['median_rate']}%, overall {r['overall_rate']}%.", "",
+         "| Format | Posts | Rate |", "|---|---|---|"]
+    for k, v in sorted(r["by_format"].items(), key=lambda kv: -kv[1]["rate"]):
+        L.append(f"| {k} | {v['posts']} | {v['rate']}% |")
+    if r["findings"]:
+        L += ["", "## Findings"]
+        for i, f in enumerate(r["findings"], 1):
+            L += [f"{i}. {f['rule']}: {f['quote']}", f"   - Threshold: {f['threshold']}", f"   - Fix: {f['fix']}"]
+    if r["next_actions"]:
+        L += ["", "## Next actions"] + [f"{i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    L += ["", r["note"], r["verdict"]]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Calculate social media engagement metrics.")
-    parser.add_argument("file", nargs="?")
-    parser.add_argument("--json", action="store_true", dest="json_output")
-    parser.add_argument("--sample", action="store_true")
-    args = parser.parse_args()
-
-    if args.sample:
-        data = SAMPLE
-    elif args.file:
-        try:
-            data = json.loads(Path(args.file).read_text())
-        except (FileNotFoundError, json.JSONDecodeError) as e:
-            print(f"Error: {e}", file=sys.stderr)
-            sys.exit(1)
-    else:
-        parser.print_help()
-        sys.exit(1)
-
-    result = analyze_posts(data)
-    if args.json_output:
+    ap = argparse.ArgumentParser(description="Compute engagement rates and flag posts below your own baseline.")
+    ap.add_argument("file", nargs="?", help='posts JSON file, or "-" for stdin')
+    ap.add_argument("--input", dest="file_opt", help="same as the positional file")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", dest="json_alias", help="alias for --format json")
+    args = ap.parse_args()
+    args.file = args.file_opt or args.file
+    if not args.file:
+        fail("no input file given (pass a posts JSON file or - for stdin)")
+    try:
+        platform, posts = load(args)
+        result = analyze(platform, posts)
+    except InputError as e:
+        fail(str(e))
+    if args.format == "json" or args.json_alias:
         print(json.dumps(result, indent=2))
     else:
-        print(format_human(result))
+        print(render(result))
+    sys.exit(1 if result["findings"] else 0)
 
 
 if __name__ == "__main__":

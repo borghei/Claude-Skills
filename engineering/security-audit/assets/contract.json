@@ -1,0 +1,316 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/audit_common.py",
+    "scripts/ledger_rules.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/validate_coverage_ledger.py",
+      "args": [
+        "assets/sample_coverage_ledger.json",
+        "--metadata",
+        "assets/sample_run_metadata.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/validate_coverage_ledger.py",
+      "args": [
+        "assets/sample_coverage_ledger.json",
+        "--metadata",
+        "assets/sample_run_metadata.json",
+        "--findings",
+        "assets/sample_findings.json",
+        "--run-dir",
+        "assets/sample_run",
+        "--final"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/validate_coverage_ledger.py",
+      "args": [
+        "assets/flawed_coverage_ledger.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/validate_coverage_ledger.py",
+      "args": [
+        "assets/empty_coverage_ledger.json",
+        "--final"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/validate_coverage_ledger.py",
+      "args": [
+        "assets/malformed_coverage_ledger.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/validate_coverage_ledger.py",
+      "args": [
+        "assets/flawed_coverage_ledger.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/validate_findings.py",
+      "args": [
+        "assets/sample_findings.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/validate_findings.py",
+      "args": [
+        "assets/flawed_findings.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/validate_findings.py",
+      "args": [
+        "assets/malformed_findings.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/validate_findings.py",
+      "args": [
+        "assets/flawed_findings.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/audit_run.py",
+      "args": [
+        "init",
+        "--target",
+        "assets/sample_target",
+        "--output-root",
+        "out",
+        "--tier",
+        "core",
+        "--profile",
+        "quick"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/audit_run.py",
+      "args": [
+        "init",
+        "--target",
+        "assets/sample_target",
+        "--output-root",
+        "out",
+        "--tier",
+        "core",
+        "--profile",
+        "quick",
+        "--budget",
+        "3"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/audit_run.py",
+      "args": [
+        "init",
+        "--target",
+        "assets/no_such_target",
+        "--output-root",
+        "out"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/audit_run.py",
+      "args": [
+        "--format",
+        "json",
+        "coverage-id",
+        "--surface",
+        "repository",
+        "--boundary",
+        "repository#baseline",
+        "--subsystem",
+        "repository",
+        "--attack-class",
+        "attack-classes.md#Baseline exposures"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/audit_run.py",
+      "args": [
+        "coverage-id",
+        "--surface",
+        " ",
+        "--boundary",
+        "b",
+        "--subsystem",
+        "s",
+        "--attack-class",
+        "a"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/audit_run.py",
+      "args": [
+        "budget",
+        "--budget",
+        "40",
+        "--profile",
+        "standard",
+        "--units",
+        "28"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/audit_run.py",
+      "args": [
+        "budget",
+        "--budget",
+        "3",
+        "--profile",
+        "quick",
+        "--units",
+        "5"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/audit_run.py",
+      "args": [
+        "budget",
+        "--budget",
+        "40",
+        "--profile",
+        "standard",
+        "--units",
+        "0"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/audit_run.py",
+      "args": [
+        "--format",
+        "json",
+        "budget",
+        "--budget",
+        "40",
+        "--profile",
+        "standard",
+        "--units",
+        "28"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/audit_run.py",
+      "args": [
+        "summary",
+        "--run-dir",
+        "assets/sample_run"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/audit_run.py",
+      "args": [
+        "summary",
+        "--run-dir",
+        "assets/empty_run"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/audit_run.py",
+      "args": [
+        "summary",
+        "--run-dir",
+        "assets/malformed_run"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/audit_run.py",
+      "args": [
+        "--format",
+        "json",
+        "summary",
+        "--run-dir",
+        "assets/sample_run"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/promote_evidence.py",
+      "args": [
+        "--run-dir",
+        "assets/sample_run",
+        "--agent-id",
+        "hunter-03",
+        "--file",
+        "result.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/promote_evidence.py",
+      "args": [
+        "--run-dir",
+        "assets/sample_run",
+        "--agent-id",
+        "hunter-03",
+        "--file",
+        "missing.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/promote_evidence.py",
+      "args": [
+        "--run-dir",
+        "assets/sample_run",
+        "--agent-id",
+        "Bad ID",
+        "--file",
+        "result.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/promote_evidence.py",
+      "args": [
+        "--run-dir",
+        "assets/sample_run",
+        "--agent-id",
+        "hunter-03",
+        "--file",
+        "trace.log",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

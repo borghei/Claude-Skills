@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "created": "",
+  "updated": "2026-12-03T01:23:39.433735+00:00",
+  "baselines": {
+    "home": {
+      "filename": "home.png",
+      "hash": "537e2369bb8d34080a1dbd89f3b4ca7eb51547fcfd3e073fedb87048be370470",
+      "registered": "2026-12-03T01:23:39.433538+00:00",
+      "size_bytes": 7028,
+      "extension": ".png",
+      "width": 48,
+      "height": 48
+    },
+    "login": {
+      "filename": "login.png",
+      "hash": "b57ee22761bbee71da24ef5a235f50a38dc68552be61724e50d34913f7a63d09",
+      "registered": "2026-12-03T01:23:39.433729+00:00",
+      "size_bytes": 7028,
+      "extension": ".png",
+      "width": 48,
+      "height": 48
+    }
+  }
+}

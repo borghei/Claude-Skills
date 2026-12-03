@@ -8,6 +8,11 @@ each on 5 factors, allocates the requested budget greedily by adjusted
 score per dollar, and produces a portfolio recommendation. Output is
 either JSON or markdown.
 
+Exit codes: 0 plan has no warnings, 1 plan has warnings to act on (must-fund over budget,
+bucket drift, unknown dependency), 2 unusable input.
+Weights and the run/grow/transform target mix are internal heuristics; override them in
+the input ("weights", "target_mix"). Every score field is required: nothing is defaulted.
+
 Stdlib only.
 
 Usage:
@@ -39,7 +44,7 @@ Input schema:
           "value": 5,                      # 1-5 (rev/cost impact)
           "confidence": 4,                 # 1-5 (data quality, prior art)
           "risk": 3,                       # 1-5 (higher = more risk; penalty)
-          "time_to_value_months": 4,
+          "time_to_value_months": 4,       # required
           "must_fund": false,              # e.g., regulatory, dependency
           "status": "proposed",            # proposed|in-flight|in-eval
           "dependencies": ["INIT-000"]     # optional
@@ -107,6 +112,7 @@ class Allocation:
     bucket_mix: dict[str, float]
     theme_mix: dict[str, float]
     warnings: list[str]
+    target_mix: dict[str, float] = field(default_factory=dict)
 
 
 def parse_amount(amount: str | int | float) -> float:
@@ -130,24 +136,57 @@ def parse_amount(amount: str | int | float) -> float:
     return num
 
 
-def load_initiatives(raw: list[dict[str, Any]]) -> list[Initiative]:
+class InputError(Exception):
+    pass
+
+
+def _num(r: dict[str, Any], k: str, label: str) -> float:
+    v = r.get(k)
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise InputError(f"{label}.{k} is required and must be a number, got {v!r}")
+    return float(v)
+
+
+def load_initiatives(raw: Any) -> list[Initiative]:
+    if not isinstance(raw, list) or not raw:
+        raise InputError("'initiatives' must be a non-empty list")
     out: list[Initiative] = []
-    for r in raw:
+    seen: set[str] = set()
+    for n, r in enumerate(raw, 1):
+        if not isinstance(r, dict):
+            raise InputError(f"initiatives[{n}] must be an object")
+        iid = r.get("id")
+        if not isinstance(iid, str) or not iid.strip():
+            raise InputError(f"initiatives[{n}] needs a non-empty string 'id'")
+        if iid in seen:
+            raise InputError(f"duplicate initiative id {iid!r}")
+        seen.add(iid)
+        if not isinstance(r.get("name"), str) or not r["name"].strip():
+            raise InputError(f"{iid} needs a non-empty string 'name'")
+        cost = _num(r, "annual_cost_usd", iid)
+        if cost <= 0:
+            raise InputError(f"{iid}.annual_cost_usd must be > 0, got {cost}")
+        scores = {}
+        for k in ("strategic_fit", "value", "confidence", "risk"):
+            v = _num(r, k, iid)
+            if v != int(v) or not 1 <= v <= 5:
+                raise InputError(f"{iid}.{k} must be an integer 1-5, got {r.get(k)!r}")
+            scores[k] = int(v)
+        ttv = _num(r, "time_to_value_months", iid)
+        if ttv < 1:
+            raise InputError(f"{iid}.time_to_value_months must be >= 1, got {ttv}")
+        bucket = r.get("bucket", "grow")
+        if bucket not in ("run", "grow", "transform"):
+            raise InputError(f"{iid}.bucket = {bucket!r} is not run|grow|transform")
+        deps = r.get("dependencies") or []
+        if not isinstance(deps, list):
+            raise InputError(f"{iid}.dependencies must be a list of ids")
         out.append(Initiative(
-            id=r.get("id", ""),
-            name=r.get("name", ""),
-            owner=r.get("owner", ""),
-            theme=r.get("theme", "(untagged)"),
-            bucket=r.get("bucket", "grow"),
-            annual_cost_usd=float(r.get("annual_cost_usd", 0)),
-            strategic_fit=int(r.get("strategic_fit", 0)),
-            value=int(r.get("value", 0)),
-            confidence=int(r.get("confidence", 0)),
-            risk=int(r.get("risk", 0)),
-            time_to_value_months=int(r.get("time_to_value_months", 12)),
+            id=iid, name=r["name"], owner=r.get("owner", ""),
+            theme=r.get("theme", "(untagged)"), bucket=bucket,
+            annual_cost_usd=cost, time_to_value_months=int(ttv),
             must_fund=bool(r.get("must_fund", False)),
-            status=r.get("status", "proposed"),
-            dependencies=list(r.get("dependencies", []) or []),
+            status=r.get("status", "proposed"), dependencies=list(deps), **scores,
         ))
     return out
 
@@ -193,7 +232,9 @@ def allocate(
     initiatives: list[Initiative],
     budget: float,
     reserve_pct: float,
+    target_mix: dict[str, float] | None = None,
 ) -> Allocation:
+    target_mix = target_mix or TARGET_MIX_PCT
     warnings: list[str] = []
     reserve = budget * (reserve_pct / 100.0)
     spend_budget = budget - reserve
@@ -213,7 +254,8 @@ def allocate(
     if funded_total > spend_budget:
         warnings.append(
             f"must-fund spend ({funded_total:,.0f}) exceeds non-reserve budget "
-            f"({spend_budget:,.0f}); reduce reserve or grow budget."
+            f"({spend_budget:,.0f}): cut {funded_total - spend_budget:,.0f} of must-fund scope, "
+            f"lower --reserve-pct, or raise the budget."
         )
 
     # Second pass: greedy by score per dollar
@@ -221,26 +263,38 @@ def allocate(
     discretionary.sort(key=lambda x: x.score_per_dollar, reverse=True)
     funded_ids = {i.id for i in funded}
 
-    for init in discretionary:
-        # Honor dependencies — defer if any unmet
+    ids = {i.id for i in initiatives}
+    for init in initiatives:
+        for d in init.dependencies:
+            if d not in ids:
+                warnings.append(f"{init.id} depends on unknown id '{d}': add it or remove the dependency")
+
+    pending = list(discretionary)
+    progress = True
+    while progress and pending:
+        progress = False
+        for init in list(pending):
+            if any(d not in funded_ids for d in init.dependencies):
+                continue
+            pending.remove(init)
+            progress = True
+            if funded_total + init.annual_cost_usd <= spend_budget:
+                init.funded = True
+                init.funded_amount = init.annual_cost_usd
+                init.reason = f"funded (score/$M: {init.score_per_dollar:.3f})"
+                funded.append(init)
+                funded_ids.add(init.id)
+                funded_total += init.annual_cost_usd
+            else:
+                init.reason = "deferred: budget exhausted"
+                deferred.append(init)
+    for init in pending:
         unmet = [d for d in init.dependencies if d not in funded_ids]
-        if unmet:
-            init.reason = f"deferred: dependency unmet ({', '.join(unmet)})"
-            deferred.append(init)
-            continue
-        if funded_total + init.annual_cost_usd <= spend_budget:
-            init.funded = True
-            init.funded_amount = init.annual_cost_usd
-            init.reason = f"funded (score/$M: {init.score_per_dollar:.3f})"
-            funded.append(init)
-            funded_ids.add(init.id)
-            funded_total += init.annual_cost_usd
-        else:
-            init.reason = "deferred: budget exhausted"
-            deferred.append(init)
+        init.reason = f"deferred: dependency unfunded ({', '.join(unmet)})"
+        deferred.append(init)
 
     # Compute mixes
-    bucket_mix = {b: 0.0 for b in TARGET_MIX_PCT}
+    bucket_mix = {b: 0.0 for b in target_mix}
     theme_mix: dict[str, float] = {}
     for init in funded:
         bucket_mix[init.bucket] = bucket_mix.get(init.bucket, 0.0) + init.funded_amount
@@ -250,14 +304,15 @@ def allocate(
         theme_mix = {k: round(v / funded_total * 100, 1) for k, v in theme_mix.items()}
 
     # Warn on bucket drift > 15 pts from target
-    for bucket, target in TARGET_MIX_PCT.items():
+    for bucket, target in target_mix.items():
         actual = bucket_mix.get(bucket, 0.0)
         if abs(actual - target) > 15:
             warnings.append(
-                f"bucket '{bucket}' allocation {actual}% vs target {target}% — drift > 15pts"
+                f"bucket '{bucket}' allocation {actual}% vs target {target}% (drift > 15 pts, "
+                f"internal heuristic): move spend between buckets or set \"target_mix\" in the input"
             )
 
-    unspent = budget - funded_total
+    unspent = max(0.0, spend_budget - funded_total)
     return Allocation(
         fiscal_period="",
         currency="USD",
@@ -270,6 +325,7 @@ def allocate(
         bucket_mix=bucket_mix,
         theme_mix=theme_mix,
         warnings=warnings,
+        target_mix=dict(target_mix),
     )
 
 
@@ -281,12 +337,12 @@ def render_markdown(alloc: Allocation) -> str:
     lines.append(f"- Total budget: **${alloc.budget:,.0f}** ({alloc.currency})")
     lines.append(f"- Reserve held: ${alloc.reserve:,.0f}")
     lines.append(f"- Allocated: ${alloc.funded_total:,.0f}")
-    lines.append(f"- Unspent: ${alloc.unspent:,.0f}")
+    lines.append(f"- Unspent (excluding reserve): ${alloc.unspent:,.0f}")
     lines.append("")
     lines.append("## Bucket mix (vs target)")
     lines.append("| Bucket | Actual % | Target % |")
     lines.append("|--------|----------|----------|")
-    for bucket, target in TARGET_MIX_PCT.items():
+    for bucket, target in alloc.target_mix.items():
         lines.append(f"| {bucket} | {alloc.bucket_mix.get(bucket, 0)}% | {target}% |")
     lines.append("")
     lines.append("## Theme mix")
@@ -323,28 +379,38 @@ def render_markdown(alloc: Allocation) -> str:
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(
-        description="Allocate AI budget across initiatives",
+        description="Allocate AI budget across initiatives. Exit 0 = clean plan, "
+                    "1 = warnings to act on, 2 = unusable input.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
-    p.add_argument("--input", required=True, help="JSON file with initiatives")
-    p.add_argument("--budget", required=True, help="Total budget (e.g., 5000000, 5M)")
+    p.add_argument("input_pos", nargs="?", metavar="INPUT", help="JSON file with initiatives")
+    p.add_argument("--input", help="JSON file with initiatives")
+    p.add_argument("--budget", help="Total budget (e.g., 5000000, 5M)")
     p.add_argument("--reserve-pct", type=float, default=10.0,
                   help="Percent of budget to hold in reserve (default 10)")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     p.add_argument("--output", help="Write to file instead of stdout")
     return p.parse_args()
 
 
 def main() -> int:
     args = parse_args()
+    path = args.input or args.input_pos
+    if not path or not args.budget:
+        print("error: give an input JSON file and --budget", file=sys.stderr)
+        return 2
     try:
-        raw = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    except OSError as e:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as e:
         print(f"error: cannot read input: {e}", file=sys.stderr)
         return 2
     except json.JSONDecodeError as e:
         print(f"error: invalid JSON: {e}", file=sys.stderr)
+        return 2
+    if not isinstance(raw, dict):
+        print("error: input must be a JSON object with an 'initiatives' list", file=sys.stderr)
         return 2
 
     try:
@@ -352,29 +418,49 @@ def main() -> int:
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+    if budget <= 0 or not 0 <= args.reserve_pct < 100:
+        print("error: --budget must be > 0 and --reserve-pct must be 0-99", file=sys.stderr)
+        return 2
 
-    weights = normalize_weights(raw.get("weights"))
-    initiatives = load_initiatives(raw.get("initiatives", []))
+    try:
+        initiatives = load_initiatives(raw.get("initiatives"))
+        tm = raw.get("target_mix")
+        if tm is not None:
+            if not isinstance(tm, dict) or not tm or not all(
+                    isinstance(v, (int, float)) and not isinstance(v, bool) for v in tm.values()):
+                raise InputError("target_mix must be an object of bucket -> percent")
+            tm = {k: float(v) for k, v in tm.items()}
+        weights = normalize_weights(raw.get("weights"))
+    except (InputError, ValueError, TypeError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+
     for init in initiatives:
         init.raw_score, init.adjusted_score, init.score_per_dollar = score_initiative(init, weights)
 
-    alloc = allocate(initiatives, budget, args.reserve_pct)
+    alloc = allocate(initiatives, budget, args.reserve_pct, tm)
     alloc.fiscal_period = raw.get("fiscal_period", "")
     alloc.currency = raw.get("currency", "USD")
+    verdict = (f"FIX {len(alloc.warnings)} warning(s): see Warnings" if alloc.warnings
+               else f"PASS: {len(alloc.funded)} funded, {len(alloc.deferred)} deferred, no warnings")
+    next_actions = alloc.warnings[:3]
 
-    if args.format == "markdown":
-        out = render_markdown(alloc)
-    else:
+    fmt = "json" if args.json else args.format
+    if fmt == "json":
         out = json.dumps({
+            "verdict": verdict,
+            "initiatives_read": len(initiatives),
             "fiscal_period": alloc.fiscal_period,
             "currency": alloc.currency,
             "budget": alloc.budget,
             "reserve": alloc.reserve,
             "funded_total": alloc.funded_total,
-            "unspent": alloc.unspent,
+            "unspent_excluding_reserve": alloc.unspent,
             "bucket_mix": alloc.bucket_mix,
+            "target_mix": alloc.target_mix,
             "theme_mix": alloc.theme_mix,
             "weights_used": weights,
+            "weights_basis": "internal heuristic unless 'weights' is given in the input",
             "funded": [
                 {
                     "id": i.id, "name": i.name, "owner": i.owner, "theme": i.theme,
@@ -386,20 +472,30 @@ def main() -> int:
                 } for i in alloc.funded
             ],
             "deferred": [
-                {
-                    "id": i.id, "name": i.name, "annual_cost_usd": i.annual_cost_usd,
-                    "reason": i.reason,
-                } for i in alloc.deferred
+                {"id": i.id, "name": i.name, "annual_cost_usd": i.annual_cost_usd,
+                 "reason": i.reason} for i in alloc.deferred
             ],
             "warnings": alloc.warnings,
+            "next_actions": next_actions,
         }, indent=2)
+    else:
+        out = render_markdown(alloc)
+        out += f"\nRead {len(initiatives)} initiatives. Weights are an internal heuristic.\n"
+        if next_actions:
+            out += "\n## Next actions\n" + "\n".join(f"{n}. {w}" for n, w in enumerate(next_actions, 1)) + "\n"
+        out += f"\n{verdict}"
 
     if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
+        try:
+            Path(args.output).write_text(out, encoding="utf-8")
+        except OSError as e:
+            print(f"error: cannot write {args.output}: {e.strerror or e}", file=sys.stderr)
+            return 2
         print(f"wrote {args.output}", file=sys.stderr)
+        print(verdict)
     else:
         print(out)
-    return 0
+    return 1 if alloc.warnings else 0
 
 
 if __name__ == "__main__":

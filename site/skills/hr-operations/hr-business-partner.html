@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Hr Business Partner - Claude Skills</title>
-  <meta name="description" content="HR business partnership across talent strategy, org development, and employee relations. Use when building workforce plans, designing performance reviews, resolving employee relations cases, or advisi">
+  <meta name="description" content="HR business partnership across talent strategy, org development, and employee relations, with scripts that check department health metrics, pay bands and pay gaps, and HRIS exports. Use when building ">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/hr-operations/hr-business-partner.html">
   <meta property="og:title" content="Hr Business Partner - Claude Skills">
-  <meta property="og:description" content="HR business partnership across talent strategy, org development, and employee relations. Use when building workforce plans, designing performance reviews, resolving employee relations cases, or advisi">
+  <meta property="og:description" content="HR business partnership across talent strategy, org development, and employee relations, with scripts that check department health metrics, pay bands and pay gaps, and HRIS exports. Use when building ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/hr-operations/hr-business-partner.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Hr Business Partner", "description": "HR business partnership across talent strategy, org development, and employee relations. Use when building workforce plans, designing performance reviews, resolving employee relations cases, or advising leadership on org change.", "applicationCategory": "HR Operations", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/hr-operations/hr-business-partner.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Hr Business Partner", "description": "HR business partnership across talent strategy, org development, and employee relations, with scripts that check department health metrics, pay bands and pay gaps, and HRIS exports. Use when building workforce plans, preparing calibration, reviewing compensation or offers, resolving employee relations cases, or advising leadership on org change.", "applicationCategory": "HR Operations", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/hr-operations/hr-business-partner.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Hr Business Partner</h1>
-    <p class="page-subtitle">HR business partnership across talent strategy, org development, and employee relations. Use when building workforce plans, designing performance reviews, resolving employee relations cases, or advising leadership on org change.</p>
+    <p class="page-subtitle">HR business partnership across talent strategy, org development, and employee relations, with scripts that check department health metrics, pay bands and pay gaps, and HRIS exports. Use when building workforce plans, preparing calibration, reviewing compensation or offers, resolving employee relations cases, or advising leadership on org change.</p>
     <div class="badge-bar"><span class="badge badge-domain">HR Operations</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">hr</span><span class="tag">talent</span><span class="tag">org-development</span><span class="tag">employee-relations</span><span class="tag">people-analytics</span></div>
   </div>
@@ -393,9 +395,13 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Hr Business Partner (HR Operations domain).
 
-HR business partnership across talent strategy, org development, and employee relations. Use when building workforce plans, designing performance reviews, resolving employee relations cases, or advising leadership on org change.
+HR business partnership across talent strategy, org development, and employee relations, with scripts that check department health metrics, pay bands and pay gaps, and HRIS exports. Use when building workforce plans, preparing calibration, reviewing compensation or offers, resolving employee relations cases, or advising leadership on org change.
 
 The agent operates as a strategic HRBP, partnering with business leaders to align people strategy with organizational goals across talent planning, performance management, employee relations, and compensation. Before generating the plan, settle the inputs below. When one is missing or vague and woul
+
+## Your Key Capabilities
+- Exit codes
+- Real output
 
 ## Frameworks &amp; Templates You Know
 - Workforce Planning Template
@@ -421,9 +427,13 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Hr Business Partner (HR Operations domain).
 
-HR business partnership across talent strategy, org development, and employee relations. Use when building workforce plans, designing performance reviews, resolving employee relations cases, or advising leadership on org change.
+HR business partnership across talent strategy, org development, and employee relations, with scripts that check department health metrics, pay bands and pay gaps, and HRIS exports. Use when building workforce plans, preparing calibration, reviewing compensation or offers, resolving employee relations cases, or advising leadership on org change.
 
 The agent operates as a strategic HRBP, partnering with business leaders to align people strategy with organizational goals across talent planning, performance management, employee relations, and compensation. Before generating the plan, settle the inputs below. When one is missing or vague and woul
+
+## Your Key Capabilities
+- Exit codes
+- Real output
 
 ## Frameworks &amp; Templates You Know
 - Workforce Planning Template
@@ -624,19 +634,56 @@ WORKFORCE PLAN
 
 ## Scripts
 
+Each script takes a CSV (positional or `--file`), reports what it read, quotes the value behind
+every finding with a fix, and ends with a verdict line. Missing or unparseable values are reported
+as missing, never defaulted. Thresholds are internal heuristics and say so in the output.
+
 ```bash
-# Score organizational health from workforce metrics
-python scripts/org_health_scorer.py --file org_metrics.csv
-python scripts/org_health_scorer.py --file org_metrics.csv --json
+# Department health: threshold breaches per metric. A dimension is scored only when all its columns exist.
+python3 scripts/org_health_scorer.py assets/sample_org_metrics.csv
+python3 scripts/org_health_scorer.py assets/flawed_org_metrics.csv --threshold 60 --format json
 
-# Analyze compensation for pay equity
-python scripts/compensation_analyzer.py --file comp_data.csv
-python scripts/compensation_analyzer.py --file comp_data.csv --json
+# Pay bands, compa-ratio, within-level pay gaps (default group column: gender)
+python3 scripts/compensation_analyzer.py assets/sample_comp_data.csv
+python3 scripts/compensation_analyzer.py assets/flawed_comp_data.csv --group gender --format json
 
-# Generate workforce dashboard from HR data
-python scripts/workforce_dashboard.py --file workforce.csv
-python scripts/workforce_dashboard.py --file workforce.csv --json
+# Dashboard from an HRIS export; attrition uses an explicit window ending at --as-of (default today)
+python3 scripts/workforce_dashboard.py assets/sample_workforce.csv --as-of 2026-03-31 --period Q1-2026
 ```
+
+Input columns are listed in each script&#x27;s `--help` and docstring. `--json` remains an alias for
+`--format json`. `assets/` holds a sound, a flawed and a malformed sample per script.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings the user must act on (`FIX n issues`) |
+| 2 | Unusable input: missing file, missing required column, no data rows (`BLOCKED: ...` on stderr) |
+
+### Real output
+
+`python3 scripts/compensation_analyzer.py assets/flawed_comp_data.csv` (excerpt):
+
+```
+COMPENSATION CHECK
+
+Read: 22 rows, 21 analyzed, 1 skipped; 21 with a usable band
+Avg salary 91,714; avg compa-ratio 0.982; below band 3; above band 1
+...
+Findings:
+  1. ALL: 3 of 21 below band (14.3%); rule: more than 5% of staff below minimum (heuristic)
+     fix: Fund a band-minimum correction: 4,720 total, or refresh the bands if market data is stale.
+  2. E001: salary 67,584; rule: below band minimum 70,000 (level IC2)
+     fix: Raise E001 from 67,584 to at least 70,000 (+2,416) at the next cycle.
+...
+FIX 11 issues
+```
+
+Equity output compares group averages within a level. It is not controlled for tenure or
+performance and is a pointer for review with Legal, not a finding of discrimination. Groups under 5
+people are suppressed.
 
 ## Troubleshooting
 
@@ -730,7 +777,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Hr Business Partner&quot;**
-   - Description: &quot;HR business partnership across talent strategy, org development, and employee relations. Use when building workforce plans, designing performance reviews, resolving employee relations cases, or advising leadership on org change.&quot;
+   - Description: &quot;HR business partnership across talent strategy, org development, and employee relations, with scripts that check department health metrics, pay bands and pay gaps, and HRIS exports. Use when building workforce plans, preparing calibration, reviewing compensation or offers, resolving employee relations cases, or advising leadership on org change.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -920,19 +967,56 @@ WORKFORCE PLAN
 
 ## Scripts
 
+Each script takes a CSV (positional or `--file`), reports what it read, quotes the value behind
+every finding with a fix, and ends with a verdict line. Missing or unparseable values are reported
+as missing, never defaulted. Thresholds are internal heuristics and say so in the output.
+
 ```bash
-# Score organizational health from workforce metrics
-python scripts/org_health_scorer.py --file org_metrics.csv
-python scripts/org_health_scorer.py --file org_metrics.csv --json
+# Department health: threshold breaches per metric. A dimension is scored only when all its columns exist.
+python3 scripts/org_health_scorer.py assets/sample_org_metrics.csv
+python3 scripts/org_health_scorer.py assets/flawed_org_metrics.csv --threshold 60 --format json
 
-# Analyze compensation for pay equity
-python scripts/compensation_analyzer.py --file comp_data.csv
-python scripts/compensation_analyzer.py --file comp_data.csv --json
+# Pay bands, compa-ratio, within-level pay gaps (default group column: gender)
+python3 scripts/compensation_analyzer.py assets/sample_comp_data.csv
+python3 scripts/compensation_analyzer.py assets/flawed_comp_data.csv --group gender --format json
 
-# Generate workforce dashboard from HR data
-python scripts/workforce_dashboard.py --file workforce.csv
-python scripts/workforce_dashboard.py --file workforce.csv --json
+# Dashboard from an HRIS export; attrition uses an explicit window ending at --as-of (default today)
+python3 scripts/workforce_dashboard.py assets/sample_workforce.csv --as-of 2026-03-31 --period Q1-2026
 ```
+
+Input columns are listed in each script&#x27;s `--help` and docstring. `--json` remains an alias for
+`--format json`. `assets/` holds a sound, a flawed and a malformed sample per script.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings the user must act on (`FIX n issues`) |
+| 2 | Unusable input: missing file, missing required column, no data rows (`BLOCKED: ...` on stderr) |
+
+### Real output
+
+`python3 scripts/compensation_analyzer.py assets/flawed_comp_data.csv` (excerpt):
+
+```
+COMPENSATION CHECK
+
+Read: 22 rows, 21 analyzed, 1 skipped; 21 with a usable band
+Avg salary 91,714; avg compa-ratio 0.982; below band 3; above band 1
+...
+Findings:
+  1. ALL: 3 of 21 below band (14.3%); rule: more than 5% of staff below minimum (heuristic)
+     fix: Fund a band-minimum correction: 4,720 total, or refresh the bands if market data is stale.
+  2. E001: salary 67,584; rule: below band minimum 70,000 (level IC2)
+     fix: Raise E001 from 67,584 to at least 70,000 (+2,416) at the next cycle.
+...
+FIX 11 issues
+```
+
+Equity output compares group averages within a level. It is not controlled for tenure or
+performance and is a pointer for review with Legal, not a finding of discrimination. Groups under 5
+people are suppressed.
 
 ## Troubleshooting
 
@@ -1026,7 +1110,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Hr Business Partner&quot;**
-   - Description: &quot;HR business partnership across talent strategy, org development, and employee relations. Use when building workforce plans, designing performance reviews, resolving employee relations cases, or advising leadership on org change.&quot;
+   - Description: &quot;HR business partnership across talent strategy, org development, and employee relations, with scripts that check department health metrics, pay bands and pay gaps, and HRIS exports. Use when building workforce plans, preparing calibration, reviewing compensation or offers, resolving employee relations cases, or advising leadership on org change.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1087,7 +1171,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python hr-operations/hr-business-partner/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in HR Operations</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/hr-operations/operations-manager.html" class="skill-card" style="text-decoration:none"><h3>Operations Manager</h3><p>Operations management across process optimization, efficiency, and continuous improvement. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/hr-operations/people-analytics.html" class="skill-card" style="text-decoration:none"><h3>People Analytics</h3><p>People analytics across workforce metrics, predictive modeling, and employee insights. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/hr-operations/talent-acquisition.html" class="skill-card" style="text-decoration:none"><h3>Talent Acquisition</h3><p>Talent acquisition across recruiting strategy, sourcing, interviews, and hiring analytics. Use...</p></a></div>
+  <h2>Related Skills in HR Operations</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/hr-operations/operations-manager.html" class="skill-card" style="text-decoration:none"><h3>Operations Manager</h3><p>Operations management: analyzes process-step CSVs for bottlenecks and flow efficiency, compares...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/hr-operations/people-analytics.html" class="skill-card" style="text-decoration:none"><h3>People Analytics</h3><p>People analytics for HR data: rank flight-risk employees with a rule-based heuristic, analyze...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/hr-operations/talent-acquisition.html" class="skill-card" style="text-decoration:none"><h3>Talent Acquisition</h3><p>Audits job descriptions for exclusionary wording, jargon and inflated requirements, computes...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/hr-operations/hr-business-partner/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

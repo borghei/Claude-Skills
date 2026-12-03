@@ -102,37 +102,37 @@ def check_profile(p: dict[str, Any], n: int) -> list[dict[str, str]]:
     """Return findings that would make the panel misleading."""
     out: list[dict[str, str]] = []
 
-    def add(sev: str, msg: str) -> None:
-        out.append({"severity": sev, "message": msg})
+    def add(sev: str, msg: str, fix: str) -> None:
+        out.append({"severity": sev, "message": msg, "fix": fix})
 
     for group in ("segments", "behaviours"):
         total = sum(float(x.get("share", 0)) for x in p[group])
         if abs(total - 1.0) > SHARE_TOLERANCE:
-            add("fail", f"{group} shares sum to {total:.2f}, not 1.0")
+            add("fail", f"{group} shares sum to {total:.2f}, not 1.0", f"scale the {group} shares so they sum to 1.0 (tolerance {SHARE_TOLERANCE})")
     for group in ("segments", "behaviours"):
         names = [str(x.get("name")) for x in p[group]]
         if len(names) != len(set(names)):
-            add("fail", f"{group} has duplicate names; each needs a distinct name")
+            add("fail", f"{group} has duplicate names {sorted(set(n for n in names if names.count(n) > 1))}", "give each entry a distinct name")
     for seg in p["segments"]:
         lo, hi = seg["income"]
         if lo > hi:
-            add("fail", f"segment '{seg['name']}' income range is reversed ({lo} > {hi})")
+            add("fail", f"segment '{seg['name']}' income range is reversed ({lo} > {hi})", f"set income to [{hi}, {lo}]")
     if len(p["segments"]) < 2:
-        add("warn", "only one segment: the panel cannot show who buys versus who passes")
+        add("warn", "only one segment: the panel cannot show who buys versus who passes", "add a second segment with a different income or life stage")
     if len(p["objections"]) < 3:
-        add("fail", f"only {len(p['objections'])} objections; list at least 3 real doubts")
+        add("fail", f"only {len(p['objections'])} objections; at least 3 are needed", "list 3+ real doubts from customer conversations, one per line")
     if len(p["target"].split()) < 5:
-        add("fail", f"target '{p['target']}' is too vague; describe who, where and what they do now")
+        add("fail", f"target '{p['target']}' is under 5 words", "rewrite as who they are, where they live and what they do today instead")
     pitch = " ".join(p["pitch"])
     if not re.search(r"\d(?![\d.,]*\s*%)", pitch):
-        add("fail", "the pitch shows no price; buyers cannot answer price questions")
+        add("fail", "the pitch shows no price; buyers cannot answer price questions", "add the price with currency and unit to a pitch line, e.g. \"4.50 per litre\"")
     hype = [w for w in HYPE_WORDS if re.search(rf"\b{re.escape(w)}\b", pitch.lower())]
     if hype:
-        add("warn", f"pitch uses hype words {hype}; buyers should see what a real customer sees")
+        add("warn", f"pitch uses hype words {hype}", "replace each with a plain fact the buyer can check")
     if n < 20:
-        add("warn", f"n={n}: fewer than 20 buyers gives segment rates too noisy to read")
+        add("warn", f"n={n}: fewer than 20 buyers gives segment rates too noisy to read (heuristic)", "use --n 40")
     if n > 200:
-        add("warn", f"n={n}: over 200 buyers costs a lot of runs for little extra signal")
+        add("warn", f"n={n}: over 200 buyers costs a lot of runs for little extra signal (heuristic)", "use --n 40 to 100")
     return out
 
 
@@ -251,11 +251,11 @@ def main() -> int:
     else:
         print(f"Buyer panel — {profile['offer']}  (n={args.n}, seed={args.seed})")
         for f in findings:
-            print(f"  [{f['severity'].upper():4}] {f['message']}")
+            print(f"  [{f['severity'].upper():4}] {f['message']}\n         fix: {f['fix']}")
         if failed:
-            print("Nothing dealt: fix the failing checks in the profile first.")
+            print(f"BLOCKED: nothing dealt, {sum(f['severity'] == 'fail' for f in findings)} failing checks in the profile")
         else:
-            print(f"Dealt {len(cards)} cards.")
+            print(f"PASS: dealt {len(cards)} cards.")
             for c in cards:
                 print(f"  {c['id']}  {c['segment']:<22} {c['behaviour']:<20} age {c['age']:<3} "
                       f"income {c['income']:>7,}  doubt: {c['doubt']}")

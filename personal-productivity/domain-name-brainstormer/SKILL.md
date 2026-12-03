@@ -2,8 +2,10 @@
 name: domain-name-brainstormer
 description: >
   Generate and score candidate brand, product, and domain names for
-  memorability and pronounceability. Use when naming a new product, company,
-  or feature, brainstorming brand names, or finding an available .com.
+  memorability and pronounceability from seed words, and filter out names that
+  are too long, hard to say or contain digits. Use when naming a new product,
+  company or feature, brainstorming brand names, or building a shortlist to
+  check at a registrar. It does not check availability.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -61,7 +63,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 ### Generate 200 Candidates in 30 Seconds
 
 ```bash
-python scripts/name_generator.py "data,insight,signal" --count 200
+python3 scripts/name_generator.py "data,insight,signal" --count 200
 ```
 
 Then:
@@ -80,7 +82,7 @@ Then:
 
 **Steps:**
 1. List 3-7 seed words that describe the product, value, or feeling
-2. Run: `python scripts/name_generator.py "seed1,seed2,seed3" --count 200`
+2. Run: `python3 scripts/name_generator.py "seed1,seed2,seed3" --count 200`
 3. Sort the output by score (highest first)
 4. Apply the elimination filter from `references/naming_framework.md`
 5. Pick a shortlist of 10-15 to manually check for trademark and domain availability
@@ -94,7 +96,7 @@ Then:
 **Goal:** Get more of one specific pattern (e.g., only blends, or only TLD-as-suffix names).
 
 **Steps:**
-1. Run with pattern filter: `python scripts/name_generator.py "fast,ship" --pattern blend --count 100`
+1. Run with pattern filter: `python3 scripts/name_generator.py "fast,ship" --pattern blend --count 100`
 2. Available patterns: `vowel_drop`, `prefix_suffix`, `blend`, `tld_suffix`, `repeat`, `all`
 3. Iterate seeds until you have 20+ candidates worth taking to availability checks
 
@@ -122,34 +124,60 @@ Then:
 
 ### name_generator.py
 
-Generates candidate names by applying naming patterns to seed words and scores each on length, pronounceability, and uniqueness.
+Generates candidate names by applying naming patterns to seed words and scores each on length fit and consonant/vowel rhythm (no uniqueness or availability check).
 
 ```bash
 # Default: 100 candidates, all patterns
-python scripts/name_generator.py "data,signal,insight"
+python3 scripts/name_generator.py "data,signal,insight"
 
 # More results
-python scripts/name_generator.py "data,signal" --count 300
+python3 scripts/name_generator.py "data,signal" --count 300
 
 # One pattern only
-python scripts/name_generator.py "data,signal" --pattern vowel_drop
+python3 scripts/name_generator.py "data,signal" --pattern vowel_drop
 
-# JSON for programmatic use
-python scripts/name_generator.py "data,signal" --json
+# Seeds from a file, JSON output
+python3 scripts/name_generator.py --input assets/sample_seeds.txt --format json
 ```
 
 **Patterns implemented:**
-- `vowel_drop` — Remove inner vowels: "data" → "dta", "insight" → "nsght"
+- `vowel_drop` — Keeps the first two letters, drops later vowels: "data" → "dat", "signal" → "signl", "insight" → "insght"
 - `prefix_suffix` — Add common naming prefixes/suffixes: "ly", "ify", "io", "lab", "labs", "hq", "co", "stack", "kit", "app"
 - `blend` — Combine two seeds: "data" + "signal" → "dasignal", "datignal"
 - `tld_suffix` — Treat TLD as part of the name: "send.fast" reads as "sendfast"
-- `repeat` — Doubling pattern: "data" → "datadata"
+- `repeat` — Doubling pattern: "data" → "datadata", "dadata"
 
-**Score (0-100) factors:**
-- Length 5-10 chars scores highest
-- Pronounceability via consonant-vowel ratio
-- Penalty for common-word collisions
-- Penalty for hyphens or numbers (these dilute brand)
+**Score (0-99) is an internal heuristic**, not a benchmark: half length fit (5-10 letters peak), half consonant/vowel alternation, minus penalties for hyphens/digits, common words and names under 3 letters.
+
+**Elimination filter** (`passes_filter`, shown as `ok`/`FAIL`): a name fails if it has more than 12 letters, a hyphen or digit, fewer than 3 letters, a run of 4+ consonants, or is a common word. Each failure prints its fix. Passing names are listed first.
+
+**Seeds** must be letters only, 2+ letters; others are reported as skipped.
+
+### Example
+
+```bash
+python3 scripts/name_generator.py --input assets/sample_seeds.txt --count 3
+```
+
+```
+Read 3 seed word(s): data, signal, insight
+Generated 162 candidates; 128 pass the elimination filter; showing 3
+
+Score  Pattern         Filter  Name
+------------------------------------------------------------
+99     repeat          ok      dadata
+99     prefix_suffix   ok      database
+...
+PASS 128 of 162 candidates survive the filter
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | At least one candidate passes the filter |
+| 1 | Candidates generated but none pass (e.g. seeds over 12 letters); try shorter seeds |
+| 2 | Unusable input: no valid seed words, unreadable `--input`, bad `--count` |
 
 ---
 
@@ -173,7 +201,7 @@ python scripts/name_generator.py "data,signal" --json
 
 **In Scope:**
 - Candidate names generated from seed words with five patterns: `vowel_drop`, `prefix_suffix`, `blend`, `tld_suffix` and `repeat` (`name_generator.py`).
-- A 0-100 score per name based on length, consonant-vowel pronounceability, common-word collisions, and hyphens or numbers.
+- A 0-99 score per name based on length, consonant-vowel pronounceability, common-word collisions, and hyphens or numbers.
 - The elimination filter and naming-pattern playbook in `references/naming_framework.md`.
 - A manual pre-check workflow for registrars, trademark databases and web search.
 

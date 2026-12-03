@@ -413,9 +413,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--format", "-f",
-        choices=["json", "human"],
+        choices=["json", "human", "text"],
         default="json",
-        help="Output format (default: json)",
+        help="Output format: json (default), or human/text for a table",
     )
     parser.add_argument(
         "--category", "-c",
@@ -431,11 +431,14 @@ def main() -> None:
 
     index = build_index(args.skills_dir, category_filter=args.category)
 
-    if "error" in index and index["skills_count"] == 0:
-        print(f"Error: {index['error']}", file=sys.stderr)
-        sys.exit(1)
+    if index["skills_count"] == 0:
+        why = index.get("error") or "no subfolder contains a SKILL.md"
+        if args.category:
+            why += f" (category filter: {args.category})"
+        print(f"BLOCKED: no skills indexed in '{args.skills_dir}': {why}", file=sys.stderr)
+        sys.exit(2)
 
-    if args.format == "human":
+    if args.format in ("human", "text"):
         output_text = format_human_output(index)
     else:
         output_text = json.dumps(index, indent=2)
@@ -447,7 +450,7 @@ def main() -> None:
             with open(output_path, "w", encoding="utf-8") as f:
                 f.write(output_text)
                 f.write("\n")
-            if args.format == "human":
+            if args.format in ("human", "text"):
                 print(f"Index written to {output_path}")
             else:
                 print(f"Index written to {output_path} ({index['skills_count']} skills)")
@@ -456,6 +459,8 @@ def main() -> None:
             sys.exit(1)
     else:
         print(output_text)
+    if args.format in ("human", "text"):
+        print(f"PASS: {index['skills_count']} skills indexed")
 
 
 if __name__ == "__main__":

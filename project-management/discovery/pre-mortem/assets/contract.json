@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/risk_categorizer.py", "args": ["assets/sample_risks.json"], "exit": 0},
+    {"tool": "scripts/risk_categorizer.py", "args": ["assets/sample_risks_flawed.json"], "exit": 1},
+    {"tool": "scripts/risk_categorizer.py", "args": ["assets/malformed_risks.json"], "exit": 2},
+    {"tool": "scripts/risk_categorizer.py", "args": ["assets/sample_risks_flawed.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

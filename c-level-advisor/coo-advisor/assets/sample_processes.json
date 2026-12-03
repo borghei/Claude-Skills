@@ -1,0 +1,8 @@
+{"organization": "Acme Ops (sound)", "processes": [{
+ "name": "Customer onboarding", "owner": "Head of CS", "volume_per_month": 40,
+ "metrics": {"cycle_time_hours": 20, "first_time_completion_pct": 93, "cost_per_transaction": 44, "automation_rate_pct": 62, "error_rate_pct": 1.5, "rework_pct": 4},
+ "targets": {"cycle_time_hours": 24, "first_time_completion_pct": 90, "cost_per_transaction": 50, "automation_rate_pct": 60, "error_rate_pct": 2, "rework_pct": 5},
+ "steps": [
+  {"name": "Intake form", "duration_hours": 1, "wait_time_hours": 0.2, "error_rate_pct": 1, "is_manual": false},
+  {"name": "Provisioning", "duration_hours": 1.2, "wait_time_hours": 0.3, "error_rate_pct": 2, "is_manual": false},
+  {"name": "Kickoff call", "duration_hours": 1, "wait_time_hours": 0.2, "error_rate_pct": 0, "is_manual": true, "volume_per_month": 40, "automation_effort": 70}]}]}

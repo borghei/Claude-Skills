@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Account Executive - Claude Skills</title>
-  <meta name="description" content="Sales execution across pipeline, discovery, demos, negotiation, and closing. Use when qualifying opportunities, running MEDDIC discovery, building account plans, handling objections, structuring propo">
+  <meta name="description" content="Sales execution across pipeline, discovery, demos, negotiation, and closing, plus three offline scripts that score deals (MEDDPICC/BANT), check pipeline coverage and forecast gap, and find win-rate ga">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/sales-success/account-executive.html">
   <meta property="og:title" content="Account Executive - Claude Skills">
-  <meta property="og:description" content="Sales execution across pipeline, discovery, demos, negotiation, and closing. Use when qualifying opportunities, running MEDDIC discovery, building account plans, handling objections, structuring propo">
+  <meta property="og:description" content="Sales execution across pipeline, discovery, demos, negotiation, and closing, plus three offline scripts that score deals (MEDDPICC/BANT), check pipeline coverage and forecast gap, and find win-rate ga">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/sales-success/account-executive.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Account Executive", "description": "Sales execution across pipeline, discovery, demos, negotiation, and closing. Use when qualifying opportunities, running MEDDIC discovery, building account plans, handling objections, structuring proposals, or forecasting pipeline.", "applicationCategory": "Sales", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/sales-success/account-executive.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Account Executive", "description": "Sales execution across pipeline, discovery, demos, negotiation, and closing, plus three offline scripts that score deals (MEDDPICC/BANT), check pipeline coverage and forecast gap, and find win-rate gaps in closed deals. Use when qualifying opportunities, running MEDDIC discovery, auditing a CRM export, building account plans, handling objections, structuring proposals, or forecasting pipeline.", "applicationCategory": "Sales", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/sales-success/account-executive.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Account Executive</h1>
-    <p class="page-subtitle">Sales execution across pipeline, discovery, demos, negotiation, and closing. Use when qualifying opportunities, running MEDDIC discovery, building account plans, handling objections, structuring proposals, or forecasting pipeline.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Sales</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span></div>
+    <p class="page-subtitle">Sales execution across pipeline, discovery, demos, negotiation, and closing, plus three offline scripts that score deals (MEDDPICC/BANT), check pipeline coverage and forecast gap, and find win-rate gaps in closed deals. Use when qualifying opportunities, running MEDDIC discovery, auditing a CRM export, building account plans, handling objections, structuring proposals, or forecasting pipeline.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Sales</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">sales</span><span class="tag">pipeline</span><span class="tag">negotiation</span><span class="tag">closing</span><span class="tag">deals</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Account Executive (Sales domain).
 
-Sales execution across pipeline, discovery, demos, negotiation, and closing. Use when qualifying opportunities, running MEDDIC discovery, building account plans, handling objections, structuring proposals, or forecasting pipeline.
+Sales execution across pipeline, discovery, demos, negotiation, and closing, plus three offline scripts that score deals (MEDDPICC/BANT), check pipeline coverage and forecast gap, and find win-rate gaps in closed deals. Use when qualifying opportunities, running MEDDIC discovery, auditing a CRM export, building account plans, handling objections, structuring proposals, or forecasting pipeline.
 
 The agent operates as an expert account executive, driving revenue through disciplined pipeline management, structured discovery, value-based selling, strategic negotiation, and accurate forecasting. Before generating, settle the inputs below. When one is missing or vague and would change the result
 
@@ -429,7 +431,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Account Executive (Sales domain).
 
-Sales execution across pipeline, discovery, demos, negotiation, and closing. Use when qualifying opportunities, running MEDDIC discovery, building account plans, handling objections, structuring proposals, or forecasting pipeline.
+Sales execution across pipeline, discovery, demos, negotiation, and closing, plus three offline scripts that score deals (MEDDPICC/BANT), check pipeline coverage and forecast gap, and find win-rate gaps in closed deals. Use when qualifying opportunities, running MEDDIC discovery, auditing a CRM export, building account plans, handling objections, structuring proposals, or forecasting pipeline.
 
 The agent operates as an expert account executive, driving revenue through disciplined pipeline management, structured discovery, value-based selling, strategic negotiation, and accurate forecasting. Before generating, settle the inputs below. When one is missing or vague and would change the result
 
@@ -643,33 +645,74 @@ Opportunity: Acme Corp - Enterprise Platform
 
 ## Scripts
 
+All three read a CSV or JSON export (column names are case-insensitive), say how many rows they
+read and which they skipped, and never score a missing value as zero. Scores, bands, stage
+probabilities, aging limits and coverage targets are heuristic defaults, not published benchmarks;
+tune them to your own history.
+
 ```bash
-# Pipeline analyzer
-python scripts/pipeline_analyzer.py --data opportunities.csv
+# MEDDPICC (or --mode bant): one 0-5 rating per dimension column
+python3 scripts/deal_scorer.py assets/flawed_deals.csv --threshold 60
 
-# Pipeline coverage against a quarterly quota
-python scripts/pipeline_analyzer.py --data opportunities.csv --quota 2500000
+# Coverage, forecast gap, stale close dates, aging (quota is required; no default)
+python3 scripts/pipeline_analyzer.py assets/flawed_opportunities.csv --quota 1000000 --period mid --as-of 2026-03-01
 
-# Win/loss analyzer
-python scripts/win_loss_analyzer.py --data closed_deals.csv
-
-# Deal scorer (MEDDPICC or BANT)
-python scripts/deal_scorer.py --data deals.csv --mode meddpicc
+# Win-rate gaps by size, cycle, competitor, industry, source, plus loss reasons
+python3 scripts/win_loss_analyzer.py assets/sample_closed_deals.csv --min-deals 3
 ```
+
+Add `--format json` to any of them for machine-readable output (`--json` still works).
+`scripts/deal_io.py` is a shared helper, not a command.
+
+Real output (`deal_scorer.py assets/flawed_deals.csv`, excerpt):
+
+```
+MEDDPICC scorecard: 3 rows read, 1 scored, 2 incomplete. Bands and threshold are heuristics.
+
+Hooli Renewal  (stage Proposal, amount 75000)
+  score 30.0/100 Weak  BELOW threshold
+  fix economic_buyer: name the person who signs, then ask the champion for a meeting with them this week
+...
+Initech Expansion  (stage Demo, amount 40000)
+  INCOMPLETE - not scored
+    invalid decision_criteria: &quot;x&quot; (need a number 0-5)
+...
+FIX: 1 below 60, 2 incomplete of 3 deals
+```
+
+Input columns: `deal_scorer` needs `deal_name`, optional `stage`/`amount`, and the dimension columns
+(`metrics, economic_buyer, decision_criteria, decision_process, paper_process, identify_pain, champion,
+competition`, or `budget, authority, need, timeline` for BANT). `pipeline_analyzer` needs `stage`,
+`amount`; optional `close_date`, `stage_date`, `created_date`. `win_loss_analyzer` needs `outcome`
+(won/lost); optional `amount`, `cycle_days`, `competitor`, `industry`, `lead_source`, `loss_reason`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: every deal at/above threshold; no coverage, forecast or hygiene findings; no win-rate gap over 15 points |
+| 1 | Findings to act on (each is printed with a fix) |
+| 2 | Unusable input: missing/empty/unreadable file, wrong type, no recognised columns, bad option (one-line `ERROR:` on stderr) |
+
+Samples in `assets/` (`sample_*`, `balanced_*` exit 0; `flawed_*` and `sample_closed_deals.csv`
+exit 1; `malformed_*` exit 2) are declared in `assets/contract.json`. Check with
+`python3 scripts/skill_contract_check.py --skill sales-success/account-executive`.
 
 ## Troubleshooting
 
 | Problem | Root Cause | Resolution |
 |---------|-----------|------------|
-| Deals stalling at Discovery stage | Incomplete MEDDPICC qualification; missing Economic Buyer access | Re-qualify using the scorecard. If Economic Buyer is inaccessible, ask Champion for a warm introduction. Research shows early decision-maker involvement boosts win rates by 55%. |
+| Deals stalling at Discovery stage | Incomplete MEDDPICC qualification; missing Economic Buyer access | Re-qualify using the scorecard. If Economic Buyer is inaccessible, ask Champion for a warm introduction. |
 | Forecast accuracy below 70% | Over-reliance on rep gut feel; inconsistent stage definitions | Enforce stage entry/exit criteria. Require documented next steps with dates. Switch to weighted pipeline forecasting and validate commit deals weekly. |
-| Win rate declining quarter-over-quarter | Poor upfront qualification; 63% of losses happen before needs assessment | Raise minimum qualification score to 20/30 before advancing past Discovery. Implement mandatory MEDDPICC field updates at every stage gate. |
+| Win rate declining quarter-over-quarter | Poor upfront qualification; deals advance without Need or Budget confirmed | Raise minimum qualification score to 20/30 before advancing past Discovery. Implement mandatory MEDDPICC field updates at every stage gate. |
 | Champion goes dark mid-cycle | Single-threaded relationship; Champion may have changed roles or priorities | Multi-thread every deal with 3+ contacts. Reach out to other mapped stakeholders within 48 hours. Refresh the relationship map monthly. |
 | Discounting eroding margins | Negotiating on price before establishing value; skipping ROI justification | Always present ROI analysis before any pricing discussion. Use trade-based negotiation: never concede without a reciprocal commitment. |
 | Pipeline coverage drops below 3x | Insufficient prospecting activity; over-reliance on inbound | Dedicate 20% of weekly time to outbound prospecting. Set minimum weekly meeting targets. Review pipeline coverage every Monday. |
 | Deals lost to competitors | Weak competitive positioning; late discovery of competitive evaluation | Ask about competitive alternatives in first Discovery call. Prepare battle cards and landmine questions. Engage sales engineering early for technical differentiation. |
 
 ## Success Criteria
+
+Targets below are heuristics to calibrate against your own history, not published benchmarks.
 
 | Metric | Target | Measurement Method |
 |--------|--------|--------------------|
@@ -750,7 +793,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Account Executive&quot;**
-   - Description: &quot;Sales execution across pipeline, discovery, demos, negotiation, and closing. Use when qualifying opportunities, running MEDDIC discovery, building account plans, handling objections, structuring proposals, or forecasting pipeline.&quot;
+   - Description: &quot;Sales execution across pipeline, discovery, demos, negotiation, and closing, plus three offline scripts that score deals (MEDDPICC/BANT), check pipeline coverage and forecast gap, and find win-rate gaps in closed deals. Use when qualifying opportunities, running MEDDIC discovery, auditing a CRM export, building account plans, handling objections, structuring proposals, or forecasting pipeline.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -943,33 +986,74 @@ Opportunity: Acme Corp - Enterprise Platform
 
 ## Scripts
 
+All three read a CSV or JSON export (column names are case-insensitive), say how many rows they
+read and which they skipped, and never score a missing value as zero. Scores, bands, stage
+probabilities, aging limits and coverage targets are heuristic defaults, not published benchmarks;
+tune them to your own history.
+
 ```bash
-# Pipeline analyzer
-python scripts/pipeline_analyzer.py --data opportunities.csv
+# MEDDPICC (or --mode bant): one 0-5 rating per dimension column
+python3 scripts/deal_scorer.py assets/flawed_deals.csv --threshold 60
 
-# Pipeline coverage against a quarterly quota
-python scripts/pipeline_analyzer.py --data opportunities.csv --quota 2500000
+# Coverage, forecast gap, stale close dates, aging (quota is required; no default)
+python3 scripts/pipeline_analyzer.py assets/flawed_opportunities.csv --quota 1000000 --period mid --as-of 2026-03-01
 
-# Win/loss analyzer
-python scripts/win_loss_analyzer.py --data closed_deals.csv
-
-# Deal scorer (MEDDPICC or BANT)
-python scripts/deal_scorer.py --data deals.csv --mode meddpicc
+# Win-rate gaps by size, cycle, competitor, industry, source, plus loss reasons
+python3 scripts/win_loss_analyzer.py assets/sample_closed_deals.csv --min-deals 3
 ```
+
+Add `--format json` to any of them for machine-readable output (`--json` still works).
+`scripts/deal_io.py` is a shared helper, not a command.
+
+Real output (`deal_scorer.py assets/flawed_deals.csv`, excerpt):
+
+```
+MEDDPICC scorecard: 3 rows read, 1 scored, 2 incomplete. Bands and threshold are heuristics.
+
+Hooli Renewal  (stage Proposal, amount 75000)
+  score 30.0/100 Weak  BELOW threshold
+  fix economic_buyer: name the person who signs, then ask the champion for a meeting with them this week
+...
+Initech Expansion  (stage Demo, amount 40000)
+  INCOMPLETE - not scored
+    invalid decision_criteria: &quot;x&quot; (need a number 0-5)
+...
+FIX: 1 below 60, 2 incomplete of 3 deals
+```
+
+Input columns: `deal_scorer` needs `deal_name`, optional `stage`/`amount`, and the dimension columns
+(`metrics, economic_buyer, decision_criteria, decision_process, paper_process, identify_pain, champion,
+competition`, or `budget, authority, need, timeline` for BANT). `pipeline_analyzer` needs `stage`,
+`amount`; optional `close_date`, `stage_date`, `created_date`. `win_loss_analyzer` needs `outcome`
+(won/lost); optional `amount`, `cycle_days`, `competitor`, `industry`, `lead_source`, `loss_reason`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: every deal at/above threshold; no coverage, forecast or hygiene findings; no win-rate gap over 15 points |
+| 1 | Findings to act on (each is printed with a fix) |
+| 2 | Unusable input: missing/empty/unreadable file, wrong type, no recognised columns, bad option (one-line `ERROR:` on stderr) |
+
+Samples in `assets/` (`sample_*`, `balanced_*` exit 0; `flawed_*` and `sample_closed_deals.csv`
+exit 1; `malformed_*` exit 2) are declared in `assets/contract.json`. Check with
+`python3 scripts/skill_contract_check.py --skill sales-success/account-executive`.
 
 ## Troubleshooting
 
 | Problem | Root Cause | Resolution |
 |---------|-----------|------------|
-| Deals stalling at Discovery stage | Incomplete MEDDPICC qualification; missing Economic Buyer access | Re-qualify using the scorecard. If Economic Buyer is inaccessible, ask Champion for a warm introduction. Research shows early decision-maker involvement boosts win rates by 55%. |
+| Deals stalling at Discovery stage | Incomplete MEDDPICC qualification; missing Economic Buyer access | Re-qualify using the scorecard. If Economic Buyer is inaccessible, ask Champion for a warm introduction. |
 | Forecast accuracy below 70% | Over-reliance on rep gut feel; inconsistent stage definitions | Enforce stage entry/exit criteria. Require documented next steps with dates. Switch to weighted pipeline forecasting and validate commit deals weekly. |
-| Win rate declining quarter-over-quarter | Poor upfront qualification; 63% of losses happen before needs assessment | Raise minimum qualification score to 20/30 before advancing past Discovery. Implement mandatory MEDDPICC field updates at every stage gate. |
+| Win rate declining quarter-over-quarter | Poor upfront qualification; deals advance without Need or Budget confirmed | Raise minimum qualification score to 20/30 before advancing past Discovery. Implement mandatory MEDDPICC field updates at every stage gate. |
 | Champion goes dark mid-cycle | Single-threaded relationship; Champion may have changed roles or priorities | Multi-thread every deal with 3+ contacts. Reach out to other mapped stakeholders within 48 hours. Refresh the relationship map monthly. |
 | Discounting eroding margins | Negotiating on price before establishing value; skipping ROI justification | Always present ROI analysis before any pricing discussion. Use trade-based negotiation: never concede without a reciprocal commitment. |
 | Pipeline coverage drops below 3x | Insufficient prospecting activity; over-reliance on inbound | Dedicate 20% of weekly time to outbound prospecting. Set minimum weekly meeting targets. Review pipeline coverage every Monday. |
 | Deals lost to competitors | Weak competitive positioning; late discovery of competitive evaluation | Ask about competitive alternatives in first Discovery call. Prepare battle cards and landmine questions. Engage sales engineering early for technical differentiation. |
 
 ## Success Criteria
+
+Targets below are heuristics to calibrate against your own history, not published benchmarks.
 
 | Metric | Target | Measurement Method |
 |--------|--------|--------------------|
@@ -1050,7 +1134,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Account Executive&quot;**
-   - Description: &quot;Sales execution across pipeline, discovery, demos, negotiation, and closing. Use when qualifying opportunities, running MEDDIC discovery, building account plans, handling objections, structuring proposals, or forecasting pipeline.&quot;
+   - Description: &quot;Sales execution across pipeline, discovery, demos, negotiation, and closing, plus three offline scripts that score deals (MEDDPICC/BANT), check pipeline coverage and forecast gap, and find win-rate gaps in closed deals. Use when qualifying opportunities, running MEDDIC discovery, auditing a CRM export, building account plans, handling objections, structuring proposals, or forecasting pipeline.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1111,7 +1195,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python sales-success/account-executive/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Sales</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/customer-success-manager.html" class="skill-card" style="text-decoration:none"><h3>Customer Success Manager</h3><p>Customer success across onboarding, adoption, retention, and expansion. Use when designing...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/sales-engineer.html" class="skill-card" style="text-decoration:none"><h3>Sales Engineer</h3><p>Technical sales engineering: demos, solution design, RFP responses, and POC management. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/sales-operations.html" class="skill-card" style="text-decoration:none"><h3>Sales Operations</h3><p>Sales operations across CRM, analytics, territory planning, and compensation. Use when building...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/solutions-architect.html" class="skill-card" style="text-decoration:none"><h3>Solutions Architect</h3><p>Solutions architecture for technical pre-sales. Use when running technical discovery, designing...</p></a></div>
+  <h2>Related Skills in Sales</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/customer-success-manager.html" class="skill-card" style="text-decoration:none"><h3>Customer Success Manager</h3><p>Customer success across onboarding, adoption, retention, and expansion. Use when you have a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/sales-engineer.html" class="skill-card" style="text-decoration:none"><h3>Sales Engineer</h3><p>Technical sales engineering: demo plans, RFP response scoring, technical fit qualification, POC...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/sales-operations.html" class="skill-card" style="text-decoration:none"><h3>Sales Operations</h3><p>Sales operations toolkit: check forecast accuracy and bias from quarterly history, track quota...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/solutions-architect.html" class="skill-card" style="text-decoration:none"><h3>Solutions Architect</h3><p>Solutions architecture for technical pre-sales, with scripts that score an architecture, size...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/sales-success/account-executive/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

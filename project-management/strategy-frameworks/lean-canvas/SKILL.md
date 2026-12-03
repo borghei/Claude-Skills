@@ -2,8 +2,8 @@
 name: lean-canvas
 description: >
   Sketches a one-page startup model as testable hypotheses: problem, early
-  adopters, value proposition, unfair advantage, riskiest assumptions. Use at
-  the idea, pre-product-market-fit or pivot stage, or for a fast model.
+  adopters, value proposition, unfair advantage, riskiest assumptions. Use when
+  you are at the idea, pre-product-market-fit or pivot stage, or need a fast model.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -24,7 +24,7 @@ metadata:
 
 The agent sketches a startup's model as hypotheses: problem and early adopter first, a one-sentence value proposition, three features, and an honest unfair advantage, then names the riskiest assumptions to test. Lean Canvas swaps four BMC blocks (resources, activities, partnerships, relationships) for problem, solution, key metrics and unfair advantage; block detail is in `references/lean-canvas-framework.md`.
 
-**Done looks like:** three problems for one specific segment, each with today's alternative; at least five early adopters named with their workaround; a UVP naming segment, outcome and differentiator; at most three features; channels testable within four weeks; price, LTV and CAC estimates; a North Star with inputs; the unfair advantage classified honestly (most startups: none yet, with a plan); the top assumptions with tests; `lean_canvas_validator.py` exits 0.
+**Done looks like:** three problems for one specific segment, each with today's alternative; at least five early adopters named with their workaround; a UVP naming segment, outcome and differentiator; at most three features; channels testable within four weeks; price, LTV and CAC estimates; a North Star with inputs; the unfair advantage classified honestly (most startups: none yet, with a plan); the top assumptions with tests; `lean_canvas_validator.py` prints PASS (exit 0).
 
 ## When to Use
 
@@ -46,28 +46,46 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-```bash
-# Restaurant shift-swap canvas: exit 0
-python3 project-management/strategy-frameworks/lean-canvas/scripts/lean_canvas_validator.py \
-  --input project-management/strategy-frameworks/lean-canvas/assets/sample_lean_canvas.json --format markdown
-```
+Run from the repository root. Input is a JSON canvas, positional or `--input`.
 
 ```bash
-# Idea-stage canvas with no alternatives, channels, pricing or North Star: exit 1
 python3 project-management/strategy-frameworks/lean-canvas/scripts/lean_canvas_validator.py \
-  --input project-management/strategy-frameworks/lean-canvas/assets/sample_lean_canvas_flawed.json --format markdown
+  project-management/strategy-frameworks/lean-canvas/assets/sample_lean_canvas_flawed.json
 ```
 
-```bash
-# Input schema and flags
-python3 project-management/strategy-frameworks/lean-canvas/scripts/lean_canvas_validator.py --help
+Real output (excerpt; exit 1):
+
+```text
+# Lean Canvas Validation: Idea
+
+Read 5/9 blocks populated, 0 assumption(s). Empty: channels, revenue_streams, cost_structure, key_metrics
+Findings: fail 4 | warn 14 | info 3
+
+## Findings
+- [fail] problem: no existing alternatives listed
+  - input: existing_alternatives: []
+  - fix: Write how the segment solves each problem today (spreadsheet, agency, 'live with it').
+...
+FIX 18 issue(s)
 ```
+
+Other runs: `assets/sample_lean_canvas.json` prints `PASS` (exit 0); `--format json` gives the same report as JSON; `--help` shows the input schema.
 
 ## Tools Overview
 
-`lean_canvas_validator.py` is the quality gate for this skill. **What the validator checks:** problems present (at most three) with existing alternatives; a target segment and at least five early adopters; UVP present, with the segment / outcome / differentiator flags set; at most three features; channels with a test plan and CAC; pricing model, price, LTV and a first-$10K MRR plan; burn, CAC and cost lines; a North Star and inputs; generic moats ("passion", "great team", "first mover"); an assumption register with tests. The UVP flags are self-reported, so read the sentence too.
+`scripts/lean_canvas_validator.py` is the quality gate. It checks: problems present (at most three) with existing alternatives; a specific target segment and at least five early adopters; UVP present with the segment / outcome / differentiator flags set and no buzzwords; at most three features; channels with a test plan and CAC; pricing model, price, LTV and a first-$10K MRR plan; burn, CAC and cost lines; a North Star and inputs; generic moats ("passion", "great team", "first mover"); an assumption register with tests. Thresholds (3 problems, 3 features, 5 early adopters, 2-4 input metrics) are heuristics from the Lean Canvas method, not external benchmarks. The UVP flags are self-reported, so read the sentence too.
 
-**Exit codes:** `0` no fail findings · `1` at least one fail (no problems or alternatives, no segment, no UVP, no features, no channels, no pricing model, no North Star) · `2` unreadable file, invalid JSON or a top level that is not an object. JSON by default, `--format markdown`, `--output FILE`.
+Every finding quotes the input value, names the block and gives a concrete fix; the three highest-ranked fixes are listed as next actions. There is no numeric score: a count of populated blocks is not quality.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No fail or warn findings (info items may still print) |
+| 1 | At least one fail or warn finding |
+| 2 | Unusable input: missing or unreadable file, invalid JSON, top level not an object, none of the nine canvas blocks present (for example `{}`), or a block of the wrong type |
+
+Flags: `--format text|json` (`markdown` is an alias for text), `--json` alias, `--output FILE`.
 
 ## Workflow
 
@@ -126,6 +144,7 @@ More with fixes: `references/lean-startup-anti-patterns.md`.
 | `scripts/lean_canvas_validator.py` | Lean Canvas completeness and quality audit |
 | `assets/sample_lean_canvas.json` | Restaurant shift-swap startup; exits 0 |
 | `assets/sample_lean_canvas_flawed.json` | Idea-stage canvas with gaps; exits 1 |
+| `assets/malformed_lean_canvas.json` | Invalid JSON; exits 2 |
 | `assets/lean_canvas_template.md` | Fill-in template |
 
 ## Reference Documentation

@@ -1,293 +1,199 @@
 #!/usr/bin/env python3
-"""Track quota attainment with pacing indicators and gap analysis.
+"""Quota attainment, pacing and gap analysis per rep.
 
-Reads rep performance data and quota assignments to calculate attainment,
-pacing against plan, and projected finish with required run rates.
+Reads one row per rep (quota, closed bookings, optional open pipeline) and, when
+you give the week of the quarter, projects the finish at the current run rate.
+Flags reps who will miss quota and says how much must still close.
 
 Usage:
-    python quota_calculator.py --data performance.csv --quarter Q1-2026
-    python quota_calculator.py --data performance.json --json
-    python quota_calculator.py --data performance.csv --weeks-elapsed 8 --total-weeks 13
+    python3 quota_calculator.py team.csv --weeks-elapsed 8 --total-weeks 13
+    python3 quota_calculator.py --data team.json --format json --quarter Q4-2026
+
+Input columns: rep (or name, rep_name), quota, closed (or closed_won, bookings).
+Optional: commit, best_case, pipeline (open amounts), team, ramping.
+
+Without --weeks-elapsed/--total-weeks the tool reports attainment and gap only;
+it does not assume a point in the quarter.
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 """
 
 import argparse
-import csv
 import json
-import os
 import sys
-from datetime import datetime
+
+from common import InputError, blocked, has_column, load_rows, money, num, pick
 
 
-ATTAINMENT_LABELS = {
-    (0, 50): ("Far Behind", "Critical intervention needed. Review pipeline and activity."),
-    (50, 75): ("Behind Plan", "Accelerate pipeline. Focus on commit and best-case deals."),
-    (75, 90): ("Tracking", "On pace with room to improve. Push best-case deals to commit."),
-    (90, 100): ("Near Target", "Close to plan. Focus on closing committed deals."),
-    (100, 150): ("At or Above", "Hitting quota. Pursue accelerators and overachievement."),
-    (150, 500): ("Crushing It", "Exceptional performance. Maximize accelerator earnings."),
-}
+def rep_record(row, i, weeks_elapsed, total_weeks, min_coverage, target_pct):
+    name = pick(row, ["rep", "name", "rep_name"]) or f"row {i}"
+    quota = num(pick(row, ["quota"]))
+    closed = num(pick(row, ["closed", "closed_won", "bookings"]))
+    if quota is None or quota <= 0:
+        return None, {"row": i, "rep": str(name), "reason": f"quota missing or not positive ({pick(row, ['quota']) or 'blank'})"}, []
+    if closed is None or closed < 0:
+        return None, {"row": i, "rep": str(name), "reason": f"closed missing or invalid ({pick(row, ['closed', 'closed_won', 'bookings'])!r})"}, []
+    stages = {k: num(pick(row, [k, alias])) for k, alias in
+              (("commit", "commit_pipeline"), ("best_case", "best_case_pipeline"), ("pipeline", "open_pipeline"))}
+    have_pipe = any(v is not None for v in stages.values())
+    open_pipe = sum(v for v in stages.values() if v is not None) if have_pipe else None
+    ramping = str(pick(row, ["ramping"]) or "").lower() in ("true", "1", "yes")
+    gap = max(quota - closed, 0.0)
+    rec = {"rep": str(name), "team": pick(row, ["team", "segment"]) or "", "ramping": ramping,
+           "quota": quota, "closed": closed, "attainment_pct": round(closed / quota * 100, 1),
+           "gap": round(gap, 2), "open_pipeline": open_pipe,
+           "required_win_rate_pct": None, "pacing": None, "projection": None}
+    if open_pipe is not None and gap > 0:
+        rec["required_win_rate_pct"] = round(gap / open_pipe * 100, 1) if open_pipe > 0 else None
+    if weeks_elapsed is not None:
+        remaining = total_weeks - weeks_elapsed
+        expected = quota * weeks_elapsed / total_weeks
+        run_rate = closed / weeks_elapsed
+        proj = closed + run_rate * remaining
+        rec["pacing"] = {"expected_at_pace": round(expected, 2), "delta": round(closed - expected, 2),
+                         "weeks_remaining": remaining}
+        rec["projection"] = {"weekly_run_rate": round(run_rate, 2), "projected_finish": round(proj, 2),
+                             "projected_attainment_pct": round(proj / quota * 100, 1),
+                             "required_weekly_rate": round(gap / remaining, 2) if remaining > 0 else None}
+    findings = []
+    tag = " (ramping)" if ramping else ""
+    if rec["projection"] is not None:
+        pa = rec["projection"]["projected_attainment_pct"]
+        if pa < target_pct and gap > 0:
+            rw = rec["projection"]["required_weekly_rate"]
+            findings.append({
+                "rule": "projected-miss", "where": f"{name}{tag}",
+                "quote": f"closed {money(closed)} of {money(quota)} after {weeks_elapsed:g}/{total_weeks:g} weeks; "
+                         f"run rate {money(rec['projection']['weekly_run_rate'])}/wk projects {pa}%",
+                "threshold": f"projected attainment < {target_pct:g}% of quota",
+                "fix": (f"Close {money(gap)} more: that is {money(rw)}/wk for {remaining:g} weeks versus "
+                        f"{money(rec['projection']['weekly_run_rate'])}/wk so far." if remaining > 0
+                        else f"Quarter is over: {money(gap)} short of quota.")})
+    if gap > 0 and open_pipe is not None and (weeks_elapsed is None or total_weeks - weeks_elapsed > 0):
+        if open_pipe < gap:
+            findings.append({
+                "rule": "pipeline-below-gap", "where": f"{name}{tag}",
+                "quote": f"gap {money(gap)} but open pipeline only {money(open_pipe)}",
+                "threshold": "open pipeline must at least equal the gap",
+                "fix": f"Add at least {money(gap - open_pipe)} of qualified pipeline, or re-forecast to "
+                       f"{money(closed + open_pipe)} at a 100% win rate."})
+        elif open_pipe < gap * min_coverage:
+            findings.append({
+                "rule": "thin-coverage", "where": f"{name}{tag}",
+                "quote": f"open pipeline {money(open_pipe)} is {open_pipe / gap:.1f}x the {money(gap)} gap",
+                "threshold": f"coverage < {min_coverage:g}x gap (--min-coverage; 3x is a common rule of thumb, a heuristic)",
+                "fix": f"Add {money(gap * min_coverage - open_pipe)} of pipeline to reach {min_coverage:g}x; "
+                       f"closing the gap needs a {rec['required_win_rate_pct']}% win rate today."})
+    return rec, None, findings
 
-COMMISSION_TIERS = [
-    (0, 50, 0.5),
-    (50, 100, 1.0),
-    (100, 150, 1.5),
-    (150, float("inf"), 2.0),
-]
+
+def run(rows, weeks_elapsed, total_weeks, min_coverage, target_pct):
+    for col, names in (("quota", ["quota"]), ("closed", ["closed", "closed_won", "bookings"])):
+        if not has_column(rows, names):
+            raise InputError(f"missing required column '{col}' (accepted: {', '.join(names)})")
+    recs, skipped, findings = [], [], []
+    for i, r in enumerate(rows, start=2):
+        rec, skip, fs = rep_record(r, i, weeks_elapsed, total_weeks, min_coverage, target_pct)
+        if skip:
+            skipped.append(skip)
+            continue
+        recs.append(rec)
+        findings.extend(fs)
+    if not recs:
+        raise InputError("no row had a positive quota and a numeric closed amount")
+    if skipped:
+        findings.append({
+            "rule": "unreadable-rows", "where": ", ".join(f"row {s['row']}" for s in skipped[:5]),
+            "quote": "; ".join(f"{s['rep']}: {s['reason']}" for s in skipped[:3]),
+            "threshold": "each rep needs a positive quota and a numeric closed amount",
+            "fix": "Correct these rows; they are excluded from team totals."})
+    tq, tc = sum(r["quota"] for r in recs), sum(r["closed"] for r in recs)
+    summary = {"reps": len(recs), "rows_skipped": len(skipped), "team_quota": round(tq, 2),
+               "team_closed": round(tc, 2), "team_attainment_pct": round(tc / tq * 100, 1),
+               "team_gap": round(max(tq - tc, 0), 2),
+               "reps_at_quota": sum(1 for r in recs if r["attainment_pct"] >= 100),
+               "weeks_elapsed": weeks_elapsed, "total_weeks": total_weeks,
+               "pacing": "not computed (no --weeks-elapsed/--total-weeks given)" if weeks_elapsed is None else "computed"}
+    if weeks_elapsed is not None:
+        pf = sum(r["projection"]["projected_finish"] for r in recs)
+        summary["team_projected_attainment_pct"] = round(pf / tq * 100, 1)
+    return {"summary": summary, "reps": recs, "skipped_rows": skipped, "findings": findings}
 
 
-def load_data(filepath):
-    """Load performance data from CSV or JSON file."""
-    ext = os.path.splitext(filepath)[1].lower()
-    if ext == ".json":
-        with open(filepath, "r") as f:
-            data = json.load(f)
-            return data if isinstance(data, list) else [data]
-    elif ext == ".csv":
-        with open(filepath, "r") as f:
-            return list(csv.DictReader(f))
+def next_actions(res):
+    acts, fs = [], res["findings"]
+    miss = [f for f in fs if f["rule"] in ("projected-miss", "pipeline-below-gap")]
+    if miss:
+        acts.append(f"Review {', '.join(sorted({f['where'] for f in miss})[:3])} first: they miss quota on current pipeline or pace.")
+    if any(f["rule"] == "thin-coverage" for f in fs):
+        acts.append("Source pipeline for the reps flagged thin-coverage before the next forecast call.")
+    if any(f["rule"] == "unreadable-rows" for f in fs):
+        acts.append("Fix the unreadable rows so team totals are complete.")
+    return acts[:3]
+
+
+def render_text(res):
+    s, out = res["summary"], []
+    out.append(f"Read {s['reps'] + s['rows_skipped']} rows: {s['reps']} reps used, {s['rows_skipped']} skipped. Pacing: {s['pacing']}.")
+    out.append(f"Team: {money(s['team_closed'])} of {money(s['team_quota'])} ({s['team_attainment_pct']}%), "
+               f"gap {money(s['team_gap'])}, {s['reps_at_quota']} rep(s) at 100%+."
+               + (f" Projected {s['team_projected_attainment_pct']}%." if "team_projected_attainment_pct" in s else ""))
+    out.append("")
+    out.append("| Rep | Quota | Closed | Attain % | Gap | Projected % | Open pipeline |")
+    out.append("|---|---:|---:|---:|---:|---:|---:|")
+    for r in sorted(res["reps"], key=lambda x: x["attainment_pct"]):
+        proj = f"{r['projection']['projected_attainment_pct']}" if r["projection"] else "n/a"
+        pipe = money(r["open_pipeline"]) if r["open_pipeline"] is not None else "n/a"
+        out.append(f"| {r['rep']}{' (R)' if r['ramping'] else ''} | {money(r['quota'])} | {money(r['closed'])} | "
+                   f"{r['attainment_pct']} | {money(r['gap'])} | {proj} | {pipe} |")
+    if res["findings"]:
+        out.append("")
+        out.append("Findings:")
+        for i, f in enumerate(res["findings"], 1):
+            out.append(f"{i}. [{f['rule']}] {f['where']}: {f['quote']}")
+            out.append(f"   Rule: {f['threshold']}")
+            out.append(f"   Fix: {f['fix']}")
+        out.append("")
+        out.append("Next actions:")
+        for i, a in enumerate(next_actions(res), 1):
+            out.append(f"{i}. {a}")
+        out.append("")
+        out.append(f"FIX {len(res['findings'])} issue(s)")
     else:
-        print(f"Error: Unsupported file format '{ext}'. Use .csv or .json.", file=sys.stderr)
-        sys.exit(1)
-
-
-def safe_float(value, default=0.0):
-    """Parse float safely."""
-    try:
-        return float(str(value).replace("$", "").replace(",", "").replace("%", "").strip())
-    except (ValueError, TypeError):
-        return default
-
-
-def calculate_commission_multiplier(attainment_pct):
-    """Calculate blended commission multiplier based on attainment tiers."""
-    for lo, hi, rate in COMMISSION_TIERS:
-        if attainment_pct <= hi:
-            return rate
-    return COMMISSION_TIERS[-1][2]
-
-
-def calculate_attainment(rep_data, weeks_elapsed, total_weeks):
-    """Calculate quota attainment and projections for a single rep."""
-    name = rep_data.get("name", rep_data.get("rep_name", rep_data.get("rep", "Unknown")))
-    quota = safe_float(rep_data.get("quota", 0))
-    closed = safe_float(rep_data.get("closed", rep_data.get("closed_won", rep_data.get("bookings", 0))))
-    commit = safe_float(rep_data.get("commit", rep_data.get("commit_pipeline", 0)))
-    best_case = safe_float(rep_data.get("best_case", rep_data.get("best_case_pipeline", 0)))
-    pipeline = safe_float(rep_data.get("pipeline", rep_data.get("open_pipeline", 0)))
-    team = rep_data.get("team", rep_data.get("segment", ""))
-    ramping = str(rep_data.get("ramping", "false")).lower() in ("true", "1", "yes")
-
-    if quota <= 0:
-        return None
-
-    # Core attainment
-    attainment_pct = round(closed / quota * 100, 1)
-
-    # Pacing
-    elapsed_pct = round(weeks_elapsed / total_weeks * 100, 1) if total_weeks > 0 else 0
-    expected_at_pace = round(quota * (weeks_elapsed / total_weeks), 2) if total_weeks > 0 else 0
-    pace_delta = round(closed - expected_at_pace, 2)
-    pace_status = "ahead" if pace_delta > 0 else "behind" if pace_delta < 0 else "on_pace"
-
-    # Projections
-    weeks_remaining = max(total_weeks - weeks_elapsed, 0)
-    if weeks_elapsed > 0:
-        weekly_run_rate = closed / weeks_elapsed
-        projected_finish = round(closed + (weekly_run_rate * weeks_remaining), 2)
-        projected_attainment = round(projected_finish / quota * 100, 1)
-    else:
-        weekly_run_rate = 0
-        projected_finish = closed
-        projected_attainment = attainment_pct
-
-    # Gap analysis
-    gap = max(quota - closed, 0)
-    required_weekly_rate = round(gap / weeks_remaining, 2) if weeks_remaining > 0 else gap
-    required_win_amount = gap
-
-    # Weighted pipeline check
-    weighted_pipeline = (commit * 0.90) + (best_case * 0.50) + (pipeline * 0.20)
-    coverage_of_gap = round(weighted_pipeline / gap, 2) if gap > 0 else float("inf")
-
-    # Commission tier
-    commission_multiplier = calculate_commission_multiplier(attainment_pct)
-
-    # Label
-    label = "Unknown"
-    advice = ""
-    for (lo, hi), (lbl, adv) in ATTAINMENT_LABELS.items():
-        if lo <= attainment_pct < hi:
-            label = lbl
-            advice = adv
-            break
-
-    return {
-        "rep_name": name,
-        "team": team,
-        "ramping": ramping,
-        "quota": round(quota, 2),
-        "closed": round(closed, 2),
-        "attainment_pct": attainment_pct,
-        "attainment_label": label,
-        "attainment_advice": advice,
-        "pacing": {
-            "weeks_elapsed": weeks_elapsed,
-            "total_weeks": total_weeks,
-            "elapsed_pct": elapsed_pct,
-            "expected_at_pace": expected_at_pace,
-            "pace_delta": pace_delta,
-            "pace_status": pace_status,
-        },
-        "projection": {
-            "weekly_run_rate": round(weekly_run_rate, 2),
-            "projected_finish": projected_finish,
-            "projected_attainment_pct": projected_attainment,
-        },
-        "gap_analysis": {
-            "gap_to_quota": round(gap, 2),
-            "required_weekly_rate": required_weekly_rate,
-            "weeks_remaining": weeks_remaining,
-            "commit_pipeline": round(commit, 2),
-            "best_case_pipeline": round(best_case, 2),
-            "open_pipeline": round(pipeline, 2),
-            "weighted_pipeline": round(weighted_pipeline, 2),
-            "coverage_of_gap": coverage_of_gap if coverage_of_gap != float("inf") else "N/A (no gap)",
-        },
-        "commission_multiplier": commission_multiplier,
-    }
-
-
-def format_human(results, team_summary):
-    """Format results for human-readable output."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("QUOTA ATTAINMENT REPORT")
-    lines.append(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
-    lines.append("=" * 70)
-
-    ts = team_summary
-    lines.append(f"\n  Team Summary")
-    lines.append(f"  Total Reps:           {ts['total_reps']}")
-    lines.append(f"  Team Quota:           ${ts['team_quota']:,.2f}")
-    lines.append(f"  Team Closed:          ${ts['team_closed']:,.2f}")
-    lines.append(f"  Team Attainment:      {ts['team_attainment_pct']}%")
-    lines.append(f"  Reps at 100%+:        {ts['reps_at_quota']} ({ts['pct_at_quota']}%)")
-    lines.append(f"  Reps Below 50%:       {ts['reps_below_50']}")
-    lines.append(f"  Team Gap:             ${ts['team_gap']:,.2f}")
-
-    lines.append(f"\n{'REP ATTAINMENT':^70}")
-    lines.append("-" * 70)
-    lines.append(
-        f"  {'Rep':<18} {'Quota':>10} {'Closed':>10} {'Attn%':>7} {'Pace':>8} "
-        f"{'Proj%':>7} {'Gap':>10}"
-    )
-    lines.append("  " + "-" * 62)
-
-    for r in sorted(results, key=lambda x: x["attainment_pct"], reverse=True):
-        pace = r["pacing"]["pace_status"]
-        pace_flag = "+" if pace == "ahead" else "-" if pace == "behind" else "="
-        ramp = " (R)" if r["ramping"] else ""
-        lines.append(
-            f"  {r['rep_name']:<18} ${r['quota']:>8,.0f} ${r['closed']:>8,.0f} "
-            f"{r['attainment_pct']:>6.1f}% {pace_flag:>7}  "
-            f"{r['projection']['projected_attainment_pct']:>6.1f}% "
-            f"${r['gap_analysis']['gap_to_quota']:>8,.0f}{ramp}"
-        )
-
-    lines.append(f"\n{'DETAILED ANALYSIS':^70}")
-    lines.append("-" * 70)
-
-    for r in sorted(results, key=lambda x: x["attainment_pct"]):
-        lines.append(f"\n  {r['rep_name']} [{r['attainment_label']}]")
-        lines.append(f"  {r['attainment_advice']}")
-        lines.append(f"  Closed: ${r['closed']:,.2f} / ${r['quota']:,.2f} ({r['attainment_pct']}%)")
-        lines.append(
-            f"  Pacing: ${r['pacing']['pace_delta']:+,.2f} vs plan "
-            f"(expected ${r['pacing']['expected_at_pace']:,.2f} at week {r['pacing']['weeks_elapsed']})"
-        )
-        lines.append(
-            f"  Projection: ${r['projection']['projected_finish']:,.2f} "
-            f"({r['projection']['projected_attainment_pct']}%) at current rate"
-        )
-        ga = r["gap_analysis"]
-        lines.append(
-            f"  Gap: ${ga['gap_to_quota']:,.2f} | "
-            f"Need ${ga['required_weekly_rate']:,.2f}/wk over {ga['weeks_remaining']} weeks"
-        )
-        lines.append(
-            f"  Pipeline: Commit ${ga['commit_pipeline']:,.2f} | "
-            f"Best Case ${ga['best_case_pipeline']:,.2f} | "
-            f"Open ${ga['open_pipeline']:,.2f}"
-        )
-        cov = ga["coverage_of_gap"]
-        cov_str = f"{cov}x" if isinstance(cov, (int, float)) else cov
-        lines.append(f"  Weighted Pipeline vs Gap: {cov_str}")
-        lines.append(f"  Commission Tier: {r['commission_multiplier']}x")
-
-    return "\n".join(lines)
+        out.append("")
+        out.append("PASS")
+    return "\n".join(out)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Track quota attainment with pacing and gap analysis."
-    )
-    parser.add_argument("--data", required=True, help="Path to rep performance CSV or JSON file")
-    parser.add_argument("--quarter", default=None, help="Quarter label (e.g., Q1-2026)")
-    parser.add_argument(
-        "--weeks-elapsed", type=int, default=6, help="Weeks elapsed in quarter (default: 6)"
-    )
-    parser.add_argument(
-        "--total-weeks", type=int, default=13, help="Total weeks in quarter (default: 13)"
-    )
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-
-    args = parser.parse_args()
-
-    if not os.path.exists(args.data):
-        print(f"Error: File not found: {args.data}", file=sys.stderr)
-        sys.exit(1)
-
-    reps = load_data(args.data)
-    if not reps:
-        print("Error: No rep data found in input file.", file=sys.stderr)
-        sys.exit(1)
-
-    results = []
-    for rep in reps:
-        result = calculate_attainment(rep, args.weeks_elapsed, args.total_weeks)
-        if result:
-            results.append(result)
-
-    if not results:
-        print("Error: No valid quota data found.", file=sys.stderr)
-        sys.exit(1)
-
-    # Team summary
-    team_quota = sum(r["quota"] for r in results)
-    team_closed = sum(r["closed"] for r in results)
-    reps_at_quota = sum(1 for r in results if r["attainment_pct"] >= 100)
-    reps_below_50 = sum(1 for r in results if r["attainment_pct"] < 50)
-
-    team_summary = {
-        "quarter": args.quarter or "Current",
-        "total_reps": len(results),
-        "team_quota": round(team_quota, 2),
-        "team_closed": round(team_closed, 2),
-        "team_attainment_pct": round(team_closed / team_quota * 100, 1) if team_quota > 0 else 0,
-        "team_gap": round(max(team_quota - team_closed, 0), 2),
-        "reps_at_quota": reps_at_quota,
-        "pct_at_quota": round(reps_at_quota / len(results) * 100, 1),
-        "reps_below_50": reps_below_50,
-    }
-
-    if args.json:
-        output = {"team_summary": team_summary, "rep_details": results}
-        print(json.dumps(output, indent=2))
-    else:
-        print(format_human(results, team_summary))
-
-    sys.exit(0 if team_summary["team_attainment_pct"] >= 80 else 1)
+    p = argparse.ArgumentParser(description="Quota attainment, pacing and gap analysis from a rep CSV/JSON.")
+    p.add_argument("input", nargs="?", help="rep performance .csv or .json")
+    p.add_argument("--data", help="same as the positional input")
+    p.add_argument("--quarter", default=None, help="label for the report, e.g. Q4-2026")
+    p.add_argument("--weeks-elapsed", type=float, default=None, help="weeks elapsed in the quarter (enables pacing)")
+    p.add_argument("--total-weeks", type=float, default=None, help="weeks in the quarter (enables pacing)")
+    p.add_argument("--target", type=float, default=100.0, help="projected attainment %% below which a rep is flagged (default 100)")
+    p.add_argument("--min-coverage", type=float, default=3.0, help="open pipeline / gap multiple (default 3, a heuristic)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    path = a.data or a.input
+    if not path:
+        return blocked("no input file given (pass a .csv or .json path)")
+    if (a.weeks_elapsed is None) != (a.total_weeks is None):
+        return blocked("give both --weeks-elapsed and --total-weeks, or neither")
+    if a.weeks_elapsed is not None and not (0 < a.weeks_elapsed <= a.total_weeks):
+        return blocked("--weeks-elapsed must be greater than 0 and not more than --total-weeks")
+    try:
+        res = run(load_rows(path), a.weeks_elapsed, a.total_weeks, a.min_coverage, a.target)
+    except InputError as exc:
+        return blocked(str(exc))
+    res["summary"]["quarter"] = a.quarter
+    res["next_actions"] = next_actions(res)
+    res["verdict"] = "PASS" if not res["findings"] else f"FIX {len(res['findings'])} issue(s)"
+    print(json.dumps(res, indent=2) if (a.json or a.format == "json") else render_text(res))
+    return 1 if res["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

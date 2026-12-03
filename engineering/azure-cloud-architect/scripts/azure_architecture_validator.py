@@ -13,7 +13,9 @@ Reads a workload YAML spec OR scans Bicep files for common Azure anti-patterns
   - Premium tier without justification
   - Default password / cred in deployment params
 
-Stdlib only. Markdown or JSON output.
+Stdlib only. Text (markdown) or JSON output.
+Exit codes: 0 no critical finding, 1 at least one critical finding, 2 unusable input.
+A section the spec leaves out is flagged as missing (a claim not made is not a control in place).
 
 Usage:
     python3 azure_architecture_validator.py --workload-config workload.yaml
@@ -155,9 +157,12 @@ def _scalar(s: str):
 
 # -- Workload spec rules --
 
+KNOWN_TOP = {"name", "tier", "compute", "data", "network", "identity", "security", "observability",
+             "operations", "reliability", "cost", "performance"}
+
 def validate_workload(spec: dict[str, Any]) -> list[Finding]:
     findings: list[Finding] = []
-    tier = spec.get("tier", 2)
+    tier = spec.get("tier")
     compute = spec.get("compute", {}) or {}
     data_services = spec.get("data", []) or []
     identity = spec.get("identity", {}) or {}
@@ -229,7 +234,26 @@ def validate_workload(spec: dict[str, Any]) -> list[Finding]:
                                     f"data[{i}].public_access", f"service={svc}",
                                     "Disable public network access. Use Private Endpoint."))
 
+    if tier is None:
+        findings.append(Finding("info", "WS000", "Workload tier not declared",
+                                "tier", "tier: (missing)",
+                                "Add `tier: 1|2|3`. Tier-1 rules (zone redundancy, multi-region) are skipped until it is set."))
+    for f in findings:
+        f.detail = _quote_spec_value(spec, f.location, f.detail)
     return findings
+
+
+def _quote_spec_value(spec: dict[str, Any], loc: str, fallback: str) -> str:
+    """Replace the canned detail with what the spec actually says (or that it says nothing)."""
+    cur: Any = spec
+    for part in loc.replace("]", "").replace("[", ".").split("."):
+        if isinstance(cur, list) and part.isdigit() and int(part) < len(cur):
+            cur = cur[int(part)]
+        elif isinstance(cur, dict) and part in cur:
+            cur = cur[part]
+        else:
+            return f"{loc}: not declared in the spec"
+    return f"{loc}={cur!r}"
 
 
 # -- Bicep/ARM scanning rules --
@@ -283,18 +307,22 @@ def parse_args() -> argparse.Namespace:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
+    p.add_argument("workload", nargs="?", help="Path to workload YAML spec (same as --workload-config)")
     p.add_argument("--workload-config", help="Path to workload YAML spec")
     p.add_argument("--bicep", nargs="*", default=[], help="Bicep file paths or globs (ARM JSON is not matched)")
     p.add_argument("--severity", choices=["info", "warning", "critical"], default="info")
-    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     p.add_argument("--output", help="Output file path")
     return p.parse_args()
 
 
 def render_markdown(findings: list[Finding], min_sev: str) -> str:
     rel = [f for f in findings if SEVERITY_LEVEL[f.severity] >= SEVERITY_LEVEL[min_sev]]
-    out = ["# Azure Architecture Validation Report", ""]
-    out.append(f"_Total findings (>= {min_sev}): {len(rel)}_")
+    crit = sum(1 for f in findings if f.severity == "critical")
+    verdict = f"FIX {crit} critical finding(s)" if crit else (f"PASS with {len(findings)} lower-severity finding(s)" if findings else "PASS")
+    out = ["# Azure Architecture Validation Report", "", f"**Verdict:** {verdict}", ""]
+    out.append(f"_Findings shown (>= {min_sev}): {len(rel)} of {len(findings)}_")
     out.append("")
     by_sev: dict[str, list[Finding]] = {}
     for f in rel:
@@ -308,7 +336,7 @@ def render_markdown(findings: list[Finding], min_sev: str) -> str:
         out.append("| Rule | Name | Location | Detail | Recommendation |")
         out.append("|------|------|----------|--------|----------------|")
         for f in items:
-            out.append(f"| {f.rule_id} | {f.rule_name} | `{f.location}` | {f.detail[:60]} | {f.recommendation[:80]} |")
+            out.append(f"| {f.rule_id} | {f.rule_name} | `{f.location}` | {f.detail} | {f.recommendation} |")
         out.append("")
     return "\n".join(out)
 
@@ -316,6 +344,8 @@ def render_markdown(findings: list[Finding], min_sev: str) -> str:
 def main() -> int:
     args = parse_args()
     findings: list[Finding] = []
+    read: list[str] = []
+    args.workload_config = args.workload_config or args.workload
     if args.workload_config:
         try:
             spec = parse_yaml(Path(args.workload_config).read_text())
@@ -325,7 +355,12 @@ def main() -> int:
         if not isinstance(spec, dict) or not spec:
             print(f"error: {args.workload_config} is not a workload spec (expected a YAML mapping)", file=sys.stderr)
             return 2
+        if not (set(spec) & KNOWN_TOP):
+            print(f"error: {args.workload_config} has none of the spec sections "
+                  f"({', '.join(sorted(KNOWN_TOP))}); see references/workload-spec.md", file=sys.stderr)
+            return 2
         findings.extend(validate_workload(spec))
+        read.append(f"spec {args.workload_config} (sections: {', '.join(k for k in spec if k in KNOWN_TOP)})")
     bicep_files: list[str] = []
     for s in args.bicep:
         if "*" in s:
@@ -337,17 +372,26 @@ def main() -> int:
         return 2
     for f in bicep_files:
         try:
-            findings.extend(scan_bicep_file(f, Path(f).read_text()))
-        except OSError as e:
+            text = Path(f).read_text()
+        except (OSError, UnicodeDecodeError) as e:
             print(f"error: cannot read {f}: {e}", file=sys.stderr)
             return 2
+        if not re.search(r"^\s*(resource|module|param|var|targetScope)\b", text, re.MULTILINE):
+            print(f"error: {f} does not look like Bicep (no resource/module/param/var/targetScope declaration)",
+                  file=sys.stderr)
+            return 2
+        findings.extend(scan_bicep_file(f, text))
+        read.append(f"bicep {f} ({text.count(chr(10)) + 1} lines, {len(re.findall(r'^\s*resource\b', text, re.MULTILINE))} resources)")
     if not args.workload_config and not bicep_files:
         print("error: provide --workload-config or --bicep", file=sys.stderr)
         return 2
-    if args.format == "json":
-        out = json.dumps({"findings": [asdict(f) for f in findings]}, indent=2)
+    crit = sum(1 for f in findings if f.severity == "critical")
+    if args.json or args.format == "json":
+        out = json.dumps({"verdict": f"FIX {crit} critical" if crit else "PASS",
+                          "read": read, "findings": [asdict(f) for f in findings]}, indent=2)
     else:
         out = render_markdown(findings, args.severity)
+        out += "\n\nRead: " + "; ".join(read) + "\n"
     if args.output:
         Path(args.output).write_text(out)
         print(f"wrote {args.output}", file=sys.stderr)

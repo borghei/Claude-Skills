@@ -1,0 +1,1 @@
+{"dpc": 4, "ei": 1.0, "confidentiality": 0.5, "integrity": 0.25, "availability": 0, "malicious": true, "regimes": ["gdpr", "nis2", "pci"], "t0": "2026-04-10T08:00:00"}

@@ -5,7 +5,8 @@ authored markdown document before it is converted to HTML.
 
 Reports unresolved references, duplicate labels, unlabelled figures and tables,
 labels nobody references, forward references, and figures missing alt text.
-Exits non-zero when blocking findings exist, so it drops straight into CI.
+Exit codes: 0 clean, 1 blocking findings, 2 unusable input (missing, unreadable,
+not UTF-8, or empty). Every finding quotes the offending source line.
 
 Usage:
     python3 crossref_auditor.py --input report.md
@@ -30,14 +31,29 @@ PLACEHOLDER_ALT = {"", "image", "img", "figure", "chart", "graph", "screenshot",
                    "diagram", "picture", "photo", "todo", "tbd"}
 
 
+def unusable(message: str) -> int:
+    """Print a one-line unusable-input message and return exit code 2."""
+    print(f"error: {message}", file=sys.stderr)
+    return 2
+
+
 def read_lines(path: Path) -> List[str]:
     """Read a markdown file into a list of lines."""
     try:
-        return path.read_text(encoding="utf-8").replace("\r\n", "\n").split("\n")
+        text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
-        raise SystemExit(f"error: input file not found: {path}")
+        raise SystemExit(unusable(f"input file not found: {path}"))
     except UnicodeDecodeError:
-        raise SystemExit(f"error: {path} is not valid UTF-8 text")
+        raise SystemExit(unusable(f"{path} is not valid UTF-8 text"))
+    except OSError as exc:
+        raise SystemExit(unusable(f"cannot read {path} ({exc.strerror})"))
+    if not text.strip():
+        raise SystemExit(unusable(f"{path} is empty; nothing to audit"))
+    if "\x00" in text:
+        raise SystemExit(unusable(f"{path} contains NUL bytes; not a markdown text file"))
+    if not any(HEADING_RE.match(l) for l in text.split("\n")):
+        raise SystemExit(unusable(f"{path} has no markdown headings; not a structured document"))
+    return text.replace("\r\n", "\n").split("\n")
 
 
 def scan(lines: List[str]) -> Dict[str, Any]:
@@ -75,7 +91,7 @@ def scan(lines: List[str]) -> Dict[str, Any]:
                 "caption": caption.group("caption").strip(),
                 "label": f"tbl:{label.group(2)}" if label else None,
             })
-    return {"labels": labels, "refs": refs, "figures": figures, "tables": tables,
+    return {"lines": lines, "labels": labels, "refs": refs, "figures": figures, "tables": tables,
             "headings": [(len(m.group(1)), m.group(2), i)
                          for i, line in enumerate(lines, start=1)
                          if (m := HEADING_RE.match(line.strip()))]}
@@ -141,6 +157,8 @@ def audit(scanned: Dict[str, Any]) -> List[Dict[str, Any]]:
             out.append(finding("error", "HEADING_SKIP", current[2],
                                f"heading jumps from h{prev[0]} to h{current[0]}",
                                "never skip a level; screen-reader outlines depend on it"))
+    for item in out:
+        item["quote"] = scanned["lines"][item["line"] - 1].strip()[:120]
     return sorted(out, key=lambda f: (f["line"], f["code"]))
 
 
@@ -165,12 +183,16 @@ def output(findings: List[Dict[str, Any]], scanned: Dict[str, Any],
           f"{summary['references']} references\n")
     if not findings:
         print("  no findings - labelling and references are clean")
+    if not scanned["headings"] and not findings:
+        print("  note: no headings found; heading hierarchy was not checked")
     for sev in ("error", "warning", "info"):
         for f in [x for x in findings if x["severity"] == sev]:
             print(f"  [{sev.upper():<7}] line {f['line']:>4}  {f['code']}: {f['message']}")
+            print(f"                       > {f['quote']}")
             print(f"                       fix: {f['fix']}")
     print(f"\n{counts['error']} error, {counts['warning']} warning, {counts['info']} info")
-    print(f"GATE ({threshold}+): {'FAIL' if blocking else 'PASS'}")
+    print(f"{'FIX ' + str(len(blocking)) + ' blocking issue(s)' if blocking else 'PASS'}"
+          f" (gate: {threshold} and above)")
     return len(blocking)
 
 
@@ -184,9 +206,12 @@ def main() -> None:
                         help="lowest severity that fails the gate (default: error)")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     parser.add_argument("--no-gate", action="store_true",
                         help="always exit 0, even when findings block (report-only mode)")
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
 
     try:
         scanned = scan(read_lines(Path(args.input)))
@@ -195,9 +220,9 @@ def main() -> None:
         raise
     except Exception as exc:  # noqa: BLE001 - surface an actionable message
         print(f"error: audit failed ({type(exc).__name__}: {exc})", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     if blocking and not args.no_gate:
-        sys.exit(2)  # 2 = gate failed (1 is reserved for tool errors)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

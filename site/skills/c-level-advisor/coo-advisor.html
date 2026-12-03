@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Coo Advisor - Claude Skills</title>
-  <meta name="description" content="Operations leadership advisor on business operations, process optimization, and scaling infrastructure. Use when designing operational processes, planning headcount capacity, optimizing vendors, or sc">
+  <meta name="description" content="Operations leadership advisor with three checkers: KPIs against your targets, process bottlenecks and automation candidates, and quarterly headcount capacity. Use when designing operational processes,">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/coo-advisor.html">
   <meta property="og:title" content="Coo Advisor - Claude Skills">
-  <meta property="og:description" content="Operations leadership advisor on business operations, process optimization, and scaling infrastructure. Use when designing operational processes, planning headcount capacity, optimizing vendors, or sc">
+  <meta property="og:description" content="Operations leadership advisor with three checkers: KPIs against your targets, process bottlenecks and automation candidates, and quarterly headcount capacity. Use when designing operational processes,">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/coo-advisor.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Coo Advisor", "description": "Operations leadership advisor on business operations, process optimization, and scaling infrastructure. Use when designing operational processes, planning headcount capacity, optimizing vendors, or scaling operations.", "applicationCategory": "C-Level Advisory", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/c-level-advisor/coo-advisor.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Coo Advisor", "description": "Operations leadership advisor with three checkers: KPIs against your targets, process bottlenecks and automation candidates, and quarterly headcount capacity. Use when designing operational processes, checking operational KPIs, planning headcount capacity, finding bottlenecks, or scaling operations.", "applicationCategory": "C-Level Advisory", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/c-level-advisor/coo-advisor.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Coo Advisor</h1>
-    <p class="page-subtitle">Operations leadership advisor on business operations, process optimization, and scaling infrastructure. Use when designing operational processes, planning headcount capacity, optimizing vendors, or scaling operations.</p>
-    <div class="badge-bar"><span class="badge badge-domain">C-Level Advisory</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span></div>
+    <p class="page-subtitle">Operations leadership advisor with three checkers: KPIs against your targets, process bottlenecks and automation candidates, and quarterly headcount capacity. Use when designing operational processes, checking operational KPIs, planning headcount capacity, finding bottlenecks, or scaling operations.</p>
+    <div class="badge-bar"><span class="badge badge-domain">C-Level Advisory</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">operations</span><span class="tag">process</span><span class="tag">scaling</span><span class="tag">efficiency</span><span class="tag">execution</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,14 +395,12 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Coo Advisor (C-Level Advisory domain).
 
-Operations leadership advisor on business operations, process optimization, and scaling infrastructure. Use when designing operational processes, planning headcount capacity, optimizing vendors, or scaling operations.
+Operations leadership advisor with three checkers: KPIs against your targets, process bottlenecks and automation candidates, and quarterly headcount capacity. Use when designing operational processes, checking operational KPIs, planning headcount capacity, finding bottlenecks, or scaling operations.
 
 The agent acts as a fractional COO, providing operational strategy and process design grounded in maturity-model thinking and data-driven optimization. Operations advice depends most on which process is in scope, the company&#x27;s operating maturity, and the volume it has to handle. Settle the inputs be
 
 ## Your Key Capabilities
-- 1. operational_kpi_tracker.py
-- 2. process_efficiency_scorer.py
-- 3. capacity_modeler.py
+- Exit codes
 
 ## Frameworks &amp; Templates You Know
 - BCP Framework
@@ -423,14 +423,12 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Coo Advisor (C-Level Advisory domain).
 
-Operations leadership advisor on business operations, process optimization, and scaling infrastructure. Use when designing operational processes, planning headcount capacity, optimizing vendors, or scaling operations.
+Operations leadership advisor with three checkers: KPIs against your targets, process bottlenecks and automation candidates, and quarterly headcount capacity. Use when designing operational processes, checking operational KPIs, planning headcount capacity, finding bottlenecks, or scaling operations.
 
 The agent acts as a fractional COO, providing operational strategy and process design grounded in maturity-model thinking and data-driven optimization. Operations advice depends most on which process is in scope, the company&#x27;s operating maturity, and the volume it has to handle. Settle the inputs be
 
 ## Your Key Capabilities
-- 1. operational_kpi_tracker.py
-- 2. process_efficiency_scorer.py
-- 3. capacity_modeler.py
+- Exit codes
 
 ## Frameworks &amp; Templates You Know
 - BCP Framework
@@ -543,10 +541,10 @@ Required HC = Volume / (Productivity x Utilization)
 
 Volume:       Work units per period
 Productivity: Units per person per period
-Utilization:  Available time percentage (typically 75-85%)
+Utilization:  Available time percentage (commonly 75-85%; a rule of thumb, use your own measured figure)
 ```
 
-**Adjustment factors**: Attrition rate (10-20%), ramp time for new hires, seasonal variation, growth assumptions.
+**Adjustment factors**: Attrition rate (use your own measured figure), ramp time for new hires, seasonal variation, growth assumptions.
 
 ## Automation Priority Matrix
 
@@ -632,8 +630,8 @@ Optimization targets:
   Revised productivity: 10 customers/person/month
   Required HC at 80 customers/month: 80 / (10 x 0.80) = 10 FTEs
 
-Investment: 1 eng sprint for automation + $15K/yr portal tooling
-ROI: Handles 2x volume with 43% fewer incremental hires
+Investment: 1 eng sprint for automation + $X/yr portal tooling (illustrative; use your quote)
+ROI: Handles 2x volume with fewer incremental hires (illustrative: 10 FTEs vs 7 at the current rate)
 ```
 
 ## Budget Variance Analysis
@@ -647,47 +645,43 @@ ROI: Handles 2x volume with 43% fewer incremental hires
 
 ## Tool Reference
 
-### 1. operational_kpi_tracker.py
+Three stdlib-only tools read a JSON file you supply. They have no built-in targets, adjustment factors or costs: a missing value is listed as &quot;not scored&quot; or &quot;not applied&quot;, never filled in or counted as zero. Samples live in `assets/` (`sample_*` exits 0, `flawed_*` exits 1, `malformed_*` exits 2).
 
-Tracks operational KPIs across efficiency, quality, and scalability categories. Calculates health scores, detects trends, flags at-risk metrics, and generates improvement recommendations.
+Common flags: input file as the positional argument or `--input`, `--format text|json` (`--json` is an alias).
 
-```bash
-python scripts/operational_kpi_tracker.py --input kpi_data.json --json
-python scripts/operational_kpi_tracker.py --input kpi_data.json
-```
+| Tool | Input | Reports |
+|------|-------|---------|
+| `scripts/operational_kpi_tracker.py` | `{&quot;kpis&quot;: {&quot;efficiency&quot;: {&quot;cycle_time&quot;: {&quot;actual&quot;: 28, &quot;target&quot;: 16, &quot;history&quot;: [..]}}}}` | Metrics more than 10% off your target, worsening trends, the value to reach |
+| `scripts/process_efficiency_scorer.py` | `{&quot;processes&quot;: [{&quot;name&quot;, &quot;metrics&quot;, &quot;targets&quot;, &quot;steps&quot;: [..]}]}` | Target misses, bottleneck steps, automation candidates on the Priority Matrix |
+| `scripts/capacity_modeler.py` | `{&quot;teams&quot;: [{&quot;name&quot;, &quot;current_headcount&quot;, &quot;volume_per_period&quot;, &quot;productivity_per_person&quot;, &quot;utilization_pct&quot;}], &quot;adjustments&quot;: {..}}` | Required headcount per quarter, hires, hiring-plan table, cost when rates are given |
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with KPI categories, metrics, targets, and actuals over time |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+Thresholds (10% target tolerance, 5% trend change, step bottleneck limits, 40 manual hours/month as &quot;high value&quot;) are internal heuristics and are labelled so in the output. Optional capacity inputs: `quarterly_growth_rate_pct`, `seasonal_factors`, `adjustments.attrition_rate_pct`, `adjustments.ramp_factor`, `adjustments.buffer_pct`, `cost_per_fte_annual`, `recruiting_cost_pct_of_salary`, `onboarding_cost_per_hire`.
 
-### 2. process_efficiency_scorer.py
-
-Scores process efficiency across cycle time, first-time completion rate, cost per transaction, automation rate, error rate, and rework percentage. Identifies bottlenecks and prioritizes improvement opportunities.
+Real run:
 
 ```bash
-python scripts/process_efficiency_scorer.py --input processes.json --json
-python scripts/process_efficiency_scorer.py --input processes.json
+python3 scripts/operational_kpi_tracker.py assets/flawed_kpis.json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with process definitions, step-level metrics, and benchmarks |
-| `--json` | optional | Output in JSON format instead of human-readable text |
-
-### 3. capacity_modeler.py
-
-Models headcount capacity requirements using the formula: Required HC = Volume / (Productivity x Utilization). Factors in attrition, ramp time, seasonal variation, and growth projections.
-
-```bash
-python scripts/capacity_modeler.py --input capacity_data.json --json
-python scripts/capacity_modeler.py --input capacity_data.json
+```
+OPERATIONAL KPI CHECK  Slow Co (flawed)
+Read: 8 metrics scored, 4 not scored
+...
+FINDINGS
+  1. quality.error_rate: actual=6.5, target=2 (225% off)
+     rule: misses target by more than 10% (internal heuristic)
+     fix: reduce error_rate from 6.5 to &lt;= 2
+...
+FIX 5 issues
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with volume forecasts, productivity rates, utilization targets, and adjustment factors |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS: ...`) |
+| 1 | Findings to act on (`FIX n issues`); each has the quoted value, the rule and a fix |
+| 2 | Unusable input: missing, empty, invalid JSON, wrong shape, or nothing scorable (`BLOCKED: &lt;reason&gt;` on stderr) |
 
 ---
 
@@ -695,10 +689,10 @@ python scripts/capacity_modeler.py --input capacity_data.json
 
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
-| KPI dashboard shows green but operations feel broken | Metrics not measuring what matters or targets set too loosely | Audit KPIs against actual customer/team complaints; tighten targets to match industry benchmarks |
+| KPI dashboard shows green but operations feel broken | Metrics not measuring what matters or targets set too loosely | Audit KPIs against actual customer/team complaints; tighten targets to what customers and the team actually experience |
 | Process documentation exists but nobody follows it | Documentation created top-down without practitioner input | Rebuild SOPs with process owners; validate with frontline team; schedule quarterly reviews |
 | Automation projects stall after initial wins | Quick wins captured but strategic projects lack sustained investment | Use Automation Priority Matrix; assign dedicated owners to strategic projects; protect automation budget |
-| Capacity model consistently under-predicts needs | Ramp time, attrition, or seasonal variation not factored | Add adjustment factors for attrition (10-20%), ramp time (3-6 months), and seasonal peaks |
+| Capacity model consistently under-predicts needs | Ramp time, attrition, or seasonal variation not factored | Add adjustment factors for attrition (measured from your own HR data), ramp time (measured for your roles), and seasonal peaks |
 | Operating rhythm meetings feel unproductive | Meetings lack defined purpose, output, or decision rights | Redesign each meeting using the Operating Rhythm table; require agenda, output artifact, and decision owner |
 | Vendor performance degrading without consequence | No SLA monitoring or regular performance reviews | Implement quarterly vendor scorecards; tie contract renewal to SLA compliance |
 
@@ -722,7 +716,7 @@ python scripts/capacity_modeler.py --input capacity_data.json
 
 **Out of scope:** IT infrastructure management (use engineering/ skills), HR policy design (use hr-operations/ skills), financial planning and FP&amp;A (use finance/ skills), product operations (use cpo-advisor), and real-time monitoring system implementation. Tools analyze operational data snapshots; continuous monitoring requires integration with operational platforms.
 
-**Limitations:** Capacity modeling assumes stable productivity rates; significant process changes invalidate projections. KPI benchmarks are based on aggregate industry data and vary by company size, vertical, and operating model. Process efficiency scoring requires accurate step-level timing data that may not be available without process mining tools.
+**Limitations:** Capacity modeling assumes stable productivity rates; significant process changes invalidate projections. The tools carry no industry benchmarks: targets come from the user&#x27;s file. Process efficiency scoring requires accurate step-level timing data that may not be available without process mining tools.
 
 ---
 
@@ -761,7 +755,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Coo Advisor&quot;**
-   - Description: &quot;Operations leadership advisor on business operations, process optimization, and scaling infrastructure. Use when designing operational processes, planning headcount capacity, optimizing vendors, or scaling operations.&quot;
+   - Description: &quot;Operations leadership advisor with three checkers: KPIs against your targets, process bottlenecks and automation candidates, and quarterly headcount capacity. Use when designing operational processes, checking operational KPIs, planning headcount capacity, finding bottlenecks, or scaling operations.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -866,10 +860,10 @@ Required HC = Volume / (Productivity x Utilization)
 
 Volume:       Work units per period
 Productivity: Units per person per period
-Utilization:  Available time percentage (typically 75-85%)
+Utilization:  Available time percentage (commonly 75-85%; a rule of thumb, use your own measured figure)
 ```
 
-**Adjustment factors**: Attrition rate (10-20%), ramp time for new hires, seasonal variation, growth assumptions.
+**Adjustment factors**: Attrition rate (use your own measured figure), ramp time for new hires, seasonal variation, growth assumptions.
 
 ## Automation Priority Matrix
 
@@ -955,8 +949,8 @@ Optimization targets:
   Revised productivity: 10 customers/person/month
   Required HC at 80 customers/month: 80 / (10 x 0.80) = 10 FTEs
 
-Investment: 1 eng sprint for automation + $15K/yr portal tooling
-ROI: Handles 2x volume with 43% fewer incremental hires
+Investment: 1 eng sprint for automation + $X/yr portal tooling (illustrative; use your quote)
+ROI: Handles 2x volume with fewer incremental hires (illustrative: 10 FTEs vs 7 at the current rate)
 ```
 
 ## Budget Variance Analysis
@@ -970,47 +964,43 @@ ROI: Handles 2x volume with 43% fewer incremental hires
 
 ## Tool Reference
 
-### 1. operational_kpi_tracker.py
+Three stdlib-only tools read a JSON file you supply. They have no built-in targets, adjustment factors or costs: a missing value is listed as &quot;not scored&quot; or &quot;not applied&quot;, never filled in or counted as zero. Samples live in `assets/` (`sample_*` exits 0, `flawed_*` exits 1, `malformed_*` exits 2).
 
-Tracks operational KPIs across efficiency, quality, and scalability categories. Calculates health scores, detects trends, flags at-risk metrics, and generates improvement recommendations.
+Common flags: input file as the positional argument or `--input`, `--format text|json` (`--json` is an alias).
 
-```bash
-python scripts/operational_kpi_tracker.py --input kpi_data.json --json
-python scripts/operational_kpi_tracker.py --input kpi_data.json
-```
+| Tool | Input | Reports |
+|------|-------|---------|
+| `scripts/operational_kpi_tracker.py` | `{&quot;kpis&quot;: {&quot;efficiency&quot;: {&quot;cycle_time&quot;: {&quot;actual&quot;: 28, &quot;target&quot;: 16, &quot;history&quot;: [..]}}}}` | Metrics more than 10% off your target, worsening trends, the value to reach |
+| `scripts/process_efficiency_scorer.py` | `{&quot;processes&quot;: [{&quot;name&quot;, &quot;metrics&quot;, &quot;targets&quot;, &quot;steps&quot;: [..]}]}` | Target misses, bottleneck steps, automation candidates on the Priority Matrix |
+| `scripts/capacity_modeler.py` | `{&quot;teams&quot;: [{&quot;name&quot;, &quot;current_headcount&quot;, &quot;volume_per_period&quot;, &quot;productivity_per_person&quot;, &quot;utilization_pct&quot;}], &quot;adjustments&quot;: {..}}` | Required headcount per quarter, hires, hiring-plan table, cost when rates are given |
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with KPI categories, metrics, targets, and actuals over time |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+Thresholds (10% target tolerance, 5% trend change, step bottleneck limits, 40 manual hours/month as &quot;high value&quot;) are internal heuristics and are labelled so in the output. Optional capacity inputs: `quarterly_growth_rate_pct`, `seasonal_factors`, `adjustments.attrition_rate_pct`, `adjustments.ramp_factor`, `adjustments.buffer_pct`, `cost_per_fte_annual`, `recruiting_cost_pct_of_salary`, `onboarding_cost_per_hire`.
 
-### 2. process_efficiency_scorer.py
-
-Scores process efficiency across cycle time, first-time completion rate, cost per transaction, automation rate, error rate, and rework percentage. Identifies bottlenecks and prioritizes improvement opportunities.
+Real run:
 
 ```bash
-python scripts/process_efficiency_scorer.py --input processes.json --json
-python scripts/process_efficiency_scorer.py --input processes.json
+python3 scripts/operational_kpi_tracker.py assets/flawed_kpis.json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with process definitions, step-level metrics, and benchmarks |
-| `--json` | optional | Output in JSON format instead of human-readable text |
-
-### 3. capacity_modeler.py
-
-Models headcount capacity requirements using the formula: Required HC = Volume / (Productivity x Utilization). Factors in attrition, ramp time, seasonal variation, and growth projections.
-
-```bash
-python scripts/capacity_modeler.py --input capacity_data.json --json
-python scripts/capacity_modeler.py --input capacity_data.json
+```
+OPERATIONAL KPI CHECK  Slow Co (flawed)
+Read: 8 metrics scored, 4 not scored
+...
+FINDINGS
+  1. quality.error_rate: actual=6.5, target=2 (225% off)
+     rule: misses target by more than 10% (internal heuristic)
+     fix: reduce error_rate from 6.5 to &lt;= 2
+...
+FIX 5 issues
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with volume forecasts, productivity rates, utilization targets, and adjustment factors |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS: ...`) |
+| 1 | Findings to act on (`FIX n issues`); each has the quoted value, the rule and a fix |
+| 2 | Unusable input: missing, empty, invalid JSON, wrong shape, or nothing scorable (`BLOCKED: &lt;reason&gt;` on stderr) |
 
 ---
 
@@ -1018,10 +1008,10 @@ python scripts/capacity_modeler.py --input capacity_data.json
 
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
-| KPI dashboard shows green but operations feel broken | Metrics not measuring what matters or targets set too loosely | Audit KPIs against actual customer/team complaints; tighten targets to match industry benchmarks |
+| KPI dashboard shows green but operations feel broken | Metrics not measuring what matters or targets set too loosely | Audit KPIs against actual customer/team complaints; tighten targets to what customers and the team actually experience |
 | Process documentation exists but nobody follows it | Documentation created top-down without practitioner input | Rebuild SOPs with process owners; validate with frontline team; schedule quarterly reviews |
 | Automation projects stall after initial wins | Quick wins captured but strategic projects lack sustained investment | Use Automation Priority Matrix; assign dedicated owners to strategic projects; protect automation budget |
-| Capacity model consistently under-predicts needs | Ramp time, attrition, or seasonal variation not factored | Add adjustment factors for attrition (10-20%), ramp time (3-6 months), and seasonal peaks |
+| Capacity model consistently under-predicts needs | Ramp time, attrition, or seasonal variation not factored | Add adjustment factors for attrition (measured from your own HR data), ramp time (measured for your roles), and seasonal peaks |
 | Operating rhythm meetings feel unproductive | Meetings lack defined purpose, output, or decision rights | Redesign each meeting using the Operating Rhythm table; require agenda, output artifact, and decision owner |
 | Vendor performance degrading without consequence | No SLA monitoring or regular performance reviews | Implement quarterly vendor scorecards; tie contract renewal to SLA compliance |
 
@@ -1045,7 +1035,7 @@ python scripts/capacity_modeler.py --input capacity_data.json
 
 **Out of scope:** IT infrastructure management (use engineering/ skills), HR policy design (use hr-operations/ skills), financial planning and FP&amp;A (use finance/ skills), product operations (use cpo-advisor), and real-time monitoring system implementation. Tools analyze operational data snapshots; continuous monitoring requires integration with operational platforms.
 
-**Limitations:** Capacity modeling assumes stable productivity rates; significant process changes invalidate projections. KPI benchmarks are based on aggregate industry data and vary by company size, vertical, and operating model. Process efficiency scoring requires accurate step-level timing data that may not be available without process mining tools.
+**Limitations:** Capacity modeling assumes stable productivity rates; significant process changes invalidate projections. The tools carry no industry benchmarks: targets come from the user&#x27;s file. Process efficiency scoring requires accurate step-level timing data that may not be available without process mining tools.
 
 ---
 
@@ -1084,7 +1074,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Coo Advisor&quot;**
-   - Description: &quot;Operations leadership advisor on business operations, process optimization, and scaling infrastructure. Use when designing operational processes, planning headcount capacity, optimizing vendors, or scaling operations.&quot;
+   - Description: &quot;Operations leadership advisor with three checkers: KPIs against your targets, process bottlenecks and automation candidates, and quarterly headcount capacity. Use when designing operational processes, checking operational KPIs, planning headcount capacity, finding bottlenecks, or scaling operations.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1145,7 +1135,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python c-level-advisor/coo-advisor/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in C-Level Advisory</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-deck-builder.html" class="skill-card" style="text-decoration:none"><h3>Board Deck Builder</h3><p>Assembles board and investor update decks by pulling perspectives from all C-suite roles. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-meeting.html" class="skill-card" style="text-decoration:none"><h3>Board Meeting</h3><p>Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/ceo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ceo Advisor</h3><p>Executive leadership guidance for strategic decisions, org development, and stakeholder...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/cfo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Cfo Advisor</h3><p>Financial leadership advisor on financial planning, fundraising, investor reporting, and unit...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/change-management.html" class="skill-card" style="text-decoration:none"><h3>Change Management</h3><p>Framework for rolling out organizational changes without chaos, using ADKAR adapted for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-ai-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Ai Officer Advisor</h3><p>AI leadership advisor on AI strategy, governance, risk, investment, and org design. Use when...</p></a></div>
+  <h2>Related Skills in C-Level Advisory</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-deck-builder.html" class="skill-card" style="text-decoration:none"><h3>Board Deck Builder</h3><p>Assembles board and investor update decks by pulling perspectives from all C-suite roles, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-meeting.html" class="skill-card" style="text-decoration:none"><h3>Board Meeting</h3><p>Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/ceo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ceo Advisor</h3><p>Executive leadership guidance for strategic decisions, org development, and stakeholder...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/cfo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Cfo Advisor</h3><p>Financial leadership advisor with three calculators: SaaS health scorecard, burn and runway...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/change-management.html" class="skill-card" style="text-decoration:none"><h3>Change Management</h3><p>Framework and three offline tools for rolling out organizational changes using ADKAR adapted for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-ai-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Ai Officer Advisor</h3><p>AI leadership advisor on AI strategy, governance, risk, investment, and org design, with three...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/c-level-advisor/coo-advisor/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

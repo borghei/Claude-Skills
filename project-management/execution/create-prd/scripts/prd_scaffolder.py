@@ -5,11 +5,14 @@ Generates a complete PRD markdown file with all 8 sections pre-filled with
 placeholder guidance. Uses a proven 8-section framework: Summary, Contacts,
 Background, Objective, Market Segments, Value Propositions, Solution, Release.
 Usage:
-    python prd_scaffolder.py --product-name "MyProduct" --objective "..." --segments "A, B" [--output PRD.md]
+    python prd_scaffolder.py --product-name "MyProduct" --objective "..." --segments "A, B" [--output PRD.md] [--format text|json]
+Exit codes: 0 skeleton produced, 2 unusable input (blank name/objective/segments, unwritable --output).
 Standard library only.
 """
 
 import argparse
+import json
+import re
 import sys
 import textwrap
 from datetime import date
@@ -235,60 +238,97 @@ def _build_value_props_section(segments: list[str]) -> str:
     return "\n".join(lines)
 
 
+def check_inputs(product_name: str, objective: str, segments: list[str]) -> list[dict]:
+    """Heuristic warnings about the user's own inputs (never block generation)."""
+    warnings = []
+    if not re.search(r"\d", objective):
+        warnings.append({
+            "input": f"objective: {objective!r}",
+            "rule": "objective has no number (heuristic: a measurable outcome needs a target)",
+            "fix": "Restate as '[metric] from [baseline] to [target] by [date]', e.g. 'Cut median time-to-first-result from 3 min to 1 min by Q3'.",
+        })
+    if len(objective.split()) < 4:
+        warnings.append({
+            "input": f"objective: {objective!r}",
+            "rule": "objective under 4 words (heuristic: too short to state who and what changes)",
+            "fix": "Write one sentence naming the user, the outcome and the measure.",
+        })
+    if len(segments) > 4:
+        warnings.append({
+            "input": f"segments: {len(segments)} given",
+            "rule": "more than 4 segments (heuristic: a PRD that serves everyone serves no one)",
+            "fix": f"Keep the 1-3 segments with the sharpest pain; move '{segments[-1]}' and others to Explicitly Deferred.",
+        })
+    return warnings
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Generate a structured PRD markdown skeleton with 8 sections.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=textwrap.dedent("""\
             Examples:
-              python prd_scaffolder.py --product-name "SearchBoost" --objective "Help users find products 50%% faster" --segments "Power users, New customers"
-              python prd_scaffolder.py --product-name "SearchBoost" --objective "..." --segments "Power users, New customers" --output PRD-SearchBoost.md
-            Exit codes: 0 skeleton written, 2 bad arguments or unwritable --output.
+              python3 prd_scaffolder.py --product-name "SearchBoost" --objective "Help users find products 50%% faster" --segments "Power users, New customers"
+              python3 prd_scaffolder.py --product-name "SearchBoost" --objective "..." --segments "Power users, New customers" --output PRD-SearchBoost.md
+            Exit codes: 0 skeleton produced, 2 unusable input (blank argument, unwritable --output).
         """),
     )
-    parser.add_argument(
-        "--product-name",
-        required=True,
-        help="Name of the product (used in title and filename suggestion)",
-    )
-    parser.add_argument(
-        "--objective",
-        required=True,
-        help="Short description of the product objective (1-2 sentences)",
-    )
-    parser.add_argument(
-        "--segments",
-        required=True,
-        help="Comma-separated list of market segments (e.g., 'Segment A, Segment B')",
-    )
-    parser.add_argument(
-        "--output",
-        default=None,
-        help="Output file path. If omitted, prints to stdout.",
-    )
+    parser.add_argument("--product-name", required=True, help="Name of the product (used in the title)")
+    parser.add_argument("--objective", required=True, help="Short description of the product objective (1-2 sentences)")
+    parser.add_argument("--segments", required=True, help="Comma-separated list of market segments (e.g., 'Segment A, Segment B')")
+    parser.add_argument("--output", default=None, help="Write the PRD to this file (stdout then shows the verdict). Default: print the PRD.")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="text (markdown, default) or json")
+    parser.add_argument("--json", dest="format", action="store_const", const="json", help="alias for --format json")
     return parser.parse_args(argv)
+
+
+def fail(msg: str) -> None:
+    print(f"error: {msg}", file=sys.stderr)
+    sys.exit(2)
 
 
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
-    segments = [s.strip() for s in args.segments.split(",") if s.strip()]
-
+    name = args.product_name.strip()
+    objective = args.objective.strip()
+    if not name:
+        fail("--product-name is blank")
+    if not objective:
+        fail("--objective is blank")
+    segments = []
+    for s in args.segments.split(","):
+        s = s.strip()
+        if s and s.lower() not in [x.lower() for x in segments]:
+            segments.append(s)
     if not segments:
-        print("error: --segments needs at least one non-empty segment", file=sys.stderr)
-        sys.exit(2)
+        fail("--segments needs at least one non-empty segment")
 
-    prd = generate_prd(args.product_name, args.objective, segments)
+    prd = generate_prd(name, objective, segments)
+    warnings = check_inputs(name, objective, segments)
+    placeholders = len(re.findall(r"\[[A-Za-z/][^\]\n]*\]", prd))
+    verdict = (f"OK: 8-section PRD skeleton for '{name}', {len(segments)} segment(s), "
+               f"{placeholders} placeholders to fill, {len(warnings)} input warning(s)")
 
     if args.output:
         try:
             with open(args.output, "w", encoding="utf-8") as f:
                 f.write(prd)
         except OSError as e:
-            print(f"error: cannot write {args.output}: {e.strerror or e}", file=sys.stderr)
-            sys.exit(2)
-        print(f"PRD written to {args.output}", file=sys.stderr)
+            fail(f"cannot write {args.output}: {e.strerror or e}")
+
+    if args.format == "json":
+        print(json.dumps({"verdict": verdict, "product": name, "objective": objective,
+                          "segments": segments, "placeholders": placeholders,
+                          "warnings": warnings, "output": args.output, "prd_markdown": prd},
+                         indent=2))
+        return
+    if args.output:
+        print(f"{verdict}\nWritten to {args.output}")
     else:
         print(prd)
+        print(verdict, file=sys.stderr)
+    for w in warnings:
+        print(f"WARN {w['input']} -- {w['rule']}\n     fix: {w['fix']}", file=sys.stderr)
 
 
 if __name__ == "__main__":

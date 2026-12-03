@@ -1,256 +1,177 @@
 #!/usr/bin/env python3
 """
-SWOT Analyzer - Structured SWOT analysis with weighted scoring and cross-impact.
+SWOT Analyzer - rank SWOT items by impact x confidence and pair them into SO/WO/ST/WT moves.
 
-Performs SWOT analysis with impact/confidence weighting, generates cross-impact
-strategies (SO/WO/ST/WT), and produces prioritized strategic recommendations.
+Input shape (impact and confidence are required, 1-10 each):
+  {"entity": "Acme",
+   "strengths":     [{"description": "...", "impact": 8, "confidence": 9}],
+   "weaknesses":    [...], "opportunities": [...], "threats": [...]}
 
 Usage:
-    python swot_analyzer.py --input swot_data.json
-    python swot_analyzer.py --input swot_data.json --json
+    python3 swot_analyzer.py --input swot.json [--format text|json]
+
+Exit codes: 0 no findings, 1 findings (empty quadrant, critical weakness/threat, shaky evidence),
+2 unusable input.
 """
 
 import argparse
 import json
 import sys
-from datetime import datetime
+
+QUADS = ["strengths", "weaknesses", "opportunities", "threats"]
+CRITICAL = 7      # heuristic: priority = impact*confidence/10 >= 7 is critical, >= 4 important
+IMPORTANT = 4
+LOW_CONF = 4      # heuristic: high-impact item with confidence below this needs evidence first
 
 
-def load_data(path):
-    with open(path, "r") as f:
-        return json.load(f)
+class InputError(Exception):
+    pass
 
 
-def score_items(items):
-    """Score SWOT items by impact * confidence and sort by priority."""
-    scored = []
-    for item in items:
-        impact = item.get("impact", 5)
-        confidence = item.get("confidence", 5)
-        priority_score = round(impact * confidence / 10, 1)
-        scored.append({
-            "description": item.get("description", ""),
-            "impact": impact,
-            "confidence": confidence,
-            "priority_score": priority_score,
-            "category": item.get("category", "general"),
-        })
-    scored.sort(key=lambda x: x["priority_score"], reverse=True)
-    return scored
+def is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
-def get_priority_label(score):
-    """Convert priority score to label."""
-    if score >= 7:
-        return "Critical"
-    elif score >= 4:
-        return "Important"
+def load(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            text = f.read()
+    except (OSError, UnicodeDecodeError) as e:
+        raise InputError(f"cannot read {path}: {e}")
+    if not text.strip():
+        raise InputError(f"{path} is empty")
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise InputError(f"{path} is not valid JSON: {e}")
+    if not isinstance(data, dict) or not any(q in data for q in QUADS):
+        raise InputError("top level must be an object with at least one of: " + ", ".join(QUADS))
+    n = 0
+    for q in QUADS:
+        items = data.get(q, [])
+        if not isinstance(items, list):
+            raise InputError(f"'{q}' must be a list")
+        for i, it in enumerate(items):
+            where = f"{q}[{i}]"
+            if not isinstance(it, dict) or not isinstance(it.get("description"), str) or not it["description"].strip():
+                raise InputError(f"{where}: needs a 'description' string")
+            for k in ("impact", "confidence"):
+                v = it.get(k)
+                if not is_num(v) or not 1 <= v <= 10:
+                    raise InputError(f"{where} ({it['description'][:40]}): {k}={v!r} must be a number 1-10 (no default is assumed)")
+            n += 1
+    if n == 0:
+        raise InputError("no SWOT items found")
+    return data
+
+
+def score(items):
+    out = [{"description": i["description"], "impact": i["impact"], "confidence": i["confidence"],
+            "priority_score": round(i["impact"] * i["confidence"] / 10, 1)} for i in items]
+    out.sort(key=lambda x: -x["priority_score"])
+    return out
+
+
+def label(s):
+    return "Critical" if s >= CRITICAL else "Important" if s >= IMPORTANT else "Monitor"
+
+
+def analyze(data):
+    q = {k: score(data.get(k, [])) for k in QUADS}
+    findings = []
+    for k in QUADS:
+        if not q[k]:
+            findings.append({"rule": "empty-quadrant", "quote": f"{k}: 0 items",
+                             "fix": f"list at least 2 {k} with impact and confidence; cross-impact strategies involving {k} cannot be built without them"})
+    for k, noun in (("weaknesses", "weakness"), ("threats", "threat")):
+        for i in q[k]:
+            if i["priority_score"] >= CRITICAL:
+                findings.append({"rule": f"critical-{noun}", "quote": f"{i['description']} (impact={i['impact']}, confidence={i['confidence']}, score={i['priority_score']})",
+                                 "fix": f"name an owner and a date for closing or mitigating this {noun}; score >= {CRITICAL} is the heuristic cut-off for critical"})
+    for k in QUADS:
+        for i in q[k]:
+            if i["impact"] >= 7 and i["confidence"] < LOW_CONF:
+                findings.append({"rule": "weak-evidence", "quote": f"{i['description']} (impact={i['impact']}, confidence={i['confidence']})",
+                                 "fix": "collect one piece of evidence (win/loss note, customer quote, data point) before acting on it, then re-rate confidence"})
+    strat = {"SO": [], "WO": [], "ST": [], "WT": []}
+    spec = [("SO", "strengths", "opportunities", "Use '{a}' to capture '{b}'"),
+            ("WO", "weaknesses", "opportunities", "Fix '{a}' to unlock '{b}'"),
+            ("ST", "strengths", "threats", "Use '{a}' to defend against '{b}'"),
+            ("WT", "weaknesses", "threats", "Close '{a}' before '{b}' materialises")]
+    for code, ka, kb, tpl in spec:
+        for a in q[ka][:3]:
+            for b in q[kb][:3]:
+                strat[code].append({"strategy": tpl.format(a=a["description"], b=b["description"]),
+                                    "combined_score": round((a["priority_score"] + b["priority_score"]) / 2, 1)})
+        strat[code].sort(key=lambda x: -x["combined_score"])
+        strat[code] = strat[code][:3]
+    top = sorted(({"quadrant": c, **s} for c, ss in strat.items() for s in ss), key=lambda x: -x["combined_score"])[:3]
+
+    def avg(k):
+        return round(sum(i["priority_score"] for i in q[k]) / len(q[k]), 1) if q[k] else None
+    s, w, o, t = (avg(k) for k in QUADS)
+    pos = None
+    if None not in (s, w, o, t):
+        internal, external = round(s - w, 1), round(o - t, 1)
+        posture = ("offensive (strengths and opportunities dominate)" if internal > 1 and external > 1 else
+                   "defensive-diversify (strong inside, hostile outside)" if internal > 1 else
+                   "turnaround (weak inside, open market)" if external > 1 else
+                   "defensive (weak inside, hostile outside)")
+        pos = {"internal": internal, "external": external, "posture": posture,
+               "basis": "average priority of strengths minus weaknesses, opportunities minus threats; +/-1 is a heuristic band"}
+    return {"entity": data.get("entity") or "Unnamed entity",
+            "items_read": {k: len(q[k]) for k in QUADS}, "quadrants": q, "position": pos,
+            "strategies": strat, "top_actions": top, "findings": findings,
+            "next_actions": [f"{x['quadrant']}: {x['strategy']}" for x in top]}
+
+
+def render(r):
+    ir = r["items_read"]
+    L = [f"SWOT: {r['entity']} - read {sum(ir.values())} items ({', '.join(f'{k} {v}' for k, v in ir.items())})", ""]
+    if r["position"]:
+        p = r["position"]
+        L += [f"Position: internal {p['internal']:+}, external {p['external']:+} -> {p['posture']}", f"  basis: {p['basis']}", ""]
     else:
-        return "Monitor"
-
-
-def generate_cross_impact(strengths, weaknesses, opportunities, threats):
-    """Generate SO/WO/ST/WT strategic combinations."""
-    strategies = {"SO": [], "WO": [], "ST": [], "WT": []}
-
-    # SO: Use strengths to capture opportunities
-    for s in strengths[:3]:
-        for o in opportunities[:3]:
-            strategies["SO"].append({
-                "strategy": f"Leverage '{s['description']}' to pursue '{o['description']}'",
-                "combined_score": round((s["priority_score"] + o["priority_score"]) / 2, 1),
-                "type": "offensive",
-            })
-
-    # WO: Address weaknesses to capture opportunities
-    for w in weaknesses[:3]:
-        for o in opportunities[:3]:
-            strategies["WO"].append({
-                "strategy": f"Fix '{w['description']}' to unlock '{o['description']}'",
-                "combined_score": round((w["priority_score"] + o["priority_score"]) / 2, 1),
-                "type": "investment",
-            })
-
-    # ST: Use strengths to counter threats
-    for s in strengths[:3]:
-        for t in threats[:3]:
-            strategies["ST"].append({
-                "strategy": f"Use '{s['description']}' to defend against '{t['description']}'",
-                "combined_score": round((s["priority_score"] + t["priority_score"]) / 2, 1),
-                "type": "defensive",
-            })
-
-    # WT: Mitigate weaknesses exposed by threats
-    for w in weaknesses[:3]:
-        for t in threats[:3]:
-            strategies["WT"].append({
-                "strategy": f"Address '{w['description']}' before '{t['description']}' materializes",
-                "combined_score": round((w["priority_score"] + t["priority_score"]) / 2, 1),
-                "type": "survival",
-            })
-
-    # Sort each quadrant by combined score
-    for key in strategies:
-        strategies[key].sort(key=lambda x: x["combined_score"], reverse=True)
-        strategies[key] = strategies[key][:5]  # Top 5 per quadrant
-
-    return strategies
-
-
-def calculate_overall_position(strengths, weaknesses, opportunities, threats):
-    """Calculate overall strategic position score."""
-    s_avg = sum(i["priority_score"] for i in strengths) / max(len(strengths), 1)
-    w_avg = sum(i["priority_score"] for i in weaknesses) / max(len(weaknesses), 1)
-    o_avg = sum(i["priority_score"] for i in opportunities) / max(len(opportunities), 1)
-    t_avg = sum(i["priority_score"] for i in threats) / max(len(threats), 1)
-
-    internal_score = round(s_avg - w_avg, 1)
-    external_score = round(o_avg - t_avg, 1)
-    overall = round((internal_score + external_score) / 2, 1)
-
-    if internal_score > 1 and external_score > 1:
-        posture = "Aggressive Growth (SO dominant)"
-    elif internal_score > 1 and external_score <= 1:
-        posture = "Diversification (ST dominant)"
-    elif internal_score <= 1 and external_score > 1:
-        posture = "Turnaround (WO dominant)"
-    else:
-        posture = "Defensive (WT dominant)"
-
-    return {
-        "internal_score": internal_score,
-        "external_score": external_score,
-        "overall_score": overall,
-        "recommended_posture": posture,
-        "strength_avg": round(s_avg, 1),
-        "weakness_avg": round(w_avg, 1),
-        "opportunity_avg": round(o_avg, 1),
-        "threat_avg": round(t_avg, 1),
-    }
-
-
-def analyze_swot(data):
-    """Run full SWOT analysis."""
-    entity = data.get("entity", "Company")
-
-    strengths = score_items(data.get("strengths", []))
-    weaknesses = score_items(data.get("weaknesses", []))
-    opportunities = score_items(data.get("opportunities", []))
-    threats = score_items(data.get("threats", []))
-
-    cross_impact = generate_cross_impact(strengths, weaknesses, opportunities, threats)
-    position = calculate_overall_position(strengths, weaknesses, opportunities, threats)
-
-    # Top priorities across all quadrants
-    all_strategies = []
-    for quadrant, strats in cross_impact.items():
-        for s in strats:
-            s["quadrant"] = quadrant
-            all_strategies.append(s)
-    all_strategies.sort(key=lambda x: x["combined_score"], reverse=True)
-
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "entity": entity,
-        "strengths": strengths,
-        "weaknesses": weaknesses,
-        "opportunities": opportunities,
-        "threats": threats,
-        "cross_impact_strategies": cross_impact,
-        "strategic_position": position,
-        "top_priorities": all_strategies[:10],
-        "summary": {
-            "total_strengths": len(strengths),
-            "total_weaknesses": len(weaknesses),
-            "total_opportunities": len(opportunities),
-            "total_threats": len(threats),
-            "critical_items": sum(
-                1 for items in [strengths, weaknesses, opportunities, threats]
-                for i in items if i["priority_score"] >= 7
-            ),
-        },
-    }
-
-    return results
-
-
-def format_text(results):
-    """Format results as human-readable text."""
-    lines = [
-        "=" * 60,
-        f"SWOT ANALYSIS: {results['entity']}",
-        "=" * 60,
-        f"Analysis Date: {results['timestamp'][:10]}",
-        "",
-        "STRATEGIC POSITION",
-        f"  Internal Score: {results['strategic_position']['internal_score']} "
-        f"(Strengths {results['strategic_position']['strength_avg']} vs "
-        f"Weaknesses {results['strategic_position']['weakness_avg']})",
-        f"  External Score: {results['strategic_position']['external_score']} "
-        f"(Opportunities {results['strategic_position']['opportunity_avg']} vs "
-        f"Threats {results['strategic_position']['threat_avg']})",
-        f"  Overall: {results['strategic_position']['overall_score']}",
-        f"  Recommended Posture: {results['strategic_position']['recommended_posture']}",
-        "",
-    ]
-
-    for label, items in [
-        ("STRENGTHS", results["strengths"]),
-        ("WEAKNESSES", results["weaknesses"]),
-        ("OPPORTUNITIES", results["opportunities"]),
-        ("THREATS", results["threats"]),
-    ]:
-        lines.append(f"{label} ({len(items)} items)")
-        for i in items:
-            priority = get_priority_label(i["priority_score"])
-            lines.append(
-                f"  [{priority}] {i['description']} "
-                f"(impact={i['impact']}, confidence={i['confidence']}, "
-                f"score={i['priority_score']})"
-            )
-        lines.append("")
-
-    lines.append("CROSS-IMPACT STRATEGIES")
-    for quadrant, label in [
-        ("SO", "Strengths x Opportunities (Offensive)"),
-        ("WO", "Weaknesses x Opportunities (Investment)"),
-        ("ST", "Strengths x Threats (Defensive)"),
-        ("WT", "Weaknesses x Threats (Survival)"),
-    ]:
-        strats = results["cross_impact_strategies"].get(quadrant, [])
-        lines.append(f"\n  {label}")
-        for s in strats[:3]:
-            lines.append(f"    [{s['combined_score']}] {s['strategy']}")
-
-    lines.append("")
-    lines.append("TOP 10 STRATEGIC PRIORITIES")
-    for idx, p in enumerate(results["top_priorities"], 1):
-        lines.append(f"  {idx}. [{p['quadrant']}] {p['strategy']} (score: {p['combined_score']})")
-
-    return "\n".join(lines)
+        L += ["Position: not computed (a quadrant is empty)", ""]
+    for k in QUADS:
+        L.append(k.upper())
+        for i in r["quadrants"][k]:
+            L.append(f"  [{label(i['priority_score'])}] {i['description']} (impact={i['impact']}, confidence={i['confidence']}, score={i['priority_score']})")
+        if not r["quadrants"][k]:
+            L.append("  (none provided)")
+    L += ["", "STRATEGIES (pairings of your top items; each is a prompt to turn into an owned action)"]
+    for code in ("SO", "WO", "ST", "WT"):
+        for s in r["strategies"][code][:2]:
+            L.append(f"  [{code} {s['combined_score']}] {s['strategy']}")
+    if r["findings"]:
+        L += ["", "FINDINGS"]
+        for f in r["findings"]:
+            L += [f"  [{f['rule']}] {f['quote']}", f"    fix: {f['fix']}"]
+    if r["next_actions"]:
+        L += ["", "NEXT ACTIONS"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    L += ["", f"FIX {len(r['findings'])} issues" if r["findings"] else "PASS: all four quadrants filled, no critical weakness or threat"]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="SWOT analysis with weighted scoring and cross-impact strategies"
-    )
-    parser.add_argument("--input", required=True, help="Path to JSON SWOT data file")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-    args = parser.parse_args()
-
+    p = argparse.ArgumentParser(description="SWOT ranking by impact x confidence with cross-impact strategy pairings")
+    p.add_argument("input_pos", nargs="?", help="path to the JSON file (same as --input)")
+    p.add_argument("--input", help="path to the JSON SWOT file")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    path = a.input or a.input_pos
+    if not path:
+        print("error: give an input file (--input swot.json)", file=sys.stderr)
+        return 2
     try:
-        data = load_data(args.input)
-    except (FileNotFoundError, json.JSONDecodeError) as e:
-        print(f"Error loading input file: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    results = analyze_swot(data)
-
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+        r = analyze(load(path))
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else render(r))
+    return 1 if r["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

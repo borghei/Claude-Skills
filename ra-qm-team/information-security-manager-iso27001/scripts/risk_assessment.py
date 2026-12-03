@@ -6,15 +6,24 @@ Automated risk assessment following ISO 27001 Clause 6.1.2 methodology.
 Identifies assets, threats, vulnerabilities, and calculates risk scores.
 
 Usage:
-    python risk_assessment.py --scope "system-name" --output risks.json
-    python risk_assessment.py --assets assets.csv --template healthcare
+    python3 risk_assessment.py --assets assets.csv --template healthcare
+    python3 risk_assessment.py --assets assets.csv --format json
+    python3 risk_assessment.py --demo --template cloud      # labelled DEMO DATA
+
+Asset CSV columns: id (or asset_id), name, type, owner, classification
+(critical|high|medium|low|minimal). Optional: impact (1-5, overrides
+classification), likelihood (1-5, overrides the template default),
+threats (semicolon list of threat ids or names to restrict the register),
+control_effectiveness (0-1, enables a residual-risk figure for that asset).
+
+Exit codes: 0 no critical/high risk and no data gaps, 1 findings, 2 unusable input.
 """
 
 import argparse
 import csv
 import json
+import os
 import sys
-from datetime import datetime
 from typing import Dict, List, Any, Optional
 
 
@@ -103,300 +112,283 @@ def get_risk_level(score: int) -> str:
     return "minimal"
 
 
-def load_assets_from_csv(filepath: str) -> List[Dict[str, Any]]:
-    """Load asset inventory from CSV file."""
-    assets = []
+
+# Threat categories that plausibly apply to each asset type (internal heuristic, not a standard)
+TYPE_CATEGORIES = {
+    "information": {"Confidentiality", "Access", "Personnel", "Compliance", "Supply Chain", "Cryptography", "Integrity"},
+    "software": {"Technical", "Application", "Access", "Integrity", "Governance", "Confidentiality", "Availability", "Supply Chain"},
+    "hardware": {"Physical", "Technical", "Availability", "Environmental", "Infrastructure"},
+    "infrastructure": {"Physical", "Technical", "Availability", "Environmental", "Infrastructure", "Governance"},
+    "service": {"Availability", "Technical", "Supply Chain", "Strategic", "Compliance", "Governance", "Infrastructure"},
+    "access": {"Access", "Social Engineering", "Personnel", "Cryptography", "Confidentiality"},
+    "people": {"Social Engineering", "Personnel"},
+}
+TYPE_ALIASES = {"info": "information", "data": "information", "app": "software", "application": "software",
+                "server": "hardware", "network": "hardware", "credential": "access", "credentials": "access",
+                "staff": "people", "personnel": "people", "cloud": "service"}
+FIX_BY_CATEGORY = {
+    "Access": "enforce MFA and least privilege; review access quarterly (Annex A 5.15, 5.18, 8.5)",
+    "Confidentiality": "encrypt at rest and in transit; restrict by need-to-know (Annex A 8.24, 5.15)",
+    "Integrity": "add integrity checks, change control and signed releases (Annex A 8.32, 8.9)",
+    "Availability": "define RTO/RPO, test backups and failover (Annex A 8.13, 8.14)",
+    "Social Engineering": "run phishing-resistant MFA and awareness training (Annex A 6.3, 8.5)",
+    "Personnel": "screening, NDAs, leaver process, logging of privileged use (Annex A 6.1, 6.5, 8.15)",
+    "Physical": "physical access control and equipment protection (Annex A 7.1-7.8)",
+    "Technical": "baseline configs, patching, hardening (Annex A 8.8, 8.9)",
+    "Supply Chain": "supplier risk tiering and contract security clauses (Annex A 5.19-5.22)",
+    "Environmental": "continuity and site resilience plan (Annex A 5.29, 7.5)",
+    "Compliance": "map obligations to controls and review legal register (Annex A 5.31)",
+    "Application": "secure coding, dependency scanning, API authentication (Annex A 8.25-8.28)",
+    "Infrastructure": "segregate tenants/networks; review provider isolation evidence (Annex A 8.22)",
+    "Governance": "inventory and approve all services; shadow-IT discovery (Annex A 5.9, 5.23)",
+    "Cryptography": "key management lifecycle and HSM/KMS storage (Annex A 8.24)",
+    "Strategic": "document exit plan and portability requirements (Annex A 5.23)",
+}
+
+
+class InputError(Exception):
+    pass
+
+
+def _num(row, key, lo, hi, line, as_float=False):
+    raw = (row.get(key) or "").strip()
+    if raw == "":
+        return None
     try:
-        with open(filepath, "r", encoding="utf-8") as f:
-            reader = csv.DictReader(f)
-            for row in reader:
-                asset = {
-                    "id": row.get("id", f"A{len(assets)+1:03d}"),
-                    "name": row.get("name", "Unknown"),
-                    "type": row.get("type", "Information"),
-                    "owner": row.get("owner", "Unassigned"),
-                    "classification": row.get("classification", "medium").lower(),
-                }
-                assets.append(asset)
-    except FileNotFoundError:
-        print(f"Error: Asset file not found: {filepath}", file=sys.stderr)
-        sys.exit(1)
-    except Exception as e:
-        print(f"Error reading asset file: {e}", file=sys.stderr)
-        sys.exit(1)
+        v = float(raw) if as_float else int(raw)
+    except ValueError:
+        raise InputError(f"line {line}: {key}={raw!r} is not a number")
+    if not lo <= v <= hi:
+        raise InputError(f"line {line}: {key}={raw} outside {lo}-{hi}")
+    return v
+
+
+def load_assets_from_csv(filepath: str) -> List[Dict[str, Any]]:
+    """Load the asset inventory; raise InputError on unusable input."""
+    try:
+        with open(filepath, "r", encoding="utf-8-sig", newline="") as f:
+            text = f.read()
+    except (OSError, UnicodeDecodeError) as e:
+        raise InputError(f"cannot read {filepath}: {e}")
+    if not text.strip():
+        raise InputError(f"{filepath} is empty")
+    reader = csv.DictReader(text.splitlines())
+    if not reader.fieldnames:
+        raise InputError(f"{filepath} has no header row")
+    reader.fieldnames = [h.strip().lower() for h in reader.fieldnames]
+    if "name" not in reader.fieldnames or "classification" not in reader.fieldnames and "impact" not in reader.fieldnames:
+        raise InputError("header needs at least: name and classification (or impact); got " + ",".join(reader.fieldnames))
+    assets = []
+    for i, row in enumerate(reader, start=2):
+        row = {k: (v or "").strip() for k, v in row.items() if k}
+        if not any(row.values()):
+            continue
+        if not row.get("name"):
+            raise InputError(f"line {i}: asset has no name")
+        cls = row.get("classification", "").lower()
+        impact = _num(row, "impact", 1, 5, i)
+        if cls and cls not in CLASSIFICATION_CRITERIA:
+            raise InputError(f"line {i}: classification {cls!r} for {row['name']!r} is not one of {', '.join(CLASSIFICATION_CRITERIA)}")
+        if not cls and impact is None:
+            raise InputError(f"line {i}: {row['name']!r} has neither classification nor impact")
+        atype = row.get("type", "")
+        key = atype.lower()
+        key = TYPE_ALIASES.get(key, key)
+        assets.append({
+            "id": row.get("id") or row.get("asset_id") or f"A{len(assets)+1:03d}",
+            "name": row["name"],
+            "type": atype or "unspecified",
+            "type_known": key in TYPE_CATEGORIES,
+            "owner": row.get("owner", ""),
+            "classification": cls or None,
+            "impact_override": impact,
+            "likelihood_override": _num(row, "likelihood", 1, 5, i),
+            "threat_filter": [t.strip().lower() for t in row.get("threats", "").split(";") if t.strip()],
+            "control_effectiveness": _num(row, "control_effectiveness", 0.0, 1.0, i, as_float=True),
+            "_typekey": key,
+        })
+    if not assets:
+        raise InputError(f"{filepath} has a header but no asset rows")
     return assets
 
 
-def generate_sample_assets(scope: str, template: str) -> List[Dict[str, Any]]:
-    """Generate sample asset inventory based on scope and template."""
-    base_assets = []
-
-    if template == "healthcare":
-        base_assets = [
-            {"id": "A001", "name": "Patient Database", "type": "Information", "owner": "DBA Team", "classification": "critical"},
-            {"id": "A002", "name": "EHR Application", "type": "Software", "owner": "App Team", "classification": "critical"},
-            {"id": "A003", "name": "Medical Imaging System", "type": "Software", "owner": "Radiology", "classification": "high"},
-            {"id": "A004", "name": "Database Servers", "type": "Hardware", "owner": "Infrastructure", "classification": "high"},
-            {"id": "A005", "name": "Admin Credentials", "type": "Access", "owner": "Security", "classification": "critical"},
-            {"id": "A006", "name": "Backup Systems", "type": "Service", "owner": "IT Ops", "classification": "high"},
-            {"id": "A007", "name": "Network Infrastructure", "type": "Hardware", "owner": "Network Team", "classification": "high"},
-            {"id": "A008", "name": "API Gateway", "type": "Software", "owner": "Platform Team", "classification": "high"},
-        ]
-    elif template == "cloud":
-        base_assets = [
-            {"id": "A001", "name": "Cloud Storage Buckets", "type": "Service", "owner": "Platform", "classification": "high"},
-            {"id": "A002", "name": "Container Registry", "type": "Service", "owner": "DevOps", "classification": "high"},
-            {"id": "A003", "name": "API Services", "type": "Software", "owner": "Engineering", "classification": "critical"},
-            {"id": "A004", "name": "Database Instances", "type": "Service", "owner": "DBA Team", "classification": "critical"},
-            {"id": "A005", "name": "IAM Configuration", "type": "Access", "owner": "Security", "classification": "critical"},
-            {"id": "A006", "name": "Secrets Manager", "type": "Service", "owner": "Security", "classification": "critical"},
-            {"id": "A007", "name": "Load Balancers", "type": "Infrastructure", "owner": "Platform", "classification": "high"},
-            {"id": "A008", "name": "Monitoring Systems", "type": "Service", "owner": "SRE", "classification": "medium"},
-        ]
-    else:  # general
-        base_assets = [
-            {"id": "A001", "name": "Corporate Data", "type": "Information", "owner": "Data Team", "classification": "high"},
-            {"id": "A002", "name": "Business Applications", "type": "Software", "owner": "IT", "classification": "high"},
-            {"id": "A003", "name": "Server Infrastructure", "type": "Hardware", "owner": "Infrastructure", "classification": "high"},
-            {"id": "A004", "name": "User Credentials", "type": "Access", "owner": "Security", "classification": "critical"},
-            {"id": "A005", "name": "Email System", "type": "Service", "owner": "IT", "classification": "medium"},
-            {"id": "A006", "name": "File Servers", "type": "Hardware", "owner": "Infrastructure", "classification": "medium"},
-            {"id": "A007", "name": "Network Equipment", "type": "Hardware", "owner": "Network", "classification": "high"},
-            {"id": "A008", "name": "Backup Infrastructure", "type": "Service", "owner": "IT Ops", "classification": "high"},
-        ]
-
-    # Tag assets with scope
-    for asset in base_assets:
-        asset["scope"] = scope
-
-    return base_assets
+def demo_assets(scope: str, template: str) -> List[Dict[str, Any]]:
+    """DEMO DATA only, behind --demo."""
+    rows = {
+        "healthcare": [("Patient Database", "Information", "critical"), ("EHR Application", "Software", "critical"),
+                       ("Database Servers", "Hardware", "high"), ("Admin Credentials", "Access", "critical")],
+        "cloud": [("Cloud Storage Buckets", "Service", "high"), ("API Services", "Software", "critical"),
+                  ("IAM Configuration", "Access", "critical"), ("Monitoring Systems", "Service", "medium")],
+        "general": [("Corporate Data", "Information", "high"), ("Business Applications", "Software", "high"),
+                    ("Server Infrastructure", "Hardware", "high"), ("Email System", "Service", "medium")],
+    }[template]
+    out = []
+    for n, (name, t, c) in enumerate(rows, 1):
+        out.append({"id": f"D{n:03d}", "name": name, "type": t, "type_known": True, "owner": "DEMO", "classification": c,
+                    "impact_override": None, "likelihood_override": None, "threat_filter": [],
+                    "control_effectiveness": None, "_typekey": t.lower()})
+    return out
 
 
-def assess_risks(
-    assets: List[Dict[str, Any]],
-    template: str
-) -> List[Dict[str, Any]]:
-    """Perform risk assessment on assets."""
-    threats = THREAT_CATALOGS.get(template, THREAT_CATALOGS["general"])
+def assess_risks(assets: List[Dict[str, Any]], template: str) -> List[Dict[str, Any]]:
+    """Score every plausible asset x threat pair from the asset's own fields."""
+    threats = THREAT_CATALOGS[template]
     risks = []
-    risk_id = 1
-
     for asset in assets:
-        classification = asset.get("classification", "medium")
-        impact = CLASSIFICATION_CRITERIA.get(classification, {}).get("impact", 3)
-
-        # Map relevant threats to asset
-        relevant_threats = threats[:5]  # Top 5 threats for each asset
-
-        for threat in relevant_threats:
-            likelihood = threat["likelihood"]
+        impact = asset["impact_override"] or CLASSIFICATION_CRITERIA[asset["classification"]]["impact"]
+        cats = TYPE_CATEGORIES.get(asset["_typekey"])
+        selected = []
+        for t in threats:
+            if asset["threat_filter"]:
+                if t["id"].lower() in asset["threat_filter"] or t["name"].lower() in asset["threat_filter"]:
+                    selected.append(t)
+            elif cats is None or t["category"] in cats:
+                selected.append(t)
+        for t in selected:
+            likelihood = asset["likelihood_override"] or t["likelihood"]
             score = calculate_risk_score(likelihood, impact)
             level = get_risk_level(score)
-
-            # Identify potential vulnerabilities
-            vuln_category = threat["category"].lower()
-            vulns = VULNERABILITY_PATTERNS.get("technical", ["Unknown vulnerability"])
-            if "access" in vuln_category:
-                vulns = VULNERABILITY_PATTERNS["access"]
-            elif "personnel" in vuln_category or "social" in vuln_category:
-                vulns = VULNERABILITY_PATTERNS["people"]
-
             risk = {
-                "id": f"R{risk_id:03d}",
-                "asset_id": asset["id"],
-                "asset_name": asset["name"],
-                "threat_id": threat["id"],
-                "threat_name": threat["name"],
-                "threat_category": threat["category"],
-                "vulnerability": vulns[0] if vulns else "Unidentified",
+                "asset_id": asset["id"], "asset_name": asset["name"],
+                "threat_id": t["id"], "threat_name": t["name"], "threat_category": t["category"],
                 "likelihood": likelihood,
+                "likelihood_source": "asset row" if asset["likelihood_override"] else f"{template} template default (heuristic)",
                 "impact": impact,
-                "score": score,
-                "level": level,
-                "treatment": TREATMENT_OPTIONS.get(level, "Review required"),
+                "impact_source": "asset row impact" if asset["impact_override"] else f"classification '{asset['classification']}'",
+                "score": score, "level": level,
+                "treatment": TREATMENT_OPTIONS[level],
+                "fix": FIX_BY_CATEGORY.get(t["category"], "select Annex A controls for this threat"),
             }
+            if asset["control_effectiveness"] is not None:
+                risk["residual"] = calculate_residual_risk(risk, asset["control_effectiveness"])
             risks.append(risk)
-            risk_id += 1
-
-    # Sort by risk score descending
-    risks.sort(key=lambda x: x["score"], reverse=True)
+    risks.sort(key=lambda r: (-r["score"], r["asset_id"], r["threat_id"]))
+    for n, r in enumerate(risks, 1):
+        r["id"] = f"R{n:03d}"
     return risks
 
 
-def calculate_residual_risk(risk: Dict[str, Any], control_effectiveness: float = 0.7) -> Dict[str, Any]:
-    """Calculate residual risk after applying controls."""
-    residual_likelihood = max(1, int(risk["likelihood"] * (1 - control_effectiveness)))
+def calculate_residual_risk(risk: Dict[str, Any], control_effectiveness: float) -> Dict[str, Any]:
+    """Residual risk after controls, from the asset's own control_effectiveness."""
+    residual_likelihood = max(1, round(risk["likelihood"] * (1 - control_effectiveness)))
     residual_score = calculate_risk_score(residual_likelihood, risk["impact"])
+    return {"control_effectiveness": control_effectiveness, "residual_likelihood": residual_likelihood,
+            "residual_score": residual_score, "residual_level": get_risk_level(residual_score)}
 
+
+def collect_gaps(assets, risks):
+    gaps = []
+    for a in assets:
+        if not a["owner"]:
+            gaps.append({"asset": a["name"], "gap": "no owner",
+                         "fix": f"assign an owner to {a['name']!r} in the owner column (Annex A 5.9)"})
+        if not a["type_known"]:
+            gaps.append({"asset": a["name"], "gap": f"type {a['type']!r} not recognised; all threats considered",
+                         "fix": "use one of: " + ", ".join(sorted(TYPE_CATEGORIES))})
+    return gaps
+
+
+def build_report(scope, template, demo, source, assets, risks, gaps):
+    counts = {k: 0 for k in CLASSIFICATION_CRITERIA}
+    for r in risks:
+        counts[r["level"]] += 1
+    urgent = counts["critical"] + counts["high"]
+    findings = urgent + len(gaps)
+    verdict = "PASS: no critical/high risk and no data gaps" if findings == 0 else \
+        f"FIX {findings} issue{'s' if findings != 1 else ''}: {counts['critical']} critical, {counts['high']} high risks, {len(gaps)} data gaps"
+    nxt = []
+    if counts["critical"]:
+        top = next(r for r in risks if r["level"] == "critical")
+        nxt.append(f"{top['asset_name']} / {top['threat_name']} (score {top['score']}): {top['fix']}")
+    if gaps:
+        nxt.append(gaps[0]["fix"])
+    if counts["high"] and len(nxt) < 3:
+        top = next(r for r in risks if r["level"] == "high")
+        nxt.append(f"{top['asset_name']} / {top['threat_name']} (score {top['score']}): {top['fix']}")
     return {
-        "risk_id": risk["id"],
-        "inherent_score": risk["score"],
-        "control_effectiveness": control_effectiveness,
-        "residual_likelihood": residual_likelihood,
-        "residual_score": residual_score,
-        "residual_level": get_risk_level(residual_score),
+        "verdict": verdict, "findings": findings, "demo": demo,
+        "read": {"source": source, "assets": len(assets), "risks": len(risks)},
+        "metadata": {"scope": scope, "template": template, "methodology": "ISO 27001 Clause 6.1.2 (likelihood x impact, 1-5 scales; thresholds are an internal heuristic)"},
+        "summary": counts, "data_gaps": gaps, "assets": [{k: v for k, v in a.items() if not k.startswith("_")} for a in assets],
+        "risks": risks, "next_actions": nxt[:3],
     }
 
 
-def generate_report(
-    scope: str,
-    template: str,
-    assets: List[Dict[str, Any]],
-    risks: List[Dict[str, Any]],
-    output_format: str
-) -> str:
-    """Generate risk assessment report."""
-    timestamp = datetime.now().isoformat()
-
-    # Calculate summary statistics
-    risk_counts = {"critical": 0, "high": 0, "medium": 0, "low": 0, "minimal": 0}
-    for risk in risks:
-        risk_counts[risk["level"]] += 1
-
-    report_data = {
-        "metadata": {
-            "scope": scope,
-            "template": template,
-            "timestamp": timestamp,
-            "methodology": "ISO 27001 Clause 6.1.2",
-        },
-        "summary": {
-            "total_assets": len(assets),
-            "total_risks": len(risks),
-            "risk_distribution": risk_counts,
-            "critical_risks": risk_counts["critical"],
-            "high_risks": risk_counts["high"],
-        },
-        "assets": assets,
-        "risks": risks,
-        "residual_risks": [calculate_residual_risk(r) for r in risks[:10]],  # Top 10
-    }
-
-    if output_format == "json":
-        return json.dumps(report_data, indent=2)
-    elif output_format == "csv":
-        lines = ["risk_id,asset,threat,likelihood,impact,score,level,treatment"]
-        for risk in risks:
-            lines.append(
-                f"{risk['id']},{risk['asset_name']},{risk['threat_name']},"
-                f"{risk['likelihood']},{risk['impact']},{risk['score']},"
-                f"{risk['level']},{risk['treatment']}"
-            )
+def render(rep, fmt):
+    if fmt == "json":
+        return json.dumps(rep, indent=2)
+    if fmt == "csv":
+        lines = ["risk_id,asset,threat,likelihood,impact,score,level,treatment,fix"]
+        for r in rep["risks"]:
+            lines.append(",".join('"%s"' % str(x).replace('"', '""') for x in (
+                r["id"], r["asset_name"], r["threat_name"], r["likelihood"], r["impact"], r["score"], r["level"], r["treatment"], r["fix"])))
         return "\n".join(lines)
-    else:  # markdown
-        lines = [
-            f"# Security Risk Assessment Report",
-            f"",
-            f"**Scope:** {scope}",
-            f"**Template:** {template}",
-            f"**Date:** {timestamp}",
-            f"**Methodology:** ISO 27001 Clause 6.1.2",
-            f"",
-            f"## Summary",
-            f"",
-            f"| Metric | Value |",
-            f"|--------|-------|",
-            f"| Total Assets | {len(assets)} |",
-            f"| Total Risks | {len(risks)} |",
-            f"| Critical Risks | {risk_counts['critical']} |",
-            f"| High Risks | {risk_counts['high']} |",
-            f"| Medium Risks | {risk_counts['medium']} |",
-            f"",
-            f"## Asset Inventory",
-            f"",
-            f"| ID | Asset | Type | Owner | Classification |",
-            f"|----|-------|------|-------|----------------|",
-        ]
-        for asset in assets:
-            lines.append(
-                f"| {asset['id']} | {asset['name']} | {asset['type']} | "
-                f"{asset['owner']} | {asset['classification'].capitalize()} |"
-            )
-
-        lines.extend([
-            f"",
-            f"## Risk Register",
-            f"",
-            f"| Risk ID | Asset | Threat | L | I | Score | Level |",
-            f"|---------|-------|--------|---|---|-------|-------|",
-        ])
-        for risk in risks[:20]:  # Top 20 risks
-            lines.append(
-                f"| {risk['id']} | {risk['asset_name']} | {risk['threat_name']} | "
-                f"{risk['likelihood']} | {risk['impact']} | {risk['score']} | "
-                f"{risk['level'].capitalize()} |"
-            )
-
-        lines.extend([
-            f"",
-            f"## Treatment Recommendations",
-            f"",
-        ])
-        for level, treatment in TREATMENT_OPTIONS.items():
-            count = risk_counts[level]
-            if count > 0:
-                lines.append(f"**{level.capitalize()} ({count} risks):** {treatment}")
-
-        return "\n".join(lines)
+    m = rep["metadata"]
+    out = ["# Security Risk Assessment", ""]
+    if rep["demo"]:
+        out += ["**DEMO DATA - not your assets**", ""]
+    out += [f"**Scope:** {m['scope']}  |  **Template:** {m['template']}  |  **Read:** {rep['read']['assets']} assets from {rep['read']['source']}",
+            f"**Method:** {m['methodology']}", "", "## Summary", "", "| Level | Risks |", "|---|---|"]
+    out += [f"| {k.capitalize()} | {v} |" for k, v in rep["summary"].items()]
+    if rep["data_gaps"]:
+        out += ["", "## Data gaps", ""] + [f"- {g['asset']}: {g['gap']}. Fix: {g['fix']}" for g in rep["data_gaps"]]
+    out += ["", "## Risk register (top 20)", "", "| Risk | Asset | Threat | L | I | Score | Level | Fix |", "|---|---|---|---|---|---|---|---|"]
+    for r in rep["risks"][:20]:
+        out.append(f"| {r['id']} | {r['asset_name']} | {r['threat_name']} | {r['likelihood']} | {r['impact']} | {r['score']} | {r['level']} | {r['fix']} |")
+    res = [r for r in rep["risks"] if "residual" in r]
+    if res:
+        out += ["", "## Residual risk (from control_effectiveness column)", ""]
+        out += [f"- {r['id']} {r['asset_name']} / {r['threat_name']}: {r['score']} -> {r['residual']['residual_score']} ({r['residual']['residual_level']})" for r in res[:10]]
+    if rep["next_actions"]:
+        out += ["", "## Next actions", ""] + [f"{i}. {a}" for i, a in enumerate(rep["next_actions"], 1)]
+    out += ["", rep["verdict"]]
+    return "\n".join(out)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Security Risk Assessment Tool - ISO 27001 Clause 6.1.2"
-    )
-    parser.add_argument(
-        "--scope", "-s",
-        required=True,
-        help="System or area to assess"
-    )
-    parser.add_argument(
-        "--template", "-t",
-        choices=["general", "healthcare", "cloud"],
-        default="general",
-        help="Assessment template (default: general)"
-    )
-    parser.add_argument(
-        "--assets", "-a",
-        help="CSV file with asset inventory"
-    )
-    parser.add_argument(
-        "--output", "-o",
-        help="Output file path (default: stdout)"
-    )
-    parser.add_argument(
-        "--format", "-f",
-        choices=["json", "csv", "markdown"],
-        default="markdown",
-        help="Output format (default: markdown)"
-    )
-
+    parser = argparse.ArgumentParser(description="Security Risk Assessment Tool - ISO 27001 Clause 6.1.2. Reads your asset CSV.")
+    parser.add_argument("--scope", "-s", help="System or area assessed (default: the asset file name)")
+    parser.add_argument("--template", "-t", choices=["general", "healthcare", "cloud"], default="general",
+                        help="Threat catalog (default: general)")
+    parser.add_argument("--assets", "-a", help="CSV asset inventory (id,name,type,owner,classification[,impact,likelihood,threats,control_effectiveness])")
+    parser.add_argument("--demo", action="store_true", help="use built-in DEMO DATA instead of --assets")
+    parser.add_argument("--output", "-o", help="Output file path (default: stdout)")
+    parser.add_argument("--format", "-f", choices=["text", "markdown", "json", "csv"], default="text",
+                        help="Output format (default: text; markdown is an alias)")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
-
-    # Load or generate assets
-    if args.assets:
-        assets = load_assets_from_csv(args.assets)
-    else:
-        assets = generate_sample_assets(args.scope, args.template)
-
-    # Perform risk assessment
+    fmt = "json" if args.json else args.format
+    try:
+        if args.assets:
+            assets = load_assets_from_csv(args.assets)
+            source = args.assets
+        elif args.demo:
+            assets = demo_assets(args.scope or "demo", args.template)
+            source = "built-in demo"
+        else:
+            raise InputError("no input: pass --assets assets.csv (or --demo for labelled sample data)")
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        sys.exit(2)
+    scope = args.scope or (os.path.basename(args.assets) if args.assets else "demo")
     risks = assess_risks(assets, args.template)
-
-    # Generate report
-    report = generate_report(
-        args.scope,
-        args.template,
-        assets,
-        risks,
-        args.format
-    )
-
-    # Output
+    if not risks:
+        print("BLOCKED: no threats matched any asset (check the threats column)", file=sys.stderr)
+        sys.exit(2)
+    rep = build_report(scope, args.template, bool(args.demo and not args.assets), source, assets, risks, collect_gaps(assets, risks))
+    text = render(rep, fmt)
     if args.output:
-        with open(args.output, "w", encoding="utf-8") as f:
-            f.write(report)
-        print(f"Report saved to: {args.output}", file=sys.stderr)
+        try:
+            with open(args.output, "w", encoding="utf-8") as f:
+                f.write(text)
+        except OSError as e:
+            print(f"BLOCKED: cannot write {args.output}: {e}", file=sys.stderr)
+            sys.exit(2)
+        print(f"Report saved to: {args.output}")
+        print(rep["verdict"])
     else:
-        print(report)
+        print(text)
+    sys.exit(1 if rep["findings"] else 0)
 
 
 if __name__ == "__main__":

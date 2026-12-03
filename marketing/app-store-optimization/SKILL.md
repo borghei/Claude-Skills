@@ -23,7 +23,7 @@ ASO tools for researching keywords, optimizing metadata, analyzing competitors, 
 - **Competitor analysis** — keyword matrices, gap analysis, visual and ratings benchmarking across the top 10 competitors
 - **Launch & A/B testing** — structured launch checklists, timing, and conversion experiments with sample-size and significance math
 - **Reviews & localization** — sentiment/theme/issue extraction and multi-market metadata adaptation
-- **8 Python tools** — `keyword_analyzer`, `metadata_optimizer`, `competitor_analyzer`, `aso_scorer`, `ab_test_planner`, `review_analyzer`, `launch_checklist`, `localization_helper` (stdlib only, analyze data you provide)
+- **8 Python command-line tools** — `keyword_analyzer`, `metadata_optimizer`, `competitor_analyzer`, `aso_scorer`, `ab_test_planner`, `review_analyzer`, `launch_checklist`, `localization_helper` (stdlib only, analyze data you provide; shared CLI plumbing in `scripts/aso_cli.py`)
 
 ## When to Use
 
@@ -46,20 +46,55 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
+Every tool reads a file you supply (JSON, or CSV where noted), prints a verdict line (`PASS` or
+`FIX N issues`), what it read and could not read, findings that quote your input with a fix each,
+at most three next actions, and a paste-ready artifact. Add `--format json` for the same report as JSON.
+
 ```bash
-python scripts/keyword_analyzer.py --keywords "todo,task,planner"
-python scripts/metadata_optimizer.py --platform ios --title "App Title"
-python scripts/aso_scorer.py --app-id com.example.app
+python3 scripts/keyword_analyzer.py assets/sample_keywords.csv        # rank your keywords (CSV or JSON)
+python3 scripts/metadata_optimizer.py assets/flawed_listing.json      # limits, keyword field, coverage
+python3 scripts/competitor_analyzer.py assets/sample_competitors.json # keyword, rating, content gaps
+python3 scripts/aso_scorer.py assets/sample_metrics.json              # health score from your metrics
+python3 scripts/ab_test_planner.py assets/sample_ab_test.json         # sample size, duration, significance
+python3 scripts/ab_test_planner.py --cvr 0.05 --lift 0.10 --daily-visitors 1500
+python3 scripts/review_analyzer.py assets/sample_reviews.csv          # issues, requests, trend, replies
+python3 scripts/launch_checklist.py assets/sample_launch.json         # submission check, checklist, timeline
+python3 scripts/localization_helper.py assets/sample_locales.json     # per-locale limits, translator brief
 ```
 
-Note: the scripts are importable Python libraries — see the Tool Reference for classes, methods, and convenience functions.
+**Exit codes (all eight tools):** `0` clean, `1` findings to act on, `2` unusable input (missing or
+empty file, invalid JSON/CSV, wrong shape), printed as one `BLOCKED:` line on stderr.
+
+Each tool ships a sound (`assets/sample_*`), a flawed (`assets/flawed_*`) and a malformed
+(`assets/malformed_*`) input; `assets/contract.json` lists the expected exit code of each run.
+Scoring weights and thresholds in these scripts are internal heuristics and are labelled as such in
+the output; volumes, rankings and ratings come only from your input.
+
+Real output (`python3 scripts/metadata_optimizer.py assets/flawed_listing.json`, excerpt):
+
+```
+FIX 5 issues
+
+Read assets/flawed_listing.json: platform: apple, fields: 4, target keywords: 3
+
+Findings:
+  1. [over-limit] metadata.title: 45 chars: "TaskFlow - The Best Task Manager and Todo App"
+     rule: apple limit for title is 30 characters
+     fix:  Replace title with "TaskFlow - task manager" (23 chars), or rewrite it under 30.
+  2. [keyword-field-waste] metadata.keywords: "task, tasks, manager, todo, todo, planner, planners" (...)
+     rule: Apple keyword field: 100 chars, comma-separated without spaces; title/subtitle words are already indexed; singular covers plural
+     fix:  Replace the keyword field with "planner,team,habit,tracker" (26/100 chars).
+```
+
+The analysis classes stay importable (`from keyword_analyzer import KeywordAnalyzer`); see the Tool
+Reference for input formats, classes and methods.
 
 ## References
 
 Load the reference that matches the task — keep this file lean and pull detail on demand:
 
 - **[references/aso-workflows.md](references/aso-workflows.md)** — step-by-step procedures, scoring criteria, placement tables, structure diagrams, templates, and before/after examples for all five workflows. Read when executing keyword research, metadata optimization, competitor analysis, launch, or A/B testing.
-- **[references/tool-reference.md](references/tool-reference.md)** — full usage for the 8 Python scripts: classes, methods, parameters, returns, convenience functions, plus the scripts and assets tables. Read before invoking a tool.
+- **[references/tool-reference.md](references/tool-reference.md)** — command lines, input formats and exit codes for the 8 tools, plus classes, methods, parameters, returns and convenience functions. Read before invoking a tool.
 - **[references/operations-and-benchmarks.md](references/operations-and-benchmarks.md)** — troubleshooting table, success criteria/targets, platform limitations, proactive triggers, output artifacts, communication standards, related skills, and the full integration matrix. Read when diagnosing issues, setting targets, or wiring into other tools.
 - **[references/keyword-research-guide.md](references/keyword-research-guide.md)** — research methodology, evaluation framework, and tracking. Read for deep keyword discovery and selection.
 - **[references/platform-requirements.md](references/platform-requirements.md)** — iOS and Android metadata specs and visual asset requirements. Read when validating fields against platform rules.

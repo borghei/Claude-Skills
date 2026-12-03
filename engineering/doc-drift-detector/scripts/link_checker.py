@@ -67,6 +67,7 @@ class LinkInfo:
             "type": self.link_type,
             "valid": self.is_valid,
             "error": self.error,
+            "fix": getattr(self, "fix", None),
         }
 
 
@@ -254,7 +255,7 @@ def validate_link(
         if check_external:
             link.is_valid, link.error = validate_external_url(link.link_target)
         else:
-            link.is_valid = True  # Skip external by default
+            link.is_valid = None  # not checked without --check-external
         return
 
     if link.link_type == "anchor":
@@ -402,6 +403,40 @@ def find_markdown_files(path: str) -> List[str]:
     return sorted(files)
 
 
+# --- Fix suggestions ---
+
+def suggest_fix(link: LinkInfo, repo_path: str, heading_cache: Dict[str, Set[str]]) -> str:
+    """Return a concrete fix for a broken link."""
+    import difflib
+    target = link.link_target
+    file_part, _, anchor = target.partition("#")
+    source_dir = os.path.dirname(link.source_file)
+    if link.link_type == "external":
+        return f"Replace or remove the dead URL {target} (error: {link.error})"
+    if file_part:
+        resolved = os.path.normpath(os.path.join(repo_path, source_dir, file_part))
+        if not os.path.exists(resolved):
+            case_match = _check_case_insensitive(resolved)
+            if case_match:
+                rel = os.path.relpath(case_match, os.path.join(repo_path, source_dir))
+                return f"Change the link target to '{rel}' (exact case)"
+            parent = os.path.dirname(resolved)
+            names = os.listdir(parent) if os.path.isdir(parent) else []
+            close = difflib.get_close_matches(os.path.basename(resolved), names, n=1, cutoff=0.5)
+            if close:
+                rel = os.path.relpath(os.path.join(parent, close[0]), os.path.join(repo_path, source_dir))
+                return f"Change the link target to '{rel}' (closest existing file), or remove the link"
+            return f"Create '{file_part}' or remove the link"
+        doc = resolved
+    else:
+        doc = os.path.join(repo_path, link.source_file)
+    heads = sorted(_get_headings(doc, heading_cache))
+    close = difflib.get_close_matches(slugify_heading(anchor), heads, n=1, cutoff=0.5)
+    if close:
+        return f"Change the anchor to '#{close[0]}' (closest existing heading)"
+    return f"Add a heading that slugifies to '{slugify_heading(anchor)}' or remove the anchor"
+
+
 # --- Report ---
 
 def generate_report(
@@ -409,6 +444,7 @@ def generate_report(
     duplicate_anchors: Dict[str, List[Tuple[str, int]]],
     broken_only: bool = False,
     as_json: bool = False,
+    files_read: int = 0,
 ) -> str:
     """Generate a link check report."""
     broken = [l for l in all_links if l.is_valid is False]
@@ -416,7 +452,9 @@ def generate_report(
     skipped = [l for l in all_links if l.is_valid is None]
 
     report_data = {
+        "verdict": "FIX" if (broken or duplicate_anchors) else "PASS",
         "summary": {
+            "files_read": files_read,
             "total_links": len(all_links),
             "valid": len(valid),
             "broken": len(broken),
@@ -461,6 +499,7 @@ def generate_report(
             for link in sorted(file_links, key=lambda l: l.line_number):
                 lines.append(f"    Line {link.line_number}: [{link.link_text}]({link.link_target})")
                 lines.append(f"      Error: {link.error}")
+                lines.append(f"      Fix:   {getattr(link, 'fix', None)}")
         lines.append("")
 
     if duplicate_anchors:
@@ -469,11 +508,16 @@ def generate_report(
         for file, dups in sorted(duplicate_anchors.items()):
             lines.append(f"\n  {file}:")
             for anchor, line_num in dups:
-                lines.append(f"    Line {line_num}: duplicate anchor '#{anchor}'")
+                lines.append(
+                    f"    Line {line_num}: duplicate anchor '#{anchor}' - "
+                    f"reword this heading so its slug is unique (otherwise links resolve to the first one)"
+                )
         lines.append("")
 
     if not broken and not duplicate_anchors:
-        lines.append("No issues found. All links are valid.")
+        lines.append("No issues found. All checked links are valid.")
+    if skipped:
+        lines.append(f"Not checked: {len(skipped)} external link(s) (use --check-external)")
 
     # Type breakdown
     type_counts: Dict[str, int] = {}
@@ -490,6 +534,12 @@ def generate_report(
         total = type_counts[ltype]
         lines.append(f"  {ltype:<25} {total:>4} total, {broken_count:>4} broken")
 
+    dups_n = sum(len(v) for v in duplicate_anchors.values())
+    lines.append("")
+    if broken or dups_n:
+        lines.append(f"FIX {len(broken)} broken link(s), {dups_n} duplicate anchor(s) in {files_read} file(s)")
+    else:
+        lines.append(f"PASS {len(all_links)} link(s) in {files_read} file(s), none broken" if all_links else f"NOTHING CHECKED: no links in {files_read} file(s); this is not a pass on link validity")
     return "\n".join(lines)
 
 
@@ -501,11 +551,15 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("path", help="File or directory to check")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument("--broken-only", action="store_true", help="Only show broken links")
     parser.add_argument("--check-external", action="store_true", help="Also validate external URLs (slower)")
 
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
+    as_json = args.format == "json"
 
     target_path = os.path.abspath(args.path)
     if not os.path.exists(target_path):
@@ -528,11 +582,12 @@ def main():
     # Find markdown files
     md_files = find_markdown_files(target_path)
     if not md_files:
-        if args.json:
-            print(json.dumps({"error": "No markdown files found"}, indent=2))
-        else:
-            print("No markdown files found.")
-        sys.exit(0)
+        print(f"BLOCKED: no markdown files (.md) found under '{args.path}'", file=sys.stderr)
+        sys.exit(2)
+
+    if all(os.path.getsize(f) == 0 or not open(f, encoding="utf-8", errors="ignore").read().strip() for f in md_files):
+        print(f"BLOCKED: every markdown file under '{args.path}' is empty; nothing to check", file=sys.stderr)
+        sys.exit(2)
 
     # Extract and validate links
     all_links: List[LinkInfo] = []
@@ -552,10 +607,16 @@ def main():
     # Validate all links
     for link in all_links:
         validate_link(link, repo_path, heading_cache, check_external=args.check_external)
+        if link.is_valid is False:
+            link.fix = suggest_fix(link, repo_path, heading_cache)
 
     # Report
-    report = generate_report(all_links, duplicate_anchors, broken_only=args.broken_only, as_json=args.json)
+    report = generate_report(all_links, duplicate_anchors, broken_only=args.broken_only, as_json=as_json,
+                             files_read=len(md_files))
     print(report)
+    if not all_links:
+        print(f"NOTHING CHECKED: 0 links found in {len(md_files)} file(s); a pass here means no links, not valid links"
+              if not as_json else "", file=sys.stderr)
 
     # Exit code
     broken_count = sum(1 for l in all_links if l.is_valid is False)

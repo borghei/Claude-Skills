@@ -206,6 +206,9 @@ def read_input(args):
         except OSError as e:
             print(f"Error: cannot read {args.file}: {e.strerror}", file=sys.stderr)
             sys.exit(2)
+        except UnicodeDecodeError:
+            print(f"Error: {args.file} is not UTF-8 text.", file=sys.stderr)
+            sys.exit(2)
     if not sys.stdin.isatty():
         return sys.stdin.read()
     print("Error: No input provided. Pipe git log output or use --file.", file=sys.stderr)
@@ -220,15 +223,22 @@ def main():
         epilog="Reads git log output formatted with ---COMMIT_END--- delimiters. "
                "Use: git log --pretty=format:'%%H%%n%%s%%n%%b%%n---COMMIT_END---' --no-merges",
     )
+    parser.add_argument("input", nargs="?", help="Input file (same as --file)")
     parser.add_argument(
-        "--file", "-f",
+        "--file", "-f", "--input",
         help="Path to a file containing git log output (default: read from stdin)",
+    )
+    parser.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="Output format (default: text)",
     )
     parser.add_argument(
         "--json", "-j",
         action="store_true",
         dest="json_output",
-        help="Output as JSON instead of human-readable text",
+        help="Alias for --format json",
     )
     parser.add_argument(
         "--scope", "-s",
@@ -251,18 +261,31 @@ def main():
     )
 
     args = parser.parse_args()
+    if args.input and not args.file:
+        args.file = args.input
 
     raw_text = read_input(args)
     raw_commits = parse_raw_log(raw_text)
+    if not raw_commits:
+        print("Error: no commits found. Expected blocks of '<hash>', '<subject>', optional body, "
+              "then a '---COMMIT_END---' line (see --help).", file=sys.stderr)
+        sys.exit(2)
 
     parsed = []
     skipped = 0
+    skipped_items = []
     for raw in raw_commits:
         result = parse_commit(raw)
         if result:
             parsed.append(result)
         else:
             skipped += 1
+            skipped_items.append({
+                "short_hash": raw["hash"][:7],
+                "subject": raw["subject"],
+                "fix": "Reword as '<type>(<scope>): <description>' with type one of "
+                       + ", ".join(TYPE_LABELS) + ".",
+            })
 
     filtered = filter_commits(
         parsed,
@@ -277,6 +300,7 @@ def main():
         "total_raw": len(raw_commits),
         "parsed": len(parsed),
         "skipped": skipped,
+        "skipped_commits": skipped_items,
         "filtered": len(filtered),
         "breaking": sum(1 for c in filtered if c["breaking"]),
         "user_facing": sum(1 for c in filtered if c["type"] in USER_FACING_TYPES),
@@ -286,11 +310,27 @@ def main():
         )),
     }
 
-    if args.json_output:
+    if parsed and not filtered:
+        print("Error: no commits matched the given filters (%d parsed)." % len(parsed), file=sys.stderr)
+        sys.exit(2)
+
+    code = 1 if skipped else 0
+    if args.json_output or args.format == "json":
         output = build_output(grouped, stats, filtered)
+        output["verdict"] = "PASS" if code == 0 else f"FIX {skipped} non-conventional commit(s)"
         print(json.dumps(output, indent=args.indent, default=str))
     else:
         print(format_human_readable(grouped, stats))
+        if skipped:
+            print("Skipped commits (not Conventional Commits):")
+            for item in skipped_items:
+                print(f"  {item['short_hash']}  \"{item['subject']}\"")
+                print(f"           fix: {item['fix']}")
+            print("")
+            print(f"FIX {skipped} non-conventional commit(s): reword them or they are missing from the changelog.")
+        else:
+            print(f"PASS: all {len(parsed)} commit(s) parsed.")
+    sys.exit(code)
 
 
 if __name__ == "__main__":

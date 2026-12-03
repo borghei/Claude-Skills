@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Database Schema Designer - Claude Skills</title>
-  <meta name="description" content="Design a new relational schema from product requirements: tables, ORM models, RLS, indexes, migrations and an ERD. Use when modelling a new feature, adding multi-tenancy or soft deletes, or writing Dr">
+  <meta name="description" content="Design a new relational schema from product requirements: tables, ORM models, RLS, indexes, migrations and an ERD, then check the DDL with a validator, migration differ and ERD generator. Use when mod">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/database-schema-designer.html">
   <meta property="og:title" content="Database Schema Designer - Claude Skills">
-  <meta property="og:description" content="Design a new relational schema from product requirements: tables, ORM models, RLS, indexes, migrations and an ERD. Use when modelling a new feature, adding multi-tenancy or soft deletes, or writing Dr">
+  <meta property="og:description" content="Design a new relational schema from product requirements: tables, ORM models, RLS, indexes, migrations and an ERD, then check the DDL with a validator, migration differ and ERD generator. Use when mod">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/database-schema-designer.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Database Schema Designer", "description": "Design a new relational schema from product requirements: tables, ORM models, RLS, indexes, migrations and an ERD. Use when modelling a new feature, adding multi-tenancy or soft deletes, or writing Drizzle/Prisma/Alembic schemas.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/database-schema-designer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Database Schema Designer", "description": "Design a new relational schema from product requirements: tables, ORM models, RLS, indexes, migrations and an ERD, then check the DDL with a validator, migration differ and ERD generator. Use when modelling a new feature, adding multi-tenancy or soft deletes, writing Drizzle/Prisma/Alembic schemas, or checking a .sql schema for missing FK indexes before a migration.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/database-schema-designer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Database Schema Designer</h1>
-    <p class="page-subtitle">Design a new relational schema from product requirements: tables, ORM models, RLS, indexes, migrations and an ERD. Use when modelling a new feature, adding multi-tenancy or soft deletes, or writing Drizzle/Prisma/Alembic schemas.</p>
+    <p class="page-subtitle">Design a new relational schema from product requirements: tables, ORM models, RLS, indexes, migrations and an ERD, then check the DDL with a validator, migration differ and ERD generator. Use when modelling a new feature, adding multi-tenancy or soft deletes, writing Drizzle/Prisma/Alembic schemas, or checking a .sql schema for missing FK indexes before a migration.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">schema-design</span><span class="tag">normalization</span><span class="tag">erd</span><span class="tag">row-level-security</span><span class="tag">postgresql</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Database Schema Designer (Engineering domain).
 
-Design a new relational schema from product requirements: tables, ORM models, RLS, indexes, migrations and an ERD. Use when modelling a new feature, adding multi-tenancy or soft deletes, or writing Drizzle/Prisma/Alembic schemas.
+Design a new relational schema from product requirements: tables, ORM models, RLS, indexes, migrations and an ERD, then check the DDL with a validator, migration differ and ERD generator. Use when modelling a new feature, adding multi-tenancy or soft deletes, writing Drizzle/Prisma/Alembic schemas, or checking a .sql schema for missing FK indexes before a migration.
 
 The agent turns product requirements into a normalized relational schema with the cross-cutting columns, constraints, Row-Level Security, indexes, migrations and generated types the application needs, for PostgreSQL, MySQL or SQLite with Drizzle, Prisma, TypeORM or Alembic. - **Schema design from re
 
@@ -415,7 +417,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Database Schema Designer (Engineering domain).
 
-Design a new relational schema from product requirements: tables, ORM models, RLS, indexes, migrations and an ERD. Use when modelling a new feature, adding multi-tenancy or soft deletes, or writing Drizzle/Prisma/Alembic schemas.
+Design a new relational schema from product requirements: tables, ORM models, RLS, indexes, migrations and an ERD, then check the DDL with a validator, migration differ and ERD generator. Use when modelling a new feature, adding multi-tenancy or soft deletes, writing Drizzle/Prisma/Alembic schemas, or checking a .sql schema for missing FK indexes before a migration.
 
 The agent turns product requirements into a normalized relational schema with the cross-cutting columns, constraints, Row-Level Security, indexes, migrations and generated types the application needs, for PostgreSQL, MySQL or SQLite with Drizzle, Prisma, TypeORM or Alembic. - **Schema design from re
 
@@ -487,19 +489,41 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python3 scripts/schema_validator.py assets/sample_schema_v1.sql               # warnings only (exit 0)
-python3 scripts/schema_validator.py assets/sample_schema_v2.sql               # new table without FK indexes (exit 1)
-python3 scripts/migration_diffr.py assets/sample_schema_v1.sql assets/sample_schema_v2.sql   # forward + rollback SQL
-python3 scripts/erd_generator.py assets/sample_schema_v2.sql                  # Mermaid ERD
+python3 scripts/schema_validator.py assets/sample_schema_sound.sql            # clean (exit 0)
+python3 scripts/schema_validator.py assets/sample_schema_v2.sql               # FK columns without indexes (exit 1)
+python3 scripts/migration_diffr.py assets/sample_schema_v1.sql assets/sample_schema_v2.sql   # forward + rollback SQL (exit 1)
+python3 scripts/erd_generator.py assets/sample_schema_v2.sql                  # Mermaid ERD (exit 0)
+```
+
+Real output of the second command (excerpt):
+
+```text
+Read: 4 tables, 21 columns, 3 CREATE INDEX statements
+Findings: 2 errors, 7 warnings, 1 info
+
+[ERROR] task_comments: Foreign key column &#x27;task_id&#x27; has no index.
+         -&gt; CREATE INDEX idx_task_comments_task_id ON task_comments (task_id);
+...
+FIX 2 issues (2 errors, 7 warnings)
 ```
 
 ## Tools Overview
 
-| Tool | What it does | Key flags | Exit codes |
-|------|--------------|-----------|------------|
-| `scripts/schema_validator.py &lt;file.sql&gt;` | Missing PK, sequential PK, FK without index, nullable FK, missing timestamps, soft deletes without a partial index, tables with no index, naming | `--json`, `--strict` (warnings fail too) | 0 clean, 1 errors (or warnings with `--strict`), 2 bad input |
-| `scripts/migration_diffr.py &lt;old.sql&gt; &lt;new.sql&gt;` | Added/removed tables and columns, type and nullability changes, index changes, with rollback | `--json`, `--no-rollback`, `-o &lt;file&gt;` | 0 no differences, 1 differences found, 2 bad input |
-| `scripts/erd_generator.py &lt;file.sql&gt;` | Mermaid `erDiagram` with PK/FK markers and a table summary | `-o &lt;file.mmd&gt;`, `--json` | 0, 2 bad input |
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `scripts/schema_validator.py &lt;file.sql&gt;` | Missing PK, sequential PK, FK without index (inline and table-level `FOREIGN KEY`), nullable FK, missing timestamps, soft deletes without a partial index, tables with no index, naming | `--format text\|json` (`--json` alias), `--input`, `--strict` (warnings fail too) |
+| `scripts/migration_diffr.py &lt;old.sql&gt; &lt;new.sql&gt;` | Added/removed tables and columns, type and nullability changes, index changes, with rollback | `--format text\|json`, `--no-rollback`, `-o &lt;file&gt;` |
+| `scripts/erd_generator.py &lt;file.sql&gt;` | Mermaid `erDiagram` with PK/FK markers and a table summary | `--format text\|json`, `-o &lt;file.mmd&gt;` |
+
+## Exit Codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `schema_validator.py` | no errors (warnings listed, `PASS`) | errors, or warnings with `--strict` (`FIX n issues`) | file missing/unreadable/not UTF-8, or no `CREATE TABLE` found |
+| `migration_diffr.py` | schemas identical | differences found (`REVIEW n changes`) | either file unreadable or without `CREATE TABLE` |
+| `erd_generator.py` | diagram produced | not used | file unreadable or without `CREATE TABLE` |
+
+Every run prints what it read (tables, columns, indexes). The parser reads `CREATE TABLE` and `CREATE INDEX` statements only; `ALTER TABLE` history and views are not parsed.
 
 ## Anti-Patterns
 
@@ -518,7 +542,7 @@ python3 scripts/erd_generator.py assets/sample_schema_v2.sql                  # 
 ## Files
 
 - `scripts/schema_validator.py`, `scripts/migration_diffr.py`, `scripts/erd_generator.py` — the tools above.
-- `assets/sample_schema_v1.sql` and `assets/sample_schema_v2.sql` — two versions of a small multi-tenant schema (v2 adds soft deletes, due dates and a comments table without FK indexes).
+- `assets/sample_schema_sound.sql` (clean), `assets/sample_schema_v1.sql` and `assets/sample_schema_v2.sql` (v2 adds soft deletes, due dates and a comments table without FK indexes; the flawed sample), `assets/malformed_schema.sql` (not SQL, exit 2), `assets/contract.json` (the runs `scripts/skill_contract_check.py` verifies).
 
 ## Reference Documentation
 
@@ -570,7 +594,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Database Schema Designer&quot;**
-   - Description: &quot;Design a new relational schema from product requirements: tables, ORM models, RLS, indexes, migrations and an ERD. Use when modelling a new feature, adding multi-tenancy or soft deletes, or writing Drizzle/Prisma/Alembic schemas.&quot;
+   - Description: &quot;Design a new relational schema from product requirements: tables, ORM models, RLS, indexes, migrations and an ERD, then check the DDL with a validator, migration differ and ERD generator. Use when modelling a new feature, adding multi-tenancy or soft deletes, writing Drizzle/Prisma/Alembic schemas, or checking a .sql schema for missing FK indexes before a migration.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -635,19 +659,41 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python3 scripts/schema_validator.py assets/sample_schema_v1.sql               # warnings only (exit 0)
-python3 scripts/schema_validator.py assets/sample_schema_v2.sql               # new table without FK indexes (exit 1)
-python3 scripts/migration_diffr.py assets/sample_schema_v1.sql assets/sample_schema_v2.sql   # forward + rollback SQL
-python3 scripts/erd_generator.py assets/sample_schema_v2.sql                  # Mermaid ERD
+python3 scripts/schema_validator.py assets/sample_schema_sound.sql            # clean (exit 0)
+python3 scripts/schema_validator.py assets/sample_schema_v2.sql               # FK columns without indexes (exit 1)
+python3 scripts/migration_diffr.py assets/sample_schema_v1.sql assets/sample_schema_v2.sql   # forward + rollback SQL (exit 1)
+python3 scripts/erd_generator.py assets/sample_schema_v2.sql                  # Mermaid ERD (exit 0)
+```
+
+Real output of the second command (excerpt):
+
+```text
+Read: 4 tables, 21 columns, 3 CREATE INDEX statements
+Findings: 2 errors, 7 warnings, 1 info
+
+[ERROR] task_comments: Foreign key column &#x27;task_id&#x27; has no index.
+         -&gt; CREATE INDEX idx_task_comments_task_id ON task_comments (task_id);
+...
+FIX 2 issues (2 errors, 7 warnings)
 ```
 
 ## Tools Overview
 
-| Tool | What it does | Key flags | Exit codes |
-|------|--------------|-----------|------------|
-| `scripts/schema_validator.py &lt;file.sql&gt;` | Missing PK, sequential PK, FK without index, nullable FK, missing timestamps, soft deletes without a partial index, tables with no index, naming | `--json`, `--strict` (warnings fail too) | 0 clean, 1 errors (or warnings with `--strict`), 2 bad input |
-| `scripts/migration_diffr.py &lt;old.sql&gt; &lt;new.sql&gt;` | Added/removed tables and columns, type and nullability changes, index changes, with rollback | `--json`, `--no-rollback`, `-o &lt;file&gt;` | 0 no differences, 1 differences found, 2 bad input |
-| `scripts/erd_generator.py &lt;file.sql&gt;` | Mermaid `erDiagram` with PK/FK markers and a table summary | `-o &lt;file.mmd&gt;`, `--json` | 0, 2 bad input |
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `scripts/schema_validator.py &lt;file.sql&gt;` | Missing PK, sequential PK, FK without index (inline and table-level `FOREIGN KEY`), nullable FK, missing timestamps, soft deletes without a partial index, tables with no index, naming | `--format text\|json` (`--json` alias), `--input`, `--strict` (warnings fail too) |
+| `scripts/migration_diffr.py &lt;old.sql&gt; &lt;new.sql&gt;` | Added/removed tables and columns, type and nullability changes, index changes, with rollback | `--format text\|json`, `--no-rollback`, `-o &lt;file&gt;` |
+| `scripts/erd_generator.py &lt;file.sql&gt;` | Mermaid `erDiagram` with PK/FK markers and a table summary | `--format text\|json`, `-o &lt;file.mmd&gt;` |
+
+## Exit Codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `schema_validator.py` | no errors (warnings listed, `PASS`) | errors, or warnings with `--strict` (`FIX n issues`) | file missing/unreadable/not UTF-8, or no `CREATE TABLE` found |
+| `migration_diffr.py` | schemas identical | differences found (`REVIEW n changes`) | either file unreadable or without `CREATE TABLE` |
+| `erd_generator.py` | diagram produced | not used | file unreadable or without `CREATE TABLE` |
+
+Every run prints what it read (tables, columns, indexes). The parser reads `CREATE TABLE` and `CREATE INDEX` statements only; `ALTER TABLE` history and views are not parsed.
 
 ## Anti-Patterns
 
@@ -666,7 +712,7 @@ python3 scripts/erd_generator.py assets/sample_schema_v2.sql                  # 
 ## Files
 
 - `scripts/schema_validator.py`, `scripts/migration_diffr.py`, `scripts/erd_generator.py` — the tools above.
-- `assets/sample_schema_v1.sql` and `assets/sample_schema_v2.sql` — two versions of a small multi-tenant schema (v2 adds soft deletes, due dates and a comments table without FK indexes).
+- `assets/sample_schema_sound.sql` (clean), `assets/sample_schema_v1.sql` and `assets/sample_schema_v2.sql` (v2 adds soft deletes, due dates and a comments table without FK indexes; the flawed sample), `assets/malformed_schema.sql` (not SQL, exit 2), `assets/contract.json` (the runs `scripts/skill_contract_check.py` verifies).
 
 ## Reference Documentation
 
@@ -718,7 +764,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Database Schema Designer&quot;**
-   - Description: &quot;Design a new relational schema from product requirements: tables, ORM models, RLS, indexes, migrations and an ERD. Use when modelling a new feature, adding multi-tenancy or soft deletes, or writing Drizzle/Prisma/Alembic schemas.&quot;
+   - Description: &quot;Design a new relational schema from product requirements: tables, ORM models, RLS, indexes, migrations and an ERD, then check the DDL with a validator, migration differ and ERD generator. Use when modelling a new feature, adding multi-tenancy or soft deletes, writing Drizzle/Prisma/Alembic schemas, or checking a .sql schema for missing FK indexes before a migration.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -778,12 +824,23 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python engineering/database-schema-designer/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code>python3 scripts/schema_validator.py assets/sample_schema_v1.sql               # warnings only (exit 0)
-python3 scripts/schema_validator.py assets/sample_schema_v2.sql               # new table without FK indexes (exit 1)
-python3 scripts/migration_diffr.py assets/sample_schema_v1.sql assets/sample_schema_v2.sql   # forward + rollback SQL
-python3 scripts/erd_generator.py assets/sample_schema_v2.sql                  # Mermaid ERD
+  <h2>Quick Start</h2><pre><code>python3 scripts/schema_validator.py assets/sample_schema_sound.sql            # clean (exit 0)
+python3 scripts/schema_validator.py assets/sample_schema_v2.sql               # FK columns without indexes (exit 1)
+python3 scripts/migration_diffr.py assets/sample_schema_v1.sql assets/sample_schema_v2.sql   # forward + rollback SQL (exit 1)
+python3 scripts/erd_generator.py assets/sample_schema_v2.sql                  # Mermaid ERD (exit 0)
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+
+Real output of the second command (excerpt):
+
+<pre><code>Read: 4 tables, 21 columns, 3 CREATE INDEX statements
+Findings: 2 errors, 7 warnings, 1 info
+
+[ERROR] task_comments: Foreign key column &#x27;task_id&#x27; has no index.
+         -&gt; CREATE INDEX idx_task_comments_task_id ON task_comments (task_id);
+...
+FIX 2 issues (2 errors, 7 warnings)
+</code></pre>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/database-schema-designer/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

@@ -10,16 +10,16 @@ Analyze throughput, cycle time, and delivery patterns across the sprint window.
 
 ```bash
 # Default: last 7 days
-python scripts/velocity_analyzer.py
+python3 scripts/velocity_analyzer.py
 
 # Custom range
-python scripts/velocity_analyzer.py --since 2026-03-04 --until 2026-03-18
+python3 scripts/velocity_analyzer.py --since 2026-03-04 --until 2026-03-18
 
 # Compare against previous period
-python scripts/velocity_analyzer.py --days 14 --compare-previous
+python3 scripts/velocity_analyzer.py --days 14 --compare-previous
 
 # JSON output for pipeline
-python scripts/velocity_analyzer.py --days 14 --format json
+python3 scripts/velocity_analyzer.py --days 14 --format json
 ```
 
 **Metrics computed:**
@@ -59,13 +59,13 @@ Team-level view of how work is spread: specialization, knowledge silos and colla
 
 ```bash
 # All contributors, last 14 days
-python scripts/contributor_insights.py --days 14
+python3 scripts/contributor_insights.py --days 14
 
 # Single contributor focus
-python scripts/contributor_insights.py --days 14 --author "jane@example.com"
+python3 scripts/contributor_insights.py --days 14 --author "jane@example.com"
 
 # Include collaboration metrics
-python scripts/contributor_insights.py --days 14 --collaboration
+python3 scripts/contributor_insights.py --days 14 --collaboration
 ```
 
 **Contributor data (for team patterns, not individual evaluation):**
@@ -95,16 +95,16 @@ Identify churn hotspots, refactoring candidates, and code health indicators.
 
 ```bash
 # Churn analysis
-python scripts/code_churn_analyzer.py --days 14
+python3 scripts/code_churn_analyzer.py --days 14
 
 # Top 20 hotspots
-python scripts/code_churn_analyzer.py --days 14 --top 20
+python3 scripts/code_churn_analyzer.py --days 14 --top 20
 
 # Filter by directory
-python scripts/code_churn_analyzer.py --days 14 --path src/
+python3 scripts/code_churn_analyzer.py --days 14 --path src/
 
 # Detect oscillation (files changed back and forth)
-python scripts/code_churn_analyzer.py --days 14 --detect-oscillation
+python3 scripts/code_churn_analyzer.py --days 14 --detect-oscillation
 ```
 
 **Code Health Indicators:**
@@ -131,7 +131,7 @@ Evaluate collaboration patterns, review dynamics, and knowledge distribution.
 
 ```bash
 # Team health from contributor data
-python scripts/contributor_insights.py --days 14 --collaboration --format json
+python3 scripts/contributor_insights.py --days 14 --collaboration --format json
 ```
 
 **Collaboration Metrics:**
@@ -154,7 +154,7 @@ Track action items from previous retrospectives and measure follow-through.
 
 ```bash
 # Generate report with action item tracking
-python scripts/retro_report_generator.py \
+python3 scripts/retro_report_generator.py \
   --velocity velocity.json \
   --contributors contributors.json \
   --churn churn.json \
@@ -162,7 +162,7 @@ python scripts/retro_report_generator.py \
   --sprint-name "Sprint 23"
 
 # Compare two sprints
-python scripts/retro_report_generator.py \
+python3 scripts/retro_report_generator.py \
   --velocity velocity_current.json \
   --contributors contributors_current.json \
   --churn churn_current.json \
@@ -232,11 +232,11 @@ Save retro data after each sprint for historical comparison:
 
 ```bash
 # Save sprint snapshot (auto-names by sprint)
-python scripts/retro_report_generator.py -v velocity.json -c contributors.json -u churn.json \
+python3 scripts/retro_report_generator.py -v velocity.json -c contributors.json -u churn.json \
   -s "Sprint 23" --save .retro-history/
 
 # Compare two sprints
-python scripts/retro_report_generator.py -v velocity.json -c contributors.json -u churn.json \
+python3 scripts/retro_report_generator.py -v velocity.json -c contributors.json -u churn.json \
   -s "Sprint 24" --previous-velocity .retro-history/sprint-23-velocity.json
 ```
 
@@ -283,16 +283,16 @@ A retrospective report is not a data dump — it tells the story of the sprint.
 
 ```bash
 # Use scrum-master capacity data alongside retro velocity
-python scripts/velocity_analyzer.py --repo . --days 14 -f json > velocity.json
+python3 scripts/velocity_analyzer.py --repo . --days 14 -f json > velocity.json
 # Cross-reference with sprint capacity planning
-python ../scrum-master/scripts/sprint_capacity_calculator.py team.json
+python3 ../scrum-master/scripts/sprint_capacity_calculator.py team.json
 ```
 
 ### With Senior PM Skill (`project-management/senior-pm/`)
 
 ```bash
 # Feed retro insights into stakeholder reports
-python scripts/retro_report_generator.py -v velocity.json -c contributors.json -u churn.json -s "Sprint 24" -o retro.md
+python3 scripts/retro_report_generator.py -v velocity.json -c contributors.json -u churn.json -s "Sprint 24" -o retro.md
 # Reference in PM executive reporting via senior-pm stakeholder tools
 ```
 
@@ -301,7 +301,7 @@ python scripts/retro_report_generator.py -v velocity.json -c contributors.json -
 ```bash
 # Retro metrics inform release planning
 # Velocity trends help delivery managers forecast sprint capacity
-python scripts/velocity_analyzer.py --days 30 --compare-previous -f json
+python3 scripts/velocity_analyzer.py --days 30 --compare-previous -f json
 ```
 
 ### With Agile Coach Skill (`project-management/agile-coach/`)
@@ -332,10 +332,10 @@ jobs:
         with:
           fetch-depth: 0
       - run: |
-          python scripts/velocity_analyzer.py --days ${{ inputs.days || '14' }} -f json > velocity.json
-          python scripts/contributor_insights.py --days ${{ inputs.days || '14' }} -f json > contributors.json
-          python scripts/code_churn_analyzer.py --days ${{ inputs.days || '14' }} -f json > churn.json
-          python scripts/retro_report_generator.py -v velocity.json -c contributors.json -u churn.json -s "Sprint $(date +%V)"
+          python3 scripts/velocity_analyzer.py --days ${{ inputs.days || '14' }} -f json > velocity.json
+          python3 scripts/contributor_insights.py --days ${{ inputs.days || '14' }} -f json > contributors.json
+          python3 scripts/code_churn_analyzer.py --days ${{ inputs.days || '14' }} -f json > churn.json
+          python3 scripts/retro_report_generator.py -v velocity.json -c contributors.json -u churn.json -s "Sprint $(date +%V)"
 ```
 
 ## Output Examples

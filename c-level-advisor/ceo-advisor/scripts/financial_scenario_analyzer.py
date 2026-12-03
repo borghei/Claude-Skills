@@ -1,451 +1,459 @@
 #!/usr/bin/env python3
 """
-Financial Scenario Analyzer - Model different business scenarios and their financial impact
+Financial Scenario Analyzer - project a base case under several weighted scenarios and
+flag the ones that run out of cash, miss the runway floor, or destroy value.
+
+Reads a JSON file (schema in --help and SKILL.md). For each scenario it projects three
+years of revenue, EBITDA, free cash flow and cash balance, finds the month cash runs out,
+and computes NPV (and IRR when an initial investment and exit multiple are given).
+
+Usage:
+    python3 financial_scenario_analyzer.py scenarios.json
+    python3 financial_scenario_analyzer.py scenarios.json --format json
+    python3 financial_scenario_analyzer.py --demo
+
+Exit codes: 0 no findings, 1 findings to act on, 2 unusable input.
 """
 
+from __future__ import annotations
+
+import argparse
 import json
-from typing import Dict, List, Tuple
 import math
+import sys
+from pathlib import Path
 
-class FinancialScenarioAnalyzer:
-    def __init__(self):
-        self.key_metrics = [
-            'revenue', 'gross_margin', 'operating_expenses', 
-            'ebitda', 'cash_flow', 'runway', 'valuation'
-        ]
-        
-        self.growth_models = {
-            'linear': lambda base, rate, period: base * (1 + rate * period),
-            'exponential': lambda base, rate, period: base * math.pow(1 + rate, period),
-            'logarithmic': lambda base, rate, period: base * (1 + rate * math.log(period + 1)),
-            's_curve': lambda base, rate, period: base * (2 / (1 + math.exp(-rate * period)))
-        }
-    
-    def analyze_scenarios(self, base_case: Dict, scenarios: List[Dict]) -> Dict:
-        """Analyze multiple financial scenarios"""
-        results = {
-            'base_case_summary': self._summarize_financials(base_case),
-            'scenario_analysis': [],
-            'sensitivity_analysis': {},
-            'recommendation': {},
-            'risk_adjusted_view': {}
-        }
-        
-        # Analyze each scenario
-        for scenario in scenarios:
-            scenario_result = self._analyze_scenario(base_case, scenario)
-            results['scenario_analysis'].append(scenario_result)
-        
-        # Sensitivity analysis
-        results['sensitivity_analysis'] = self._perform_sensitivity_analysis(
-            base_case, 
-            scenarios
-        )
-        
-        # Risk-adjusted view
-        results['risk_adjusted_view'] = self._calculate_risk_adjusted_returns(
-            results['scenario_analysis']
-        )
-        
-        # Generate recommendation
-        results['recommendation'] = self._generate_recommendation(
-            results['scenario_analysis'],
-            results['risk_adjusted_view']
-        )
-        
-        return results
-    
-    def _summarize_financials(self, financials: Dict) -> Dict:
-        """Summarize key financial metrics"""
-        revenue = financials.get('revenue', 0)
-        cogs = financials.get('cogs', 0)
-        opex = financials.get('operating_expenses', 0)
-        
-        gross_profit = revenue - cogs
-        gross_margin = (gross_profit / revenue * 100) if revenue > 0 else 0
-        ebitda = gross_profit - opex
-        ebitda_margin = (ebitda / revenue * 100) if revenue > 0 else 0
-        
-        return {
-            'revenue': revenue,
-            'gross_profit': gross_profit,
-            'gross_margin': gross_margin,
-            'operating_expenses': opex,
-            'ebitda': ebitda,
-            'ebitda_margin': ebitda_margin,
-            'cash': financials.get('cash', 0),
-            'burn_rate': financials.get('burn_rate', 0),
-            'runway_months': self._calculate_runway(
-                financials.get('cash', 0),
-                financials.get('burn_rate', 0)
-            )
-        }
-    
-    def _calculate_runway(self, cash: float, burn_rate: float) -> float:
-        """Calculate months of runway"""
-        if burn_rate <= 0:
-            return float('inf')
-        return cash / burn_rate
-    
-    def _analyze_scenario(self, base_case: Dict, scenario: Dict) -> Dict:
-        """Analyze a single scenario"""
-        name = scenario.get('name', 'Unnamed Scenario')
-        probability = scenario.get('probability', 0.5)
-        
-        # Apply scenario changes
-        projected_financials = self._apply_scenario_changes(base_case, scenario)
-        
-        # Calculate metrics for each year
-        projections = []
-        current_state = projected_financials.copy()
-        
-        for year in range(1, 4):  # 3-year projection
-            year_projection = self._project_year(
-                current_state,
-                scenario,
-                year
-            )
-            projections.append(year_projection)
-            current_state = year_projection
-        
-        # Calculate NPV and IRR
-        cash_flows = [p['free_cash_flow'] for p in projections]
-        npv = self._calculate_npv(cash_flows, scenario.get('discount_rate', 0.1))
-        irr = self._calculate_irr(cash_flows, base_case.get('initial_investment', 0))
-        
-        return {
-            'name': name,
-            'probability': probability,
-            'projections': projections,
-            'npv': npv,
-            'irr': irr,
-            'break_even_month': self._find_break_even(projections),
-            'total_return': self._calculate_total_return(projections, base_case),
-            'key_assumptions': scenario.get('assumptions', [])
-        }
-    
-    def _apply_scenario_changes(self, base_case: Dict, scenario: Dict) -> Dict:
-        """Apply scenario changes to base case"""
-        result = base_case.copy()
-        changes = scenario.get('changes', {})
-        
-        for key, change in changes.items():
-            if key in result:
-                if isinstance(change, dict):
-                    # Relative change
-                    if 'multiply' in change:
-                        result[key] *= change['multiply']
-                    elif 'add' in change:
-                        result[key] += change['add']
-                else:
-                    # Absolute change
-                    result[key] = change
-        
-        return result
-    
-    def _project_year(self, current_state: Dict, scenario: Dict, year: int) -> Dict:
-        """Project financials for a specific year"""
-        growth_model = scenario.get('growth_model', 'exponential')
-        growth_rate = scenario.get('growth_rate', 0.3)
-        
-        # Apply growth model
-        model_func = self.growth_models.get(growth_model, self.growth_models['linear'])
-        
-        revenue = model_func(
-            current_state.get('revenue', 0),
-            growth_rate,
-            year
-        )
-        
-        # Scale other metrics
-        cogs = revenue * scenario.get('cogs_ratio', 0.3)
-        opex = current_state.get('operating_expenses', 0) * (1 + scenario.get('opex_growth', 0.15))
-        
-        gross_profit = revenue - cogs
-        ebitda = gross_profit - opex
-        
-        # Calculate free cash flow (simplified)
-        capex = revenue * scenario.get('capex_ratio', 0.05)
-        working_capital_change = (revenue - current_state.get('revenue', 0)) * 0.1
-        free_cash_flow = ebitda - capex - working_capital_change
-        
-        return {
-            'year': year,
-            'revenue': revenue,
-            'gross_profit': gross_profit,
-            'gross_margin': (gross_profit / revenue * 100) if revenue > 0 else 0,
-            'operating_expenses': opex,
-            'ebitda': ebitda,
-            'ebitda_margin': (ebitda / revenue * 100) if revenue > 0 else 0,
-            'free_cash_flow': free_cash_flow,
-            'cumulative_cash_flow': current_state.get('cumulative_cash_flow', 0) + free_cash_flow
-        }
-    
-    def _calculate_npv(self, cash_flows: List[float], discount_rate: float) -> float:
-        """Calculate Net Present Value"""
-        npv = 0
-        for i, cf in enumerate(cash_flows):
-            npv += cf / math.pow(1 + discount_rate, i + 1)
-        return npv
-    
-    def _calculate_irr(self, cash_flows: List[float], initial_investment: float) -> float:
-        """Calculate Internal Rate of Return (simplified)"""
-        if not cash_flows or initial_investment == 0:
-            return 0
-        
-        # Simple IRR approximation
-        total_return = sum(cash_flows)
-        years = len(cash_flows)
-        
-        if initial_investment > 0:
-            return math.pow(total_return / initial_investment, 1/years) - 1
-        return 0
-    
-    def _find_break_even(self, projections: List[Dict]) -> int:
-        """Find break-even month"""
-        months = 0
-        for projection in projections:
-            months += 12
-            if projection.get('ebitda', 0) > 0:
-                # Interpolate to find exact month
-                if months == 12:
-                    return months
-                prev_ebitda = projections[projection['year']-2].get('ebitda', 0) if projection['year'] > 1 else 0
-                monthly_improvement = (projection['ebitda'] - prev_ebitda) / 12
-                if monthly_improvement > 0:
-                    months_to_breakeven = abs(prev_ebitda) / monthly_improvement
-                    return int(months - 12 + months_to_breakeven)
-        return -1  # Not reached
-    
-    def _calculate_total_return(self, projections: List[Dict], base_case: Dict) -> float:
-        """Calculate total return multiple"""
-        initial = base_case.get('valuation', 1000000)
-        
-        # Simple valuation at end (10x revenue multiple for SaaS)
-        final_revenue = projections[-1]['revenue'] if projections else 0
-        final_valuation = final_revenue * 10
-        
-        return (final_valuation / initial) if initial > 0 else 0
-    
-    def _perform_sensitivity_analysis(self, base_case: Dict, scenarios: List[Dict]) -> Dict:
-        """Perform sensitivity analysis on key variables"""
-        sensitivity = {}
-        
-        key_variables = ['growth_rate', 'gross_margin', 'customer_acquisition_cost']
-        
-        for variable in key_variables:
-            sensitivity[variable] = {
-                'low': self._calculate_variable_impact(base_case, variable, -0.2),
-                'base': self._calculate_variable_impact(base_case, variable, 0),
-                'high': self._calculate_variable_impact(base_case, variable, 0.2)
-            }
-        
-        return sensitivity
-    
-    def _calculate_variable_impact(self, base_case: Dict, variable: str, change: float) -> float:
-        """Calculate impact of variable change on valuation"""
-        # Simplified impact calculation
-        impacts = {
-            'growth_rate': 2.5,  # 2.5x multiplier on valuation
-            'gross_margin': 1.8,  # 1.8x multiplier
-            'customer_acquisition_cost': -1.2  # Negative impact
-        }
-        
-        base_value = 10000000  # Base valuation
-        impact_multiplier = impacts.get(variable, 1.0)
-        
-        return base_value * (1 + change * impact_multiplier)
-    
-    def _calculate_risk_adjusted_returns(self, scenarios: List[Dict]) -> Dict:
-        """Calculate risk-adjusted returns"""
-        expected_value = 0
-        best_case = None
-        worst_case = None
-        
-        for scenario in scenarios:
-            probability = scenario['probability']
-            npv = scenario['npv']
-            
-            expected_value += probability * npv
-            
-            if best_case is None or npv > best_case['npv']:
-                best_case = scenario
-            
-            if worst_case is None or npv < worst_case['npv']:
-                worst_case = scenario
-        
-        # Calculate standard deviation (simplified)
-        variance = sum([
-            scenario['probability'] * math.pow(scenario['npv'] - expected_value, 2)
-            for scenario in scenarios
-        ])
-        std_dev = math.sqrt(variance)
-        
-        return {
-            'expected_value': expected_value,
-            'best_case': best_case['name'] if best_case else 'None',
-            'best_case_npv': best_case['npv'] if best_case else 0,
-            'worst_case': worst_case['name'] if worst_case else 'None',
-            'worst_case_npv': worst_case['npv'] if worst_case else 0,
-            'standard_deviation': std_dev,
-            'sharpe_ratio': (expected_value / std_dev) if std_dev > 0 else 0
-        }
-    
-    def _generate_recommendation(self, scenarios: List[Dict], risk_adjusted: Dict) -> Dict:
-        """Generate recommendation based on analysis"""
-        recommendation = {
-            'recommended_scenario': '',
-            'rationale': [],
-            'key_actions': [],
-            'risk_mitigation': []
-        }
-        
-        # Find optimal scenario
-        best_risk_adjusted = max(scenarios, key=lambda s: s['npv'] * s['probability'])
-        recommendation['recommended_scenario'] = best_risk_adjusted['name']
-        
-        # Generate rationale
-        if best_risk_adjusted['npv'] > 0:
-            recommendation['rationale'].append(f"Positive NPV of ${best_risk_adjusted['npv']:,.0f}")
-        
-        if best_risk_adjusted['irr'] > 0.15:
-            recommendation['rationale'].append(f"Strong IRR of {best_risk_adjusted['irr']:.1%}")
-        
-        if best_risk_adjusted['break_even_month'] > 0 and best_risk_adjusted['break_even_month'] < 24:
-            recommendation['rationale'].append(f"Quick path to profitability ({best_risk_adjusted['break_even_month']} months)")
-        
-        # Key actions
-        recommendation['key_actions'] = [
-            'Secure funding for growth initiatives',
-            'Build scalable operational infrastructure',
-            'Invest in customer acquisition channels',
-            'Strengthen unit economics',
-            'Establish financial controls'
-        ]
-        
-        # Risk mitigation
-        if risk_adjusted['standard_deviation'] > risk_adjusted['expected_value'] * 0.5:
-            recommendation['risk_mitigation'].append('High variability - consider hedging strategies')
-        
-        recommendation['risk_mitigation'].extend([
-            'Maintain 12+ months runway',
-            'Diversify revenue streams',
-            'Build contingency plans for downside scenarios'
-        ])
-        
-        return recommendation
+YEARS = 3
+# Internal heuristics, not external benchmarks. Override the runway floor with policy.min_runway_months.
+MIN_RUNWAY_MONTHS = 12      # below this, a company is usually raising or cutting already
+TARGET_RUNWAY_MONTHS = 18   # the runway a fix aims for
+RAISE_LEAD_MONTHS = 6       # time a funding round typically takes to close
+PROB_TOLERANCE = 0.01       # scenario probabilities must sum to 1 within this
+OPEX_GROWTH_FLOOR = -0.10   # the deepest yearly opex cut the NPV fix will propose
 
-def analyze_financial_scenarios(base_case: Dict, scenarios: List[Dict]) -> str:
-    """Main function to analyze financial scenarios"""
-    analyzer = FinancialScenarioAnalyzer()
-    results = analyzer.analyze_scenarios(base_case, scenarios)
-    
-    # Format output
-    output = [
-        "=== Financial Scenario Analysis ===",
-        "",
-        "Base Case Summary:",
-        f"  Revenue: ${results['base_case_summary']['revenue']:,.0f}",
-        f"  Gross Margin: {results['base_case_summary']['gross_margin']:.1f}%",
-        f"  EBITDA: ${results['base_case_summary']['ebitda']:,.0f}",
-        f"  Runway: {results['base_case_summary']['runway_months']:.1f} months",
-        "",
-        "Scenario Analysis:"
-    ]
-    
-    for scenario in results['scenario_analysis']:
-        output.append(f"\n{scenario['name']} (Probability: {scenario['probability']:.0%})")
-        output.append(f"  NPV: ${scenario['npv']:,.0f}")
-        output.append(f"  IRR: {scenario['irr']:.1%}")
-        output.append(f"  Break-even: {scenario['break_even_month']} months")
-        output.append(f"  Return Multiple: {scenario['total_return']:.1f}x")
-        
-        # Show Year 3 projection
-        if scenario['projections']:
-            year3 = scenario['projections'][-1]
-            output.append(f"  Year 3 Revenue: ${year3['revenue']:,.0f}")
-            output.append(f"  Year 3 EBITDA Margin: {year3['ebitda_margin']:.1f}%")
-    
-    output.extend([
-        "",
-        "Risk-Adjusted Analysis:",
-        f"  Expected Value: ${results['risk_adjusted_view']['expected_value']:,.0f}",
-        f"  Best Case: {results['risk_adjusted_view']['best_case']} (${results['risk_adjusted_view']['best_case_npv']:,.0f})",
-        f"  Worst Case: {results['risk_adjusted_view']['worst_case']} (${results['risk_adjusted_view']['worst_case_npv']:,.0f})",
-        f"  Risk (Std Dev): ${results['risk_adjusted_view']['standard_deviation']:,.0f}",
-        f"  Sharpe Ratio: {results['risk_adjusted_view']['sharpe_ratio']:.2f}",
-        "",
-        f"RECOMMENDATION: {results['recommendation']['recommended_scenario']}",
-        "",
-        "Rationale:"
-    ])
-    
-    for reason in results['recommendation']['rationale']:
-        output.append(f"  • {reason}")
-    
-    output.extend([
-        "",
-        "Key Actions:"
-    ])
-    
-    for action in results['recommendation']['key_actions'][:3]:
-        output.append(f"  • {action}")
-    
-    return '\n'.join(output)
+EPILOG = """\
+input schema (JSON object):
+  company                 text, optional
+  currency                text, optional (label only, e.g. "USD")
+  discount_rate           number, required unless every scenario sets its own (0.12 = 12%)
+  exit_revenue_multiple   number, optional: year-3 revenue x multiple = terminal value.
+                          Without it NPV covers three years of cash flow only and no
+                          NPV finding is raised.
+  initial_investment      number, optional: outflow at t0, needed for IRR
+  policy.min_runway_months number, optional (default 12, heuristic)
+  base_case (required):
+    revenue               annual revenue, > 0
+    cogs                  annual cost of goods sold, >= 0
+    operating_expenses    annual opex, >= 0
+    cash                  cash on hand today, >= 0
+    monthly_burn          optional; if absent it is derived from base EBITDA when negative
+  scenarios (required, list of objects, at least one):
+    name                  text
+    probability           0..1 (all scenarios should sum to 1)
+    growth_rate           yearly revenue growth, > -1 (0.3 = 30%)
+    opex_growth           yearly opex growth (0.15 = 15%)
+    growth_model          optional: "compound" (default) or "linear"
+    cogs_ratio            optional: cogs / revenue; absent = base-case ratio
+    opex_multiplier       optional: one-time change to base opex (1.3 = +30%)
+    capex_ratio           optional: capex / revenue; absent = capex excluded
+    working_capital_pct   optional: share of revenue increase tied up; absent = excluded
+    discount_rate         optional per-scenario override
+    assumptions           optional list of text
+
+thresholds (internal heuristics, not external benchmarks):
+  runway below 12 months at current burn       -> finding (fix targets 18 months)
+  cash balance below zero within the horizon   -> finding (raise starts 6 months earlier)
+  probabilities not summing to 1 (+/- 0.01)    -> finding
+  probability-weighted NPV below 0             -> finding (only with exit_revenue_multiple)
+
+exit codes: 0 no findings, 1 findings to act on, 2 unusable input
+"""
+
+DEMO = {
+    "company": "DEMO DATA - Example Co",
+    "currency": "USD",
+    "discount_rate": 0.12,
+    "exit_revenue_multiple": 4,
+    "base_case": {"revenue": 5000000, "cogs": 1500000, "operating_expenses": 4300000, "cash": 2000000},
+    "scenarios": [
+        {"name": "Aggressive growth", "probability": 0.3, "growth_rate": 0.5, "opex_growth": 0.3,
+         "opex_multiplier": 1.2, "cogs_ratio": 0.25, "capex_ratio": 0.05},
+        {"name": "Plan", "probability": 0.5, "growth_rate": 0.3, "opex_growth": 0.15, "capex_ratio": 0.05},
+        {"name": "Downside", "probability": 0.2, "growth_rate": 0.1, "growth_model": "linear",
+         "opex_growth": 0.05, "capex_ratio": 0.03},
+    ],
+}
+
+
+class InputError(Exception):
+    """The input cannot be analysed; message is one line for the user."""
+
+
+# --------------------------------------------------------------------------- input
+
+def load_input(path: str) -> dict:
+    if path == "-":
+        label, text = "stdin", sys.stdin.read()
+    else:
+        p = Path(path)
+        label = path
+        if not p.is_file():
+            raise InputError(f"{path}: file not found")
+        try:
+            text = p.read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeDecodeError) as exc:
+            raise InputError(f"{path}: cannot read ({exc.__class__.__name__})")
+    if not text.strip():
+        raise InputError(f"{label}: input is empty")
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise InputError(f"{label}: not valid JSON (line {exc.lineno}: {exc.msg})")
+    if not isinstance(data, dict):
+        raise InputError(f"{label}: top level must be a JSON object")
+    return data
+
+
+def number(obj: dict, key: str, where: str, *, required: bool, lo: float | None = None,
+           hi: float | None = None, above: float | None = None) -> float | None:
+    if obj.get(key) is None:
+        if required:
+            raise InputError(f"{where}.{key} is required")
+        return None
+    v = obj[key]
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        raise InputError(f"{where}.{key} must be a number, got {json.dumps(v)}")
+    if lo is not None and v < lo:
+        raise InputError(f"{where}.{key} must be >= {lo}, got {v}")
+    if hi is not None and v > hi:
+        raise InputError(f"{where}.{key} must be <= {hi}, got {v}")
+    if above is not None and v <= above:
+        raise InputError(f"{where}.{key} must be > {above}, got {v}")
+    return float(v)
+
+
+def parse(data: dict) -> tuple[dict, list[str], list[str]]:
+    """Validated model, list of what was read, list of what was missing (with consequence)."""
+    read, missing = [], []
+    base = data.get("base_case")
+    if not isinstance(base, dict):
+        raise InputError("base_case must be an object with revenue, cogs, operating_expenses and cash")
+    b = {
+        "revenue": number(base, "revenue", "base_case", required=True, above=0),
+        "cogs": number(base, "cogs", "base_case", required=True, lo=0),
+        "opex": number(base, "operating_expenses", "base_case", required=True, lo=0),
+        "cash": number(base, "cash", "base_case", required=True, lo=0),
+        "monthly_burn": number(base, "monthly_burn", "base_case", required=False, lo=0),
+    }
+    read.append("base_case: revenue, cogs, operating_expenses, cash"
+                + (", monthly_burn" if b["monthly_burn"] is not None else ""))
+    if b["monthly_burn"] is None:
+        missing.append("base_case.monthly_burn: derived from base EBITDA instead")
+    top_rate = number(data, "discount_rate", "top level", required=False, above=-1)
+    multiple = number(data, "exit_revenue_multiple", "top level", required=False, lo=0)
+    invest = number(data, "initial_investment", "top level", required=False, lo=0)
+    policy = data.get("policy") if isinstance(data.get("policy"), dict) else {}
+    min_runway = number(policy, "min_runway_months", "policy", required=False, above=0) or MIN_RUNWAY_MONTHS
+    if multiple is None:
+        missing.append("exit_revenue_multiple: NPV covers 3 years of cash flow only, no terminal value, NPV not judged")
+    if invest is None:
+        missing.append("initial_investment: IRR not computed")
+
+    raw = data.get("scenarios")
+    if not isinstance(raw, list) or not raw:
+        raise InputError("scenarios must be a non-empty list of objects")
+    scenarios = []
+    cogs_base_ratio = b["cogs"] / b["revenue"]
+    for i, s in enumerate(raw, 1):
+        where = f"scenarios[{i}]"
+        if not isinstance(s, dict):
+            raise InputError(f"{where} must be an object")
+        name = s.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise InputError(f"{where}.name is required (text)")
+        model = s.get("growth_model", "compound")
+        model = "compound" if model == "exponential" else model
+        if model not in ("compound", "linear"):
+            raise InputError(f"{where}.growth_model must be \"compound\" or \"linear\", got {json.dumps(model)}")
+        rate = number(s, "discount_rate", where, required=False, above=-1)
+        if rate is None and top_rate is None:
+            raise InputError(f"{where}.discount_rate is required (or set a top-level discount_rate)")
+        sc = {
+            "name": name.strip(),
+            "probability": number(s, "probability", where, required=True, lo=0, hi=1),
+            "growth_rate": number(s, "growth_rate", where, required=True, above=-1),
+            "opex_growth": number(s, "opex_growth", where, required=True, above=-1),
+            "growth_model": model,
+            "cogs_ratio": number(s, "cogs_ratio", where, required=False, lo=0, hi=1),
+            "opex_multiplier": number(s, "opex_multiplier", where, required=False, lo=0),
+            "capex_ratio": number(s, "capex_ratio", where, required=False, lo=0, hi=1),
+            "wc_pct": number(s, "working_capital_pct", where, required=False, lo=0, hi=1),
+            "discount_rate": rate if rate is not None else top_rate,
+            "assumptions": [a for a in s.get("assumptions", []) if isinstance(a, str)]
+            if isinstance(s.get("assumptions"), list) else [],
+        }
+        if sc["cogs_ratio"] is None:
+            sc["cogs_ratio"] = cogs_base_ratio
+            missing.append(f"{where} '{sc['name']}'.cogs_ratio: base-case ratio {cogs_base_ratio:.2f} used")
+        if sc["capex_ratio"] is None:
+            missing.append(f"{where} '{sc['name']}'.capex_ratio: capex excluded from cash flow")
+        if sc["wc_pct"] is None:
+            missing.append(f"{where} '{sc['name']}'.working_capital_pct: working capital excluded")
+        scenarios.append(sc)
+    read.append(f"{len(scenarios)} scenario(s): " + ", ".join(s["name"] for s in scenarios))
+    model = {"company": str(data.get("company") or "Company"), "currency": str(data.get("currency") or ""),
+             "base": b, "scenarios": scenarios, "multiple": multiple, "investment": invest,
+             "min_runway": min_runway}
+    return model, read, missing
+
+
+# --------------------------------------------------------------------------- model
+
+def project(base: dict, sc: dict, multiple: float | None, invest: float | None,
+            opex_scale: float = 1.0, growth_scale: float = 1.0, cogs_scale: float = 1.0,
+            opex_growth_delta: float = 0.0) -> dict:
+    """Three-year projection. Each year is computed from the base year, never compounded twice."""
+    g = sc["growth_rate"] * growth_scale
+    og = sc["opex_growth"] + opex_growth_delta
+    cr = min(1.0, sc["cogs_ratio"] * cogs_scale)
+    opex0 = base["opex"] * (sc["opex_multiplier"] or 1.0) * opex_scale
+    years, balance, prev_rev = [], base["cash"], base["revenue"]
+    lowest, cash_out_month = balance, None
+    for y in range(1, YEARS + 1):
+        rev = base["revenue"] * ((1 + g) ** y if sc["growth_model"] == "compound" else max(0.0, 1 + g * y))
+        opex = opex0 * (1 + og) ** y
+        ebitda = rev - rev * cr - opex
+        capex = rev * sc["capex_ratio"] if sc["capex_ratio"] is not None else 0.0
+        wc = max(0.0, rev - prev_rev) * sc["wc_pct"] if sc["wc_pct"] is not None else 0.0
+        fcf = ebitda - capex - wc
+        start = balance
+        balance += fcf
+        if cash_out_month is None and balance < 0 and fcf < 0:
+            cash_out_month = 12 * (y - 1) + max(1, math.ceil(start / (-fcf / 12))) if start > 0 else 12 * (y - 1)
+        lowest = min(lowest, balance)
+        years.append({"year": y, "revenue": rev, "ebitda": ebitda, "ebitda_margin_pct": ebitda / rev * 100 if rev else None,
+                      "free_cash_flow": fcf, "cash_balance": balance})
+        prev_rev = rev
+    r = sc["discount_rate"]
+    flows = [yr["free_cash_flow"] for yr in years]
+    terminal = years[-1]["revenue"] * multiple if multiple is not None else 0.0
+    npv = sum(cf / (1 + r) ** (i + 1) for i, cf in enumerate(flows)) + terminal / (1 + r) ** YEARS - (invest or 0.0)
+    irr = None
+    if invest and multiple is not None:
+        irr = solve_irr([-invest, *flows[:-1], flows[-1] + terminal])
+    return {"name": sc["name"], "probability": sc["probability"], "years": years, "npv": npv, "irr": irr,
+            "lowest_cash": lowest, "cash_out_month": cash_out_month, "assumptions": sc["assumptions"]}
+
+
+def solve_irr(flows: list[float]) -> float | None:
+    def npv(rate: float) -> float:
+        return sum(cf / (1 + rate) ** t for t, cf in enumerate(flows))
+    lo, hi = -0.99, 10.0
+    if npv(lo) * npv(hi) > 0:
+        return None
+    for _ in range(200):
+        mid = (lo + hi) / 2
+        if npv(lo) * npv(mid) <= 0:
+            hi = mid
+        else:
+            lo = mid
+    return (lo + hi) / 2
+
+
+def expected_npv(m: dict, **kw) -> float:
+    total = sum(s["probability"] for s in m["scenarios"]) or 1.0
+    return sum(s["probability"] / total * project(m["base"], s, m["multiple"], m["investment"], **kw)["npv"]
+               for s in m["scenarios"])
+
+
+def bisect(fn, lo: float, hi: float) -> float | None:
+    """Smallest x in [lo, hi] with fn(x) True, assuming fn is monotone; None if fn(hi) is False."""
+    if not fn(hi):
+        return None
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        if fn(mid):
+            hi = mid
+        else:
+            lo = mid
+    return hi
+
+
+# --------------------------------------------------------------------------- analysis
+
+def money(v: float | None, cur: str) -> str:
+    if v is None:
+        return "n/a"
+    return f"{'-' if v < 0 else ''}{abs(v):,.0f}{(' ' + cur) if cur else ''}"
+
+
+def analyse(m: dict) -> dict:
+    b, cur = m["base"], m["currency"]
+    ebitda = b["revenue"] - b["cogs"] - b["opex"]
+    if b["monthly_burn"] is not None:
+        burn, burn_source = b["monthly_burn"], "input"
+    elif ebitda < 0:
+        burn, burn_source = -ebitda / 12, "derived from base EBITDA"
+    else:
+        burn, burn_source = 0.0, "derived: base EBITDA is positive, not burning"
+    runway = b["cash"] / burn if burn > 0 else None
+    results = [project(b, s, m["multiple"], m["investment"]) for s in m["scenarios"]]
+    psum = sum(s["probability"] for s in m["scenarios"])
+    ev = expected_npv(m)
+    findings = []
+
+    # cash-out inside the horizon: one finding, fixed against the most likely scenario that runs out
+    outs = sorted(((r, s) for r, s in zip(results, m["scenarios"]) if r["cash_out_month"] is not None),
+                  key=lambda t: (-t[0]["probability"], t[0]["cash_out_month"]))
+    if outs:
+        res, sc = outs[0]
+        start = res["cash_out_month"] - RAISE_LEAD_MONTHS
+        when = f"by month {start}" if start > 0 else "now"
+        keep = bisect(lambda k: project(b, sc, m["multiple"], m["investment"], opex_scale=1 - k)["lowest_cash"] >= 0, 0.0, 1.0)
+        cut = (f", or cut base opex by {money(keep * b['opex'] * (sc['opex_multiplier'] or 1.0), cur)} a year ({keep:.0%})"
+               if keep else "")
+        others = [f"'{r['name']}' needs {money(-r['lowest_cash'], cur)}" for r, _ in outs[1:]]
+        findings.append({
+            "rule": "cash-out", "severity": 3, "scenarios": [r["name"] for r, _ in outs],
+            "value": "; ".join(f"'{r['name']}' (p={r['probability']:.2f}) runs out in month {r['cash_out_month']}, "
+                               f"lowest balance {money(r['lowest_cash'], cur)}" for r, _ in outs),
+            "threshold": f"cash balance below 0 within {YEARS * 12} months (heuristic)",
+            "fix": f"Raise at least {money(-res['lowest_cash'], cur)} to fund '{res['name']}', the most likely scenario that "
+                   f"runs out, and start {when} (a round takes about {RAISE_LEAD_MONTHS} months, heuristic){cut}."
+                   + (f" Downside cover: {'; '.join(others)}." if others else ""),
+        })
+    if runway is not None and runway < m["min_runway"]:
+        target_burn = b["cash"] / TARGET_RUNWAY_MONTHS
+        raise_amt = TARGET_RUNWAY_MONTHS * burn - b["cash"]
+        findings.append({
+            "rule": "runway", "severity": 3,
+            "value": f"cash {money(b['cash'], cur)} / monthly burn {money(burn, cur)} ({burn_source}) = {runway:.1f} months",
+            "threshold": f"runway below {m['min_runway']:g} months (heuristic)",
+            "fix": f"Cut monthly burn to {money(target_burn, cur)} (-{money(burn - target_burn, cur)}) for "
+                   f"{TARGET_RUNWAY_MONTHS} months of runway, or raise {money(raise_amt, cur)} at today's burn.",
+        })
+    if m["multiple"] is not None and ev < 0:
+        d = bisect(lambda x: expected_npv(m, opex_growth_delta=-x) >= 0, 0.0,
+                   max(0.0, max(s["opex_growth"] for s in m["scenarios"]) - OPEX_GROWTH_FLOOR))
+        if d is not None:
+            new = ", ".join(f"{s['name']} {s['opex_growth']:.2f}->{s['opex_growth'] - d:.2f}" for s in m["scenarios"])
+            fix = f"Lower opex_growth by {d:.3f} in every scenario ({new}) to bring expected NPV to 0."
+        else:
+            fix = (f"No opex-growth cut down to {OPEX_GROWTH_FLOOR:.0%} a year breaks even: lower the plan's cost base "
+                   f"or re-test growth_rate and exit_revenue_multiple ({m['multiple']:g}x) against comparable deals.")
+        findings.append({
+            "rule": "negative-npv", "severity": 2,
+            "value": f"probability-weighted NPV {money(ev, cur)} at exit multiple {m['multiple']:g}x",
+            "threshold": "expected NPV below 0", "fix": fix,
+        })
+    if abs(psum - 1) > PROB_TOLERANCE:
+        fixed = ", ".join(f"{s['name']} {s['probability'] / psum:.2f}" for s in m["scenarios"]) if psum else "assign probabilities"
+        findings.append({
+            "rule": "probabilities", "severity": 1,
+            "value": f"scenario probabilities sum to {psum:.2f}",
+            "threshold": f"must sum to 1 (+/- {PROB_TOLERANCE})",
+            "fix": f"Set probabilities to {fixed} (normalised; expected values above already use these).",
+        })
+    findings.sort(key=lambda f: -f["severity"])
+
+    sens = {}
+    for label, kw in (("growth_rate -20%", {"growth_scale": 0.8}), ("growth_rate +20%", {"growth_scale": 1.2}),
+                      ("cogs_ratio +20%", {"cogs_scale": 1.2}), ("opex_growth +5pp", {"opex_growth_delta": 0.05})):
+        runs = [project(b, s, m["multiple"], m["investment"], **kw) for s in m["scenarios"]]
+        outs = [r["cash_out_month"] for r in runs if r["cash_out_month"] is not None]
+        sens[label] = {"expected_npv": expected_npv(m, **kw), "earliest_cash_out_month": min(outs) if outs else None}
+
+    return {
+        "base_case": {"revenue": b["revenue"], "gross_margin_pct": (b["revenue"] - b["cogs"]) / b["revenue"] * 100,
+                      "ebitda": ebitda, "cash": b["cash"], "monthly_burn": burn, "burn_source": burn_source,
+                      "runway_months": round(runway, 1) if runway is not None else None},
+        "scenarios": results, "probability_sum": psum, "expected_npv": ev,
+        "npv_includes_terminal_value": m["multiple"] is not None,
+        "sensitivity": sens, "findings": findings,
+        "next_actions": [f["fix"] for f in findings[:3]],
+    }
+
+
+# --------------------------------------------------------------------------- output
+
+def verdict(findings: list) -> str:
+    return "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
+
+
+def render_text(m: dict, res: dict, read: list, missing: list, demo: bool) -> str:
+    cur = m["currency"]
+    b = res["base_case"]
+    out = [f"{verdict(res['findings'])}: {m['company']} financial scenarios"]
+    if demo:
+        out.append("DEMO DATA - built-in example, not your numbers")
+    out.append("Read: " + "; ".join(read))
+    if missing:
+        out.append("Missing:")
+        out += [f"  - {x}" for x in missing]
+    runway = f"{b['runway_months']} months" if b["runway_months"] is not None else "not burning"
+    out += ["", "Base case",
+            f"  Revenue {money(b['revenue'], cur)} | gross margin {b['gross_margin_pct']:.1f}% | EBITDA {money(b['ebitda'], cur)}",
+            f"  Cash {money(b['cash'], cur)} | monthly burn {money(b['monthly_burn'], cur)} ({b['burn_source']}) | runway {runway}",
+            "", f"Scenarios ({YEARS}-year projection; NPV {'includes' if res['npv_includes_terminal_value'] else 'excludes'} terminal value)",
+            "| Scenario | p | Y3 revenue | Y3 EBITDA margin | Lowest cash | Cash-out month | NPV | IRR |",
+            "|---|---|---|---|---|---|---|---|"]
+    for s in res["scenarios"]:
+        y3 = s["years"][-1]
+        irr = f"{s['irr']:.1%}" if s["irr"] is not None else "n/a"
+        margin = f"{y3['ebitda_margin_pct']:.1f}%" if y3["ebitda_margin_pct"] is not None else "n/a"
+        cash_out = s["cash_out_month"] if s["cash_out_month"] is not None else "none"
+        out.append(f"| {s['name']} | {s['probability']:.2f} | {money(y3['revenue'], cur)} | {margin} | "
+                   f"{money(s['lowest_cash'], cur)} | {cash_out} | {money(s['npv'], cur)} | {irr} |")
+    out.append(f"Probability-weighted NPV: {money(res['expected_npv'], cur)} (probabilities sum to {res['probability_sum']:.2f})")
+    out += ["", "Sensitivity (expected NPV / earliest cash-out month)"]
+    for label, v in res["sensitivity"].items():
+        co = v["earliest_cash_out_month"]
+        out.append(f"  {label:<18} {money(v['expected_npv'], cur):>18} / {('month ' + str(co)) if co else 'none'}")
+    out += ["", "Findings" if res["findings"] else "Findings: none"]
+    for i, f in enumerate(res["findings"], 1):
+        out += [f"{i}. [{f['rule']}] {f['value']}", f"   Rule: {f['threshold']}", f"   Fix: {f['fix']}"]
+    if res["next_actions"]:
+        out += ["", "Next actions (ranked)"] + [f"{i}. {a}" for i, a in enumerate(res["next_actions"], 1)]
+    return "\n".join(out)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(
+        description="Project a base case under weighted scenarios; flag cash-outs, short runway and negative NPV.",
+        epilog=EPILOG, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("input", nargs="?", help="JSON input file ('-' for stdin)")
+    ap.add_argument("--input", dest="input_flag", metavar="FILE", help="same as the positional input")
+    ap.add_argument("--demo", action="store_true", help="run on built-in example data (labelled DEMO DATA)")
+    ap.add_argument("--format", choices=["text", "json"], default="text", help="output format (default text)")
+    ap.add_argument("--json", action="store_true", help="legacy alias for --format json")
+    args = ap.parse_args()
+    fmt = "json" if args.json else args.format
+    src = args.input or args.input_flag
+    try:
+        if args.demo and src:
+            raise InputError("give an input file or --demo, not both")
+        if not args.demo and not src:
+            raise InputError("no input: pass a JSON file (see --help for the schema) or --demo")
+        data = DEMO if args.demo else load_input(src)
+        model, read, missing = parse(data)
+        res = analyse(model)
+    except InputError as exc:
+        if fmt == "json":
+            print(json.dumps({"verdict": "BLOCKED", "error": str(exc)}))
+        print(f"BLOCKED: {exc}", file=sys.stderr)
+        return 2
+    except (ArithmeticError, OverflowError) as exc:
+        print(f"BLOCKED: input values cannot be projected ({exc})", file=sys.stderr)
+        return 2
+    code = 1 if res["findings"] else 0
+    if fmt == "json":
+        print(json.dumps({"verdict": verdict(res["findings"]), "exit_code": code, "demo": args.demo,
+                          "company": model["company"], "currency": model["currency"],
+                          "read": read, "missing": missing, **res}, indent=2))
+    else:
+        print(render_text(model, res, read, missing, args.demo))
+    return code
+
 
 if __name__ == "__main__":
-    # Example usage
-    example_base_case = {
-        'revenue': 5000000,
-        'cogs': 1500000,
-        'operating_expenses': 3000000,
-        'cash': 2000000,
-        'burn_rate': 200000,
-        'valuation': 20000000,
-        'initial_investment': 5000000
-    }
-    
-    example_scenarios = [
-        {
-            'name': 'Aggressive Growth',
-            'probability': 0.3,
-            'growth_model': 'exponential',
-            'growth_rate': 0.5,
-            'changes': {
-                'operating_expenses': {'multiply': 1.3}
-            },
-            'assumptions': ['Market expansion successful', 'Product-market fit achieved'],
-            'cogs_ratio': 0.25,
-            'opex_growth': 0.3,
-            'capex_ratio': 0.08,
-            'discount_rate': 0.12
-        },
-        {
-            'name': 'Moderate Growth',
-            'probability': 0.5,
-            'growth_model': 'exponential',
-            'growth_rate': 0.3,
-            'changes': {},
-            'assumptions': ['Steady market growth', 'Competition remains stable'],
-            'cogs_ratio': 0.3,
-            'opex_growth': 0.15,
-            'capex_ratio': 0.05,
-            'discount_rate': 0.10
-        },
-        {
-            'name': 'Conservative',
-            'probability': 0.2,
-            'growth_model': 'linear',
-            'growth_rate': 0.15,
-            'changes': {
-                'operating_expenses': {'multiply': 0.9}
-            },
-            'assumptions': ['Market headwinds', 'Focus on profitability'],
-            'cogs_ratio': 0.35,
-            'opex_growth': 0.05,
-            'capex_ratio': 0.03,
-            'discount_rate': 0.08
-        }
-    ]
-    
-    print(analyze_financial_scenarios(example_base_case, example_scenarios))
+    sys.exit(main())

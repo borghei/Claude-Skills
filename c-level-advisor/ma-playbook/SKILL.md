@@ -176,7 +176,7 @@ For ALL types, ask:
 | 25-50% YoY | 5-10x ARR | 4-7x ARR | 3-5x ARR |
 | < 25% YoY | 3-6x ARR | 2-4x ARR | 1-3x ARR |
 
-**Note**: Multiples vary significantly by market, vertical, and broader market conditions. These are indicative ranges.
+**Note**: These ranges are rough heuristics, not sourced market data. Check them against current comparable transactions before using them.
 
 ### Valuation Adjustment Factors
 
@@ -402,8 +402,30 @@ For ALL types, ask:
 
 ## Python Tools
 
-| Tool | Purpose | Usage |
-|------|---------|-------|
-| `scripts/due_diligence_tracker.py` | Track due diligence items across 8 domains with priority, status, and red flag detection | `python scripts/due_diligence_tracker.py add --domain financial --item "Revenue recognition audit" --priority 1 --json` |
-| `scripts/synergy_calculator.py` | Calculate and track revenue and cost synergies with confidence-weighted projections | `python scripts/synergy_calculator.py --revenue-synergies 500000 --cost-synergies 200000 --confidence 0.7 --timeline-months 24 --json` |
-| `scripts/integration_planner.py` | Generate a 100-day integration plan with phases, milestones, owners, and status tracking | `python scripts/integration_planner.py --mode absorb --target-name "AcquiredCo" --headcount 25 --json` |
+All three tools are standard library only, read your input, and never write outside the paths you give them. Exit codes: `0` clean or plan written, `1` findings you must act on, `2` unusable input (one-line message on stderr). Add `--format json` (or the legacy `--json`) for machine output.
+
+| Tool | Input | What it does |
+|------|-------|--------------|
+| `scripts/due_diligence_tracker.py` | tracker JSON (`init` writes one) | `report` flags red flags, open Priority-1 items and uncovered domains; also `list`, `init`, `add`, `update` (need `--store FILE`) |
+| `scripts/synergy_calculator.py` | synergies JSON (name, type, annual_run_rate, confidence, start_month, ramp_months, owner, metric, margin) | Risk-weights your own confidences, ramps them by month, flags unowned, over-confident or margin-less revenue lines. No built-in discounts |
+| `scripts/integration_planner.py` | deal JSON or flags (`--mode`, `--target-name`, `--headcount`, `--key-people`, `--top-accounts`, `--has-product-overlap`, `--start-date`) | Dated 100-day plan; mode, headcount and overlap change which workstreams exist |
+
+Samples live in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2).
+
+```bash
+python3 scripts/due_diligence_tracker.py init --deal-name "Acme" --store tracker.json
+python3 scripts/due_diligence_tracker.py report assets/flawed_dd_tracker.json
+python3 scripts/synergy_calculator.py assets/sample_synergies.json
+python3 scripts/integration_planner.py assets/sample_deal_absorb.json --format json
+```
+
+Real output of the second command (exit 1):
+
+```
+1. [red-flag] legal: IP ownership verification (notes: Core algorithm authored by a contractor with no assignment)
+   Why: red flag on a P1 item (deal-breaker)
+   Fix: Escalate to the deal lead now; quantify the exposure and either price it in (price cut, escrow, indemnity) or stop the deal.
+2. [p1-open] legal: Pending litigation review [status: in-progress]
+...
+FIX 3 issue(s): AT RISK: deal-breaker red flag(s)
+```

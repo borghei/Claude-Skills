@@ -2,258 +2,246 @@
 """
 Design System Adoption Analyzer
 
-Analyzes design system adoption across products by scanning for
-design token usage, custom overrides, and component coverage.
-
-Reads a configuration CSV/JSON listing products and their metrics,
-then produces an adoption health dashboard.
+Reads a CSV of products and their design-system metrics and reports component
+coverage, token compliance, override rate and a health score per product, with a
+quoted finding and a concrete fix for each gap.
 
 Uses ONLY Python standard library.
 
 Usage:
-    python adoption_analyzer.py report.csv
-    python adoption_analyzer.py sample
-    python adoption_analyzer.py report.csv --json
-    python adoption_analyzer.py report.csv --threshold 80
+    python3 adoption_analyzer.py adoption.csv
+    python3 adoption_analyzer.py adoption.csv --threshold 80 --format json
+    python3 adoption_analyzer.py --demo
+
+Exit codes: 0 every product meets the targets, 1 findings, 2 unusable input.
 """
 
 import argparse
 import csv
+import io
 import json
 import sys
-from datetime import datetime
-from typing import Dict, List
+from typing import Dict, List, Optional, Tuple
+
+REQUIRED = ["product", "total_components", "ds_components", "total_tokens",
+            "ds_tokens", "custom_overrides", "a11y_score"]
+
+# Targets are internal heuristics (the SKILL.md success criteria), not industry benchmarks.
+TARGET_COVERAGE = 80.0
+TARGET_COMPLIANCE = 90.0
+TARGET_A11Y = 85.0
+MAX_OVERRIDES = 10
+
+DEMO_CSV = """product,total_components,ds_components,total_tokens,ds_tokens,custom_overrides,a11y_score,last_audit
+Web App,120,98,450,420,12,92,2026-03-01
+Marketing Site,45,30,200,140,25,78,2026-01-20
+Admin Dashboard,65,60,250,245,3,95,2026-03-10
+"""
 
 
-def load_adoption_csv(filepath: str) -> List[Dict]:
-    """Load adoption data from CSV.
-
-    Expected columns:
-        product: Product/app name
-        total_components: Total UI components in the product
-        ds_components: Components using design system
-        total_tokens: Total style values in the product
-        ds_tokens: Style values using design system tokens
-        custom_overrides: Number of custom overrides/deviations
-        a11y_score: Accessibility score (0-100)
-        last_audit: Date of last audit (YYYY-MM-DD)
-    """
-    rows = []
-    with open(filepath, "r") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            rows.append({
-                "product": row.get("product", "Unknown"),
-                "total_components": int(row.get("total_components", 0)),
-                "ds_components": int(row.get("ds_components", 0)),
-                "total_tokens": int(row.get("total_tokens", 0)),
-                "ds_tokens": int(row.get("ds_tokens", 0)),
-                "custom_overrides": int(row.get("custom_overrides", 0)),
-                "a11y_score": float(row.get("a11y_score", 0)),
-                "last_audit": row.get("last_audit", "N/A"),
-            })
-    return rows
+class InputError(Exception):
+    pass
 
 
-def create_sample_csv(filepath: str):
-    """Create sample adoption data for testing."""
-    header = ["product", "total_components", "ds_components", "total_tokens", "ds_tokens", "custom_overrides", "a11y_score", "last_audit"]
-    rows = [
-        ["Web App", "120", "98", "450", "420", "12", "92", "2026-03-01"],
-        ["Mobile App", "85", "72", "320", "285", "18", "88", "2026-02-15"],
-        ["Admin Dashboard", "65", "60", "250", "245", "3", "95", "2026-03-10"],
-        ["Marketing Site", "45", "30", "200", "140", "25", "78", "2026-01-20"],
-        ["Developer Portal", "55", "48", "180", "165", "8", "90", "2026-02-28"],
-        ["Onboarding Flow", "30", "28", "120", "118", "2", "96", "2026-03-15"],
-    ]
-
-    with open(filepath, "w", newline="") as f:
-        writer = csv.writer(f)
-        writer.writerow(header)
-        writer.writerows(rows)
-    print(f"Sample CSV created at: {filepath}")
+def _int(value: str, col: str) -> int:
+    try:
+        n = int(str(value).strip())
+    except (TypeError, ValueError):
+        raise ValueError(f"{col}={value!r} is not a whole number")
+    if n < 0:
+        raise ValueError(f"{col}={n} is negative")
+    return n
 
 
-def analyze_product(product: Dict) -> Dict:
-    """Analyze adoption metrics for a single product."""
-    total_comp = product["total_components"] or 1
-    total_tok = product["total_tokens"] or 1
+def parse_rows(text: str) -> Tuple[List[Dict], List[Dict]]:
+    """Return (valid rows, problems). Raises InputError when the file is unusable."""
+    if not text.strip():
+        raise InputError("input is empty")
+    reader = csv.DictReader(io.StringIO(text))
+    fields = [(f or "").strip() for f in (reader.fieldnames or [])]
+    missing = [c for c in REQUIRED if c not in fields]
+    if missing:
+        raise InputError("missing required column(s): " + ", ".join(missing))
+    rows, problems = [], []
+    for line, raw in enumerate(reader, start=2):
+        row = {(k or "").strip(): (v or "").strip() for k, v in raw.items() if k}
+        if not any(row.values()):
+            continue
+        try:
+            rec = {
+                "line": line,
+                "product": row["product"] or f"(row {line})",
+                "total_components": _int(row["total_components"], "total_components"),
+                "ds_components": _int(row["ds_components"], "ds_components"),
+                "total_tokens": _int(row["total_tokens"], "total_tokens"),
+                "ds_tokens": _int(row["ds_tokens"], "ds_tokens"),
+                "custom_overrides": _int(row["custom_overrides"], "custom_overrides"),
+                "a11y_score": float(row["a11y_score"]),
+                "last_audit": row.get("last_audit") or None,
+            }
+            if not 0 <= rec["a11y_score"] <= 100:
+                raise ValueError(f"a11y_score={rec['a11y_score']} is outside 0-100")
+            if rec["ds_components"] > rec["total_components"]:
+                raise ValueError(f"ds_components={rec['ds_components']} exceeds total_components={rec['total_components']}")
+            if rec["ds_tokens"] > rec["total_tokens"]:
+                raise ValueError(f"ds_tokens={rec['ds_tokens']} exceeds total_tokens={rec['total_tokens']}")
+            if rec["total_components"] == 0 or rec["total_tokens"] == 0:
+                raise ValueError("total_components and total_tokens must be above 0 to compute a rate")
+        except ValueError as exc:
+            problems.append({"line": line, "product": row.get("product", ""), "problem": str(exc),
+                             "fix": f"correct line {line} of the CSV, then re-run"})
+            continue
+        rows.append(rec)
+    if not rows:
+        detail = problems[0]["problem"] if problems else "no data rows"
+        raise InputError(f"no usable rows ({detail})")
+    return rows, problems
 
-    component_coverage = round((product["ds_components"] / total_comp) * 100, 1)
-    token_compliance = round((product["ds_tokens"] / total_tok) * 100, 1)
-    override_rate = round((product["custom_overrides"] / total_comp) * 100, 1)
 
-    # Health score: weighted average
-    health_score = round(
-        component_coverage * 0.30
-        + token_compliance * 0.30
-        + product["a11y_score"] * 0.20
-        + max(0, 100 - override_rate * 5) * 0.20,
-        1,
-    )
+def analyze_product(p: Dict) -> Dict:
+    coverage = round(p["ds_components"] / p["total_components"] * 100, 1)
+    compliance = round(p["ds_tokens"] / p["total_tokens"] * 100, 1)
+    override_rate = round(p["custom_overrides"] / p["total_components"] * 100, 1)
+    # Heuristic weights (internal): coverage 30, compliance 30, a11y 20, overrides 20.
+    health = round(coverage * 0.30 + compliance * 0.30 + p["a11y_score"] * 0.20
+                   + max(0.0, 100 - override_rate * 5) * 0.20, 1)
+    findings = []
+    where = f"line {p['line']} ({p['product']})"
+    if coverage < TARGET_COVERAGE:
+        gap = p["total_components"] - p["ds_components"]
+        need = int(-(-TARGET_COVERAGE * p["total_components"] // 100)) - p["ds_components"]
+        findings.append({
+            "rule": "component-coverage", "where": where,
+            "quote": f"ds_components={p['ds_components']} of total_components={p['total_components']} ({coverage}%)",
+            "threshold": f">= {TARGET_COVERAGE:.0f}% (internal target)",
+            "fix": f"migrate at least {need} of the {gap} custom components to reach {TARGET_COVERAGE:.0f}%"})
+    if compliance < TARGET_COMPLIANCE:
+        gap = p["total_tokens"] - p["ds_tokens"]
+        need = int(-(-TARGET_COMPLIANCE * p["total_tokens"] // 100)) - p["ds_tokens"]
+        findings.append({
+            "rule": "token-compliance", "where": where,
+            "quote": f"ds_tokens={p['ds_tokens']} of total_tokens={p['total_tokens']} ({compliance}%)",
+            "threshold": f">= {TARGET_COMPLIANCE:.0f}% (internal target)",
+            "fix": f"replace at least {need} of the {gap} hardcoded style values with tokens (add a lint rule for raw hex/px values)"})
+    if p["custom_overrides"] > MAX_OVERRIDES:
+        findings.append({
+            "rule": "custom-overrides", "where": where,
+            "quote": f"custom_overrides={p['custom_overrides']} ({override_rate}% of components)",
+            "threshold": f"<= {MAX_OVERRIDES} (internal target)",
+            "fix": f"review the {p['custom_overrides']} overrides; file an RFC for any used in 2+ places, delete the rest"})
+    if p["a11y_score"] < TARGET_A11Y:
+        findings.append({
+            "rule": "a11y-score", "where": where,
+            "quote": f"a11y_score={p['a11y_score']:g}",
+            "threshold": f">= {TARGET_A11Y:.0f} (internal target)",
+            "fix": f"raise the score by {TARGET_A11Y - p['a11y_score']:.0f} points: fix the audit's top failures at the component level in the DS"})
+    return {"product": p["product"], "line": p["line"], "component_coverage": coverage,
+            "token_compliance": compliance, "override_rate": override_rate,
+            "a11y_score": p["a11y_score"], "health_score": health,
+            "last_audit": p["last_audit"], "findings": findings}
 
-    # Status
-    if health_score >= 90:
-        status = "EXCELLENT"
-    elif health_score >= 75:
-        status = "GOOD"
-    elif health_score >= 60:
-        status = "NEEDS ATTENTION"
-    else:
-        status = "AT RISK"
 
-    # Recommendations
-    recommendations = []
-    if component_coverage < 80:
-        gap = product["total_components"] - product["ds_components"]
-        recommendations.append(f"Migrate {gap} custom components to design system")
-    if token_compliance < 90:
-        gap = product["total_tokens"] - product["ds_tokens"]
-        recommendations.append(f"Replace {gap} hardcoded values with design tokens")
-    if product["custom_overrides"] > 10:
-        recommendations.append(f"Audit {product['custom_overrides']} custom overrides for potential DS contribution")
-    if product["a11y_score"] < 85:
-        recommendations.append(f"Improve accessibility score from {product['a11y_score']}% to 85%+ target")
-
+def build_report(rows: List[Dict], problems: List[Dict], threshold: int) -> Dict:
+    products = [analyze_product(r) for r in rows]
+    n = len(products)
+    avg = lambda k: round(sum(p[k] for p in products) / n, 1)
+    findings = [f for p in products for f in p["findings"]]
+    for p in products:
+        if p["health_score"] < threshold:
+            findings.append({
+                "rule": "health-threshold", "where": f"line {p['line']} ({p['product']})",
+                "quote": f"health_score={p['health_score']}",
+                "threshold": f">= {threshold} (--threshold)",
+                "fix": "clear the findings listed for this product; the score rises with each one"})
+    for pr in problems:
+        findings.append({"rule": "bad-row", "where": f"line {pr['line']} ({pr['product']})",
+                         "quote": pr["problem"], "threshold": "valid numeric row", "fix": pr["fix"]})
+    worst = sorted(products, key=lambda p: p["health_score"])[:3]
+    actions = [f"{p['product']}: {p['findings'][0]['fix']}" for p in worst if p["findings"]][:3]
+    verdict = "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
     return {
-        "product": product["product"],
-        "component_coverage": component_coverage,
-        "token_compliance": token_compliance,
-        "override_rate": override_rate,
-        "a11y_score": product["a11y_score"],
-        "health_score": health_score,
-        "status": status,
-        "recommendations": recommendations,
-        "last_audit": product["last_audit"],
+        "verdict": verdict,
+        "read": {"products": n, "rows_skipped": len(problems)},
+        "summary": {"avg_component_coverage": avg("component_coverage"),
+                    "avg_token_compliance": avg("token_compliance"),
+                    "avg_a11y_score": avg("a11y_score"), "avg_health_score": avg("health_score"),
+                    "total_custom_overrides": sum(r["custom_overrides"] for r in rows),
+                    "score_note": "health_score weights (30/30/20/20) are an internal heuristic"},
+        "products": products, "findings": findings, "next_actions": actions,
     }
 
 
-def analyze_portfolio(products: List[Dict]) -> Dict:
-    """Analyze adoption across the entire portfolio."""
-    analyses = [analyze_product(p) for p in products]
-
-    total_products = len(analyses)
-    adopted_count = sum(1 for a in analyses if a["component_coverage"] >= 50)
-
-    avg_coverage = round(sum(a["component_coverage"] for a in analyses) / total_products, 1) if total_products else 0
-    avg_compliance = round(sum(a["token_compliance"] for a in analyses) / total_products, 1) if total_products else 0
-    avg_health = round(sum(a["health_score"] for a in analyses) / total_products, 1) if total_products else 0
-    avg_a11y = round(sum(a["a11y_score"] for a in analyses) / total_products, 1) if total_products else 0
-    total_overrides = sum(p["custom_overrides"] for p in products)
-
-    status_counts = {}
-    for a in analyses:
-        status_counts[a["status"]] = status_counts.get(a["status"], 0) + 1
-
-    # Top priorities
-    priorities = sorted(analyses, key=lambda x: x["health_score"])[:3]
-
-    return {
-        "summary": {
-            "total_products": total_products,
-            "adopted_products": adopted_count,
-            "adoption_rate": round((adopted_count / total_products) * 100, 1) if total_products else 0,
-            "avg_component_coverage": avg_coverage,
-            "avg_token_compliance": avg_compliance,
-            "avg_a11y_score": avg_a11y,
-            "avg_health_score": avg_health,
-            "total_custom_overrides": total_overrides,
-            "status_distribution": status_counts,
-        },
-        "products": analyses,
-        "top_priorities": [
-            {"product": p["product"], "health_score": p["health_score"], "recommendations": p["recommendations"][:2]}
-            for p in priorities
-        ],
-    }
-
-
-def format_human_output(report: Dict, threshold: int) -> str:
-    """Format adoption report as human-readable text."""
-    s = report["summary"]
-    lines = []
-    lines.append("=" * 60)
-    lines.append("DESIGN SYSTEM ADOPTION REPORT")
-    lines.append("=" * 60)
-
-    lines.append(f"\n  PORTFOLIO SUMMARY")
-    lines.append(f"  " + "-" * 50)
-    lines.append(f"  Products tracked:       {s['total_products']}")
-    lines.append(f"  Products adopted:       {s['adopted_products']} ({s['adoption_rate']}%)")
-    lines.append(f"  Avg component coverage: {s['avg_component_coverage']}%")
-    lines.append(f"  Avg token compliance:   {s['avg_token_compliance']}%")
-    lines.append(f"  Avg accessibility:      {s['avg_a11y_score']}%")
-    lines.append(f"  Avg health score:       {s['avg_health_score']}%")
-    lines.append(f"  Total custom overrides: {s['total_custom_overrides']}")
-
-    lines.append(f"\n  Status distribution:")
-    for status, count in s["status_distribution"].items():
-        bar = "#" * (count * 5)
-        lines.append(f"    {status:<18} {count} {bar}")
-
-    lines.append(f"\n  PER-PRODUCT BREAKDOWN")
-    lines.append(f"  " + "-" * 50)
-    lines.append(f"  {'Product':<20} {'Coverage':>9} {'Tokens':>8} {'A11y':>6} {'Health':>8} {'Status':<15}")
-    lines.append(f"  {'-'*20} {'-'*9} {'-'*8} {'-'*6} {'-'*8} {'-'*15}")
-
-    for p in sorted(report["products"], key=lambda x: -x["health_score"]):
+def format_text(rep: Dict, threshold: int) -> str:
+    s, out = rep["summary"], []
+    out.append("DESIGN SYSTEM ADOPTION REPORT")
+    out.append(f"Read {rep['read']['products']} product row(s); skipped {rep['read']['rows_skipped']}.")
+    out.append(f"Averages: coverage {s['avg_component_coverage']}%, tokens {s['avg_token_compliance']}%, "
+               f"a11y {s['avg_a11y_score']}, health {s['avg_health_score']} (heuristic weights), "
+               f"overrides {s['total_custom_overrides']}")
+    out.append("")
+    out.append(f"{'Product':<20} {'Coverage':>9} {'Tokens':>8} {'A11y':>6} {'Health':>7}")
+    for p in sorted(rep["products"], key=lambda x: -x["health_score"]):
         flag = " *" if p["health_score"] < threshold else ""
-        lines.append(
-            f"  {p['product']:<20} {p['component_coverage']:>8}% {p['token_compliance']:>7}% "
-            f"{p['a11y_score']:>5}% {p['health_score']:>7}% {p['status']:<15}{flag}"
-        )
+        out.append(f"{p['product']:<20} {p['component_coverage']:>8}% {p['token_compliance']:>7}% "
+                   f"{p['a11y_score']:>6g} {p['health_score']:>7}{flag}")
+    if rep["findings"]:
+        out.append("")
+        out.append("Findings")
+        for f in rep["findings"]:
+            out.append(f"- [{f['rule']}] {f['where']}: {f['quote']} (need {f['threshold']})")
+            out.append(f"  fix: {f['fix']}")
+    if rep["next_actions"]:
+        out.append("")
+        out.append("Next actions")
+        for i, a in enumerate(rep["next_actions"], 1):
+            out.append(f"{i}. {a}")
+    out.append("")
+    out.append(rep["verdict"])
+    return "\n".join(out)
 
-    lines.append(f"\n  * Below {threshold}% health threshold")
 
-    lines.append(f"\n  TOP PRIORITIES")
-    lines.append(f"  " + "-" * 50)
-    for i, p in enumerate(report["top_priorities"], 1):
-        lines.append(f"  {i}. {p['product']} (health: {p['health_score']}%)")
-        for rec in p["recommendations"]:
-            lines.append(f"     - {rec}")
-
-    return "\n".join(lines)
-
-
-def main():
-    parser = argparse.ArgumentParser(
-        description="Analyze design system adoption across products",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""
-Examples:
-  python adoption_analyzer.py sample
-  python adoption_analyzer.py adoption_data.csv
-  python adoption_analyzer.py adoption_data.csv --threshold 80
-  python adoption_analyzer.py adoption_data.csv --json
-
-CSV columns:
-  product, total_components, ds_components, total_tokens, ds_tokens,
-  custom_overrides, a11y_score, last_audit
-        """,
-    )
-
-    parser.add_argument("input", help='CSV file with adoption data or "sample" to create sample')
-    parser.add_argument("--threshold", "-t", type=int, default=75, help="Health score threshold for flagging (default: 75)")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-
-    args = parser.parse_args()
-
-    if args.input == "sample":
-        create_sample_csv("sample_adoption.csv")
-        return
-
-    products = load_adoption_csv(args.input)
-    if not products:
-        print("Error: No data found in CSV", file=sys.stderr)
-        sys.exit(1)
-
-    report = analyze_portfolio(products)
-
-    if args.json:
-        print(json.dumps(report, indent=2))
+def main() -> int:
+    ap = argparse.ArgumentParser(
+        description="Analyze design system adoption from a CSV of per-product metrics.",
+        epilog="CSV columns: product,total_components,ds_components,total_tokens,ds_tokens,"
+               "custom_overrides,a11y_score[,last_audit]. Exit: 0 clean, 1 findings, 2 unusable input.")
+    ap.add_argument("input", nargs="?", help="CSV file with adoption data ('-' for stdin)")
+    ap.add_argument("--input", dest="input_opt", help="CSV file (alternative to the positional)")
+    ap.add_argument("--threshold", "-t", type=int, default=75, help="health score below this is flagged (default 75)")
+    ap.add_argument("--format", "-f", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    ap.add_argument("--demo", action="store_true", help="run on built-in example data (labelled DEMO DATA)")
+    args = ap.parse_args()
+    fmt = "json" if args.json else args.format
+    path = args.input_opt or args.input
+    try:
+        if args.demo:
+            text = DEMO_CSV
+        elif not path:
+            raise InputError("no input: pass a CSV file (or --demo)")
+        elif path == "-":
+            text = sys.stdin.read()
+        else:
+            try:
+                with open(path, newline="", encoding="utf-8") as fh:
+                    text = fh.read()
+            except (OSError, UnicodeDecodeError) as exc:
+                raise InputError(f"cannot read {path}: {exc.__class__.__name__}")
+        rows, problems = parse_rows(text)
+    except InputError as exc:
+        print(f"BLOCKED: {exc}", file=sys.stderr)
+        return 2
+    rep = build_report(rows, problems, args.threshold)
+    if args.demo:
+        rep["demo"] = True
+    if fmt == "json":
+        print(json.dumps(rep, indent=2))
     else:
-        print(format_human_output(report, args.threshold))
+        if args.demo:
+            print("DEMO DATA (built-in example, not your products)\n")
+        print(format_text(rep, args.threshold))
+    return 0 if not rep["findings"] else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

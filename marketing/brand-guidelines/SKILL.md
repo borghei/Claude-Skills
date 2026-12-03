@@ -2,9 +2,11 @@
 name: brand-guidelines
 description: >
   Build and enforce brand identity systems: visual identity, voice and tone,
-  typography, color, and cross-channel consistency. Use when creating style
-  guides, defining brand voice, auditing brand consistency, or setting visual
-  standards.
+  typography, color, and cross-channel consistency. Includes scripts that score
+  a brand audit, check copy against voice rules and test palettes for WCAG
+  contrast. Use when creating style guides, defining brand voice, auditing
+  brand consistency across channels, checking copy for off-brand wording, or
+  verifying brand colors meet accessibility contrast.
 license: MIT
 metadata:
   version: 1.0.0
@@ -506,8 +508,42 @@ For a comprehensive brand audit across the organization:
 
 ## Scripts
 
+All three are stdlib-only Python, offline, and accept `--format text|json` (`--json` still works).
+
 | Script | Purpose | Usage |
 |--------|---------|-------|
-| `scripts/brand_audit_scorer.py` | Score brand consistency across seven dimensions with priorities | `python scripts/brand_audit_scorer.py audit_data.json --json` |
-| `scripts/messaging_consistency_checker.py` | Check text against brand voice standards, detect vocabulary violations | `python scripts/messaging_consistency_checker.py --text "Your copy here"` |
-| `scripts/color_accessibility_checker.py` | Validate brand colors against WCAG contrast requirements | `python scripts/color_accessibility_checker.py --fg "#2563EB" --bg "#FFFFFF"` |
+| `scripts/brand_audit_scorer.py` | Score 1-5 audit entries per channel across seven dimensions; weakest channels and your notes are quoted in each recommendation | `python3 scripts/brand_audit_scorer.py assets/flawed_audit.json` |
+| `scripts/messaging_consistency_checker.py` | Check copy for preferred/banned terms (with a rewritten sentence), long sentences, caps, exclamation marks and formality/energy drift | `python3 scripts/messaging_consistency_checker.py assets/flawed_copy.json --config assets/voice_config.json` |
+| `scripts/color_accessibility_checker.py` | WCAG 2.1 contrast for a palette (text on background roles) or one pair, with a darker/lighter hex that passes | `python3 scripts/color_accessibility_checker.py assets/flawed_palette.json` |
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: audit dimensions all average 4.0+, no copy errors or warnings, every color pair passes AA |
+| 1 | Findings: the report lists each with the input quoted and a fix |
+| 2 | Unusable input (empty list, score outside 1-5, bad hex, empty or under-5-word text, bad JSON): one-line message on stderr |
+
+### Input shapes
+
+- Audit: `{"audits": [{"channel": "email", "color_usage": 2, "logo_usage": 2, "notes": {"logo_usage": "stretched logo in footer"}}]}`. Omitted dimensions are reported as "not scored", never as zero.
+- Copy: `{"samples": [{"name": "homepage", "text": "..."}]}` or `--text "..."`. The built-in voice config is a starter list of corporate buzzwords, not your brand: pass `--config` (see `assets/voice_config.json`).
+- Palette: `{"colors": [{"name": "Ink", "hex": "#111827", "role": "text"}, {"name": "Paper", "hex": "#FFFFFF", "role": "background"}]}`. With roles only text-on-background pairs are tested; without any role every ordered pair is.
+
+### Example
+
+```
+$ python3 scripts/color_accessibility_checker.py assets/flawed_palette.json
+Pairs checked:    3 (text on background (roles))
+Passing AA:       1 (33%)
+Failing AA:       2
+
+--- FAILING PAIRS (below 4.5:1) ---
+  Mint (#9AE6B4) on Paper (#FFFFFF)
+    Ratio: 1.46:1 | AA Normal: FAIL | AA Large: FAIL
+    Suggestion (darker): #547E63 (ratio: 4.62:1)
+```
+
+### Heuristics
+
+Audit weights, grade bands (A 4.5+, B 4.0+, C 3.0+, D 2.0+), the spread-based consistency number, the formality/energy word lists (tone needs 20+ words) and the copy consistency score (100 minus 15 per error, 5 per warning, 1 per info) are this skill's own heuristics. Only the WCAG ratios (4.5:1, 3:1, 7:1; WCAG 2.1) are external thresholds. Samples to try are in `assets/`.

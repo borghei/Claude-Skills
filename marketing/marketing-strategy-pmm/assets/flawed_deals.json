@@ -1,0 +1,67 @@
+[
+ {
+  "outcome": "lost",
+  "competitor": "CompA",
+  "deal_size": 36000,
+  "segment": "enterprise",
+  "sales_cycle_days": 90,
+  "loss_reason": "price"
+ },
+ {
+  "outcome": "lost",
+  "competitor": "CompA",
+  "deal_size": 48000,
+  "segment": "enterprise",
+  "sales_cycle_days": 120,
+  "loss_reason": "price"
+ },
+ {
+  "outcome": "lost",
+  "competitor": "CompA",
+  "deal_size": 30000,
+  "segment": "enterprise",
+  "sales_cycle_days": 100,
+  "loss_reason": "price"
+ },
+ {
+  "outcome": "won",
+  "competitor": "CompA",
+  "deal_size": 20000,
+  "segment": "mid_market",
+  "sales_cycle_days": 45,
+  "win_reason": "product_fit"
+ },
+ {
+  "outcome": "won",
+  "competitor": "CompB",
+  "deal_size": 12000,
+  "segment": "smb",
+  "sales_cycle_days": 21,
+  "win_reason": "ease_of_use"
+ },
+ {
+  "outcome": "won",
+  "competitor": "CompB",
+  "deal_size": 18000,
+  "segment": "smb",
+  "sales_cycle_days": 30,
+  "win_reason": "ease_of_use"
+ },
+ {
+  "outcome": "lost",
+  "competitor": "CompB",
+  "deal_size": 9000,
+  "segment": "smb",
+  "sales_cycle_days": 20,
+  "loss_reason": "price"
+ },
+ {
+  "outcome": "lost",
+  "competitor": "CompA",
+  "segment": "enterprise"
+ },
+ {
+  "outcome": "open",
+  "competitor": "CompB"
+ }
+]

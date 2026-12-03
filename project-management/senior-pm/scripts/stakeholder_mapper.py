@@ -225,17 +225,13 @@ class Stakeholder:
     """Represents a single stakeholder with classification data."""
 
     def __init__(self, data: Dict[str, Any]):
-        self.name: str = data.get("name", "Unknown")
-        self.role: str = data.get("role", "Unknown")
-        self.power: int = max(1, min(10, data.get("power", 5)))
-        self.interest: int = max(1, min(10, data.get("interest", 5)))
+        # Callers validate with stakeholder_gaps() first; nothing here is defaulted.
+        self.name: str = data["name"]
+        self.role: str = data.get("role") or "role not stated"
+        self.power: int = data["power"]
+        self.interest: int = data["interest"]
         self.influence: Optional[int] = data.get("influence")
-        self.attitude: str = data.get("attitude", "neutral").lower()
-
-        if self.influence is not None:
-            self.influence = max(1, min(10, self.influence))
-        if self.attitude not in ("supporter", "neutral", "blocker"):
-            self.attitude = "neutral"
+        self.attitude: str = str(data["attitude"]).lower() if data.get("attitude") else "not_stated"
 
         self.quadrant = self._classify()
 
@@ -273,15 +269,49 @@ class Stakeholder:
 # Analysis Functions
 # ---------------------------------------------------------------------------
 
+def _scale(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and 1 <= v <= 10
+
+
+def stakeholder_gaps(rec: Any) -> List[str]:
+    """What a stakeholder record lacks. Power and interest are never defaulted."""
+    if not isinstance(rec, dict):
+        return ["a stakeholder object"]
+    gaps = []
+    if not rec.get("name"):
+        gaps.append("name")
+    for k in ("power", "interest"):
+        if not _scale(rec.get(k)):
+            gaps.append(f"{k} (number 1-10)")
+    if rec.get("influence") is not None and not _scale(rec.get("influence")):
+        gaps.append("influence (number 1-10)")
+    att = rec.get("attitude")
+    if att and str(att).lower() not in ("supporter", "neutral", "blocker"):
+        gaps.append(f"attitude (supporter, neutral or blocker; got {att!r})")
+    return gaps
+
+
 def classify_stakeholders(data: Dict[str, Any]) -> Dict[str, Any]:
     """Parse input data and classify all stakeholders."""
-    project_name = data.get("project", "Unnamed Project")
+    if not isinstance(data, dict):
+        raise ValueError("Top level of the input must be an object with a 'stakeholders' array")
+    project_name = data.get("project") or "project not named"
     raw_stakeholders = data.get("stakeholders", [])
 
-    if not raw_stakeholders:
+    if not isinstance(raw_stakeholders, list) or not raw_stakeholders:
         raise ValueError("No stakeholders found in input data")
 
-    stakeholders = [Stakeholder(s) for s in raw_stakeholders]
+    stakeholders, unscored = [], []
+    for rec in raw_stakeholders:
+        gaps = stakeholder_gaps(rec)
+        if gaps:
+            unscored.append({"stakeholder": rec.get("name") if isinstance(rec, dict) and rec.get("name") else "?",
+                             "missing": gaps})
+        else:
+            stakeholders.append(Stakeholder(rec))
+    if not stakeholders:
+        raise ValueError("no stakeholder has a name with power and interest (1-10); missing: " +
+                         "; ".join(f"{u['stakeholder']}: {', '.join(u['missing'])}" for u in unscored))
 
     # Group by quadrant
     quadrant_groups: Dict[str, List[Stakeholder]] = {
@@ -310,20 +340,47 @@ def classify_stakeholders(data: Dict[str, Any]) -> Dict[str, Any]:
         "attitude_counts": {
             "supporter": len([s for s in stakeholders if s.attitude == "supporter"]),
             "neutral": len([s for s in stakeholders if s.attitude == "neutral"]),
-            "blocker": len([s for s in stakeholders if s.attitude == "blocker"])
+            "blocker": len([s for s in stakeholders if s.attitude == "blocker"]),
+            "not_stated": len([s for s in stakeholders if s.attitude == "not_stated"])
         },
+        "stakeholders_read": len(raw_stakeholders),
+        "stakeholders_scored": len(stakeholders),
         "blocker_count": len(blockers),
         "average_power": sum(s.power for s in stakeholders) / len(stakeholders),
         "average_interest": sum(s.interest for s in stakeholders) / len(stakeholders),
         "analysis_date": datetime.now().strftime("%Y-%m-%d")
     }
 
+    findings = build_findings(stakeholders)
     return {
         "summary": summary,
         "quadrant_groups": quadrant_groups,
         "blockers": blockers,
-        "all_stakeholders": stakeholders
+        "all_stakeholders": stakeholders,
+        "unscored": unscored,
+        "findings": findings,
     }
+
+
+def build_findings(stakeholders: List[Stakeholder]) -> List[Dict[str, str]]:
+    """Blockers and unknown attitudes among stakeholders whose power is above the threshold."""
+    out = []
+    for st in sorted(stakeholders, key=lambda x: -x.power):
+        who = f"{st.name} ({st.role}): power {st.power}, interest {st.interest}, attitude {st.attitude}"
+        if st.attitude == "blocker":
+            hi = st.power > POWER_THRESHOLD
+            out.append({"stakeholder": st.name, "evidence": who,
+                        "rule": f"a blocker with power above {POWER_THRESHOLD} can stop the project" if hi
+                        else "a blocker below the power threshold can still sway others",
+                        "fix": (f"Book a 1:1 with {st.name} this week, write down their top objection and who owns "
+                                f"the answer; escalate to the sponsor if it is unresolved in two weeks.") if hi else
+                               f"Talk to {st.name} informally and answer their concern in the next update."})
+        elif st.attitude == "not_stated" and st.power > POWER_THRESHOLD:
+            out.append({"stakeholder": st.name, "evidence": who,
+                        "rule": f"attitude must be known for anyone with power above {POWER_THRESHOLD}",
+                        "fix": f"Ask the sponsor or the person closest to {st.name} and set 'attitude' to "
+                               f"supporter, neutral or blocker."})
+    return out
 
 
 def build_communication_plan(analysis: Dict[str, Any]) -> Dict[str, Any]:
@@ -403,6 +460,9 @@ def format_text_output(analysis: Dict[str, Any], comm_plan: Dict[str, Any],
     # --- Summary ---
     lines.append(f"Project: {summary['project']}")
     lines.append(f"Analysis Date: {summary['analysis_date']}")
+    lines.append(f"Read: {summary['stakeholders_read']} stakeholders ({summary['stakeholders_scored']} scored)")
+    for u in analysis["unscored"]:
+        lines.append(f"NOT SCORED: {u['stakeholder']} is missing {', '.join(u['missing'])}")
     lines.append(f"Total Stakeholders: {summary['total_stakeholders']}")
     lines.append(f"Average Power: {summary['average_power']:.1f} / 10")
     lines.append(f"Average Interest: {summary['average_interest']:.1f} / 10")
@@ -415,6 +475,7 @@ def format_text_output(analysis: Dict[str, Any], comm_plan: Dict[str, Any],
     lines.append(f"  Supporters: {att['supporter']}")
     lines.append(f"  Neutral:    {att['neutral']}")
     lines.append(f"  Blockers:   {att['blocker']}")
+    lines.append(f"  Not stated: {att['not_stated']}")
     lines.append("")
 
     # --- Power/Interest Grid ---
@@ -455,6 +516,8 @@ def format_text_output(analysis: Dict[str, Any], comm_plan: Dict[str, Any],
                     attitude_flag = " [BLOCKER]"
                 elif s.attitude == "supporter":
                     attitude_flag = " [SUPPORTER]"
+                elif s.attitude == "not_stated":
+                    attitude_flag = " [ATTITUDE NOT STATED]"
                 inf_str = f", Influence: {s.influence}" if s.influence is not None else ""
                 lines.append(
                     f"  - {s.name} ({s.role}) "
@@ -496,6 +559,17 @@ def format_text_output(analysis: Dict[str, Any], comm_plan: Dict[str, Any],
                 lines.append(f"    - {action}")
             lines.append("")
 
+    if analysis["findings"]:
+        lines.append("FINDINGS (value, rule, fix)")
+        lines.append("-" * 30)
+        for f in analysis["findings"]:
+            lines.append(f"- {f['evidence']}")
+            lines.append(f"    rule: {f['rule']}")
+            lines.append(f"    fix: {f['fix']}")
+        lines.append("")
+    n = len(analysis["findings"]) + len(analysis["unscored"])
+    lines.append("PASS: no blockers or unknown attitudes among high-power stakeholders" if not n
+                 else f"FIX {n} issue{'s' if n != 1 else ''}")
     return "\n".join(lines)
 
 
@@ -519,7 +593,10 @@ def format_json_output(analysis: Dict[str, Any], comm_plan: Dict[str, Any],
         "quadrants": quadrant_details,
         "communication_plan": comm_plan,
         "blocker_strategies": blocker_strategies,
-        "all_stakeholders": [s.to_dict() for s in analysis["all_stakeholders"]]
+        "all_stakeholders": [s.to_dict() for s in analysis["all_stakeholders"]],
+        "unscored": analysis["unscored"],
+        "findings": analysis["findings"],
+        "verdict": "PASS" if not (analysis["findings"] or analysis["unscored"]) else "FIX",
     }
 
 
@@ -550,20 +627,26 @@ def main() -> int:
     parser.add_argument(
         "--demo",
         action="store_true",
-        help="Run with built-in sample data to demonstrate output"
+        help="Run with built-in sample data (output is labelled DEMO DATA)"
     )
+    parser.add_argument("--json", dest="as_json", action="store_true", help="alias for --format json")
 
     args = parser.parse_args()
+    if args.as_json:
+        args.format = "json"
 
     # Determine data source
     if args.demo:
         data = DEMO_DATA
     elif args.data_file:
         try:
-            with open(args.data_file, "r") as f:
+            with open(args.data_file, "r", encoding="utf-8") as f:
                 data = json.load(f)
         except FileNotFoundError:
             print(f"Error: File '{args.data_file}' not found", file=sys.stderr)
+            return 2
+        except UnicodeDecodeError:
+            print(f"Error: '{args.data_file}' is not a UTF-8 text file", file=sys.stderr)
             return 2
         except (OSError, json.JSONDecodeError) as e:
             print(f"Error: Invalid JSON in '{args.data_file}': {e}", file=sys.stderr)
@@ -582,12 +665,14 @@ def main() -> int:
         # Output results
         if args.format == "json":
             output = format_json_output(analysis, comm_plan, blocker_strategies)
+            if args.demo:
+                output["demo"] = "DEMO DATA"
             print(json.dumps(output, indent=2))
         else:
             output = format_text_output(analysis, comm_plan, blocker_strategies)
-            print(output)
+            print(("DEMO DATA - not your project\n" if args.demo else "") + output)
 
-        return 0
+        return 1 if (analysis["findings"] or analysis["unscored"]) else 0
 
     except ValueError as e:
         print(f"Error: {e}", file=sys.stderr)

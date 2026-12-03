@@ -6,19 +6,27 @@ Creates competency-based interview scorecards tailored to role and level,
 with behavioral interview questions, rating scales, and evaluation criteria.
 
 Usage:
-    python interview_scorecard.py --role "Senior Engineer" --level IC3
-    python interview_scorecard.py --role "Product Manager" --level IC2 --stage technical --json
-    python interview_scorecard.py --role "Sales Manager" --level M1 --competencies leadership,negotiation,analytics
+    python3 interview_scorecard.py --role "Senior Engineer" --level IC3
+    python3 interview_scorecard.py --role "Product Manager" --level IC2 --stage technical --format json
+    python3 interview_scorecard.py --role "Sales Manager" --level M1 --format markdown
 
-Input: Role name, level, optional stage and custom competencies.
+Input: role name and level (IC1-IC5, M1, M2, VP); optional stage and a
+comma-separated competency override.
 
-Output: Structured interview scorecard in markdown or JSON format.
+Output: a scorecard (text, markdown or JSON). Weights always sum to 100.
+Competencies outside the built-in library get one generic question and are
+labelled as such; write real questions for them before use.
+
+Exit codes: 0 scorecard produced, 2 unusable input (blank role, unknown level
+or stage, empty competency list).
 """
 
 import argparse
 import json
 import sys
 from datetime import date
+
+LEVELS = ["IC1", "IC2", "IC3", "IC4", "IC5", "M1", "M2", "VP"]
 
 
 # --- Competency library ---
@@ -173,23 +181,21 @@ RATING_SCALE = {
 
 
 def detect_role_type(role: str) -> str:
-    """Detect role type from role name."""
-    role_lower = role.lower()
-    for key in ROLE_COMPETENCIES:
-        if key in role_lower:
+    """Detect role type from the role name (first matching rule wins)."""
+    r = role.lower()
+    rules = [
+        ("product", ["product", " pm", "pm "]),
+        ("sales", ["account exec", "sales", "business development", " bd "]),
+        ("design", ["ux", "ui ", "design"]),
+        ("data", ["data", "analytics", "analyst", "scientist", "machine learning", " ml "]),
+        ("manager", ["manager", "director", "vp", "head of", "lead"]),
+        ("engineer", ["engineer", "developer", "software", "backend", "frontend", "fullstack", "devops", "sre",
+                      "infrastructure", "platform"]),
+    ]
+    padded = f" {r} "
+    for key, words in rules:
+        if any(w in padded for w in words):
             return key
-    if any(w in role_lower for w in ["software", "backend", "frontend", "fullstack", "devops", "sre", "infrastructure", "platform"]):
-        return "engineer"
-    if any(w in role_lower for w in ["director", "vp", "head of", "lead"]):
-        return "manager"
-    if any(w in role_lower for w in ["product", "pm"]):
-        return "product"
-    if any(w in role_lower for w in ["account", "sales", "bd", "business development"]):
-        return "sales"
-    if any(w in role_lower for w in ["ux", "ui", "design"]):
-        return "design"
-    if any(w in role_lower for w in ["data", "analytics", "ml", "machine learning"]):
-        return "data"
     return "default"
 
 
@@ -204,7 +210,8 @@ def get_competencies(role: str, level: str, custom: list = None) -> list:
             else:
                 # Create a basic custom competency
                 COMPETENCY_LIBRARY[c_clean] = {
-                    "name": c.strip().title(),
+                    "custom": True,
+                    "name": c.strip().title() + " (custom: write your own questions)",
                     "description": f"Demonstrates proficiency in {c.strip().lower()}",
                     "questions": [f"Tell me about your experience with {c.strip().lower()}."],
                     "signals_strong": ["Provides specific examples", "Shows depth of knowledge"],
@@ -218,30 +225,21 @@ def get_competencies(role: str, level: str, custom: list = None) -> list:
 
 
 def get_weights(level: str, competencies: list) -> dict:
-    """Get competency weights for the level."""
-    level_upper = level.upper()
-    base_weights = LEVEL_WEIGHTS.get(level_upper, {})
-
-    weights = {}
-    total_assigned = 0
-    for comp in competencies:
-        if comp in base_weights:
-            weights[comp] = base_weights[comp]
-            total_assigned += base_weights[comp]
-
-    remaining = 100 - total_assigned
-    unweighted = [c for c in competencies if c not in weights]
+    """Competency weights for the level, as integers that sum to exactly 100."""
+    base = LEVEL_WEIGHTS.get(level.upper(), {})
+    raw = {c: float(base[c]) for c in competencies if c in base}
+    unweighted = [c for c in competencies if c not in raw]
     if unweighted:
-        per_comp = remaining // len(unweighted)
+        remaining = 100 - sum(raw.values())
+        share = remaining / len(unweighted) if remaining > 0 else 10.0
         for c in unweighted:
-            weights[c] = per_comp
-
-    # Normalize to 100%
-    total = sum(weights.values())
-    if total > 0 and total != 100:
-        factor = 100 / total
-        weights = {k: round(v * factor) for k, v in weights.items()}
-
+            raw[c] = share
+    total = sum(raw.values())
+    scaled = {c: v * 100 / total for c, v in raw.items()}
+    weights = {c: int(v) for c, v in scaled.items()}
+    leftover = 100 - sum(weights.values())
+    for c in sorted(scaled, key=lambda k: scaled[k] - weights[k], reverse=True)[:leftover]:
+        weights[c] += 1
     return weights
 
 
@@ -256,7 +254,8 @@ def build_scorecard(role: str, level: str, stage: str, competencies: list) -> di
             "key": comp_key,
             "name": comp["name"],
             "description": comp["description"],
-            "weight": weights.get(comp_key, 20),
+            "weight": weights[comp_key],
+            "custom": bool(comp.get("custom")),
             "questions": comp["questions"],
             "signals_strong": comp["signals_strong"],
             "signals_weak": comp["signals_weak"],
@@ -264,7 +263,8 @@ def build_scorecard(role: str, level: str, stage: str, competencies: list) -> di
 
     return {
         "role": role,
-        "level": level,
+        "level": level.upper(),
+        "role_type": detect_role_type(role),
         "stage": stage,
         "date": date.today().isoformat(),
         "competencies": comp_details,
@@ -407,31 +407,51 @@ def format_human(scorecard: dict) -> str:
         lines.append(f"  {rating} = {desc}")
 
     lines.append("")
-    lines.append("Use --json for machine-readable output or pipe to a file for the full markdown scorecard.")
+    lines.append(f"Role type matched: {scorecard['role_type']}. Weights sum to {sum(c['weight'] for c in scorecard['competencies'])}%.")
+    lines.append("Use --format markdown for the printable scorecard or --format json for machine-readable output.")
+    lines.append(f"DONE: scorecard for {scorecard['role']} ({scorecard['level']}), {len(scorecard['competencies'])} competencies")
     lines.append("")
     return "\n".join(lines)
 
 
+def fail(msg: str):
+    print(f"ERROR: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="Generate structured interview scorecards for a given role and level."
+        description="Generate a structured interview scorecard for a role and level."
     )
-    parser.add_argument("--role", required=True, help="Role title (e.g., 'Senior Engineer', 'Product Manager')")
-    parser.add_argument("--level", required=True, help="Level code (IC1-IC5, M1-M2, VP)")
+    parser.add_argument("--role", required=True, help="Role title (e.g. 'Senior Engineer')")
+    parser.add_argument("--level", required=True, help="Level code: " + ", ".join(LEVELS))
     parser.add_argument("--stage", default="behavioral", choices=STAGES, help="Interview stage (default: behavioral)")
-    parser.add_argument("--competencies", default=None, help="Comma-separated list of competencies to override defaults")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    parser.add_argument("--markdown", action="store_true", help="Output as full markdown scorecard")
+    parser.add_argument("--competencies", default=None, help="Comma-separated competencies replacing the role defaults")
+    parser.add_argument("--format", choices=["text", "json", "markdown"], default="text")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
+    parser.add_argument("--markdown", action="store_true", help="alias for --format markdown")
     args = parser.parse_args()
 
-    custom_comps = args.competencies.split(",") if args.competencies else None
-    competencies = get_competencies(args.role, args.level, custom_comps)
-    scorecard = build_scorecard(args.role, args.level, args.stage, competencies)
+    role = args.role.strip()
+    if not role:
+        fail("--role is blank")
+    if args.level.upper() not in LEVELS:
+        fail(f"unknown level '{args.level}'; use one of {', '.join(LEVELS)}")
+    custom = None
+    if args.competencies is not None:
+        custom = [c for c in args.competencies.split(",") if c.strip()]
+        if not custom:
+            fail("--competencies is empty")
+        if len(set(c.strip().lower() for c in custom)) != len(custom):
+            fail("--competencies contains duplicates")
+    scorecard = build_scorecard(role, args.level, args.stage, get_competencies(role, args.level, custom))
+    fmt = "json" if args.json else "markdown" if args.markdown else args.format
 
-    if args.json:
-        print(json.dumps(scorecard, indent=2))
-    elif args.markdown:
+    if fmt == "json":
+        print(json.dumps({"verdict": "DONE", **scorecard}, indent=2))
+    elif fmt == "markdown":
         print(format_markdown(scorecard))
+        print(f"\nDONE: scorecard for {scorecard['role']} ({scorecard['level']}), {len(scorecard['competencies'])} competencies")
     else:
         print(format_human(scorecard))
 

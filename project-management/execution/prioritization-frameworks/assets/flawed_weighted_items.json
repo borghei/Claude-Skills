@@ -1,0 +1,7 @@
+{"criteria": [
+  {"name": "customer_impact", "weight": 8},
+  {"name": "feasibility", "weight": 1}],
+ "items": [
+  {"name": "Advanced search", "scores": {"customer_impact": 9, "feasibility": 6}},
+  {"name": "Mobile app", "scores": {"customer_impact": 7, "feasibility": 4}}
+]}

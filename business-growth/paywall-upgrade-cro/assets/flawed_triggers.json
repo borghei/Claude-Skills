@@ -1,0 +1,5 @@
+{"triggers": [
+ {"id": "onboarding_popup", "type": "time_based", "timing": "on_first_login", "cooldown_days": 0, "max_per_month": 10, "max_per_session": 3,
+  "has_escape_hatch": false, "fires_before_activation": true, "fires_during_active_task": true, "decline_text": "No thanks, I prefer to pay full price"},
+ {"id": "limit_banner", "type": "usage_limit", "timing": "at_100_percent"}
+]}

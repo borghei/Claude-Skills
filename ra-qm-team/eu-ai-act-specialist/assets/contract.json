@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/ai_risk_classifier.py",
+      "args": [
+        "assets/sample_system.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ai_risk_classifier.py",
+      "args": [
+        "assets/flawed_system.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ai_risk_classifier.py",
+      "args": [
+        "assets/malformed_system.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ai_risk_classifier.py",
+      "args": [
+        "assets/flawed_system.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/ai_bias_detector.py",
+      "args": [
+        "assets/sample_dataset_stats.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ai_bias_detector.py",
+      "args": [
+        "assets/flawed_dataset_stats.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ai_bias_detector.py",
+      "args": [
+        "assets/malformed_dataset_stats.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ai_bias_detector.py",
+      "args": [
+        "assets/flawed_dataset_stats.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/ai_compliance_checker.py",
+      "args": [
+        "assets/sample_compliance_status.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ai_compliance_checker.py",
+      "args": [
+        "assets/flawed_compliance_status.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ai_compliance_checker.py",
+      "args": [
+        "assets/malformed_compliance_status.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ai_compliance_checker.py",
+      "args": [
+        "assets/flawed_compliance_status.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

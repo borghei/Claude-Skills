@@ -1,9 +1,10 @@
 ---
 name: commercial-policy
 description: >
-  Commercial policy: the governance framework defining what terms sales can offer
-  and what triggers approval. Use when authoring a policy charter, defining
-  discount/payment/liability rules, auditing deals, or generating a regional policy.
+  Writes and audits commercial policy: the rules for what discounts, payment terms,
+  liability caps and special terms sales can offer without approval. Use when
+  drafting a policy charter from an org spec, auditing a deals CSV against a policy
+  YAML, or finding which terms deviate most from standard.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -35,7 +36,7 @@ A good commercial policy:
 | Refreshing an existing policy (annual) | Yes — see **annual policy review** workflow |
 | Auditing recent deals for policy compliance | Yes — `scripts/policy_compliance_checker.py` |
 | Analyzing terms-deviation patterns | Yes — `scripts/terms_deviation_analyzer.py` |
-| Tailoring policy for new region / vertical | Yes — `scripts/commercial_policy_generator.py --region <X>` |
+| Tailoring policy for new region / vertical | Yes — `scripts/commercial_policy_generator.py --org-spec org.yaml --region <US|EU|UK|APAC>` |
 | Drafting sales training on policy | Yes — see **training section** |
 | Setting prices (not policy on deviations) | Use `business-growth/pricing-strategy` |
 | Per-deal approval | Use `business-growth/deal-desk` |
@@ -327,7 +328,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 ### Workflow: Generate region-specific policy
 
 1. **Identify region-specific requirements** — currency, jurisdiction, payment norms, regulatory
-2. **Run** `scripts/commercial_policy_generator.py --org-spec org.yaml --region <region>` to get base + regional overlay
+2. **Run** `scripts/commercial_policy_generator.py --org-spec org.yaml --region EU` to get base + regional overlay
 3. **Tailor** further with local team (regional VP Sales, regional GC, regional CFO)
 4. **Approve** through standard governance
 5. **Communicate** to regional sales
@@ -349,15 +350,55 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ---
 
-## Tooling outputs
+## Tooling
 
 | Script | Input | Output |
 |--------|-------|--------|
-| `scripts/policy_compliance_checker.py` | Deal CSV + policy YAML | Per-deal: compliant / non-compliant with policy violation listing; aggregate compliance metrics |
-| `scripts/terms_deviation_analyzer.py` | Deal CSV | Deviation patterns: which terms most often deviate? from which standard? by what magnitude? |
-| `scripts/commercial_policy_generator.py` | Base policy YAML + optional region overlay | Generated policy document (markdown), tailored to company stage, ICP, region |
+| `scripts/policy_compliance_checker.py` | deals CSV + policy YAML | Per-violation line (deal, rule, value, limit, fix), compliance rate, rules not assessed |
+| `scripts/terms_deviation_analyzer.py` | deals CSV | Deviation rate, median / p90 / max overshoot per term, discount by segment, fix per flagged term |
+| `scripts/commercial_policy_generator.py` | org spec YAML (+ `--region`) | Draft charter in markdown or JSON with an "Assumptions to confirm" section |
 
-All scripts: stdlib only, argparse CLI, JSON or markdown output.
+Samples to copy: `assets/deals_sound.csv`, `assets/deals_flawed.csv`, `assets/policy.yaml`, `assets/org_sound.yaml`.
+Deals CSV columns: `deal_id`, `acv`, `discount_pct` (checker requires these three); `payment_terms_days`,
+`contract_length_months`, `liability_cap_multiplier`, `mfn_requested`, `custom_legal_terms`, `custom_sla`,
+`approval_recorded`, `approver`, `segment` (optional). A blank numeric cell is missing, not zero; a rule with no
+data or no policy key is listed as "not assessed", never counted as compliant. `--format text|json` on every tool
+(`--json` is an alias); `--output FILE` writes the report.
+
+### Real run
+
+```bash
+python3 scripts/policy_compliance_checker.py --deals assets/deals_flawed.csv --policy assets/policy.yaml
+```
+
+```
+FIX 33 issues: 33 violations in 9 deals, 0 invalid rows
+
+Policy: assets/policy.yaml
+Read: 10 deals parsed, 0 rows invalid. Compliance rate 10.0% (1/10).
+[critical] F-201 (line 2) discount_over_bracket_no_approval: 28% on ACV 18,000 vs limit 10% (lt_25k). Fix: cut the discount to 10% or record the approver in the CRM
+[critical] F-205 (line 6) discount_over_absolute_max: 55% vs limit 50%. Fix: cut the discount to 50% or less; ...
+```
+
+Other commands:
+
+```bash
+python3 scripts/terms_deviation_analyzer.py --deals assets/deals_flawed.csv --standard-payment-days 45
+python3 scripts/commercial_policy_generator.py --org-spec assets/org_sound.yaml --region UK
+python3 scripts/policy_compliance_checker.py --deals deals.csv --starter-policy   # heuristic values, labelled as such
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: all deals compliant / no term crosses a review threshold / draft policy generated |
+| 1 | Findings: violations or invalid rows (checker), patterns over a threshold (analyzer) |
+| 2 | Unusable input: missing file, empty CSV, missing required column, no policy, policy with no known keys, org spec missing `company_name` / `stage` / `icp_segment`, unknown stage / segment / region. One-line message, no traceback |
+
+Review thresholds in the analyzer (for example 70% of deals discounted, 30% beyond Net 30) and the generator's
+starter values are internal heuristics, not external benchmarks. The generator never invents a value silently:
+each one it chose is listed under "Assumptions to confirm".
 
 ---
 
@@ -380,7 +421,7 @@ All scripts: stdlib only, argparse CLI, JSON or markdown output.
 **Important Caveats:**
 - The generated policy is a draft for the CRO, CFO and General Counsel to review and approve. It is not legal advice and does not check whether a term is enforceable in a given jurisdiction.
 - Regional overlays are general. Local law, tax and revenue-recognition questions need input from regional legal and finance.
-- The compliance checker only tests the rules in the policy YAML, and falls back to a built-in default policy when none is given. Deal data comes from a CSV export you supply; there is no CRM connection.
+- The compliance checker only tests the rules in the policy YAML, and has no silent default: pass `--policy`, or `--starter-policy` for labelled heuristic values. One `approval_recorded` flag waives every "without approval" rule on a deal except the absolute maximum discount, so check it is filled per deviation. Deal data comes from a CSV export you supply; there is no CRM connection.
 - Thresholds in the templates, such as discount ceilings and payment terms, are starting points to calibrate to your stage and market.
 
 ---
@@ -400,6 +441,6 @@ All scripts: stdlib only, argparse CLI, JSON or markdown output.
 - `business-growth/contract-and-proposal-writer` — drafts contracts respecting policy
 - `business-growth/channel-economics` — channel deals subject to policy (with overlay for partners)
 - `business-growth/partnerships-architect` — partnership terms subject to commercial-policy oversight
-- `c-level-advisor/cs-cro-advisor` — CRO is co-owner of policy
-- `c-level-advisor/cs-cfo-advisor` — CFO is co-owner of policy
+- `business-growth/agents/cs-revenue-lead` — owns pricing and discount approvals with you
+- `c-level-advisor/agents/cs-ceo-advisor` — finance view (CFO) on margin and cash impact
 - `ra-qm-team/soc2-compliance-expert` — policy compliance is audit-relevant evidence

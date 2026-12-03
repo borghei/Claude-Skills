@@ -363,44 +363,57 @@ REMEDIATION_GUIDANCE: dict[str, dict[str, Any]] = {
 }
 
 
+class InputError(Exception):
+    """Unusable input (exit code 2)."""
+
+
 def load_assessment(path: str) -> dict:
-    """Load assessment data from a JSON file."""
+    """Load assessment data from a JSON file; raise InputError if unusable."""
     try:
-        with open(path, "r") as f:
-            return json.load(f)
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
     except FileNotFoundError:
-        print(f"Error: Assessment file not found: {path}", file=sys.stderr)
-        sys.exit(1)
+        raise InputError(f"assessment file not found: {path}")
+    except (OSError, UnicodeDecodeError) as e:
+        raise InputError(f"cannot read {path}: {e}")
     except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in assessment file: {e}", file=sys.stderr)
-        sys.exit(1)
+        raise InputError(f"invalid JSON in {path}: {e}")
+    if not isinstance(data, dict) or not isinstance(data.get("functions"), dict) or not data["functions"]:
+        raise InputError(
+            f"{path} has no 'functions' object; expected "
+            '{"functions": {"GOVERN": {"GV.OC": {"score": 2, "evidence": "..."}}}}'
+        )
+    return data
 
 
 def validate_assessment(data: dict) -> list[str]:
-    """Validate assessment data structure and return any warnings."""
+    """Return warnings (unknown ids) and raise InputError for invalid scores."""
     warnings: list[str] = []
-    functions_data = data.get("functions", {})
-
-    for func_name, categories in CSF_TAXONOMY.items():
-        if func_name not in functions_data:
-            warnings.append(f"Function {func_name} not found in assessment — will be scored as 0")
-            continue
-        for cat_id in categories:
-            if cat_id not in functions_data.get(func_name, {}):
-                warnings.append(f"Category {cat_id} not found in assessment — will be scored as 0")
-
-    for func_name, func_data in functions_data.items():
+    bad: list[str] = []
+    for func_name, func_data in data["functions"].items():
         if func_name not in CSF_TAXONOMY:
-            warnings.append(f"Unknown function in assessment: {func_name}")
+            warnings.append(f"Unknown function in assessment (ignored): {func_name}")
+            continue
+        if not isinstance(func_data, dict):
+            bad.append(f"{func_name}: expected an object of categories")
             continue
         for cat_id, cat_data in func_data.items():
             if cat_id not in CSF_TAXONOMY[func_name]:
-                warnings.append(f"Unknown category in assessment: {cat_id}")
+                warnings.append(f"Unknown category in assessment (ignored): {cat_id}")
                 continue
-            score = cat_data.get("score", 0)
-            if not isinstance(score, (int, float)) or score < 0 or score > 4:
-                warnings.append(f"Invalid score for {cat_id}: {score} (must be 0-4)")
-
+            if not isinstance(cat_data, dict):
+                bad.append(f"{cat_id}: expected an object with a 'score'")
+                continue
+            if "score" not in cat_data:
+                continue  # reported as unassessed, not scored as zero
+            score = cat_data["score"]
+            if isinstance(score, bool) or not isinstance(score, int) or not 0 <= score <= 4:
+                bad.append(f"{cat_id}: score {score!r} must be an integer 0-4")
+            ev = cat_data.get("evidence")
+            if ev is not None and not isinstance(ev, str):
+                bad.append(f"{cat_id}: evidence {ev!r} must be a string")
+    if bad:
+        raise InputError("invalid assessment: " + "; ".join(bad))
     return warnings
 
 
@@ -421,6 +434,7 @@ def assess_maturity(
         "summary": {},
         "functions": {},
         "gaps": [],
+        "unassessed": [],
         "remediation_plan": [],
     }
 
@@ -437,9 +451,17 @@ def assess_maturity(
         category_results: dict[str, Any] = {}
 
         for cat_id, cat_info in categories.items():
-            cat_data = functions_data.get(func_name, {}).get(cat_id, {})
-            score = cat_data.get("score", 0)
-            evidence = cat_data.get("evidence", "No evidence provided")
+            cat_data = functions_data.get(func_name, {}).get(cat_id)
+            if not isinstance(cat_data, dict) or "score" not in cat_data:
+                results["unassessed"].append({
+                    "category": cat_id,
+                    "category_name": cat_info["name"],
+                    "function": func_name,
+                    "fix": f"Add \"{cat_id}\": {{\"score\": 0-4, \"evidence\": \"...\"}} under {func_name}",
+                })
+                continue
+            score = cat_data["score"]
+            evidence = cat_data.get("evidence") or "No evidence provided"
             notes = cat_data.get("notes", "")
 
             gap = max(0, target_tier - score)
@@ -449,7 +471,7 @@ def assess_maturity(
                 "name": cat_info["name"],
                 "description": cat_info["description"],
                 "current_score": score,
-                "current_tier": TIER_NAMES.get(int(score), "Not Assessed") if score > 0 else "Not Assessed",
+                "current_tier": TIER_NAMES.get(int(score), "Not Assessed") if score > 0 else "Not implemented",
                 "target_tier": target_tier,
                 "gap": gap,
                 "gap_severity": gap_severity,
@@ -467,6 +489,7 @@ def assess_maturity(
                     "target_tier": target_tier,
                     "gap": gap,
                     "gap_severity": gap_severity,
+                    "evidence": evidence,
                     "priority": guidance.get("priority", "MEDIUM"),
                     "effort": guidance.get("effort", "Medium"),
                     "recommendations": guidance.get("recommendations", []),
@@ -478,10 +501,12 @@ def assess_maturity(
             total_score += score
             total_categories += 1
 
-        avg_score = round(func_total / func_count, 2) if func_count > 0 else 0
+        if func_count == 0:
+            continue
+        avg_score = round(func_total / func_count, 2)
         function_scores[func_name] = {
             "average_score": avg_score,
-            "average_tier": TIER_NAMES.get(round(avg_score), "Not Assessed"),
+            "average_tier": TIER_NAMES.get(round(avg_score), "Not implemented"),
             "categories_assessed": func_count,
             "categories_at_target": sum(
                 1 for c in category_results.values() if c["gap"] == 0
@@ -495,10 +520,11 @@ def assess_maturity(
     results["functions"] = function_scores
 
     # Summary
-    overall_avg = round(total_score / total_categories, 2) if total_categories > 0 else 0
+    overall_avg = round(total_score / total_categories, 2) if total_categories > 0 else None
     results["summary"] = {
+        "categories_unassessed": len(results["unassessed"]),
         "overall_average_score": overall_avg,
-        "overall_tier": TIER_NAMES.get(round(overall_avg), "Not Assessed"),
+        "overall_tier": TIER_NAMES.get(round(overall_avg), "Not implemented") if overall_avg is not None else "Not Assessed",
         "target_tier": target_tier,
         "target_tier_name": TIER_NAMES.get(target_tier, "Unknown"),
         "total_categories_assessed": total_categories,
@@ -521,7 +547,45 @@ def assess_maturity(
     results["remediation_plan"] = _build_remediation_plan(sorted_gaps)
     results["gaps"] = sorted_gaps
 
+    results["verdict"] = (
+        "PASS" if not results["gaps"] and not results["unassessed"]
+        else f"FIX {len(results['gaps'])} gaps below tier {target_tier}, "
+             f"{len(results['unassessed'])} categories unassessed"
+    )
     return results
+
+
+def format_text(results: dict) -> str:
+    """Plain-text report: what was read, findings with evidence and fix, verdict."""
+    m, sm = results["metadata"], results["summary"]
+    lines = [
+        f"NIST CSF 2.0 maturity: {m['organization']} (target tier {m['target_tier']} {m['target_tier_name']})",
+        f"Read: {sm['total_categories_assessed']} scored categories, "
+        f"{sm['categories_unassessed']} not in the input (excluded from averages, not scored as 0)",
+        "",
+    ]
+    for fn, fd in results["functions"].items():
+        lines.append(f"{fn}: average {fd['average_score']} ({fd['average_tier']}), "
+                     f"{fd['categories_below_target']} below target")
+    lines.append("")
+    for g in results["gaps"][:15]:
+        ev = str(g["evidence"]).replace("\n", " ")
+        lines.append(f"[{g['gap_severity']}] {g['category']} {g['category_name']}: score {g['current_score']} < tier "
+                     f"{g['target_tier']} (rule: gap >=3 CRITICAL, 2 HIGH, 1 MEDIUM). Evidence: \"{ev}\"")
+        if g["recommendations"]:
+            lines.append(f"    Fix: {g['recommendations'][0]}")
+    if len(results["gaps"]) > 15:
+        lines.append(f"... {len(results['gaps']) - 15} more gaps (use --format json or markdown)")
+    for u in results["unassessed"]:
+        lines.append(f"[UNASSESSED] {u['category']} {u['category_name']}. Fix: {u['fix']}")
+    if results["gaps"]:
+        lines.append("")
+        lines.append("Next actions (heuristic ordering by category priority, then gap size):")
+        for g in results["gaps"][:3]:
+            lines.append(f"  {g['category']}: {g['recommendations'][0] if g['recommendations'] else 'raise score to target'}")
+    lines.append("")
+    lines.append(results["verdict"])
+    return "\n".join(lines)
 
 
 def _classify_gap(gap: int) -> str:
@@ -622,6 +686,7 @@ def format_markdown(results: dict) -> str:
     lines.append(f"| Overall Average Score | {summary['overall_average_score']} ({summary['overall_tier']}) |")
     lines.append(f"| Target Tier | {summary['target_tier']} ({summary['target_tier_name']}) |")
     lines.append(f"| Categories Assessed | {summary['total_categories_assessed']} |")
+    lines.append(f"| Not in input (unassessed) | {summary['categories_unassessed']} |")
     lines.append(f"| At Target | {summary['categories_at_target']} |")
     lines.append(f"| Below Target | {summary['categories_below_target']} |")
     lines.append(f"| Critical Gaps | {summary['critical_gaps']} |")
@@ -666,6 +731,7 @@ def format_markdown(results: dict) -> str:
             lines.append("")
             lines.append(f"- **Function:** {gap['function']}")
             lines.append(f"- **Current Score:** {gap['current_score']}")
+            lines.append(f"- **Evidence:** {gap['evidence']}")
             lines.append(f"- **Target:** {gap['target_tier']}")
             lines.append(f"- **Gap:** {gap['gap']} ({gap['gap_severity']})")
             lines.append(f"- **Priority:** {gap['priority']}")
@@ -674,6 +740,13 @@ def format_markdown(results: dict) -> str:
             for rec in gap["recommendations"]:
                 lines.append(f"  - {rec}")
             lines.append("")
+
+    if results["unassessed"]:
+        lines.append("## Unassessed Categories")
+        lines.append("")
+        for u in results["unassessed"]:
+            lines.append(f"- {u['category']} {u['category_name']}: {u['fix']}")
+        lines.append("")
 
     # Remediation Plan
     if results["remediation_plan"]:
@@ -694,67 +767,74 @@ def format_markdown(results: dict) -> str:
 def write_output(results: dict, output_path: str | None, fmt: str) -> None:
     """Write results to file or stdout."""
     if fmt == "markdown":
-        content = format_markdown(results)
-    else:
+        content = format_markdown(results) + "\n\n" + results["verdict"] + "\n"
+    elif fmt == "json":
         content = json.dumps(results, indent=2)
+    else:
+        content = format_text(results)
 
     if output_path:
-        with open(output_path, "w") as f:
+        with open(output_path, "w", encoding="utf-8") as f:
             f.write(content)
         print(f"Report written to {output_path}", file=sys.stderr)
+        print(results["verdict"])
     else:
         print(content)
 
 
-def main() -> None:
+def main() -> int:
     parser = argparse.ArgumentParser(
-        description="NIST CSF 2.0 Maturity Assessor — assess cybersecurity maturity and generate gap analysis"
+        description="NIST CSF 2.0 Maturity Assessor: score the categories in an assessment JSON "
+                    "against a target tier. Exit 0 = all scored categories meet the target, "
+                    "1 = gaps or unassessed categories, 2 = unusable input."
     )
-    parser.add_argument(
-        "--input", "-i", required=True,
-        help="Path to assessment JSON file"
-    )
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="Assessment JSON (same as --input)")
+    parser.add_argument("--input", "-i", help="Path to assessment JSON file")
     parser.add_argument(
         "--target-tier", "-t", type=int, required=True, choices=[1, 2, 3, 4],
         help="Target maturity tier (1=Partial, 2=Risk Informed, 3=Repeatable, 4=Adaptive)"
     )
+    parser.add_argument("--output", "-o", help="Output file path (stdout if not specified)")
     parser.add_argument(
-        "--output", "-o",
-        help="Output file path (stdout if not specified)"
+        "--format", "-f", choices=["text", "json", "markdown"], default="text",
+        help="Output format (default: text)"
     )
-    parser.add_argument(
-        "--format", "-f", choices=["json", "markdown"], default="json",
-        help="Output format (default: json)"
-    )
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument(
         "--functions",
         help="Comma-separated list of functions to assess (e.g., GOVERN,IDENTIFY,PROTECT)"
     )
 
     args = parser.parse_args()
-
-    # Load and validate
-    data = load_assessment(args.input)
-    warnings = validate_assessment(data)
-    for w in warnings:
-        print(f"Warning: {w}", file=sys.stderr)
-
-    # Parse function filter
-    filter_functions = None
-    if args.functions:
-        filter_functions = [f.strip().upper() for f in args.functions.split(",")]
-        invalid = [f for f in filter_functions if f not in CSF_TAXONOMY]
-        if invalid:
-            print(f"Error: Unknown functions: {', '.join(invalid)}", file=sys.stderr)
-            print(f"Valid functions: {', '.join(CSF_TAXONOMY.keys())}", file=sys.stderr)
-            sys.exit(1)
-
-    # Assess
-    results = assess_maturity(data, args.target_tier, filter_functions)
-
-    # Output
-    write_output(results, args.output, args.format)
+    if args.json:
+        args.format = "json"
+    path = args.input or args.input_pos
+    try:
+        if not path:
+            raise InputError("no input: pass an assessment JSON file (see assets/sample_assessment.json)")
+        data = load_assessment(path)
+        warnings = validate_assessment(data)
+        filter_functions = None
+        if args.functions:
+            filter_functions = [f.strip().upper() for f in args.functions.split(",")]
+            invalid = [f for f in filter_functions if f not in CSF_TAXONOMY]
+            if invalid:
+                raise InputError(f"unknown functions: {', '.join(invalid)} (valid: {', '.join(CSF_TAXONOMY)})")
+        for w in warnings:
+            print(f"Warning: {w}", file=sys.stderr)
+        results = assess_maturity(data, args.target_tier, filter_functions)
+        if results["summary"]["total_categories_assessed"] == 0:
+            raise InputError("none of the requested categories has a score in the input")
+    except InputError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 2
+    try:
+        write_output(results, args.output, args.format)
+    except OSError as e:
+        print(f"Error: cannot write {args.output}: {e.strerror or e}", file=sys.stderr)
+        return 2
+    return 0 if results["verdict"] == "PASS" else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/study_budget_builder.py",
+      "args": [
+        "assets/sample_budget.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/study_budget_builder.py",
+      "args": [
+        "assets/flawed_budget.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/study_budget_builder.py",
+      "args": [
+        "assets/malformed_budget.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/study_budget_builder.py",
+      "args": [
+        "assets/flawed_budget.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/burn_vs_milestone_tracker.py",
+      "args": [
+        "assets/sample_burn.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/burn_vs_milestone_tracker.py",
+      "args": [
+        "assets/flawed_burn.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/burn_vs_milestone_tracker.py",
+      "args": [
+        "assets/malformed_burn.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/burn_vs_milestone_tracker.py",
+      "args": [
+        "assets/flawed_burn.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/portfolio_prioritizer.py",
+      "args": [
+        "assets/sample_portfolio.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/portfolio_prioritizer.py",
+      "args": [
+        "assets/flawed_portfolio.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/portfolio_prioritizer.py",
+      "args": [
+        "assets/malformed_portfolio.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/portfolio_prioritizer.py",
+      "args": [
+        "assets/flawed_portfolio.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

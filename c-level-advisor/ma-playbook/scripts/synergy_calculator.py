@@ -1,232 +1,185 @@
 #!/usr/bin/env python3
-"""Synergy Calculator - Calculate and track revenue and cost synergies for M&A.
+"""Synergy Calculator: audit and risk-weight a list of M&A synergy line items.
 
-Provides confidence-weighted projections for revenue synergies (cross-sell, upsell,
-market expansion) and cost synergies (headcount, tools, infrastructure). Outputs
-phased realization timeline.
+Input is a JSON file you supply:
+  {"deal_value": 5000000,            # optional, for payback
+   "one_time_costs": 600000,         # optional, integration cost to recover
+   "synergies": [{"name": "...", "type": "revenue"|"cost", "annual_run_rate": 400000,
+                  "confidence": 0.5, "start_month": 6, "ramp_months": 12,
+                  "owner": "CRO", "metric": "cross-sell ARR from acquired accounts"}]}
 
-Usage:
-    python synergy_calculator.py --revenue-synergies 500000 --cost-synergies 200000 --confidence 0.7 --timeline-months 24
-    python synergy_calculator.py --revenue-synergies 1000000 --cost-synergies 500000 --confidence 0.6 --timeline-months 18 --deal-value 5000000 --json
+Every number comes from your file: confidence is yours per line, there is no built-in
+discount. Revenue run-rate is treated as revenue; set "margin" (0-1) on a revenue line to
+convert it to profit, otherwise it is reported separately and not added to profit.
+
+Exit codes: 0 clean, 1 findings, 2 unusable input.
 """
-
 import argparse
 import json
+import os
 import sys
-from datetime import datetime
 
-SYNERGY_TYPES = {
-    "revenue": {
-        "categories": [
-            {"name": "Cross-sell to acquired customer base", "typical_pct": 0.30, "realization_months": "6-18"},
-            {"name": "Upsell combined product to existing customers", "typical_pct": 0.25, "realization_months": "9-24"},
-            {"name": "New market access / geographic expansion", "typical_pct": 0.25, "realization_months": "12-24"},
-            {"name": "Pricing power from combined offering", "typical_pct": 0.10, "realization_months": "6-12"},
-            {"name": "Combined brand / reputation leverage", "typical_pct": 0.10, "realization_months": "12-36"}
-        ],
-        "typical_confidence_discount": 0.50,
-        "warning": "Revenue synergies are historically overestimated by 30-50%"
-    },
-    "cost": {
-        "categories": [
-            {"name": "Headcount optimization (overlapping roles)", "typical_pct": 0.35, "realization_months": "1-6"},
-            {"name": "Tool and vendor consolidation", "typical_pct": 0.20, "realization_months": "3-12"},
-            {"name": "Infrastructure consolidation", "typical_pct": 0.20, "realization_months": "6-18"},
-            {"name": "G&A overhead reduction", "typical_pct": 0.15, "realization_months": "3-9"},
-            {"name": "Procurement leverage", "typical_pct": 0.10, "realization_months": "6-12"}
-        ],
-        "typical_confidence_discount": 0.75,
-        "warning": "Cost synergies are more reliable but require execution discipline"
+
+class Bad(Exception):
+    pass
+
+
+def load(path):
+    if not os.path.isfile(path):
+        raise Bad(f"file not found: {path}")
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+    except (ValueError, OSError) as e:
+        raise Bad(f"{path} is not valid JSON ({e})")
+    if not isinstance(d, dict) or not isinstance(d.get("synergies"), list) or not d["synergies"]:
+        raise Bad(f"{path}: expected an object with a non-empty 'synergies' list")
+    for k in ("deal_value", "one_time_costs"):
+        if d.get(k) is not None and (not isinstance(d[k], (int, float)) or d[k] < 0):
+            raise Bad(f"{path}: '{k}' must be a non-negative number")
+    for n, s in enumerate(d["synergies"], 1):
+        if not isinstance(s, dict):
+            raise Bad(f"{path}: synergy {n} is not an object")
+        nm = s.get("name") or f"#{n}"
+        if s.get("type") not in ("revenue", "cost"):
+            raise Bad(f"{path}: synergy '{nm}' needs type 'revenue' or 'cost'")
+        for k in ("annual_run_rate", "confidence", "start_month", "ramp_months"):
+            if not isinstance(s.get(k), (int, float)) or isinstance(s.get(k), bool):
+                raise Bad(f"{path}: synergy '{nm}' is missing numeric '{k}' (not defaulted, supply it)")
+        if s["annual_run_rate"] < 0 or not 0 < s["confidence"] <= 1:
+            raise Bad(f"{path}: synergy '{nm}': annual_run_rate must be >= 0 and confidence in (0, 1]")
+        if s["start_month"] < 0 or s["ramp_months"] < 0:
+            raise Bad(f"{path}: synergy '{nm}': start_month and ramp_months must be >= 0")
+        if s.get("margin") is not None and not 0 <= s["margin"] <= 1:
+            raise Bad(f"{path}: synergy '{nm}': margin must be between 0 and 1")
+    return d
+
+
+def realized(s, month):
+    """Fraction of run-rate reached by `month` (linear ramp)."""
+    if month <= s["start_month"]:
+        return 0.0
+    if s["ramp_months"] == 0:
+        return 1.0
+    return min(1.0, (month - s["start_month"]) / s["ramp_months"])
+
+
+def profit_rate(s):
+    if s["type"] == "cost":
+        return s["annual_run_rate"]
+    return s["annual_run_rate"] * s["margin"] if s.get("margin") is not None else 0.0
+
+
+def analyse(d):
+    syn = d["synergies"]
+    findings = []
+    for s in syn:
+        nm = s.get("name", "?")
+        q = f"{nm}: {s['annual_run_rate']:,.0f}/yr at confidence {s['confidence']}"
+        if not s.get("owner") or not s.get("metric"):
+            miss = " and ".join(k for k in ("owner", "metric") if not s.get(k))
+            findings.append({"rule": "untracked", "quote": q, "detail": f"no {miss}: a synergy nobody owns or measures is not a target",
+                             "fix": f"Add \"owner\" (a named role) and \"metric\" (what is counted, from which system) to '{nm}'."})
+        if s["type"] == "revenue" and s["confidence"] > 0.6:
+            findings.append({"rule": "revenue-confidence", "quote": q,
+                             "detail": "revenue synergy above 0.6 confidence (internal heuristic: revenue synergies depend on customer behaviour you do not control)",
+                             "fix": f"Set confidence for '{nm}' at or below 0.6 unless you hold signed intent or pilot data, and cite it in the metric."})
+        if s["type"] == "revenue" and s.get("margin") is None:
+            findings.append({"rule": "no-margin", "quote": q,
+                             "detail": "revenue synergy without a margin: it cannot be compared to cost savings or deal price",
+                             "fix": f"Add \"margin\" (contribution margin 0-1) to '{nm}'; until then it is excluded from profit totals."})
+        if s["start_month"] + s["ramp_months"] > 36:
+            findings.append({"rule": "slow-ramp", "quote": f"{nm}: starts month {s['start_month']}, ramps {s['ramp_months']} months",
+                             "detail": "full run-rate lands after month 36 (internal heuristic: beyond that it is hope, not plan)",
+                             "fix": f"Cut scope of '{nm}' to what lands by month 36, or exclude it from the case."})
+    rev_raw = sum(s["annual_run_rate"] for s in syn if s["type"] == "revenue")
+    cost_raw = sum(s["annual_run_rate"] for s in syn if s["type"] == "cost")
+    cost_w = sum(s["annual_run_rate"] * s["confidence"] for s in syn if s["type"] == "cost")
+    rev_w = sum(s["annual_run_rate"] * s["confidence"] for s in syn if s["type"] == "revenue")
+    profit_w = sum(profit_rate(s) * s["confidence"] for s in syn)
+    horizon = 36
+    timeline = []
+    for m in (6, 12, 18, 24, 36):
+        timeline.append({"month": m, "weighted_profit_run_rate": round(sum(profit_rate(s) * s["confidence"] * realized(s, m) for s in syn))})
+    out = {
+        "read": {"synergies": len(syn), "revenue_lines": len([s for s in syn if s["type"] == "revenue"]),
+                 "cost_lines": len([s for s in syn if s["type"] == "cost"])},
+        "totals": {"cost_raw_annual": round(cost_raw), "cost_weighted_annual": round(cost_w),
+                   "revenue_raw_annual": round(rev_raw), "revenue_weighted_annual": round(rev_w),
+                   "weighted_profit_run_rate_annual": round(profit_w)},
+        "timeline": timeline, "deal": None, "findings": findings,
     }
-}
-
-REALIZATION_PHASES = [
-    {"phase": 1, "name": "Quick Wins", "months": "0-3", "typical_pct": 0.15, "focus": "Tool consolidation, obvious overlaps, procurement wins"},
-    {"phase": 2, "name": "Integration", "months": "3-6", "typical_pct": 0.25, "focus": "Headcount optimization, process merge, initial cross-sell"},
-    {"phase": 3, "name": "Optimization", "months": "6-12", "typical_pct": 0.35, "focus": "Revenue synergies begin, infrastructure consolidation, combined product"},
-    {"phase": 4, "name": "Full Realization", "months": "12-24", "typical_pct": 0.25, "focus": "Market expansion, full revenue synergies, pricing optimization"}
-]
-
-
-def calculate_synergies(revenue_synergies, cost_synergies, confidence, timeline_months, deal_value=None):
-    # Confidence-weighted projections
-    revenue_weighted = round(revenue_synergies * confidence * SYNERGY_TYPES["revenue"]["typical_confidence_discount"])
-    cost_weighted = round(cost_synergies * confidence * SYNERGY_TYPES["cost"]["typical_confidence_discount"])
-    total_raw = revenue_synergies + cost_synergies
-    total_weighted = revenue_weighted + cost_weighted
-
-    # Scenario modeling
-    scenarios = {
-        "optimistic": {
-            "revenue": round(revenue_synergies * 1.0),
-            "cost": round(cost_synergies * 1.0),
-            "total": round(revenue_synergies + cost_synergies),
-            "probability": f"{int(confidence * 30)}%"
-        },
-        "base": {
-            "revenue": revenue_weighted,
-            "cost": cost_weighted,
-            "total": total_weighted,
-            "probability": f"{int(confidence * 100)}%"
-        },
-        "conservative": {
-            "revenue": round(revenue_synergies * confidence * 0.3),
-            "cost": round(cost_synergies * confidence * 0.6),
-            "total": round(revenue_synergies * confidence * 0.3 + cost_synergies * confidence * 0.6),
-            "probability": f"{int(min(95, confidence * 100 + 20))}%"
-        }
-    }
-
-    # Phased realization timeline
-    phases = []
-    cumulative = 0
-    for phase in REALIZATION_PHASES:
-        phase_amount = round(total_weighted * phase["typical_pct"])
-        cumulative += phase_amount
-        phases.append({
-            "phase": phase["phase"],
-            "name": phase["name"],
-            "months": phase["months"],
-            "amount": phase_amount,
-            "cumulative": cumulative,
-            "focus": phase["focus"],
-            "pct_of_total": f"{int(phase['typical_pct'] * 100)}%"
-        })
-
-    # Revenue synergy breakdown
-    revenue_breakdown = []
-    for cat in SYNERGY_TYPES["revenue"]["categories"]:
-        revenue_breakdown.append({
-            "category": cat["name"],
-            "estimated_amount": round(revenue_synergies * cat["typical_pct"]),
-            "weighted_amount": round(revenue_weighted * cat["typical_pct"]),
-            "realization_timeline": cat["realization_months"]
-        })
-
-    # Cost synergy breakdown
-    cost_breakdown = []
-    for cat in SYNERGY_TYPES["cost"]["categories"]:
-        cost_breakdown.append({
-            "category": cat["name"],
-            "estimated_amount": round(cost_synergies * cat["typical_pct"]),
-            "weighted_amount": round(cost_weighted * cat["typical_pct"]),
-            "realization_timeline": cat["realization_months"]
-        })
-
-    # ROI if deal value provided
-    roi_analysis = None
-    if deal_value and deal_value > 0:
-        annual_synergy = total_weighted * (12 / timeline_months) if timeline_months > 0 else 0
-        payback_months = round(deal_value / (total_weighted / timeline_months)) if total_weighted > 0 else 999
-        roi_pct = round((total_weighted / deal_value) * 100, 1) if deal_value > 0 else 0
-        roi_analysis = {
-            "deal_value": deal_value,
-            "total_synergies_over_period": total_weighted,
-            "annualized_synergies": round(annual_synergy),
-            "payback_months": payback_months,
-            "roi_percentage": roi_pct,
-            "synergy_as_pct_of_deal": round(total_weighted / deal_value * 100, 1)
-        }
-
-    return {
-        "calculation_date": datetime.now().strftime("%Y-%m-%d"),
-        "inputs": {
-            "revenue_synergies_raw": revenue_synergies,
-            "cost_synergies_raw": cost_synergies,
-            "confidence_level": confidence,
-            "timeline_months": timeline_months,
-            "deal_value": deal_value
-        },
-        "summary": {
-            "total_raw": total_raw,
-            "total_confidence_weighted": total_weighted,
-            "revenue_weighted": revenue_weighted,
-            "cost_weighted": cost_weighted,
-            "confidence_discount_applied": f"Revenue: {int(confidence * SYNERGY_TYPES['revenue']['typical_confidence_discount'] * 100)}%, Cost: {int(confidence * SYNERGY_TYPES['cost']['typical_confidence_discount'] * 100)}%"
-        },
-        "scenarios": scenarios,
-        "revenue_breakdown": revenue_breakdown,
-        "cost_breakdown": cost_breakdown,
-        "realization_phases": phases,
-        "roi_analysis": roi_analysis,
-        "warnings": [
-            SYNERGY_TYPES["revenue"]["warning"],
-            SYNERGY_TYPES["cost"]["warning"],
-            f"Timeline assumes {timeline_months} months; delays common in first 6 months",
-            "Track synergies quarterly with specific metrics and owners"
-        ]
-    }
+    dv, otc = d.get("deal_value"), d.get("one_time_costs")
+    if otc is None:
+        findings.append({"rule": "no-one-time-costs", "quote": "one_time_costs not provided",
+                         "detail": "integration costs (severance, migration, retention) were not netted; payback would be overstated",
+                         "fix": "Add \"one_time_costs\" (total integration spend in the same currency) to the input file."})
+    if dv:
+        share = profit_w / dv
+        out["deal"] = {"deal_value": dv, "weighted_profit_run_rate_as_pct_of_deal": round(share * 100, 1)}
+        if profit_w > 0 and otc is not None:
+            pay = (otc / profit_w) * 12
+            out["deal"]["months_to_recover_one_time_costs_at_full_run_rate"] = round(pay, 1)
+        if cost_w and profit_w and cost_w / profit_w < 0.5:
+            findings.append({"rule": "revenue-led-case", "quote": f"cost synergies are {cost_w / profit_w * 100:.0f}% of weighted profit synergies",
+                             "detail": "the case leans on revenue synergies (internal heuristic: under 50% cost-backed is fragile)",
+                             "fix": "Re-price the deal on cost synergies alone, and treat revenue synergies as upside."})
+        if profit_w == 0:
+            findings.append({"rule": "no-profit-synergy", "quote": f"weighted profit synergies = 0 against deal value {dv:,.0f}",
+                             "detail": "no cost lines and no revenue margins: nothing offsets the price",
+                             "fix": "Add cost synergies or margins on revenue lines."})
+    order = {"untracked": 0, "revenue-led-case": 1, "no-profit-synergy": 1, "revenue-confidence": 2, "slow-ramp": 3, "no-margin": 4, "no-one-time-costs": 5}
+    findings.sort(key=lambda f: order[f["rule"]])
+    acts, seen = [], set()
+    for f in findings:
+        if f["rule"] not in seen and len(acts) < 3:
+            seen.add(f["rule"])
+            acts.append(f["fix"])
+    out["next_actions"] = acts
+    out["verdict"] = "PASS" if not findings else f"FIX {len(findings)} issue(s)"
+    return out
 
 
-def print_human(result):
-    print(f"\n{'='*70}")
-    print(f"SYNERGY CALCULATION")
-    print(f"Date: {result['calculation_date']}")
-    print(f"{'='*70}\n")
-
-    s = result["summary"]
-    print(f"SUMMARY:")
-    print(f"  Total Raw Estimate:        ${s['total_raw']:>12,}")
-    print(f"  Confidence-Weighted Total:  ${s['total_confidence_weighted']:>12,}")
-    print(f"  Revenue Synergies (weighted): ${s['revenue_weighted']:>10,}")
-    print(f"  Cost Synergies (weighted):    ${s['cost_weighted']:>10,}")
-    print(f"  Discount Applied: {s['confidence_discount_applied']}\n")
-
-    print("SCENARIOS:")
-    print("-" * 50)
-    for name, sc in result["scenarios"].items():
-        print(f"  {name.upper():<15s} ${sc['total']:>10,}  (probability: {sc['probability']})")
-
-    print(f"\nREVENUE SYNERGY BREAKDOWN:")
-    print("-" * 60)
-    for r in result["revenue_breakdown"]:
-        print(f"  ${r['weighted_amount']:>8,}  {r['category']:<45s}  ({r['realization_timeline']})")
-
-    print(f"\nCOST SYNERGY BREAKDOWN:")
-    print("-" * 60)
-    for c in result["cost_breakdown"]:
-        print(f"  ${c['weighted_amount']:>8,}  {c['category']:<45s}  ({c['realization_timeline']})")
-
-    print(f"\nREALIZATION TIMELINE:")
-    print("-" * 60)
-    for p in result["realization_phases"]:
-        print(f"  Phase {p['phase']}: {p['name']:<20s} Months {p['months']:<8s} ${p['amount']:>8,}  (cumulative: ${p['cumulative']:>10,})")
-
-    if result["roi_analysis"]:
-        roi = result["roi_analysis"]
-        print(f"\nROI ANALYSIS:")
-        print(f"  Deal Value:         ${roi['deal_value']:>12,}")
-        print(f"  Total Synergies:    ${roi['total_synergies_over_period']:>12,} ({roi['synergy_as_pct_of_deal']}% of deal)")
-        print(f"  Annualized:         ${roi['annualized_synergies']:>12,}")
-        print(f"  Payback:            {roi['payback_months']} months")
-
-    print(f"\nWARNINGS:")
-    for w in result["warnings"]:
-        print(f"  [!] {w}")
-    print()
+def print_text(r):
+    print(f"Read: {r['read']['synergies']} synergy lines ({r['read']['cost_lines']} cost, {r['read']['revenue_lines']} revenue)")
+    t = r["totals"]
+    print(f"Cost synergies/yr: raw {t['cost_raw_annual']:,} -> confidence-weighted {t['cost_weighted_annual']:,}")
+    print(f"Revenue synergies/yr: raw {t['revenue_raw_annual']:,} -> confidence-weighted {t['revenue_weighted_annual']:,} (revenue, not profit)")
+    print(f"Weighted profit run-rate/yr (cost + revenue x margin): {t['weighted_profit_run_rate_annual']:,}")
+    print("Weighted profit run-rate by month: " + ", ".join(f"m{x['month']}={x['weighted_profit_run_rate']:,}" for x in r["timeline"]))
+    if r["deal"]:
+        for k, v in r["deal"].items():
+            print(f"  {k}: {v}")
+    for n, f in enumerate(r["findings"], 1):
+        print(f"\n{n}. [{f['rule']}] {f['quote']}\n   Why: {f['detail']}\n   Fix: {f['fix']}")
+    if r["next_actions"]:
+        print("\nNext actions:")
+        for n, a in enumerate(r["next_actions"], 1):
+            print(f"  {n}. {a}")
+    print(f"\n{r['verdict']}")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Calculate M&A synergies with confidence weighting")
-    parser.add_argument("--revenue-synergies", type=float, required=True, help="Estimated revenue synergies ($)")
-    parser.add_argument("--cost-synergies", type=float, required=True, help="Estimated cost synergies ($)")
-    parser.add_argument("--confidence", type=float, required=True, help="Confidence level (0.0-1.0)")
-    parser.add_argument("--timeline-months", type=int, required=True, help="Realization timeline in months")
-    parser.add_argument("--deal-value", type=float, default=None, help="Deal value for ROI calculation ($)")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    if not 0 < args.confidence <= 1.0:
-        print("Error: Confidence must be between 0 and 1.0", file=sys.stderr)
-        sys.exit(1)
-
-    result = calculate_synergies(args.revenue_synergies, args.cost_synergies, args.confidence, args.timeline_months, args.deal_value)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
+    ap = argparse.ArgumentParser(description="Audit and risk-weight M&A synergy line items from a JSON file. Exit 0 clean, 1 findings, 2 unusable input.")
+    ap.add_argument("input", nargs="?", help="synergies JSON file")
+    ap.add_argument("--input", dest="input_opt", help="same as the positional file")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    a = ap.parse_args()
+    path = a.input_opt or a.input
+    try:
+        if not path:
+            raise Bad("no input file given: synergy_calculator.py FILE.json")
+        r = analyse(load(path))
+    except Bad as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    if a.json or a.format == "json":
+        print(json.dumps(r, indent=2))
     else:
-        print_human(result)
+        print_text(r)
+    return 1 if r["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

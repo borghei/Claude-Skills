@@ -30,7 +30,7 @@ Browse the catalog and pick something relevant to your work.
 Every skill includes Python CLI tools in its `scripts/` folder. Run one directly:
 
 ```bash
-python engineering/code-reviewer/scripts/code_quality_analyzer.py /path/to/your/project
+python3 engineering/code-reviewer/scripts/code_quality_checker.py engineering/code-reviewer/assets/sample_src   # or your own project directory
 ```
 
 Output looks like:
@@ -74,13 +74,13 @@ Code Quality Report
 
 ## Step 5: Explore Agents (Optional)
 
-Agents combine multiple skills into specialized personas. Try one:
+Agents are specialists that Claude Code delegates whole jobs to. Install a domain plugin (agents come with it), then ask in plain words:
 
 ```
-> /agents/cs-tech-lead Review the architecture of this project
+> Review the architecture of this project
 ```
 
-The agent selects relevant skills, runs tools, and produces structured analysis.
+Claude hands the job to `cs-tech-lead`, which runs the skills' scripts on your files and returns one answer. See [agents/README.md](https://github.com/borghei/Claude-Skills/blob/main/agents/README.md) for the list.
 
 ## What's Next
 

@@ -1,4 +1,27 @@
 {
+  "verdict": "PASS",
+  "read": {
+    "application_type": "saas_platform",
+    "expected_users": 50000,
+    "requests_per_second": 100,
+    "budget_monthly_usd": 1500,
+    "team_size": 5,
+    "aws_experience": "intermediate",
+    "compliance": [
+      "GDPR"
+    ],
+    "data_size_gb": 500,
+    "region": "us-east-1",
+    "requirements": {
+      "authentication": true,
+      "real_time_features": false,
+      "multi_region": false,
+      "high_availability": true,
+      "auto_scaling": true
+    }
+  },
+  "assumed_defaults": {},
+  "issues": [],
   "pattern": {
     "pattern_name": "Modern Three-Tier Application",
     "description": "Classic architecture with containers and managed services",
@@ -155,5 +178,10 @@
         "Document deployment process"
       ]
     }
+  ],
+  "next_actions": [
+    "Price the design in the AWS Pricing Calculator with your real traffic.",
+    "Generate the IaC skeleton: serverless_stack.py --app-name <name>.",
+    "Deploy to a sandbox account and review IAM before production."
   ]
 }

@@ -1,9 +1,10 @@
 ---
 name: env-secrets-manager
 description: >
-  Environment and secrets management lifecycle: .env scaffolding, validation, leak detection,
-  and rotation across Vault, AWS SSM, 1Password, and Doppler. Use when setting up projects,
-  scanning for leaked secrets, or rotating credentials.
+  Scans source for hardcoded secrets, validates .env files against .env.example, and checks key
+  drift between staging and production, with rotation playbooks for Vault, AWS SSM, 1Password and
+  Doppler. Use when setting up a project's env files, before committing, auditing for leaked
+  credentials, or rotating a leaked secret.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -63,18 +64,46 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 python3 scripts/secret_scanner.py assets/sample_leaky_config.py                       # 2 high, 1 medium (exit 1); all values fake
-python3 scripts/env_validator.py assets/sample.env.example assets/sample.env.staging --check-secrets   # passes with warnings (exit 0)
-python3 scripts/env_validator.py assets/sample.env.example assets/sample.env.production --strict       # missing + extra key (exit 1)
+python3 scripts/env_validator.py assets/sample.env.example assets/sample.env.staging  # clean (exit 0)
+python3 scripts/env_validator.py assets/sample.env.example assets/flawed.env --strict --check-secrets   # errors (exit 1)
 python3 scripts/env_sync_checker.py assets/sample.env.staging assets/sample.env.production --baseline assets/sample.env.example  # key drift (exit 1)
+```
+
+Real output of the scanner command (values are redacted, every finding carries a fix):
+
+```text
+Secret Scanner: assets/sample_leaky_config.py
+  Files scanned: 1
+  Total findings: 3
+  High: 2  Medium: 1  Low: 0
+
+  assets/sample_leaky_config.py:
+    L3     [HIGH  ] AWS Access Key ID: AKIAIOSF...MPLE
+           line: AWS_ACCESS_KEY_ID = "AKIAIOSF...MPLE"
+           fix:  Rotate this credential now (it is exposed), then load it from an environment variable or secret manager
+  ...
+  FIX 3 findings (high and medium; low is advisory)
 ```
 
 ## Tools Overview
 
-| Tool | What it does | Key flags | Exit codes |
-|------|--------------|-----------|------------|
-| `secret_scanner.py <path>` | Regex scan for AWS/Google/Stripe/GitHub/GitLab/Slack/SendGrid keys, private keys, JWTs, password assignments and credentialed connection strings; values are redacted in output | `--severity low|medium|high`, `--include`, `--exclude`, `--json` | 0 none found, 1 findings, 2 bad path |
-| `env_validator.py <reference> <target>` | Missing and extra variables, empty or placeholder secrets; `--check-secrets` also checks the reference file for real-looking values | `--strict`, `--check-secrets`, `--json` | 0 valid, 1 errors, 2 bad input |
-| `env_sync_checker.py <files...>` | Missing/extra keys per environment pair and against a baseline; differing values listed (redacted) | `--baseline`, `--compare-values`, `--show-values`, `--json` | 0 drift within 5%, 1 drift or baseline gaps, 2 a file not found |
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `secret_scanner.py <path>` | Regex scan for AWS/Google/Stripe/GitHub/GitLab/Slack/SendGrid keys, private keys, JWTs, password assignments and credentialed connection strings; reports files scanned; values redacted | `--severity low\|medium\|high`, `--include`, `--exclude`, `--format text\|json` |
+| `env_validator.py <reference> <target>` | Missing and extra variables, empty or placeholder secrets; `${VAR}` references count as fine; `--check-secrets` also checks the reference file for real-looking values | `--strict`, `--check-secrets`, `--format text\|json` |
+| `env_sync_checker.py <files...>` | Missing/extra keys per environment pair and against a baseline; differing values listed (redacted) | `--baseline`, `--compare-values`, `--show-values`, `--format text\|json` |
+
+`--json` remains as an alias for `--format json` on all three.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean. Scanner: no high or medium findings (low is advisory). Validator: no errors (warnings allowed). Sync checker: key drift at or under 5% and baseline matched. |
+| 1 | Findings to act on. Each one names the file/line or key and a fix. |
+| 2 | Unusable input: missing path, empty or binary file, env file with no `KEY=value` lines, fewer than two env files. One-line message on stderr, no traceback. |
+
+The 5% drift limit is this skill's heuristic, not an external standard.
 
 ## Anti-Patterns
 
@@ -93,7 +122,7 @@ python3 scripts/env_sync_checker.py assets/sample.env.staging assets/sample.env.
 ## Files
 
 - `scripts/secret_scanner.py`, `scripts/env_validator.py`, `scripts/env_sync_checker.py` — the tools above.
-- `assets/sample.env.example`, `assets/sample.env.staging`, `assets/sample.env.production` — environments with deliberate key drift; `assets/sample_leaky_config.py` — scanner demo with fake credentials (the AWS key is AWS's documented example).
+- `assets/sample.env.example`, `sample.env.staging`, `sample.env.production` (deliberate key drift), `sample.env.production_synced` (no drift), `flawed.env` (validator errors), `malformed.env` and `empty.env` (exit 2), `sample_clean_config.py` and `sample_leaky_config.py` (scanner; all credentials fake, the AWS key is AWS's documented example), and `contract.json` listing the runs checked by `scripts/skill_contract_check.py`.
 
 ## Reference Documentation
 

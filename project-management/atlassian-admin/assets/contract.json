@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/license_analyzer.py",
+      "args": [
+        "assets/sound_license_usage.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/license_analyzer.py",
+      "args": [
+        "assets/flawed_license_usage.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/license_analyzer.py",
+      "args": [
+        "assets/malformed_license_usage.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/license_analyzer.py",
+      "args": [
+        "assets/flawed_license_usage.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/permission_auditor.py",
+      "args": [
+        "assets/sound_permissions.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/permission_auditor.py",
+      "args": [
+        "assets/flawed_permissions.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/permission_auditor.py",
+      "args": [
+        "assets/malformed_permissions.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/permission_auditor.py",
+      "args": [
+        "assets/flawed_permissions.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/system_health_checker.py",
+      "args": [
+        "assets/sound_health.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/system_health_checker.py",
+      "args": [
+        "assets/flawed_health.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/system_health_checker.py",
+      "args": [
+        "assets/malformed_health.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/system_health_checker.py",
+      "args": [
+        "assets/flawed_health.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/license_analyzer.py",
+      "args": [
+        "assets/empty_license_usage.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/permission_auditor.py",
+      "args": [
+        "assets/empty_permissions.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/system_health_checker.py",
+      "args": [
+        "assets/empty_health.json"
+      ],
+      "exit": 2
+    }
+  ]
+}

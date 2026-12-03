@@ -5,9 +5,11 @@ Emits markdown with ordered stops, orientation, per-stop why-notes, and a covera
 audit that flags stops whose notes only restate what the code does.
 
 Usage:
-  python3 tour_render.py --input assets/sample_tour.json
-  python3 tour_render.py --input assets/sample_tour.json --format json
-  python3 tour_render.py --input assets/sample_tour.json --audit-only
+  python3 tour_render.py --input assets/sound_tour.json
+  python3 tour_render.py --input assets/sound_tour.json --format json
+  python3 tour_render.py --input assets/flawed_tour.json --audit-only
+
+Exit codes: 0 done (audit-only: every note explains why), 1 weak notes (audit-only: any weak note; render: ratio below --min-why-ratio), 2 unusable tour file.
 """
 
 from __future__ import annotations
@@ -39,6 +41,13 @@ def load_tour(path: str) -> Dict[str, Any]:
     stops = tour.get("stops") if isinstance(tour, dict) else None
     if not isinstance(stops, list) or not stops:
         raise SystemExit("error: tour must be an object with a non-empty 'stops' list")
+    for index, stop in enumerate(stops, start=1):
+        if not isinstance(stop, dict):
+            raise SystemExit(f"error: stop {index} must be an object, got {type(stop).__name__}")
+        if not isinstance(stop.get("path"), str) or not stop["path"].strip():
+            raise SystemExit(f"error: stop {index} is missing a string 'path' field")
+        if isinstance(stop.get("line"), bool) or not isinstance(stop.get("line", 0), int):
+            raise SystemExit(f"error: stop {index} has a non-integer 'line': {stop['line']!r}")
     return tour
 
 
@@ -46,20 +55,24 @@ def audit_note(note: str) -> Dict[str, Any]:
     """Score one stop's note on whether it explains why rather than restating what."""
     words = len(note.split())
     issues: List[str] = []
+    fixes: List[str] = []
     if words < MIN_NOTE_WORDS:
-        issues.append(f"note is {words} words — too thin to carry the reasoning")
+        issues.append(f"note is {words} words (heuristic minimum {MIN_NOTE_WORDS}) — too thin to carry the reasoning")
+        fixes.append(f"extend the note to at least {MIN_NOTE_WORDS} words: what was tried first, why it was dropped, what the current shape costs")
     if WHAT_ONLY_RE.match(note.strip()):
         issues.append("opens by restating what the code does; the reader can see that")
+        fixes.append("delete the opening 'this function does ...' sentence and start with the decision or the constraint behind it")
     if not any(marker in note.lower() for marker in WHY_MARKERS):
         issues.append("no causal language — nothing here explains why it is this way")
-    return {"words": words, "issues": issues, "passes": not issues}
+        fixes.append("add the reason: 'because ...', 'rather than ...' or 'otherwise ...' naming the alternative that was rejected")
+    return {"words": words, "issues": issues, "fixes": fixes, "note": note.strip()[:80], "passes": not issues}
 
 
 def audit_tour(tour: Dict[str, Any]) -> Dict[str, Any]:
     """Audit every stop's note and summarize the tour's explanatory quality."""
     rows: List[Dict[str, Any]] = []
     for index, stop in enumerate(tour["stops"], start=1):
-        note = str(stop.get("note", ""))
+        note = str(stop.get("note") or "")
         result = audit_note(note)
         rows.append({
             "stop": stop.get("stop", index),
@@ -72,6 +85,7 @@ def audit_tour(tour: Dict[str, Any]) -> Dict[str, Any]:
         "total_stops": len(rows),
         "passing_stops": passing,
         "why_ratio": round(passing / len(rows), 2) if rows else 0.0,
+        "basis": "heuristic: note length, opening phrase and causal wording; it cannot judge whether the reason is true",
         "stops": rows,
     }
 
@@ -140,15 +154,19 @@ def output(tour: Dict[str, Any], audit: Dict[str, Any], fmt: str, audit_only: bo
     if not audit_only:
         print(render_markdown(tour, audit))
         return
-    print(f"{audit['total_stops']} stops, {audit['passing_stops']} explain why "
-          f"(why-ratio {audit['why_ratio']:.0%})\n")
+    print(f"{audit['total_stops']} stops read, {audit['passing_stops']} explain why "
+          f"(why-ratio {audit['why_ratio']:.0%}, {audit['basis']})\n")
     for row in audit["stops"]:
         if row["passes"]:
             print(f"  ok    stop {row['stop']}: {row['title']} ({row['words']} words)")
             continue
         print(f"  weak  stop {row['stop']}: {row['title']}")
-        for issue in row["issues"]:
+        print(f"          note: \"{row['note']}\"")
+        for issue, fix in zip(row["issues"], row["fixes"]):
             print(f"          - {issue}")
+            print(f"            fix: {fix}")
+    weak = audit["total_stops"] - audit["passing_stops"]
+    print(f"\nPASS" if not weak else f"\nFIX {weak} weak stop{'s' if weak != 1 else ''}")
 
 
 def main() -> None:
@@ -157,10 +175,13 @@ def main() -> None:
     parser.add_argument("--input", required=True, help="tour definition JSON")
     parser.add_argument("--audit-only", action="store_true",
                         help="print the why-not-what audit instead of the document")
-    parser.add_argument("--min-why-ratio", type=float, default=0.0,
-                        help="minimum share of stops that must explain why (default: 0.0)")
+    parser.add_argument("--min-why-ratio", type=float, default=None,
+                        help="minimum share of stops that must explain why "
+                             "(default: 1.0 with --audit-only, 0.0 when rendering the document)")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="output format (default: text)")
     args = parser.parse_args()
+    if args.min_why_ratio is None:
+        args.min_why_ratio = 1.0 if args.audit_only else 0.0
     try:
         tour = load_tour(args.input)
         audit = audit_tour(tour)
@@ -173,7 +194,9 @@ def main() -> None:
     except OSError as exc:
         print(f"error: could not render tour: {exc}", file=sys.stderr)
         sys.exit(2)
-    sys.exit(1 if audit["why_ratio"] < args.min_why_ratio else 0)
+    weak = audit["total_stops"] - audit["passing_stops"]
+    # --audit-only fails on any weak note (matches the FIX verdict); rendering only checks the floor
+    sys.exit(1 if audit["why_ratio"] < args.min_why_ratio or (args.audit_only and weak) else 0)
 
 
 if __name__ == "__main__":

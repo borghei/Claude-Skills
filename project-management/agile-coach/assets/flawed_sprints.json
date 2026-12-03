@@ -1,0 +1,7 @@
+{"team": "Team Beta", "sprints": [
+ {"name": "Sprint 1", "committed_points": 40, "completed_points": 38},
+ {"name": "Sprint 2", "committed_points": 42, "completed_points": 30},
+ {"name": "Sprint 3", "committed_points": 45, "completed_points": 24},
+ {"name": "Sprint 4", "committed_points": 45, "completed_points": 18},
+ {"name": "Sprint 5", "committed_points": 44, "completed_points": 12},
+ {"name": "Sprint 6", "committed_points": 44, "completed_points": 20}]}

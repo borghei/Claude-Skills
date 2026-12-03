@@ -1,0 +1,9 @@
+{"events": [
+ {"date": "2026-07-13", "start": "09:30", "end": "10:00", "title": "Standup", "fixed": true},
+ {"date": "2026-07-13", "start": "15:00", "end": "16:00", "title": "Design review"},
+ {"date": "2026-07-14", "start": "09:30", "end": "10:00", "title": "Standup", "fixed": true},
+ {"date": "2026-07-14", "start": "14:00", "end": "14:30", "title": "1:1 with Dana"},
+ {"date": "2026-07-15", "start": "09:30", "end": "10:00", "title": "Standup", "fixed": true},
+ {"date": "2026-07-16", "start": "09:30", "end": "10:00", "title": "Standup", "fixed": true},
+ {"date": "2026-07-16", "start": "16:00", "end": "17:00", "title": "Sprint review"}
+]}

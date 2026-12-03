@@ -16,7 +16,7 @@ Read this when choosing a platform or executing an end-to-end workflow: scaffold
 
 ## Workflow 1: Scaffold a React Native App (Expo Router)
 
-1. **Generate project** -- `python scripts/mobile_scaffold.py --platform react-native --name MyApp`
+1. **Generate project** -- `python scripts/mobile_scaffold.py MyApp --platform react-native -o .`
 2. **Verify directory structure** matches this layout:
    ```
    src/

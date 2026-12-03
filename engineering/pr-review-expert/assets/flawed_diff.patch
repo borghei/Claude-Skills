@@ -1,0 +1,26 @@
+diff --git a/src/auth/login.ts b/src/auth/login.ts
+index 1111111..2222222 100644
+--- a/src/auth/login.ts
++++ b/src/auth/login.ts
+@@ -1,6 +1,6 @@
+-export function verifyToken(token: string) {
+-  return jwt.verify(token, key);
+-}
++const api_key = "sk_live_abcdef1234567890";
++export const check = (x) => eval(x);
++el.innerHTML = userInput;
+ const ok = true;
+diff --git a/db/migrations/0042_drop_legacy.sql b/db/migrations/0042_drop_legacy.sql
+new file mode 100644
+--- /dev/null
++++ b/db/migrations/0042_drop_legacy.sql
+@@ -0,0 +1,2 @@
++ALTER TABLE users DROP COLUMN legacy_id;
++ALTER TABLE users ADD COLUMN plan text NOT NULL;
+diff --git a/tests/test_login.py b/tests/test_login.py
+deleted file mode 100644
+--- a/tests/test_login.py
++++ /dev/null
+@@ -1,2 +0,0 @@
+-def test_login():
+-    pass

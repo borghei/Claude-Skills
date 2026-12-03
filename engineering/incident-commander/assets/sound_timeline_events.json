@@ -1,0 +1,8 @@
+[
+  {"timestamp": "2026-03-02T09:00:00Z", "source": "datadog", "type": "alert", "message": "Alert fired: checkout error rate 18% (threshold 5%)", "severity": "critical", "actor": "monitoring"},
+  {"timestamp": "2026-03-02T09:05:00Z", "source": "slack", "type": "investigation", "message": "Investigating checkout errors, checking recent deploys", "severity": "high", "actor": "oncall"},
+  {"timestamp": "2026-03-02T09:12:00Z", "source": "slack", "type": "communication", "message": "Status page updated: investigating checkout errors", "severity": "high", "actor": "comms-lead"},
+  {"timestamp": "2026-03-02T09:20:00Z", "source": "deploy", "type": "deployment", "message": "Rolling back checkout v5.4.0 to v5.3.9", "severity": "high", "actor": "oncall"},
+  {"timestamp": "2026-03-02T09:30:00Z", "source": "slack", "type": "communication", "message": "Update: rollback in progress, error rate falling", "severity": "medium", "actor": "comms-lead"},
+  {"timestamp": "2026-03-02T09:40:00Z", "source": "datadog", "type": "resolution", "message": "Error rate back to normal, service restored", "severity": "low", "actor": "monitoring"}
+]

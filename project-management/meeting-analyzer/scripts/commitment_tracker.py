@@ -5,9 +5,13 @@ Deterministic: the reference date comes from --as-of or from the newest date in
 the data, never from the system clock.
 
 Usage:
-    python3 commitment_tracker.py --input sample_commitments.json
+    python3 commitment_tracker.py sample_commitments.json
     python3 commitment_tracker.py --input sample_commitments.json --format json
     python3 commitment_tracker.py --input sample_commitments.json --as-of 2026-07-21
+
+Exit codes: 0 no findings; 1 findings (overdue, stale, unowned, undated or
+carried-over actions, or weak completion); 2 unusable input.
+Thresholds are internal heuristics, not published benchmarks.
 """
 
 import argparse
@@ -25,6 +29,10 @@ def _die(msg: str) -> None:
     sys.exit(2)
 
 OPEN_STATES = {"open", "in_progress", "blocked"}
+CLOSED_STATES = {"done"}
+DROPPED_STATES = {"dropped", "cancelled", "canceled"}  # explicitly abandoned: out of every rate
+KNOWN_STATES = OPEN_STATES | CLOSED_STATES | DROPPED_STATES
+CARRY_LIMIT = 3  # three-strike rule: heuristic
 AGE_BANDS = [(7, "0-7 days"), (14, "8-14 days"), (30, "15-30 days"), (10**6, "31+ days")]
 # Follow-through below this fraction marks an owner as over-committed.
 FOLLOW_THROUGH_FLOOR = 0.6
@@ -48,12 +56,24 @@ def load_actions(path: Path) -> List[Dict[str, Any]]:
         _die(f"error: file not found: {path}")
     except json.JSONDecodeError as exc:
         _die(f"error: {path} is not valid JSON ({exc.msg}, line {exc.lineno})")
+    except (UnicodeDecodeError, OSError) as exc:
+        _die(f"error: cannot read {path}: {exc}")
     actions = doc.get("actions") if isinstance(doc, dict) else doc
     if not isinstance(actions, list) or not actions:
         _die("error: expected a non-empty 'actions' list")
-    for a in actions:
+    for n, a in enumerate(actions, 1):
+        if not isinstance(a, dict):
+            _die(f"error: action #{n} is not an object")
         if "id" not in a or "created" not in a:
-            _die("error: every action needs at least 'id' and 'created' (YYYY-MM-DD)")
+            _die(f"error: action #{n} needs at least 'id' and 'created' (YYYY-MM-DD)")
+        status = str(a.get("status", "open")).lower()
+        if status not in KNOWN_STATES:
+            _die(f"error: action {a['id']} has unknown status '{a.get('status')}' "
+                 f"(use one of: {', '.join(sorted(KNOWN_STATES))})")
+        try:
+            int(a.get("carried_over", 0))
+        except (TypeError, ValueError):
+            _die(f"error: action {a['id']} has non-numeric 'carried_over'")
     return actions
 
 
@@ -160,8 +180,42 @@ def per_meeting(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return sorted(out, key=lambda m: m["completion_pct"])
 
 
+def _q(r: Dict[str, Any]) -> str:
+    return f"[{r['id']}] \"{r['text'][:70]}\" (owner {r['owner'] or 'none'}, due {r['due'] or 'none'})"
+
+
+def build_findings(rows: List[Dict[str, Any]], open_items: List[Dict[str, Any]],
+                   completion: float) -> List[Dict[str, Any]]:
+    """One finding per problem action, each quoting the register row and giving a fix."""
+    out: List[Dict[str, Any]] = []
+    for r in open_items:
+        if r["overdue_days"] > 0:
+            out.append({"id": r["id"], "quote": _q(r), "rule": f"{r['overdue_days']} days past due",
+                        "fix": f"Set a new due date for {r['id']} (owner says it aloud) or close it: "
+                               f"\"due\": \"<YYYY-MM-DD>\" / \"status\": \"dropped\"."})
+        if r["age_days"] > 30:
+            out.append({"id": r["id"], "quote": _q(r), "rule": f"open {r['age_days']} days (limit 30, heuristic)",
+                        "fix": "Close, reassign or set \"status\": \"dropped\"."})
+        if r["carried_over"] >= CARRY_LIMIT:
+            out.append({"id": r["id"], "quote": _q(r), "rule": f"carried over {r['carried_over']}x (three-strike rule: {CARRY_LIMIT}+ carries, heuristic)",
+                        "fix": "Re-commit with an owner-stated date or drop it."})
+    for r in rows:
+        if r["gaps"]:
+            out.append({"id": r["id"], "quote": _q(r), "rule": ", ".join(r["gaps"]),
+                        "fix": "Add " + " and ".join('"owner": "<Name>"' if g == "no owner" else
+                                                       '"due": "<YYYY-MM-DD>"' for g in r["gaps"]) + "."})
+    if completion < 50:
+        out.append({"id": None, "quote": f"{completion}% of actions done", "rule": "completion below 50% (heuristic)",
+                    "fix": "Cap new actions per meeting at what the team closed last time."})
+    return out
+
+
 def build_report(rows: List[Dict[str, Any]], today: date) -> Dict[str, Any]:
     """Assemble register-wide totals, ageing distribution and the headline verdict."""
+    dropped = [r for r in rows if r["status"] in DROPPED_STATES]
+    rows = [r for r in rows if r["status"] not in DROPPED_STATES]
+    if not rows:
+        _die("error: every action is dropped/cancelled - nothing to track")
     done = [r for r in rows if r["status"] == "done"]
     open_items = [r for r in rows if r["status"] in OPEN_STATES]
     overdue = [r for r in open_items if r["overdue_days"] > 0]
@@ -181,8 +235,19 @@ def build_report(rows: List[Dict[str, Any]], today: date) -> Dict[str, Any]:
                    "Close, reassign, or explicitly drop them.")
     else:
         verdict = f"HEALTHY — {completion}% closed with no stale tail."
+    findings = build_findings(rows, open_items, completion)
+    nxt = []
+    if overdue:
+        nxt.append(f"Re-date or close the {len(overdue)} overdue action(s) in the next meeting; owner states the date aloud.")
+    if any(r["carried_over"] >= CARRY_LIMIT for r in open_items):
+        nxt.append("Re-commit or drop every action carried over 3+ times; there is no fourth carry.")
+    if any(not r["owner"] or not r["due"] for r in rows):
+        nxt.append("Fill the missing owners and due dates (ask the room; do not infer them).")
     return {
         "as_of": today.isoformat(),
+        "read": {"actions": len(rows), "dropped_excluded": len(dropped)},
+        "findings": findings,
+        "next_actions": nxt[:3],
         "totals": {
             "actions": len(rows),
             "done": len(done),
@@ -192,6 +257,7 @@ def build_report(rows: List[Dict[str, Any]], today: date) -> Dict[str, Any]:
             "undated": len([r for r in rows if not r["due"]]),
             "completion_pct": completion,
         },
+        "dropped_excluded": len(dropped),
         "ageing_open": dict(ageing),
         "verdict": verdict,
         "by_owner": per_owner(rows),
@@ -206,13 +272,22 @@ def output(report: Dict[str, Any], fmt: str) -> None:
         print(json.dumps(report, indent=2))
         return
     t = report["totals"]
-    print(f"COMMITMENT FOLLOW-THROUGH — as of {report['as_of']}")
+    print(f"COMMITMENT FOLLOW-THROUGH — as of {report['as_of']} "
+          f"(read {report['read']['actions']} actions, {report['read']['dropped_excluded']} dropped excluded)")
     print("=" * 66)
     print(f"{t['actions']} actions | {t['done']} done ({t['completion_pct']}%) | "
           f"{t['open']} open | {t['overdue']} overdue")
     print(f"Accountability gaps: {t['unowned']} unowned, {t['undated']} undated")
     print(f"\n{report['verdict']}\n")
-    print("AGEING OF OPEN ACTIONS")
+    print(f"FINDINGS ({len(report['findings'])})")
+    for f in report["findings"]:
+        print(f"  - {f['quote']}: {f['rule']}")
+        print(f"    fix: {f['fix']}")
+    if report["next_actions"]:
+        print("\nNEXT ACTIONS")
+        for i, n in enumerate(report["next_actions"], 1):
+            print(f"  {i}. {n}")
+    print("\nAGEING OF OPEN ACTIONS")
     for _, label in AGE_BANDS:
         print(f"  {label:<12}{report['ageing_open'].get(label, 0)}")
     print("\nBY OWNER")
@@ -235,15 +310,22 @@ def main() -> None:
     """Parse arguments, analyse the commitment register and print the report."""
     parser = argparse.ArgumentParser(
         description="Track action-item ageing and follow-through across a meeting series.")
-    parser.add_argument("--input", required=True, help="path to an action-item register JSON")
+    parser.add_argument("register", nargs="?", help="path to an action-item register JSON")
+    parser.add_argument("--input", dest="input_opt", help="same as the positional path")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="output format (default: text)")
     parser.add_argument("--as-of", help="reference date YYYY-MM-DD (default: newest date in the data)")
     args = parser.parse_args()
+    target = args.input_opt or args.register
+    if not target:
+        _die("error: give a register JSON file (positional or --input)")
     try:
-        actions = load_actions(Path(args.input))
+        actions = load_actions(Path(target))
         today = reference_date(actions, args.as_of)
-        output(build_report(enrich(actions, today), today), args.format)
+        report = build_report(enrich(actions, today), today)
+        output(report, "json" if args.json else args.format)
+        sys.exit(1 if (report["findings"] or not report["verdict"].startswith("HEALTHY")) else 0)
     except SystemExit:
         raise
     except (AttributeError, KeyError, TypeError, ValueError, ZeroDivisionError) as exc:

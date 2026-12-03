@@ -1,0 +1,4 @@
+{"team_size": 12, "current_meetings": [
+ {"name": "Leadership sync", "frequency": "weekly", "duration_min": 120, "attendees": 10, "purpose": "status updates", "has_agenda": true, "produces_decisions": true},
+ {"name": "Status update", "frequency": "weekly", "duration_min": 60, "attendees": 10, "purpose": "status updates", "has_agenda": false, "produces_decisions": false},
+ {"name": "Sales pipeline", "frequency": "daily", "duration_min": 60, "attendees": 8, "purpose": "pipeline review", "has_agenda": false, "produces_decisions": false}]}

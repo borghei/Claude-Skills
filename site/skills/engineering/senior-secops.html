@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Senior Secops - Claude Skills</title>
-  <meta name="description" content="SecOps for application security, vulnerability management, compliance, and secure development. Use when implementing security controls, conducting security audits, responding to vulnerabilities, or me">
+  <meta name="description" content="Scans a codebase for hardcoded secrets and injection patterns, matches dependency pins against a bundled CVE sample, and lists SOC 2 / PCI-DSS / HIPAA / GDPR controls that lack code evidence. Use when">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/senior-secops.html">
   <meta property="og:title" content="Senior Secops - Claude Skills">
-  <meta property="og:description" content="SecOps for application security, vulnerability management, compliance, and secure development. Use when implementing security controls, conducting security audits, responding to vulnerabilities, or me">
+  <meta property="og:description" content="Scans a codebase for hardcoded secrets and injection patterns, matches dependency pins against a bundled CVE sample, and lists SOC 2 / PCI-DSS / HIPAA / GDPR controls that lack code evidence. Use when">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/senior-secops.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Senior Secops", "description": "SecOps for application security, vulnerability management, compliance, and secure development. Use when implementing security controls, conducting security audits, responding to vulnerabilities, or meeting compliance requirements.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/senior-secops.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Senior Secops", "description": "Scans a codebase for hardcoded secrets and injection patterns, matches dependency pins against a bundled CVE sample, and lists SOC 2 / PCI-DSS / HIPAA / GDPR controls that lack code evidence. Use when running a pre-release security pass, wiring a CI tripwire, triaging a CVE, or preparing evidence for an audit.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/senior-secops.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Senior Secops</h1>
-    <p class="page-subtitle">SecOps for application security, vulnerability management, compliance, and secure development. Use when implementing security controls, conducting security audits, responding to vulnerabilities, or meeting compliance requirements.</p>
+    <p class="page-subtitle">Scans a codebase for hardcoded secrets and injection patterns, matches dependency pins against a bundled CVE sample, and lists SOC 2 / PCI-DSS / HIPAA / GDPR controls that lack code evidence. Use when running a pre-release security pass, wiring a CI tripwire, triaging a CVE, or preparing evidence for an audit.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">security-operations</span><span class="tag">vulnerability-management</span><span class="tag">incident-response</span><span class="tag">siem</span></div>
   </div>
@@ -393,17 +395,19 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Senior Secops (Engineering domain).
 
-SecOps for application security, vulnerability management, compliance, and secure development. Use when implementing security controls, conducting security audits, responding to vulnerabilities, or meeting compliance requirements.
+Scans a codebase for hardcoded secrets and injection patterns, matches dependency pins against a bundled CVE sample, and lists SOC 2 / PCI-DSS / HIPAA / GDPR controls that lack code evidence. Use when running a pre-release security pass, wiring a CI tripwire, triaging a CVE, or preparing evidence for an audit.
 
 The agent scans source code for common vulnerability patterns (hardcoded secrets, SQL injection, XSS, command injection), checks dependency pins against a small built-in advisory list for npm/Python/Go, and collects code-level evidence for SOC 2, PCI-DSS, HIPAA and GDPR controls. All three tools are
 
 ## Your Key Capabilities
+- Exit codes
+- Real output
 - Treating a Clean Scan as a Clean Bill of Health
 - Quoting the Compliance Score to an Auditor
 - Relying on the Bundled Advisory List
 
 ## Frameworks &amp; Templates You Know
-- on all three (use `--framework soc2` for the checker).
+- (use `--framework soc2` for the checker); `assets/malformed_nosource/` and
 - **Why it happens:** It is labelled with framework control IDs.
 - | `scripts/compliance_checker.py` | Framework code-evidence checklist |
 
@@ -425,17 +429,19 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Senior Secops (Engineering domain).
 
-SecOps for application security, vulnerability management, compliance, and secure development. Use when implementing security controls, conducting security audits, responding to vulnerabilities, or meeting compliance requirements.
+Scans a codebase for hardcoded secrets and injection patterns, matches dependency pins against a bundled CVE sample, and lists SOC 2 / PCI-DSS / HIPAA / GDPR controls that lack code evidence. Use when running a pre-release security pass, wiring a CI tripwire, triaging a CVE, or preparing evidence for an audit.
 
 The agent scans source code for common vulnerability patterns (hardcoded secrets, SQL injection, XSS, command injection), checks dependency pins against a small built-in advisory list for npm/Python/Go, and collects code-level evidence for SOC 2, PCI-DSS, HIPAA and GDPR controls. All three tools are
 
 ## Your Key Capabilities
+- Exit codes
+- Real output
 - Treating a Clean Scan as a Clean Bill of Health
 - Quoting the Compliance Score to an Auditor
 - Relying on the Bundled Advisory List
 
 ## Frameworks &amp; Templates You Know
-- on all three (use `--framework soc2` for the checker).
+- (use `--framework soc2` for the checker); `assets/malformed_nosource/` and
 - **Why it happens:** It is labelled with framework control IDs.
 - | `scripts/compliance_checker.py` | Framework code-evidence checklist |
 
@@ -501,18 +507,48 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 | Tool | Purpose | Example (runs as written) |
 |------|---------|---------|
-| `security_scanner.py` | Regex scan for secrets, SQL/command injection, XSS, path traversal (`--severity`, `--json`, `-o`, `-v`) | `python scripts/security_scanner.py assets/sample_app_flawed --severity high` |
-| `vulnerability_assessor.py` | Match dependency pins against the built-in advisory sample; risk score (`--severity`, `--json`, `-o`) | `python scripts/vulnerability_assessor.py assets/sample_app_flawed` |
-| `compliance_checker.py` | Code-evidence checklist per framework (`--framework soc2/pci-dss/hipaa/gdpr/all`, `--json`, `-o`) | `python scripts/compliance_checker.py assets/sample_app_sound --framework soc2` |
+| `security_scanner.py` | Regex scan for secrets, SQL/command injection, XSS, path traversal (`--severity`, `--format text\|json`, `-o`, `-v`) | `python3 scripts/security_scanner.py assets/sample_app_flawed --severity high` |
+| `vulnerability_assessor.py` | Match dependency pins against the bundled advisory sample (`--severity`, `--format`, `-o`) | `python3 scripts/vulnerability_assessor.py assets/sample_app_flawed` |
+| `compliance_checker.py` | Code-evidence checklist per framework (`--framework soc2/pci-dss/hipaa/gdpr/all`, `--format`, `-o`) | `python3 scripts/compliance_checker.py assets/sample_app_sound --framework soc2` |
 
-Exit codes: `security_scanner` and `vulnerability_assessor` exit `0` with no critical/high
-findings and `1` when any remain; `compliance_checker` exits `0` at a code-evidence score of
-70% or more and `1` below. All three exit `2` on bad input (target not found), so a typo in a
-CI gate fails loudly. With `--json`, progress text goes to stderr and stdout is pure JSON.
+`--json` remains as an alias for `--format json`; with JSON, progress text goes to stderr and
+stdout is pure JSON. Every finding quotes the offending line (secrets partly redacted), names the
+rule, and gives a concrete fix; the text report ends with at most three next actions and a
+`PASS` / `FIX n issues` verdict line.
 
-Samples: `assets/sample_app_flawed/` (hardcoded secret, %-formatted and f-string SQL,
-`os.system` concatenation, old pins) exits 1 on all three; `assets/sample_app_sound/` exits 0
-on all three (use `--framework soc2` for the checker).
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean: no finding at or above `--severity` (scanner, assessor), or every control has code evidence (checker) |
+| `1` | Findings to act on: any finding, vulnerable pin, or control with no code evidence |
+| `2` | Unusable input: path missing, no scannable files, no dependency files, unreadable manifest. One-line message on stderr, never a traceback |
+
+An empty directory is `2`, not a pass: nothing was read, so nothing was checked.
+
+### Real output
+
+```
+$ python3 scripts/security_scanner.py assets/sample_app_flawed
+Files scanned: 1 (unreadable/binary skipped: 0)
+Total findings: 5
+  [CRITICAL] Hardcoded Secret - Hardcoded password detected
+  File: app.py:5
+  Line: DB_PASSWORD = &quot;hun***&quot;
+  Fix:  Move the value to the environment, e.g. os.environ[&quot;NAME&quot;] / process.env.NAME, and rotate the exposed credential.
+  ...
+FIX 5 issues
+```
+
+`python3 scripts/vulnerability_assessor.py assets/sample_app_flawed` reports
+`[CRITICAL] CVE-2020-14343 ... Pin: pyyaml==5.3 ... Fix: Upgrade pyyaml to 5.4 or later`.
+Packages with no concrete version (`latest`, `*`, bare names) are listed as not checked, never
+guessed. The bundled advisory list is a 14-package sample of NVD records (2020-2023), not a feed.
+There is no risk score; it could not tell a medium-only manifest from a clean one.
+
+Samples: `assets/sample_app_flawed/` exits 1 on all three; `assets/sample_app_sound/` exits 0
+(use `--framework soc2` for the checker); `assets/malformed_nosource/` and
+`assets/malformed_deps/` exit 2. `assets/contract.json` lists every run.
 
 ## References
 
@@ -594,7 +630,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Senior Secops&quot;**
-   - Description: &quot;SecOps for application security, vulnerability management, compliance, and secure development. Use when implementing security controls, conducting security audits, responding to vulnerabilities, or meeting compliance requirements.&quot;
+   - Description: &quot;Scans a codebase for hardcoded secrets and injection patterns, matches dependency pins against a bundled CVE sample, and lists SOC 2 / PCI-DSS / HIPAA / GDPR controls that lack code evidence. Use when running a pre-release security pass, wiring a CI tripwire, triaging a CVE, or preparing evidence for an audit.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -653,18 +689,48 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 | Tool | Purpose | Example (runs as written) |
 |------|---------|---------|
-| `security_scanner.py` | Regex scan for secrets, SQL/command injection, XSS, path traversal (`--severity`, `--json`, `-o`, `-v`) | `python scripts/security_scanner.py assets/sample_app_flawed --severity high` |
-| `vulnerability_assessor.py` | Match dependency pins against the built-in advisory sample; risk score (`--severity`, `--json`, `-o`) | `python scripts/vulnerability_assessor.py assets/sample_app_flawed` |
-| `compliance_checker.py` | Code-evidence checklist per framework (`--framework soc2/pci-dss/hipaa/gdpr/all`, `--json`, `-o`) | `python scripts/compliance_checker.py assets/sample_app_sound --framework soc2` |
+| `security_scanner.py` | Regex scan for secrets, SQL/command injection, XSS, path traversal (`--severity`, `--format text\|json`, `-o`, `-v`) | `python3 scripts/security_scanner.py assets/sample_app_flawed --severity high` |
+| `vulnerability_assessor.py` | Match dependency pins against the bundled advisory sample (`--severity`, `--format`, `-o`) | `python3 scripts/vulnerability_assessor.py assets/sample_app_flawed` |
+| `compliance_checker.py` | Code-evidence checklist per framework (`--framework soc2/pci-dss/hipaa/gdpr/all`, `--format`, `-o`) | `python3 scripts/compliance_checker.py assets/sample_app_sound --framework soc2` |
 
-Exit codes: `security_scanner` and `vulnerability_assessor` exit `0` with no critical/high
-findings and `1` when any remain; `compliance_checker` exits `0` at a code-evidence score of
-70% or more and `1` below. All three exit `2` on bad input (target not found), so a typo in a
-CI gate fails loudly. With `--json`, progress text goes to stderr and stdout is pure JSON.
+`--json` remains as an alias for `--format json`; with JSON, progress text goes to stderr and
+stdout is pure JSON. Every finding quotes the offending line (secrets partly redacted), names the
+rule, and gives a concrete fix; the text report ends with at most three next actions and a
+`PASS` / `FIX n issues` verdict line.
 
-Samples: `assets/sample_app_flawed/` (hardcoded secret, %-formatted and f-string SQL,
-`os.system` concatenation, old pins) exits 1 on all three; `assets/sample_app_sound/` exits 0
-on all three (use `--framework soc2` for the checker).
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean: no finding at or above `--severity` (scanner, assessor), or every control has code evidence (checker) |
+| `1` | Findings to act on: any finding, vulnerable pin, or control with no code evidence |
+| `2` | Unusable input: path missing, no scannable files, no dependency files, unreadable manifest. One-line message on stderr, never a traceback |
+
+An empty directory is `2`, not a pass: nothing was read, so nothing was checked.
+
+### Real output
+
+```
+$ python3 scripts/security_scanner.py assets/sample_app_flawed
+Files scanned: 1 (unreadable/binary skipped: 0)
+Total findings: 5
+  [CRITICAL] Hardcoded Secret - Hardcoded password detected
+  File: app.py:5
+  Line: DB_PASSWORD = &quot;hun***&quot;
+  Fix:  Move the value to the environment, e.g. os.environ[&quot;NAME&quot;] / process.env.NAME, and rotate the exposed credential.
+  ...
+FIX 5 issues
+```
+
+`python3 scripts/vulnerability_assessor.py assets/sample_app_flawed` reports
+`[CRITICAL] CVE-2020-14343 ... Pin: pyyaml==5.3 ... Fix: Upgrade pyyaml to 5.4 or later`.
+Packages with no concrete version (`latest`, `*`, bare names) are listed as not checked, never
+guessed. The bundled advisory list is a 14-package sample of NVD records (2020-2023), not a feed.
+There is no risk score; it could not tell a medium-only manifest from a clean one.
+
+Samples: `assets/sample_app_flawed/` exits 1 on all three; `assets/sample_app_sound/` exits 0
+(use `--framework soc2` for the checker); `assets/malformed_nosource/` and
+`assets/malformed_deps/` exit 2. `assets/contract.json` lists every run.
 
 ## References
 
@@ -746,7 +812,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Senior Secops&quot;**
-   - Description: &quot;SecOps for application security, vulnerability management, compliance, and secure development. Use when implementing security controls, conducting security audits, responding to vulnerabilities, or meeting compliance requirements.&quot;
+   - Description: &quot;Scans a codebase for hardcoded secrets and injection patterns, matches dependency pins against a bundled CVE sample, and lists SOC 2 / PCI-DSS / HIPAA / GDPR controls that lack code evidence. Use when running a pre-release security pass, wiring a CI tripwire, triaging a CVE, or preparing evidence for an audit.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -807,7 +873,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python engineering/senior-secops/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/senior-secops/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

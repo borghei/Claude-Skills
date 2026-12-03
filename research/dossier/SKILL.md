@@ -1,9 +1,10 @@
 ---
 name: dossier
 description: >
-  Structured intelligence dossiers on companies, people, markets, or domains,
-  with source triangulation and fact/inference discipline. Use when preparing a
-  deal-prep dossier, executive briefing, or due-diligence overview.
+  Builds structured intelligence dossiers on companies, people, markets or domains and
+  checks the research behind them: source triangulation, fact vs inference labelling,
+  cited repo research notes. Use when preparing a deal-prep dossier, executive briefing
+  or due-diligence overview, or when auditing claims and sources before they are relied on.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -53,8 +54,9 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python3 research/dossier/scripts/dossier_outline_generator.py --subject-type company --purpose deal-prep --format markdown
-python3 research/dossier/scripts/research_note_checker.py --input research/dossier/assets/sample_research_note.md
+cd research/dossier
+python3 scripts/dossier_outline_generator.py --subject-type company --purpose deal-prep --format markdown
+python3 scripts/research_note_checker.py assets/sample_research_note.md
 ```
 
 ## Workflows
@@ -67,7 +69,7 @@ python3 research/dossier/scripts/research_note_checker.py --input research/dossi
 3. Assign owners + research targets per section.
 
 ```bash
-python3 dossier/scripts/dossier_outline_generator.py \
+python3 scripts/dossier_outline_generator.py \
   --subject-type company --purpose deal-prep --format markdown
 ```
 
@@ -79,8 +81,8 @@ python3 dossier/scripts/dossier_outline_generator.py \
 3. Flag thinly-sourced claims for additional research.
 
 ```bash
-python3 dossier/scripts/source_triangulation_validator.py \
-  --input claims_with_sources.json --format markdown
+python3 scripts/source_triangulation_validator.py \
+  --input assets/flawed_claims.json   # your own claims file has the same shape
 ```
 
 ### Workflow 3 — Separate facts from inferences
@@ -90,8 +92,8 @@ python3 dossier/scripts/source_triangulation_validator.py \
    flag unsupported inferences.
 
 ```bash
-python3 dossier/scripts/fact_inference_separator.py \
-  --input dossier_statements.json --format markdown
+python3 scripts/fact_inference_separator.py \
+  --input assets/flawed_statements.json   # your own statements file has the same shape
 ```
 
 ### Workflow 4 — Repo research note [RECOMMENDED]
@@ -118,9 +120,43 @@ sources and committed as a cited markdown note next to the work it informs. Full
 6. Validate with the checker, then spot-check the citations behind the Answer.
 
 ```bash
-python3 research/dossier/scripts/research_note_checker.py \
+python3 scripts/research_note_checker.py \
   --input docs/research/<slug>.md --max-uncited 0.1 --format text
 ```
+
+## Exit codes and output
+
+All four tools: `0` clean, `1` findings to act on, `2` unusable input (missing file, invalid
+JSON, empty claim or statement list, wrong shape; one-line message, no traceback).
+Text output ends with a verdict line (`PASS` or `FIX n issues`); `--format json` (alias `--json`)
+returns the same findings. Each finding quotes the statement, names the rule and gives a fix.
+The outline generator takes arguments only and exits 0 (2 on an invalid choice).
+
+Real output from `python3 scripts/source_triangulation_validator.py assets/flawed_claims.json`
+(excerpt):
+
+```
+Source triangulation: Northwind Freight (flawed sample)
+Read 3 claims
+
+claim | significance | sources | independent | best rating
+C-001 | high | 2 | 1 | B
+
+[fail] C-002: "Northwind lost its largest customer."
+  rule: one source for a high-significance claim
+  fix:  find a second source that does not derive from the first
+[fail] C-002: "Northwind lost its largest customer."
+  rule: high-significance claim rests on E-rated sources at best
+  fix:  add an A or B source (filing, first-party document, established outlet)
+
+FIX 4 issues
+```
+
+Samples for every tool are in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2);
+`assets/contract.json` lists the runs checked by `scripts/skill_contract_check.py`.
+
+Thresholds (2 independent sources for significant claims, A-F ratings) are this skill's own
+convention, adapted from the Admiralty system; they are heuristics, not an external standard.
 
 ## Decision frameworks
 
@@ -263,12 +299,14 @@ Also avoid:
 | `scripts/research_note_checker.py` | Checks a repo research note: claims cited, citations resolve, primary sources dominate, required sections present |
 | `assets/research_note_template.md` | Template for a repo research note |
 | `assets/sample_research_note.md` | Complete sample note that passes the checker |
+| `assets/*_statements.json`, `*_claims.json`, `*_research_note.md` | sound / flawed / malformed samples |
+| `assets/contract.json` | Contract runs for every command |
 
 ## Tools Overview
 
 `research_note_checker.py` exits 0 when the note passes, 1 on any error (uncited claims over
 `--max-uncited`, a citation with no source, mostly secondary sources, a missing Question,
-Answer or Sources section), and 2 when the file cannot be read. It never fetches links.
+Answer or Sources section), and 2 when the file is unreadable or empty. It never fetches links.
 
 ## Reference Documentation
 

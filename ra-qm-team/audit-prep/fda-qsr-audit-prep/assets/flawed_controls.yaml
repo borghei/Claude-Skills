@@ -1,0 +1,57 @@
+subparts:
+  Subpart_B_Management_Responsibility:
+    quality_policy_signed: false
+    quality_objectives_measurable: true
+    annual_management_review: true
+    management_representative_appointed: true
+    internal_audit_schedule_followed: true
+  Subpart_C_Design_Controls:
+    design_planning_per_project: false
+    design_inputs_documented: false
+    design_outputs_traceable: false
+    design_reviews_at_stages: false
+    design_verification_documented: false
+    design_validation_documented: false
+    design_transfer_controlled: false
+    design_changes_controlled: false
+    dhf_complete_per_device: false
+  Subpart_D_Document_Controls:
+    document_approval_procedure: false
+    documents_approved_before_issue: true
+    obsolete_documents_removed: true
+    document_changes_controlled: true
+  Subpart_E_Purchasing_Controls:
+    supplier_qualification_process: false
+    per_supplier_records: true
+    supplier_agreements_signed: true
+    annual_supplier_evaluation: true
+  Subpart_G_Production_Process_Controls:
+    process_validation_complete: false
+    equipment_calibration_current: true
+    equipment_pm_current: true
+    environmental_monitoring: true
+  Subpart_I_Nonconforming_Product:
+    nonconforming_identification: false
+    disposition_documented: true
+    authority_matrix: true
+  Subpart_J_CAPA:
+    capa_log_current: false
+    rca_per_capa: false
+    corrective_action_completed: false
+    effectiveness_verification_per_capa: false
+    capa_trend_analysis: false
+  Subpart_M_Records:
+    dmr_per_device_complete: false
+    dhr_per_lot_complete: true
+    records_retention_policy: true
+    records_accessible_for_inspection: true
+  MDR_Compliance:
+    mdr_procedure_documented: false
+    reportable_events_identified: true
+    5_day_reporting_capability: true
+    30_day_reporting_capability: true
+  Complaint_Handling:
+    complaint_log_current: false
+    investigation_per_complaint: false
+    mdr_review_per_complaint: false
+    complaint_trend_analysis: false

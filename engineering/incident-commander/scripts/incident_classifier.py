@@ -367,14 +367,23 @@ Target Resolution: {target_date}
             Dictionary with classification results and recommendations
         """
         # Extract key information from incident data
-        description = incident_data.get('description', '').lower()
-        affected_users = incident_data.get('affected_users', '0%')
-        business_impact = incident_data.get('business_impact', 'unknown')
-        service = incident_data.get('service', 'unknown service')
-        duration = incident_data.get('duration_minutes', 0)
+        description = str(incident_data.get('description') or '').lower()
+        # Missing fields stay missing: no "0%" default that would score as a low-impact signal.
+        affected_users = str(incident_data.get('affected_users') or '')
+        business_impact = str(incident_data.get('business_impact') or 'unknown')
+        service = str(incident_data.get('service') or 'unknown service')
+        try:
+            duration = float(incident_data.get('duration_minutes') or 0)
+        except (TypeError, ValueError):
+            raise ValueError("'duration_minutes' must be a number, got %r" % (incident_data.get('duration_minutes'),))
         
         # Classify severity
         severity = self._classify_severity(description, affected_users, business_impact, duration)
+        if severity is None:
+            raise ValueError(
+                "no classification signal: the description matched no severity keyword and there is "
+                "no usable affected_users (e.g. \"40%\") or business_impact (low|medium|high|critical). "
+                "Add what is broken and who is affected; this tool does not default to a severity.")
         
         # Determine response teams
         response_teams = self._determine_teams(description, service)
@@ -458,6 +467,9 @@ Target Resolution: {target_date}
             except (IndexError, ValueError):
                 pass
         
+        if not any(scores.values()):
+            return None  # nothing in the input pointed at any severity
+
         # Duration consideration
         if duration > 0:
             if duration >= 3600:  # 1 hour
@@ -650,7 +662,7 @@ Target Resolution: {target_date}
             reasons.append(f"user impact: {affected_users}")
         
         if not reasons:
-            reasons.append("default classification based on available information")
+            reasons.append("business_impact / duration only (no keyword or percentage in the input)")
         
         return explanation + "; ".join(reasons)
 
@@ -708,6 +720,12 @@ def format_text_output(result: Dict) -> str:
     output.append("")
     
     output.append("=" * 60)
+    inc = result["incident_data"]
+    given = [k for k in ("description", "service", "affected_users", "business_impact")
+             if inc.get(k) and str(inc[k]) not in ("unknown", "unknown service")]
+    missing = [k for k in ("service", "affected_users", "business_impact") if k not in given]
+    output.append("Read: " + ", ".join(given) + ("; not provided: " + ", ".join(missing) if missing else ""))
+    output.append(f"VERDICT: {classification['severity']} (keyword heuristic; advisory, confirm against the severity matrix)")
     
     return "\n".join(output)
 
@@ -795,7 +813,8 @@ def interactive_mode():
             print("=" * 50)
             print()
             
-        except KeyboardInterrupt:
+        except (KeyboardInterrupt, EOFError):
+            # EOF (closed stdin, Ctrl-D) must end the session, not spin forever.
             print("\n\nExiting...")
             break
         except Exception as e:
@@ -835,6 +854,12 @@ Input JSON format:
         help="Output format (default: json)"
     )
     
+    parser.add_argument("--json", dest="format", action="store_const", const="json",
+                        help="Alias for --format json")
+    parser.add_argument(
+        "--fail-on", choices=["SEV1", "SEV2", "SEV3"], default=None,
+        help="Exit 1 when the classification is at or above this severity (default: never)"
+    )
     parser.add_argument(
         "--interactive",
         action="store_true",
@@ -880,8 +905,8 @@ Input JSON format:
         if not isinstance(incident_data, dict):
             parser.error("Input must be a JSON object")
         
-        if "description" not in incident_data:
-            parser.error("Input must contain 'description' field")
+        if not str(incident_data.get("description") or "").strip():
+            parser.error("Input must contain a non-empty 'description' field")
         
         # Classify incident
         result = classifier.classify_incident(incident_data)
@@ -899,7 +924,14 @@ Input JSON format:
                 f.write('\n')
         else:
             print(output)
+        if args.fail_on:
+            rank = {"SEV1": 1, "SEV2": 2, "SEV3": 3, "SEV4": 4}
+            if rank[result["classification"]["severity"]] <= rank[args.fail_on]:
+                sys.exit(1)
+        sys.exit(0)
     
+    except SystemExit:
+        raise
     except (OSError, json.JSONDecodeError) as e:
         print(f"Error: cannot read input - {e}", file=sys.stderr)
         sys.exit(2)

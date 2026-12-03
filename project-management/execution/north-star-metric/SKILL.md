@@ -63,17 +63,35 @@ Ask about the two or three inputs that matter most for this request, not the who
 1. **Choose the NSM** [RECOMMENDED] by scoring 2-4 candidates against the five tests (customer value, strategic alignment, leading, single number, movable). Details: `references/nsm-playbook.md`.
 2. **Decompose** into 3-5 inputs with a formula you can write down, and check the numbers multiply or add up to the NSM's current value.
 3. **Add** 2-3 leading indicators per input (each with how far ahead it moves), anti-metrics and counter-metrics with thresholds, and a baseline plus trend next to every target.
-4. **Render** the finished spec for a README, Confluence or Notion. The tool renders and checks shape; it does not choose the metric, so run it only once the spec exists:
+4. **Check and render** the finished spec for a README, Confluence or Notion. The tool checks the spec (baselines, targets, formula vs. input values, leading indicators, guardrail thresholds), quotes each problem with a fix, then renders; it does not choose the metric, so run it only once the spec exists:
 
 ```bash
 python3 project-management/execution/north-star-metric/scripts/metric_tree_builder.py \
-  --input project-management/execution/north-star-metric/assets/sample_nsm_spec.json --format mermaid
-# --format markdown|json|confluence|notion|linear, --output FILE; --demo renders the same sample
+  --input project-management/execution/north-star-metric/assets/flawed_nsm_spec.json
 ```
 
-**Done when** the formula reproduces the NSM's current value from the inputs (the sample: 28,000 WAA x 0.44 publishers = about 12,400), every input has a leading indicator and every target has a baseline.
+Real output (excerpt, exit 1):
 
-**Exit codes:** 0 rendered; 2 missing file, invalid JSON, or a spec without an `nsm` object and an `inputs` list of named items.
+```
+FIX 9 issues
+read: 1 NSM, 2 inputs, 1 leading indicators, 1 guardrails
+- [no-baseline] nsm: "Revenue" has no current value
+    fix: add "current": <today's value> (and the last 4 quarters of trend) to nsm
+- [no-threshold] anti_metrics[1]: "Churn" threshold = 'keep it low'
+    fix: give a numeric threshold, e.g. "must stay below 4.0%"
+```
+
+Other forms: `--format mermaid|markdown|confluence|notion|linear` prints only the artifact (findings go to stderr), `--format json` prints the report as JSON (artifact format via `--render`), `--output FILE` writes to a file, `--demo` runs a built-in example labelled DEMO DATA. Sample specs: `assets/sample_nsm_spec.json` (sound), `assets/flawed_nsm_spec.json`, `assets/malformed_nsm_spec.json`.
+
+**Done when** the tool prints PASS: the formula reproduces the NSM's current value from the inputs within 5% (the sample: 28,000 WAA x 0.44 publishers = 12,320 vs 12,400), every input has a leading indicator and every target has a baseline. The 5% tolerance, the 2-5 input range and the numeric-threshold rule are heuristics of this tool, not published standards.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | spec is sound, rendered |
+| 1 | findings: missing baseline/target/due/formula, input count outside 2-5, input without leading indicator or formula role, formula not reproducing the NSM, guardrail without a numeric threshold. The artifact is still rendered |
+| 2 | unusable input: missing file, invalid JSON, empty `nsm` or `inputs`, an unnamed input (one-line message, no traceback) |
 
 ## Anti-Patterns
 

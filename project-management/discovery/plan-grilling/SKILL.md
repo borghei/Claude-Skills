@@ -79,7 +79,22 @@ python3 project-management/discovery/plan-grilling/scripts/workflow_spec_checker
 |------|---------|
 | 0 | No error findings (warnings allowed) |
 | 1 | Gate failed: at least one error finding |
-| 2 | Bad input: missing file, invalid JSON, wrong shape |
+| 2 | Bad input: missing file, invalid JSON, wrong shape (for example a question that is not an object); one-line message on stderr, never a traceback |
+
+Every finding quotes the offending question or value and carries a `fix` line. Text output
+starts with a verdict (`PASS`, `FIX 9 issues`, `IMPLEMENTABLE`, `BLOCKED: 6 errors`).
+Note: `--stage` defaults to `final`; a mid-grilling log must use `--stage round` or it fails on open questions.
+
+### Real output
+
+```text
+$ python3 project-management/discovery/plan-grilling/scripts/question_log_checker.py \
+    --input project-management/discovery/plan-grilling/assets/sample_question_log_flawed.json
+FIX 9 issues  Launch a self-serve team workspace plan  (stage: final, 7 questions, 9 errors, 3 warnings)
+...
+  [error] Q4    decision recorded as an assumption the user never confirmed ('Ship billing before the invite flow?')
+           fix: ask the decision-maker to confirm, then set confirmed: true, or reset status to open
+```
 
 ## Workflow
 
@@ -134,6 +149,8 @@ python3 project-management/discovery/plan-grilling/scripts/workflow_spec_checker
 | `scripts/workflow_spec_checker.py` | Implementability gate for multi-session workflow specs |
 | `assets/question_log_template.md`, `assets/workflow_spec_template.md` | Human-readable log and workflow spec templates |
 | `assets/sample_question_log.json` / `_flawed.json` | Resolved grilling (exits 0) / out-of-order, assumed, cyclic log (exits 1) |
+| `assets/malformed_*.json`, `assets/nonsense_question_log.json` | Unusable inputs (exit 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/sample_question_log_midway.json` | The same log after round 1, with a non-empty next round (exits 0 at `--stage round`) |
 | `assets/sample_workflow_spec.json` / `_flawed.json` | Implementable spec (exits 0) / unready spec (exits 1) |
 

@@ -1,0 +1,14 @@
+{
+  "as_of": "2026-07-21",
+  "vendors": [
+    {
+      "name": "Atlas CRM",
+      "category": "gtm",
+      "renewal_date": "2027-04-30",
+      "notice_days": 60,
+      "auto_renew": true,
+      "data_classification": "pii",
+      "business_criticality": "high"
+    }
+  ]
+}

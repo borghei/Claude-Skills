@@ -546,9 +546,13 @@ def main():
     parser.add_argument('--analyze-only', action='store_true',
                        help='Only analyze dataset, do not generate config')
     parser.add_argument('--json', action='store_true',
-                       help='Output as JSON')
+                       help='Alias for --format json')
+    parser.add_argument('--format', dest='out_format', choices=['text', 'json'],
+                       default='text', help='Output format (default text)')
 
     args = parser.parse_args()
+    if args.json:
+        args.out_format = 'json'
 
     trainer = VisionModelTrainer(
         data_dir=args.data_dir,
@@ -562,10 +566,18 @@ def main():
     trainer.output_path = args.output
 
     # Analyze dataset
-    analysis = trainer.analyze_dataset()
+    try:
+        analysis = trainer.analyze_dataset()
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print(f"error: cannot read dataset annotations: {e}", file=sys.stderr)
+        sys.exit(2)
+    if analysis['annotations']['format'] is None or sum(analysis['images'].values()) == 0:
+        print(f"error: no usable dataset in {args.data_dir}: expected COCO json (images+annotations) "
+              "or YOLO images/ + labels/", file=sys.stderr)
+        sys.exit(2)
 
     if args.analyze_only:
-        if args.json:
+        if args.out_format == 'json':
             print(json.dumps(analysis, indent=2))
         else:
             print("\nDataset Analysis:")
@@ -579,6 +591,8 @@ def main():
                 print("\nRecommendations:")
                 for rec in analysis['recommendations']:
                     print(f"  - {rec}")
+            print(f"\nPASS: analyzed {sum(analysis['images'].values())} images, "
+                  f"{len(analysis['annotations']['classes'])} classes")
         return
 
     # Generate configuration
@@ -607,10 +621,12 @@ def main():
         sys.exit(2)
 
     # Output
-    if args.json:
+    if args.out_format == 'json':
         print(json.dumps(config, indent=2))
     else:
         trainer.print_summary()
+        print(f"PASS: {args.framework} config generated for {sum(analysis['images'].values())} images, "
+              f"{len(analysis['annotations']['classes'])} classes")
 
         if args.output:
             trainer.save_config(args.output)

@@ -136,5 +136,7 @@
   ],
   "most_sensitive_driver": "volume -20%",
   "findings": [],
-  "fail_count": 0
+  "fail_count": 0,
+  "verdict": "PASS",
+  "next_actions": []
 }

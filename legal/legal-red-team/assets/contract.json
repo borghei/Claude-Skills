@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/legal_fact_checker.py",
+      "args": [
+        "assets/sample_legal_memo.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/legal_fact_checker.py",
+      "args": [
+        "assets/flawed_legal_memo.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/legal_fact_checker.py",
+      "args": [
+        "assets/malformed_input.bin"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/legal_fact_checker.py",
+      "args": [
+        "assets/nonsense.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/legal_fact_checker.py",
+      "args": [
+        "assets/flawed_legal_memo.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/legal_quality_scorer.py",
+      "args": [
+        "assets/sample_legal_memo.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/legal_quality_scorer.py",
+      "args": [
+        "assets/flawed_legal_memo.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/legal_quality_scorer.py",
+      "args": [
+        "assets/malformed_input.bin"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/legal_quality_scorer.py",
+      "args": [
+        "assets/nonsense.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/legal_quality_scorer.py",
+      "args": [
+        "assets/flawed_legal_memo.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

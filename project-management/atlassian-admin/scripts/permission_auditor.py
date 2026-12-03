@@ -1,269 +1,206 @@
 #!/usr/bin/env python3
-"""Permission Auditor - Audit Atlassian permission schemes for security compliance.
+"""Permission Auditor - audit an Atlassian access export for security gaps.
 
-Reads permission configuration data and identifies overly permissive access,
-orphaned permissions, and compliance gaps against best practices.
+Reads a JSON export (see --example). Every finding quotes the offending value
+and gives the setting to change. A setting that is absent from the file is
+listed under "not assessed", never treated as off. No score is produced: the
+findings are the result.
 
 Usage:
-    python permission_auditor.py --config permissions.json
-    python permission_auditor.py --config permissions.json --json
-    python permission_auditor.py --example
+    python3 permission_auditor.py config.json
+    python3 permission_auditor.py --config config.json --format json
+    python3 permission_auditor.py --example
+    cat file.json | python3 permission_auditor.py -
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 """
 
 import argparse
 import json
+import math
 import sys
-from datetime import datetime
+
+WRITE_PERMS = {"edit", "create", "delete", "admin", "write", "manage"}
+ADMIN_FLOOR = 5  # internal heuristic: max(5, 1% of users); not an Atlassian rule
 
 
-PERMISSION_RISKS = {
-    "individual_permissions": {"severity": "High", "description": "Individual user permissions (use groups instead)"},
-    "admin_overflow": {"severity": "High", "description": "Too many org/project admins (limit to 2-3)"},
-    "no_mfa": {"severity": "Critical", "description": "Admin accounts without MFA enforced"},
-    "stale_accounts": {"severity": "Medium", "description": "Inactive accounts with active permissions"},
-    "public_project": {"severity": "Medium", "description": "Project visible to all authenticated users"},
-    "everyone_group": {"severity": "High", "description": "Sensitive permissions granted to 'everyone' group"},
-    "no_audit_trail": {"severity": "High", "description": "Admin actions not logged in audit trail"},
-}
+class BadInput(Exception):
+    pass
 
 
-def load_data(path: str) -> dict:
-    """Load permission config from JSON file."""
-    with open(path, "r") as f:
-        return json.load(f)
+def load(path):
+    try:
+        if path == "-":
+            data = json.load(sys.stdin)
+        else:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+    except OSError as exc:
+        raise BadInput(f"cannot read {path}: {exc.strerror or exc}")
+    except ValueError as exc:
+        raise BadInput(f"{path} is not valid JSON: {exc}")
+    if not isinstance(data, dict):
+        raise BadInput("top level must be a JSON object (see --example)")
+    if not any(k in data for k in ("global_settings", "users", "projects")):
+        raise BadInput("none of 'global_settings', 'users', 'projects' present (see --example)")
+    if "global_settings" in data and not isinstance(data["global_settings"], dict):
+        raise BadInput("'global_settings' must be an object")
+    for key in ("users", "projects"):
+        if key in data:
+            if not isinstance(data[key], list) or any(not isinstance(x, dict) for x in data[key]):
+                raise BadInput(f"'{key}' must be a list of objects")
+    for i, p in enumerate(data.get("projects", [])):
+        if "group_permissions" in p and not isinstance(p["group_permissions"], dict):
+            raise BadInput(f"projects[{i}].group_permissions must be an object")
+        if "individual_permissions" in p and not isinstance(p["individual_permissions"], list):
+            raise BadInput(f"projects[{i}].individual_permissions must be a list")
+    gs, us, ps = data.get("global_settings"), data.get("users"), data.get("projects")
+    if not (gs or us or ps):
+        raise BadInput("nothing to assess: 'global_settings', 'users' and 'projects' are all empty (see --example)")
+    return data
 
 
-def audit_permissions(data: dict) -> dict:
-    """Audit permissions against security best practices."""
-    org = data.get("organization", "Unknown")
-    projects = data.get("projects", [])
+def audit(data):
+    gs = data.get("global_settings", {})
     users = data.get("users", [])
-    global_settings = data.get("global_settings", {})
+    projects = data.get("projects", [])
+    findings, not_assessed = [], []
 
-    findings = []
-    total_score = 100
+    def add(id_, sev, where, found, fix, details=None):
+        f = {"id": id_, "severity": sev, "where": where, "found": found, "fix": fix}
+        if details:
+            f["details"] = details
+        findings.append(f)
 
-    # Check global settings
-    if not global_settings.get("mfa_enforced", False):
-        findings.append({
-            "id": "GLOBAL-001",
-            "severity": "Critical",
-            "category": "Authentication",
-            "finding": "MFA is not enforced organization-wide",
-            "recommendation": "Enable mandatory MFA for all users, especially admins.",
-        })
-        total_score -= 20
+    settings = [
+        ("mfa_enforced", "GLOBAL-MFA", "Critical", "Two-step verification is not enforced",
+         "admin.atlassian.com > Security > Authentication policies > enable two-step verification enforcement."),
+        ("sso_enabled", "GLOBAL-SSO", "High", "SSO is not configured",
+         "admin.atlassian.com > Security > Identity providers > connect your SAML IdP and attach a policy."),
+        ("audit_logging", "GLOBAL-AUDIT", "High", "Audit logging is off",
+         "Turn on audit log retention (Premium/Enterprise: admin.atlassian.com > Security > Audit log) and export to your SIEM."),
+    ]
+    for key, id_, sev, msg, fix in settings:
+        if key not in gs:
+            not_assessed.append(f"global_settings.{key}")
+        elif gs[key] is not True:
+            add(id_, sev, "global_settings", f"{msg} (\"{key}\": {json.dumps(gs[key])})", fix)
 
-    if not global_settings.get("sso_enabled", False):
-        findings.append({
-            "id": "GLOBAL-002",
-            "severity": "High",
-            "category": "Authentication",
-            "finding": "SSO is not configured",
-            "recommendation": "Configure SAML SSO with your identity provider for centralized access control.",
-        })
-        total_score -= 10
+    def uname(u):
+        return u.get("email") or u.get("name") or "unknown user"
 
-    if not global_settings.get("audit_logging", False):
-        findings.append({
-            "id": "GLOBAL-003",
-            "severity": "High",
-            "category": "Compliance",
-            "finding": "Audit logging is not enabled",
-            "recommendation": "Enable comprehensive audit logging and export to SIEM for compliance.",
-        })
-        total_score -= 10
+    admins = [u for u in users if u.get("role") == "admin"]
+    limit = max(ADMIN_FLOOR, math.ceil(len(users) * 0.01))
+    if users and len(admins) > limit:
+        add("USER-ADMIN-COUNT", "High", "users",
+            f"{len(admins)} org admins out of {len(users)} users (limit {limit} = max({ADMIN_FLOOR}, 1% of users), internal heuristic)",
+            f"Demote at least {len(admins) - limit} admin(s) to a project-level or app-specific role; keep break-glass admins only.",
+            [uname(u) for u in admins])
 
-    # Check admin count
-    admin_users = [u for u in users if u.get("role") == "admin"]
-    if len(admin_users) > 3:
-        findings.append({
-            "id": "USER-001",
-            "severity": "High",
-            "category": "Access Control",
-            "finding": f"Too many org admins: {len(admin_users)} (recommended: 2-3)",
-            "recommendation": "Reduce org admin count. Use project admins for delegation.",
-            "details": [u.get("name", "Unknown") for u in admin_users],
-        })
-        total_score -= 10
+    no_mfa = [u for u in admins if u.get("mfa_enabled") is False]
+    unknown_mfa = [u for u in admins if "mfa_enabled" not in u]
+    if no_mfa:
+        add("USER-ADMIN-NO-MFA", "Critical", "users", f"{len(no_mfa)} admin(s) with \"mfa_enabled\": false",
+            "Require two-step verification for each listed admin, or suspend them until enrolled.",
+            [uname(u) for u in no_mfa])
+    if unknown_mfa:
+        not_assessed.append(f"mfa_enabled for {len(unknown_mfa)} admin(s)")
 
-    # Check for inactive users with access
-    inactive_users = [u for u in users if u.get("status") == "inactive" and u.get("has_access", True)]
-    if inactive_users:
-        findings.append({
-            "id": "USER-002",
-            "severity": "Medium",
-            "category": "Access Control",
-            "finding": f"{len(inactive_users)} inactive user(s) still have product access",
-            "recommendation": "Deactivate or remove access for inactive accounts immediately.",
-            "details": [u.get("name", "Unknown") for u in inactive_users],
-        })
-        total_score -= 5 * min(len(inactive_users), 4)
+    stale = [u for u in users if u.get("status") == "inactive" and u.get("has_access") is True]
+    if stale:
+        add("USER-STALE", "Medium", "users",
+            f"{len(stale)} user(s) with \"status\": \"inactive\" and \"has_access\": true",
+            "Deactivate each listed account in admin.atlassian.com > Directory > Users, or remove its product access.",
+            [uname(u) for u in stale])
+    if any("has_access" not in u and u.get("status") == "inactive" for u in users):
+        not_assessed.append("has_access for inactive users")
 
-    # Check admin MFA
-    admin_no_mfa = [u for u in admin_users if not u.get("mfa_enabled", False)]
-    if admin_no_mfa:
-        findings.append({
-            "id": "USER-003",
-            "severity": "Critical",
-            "category": "Authentication",
-            "finding": f"{len(admin_no_mfa)} admin(s) without MFA enabled",
-            "recommendation": "Enforce MFA for all admin accounts immediately.",
-            "details": [u.get("name", "Unknown") for u in admin_no_mfa],
-        })
-        total_score -= 15
+    for i, p in enumerate(projects):
+        pn = p.get("name") or f"projects[{i}]"
+        ind = p.get("individual_permissions") or []
+        if ind:
+            add("PROJ-INDIVIDUAL", "High", pn, f"{len(ind)} individual grant(s): {', '.join(map(str, ind))}",
+                f"In the permission scheme for {pn}, replace each user grant with a group grant, then delete the user entries.", ind)
+        if p.get("public_access") is True:
+            add("PROJ-PUBLIC", "Medium", pn, "\"public_access\": true (visible to all authenticated users)",
+                f"Set browse access on {pn} to the specific groups that need it, unless open access is documented as intended.")
+        for g, perms in (p.get("group_permissions") or {}).items():
+            if g.strip().lower() == "everyone":
+                w = sorted(x for x in (perms if isinstance(perms, list) else []) if str(x).lower() in WRITE_PERMS)
+                if w:
+                    add("PROJ-EVERYONE-WRITE", "High", pn,
+                        f"group \"{g}\" holds write permissions: {', '.join(w)}",
+                        f"Remove {', '.join(w)} from \"{g}\" on {pn}; grant them to the owning team group instead.")
 
-    # Check projects
-    for proj in projects:
-        proj_name = proj.get("name", "Unknown")
-
-        # Individual permissions
-        individual_perms = proj.get("individual_permissions", [])
-        if individual_perms:
-            findings.append({
-                "id": f"PROJ-{proj_name}-001",
-                "severity": "High",
-                "category": "Permission Design",
-                "finding": f"Project '{proj_name}' has {len(individual_perms)} individual permission(s) (use groups instead)",
-                "recommendation": "Replace individual permissions with group-based access for scalability.",
-                "details": individual_perms,
-            })
-            total_score -= 5
-
-        # Public access
-        if proj.get("public_access", False):
-            findings.append({
-                "id": f"PROJ-{proj_name}-002",
-                "severity": "Medium",
-                "category": "Access Control",
-                "finding": f"Project '{proj_name}' is accessible to all authenticated users",
-                "recommendation": "Review if public access is intentional. Restrict to relevant groups if not.",
-            })
-            total_score -= 3
-
-        # Everyone group with write access
-        groups = proj.get("group_permissions", {})
-        if "everyone" in [g.lower() for g in groups.keys()]:
-            everyone_perms = groups.get("everyone", groups.get("Everyone", []))
-            write_perms = [p for p in everyone_perms if p in ("edit", "create", "delete", "admin")]
-            if write_perms:
-                findings.append({
-                    "id": f"PROJ-{proj_name}-003",
-                    "severity": "High",
-                    "category": "Permission Design",
-                    "finding": f"Project '{proj_name}' grants write access ({', '.join(write_perms)}) to 'everyone' group",
-                    "recommendation": "Remove write permissions from 'everyone' group. Grant to specific teams only.",
-                })
-                total_score -= 10
-
-    # Score classification
-    total_score = max(0, total_score)
-    if total_score >= 90:
-        rating = "Compliant"
-    elif total_score >= 70:
-        rating = "Minor Gaps"
-    elif total_score >= 50:
-        rating = "Significant Gaps"
-    else:
-        rating = "Non-Compliant"
-
-    # Severity summary
-    severity_counts = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0}
+    order = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3}
+    findings.sort(key=lambda f: order[f["severity"]])
+    counts = {s: sum(1 for f in findings if f["severity"] == s) for s in order}
+    n = len(findings)
+    actions = []
+    seen = set()
     for f in findings:
-        severity_counts[f["severity"]] = severity_counts.get(f["severity"], 0) + 1
-
+        if f["fix"] not in seen and len(actions) < 3:
+            seen.add(f["fix"])
+            actions.append(f"[{f['severity']}] {f['fix']}")
     return {
-        "organization": org,
-        "audit_date": datetime.now().strftime("%Y-%m-%d"),
-        "compliance_score": total_score,
-        "rating": rating,
-        "total_findings": len(findings),
-        "severity_distribution": severity_counts,
-        "users_audited": len(users),
-        "projects_audited": len(projects),
-        "findings": findings,
-    }
+        "organization": data.get("organization"),
+        "verdict": "PASS" if n == 0 else f"FIX {n} issue{'s' if n != 1 else ''}",
+        "read": {"users": len(users), "projects": len(projects), "global_settings": len(gs)},
+        "not_assessed": not_assessed, "severity_counts": counts,
+        "findings": findings, "next_actions": actions}
 
 
-def print_report(result: dict) -> None:
-    """Print human-readable audit report."""
-    print(f"\nPermission Audit: {result['organization']}")
-    print(f"Date: {result['audit_date']}")
-    print("=" * 65)
-    print(f"Compliance Score: {result['compliance_score']}/100 ({result['rating']})")
-    print(f"Users: {result['users_audited']}  |  Projects: {result['projects_audited']}  |  Findings: {result['total_findings']}")
-
-    sd = result["severity_distribution"]
-    print(f"Severity: Critical={sd.get('Critical',0)}, High={sd.get('High',0)}, Medium={sd.get('Medium',0)}, Low={sd.get('Low',0)}")
-
-    if result["findings"]:
-        print(f"\nFindings:")
-        for f in sorted(result["findings"], key=lambda x: {"Critical": 0, "High": 1, "Medium": 2, "Low": 3}[x["severity"]]):
-            print(f"\n  [{f['severity']}] {f['id']}: {f['finding']}")
-            print(f"    Recommendation: {f['recommendation']}")
-            if f.get("details"):
-                details = f["details"][:5]
-                print(f"    Details: {', '.join(str(d) for d in details)}")
-    print()
+def print_report(r):
+    print(f"Permission Audit: {r['organization'] or '(unnamed)'}")
+    rd = r["read"]
+    print(f"Read {rd['users']} user(s), {rd['projects']} project(s), {rd['global_settings']} global setting(s)")
+    if r["not_assessed"]:
+        print("Not assessed (absent from file): " + "; ".join(r["not_assessed"]))
+    for f in r["findings"]:
+        print(f"\n[{f['severity']}] {f['id']} ({f['where']})\n  Found: {f['found']}\n  Fix:   {f['fix']}")
+        if f.get("details"):
+            print("  Items: " + ", ".join(map(str, f["details"][:8])))
+    if r["next_actions"]:
+        print("\nNext actions:")
+        for i, a in enumerate(r["next_actions"], 1):
+            print(f"  {i}. {a}")
+    print(f"\n{r['verdict']}")
 
 
-def print_example() -> None:
-    """Print example permission config JSON."""
-    example = {
-        "organization": "Acme Corp",
-        "global_settings": {"mfa_enforced": False, "sso_enabled": True, "audit_logging": True},
-        "users": [
-            {"name": "Alice", "role": "admin", "status": "active", "mfa_enabled": True, "has_access": True},
-            {"name": "Bob", "role": "admin", "status": "active", "mfa_enabled": False, "has_access": True},
-            {"name": "Carol", "role": "user", "status": "inactive", "mfa_enabled": False, "has_access": True},
-            {"name": "Dave", "role": "user", "status": "active", "mfa_enabled": True, "has_access": True},
-        ],
-        "projects": [
-            {
-                "name": "PROJ-A",
-                "public_access": False,
-                "individual_permissions": ["carol@acme.com"],
-                "group_permissions": {"engineering": ["view", "edit", "create"], "everyone": ["view"]},
-            },
-            {
-                "name": "PROJ-B",
-                "public_access": True,
-                "individual_permissions": [],
-                "group_permissions": {"Everyone": ["view", "edit"], "admins": ["admin"]},
-            },
-        ],
-    }
-    print(json.dumps(example, indent=2))
+EXAMPLE = {
+    "organization": "Acme Corp",
+    "global_settings": {"mfa_enforced": False, "sso_enabled": True, "audit_logging": True},
+    "users": [{"name": "Alice", "role": "admin", "status": "active", "mfa_enabled": True, "has_access": True},
+              {"name": "Carol", "role": "user", "status": "inactive", "mfa_enabled": False, "has_access": True}],
+    "projects": [{"name": "PROJ-B", "public_access": True, "individual_permissions": ["carol@acme.com"],
+                  "group_permissions": {"Everyone": ["view", "edit"], "admins": ["admin"]}}]}
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Audit Atlassian permission schemes for security compliance."
-    )
-    parser.add_argument("--config", type=str, help="Path to permissions JSON file")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    parser.add_argument("--example", action="store_true", help="Print example config and exit")
-    args = parser.parse_args()
-
-    if args.example:
-        print_example()
-        return
-
-    if not args.config:
-        parser.error("--config is required (use --example to see the expected format)")
-
-    data = load_data(args.config)
-    result = audit_permissions(data)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
+    ap = argparse.ArgumentParser(description="Audit an Atlassian permissions export for security gaps.")
+    ap.add_argument("input", nargs="?", help="permissions JSON file")
+    ap.add_argument("--config", dest="config", help="permissions JSON file (same as positional)")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    ap.add_argument("--example", action="store_true", help="print the input shape and exit")
+    a = ap.parse_args()
+    if a.example:
+        print(json.dumps(EXAMPLE, indent=2))
+        return 0
+    path = a.config or a.input
+    if not path:
+        raise BadInput("no input file given (use --example to see the format)")
+    r = audit(load(path))
+    if a.json or a.format == "json":
+        print(json.dumps(r, indent=2))
     else:
-        print_report(result)
+        print_report(r)
+    return 0 if not r["findings"] else 1
 
 
 if __name__ == "__main__":
     try:
-        main()
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
-        print(f"error: bad input ({type(exc).__name__}): {exc}", file=sys.stderr)
+        sys.exit(main())
+    except BadInput as exc:
+        print(f"error: {exc}", file=sys.stderr)
         sys.exit(2)

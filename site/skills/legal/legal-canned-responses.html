@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Legal Canned Responses - Claude Skills</title>
-  <meta name="description" content="Generate templated responses for common legal inquiries with escalation detection. Use when drafting legal responses.">
+  <meta name="description" content="Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor, privacy, subpoena, insurance) and screen the inquiry text for escalation triggers first. Use when a legal-op">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html">
   <meta property="og:title" content="Legal Canned Responses - Claude Skills">
-  <meta property="og:description" content="Generate templated responses for common legal inquiries with escalation detection. Use when drafting legal responses.">
+  <meta property="og:description" content="Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor, privacy, subpoena, insurance) and screen the inquiry text for escalation triggers first. Use when a legal-op">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Legal Canned Responses", "description": "Generate templated responses for common legal inquiries with escalation detection. Use when drafting legal responses.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Legal Canned Responses", "description": "Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor, privacy, subpoena, insurance) and screen the inquiry text for escalation triggers first. Use when a legal-ops inbox item needs a standard reply, or when you need to decide whether it must go to counsel instead.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Legal Canned Responses</h1>
-    <p class="page-subtitle">Generate templated responses for common legal inquiries with escalation detection. Use when drafting legal responses.</p>
+    <p class="page-subtitle">Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor, privacy, subpoena, insurance) and screen the inquiry text for escalation triggers first. Use when a legal-ops inbox item needs a standard reply, or when you need to decide whether it must go to counsel instead.</p>
     <div class="badge-bar"><span class="badge badge-domain">Legal</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">legal-responses</span><span class="tag">templates</span><span class="tag">escalation</span><span class="tag">legal-ops</span><span class="tag">intake</span></div>
   </div>
@@ -393,24 +395,24 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Legal Canned Responses (Legal domain).
 
-Generate templated responses for common legal inquiries with escalation detection. Use when drafting legal responses.
+Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor, privacy, subpoena, insurance) and screen the inquiry text for escalation triggers first. Use when a legal-ops inbox item needs a standard reply, or when you need to decide whether it must go to counsel instead.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Production-ready toolkit for generating templated 
 
 ## Your Key Capabilities
-- 1. Response Generator (`scripts/response_generator.py`)
-- 2. Escalation Detector (`scripts/escalation_detector.py`)
+- 1. Escalation Detector (`scripts/escalation_detector.py`)
+- 2. Response Generator (`scripts/response_generator.py`)
 - Template Lifecycle
 - Response Generation Workflow
 - DSR Sub-Types
 - Discovery/Litigation Hold Sub-Types
 
 ## Frameworks &amp; Templates You Know
+- fix: route to General Counsel (Immediate); send no templated reply
 - Template Lifecycle
 - 5. **Feedback** -- Track usage and collect feedback on template effectiveness
 - 7. **Retirement** -- Archive templates that are no longer applicable
 - 1. **Stop** -- Do not send any templated response
-- - **Template Coverage**: Templates cover 80%+ of recurring legal inquiry types
 
 ## How to Help
 When the user asks for help in this domain:
@@ -430,24 +432,24 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Legal Canned Responses (Legal domain).
 
-Generate templated responses for common legal inquiries with escalation detection. Use when drafting legal responses.
+Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor, privacy, subpoena, insurance) and screen the inquiry text for escalation triggers first. Use when a legal-ops inbox item needs a standard reply, or when you need to decide whether it must go to counsel instead.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Production-ready toolkit for generating templated 
 
 ## Your Key Capabilities
-- 1. Response Generator (`scripts/response_generator.py`)
-- 2. Escalation Detector (`scripts/escalation_detector.py`)
+- 1. Escalation Detector (`scripts/escalation_detector.py`)
+- 2. Response Generator (`scripts/response_generator.py`)
 - Template Lifecycle
 - Response Generation Workflow
 - DSR Sub-Types
 - Discovery/Litigation Hold Sub-Types
 
 ## Frameworks &amp; Templates You Know
+- fix: route to General Counsel (Immediate); send no templated reply
 - Template Lifecycle
 - 5. **Feedback** -- Track usage and collect feedback on template effectiveness
 - 7. **Retirement** -- Archive templates that are no longer applicable
 - 1. **Stop** -- Do not send any templated response
-- - **Template Coverage**: Templates cover 80%+ of recurring legal inquiry types
 
 ## How to Help
 When the user asks for help in this domain:
@@ -502,49 +504,65 @@ Before generating the response, settle the inputs below. When one is missing or 
 
 - **Inquiry category + sub-type:** DSR-acknowledgment vs subpoena-objection select completely different templates.
 - **The raw inquiry text:** required to run escalation detection first; a litigation, regulator, law-enforcement, or press trigger means STOP and route to counsel, not a templated reply.
-- **Substitution variables:** requestor name, dates, matter, and regulation — populate the response; missing values leave placeholders and the wrong timelines (GDPR 30-day vs CCPA 45-day).
+- **Substitution variables:** requestor name, dates, matter, and regulation — populate the response; missing values leave placeholders and the wrong timelines (GDPR one month, Art. 12(3), vs CCPA 45 days).
 
 Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
 
 ## Tools
 
-### 1. Response Generator (`scripts/response_generator.py`)
+Run from the skill folder. Both tools read only what you give them; nothing is defaulted or invented.
 
-Generate formatted legal responses from templates with variable substitution and escalation detection.
+### 1. Escalation Detector (`scripts/escalation_detector.py`)
 
-```bash
-python scripts/response_generator.py \
-  --category dsr --sub-type acknowledgment \
-  --var requestor_name=&quot;Jane Doe&quot; \
-  --var request_type=&quot;access&quot; \
-  --var request_date=&quot;2026-04-10&quot;
-
-python scripts/response_generator.py \
-  --category nda --sub-type standard-form \
-  --var counterparty=&quot;Acme Corp&quot; \
-  --var purpose=&quot;due diligence&quot; --json
-
-python scripts/response_generator.py \
-  --category discovery --sub-type initial-notice \
-  --var matter_name=&quot;Smith v. Corp&quot; \
-  --var custodians=&quot;Engineering,Sales&quot;
-```
-
-### 2. Escalation Detector (`scripts/escalation_detector.py`)
-
-Analyze inquiry text for escalation triggers and recommend routing.
+Screen the inquiry first. Input is a file, stdin (`-`) or `--text`.
 
 ```bash
-python scripts/escalation_detector.py \
-  --text &quot;We received a subpoena from the DOJ regarding our pricing practices&quot;
-
-python scripts/escalation_detector.py \
-  --text &quot;A reporter from the Wall Street Journal is asking about our data practices&quot; --json
-
-python scripts/escalation_detector.py \
-  --category vendor \
-  --text &quot;The vendor is threatening litigation over the contract dispute&quot;
+python3 scripts/escalation_detector.py assets/flawed_inquiry.txt
+python3 scripts/escalation_detector.py --text &quot;The vendor is threatening litigation&quot; --category vendor --format json
 ```
+
+Real output (excerpt) for `assets/flawed_inquiry.txt`:
+
+```
+Read: 31 words; category: none (universal triggers only)
+ESCALATE (CRITICAL): 3 trigger(s) (3 universal, 0 category)
+  [CRITICAL] UT-003 Government or Law Enforcement: matched &quot;doj&quot;
+      fix: route to General Counsel (Immediate); send no templated reply
+  [HIGH] UT-006 Media Attention: matched &quot;reporter&quot;
+```
+
+A clean result means &quot;no keyword matched&quot;, not &quot;safe&quot;: the detector is a keyword heuristic and misses paraphrase.
+
+### 2. Response Generator (`scripts/response_generator.py`)
+
+Fills a template from your `--var KEY=VALUE` pairs. Unfilled placeholders stay visible as `[[MISSING: name]]`. List a template&#x27;s variables with `--list`.
+
+```bash
+python3 scripts/response_generator.py --category dsr --sub-type acknowledgment --list
+python3 scripts/response_generator.py --category dsr --sub-type acknowledgment \
+  --var requestor_name=&quot;Jane Doe&quot; --var request_date=2026-04-10 --var request_type=access \
+  --var ref_number=DSR-2026-0042 --var sender_name=&quot;Priya Shah&quot; --var sender_title=&quot;Privacy Operations Lead&quot;
+```
+
+Real output (excerpt) when variables are missing:
+
+```
+MISSING VARIABLES: request_date, request_type, ref_number, sender_name, sender_title
+  fix: Add --var request_date=&lt;value&gt;
+FIX 5 missing variable(s): request_date, request_type, ref_number, sender_name, sender_title
+```
+
+The `subpoena` category always ends `BLOCKED: ... FOR COUNSEL REVIEW ONLY`.
+
+## Exit Codes
+
+| Code | escalation_detector | response_generator |
+|------|---------------------|--------------------|
+| 0 | no keyword trigger matched | complete draft, every variable filled |
+| 1 | escalate: at least one trigger matched | missing or unused variables, or `subpoena` category (counsel only) |
+| 2 | empty/unreadable input | unknown category/sub-type, malformed `--var` |
+
+Both accept `--format text|json` (`--json` is an alias). Samples and the run list are in `assets/` and `assets/contract.json`.
 
 ## Reference Guides
 
@@ -642,9 +660,7 @@ python scripts/escalation_detector.py \
 
 ## Success Criteria
 
-- **Response Time**: Templated responses generated within 5 minutes vs. 30+ minutes manual drafting
-- **Escalation Accuracy**: 100% of genuine escalation triggers detected (zero false negatives on CRITICAL triggers)
-- **Template Coverage**: Templates cover 80%+ of recurring legal inquiry types
+- **Escalation Accuracy**: every CRITICAL trigger phrase in `scripts/escalation_detector.py` is matched; paraphrase is not, so a human reads the inquiry too
 - **Consistency**: All responses within a category use consistent language, tone, and legal caveats
 - **Audit Trail**: Every generated response logged with category, sub-type, date, and escalation status
 
@@ -673,42 +689,6 @@ python scripts/escalation_detector.py \
 | Hardcoding organization details in templates | Templates become non-portable; updates missed | Use variable substitution; maintain variables in configuration |
 | Skipping identity verification for DSRs | GDPR/CCPA require verification before fulfillment | Always send verification sub-type before fulfillment |
 
-## Tool Reference
-
-### `scripts/response_generator.py`
-
-Generate formatted legal responses with variable substitution.
-
-```
-usage: response_generator.py [-h] [--json]
-                              --category {dsr,discovery,privacy,vendor,nda,subpoena,insurance}
-                              --sub-type SUB_TYPE
-                              [--var KEY=VALUE [KEY=VALUE ...]]
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output in JSON format
-  --category            Response category
-  --sub-type            Response sub-type within category
-  --var                 Variable substitution as KEY=VALUE pairs
-```
-
-### `scripts/escalation_detector.py`
-
-Analyze inquiry text for escalation triggers.
-
-```
-usage: escalation_detector.py [-h] [--json]
-                               --text TEXT
-                               [--category {dsr,discovery,privacy,vendor,nda,subpoena,insurance}]
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output in JSON format
-  --text                Inquiry text to analyze for escalation triggers
-  --category            Optional category for category-specific trigger detection
-```
-
 ---
 
 ## What I Need You to Do
@@ -735,7 +715,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Legal Canned Responses&quot;**
-   - Description: &quot;Generate templated responses for common legal inquiries with escalation detection. Use when drafting legal responses.&quot;
+   - Description: &quot;Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor, privacy, subpoena, insurance) and screen the inquiry text for escalation triggers first. Use when a legal-ops inbox item needs a standard reply, or when you need to decide whether it must go to counsel instead.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -785,49 +765,65 @@ Before generating the response, settle the inputs below. When one is missing or 
 
 - **Inquiry category + sub-type:** DSR-acknowledgment vs subpoena-objection select completely different templates.
 - **The raw inquiry text:** required to run escalation detection first; a litigation, regulator, law-enforcement, or press trigger means STOP and route to counsel, not a templated reply.
-- **Substitution variables:** requestor name, dates, matter, and regulation — populate the response; missing values leave placeholders and the wrong timelines (GDPR 30-day vs CCPA 45-day).
+- **Substitution variables:** requestor name, dates, matter, and regulation — populate the response; missing values leave placeholders and the wrong timelines (GDPR one month, Art. 12(3), vs CCPA 45 days).
 
 Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
 
 ## Tools
 
-### 1. Response Generator (`scripts/response_generator.py`)
+Run from the skill folder. Both tools read only what you give them; nothing is defaulted or invented.
 
-Generate formatted legal responses from templates with variable substitution and escalation detection.
+### 1. Escalation Detector (`scripts/escalation_detector.py`)
 
-```bash
-python scripts/response_generator.py \
-  --category dsr --sub-type acknowledgment \
-  --var requestor_name=&quot;Jane Doe&quot; \
-  --var request_type=&quot;access&quot; \
-  --var request_date=&quot;2026-04-10&quot;
-
-python scripts/response_generator.py \
-  --category nda --sub-type standard-form \
-  --var counterparty=&quot;Acme Corp&quot; \
-  --var purpose=&quot;due diligence&quot; --json
-
-python scripts/response_generator.py \
-  --category discovery --sub-type initial-notice \
-  --var matter_name=&quot;Smith v. Corp&quot; \
-  --var custodians=&quot;Engineering,Sales&quot;
-```
-
-### 2. Escalation Detector (`scripts/escalation_detector.py`)
-
-Analyze inquiry text for escalation triggers and recommend routing.
+Screen the inquiry first. Input is a file, stdin (`-`) or `--text`.
 
 ```bash
-python scripts/escalation_detector.py \
-  --text &quot;We received a subpoena from the DOJ regarding our pricing practices&quot;
-
-python scripts/escalation_detector.py \
-  --text &quot;A reporter from the Wall Street Journal is asking about our data practices&quot; --json
-
-python scripts/escalation_detector.py \
-  --category vendor \
-  --text &quot;The vendor is threatening litigation over the contract dispute&quot;
+python3 scripts/escalation_detector.py assets/flawed_inquiry.txt
+python3 scripts/escalation_detector.py --text &quot;The vendor is threatening litigation&quot; --category vendor --format json
 ```
+
+Real output (excerpt) for `assets/flawed_inquiry.txt`:
+
+```
+Read: 31 words; category: none (universal triggers only)
+ESCALATE (CRITICAL): 3 trigger(s) (3 universal, 0 category)
+  [CRITICAL] UT-003 Government or Law Enforcement: matched &quot;doj&quot;
+      fix: route to General Counsel (Immediate); send no templated reply
+  [HIGH] UT-006 Media Attention: matched &quot;reporter&quot;
+```
+
+A clean result means &quot;no keyword matched&quot;, not &quot;safe&quot;: the detector is a keyword heuristic and misses paraphrase.
+
+### 2. Response Generator (`scripts/response_generator.py`)
+
+Fills a template from your `--var KEY=VALUE` pairs. Unfilled placeholders stay visible as `[[MISSING: name]]`. List a template&#x27;s variables with `--list`.
+
+```bash
+python3 scripts/response_generator.py --category dsr --sub-type acknowledgment --list
+python3 scripts/response_generator.py --category dsr --sub-type acknowledgment \
+  --var requestor_name=&quot;Jane Doe&quot; --var request_date=2026-04-10 --var request_type=access \
+  --var ref_number=DSR-2026-0042 --var sender_name=&quot;Priya Shah&quot; --var sender_title=&quot;Privacy Operations Lead&quot;
+```
+
+Real output (excerpt) when variables are missing:
+
+```
+MISSING VARIABLES: request_date, request_type, ref_number, sender_name, sender_title
+  fix: Add --var request_date=&lt;value&gt;
+FIX 5 missing variable(s): request_date, request_type, ref_number, sender_name, sender_title
+```
+
+The `subpoena` category always ends `BLOCKED: ... FOR COUNSEL REVIEW ONLY`.
+
+## Exit Codes
+
+| Code | escalation_detector | response_generator |
+|------|---------------------|--------------------|
+| 0 | no keyword trigger matched | complete draft, every variable filled |
+| 1 | escalate: at least one trigger matched | missing or unused variables, or `subpoena` category (counsel only) |
+| 2 | empty/unreadable input | unknown category/sub-type, malformed `--var` |
+
+Both accept `--format text|json` (`--json` is an alias). Samples and the run list are in `assets/` and `assets/contract.json`.
 
 ## Reference Guides
 
@@ -925,9 +921,7 @@ python scripts/escalation_detector.py \
 
 ## Success Criteria
 
-- **Response Time**: Templated responses generated within 5 minutes vs. 30+ minutes manual drafting
-- **Escalation Accuracy**: 100% of genuine escalation triggers detected (zero false negatives on CRITICAL triggers)
-- **Template Coverage**: Templates cover 80%+ of recurring legal inquiry types
+- **Escalation Accuracy**: every CRITICAL trigger phrase in `scripts/escalation_detector.py` is matched; paraphrase is not, so a human reads the inquiry too
 - **Consistency**: All responses within a category use consistent language, tone, and legal caveats
 - **Audit Trail**: Every generated response logged with category, sub-type, date, and escalation status
 
@@ -956,42 +950,6 @@ python scripts/escalation_detector.py \
 | Hardcoding organization details in templates | Templates become non-portable; updates missed | Use variable substitution; maintain variables in configuration |
 | Skipping identity verification for DSRs | GDPR/CCPA require verification before fulfillment | Always send verification sub-type before fulfillment |
 
-## Tool Reference
-
-### `scripts/response_generator.py`
-
-Generate formatted legal responses with variable substitution.
-
-```
-usage: response_generator.py [-h] [--json]
-                              --category {dsr,discovery,privacy,vendor,nda,subpoena,insurance}
-                              --sub-type SUB_TYPE
-                              [--var KEY=VALUE [KEY=VALUE ...]]
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output in JSON format
-  --category            Response category
-  --sub-type            Response sub-type within category
-  --var                 Variable substitution as KEY=VALUE pairs
-```
-
-### `scripts/escalation_detector.py`
-
-Analyze inquiry text for escalation triggers.
-
-```
-usage: escalation_detector.py [-h] [--json]
-                               --text TEXT
-                               [--category {dsr,discovery,privacy,vendor,nda,subpoena,insurance}]
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output in JSON format
-  --text                Inquiry text to analyze for escalation triggers
-  --category            Optional category for category-specific trigger detection
-```
-
 ---
 
 ## What I Need You to Do
@@ -1018,7 +976,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Legal Canned Responses&quot;**
-   - Description: &quot;Generate templated responses for common legal inquiries with escalation detection. Use when drafting legal responses.&quot;
+   - Description: &quot;Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor, privacy, subpoena, insurance) and screen the inquiry text for escalation triggers first. Use when a legal-ops inbox item needs a standard reply, or when you need to decide whether it must go to counsel instead.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1079,7 +1037,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python legal/legal-canned-responses/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Contract review assistant analyzing agreements against playbooks. GREEN/YELLOW/RED severity. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Data breach incident response with ENISA severity scoring, notification timelines, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk registers, and EDPB...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Prepare structured briefings for meetings with legal relevance and track action items. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Adversarial verification for AI-generated legal content. Use when fact-checking legal documents,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-risk-assessment.html" class="skill-card" style="text-decoration:none"><h3>Legal Risk Assessment</h3><p>Structured legal risk assessment with 5x5 Severity x Likelihood matrix. Use for risk scoring,...</p></a></div>
+  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Scans a contract text file for risky clauses (uncapped liability, one-sided indemnity, broad IP...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Scores a personal data breach with the ENISA severity formula, lists the notification duties for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 DPIA toolkit: screens a processing description against the Art. 35(3) triggers and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Builds a legal meeting briefing from a meeting file, lists every unfilled section as a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Pattern-screens AI-generated legal text for out-of-range article numbers, guidance stated as...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-risk-assessment.html" class="skill-card" style="text-decoration:none"><h3>Legal Risk Assessment</h3><p>Scores legal risks on a 5x5 Severity x Likelihood matrix, validates risk registers and writes...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/legal/legal-canned-responses/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

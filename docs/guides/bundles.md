@@ -140,5 +140,7 @@ done
 Or use the installer:
 
 ```bash
-python Claude-Skills/scripts/skill-installer.py install senior-frontend a11y-audit tdd-guide --agent claude
+for s in senior-frontend a11y-audit tdd-guide; do
+  python3 Claude-Skills/scripts/skill-installer.py install "$s" --agent claude --force
+done
 ```

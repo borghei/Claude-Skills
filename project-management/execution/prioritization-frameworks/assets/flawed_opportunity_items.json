@@ -1,0 +1,6 @@
+{"items": [
+  {"name": "Finding products quickly", "importance": 9, "satisfaction": 0.3},
+  {"name": "Tracking order status", "importance": 8, "satisfaction": 1},
+  {"name": "Managing returns", "importance": 6, "satisfaction": 0.4},
+  {"name": "Saving favorites", "importance": 6, "satisfaction": 0.4}
+]}

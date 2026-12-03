@@ -97,21 +97,54 @@ def calculate_journey_metrics(stages: List[Dict]) -> Dict:
     }
 
 
+def _thin(text) -> bool:
+    """True for placeholder text: under 3 characters or without a single letter ('x', '-', '1')."""
+    t = str(text).strip()
+    return len(t) < 3 or not any(c.isalpha() for c in t)
+
+
 def find_gaps(journey: Dict, custom: bool) -> List[Dict]:
-    """Findings: low points with no opportunity (fail) or no recorded pain point (warn)."""
+    """Findings, each quoting the input and giving a fix. 'fail' sets exit 1, 'warn' does not."""
     findings = []
+
+    def add(level, rule, stage, message, fix):
+        findings.append({"level": level, "rule": rule, "stage": stage, "message": message, "fix": fix})
+
     for stage in journey["stages"]:
-        if stage["emotions"]["score"] > LOW_POINT:
+        name = stage["name"]
+        label = stage["emotions"].get("label") or ""
+        score = stage["emotions"]["score"]
+        if custom:
+            for key in ("actions", "touchpoints", "pain_points", "opportunities"):
+                for text in stage.get(key, []):
+                    if not isinstance(text, str) or _thin(text):
+                        add("fail", "placeholder-text", name, f"{key} contains {text!r}, which says nothing",
+                            f"replace {text!r} with a concrete observation (who did what, how often)")
+            if not stage.get("actions") and not stage.get("touchpoints"):
+                add("warn", "empty-stage", name, "stage has no actions and no touchpoints",
+                    f"list what the user does in '{name}' and where (screen, email, call)")
+        if score > LOW_POINT:
             continue
+        pains = stage.get("pain_points") or []
+        quote = pains[0] if pains else label
         if not stage.get("opportunities"):
-            findings.append({"level": "fail", "rule": "unaddressed-low-point", "stage": stage["name"],
-                             "message": "emotion is at or below 2 and no opportunity is recorded"})
-        if not stage.get("pain_points"):
-            findings.append({"level": "warn", "rule": "unexplained-low-point", "stage": stage["name"],
-                             "message": "emotion is at or below 2 but no pain point says why"})
-    if custom and not journey.get("evidence"):
-        findings.append({"level": "warn", "rule": "no-evidence", "stage": None,
-                         "message": "no 'evidence' field: name the interviews, tickets or analytics behind this map"})
+            target = f'"{quote}"' if quote else "this low point"
+            add("fail", "unaddressed-low-point", name,
+                f"emotion is {score}/5 ({label!r}) and no opportunity is recorded",
+                f"add at least one opportunity under '{name}' that removes {target}, or record why the team accepts it")
+        if not pains:
+            add("warn", "unexplained-low-point", name, f"emotion is {score}/5 ({label!r}) but no pain point says why",
+                f"add the pain point behind {label!r} with its source (interview, ticket count)" if label
+                else f"add the pain point behind the {score}/5 score with its source")
+    scores = [s["emotions"]["score"] for s in journey["stages"]]
+    if custom and len(scores) > 2 and len(set(scores)) == 1:
+        add("warn", "flat-curve", None, f"every stage scores {scores[0]}/5, so the map cannot point to a stage to fix",
+            "re-score each stage from the evidence; if users really feel the same throughout, say so in 'evidence'")
+    evidence = journey.get("evidence")
+    if custom and (not evidence or len(str(evidence).strip()) < 15):
+        add("warn", "no-evidence", None,
+            "no usable 'evidence' field" if not evidence else f"evidence is {evidence!r}",
+            "name the interviews, tickets or analytics behind this map, e.g. '12 interviews (Oct 2026), 340 tickets'")
     return findings
 
 
@@ -168,6 +201,7 @@ def format_findings(findings: List[Dict]) -> str:
     for f in findings:
         where = f" [{f['stage']}]" if f["stage"] else ""
         lines.append(f"    {f['level'].upper():<4} {f['rule']}{where}: {f['message']}")
+        lines.append(f"         fix: {f['fix']}")
     return "\n".join(lines)
 
 
@@ -210,13 +244,22 @@ Exit codes: 0 mapped, 1 a low point (emotion <= 2) has no opportunity, 2 bad inp
     findings = find_gaps(journey, custom=bool(args.stages))
 
     if as_json:
-        output = {"journey": journey, "metrics": metrics}
+        fails = sum(f["level"] == "fail" for f in findings)
+        output = {"verdict": f"FIX {fails} issues" if fails else "PASS", "journey": journey, "metrics": metrics}
+        if args.template:
+            output["note"] = "TEMPLATE: a starting point, not your data"
         if findings:
             output["findings"] = findings
         print(json.dumps(output, indent=2))
     else:
+        if args.template:
+            print("TEMPLATE: a starting point, not your data. Copy it to JSON, replace every stage with research, run --stages.\n")
         print(format_human_output(journey, metrics) + format_findings(findings))
-    return 1 if any(f["level"] == "fail" for f in findings) else 0
+    fails = sum(f["level"] == "fail" for f in findings)
+    if not as_json:
+        print(f"\n  {'FIX ' + str(fails) + ' issues' if fails else 'PASS'}"
+              f"{' (' + str(len(findings) - fails) + ' warnings)' if fails != len(findings) else ''}")
+    return 1 if fails else 0
 
 
 if __name__ == "__main__":

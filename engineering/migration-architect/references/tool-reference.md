@@ -8,7 +8,7 @@ Read this when running, configuring, or debugging the three scripts — full pur
 
 **Usage:**
 ```bash
-python scripts/migration_planner.py --input <spec.json> [--output <plan.json>] [--format <format>] [--validate]
+python3 scripts/migration_planner.py --input <spec.json> [--output <plan.json>] [--format <format>] [--validate]
 ```
 
 **Flags/Parameters:**
@@ -17,7 +17,7 @@ python scripts/migration_planner.py --input <spec.json> [--output <plan.json>] [
 |------|----------|---------|-------------|
 | `--input`, `-i` | Yes | -- | Input migration specification file (JSON). Must contain `type`, `source`, and `target` fields. |
 | `--output`, `-o` | No | stdout | Output file path for the migration plan (JSON). Text output saved to same path with `.txt` extension when format includes text. |
-| `--format`, `-f` | No | `both` | Output format. Choices: `json`, `text`, `both`. |
+| `--format`, `-f` | No | `text` | Output format. Choices: `json`, `text`, `both`. |
 | `--validate` | No | false | Validate the migration specification without generating a plan. Exits with 0 if valid. |
 
 **Input Specification Fields:**
@@ -33,7 +33,7 @@ python scripts/migration_planner.py --input <spec.json> [--output <plan.json>] [
 
 **Example:**
 ```bash
-python scripts/migration_planner.py --input migration_spec.json --output plan.json --format both
+python3 scripts/migration_planner.py --input migration_spec.json --output plan.json --format both
 ```
 
 **Output Formats:**
@@ -48,7 +48,7 @@ python scripts/migration_planner.py --input migration_spec.json --output plan.js
 
 **Usage:**
 ```bash
-python scripts/compatibility_checker.py --before <old.json> --after <new.json> [--type <schema_type>] [--output <report.json>] [--format <format>]
+python3 scripts/compatibility_checker.py --before <old.json> --after <new.json> [--type <schema_type>] [--output <report.json>] [--format <format>]
 ```
 
 **Flags/Parameters:**
@@ -59,7 +59,7 @@ python scripts/compatibility_checker.py --before <old.json> --after <new.json> [
 | `--after` | Yes | -- | Path to the after/new schema file (JSON). |
 | `--type` | No | `database` | Schema type to analyze. Choices: `database`, `api`. |
 | `--output`, `-o` | No | stdout | Output file path for the compatibility report (JSON). |
-| `--format`, `-f` | No | `both` | Output format. Choices: `json`, `text`, `both`. |
+| `--format`, `-f` | No | `text` | Output format. Choices: `json`, `text`, `both`. |
 
 **Input Schema Format (database):** JSON with a `tables` object where each key is a table name containing `columns` (with `type`, `nullable`, `length`, `default` per column) and `constraints` (with `primary_key`, `foreign_key`, `unique`, `check`, `index` arrays).
 
@@ -67,7 +67,7 @@ python scripts/compatibility_checker.py --before <old.json> --after <new.json> [
 
 **Example:**
 ```bash
-python scripts/compatibility_checker.py --before v1_schema.json --after v2_schema.json --type database --format json
+python3 scripts/compatibility_checker.py --before v1_schema.json --after v2_schema.json --type database --format json
 ```
 
 **Output Formats:**
@@ -82,7 +82,7 @@ python scripts/compatibility_checker.py --before v1_schema.json --after v2_schem
 
 **Usage:**
 ```bash
-python scripts/rollback_generator.py --input <plan.json> [--output <runbook.json>] [--format <format>]
+python3 scripts/rollback_generator.py --input <plan.json> [--output <runbook.json>] [--format <format>]
 ```
 
 **Flags/Parameters:**
@@ -91,12 +91,12 @@ python scripts/rollback_generator.py --input <plan.json> [--output <runbook.json
 |------|----------|---------|-------------|
 | `--input`, `-i` | Yes | -- | Input migration plan file (JSON). Expects output from `migration_planner.py` or any JSON with `migration_id`, `migration_type`, and `phases` fields. |
 | `--output`, `-o` | No | stdout | Output file path for the rollback runbook (JSON). |
-| `--format`, `-f` | No | `both` | Output format. Choices: `json`, `text`, `both`. |
+| `--format`, `-f` | No | `text` | Output format. Choices: `json`, `text`, `both`. |
 
 **Example:**
 ```bash
-python scripts/migration_planner.py --input spec.json --output plan.json --format json
-python scripts/rollback_generator.py --input plan.json --output runbook.json --format both
+python3 scripts/migration_planner.py --input spec.json --output plan.json --format json
+python3 scripts/rollback_generator.py --input plan.json --output runbook.json --format both
 ```
 
 **Output Formats:**

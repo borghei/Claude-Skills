@@ -1,0 +1,14 @@
+# Sound: every SOC 2 and ISO 27001 requirement answered and true
+controls:
+  info_security_policy: true
+  access_controls: true
+  encryption_at_rest: true
+  encryption_in_transit: true
+  logging_monitoring: true
+  incident_response: true
+  vulnerability_management: true
+  change_management: true
+  vendor_management: true
+  backup_dr_tested: true
+  risk_assessment_annual: true
+  isms_internal_audit: true

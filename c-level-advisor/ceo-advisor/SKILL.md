@@ -10,7 +10,7 @@ metadata:
   author: borghei
   category: c-level
   domain: ceo-leadership
-  updated: 2025-10-20
+  updated: 2026-12-03
   python-tools: strategy_analyzer.py, financial_scenario_analyzer.py
   frameworks: executive-decision-framework, board-governance, investor-relations
   tags:
@@ -42,15 +42,15 @@ If `~/.claude/company-context.md` exists (written by `cs-onboard`), start from i
 
 ### For Strategic Planning
 ```bash
-python scripts/strategy_analyzer.py
+python3 scripts/strategy_analyzer.py assets/sample_company.json
 ```
-Analyzes strategic position and generates actionable recommendations.
+Scores your leadership team's 0-100 factor ratings, flags weak factors and strong competitive forces, and ranks initiatives. Copy `assets/sample_company.json` and replace the values with your own.
 
 ### For Financial Scenarios
 ```bash
-python scripts/financial_scenario_analyzer.py
+python3 scripts/financial_scenario_analyzer.py assets/sample_scenarios.json
 ```
-Models different business scenarios with risk-adjusted projections.
+Projects your base case under weighted scenarios and flags cash-outs, short runway and negative NPV. Copy `assets/sample_scenarios.json` and replace the values with your own. Input schemas and exit codes are under [Tool Reference](#tool-reference).
 
 ### For Decision Making
 Review `references/executive_decision_framework.md` for structured decision processes.
@@ -101,11 +101,13 @@ Q4: Communication & Launch
 ### 2. Capital & Resource Management
 
 #### Capital Allocation Framework
-```python
-# Run financial scenario analysis
-python scripts/financial_scenario_analyzer.py
+```bash
+# Run financial scenario analysis on your own base case and scenarios
+python3 scripts/financial_scenario_analyzer.py assets/sample_scenarios.json
+```
 
-# Allocation priorities:
+```text
+Allocation priorities:
 1. Core Operations (40-50%)
 2. Growth Investments (25-35%)
 3. Innovation/R&D (10-15%)
@@ -539,37 +541,94 @@ From `references/board_governance_investor_relations.md`:
 
 ## Tool Reference
 
+Both tools read a JSON file (positional path, `--input FILE`, or `-` for stdin), print text by default or JSON with `--format json` (`--json` is a legacy alias), and run on built-in example data only with `--demo`, which is labelled `DEMO DATA`. Neither tool fills a missing value with a default: what was read and what was missing are listed at the top of every report. Standard library only, no network.
+
+| Exit code | Meaning |
+|---|---|
+| `0` | `PASS`: no findings |
+| `1` | `FIX n issues`: findings to act on, each with the input value, the rule, and a fix |
+| `2` | `BLOCKED: <reason>`: missing, empty, non-JSON or wrong-shape input (one line, no traceback) |
+
+All thresholds are internal heuristics, not external benchmarks, and are labelled that way in the output.
+
 ### strategy_analyzer.py
 
-Comprehensive strategic position analysis across 5 pillars (market position, financial health, operational excellence, organizational capability, growth potential). Applies Porter's Five Forces, SWOT, and BCG matrix.
+Scores the leadership team's self-assessed factors (0-100, higher = stronger) across five weighted pillars, reads competitive-force ratings and a product portfolio, and ranks initiatives for the weakest pillars.
 
 ```bash
-# Run with demo data
-python scripts/strategy_analyzer.py
-
-# Run with custom company data (JSON)
-python scripts/strategy_analyzer.py < company_data.json
+python3 scripts/strategy_analyzer.py assets/sample_company.json            # exit 0
+python3 scripts/strategy_analyzer.py assets/flawed_company.json            # exit 1
+python3 scripts/strategy_analyzer.py assets/flawed_company.json --format json
+python3 scripts/strategy_analyzer.py assets/malformed_company.json         # exit 2
 ```
 
-**Input format**: JSON with `market_position`, `financial_health`, `organizational_capability`, `growth_potential`, `competitive_forces` objects. Each contains factor scores (0-100).
+**Input schema** (full version in `--help`):
 
-**Output**: Strategic health score (0-100), pillar-level analysis, strategic options ranked by priority, risk assessment, and 4-phase roadmap.
+| Key | Type | Notes |
+|---|---|---|
+| `company` | text | optional |
+| `market_position` | object | `market_share`, `brand_strength`, `competitive_advantage`, `customer_loyalty` (0-100) |
+| `financial_health` | object | `revenue_growth`, `profitability`, `cash_flow`, `unit_economics` |
+| `operational_excellence` | object | `efficiency`, `quality`, `scalability`, `innovation` |
+| `organizational_capability` | object | `talent`, `culture`, `leadership`, `agility` |
+| `growth_potential` | object | `market_size`, `expansion_opportunities`, `product_pipeline`, `partnerships` |
+| `competitive_forces` | object, optional | `rivalry`, `suppliers`, `buyers`, `substitutes`, `new_entrants` (0-100, higher = stronger force) |
+| `products` | list, optional | `{name, market_growth_pct, relative_market_share}`; relative share = yours / largest competitor's |
+| `swot` | object, optional | four lists of text, echoed into the report |
+
+**Findings** (heuristics): a factor below 40; a pillar below 50 with no factor already flagged; fewer than 15 of 20 factors scored (below 10, no overall score is shown); a competitive force at 70 or more; a product with market growth under 10% and relative share under 1.0 (the conventional growth-share matrix cut-offs). Pillar weights: market 25%, financial 25%, operations 20%, organization 20%, growth 10%. Missing factors are left out of every average, never counted as zero.
+
+Excerpt from `assets/flawed_company.json`:
+
+```text
+FIX 8 issues: Brightline Robotics strategic position
+Read: 12 of 20 factors; 4 of 5 competitive forces; 2 product(s) classified
+Strategic health score: 43.3/100 (Weak), from self-assessed factors, 60% coverage
+| market_position | 25% | 35.0 | Weak | 3/4 |
+| operational_excellence | 20% | n/a | not scored | 0/4 |
+...
+3. [weak-factor] financial_health.profitability = 25
+   Rule: factor below 40 (heuristic)
+   Fix: Rank products and segments by contribution margin and reprice or stop the bottom one this quarter.
+```
 
 ### financial_scenario_analyzer.py
 
-Models multiple financial scenarios with NPV, IRR, break-even analysis, and risk-adjusted returns.
+Projects three years of revenue, EBITDA, free cash flow and cash balance per scenario, finds the month cash runs out, and computes NPV (plus IRR when `initial_investment` and `exit_revenue_multiple` are given), a probability-weighted NPV and a sensitivity table. Each year is computed from the base year, so growth is never compounded twice.
 
 ```bash
-# Run with demo scenarios
-python scripts/financial_scenario_analyzer.py
-
-# Run with custom base case and scenarios (JSON)
-python scripts/financial_scenario_analyzer.py < scenarios.json
+python3 scripts/financial_scenario_analyzer.py assets/sample_scenarios.json      # exit 0
+python3 scripts/financial_scenario_analyzer.py assets/flawed_scenarios.json      # exit 1
+python3 scripts/financial_scenario_analyzer.py assets/flawed_scenarios.json --format json
+python3 scripts/financial_scenario_analyzer.py assets/malformed_scenarios.json   # exit 2
 ```
 
-**Input format**: JSON with `base_case` (revenue, cogs, operating_expenses, cash, burn_rate, valuation) and `scenarios` array (each with name, probability, growth_model, growth_rate, changes).
+**Input schema** (full version in `--help`):
 
-**Output**: Base case summary, per-scenario projections (3-year), NPV, IRR, break-even month, risk-adjusted expected value, and recommended scenario.
+| Key | Type | Notes |
+|---|---|---|
+| `discount_rate` | number | required unless every scenario sets its own (`0.12` = 12%) |
+| `exit_revenue_multiple` | number, optional | terminal value = year-3 revenue x multiple; without it NPV covers 3 years only and is not judged |
+| `initial_investment` | number, optional | t0 outflow; needed for IRR |
+| `policy.min_runway_months` | number, optional | runway floor, default 12 |
+| `base_case` | object | `revenue` (> 0), `cogs`, `operating_expenses`, `cash`; optional `monthly_burn` (else derived from base EBITDA) |
+| `scenarios[]` | list | `name`, `probability` (0-1), `growth_rate`, `opex_growth`; optional `growth_model` (`compound`/`linear`), `cogs_ratio` (else base ratio), `opex_multiplier`, `capex_ratio`, `working_capital_pct` (else excluded), `discount_rate`, `assumptions` |
+
+**Findings** (heuristics): cash balance below zero within 36 months (fix: the amount to raise, when to start, given a ~6-month raise, or the opex cut that avoids it); runway under 12 months at current burn (fix: the burn or raise that gives 18 months); probability-weighted NPV below zero when an exit multiple is given (fix: the opex-growth cut that breaks even); probabilities not summing to 1 (fix: normalised values).
+
+Excerpt from `assets/flawed_scenarios.json`:
+
+```text
+FIX 3 issues: Brightline Robotics financial scenarios
+| Plan | 0.40 | 8,232,000 USD | -86.1% | -16,362,660 USD | 6 | 2,262,937 USD | n/a |
+...
+1. [cash-out] 'Plan' (p=0.40) runs out in month 6, lowest balance -16,362,660 USD; ...
+   Rule: cash balance below 0 within 36 months (heuristic)
+   Fix: Raise at least 16,362,660 USD to fund 'Plan', the most likely scenario that runs out, and start now (a round takes about 6 months, heuristic), or cut base opex by 3,154,552 USD a year (62%). ...
+2. [runway] cash 2,400,000 USD / monthly burn 300,000 USD (input) = 8.0 months
+```
+
+`assets/contract.json` declares every sample run and its expected exit code; check it with `python3 scripts/skill_contract_check.py --skill c-level-advisor/ceo-advisor` from the repository root.
 
 ---
 
@@ -577,7 +636,8 @@ python scripts/financial_scenario_analyzer.py < scenarios.json
 
 | Problem | Likely Cause | Fix |
 |---------|-------------|-----|
-| Strategy analysis scores all pillars as "Adequate" (50) | Default scores used because no data provided | Provide actual pillar data; defaults mask real strengths and weaknesses |
+| Strategy analysis shows "not scored" or a coverage finding | Fewer than half (or three quarters) of the 20 factors were rated | Rate the factors listed under "Missing"; the tool never fills gaps with a default |
+| A tool prints `BLOCKED:` and exits 2 | Input is missing, not JSON, or a field has the wrong type or range | Fix the field named in the message; compare with the matching `assets/sample_*.json` |
 | Board loses confidence in CEO updates | Updates are vague or miss key metrics | Use the 3-sentence executive summary format; lead with numbers, not narratives |
 | Strategic plan exists but execution stalls | No OKR cascade or accountability mechanism | Tie strategy to quarterly rocks; review weekly in L10 meetings |
 | Investor updates generate more questions than answers | Missing key metrics or unclear narrative | Follow Monthly Metrics Package template; include variance explanations for every miss |
@@ -605,7 +665,7 @@ python scripts/financial_scenario_analyzer.py < scenarios.json
 
 **Out of Scope**: Legal advice, regulatory filings, actual fundraising execution, personal coaching beyond frameworks, industry-specific competitive intelligence, board member recruiting.
 
-**Limitations**: Strategy analyzer uses weighted scoring which simplifies complex strategic reality. Financial scenario models use simplified growth projections -- they are directional, not precise forecasts. Crisis playbooks provide structure but cannot predict specific crisis scenarios.
+**Limitations**: Strategy analyzer scores self-assessed ratings, so it is only as honest as the team that rates; its thresholds are heuristics. Financial scenario models use yearly compound or linear growth with no seasonality, debt or tax -- they are directional, not precise forecasts. Crisis playbooks provide structure but cannot predict specific crisis scenarios.
 
 ---
 

@@ -1,9 +1,9 @@
 ---
 name: mcp-server-builder
 description: >
-  Builds MCP servers: OpenAPI-to-tool conversion, tool and schema linting, TypeScript or
-  Python scaffolds, transports. Use when exposing an API to AI agents, building a tool
-  server, or reviewing MCP tool definitions.
+  Converts OpenAPI specs to MCP tool definitions, lints tool names, descriptions and
+  schemas, and scaffolds TypeScript or Python servers. Use when exposing an API to AI
+  agents, building a tool server, or reviewing MCP tool definitions before release.
 license: MIT + Commons Clause
 metadata:
   version: 1.3.0
@@ -56,24 +56,46 @@ Ask about the two or three inputs that matter most for this request, not the who
 # from engineering/mcp-server-builder/; write output outside the repo
 OUT=$(mktemp -d)
 python3 scripts/openapi_converter.py assets/sample_openapi.json --prefix tasks -o "$OUT/tools.json"
-python3 scripts/tool_linter.py "$OUT/tools.json"                # exit 0: no errors, 2 usage-guidance warnings
+python3 scripts/tool_linter.py "$OUT/tools.json"
 python3 scripts/tool_schema_linter.py "$OUT/tools.json"         # exit 1: delete has no confirm gate
 python3 scripts/server_scaffolder.py "$OUT/tools.json" --lang python --output "$OUT/server" --dry-run
 ```
 
+A real run on a deliberately weak file:
+
 ```bash
-python3 scripts/tool_linter.py assets/flawed_tools.json         # exit 1: camelCase name, 1-char description, untyped property
-python3 scripts/tool_schema_linter.py assets/flawed_tools.json  # exit 1: unpaginated list, ungated delete
+python3 scripts/tool_schema_linter.py assets/flawed_tools.json
 ```
+
+```text
+list_all_users
+  W [list-pagination] Tool 'list_all_users' returns a collection but exposes no pagination/limit param (limit, cursor, page_size...). ...
+      fix: In 'list_all_users'.inputSchema.properties add "limit": {"type": "integer", "maximum": 100, "default": 25} and "cursor": {"type": "string"}; say in the description that it returns next_cursor.
+============================================================
+Tools read: 3  Warnings: 2  Info: 3
+FIX 2 warnings, 3 info across 3 tools
+```
+
+Every finding quotes the tool and property from your file and ends with a `fix:` line. The heuristics are name, description and schema based; they prompt a review, they do not prove a defect.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean (linters), or the conversion or scaffold succeeded |
+| 1 | Linters only: findings to fix (`tool_linter.py` errors, or warnings with `--strict`; `tool_schema_linter.py` warnings, or info with `--strict`) |
+| 2 | Unusable input: unreadable or invalid JSON, wrong shape, empty tools array, converter produced no tools, scaffolder run without `--output` or `--dry-run`. One-line message on stderr, no traceback |
+
+All four tools take `--format text|json` (`--json` is a legacy alias). The scaffolder never writes into the current directory unless you pass `--output`.
 
 ## Tools Overview
 
 | Tool | Purpose | Key flags | Exit codes |
 |------|---------|-----------|------------|
-| `scripts/openapi_converter.py` | OpenAPI 3.x / Swagger 2.0 JSON to MCP tool definitions (`{"tools": [...]}`), operationId to snake_case | `spec`, `-o`, `--prefix`, `--filter GET,POST`, `--exclude GLOB`, `--no-source`, `--json` | 0 converted; 2 missing or invalid spec |
-| `scripts/tool_linter.py` | Naming (snake_case, verb_noun), description length and guidance, property types and descriptions | `file`, `--path`, `--strict`, `--json` | 0 no errors (or no warnings with `--strict`); 1 issues; 2 unreadable input |
-| `scripts/tool_schema_linter.py` | Interaction smells: list tools without pagination, destructive tools without a gate, chatty single-item tools, unconstrained inputs | `file`, `--path`, `--strict`, `--json` | 0 no warnings; 1 smells found; 2 unreadable input |
-| `scripts/server_scaffolder.py` | TypeScript or Python server skeleton with one handler stub per tool | `config`, `--lang`, `--output`, `--dry-run`, `--json` | 0 generated; 2 invalid config |
+| `scripts/openapi_converter.py` | OpenAPI 3.x / Swagger 2.0 JSON to MCP tool definitions (`{"tools": [...]}`), operationId to snake_case | `spec`, `-o`, `--prefix`, `--filter GET,POST`, `--exclude GLOB`, `--no-source`, `--format` | 0 converted; 2 missing or invalid spec, or no operations left after filters |
+| `scripts/tool_linter.py` | Naming (snake_case, verb_noun), description length and guidance, property types and descriptions | `file`, `--path`, `--strict`, `--format` | 0 no errors (or no warnings with `--strict`); 1 issues; 2 unreadable input |
+| `scripts/tool_schema_linter.py` | Interaction smells: list tools without pagination, destructive tools without a gate, chatty single-item tools, unconstrained inputs | `file`, `--path`, `--strict`, `--format` | 0 no warnings; 1 smells found; 2 unreadable input |
+| `scripts/server_scaffolder.py` | TypeScript or Python server skeleton with one handler stub per tool | `config`, `--lang`, `--output` (required unless `--dry-run`), `--dry-run`, `--format` | 0 generated; 2 invalid config or no output target |
 
 The linters accept a bare tool, a tool array, or a `{"tools": [...]}` wrapper (converter output); use `--path` for other nesting. The scaffolder takes the converter output directly and derives the server name from the spec title when `name` is absent. Run both linters: they check different things.
 
@@ -114,7 +136,10 @@ The linters accept a bare tool, a tool array, or a `{"tools": [...]}` wrapper (c
 | `scripts/tool_schema_linter.py` | Interaction-design linter |
 | `scripts/server_scaffolder.py` | Server skeleton generator |
 | `assets/sample_openapi.json` | Three-operation Tasks API (list, create, delete) |
+| `assets/sound_tools.json` | Well-formed tool definitions; both linters exit 0 with `--strict` |
 | `assets/flawed_tools.json` | Deliberately weak tool definitions; both linters exit 1 |
+| `assets/malformed_tools.json`, `assets/malformed_openapi.json` | Unusable inputs; every tool exits 2 |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope & Limitations
 

@@ -13,7 +13,7 @@ Hey Claude—I just added the "app-store-optimization" skill. Can you research t
 
 **Example 2: Competitive Keyword Analysis**
 ```
-Hey Claude—I just added the "app-store-optimization" skill. Can you analyze keywords that Todoist, Asana, and Monday.com are using? I want to find gaps and opportunities for my project management app.
+Hey Claude—I just added the "app-store-optimization" skill. Here are the App Store titles and subtitles of Todoist, Asana and Monday.com: which keywords do they share? I want to find gaps and opportunities for my project management app.
 ```
 
 ### Metadata Optimization
@@ -117,7 +117,7 @@ Hey Claude—I just added the "app-store-optimization" skill. Can you generate a
 
 **Example 16: Optimize Launch Timing**
 ```
-Hey Claude—I just added the "app-store-optimization" skill. What's the best day and time to launch my fitness app? I want to maximize visibility and downloads in the first week.
+Hey Claude—I just added the "app-store-optimization" skill. My fitness app launches on 15 March. Here's my listing and what's done so far: what's still missing before I submit?
 ```
 
 **Example 17: Plan Seasonal Campaign**
@@ -181,67 +181,21 @@ Hey Claude—I just added the "app-store-optimization" skill. Can you identify s
 
 ## What You'll Get
 
-### Keyword Research Output
-- Prioritized keyword list with search volume estimates
-- Competition level analysis
-- Relevance scores
-- Long-tail keyword opportunities
-- Strategic recommendations
+Each request runs one or more of the eight tools in `scripts/` on the data you give. They do not fetch
+store pages, rankings or search volumes, so paste or export those figures yourself.
 
-### Metadata Optimization Output
-- Optimized titles (multiple options)
-- Optimized descriptions (short and full)
-- Keyword field optimization (Apple)
-- Character count validation
-- Keyword density analysis
-- Before/after comparison
+| Request | Tool | Output |
+|---|---|---|
+| Keyword research | `keyword_analyzer.py` | Your keywords ranked from the volume, competition and relevance figures you supply |
+| Metadata | `metadata_optimizer.py` | Limit breaches, keyword-field waste, unindexed targets, stuffing, a paste-ready keyword field and title options |
+| Competitors | `competitor_analyzer.py` | Shared title keywords, rating and content gaps from the listings you paste |
+| ASO score | `aso_scorer.py` | A 0-100 score per component, with any metric it could not read listed instead of scored as zero |
+| A/B test | `ab_test_planner.py` | Visitors per variant, duration at your traffic, significance of results |
+| Localization | `localization_helper.py` | Per-locale character-limit breaches and a translator brief (no cost or ROI estimates) |
+| Reviews | `review_analyzer.py` | Sentiment, top issues, feature requests, monthly trend, reply drafts |
+| Launch | `launch_checklist.py` | Submission problems, the open checklist and a timeline back from your launch date |
 
-### Competitor Analysis Output
-- Ranked competitors by ASO strength
-- Common keyword patterns
-- Keyword gaps and opportunities
-- Visual asset assessment
-- Best practices identified
-- Actionable recommendations
-
-### ASO Score Output
-- Overall score (0-100)
-- Breakdown by category (metadata, ratings, keywords, conversion)
-- Strengths and weaknesses
-- Prioritized action items
-- Expected impact of improvements
-
-### A/B Test Output
-- Test design with hypothesis
-- Required sample size calculation
-- Duration estimates
-- Statistical significance analysis
-- Implementation recommendations
-- Learnings and insights
-
-### Localization Output
-- Prioritized target markets
-- Estimated translation costs
-- ROI projections
-- Character limit validation for each language
-- Cultural adaptation recommendations
-- Phased implementation plan
-
-### Review Analysis Output
-- Sentiment distribution (positive/neutral/negative)
-- Common themes and topics
-- Top issues requiring fixes
-- Most requested features
-- Response templates
-- Trend analysis over time
-
-### Launch Planning Output
-- Platform-specific checklists (Apple, Google, Universal)
-- Timeline with milestones
-- Compliance validation
-- Optimal launch timing recommendations
-- Seasonal campaign opportunities
-- Update cadence planning
+Every tool exits 0 when clean, 1 with findings (each with a fix) and 2 on unusable input.
 
 ## Tips for Best Results
 
@@ -259,13 +213,13 @@ Hey Claude—I just added the "app-store-optimization" skill. Can you identify s
 ## Common Workflows
 
 ### New App Launch
-1. Keyword research → Competitor analysis → Metadata optimization → Pre-launch checklist → Launch timing optimization
+1. Keyword research → Competitor analysis → Metadata optimization → Pre-launch checklist
 
 ### Improving Existing App
 1. ASO score calculation → Identify gaps → Metadata optimization → A/B testing → Review analysis → Implement changes
 
 ### International Expansion
-1. Localization planning → Market prioritization → Metadata translation → ROI analysis → Phased rollout
+1. Localization check per locale → Translator brief → Fix limit breaches → Phased rollout
 
 ### Ongoing Optimization
 1. Monthly keyword ranking tracking → Quarterly metadata updates → Continuous A/B testing → Review monitoring → Seasonal campaigns
@@ -275,7 +229,7 @@ Hey Claude—I just added the "app-store-optimization" skill. Can you identify s
 If you need clarification on any aspect of ASO or want to combine multiple analyses, just ask! For example:
 
 ```
-Hey Claude—I just added the "app-store-optimization" skill. Can you create a complete ASO strategy for my new productivity app? I need keyword research, optimized metadata for both stores, a pre-launch checklist, and launch timing recommendations.
+Hey Claude—I just added the "app-store-optimization" skill. Can you create a complete ASO strategy for my new productivity app? I need keyword research, optimized metadata for both stores, and a pre-launch checklist.
 ```
 
 The skill can handle comprehensive, multi-phase ASO projects as well as specific tactical optimizations.

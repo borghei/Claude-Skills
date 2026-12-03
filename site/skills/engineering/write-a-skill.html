@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -510,6 +512,33 @@ python3 engineering/write-a-skill/scripts/skill_lint.py --skill &lt;domain&gt;/&
 python3 engineering/write-a-skill/scripts/description_audit.py --domain &lt;domain&gt; --min-score 70
 ```
 
+Real run against the deliberately flawed fixture (exit 1, first lines of output):
+
+```bash
+python3 engineering/write-a-skill/scripts/skill_lint.py --skill engineering/write-a-skill/assets/flawed_skill
+```
+
+```text
+FIX 25 issues  flawed_skill  (18 errors, 7 warnings)
+  [error] P1  description is 256 chars (budget 240)
+           fix: shorten the description to the budget; keep the &#x27;Use when&#x27; clause, drop adjectives
+  [error] P2  frontmatter missing required field: license
+           fix: add that key to the frontmatter (metadata fields go under &#x27;metadata:&#x27;)
+```
+
+Every finding carries a `fix` line (also a `fix` key under `--format json`; `--json` is an alias).
+
+## Exit codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `skill_lint.py` | no errors (warnings too, with `--strict`) | error findings | missing folder or `SKILL.md`, bad or unknown `--rules` key |
+| `description_audit.py` | every description at or above `--min-score` | at least one below it | missing file/directory, invalid JSON, empty list, record without string `name`/`description`, no `SKILL.md` under `--domain` |
+| `skill_scaffold.py` | planned or written | never used | missing or invalid spec, name not lowercase-hyphen, wrong field types, existing target without `--force` |
+
+Samples for each outcome live in `assets/` (`flawed_skill/`, `malformed_skill/`, `sound_descriptions.json`,
+`sample_descriptions.json`, `malformed_descriptions.json`, `malformed_skill_spec.json`); `assets/contract.json` runs them all.
+
 ## Workflows
 
 ### Workflow 1 — Scaffold a new package
@@ -687,7 +716,7 @@ someone who just cloned the repo.
 
 | File | Purpose |
 |------|---------|
-| `scripts/skill_lint.py` | Lint a skill folder against all 11 patterns; per-pattern findings; exit 0 pass, 1 error findings (or warnings with `--strict`), 2 bad `--skill` path or rules file. `--selftest` runs the built-in helper/dependency fixtures |
+| `scripts/skill_lint.py` | Lint a skill folder against all 11 patterns; per-pattern findings; exit 0 pass, 1 error findings (or warnings with `--strict`), 2 bad `--skill` path or rules file; every finding has a fix. `--selftest` runs the built-in helper/dependency fixtures |
 | `scripts/lint_checks.py` | Helper library for `skill_lint.py` — rule set, frontmatter parser, SKILL.md and structure checks. No CLI by design |
 | `scripts/skill_scaffold.py` | Generate a compliant package skeleton from a JSON spec, with every required section stubbed; exit 2 on a bad or refused spec |
 | `scripts/description_audit.py` | Score descriptions on budget and trigger quality; flag colliding skill pairs; exit 0 pass, 1 below bar, 2 bad input |
@@ -696,7 +725,10 @@ someone who just cloned the repo.
 | `references/pattern-checklist.md` | The 11 patterns as concrete pass/fail criteria with common failure modes and fixes |
 | `assets/sample_skill_spec.json` | Runnable scaffold input for Workflow 1 |
 | `assets/sample_descriptions.json` | Runnable audit input for Workflow 2, including deliberately failing examples |
-| `assets/sample_lint_rules.json` | Threshold overrides for Workflow 3 |
+| `assets/sample_lint_rules.json` | Threshold overrides for Workflow 3 (unknown keys or wrong types exit 2) |
+| `assets/flawed_skill/`, `assets/malformed_skill/` | Linter fixtures: a package with many errors (exit 1) and a folder without `SKILL.md` (exit 2) |
+| `assets/sound_descriptions.json`, `assets/malformed_descriptions.json`, `assets/malformed_skill_spec.json` | Passing and unusable inputs for the auditor and scaffolder |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/skill-review-checklist.md` | Reviewer checklist covering the judgement half the linter cannot check |
 
 ## Scope &amp; Limitations
@@ -817,6 +849,33 @@ python3 engineering/write-a-skill/scripts/skill_lint.py --skill &lt;domain&gt;/&
 python3 engineering/write-a-skill/scripts/description_audit.py --domain &lt;domain&gt; --min-score 70
 ```
 
+Real run against the deliberately flawed fixture (exit 1, first lines of output):
+
+```bash
+python3 engineering/write-a-skill/scripts/skill_lint.py --skill engineering/write-a-skill/assets/flawed_skill
+```
+
+```text
+FIX 25 issues  flawed_skill  (18 errors, 7 warnings)
+  [error] P1  description is 256 chars (budget 240)
+           fix: shorten the description to the budget; keep the &#x27;Use when&#x27; clause, drop adjectives
+  [error] P2  frontmatter missing required field: license
+           fix: add that key to the frontmatter (metadata fields go under &#x27;metadata:&#x27;)
+```
+
+Every finding carries a `fix` line (also a `fix` key under `--format json`; `--json` is an alias).
+
+## Exit codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `skill_lint.py` | no errors (warnings too, with `--strict`) | error findings | missing folder or `SKILL.md`, bad or unknown `--rules` key |
+| `description_audit.py` | every description at or above `--min-score` | at least one below it | missing file/directory, invalid JSON, empty list, record without string `name`/`description`, no `SKILL.md` under `--domain` |
+| `skill_scaffold.py` | planned or written | never used | missing or invalid spec, name not lowercase-hyphen, wrong field types, existing target without `--force` |
+
+Samples for each outcome live in `assets/` (`flawed_skill/`, `malformed_skill/`, `sound_descriptions.json`,
+`sample_descriptions.json`, `malformed_descriptions.json`, `malformed_skill_spec.json`); `assets/contract.json` runs them all.
+
 ## Workflows
 
 ### Workflow 1 — Scaffold a new package
@@ -994,7 +1053,7 @@ someone who just cloned the repo.
 
 | File | Purpose |
 |------|---------|
-| `scripts/skill_lint.py` | Lint a skill folder against all 11 patterns; per-pattern findings; exit 0 pass, 1 error findings (or warnings with `--strict`), 2 bad `--skill` path or rules file. `--selftest` runs the built-in helper/dependency fixtures |
+| `scripts/skill_lint.py` | Lint a skill folder against all 11 patterns; per-pattern findings; exit 0 pass, 1 error findings (or warnings with `--strict`), 2 bad `--skill` path or rules file; every finding has a fix. `--selftest` runs the built-in helper/dependency fixtures |
 | `scripts/lint_checks.py` | Helper library for `skill_lint.py` — rule set, frontmatter parser, SKILL.md and structure checks. No CLI by design |
 | `scripts/skill_scaffold.py` | Generate a compliant package skeleton from a JSON spec, with every required section stubbed; exit 2 on a bad or refused spec |
 | `scripts/description_audit.py` | Score descriptions on budget and trigger quality; flag colliding skill pairs; exit 0 pass, 1 below bar, 2 bad input |
@@ -1003,7 +1062,10 @@ someone who just cloned the repo.
 | `references/pattern-checklist.md` | The 11 patterns as concrete pass/fail criteria with common failure modes and fixes |
 | `assets/sample_skill_spec.json` | Runnable scaffold input for Workflow 1 |
 | `assets/sample_descriptions.json` | Runnable audit input for Workflow 2, including deliberately failing examples |
-| `assets/sample_lint_rules.json` | Threshold overrides for Workflow 3 |
+| `assets/sample_lint_rules.json` | Threshold overrides for Workflow 3 (unknown keys or wrong types exit 2) |
+| `assets/flawed_skill/`, `assets/malformed_skill/` | Linter fixtures: a package with many errors (exit 1) and a folder without `SKILL.md` (exit 2) |
+| `assets/sound_descriptions.json`, `assets/malformed_descriptions.json`, `assets/malformed_skill_spec.json` | Passing and unusable inputs for the auditor and scaffolder |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/skill-review-checklist.md` | Reviewer checklist covering the judgement half the linter cannot check |
 
 ## Scope &amp; Limitations
@@ -1121,7 +1183,21 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
   <h2>Quick Start</h2><pre><code>python3 engineering/write-a-skill/scripts/skill_lint.py --skill &lt;domain&gt;/&lt;skill&gt; --strict
 python3 engineering/write-a-skill/scripts/description_audit.py --domain &lt;domain&gt; --min-score 70
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+
+Real run against the deliberately flawed fixture (exit 1, first lines of output):
+
+<pre><code>python3 engineering/write-a-skill/scripts/skill_lint.py --skill engineering/write-a-skill/assets/flawed_skill
+</code></pre>
+
+<pre><code>FIX 25 issues  flawed_skill  (18 errors, 7 warnings)
+  [error] P1  description is 256 chars (budget 240)
+           fix: shorten the description to the budget; keep the &#x27;Use when&#x27; clause, drop adjectives
+  [error] P2  frontmatter missing required field: license
+           fix: add that key to the frontmatter (metadata fields go under &#x27;metadata:&#x27;)
+</code></pre>
+
+Every finding carries a `fix` line (also a `fix` key under `--format json`; `--json` is an alias).
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/write-a-skill/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

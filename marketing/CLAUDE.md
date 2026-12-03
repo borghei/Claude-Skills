@@ -20,153 +20,178 @@ This guide covers the 41 production-ready marketing skills across content, SEO/A
 
 **Total Tools:** 35+ Python automation tools, 30+ knowledge bases, 25+ templates
 
+## Agents
+
+Three agents ship in `agents/` with this plugin. Each one finds the user's real input, runs the tools
+below, rewrites what fails, re-runs the tool and reports before and after counts.
+
+- **cs-content-strategist** - audits and rewrites page copy, article and tag-level SEO, voice and social content (copywriting, content-creator, seo-audit, social-media-manager).
+- **cs-growth-marketer** - landing page conversion, cold email and sequences, paid ads, audience size and CAC (landing-page-generator, cold-email, paid-ads, marketing-demand-acquisition).
+- **cs-marketing-lead** - positioning, launch readiness and plans, marketing strategy, funnel and campaign data (marketing-strategy-pmm, launch-strategy, marketing-context, campaign-analytics).
+
+Check them with `python3 scripts/agent_check.py marketing/agents/<file>` from the repo root. Pricing and
+CRO funnels belong to `cs-revenue-lead` in the business-growth plugin.
+
 ## Python Automation Tools
 
-### 1. Brand Voice Analyzer (`content-creator/scripts/brand_voice_analyzer.py`)
+Run every command from this `marketing/` folder. All tools are stdlib-only and offline. Rebuilt tools
+share one contract: exit 0 clean, 1 findings, 2 unusable input (one-line `BLOCKED:` message), and
+`--format text|json` (`--json` is an alias). Every finding quotes your input and gives a fix. Scores
+and thresholds are heuristics unless the output cites a source and year. Each skill's
+`assets/` folder has `sample_*` (exit 0), `flawed_*` (exit 1) and `malformed_*` (exit 2) inputs.
 
-**Purpose:** Analyzes text for formality, tone, perspective, and readability
+### 1. Copywriting (`copywriting/scripts/`)
 
-**Features:**
-- Formality analysis (formal vs casual language patterns)
-- Tone detection (professional, conversational, technical)
-- Perspective analysis (1st person, 2nd person, 3rd person)
-- Readability scoring (Flesch Reading Ease formula)
-- Output formats: JSON or human-readable
+`page_copy_auditor.py` audits a page and rewrites weak lines from the page's own words;
+`cta_optimizer.py` judges button labels; `headline_scorer.py` checks headlines for outcome, buzzwords
+and focus. Output: a verdict (`FIX 7 issues`), findings with quote, why and fix, and rewrites.
+Flags: `--product`, `--offer`, `--page`, `--file`, `--format`.
 
-**Usage:**
 ```bash
-# Basic analysis
-python content-creator/scripts/brand_voice_analyzer.py content.txt
-
-# JSON output for integrations
-python content-creator/scripts/brand_voice_analyzer.py content.txt json
+python3 copywriting/scripts/page_copy_auditor.py copywriting/assets/flawed_page.html --product "Stripe payouts" --offer trial
+python3 copywriting/scripts/cta_optimizer.py --page copywriting/assets/flawed_page.html
+python3 copywriting/scripts/headline_scorer.py --file copywriting/assets/flawed_headlines.txt --format json
 ```
 
-**Output Example:**
-```
-Brand Voice Analysis Results:
-- Formality Score: 65/100 (Semi-formal)
-- Tone: Professional with conversational elements
-- Perspective: 2nd person (you-focused)
-- Readability: 72 (College level)
-```
+### 2. Brand Voice Analyzer and SEO Optimizer (`content-creator/scripts/`)
 
-**Implementation Notes:**
-- Pure Python (standard library only)
-- No external API calls or ML models
-- Fast local processing (<1 second for typical content)
-- Works offline
+`brand_voice_analyzer.py` profiles formality and reader focus, then rewrites sentences that break the
+`--target` voice (`formal`, `neutral`, `casual`). `seo_optimizer.py` checks one article for on-page SEO
+(title, meta description, keyword placement and stuffing, headings, image alt text, thin content) and
+prints a paste-ready front matter block. Both read markdown, HTML or text. The primary keyword is
+`--keyword` (or the second positional argument); `--secondary` takes a comma-separated list.
 
-### 2. SEO Optimizer (`content-creator/scripts/seo_optimizer.py`)
-
-**Purpose:** Comprehensive SEO analysis with actionable recommendations
-
-**Features:**
-- Keyword density analysis (primary + secondary keywords)
-- Content structure evaluation (headings, paragraphs, lists)
-- Meta tag validation (title, description)
-- Readability assessment
-- SEO score calculation (0-100)
-- Actionable improvement recommendations
-
-**Usage:**
 ```bash
-# Basic SEO analysis
-python content-creator/scripts/seo_optimizer.py article.md "primary keyword"
-
-# With secondary keywords
-python content-creator/scripts/seo_optimizer.py article.md "primary keyword" "secondary,keywords,here"
-
-# JSON output
-python content-creator/scripts/seo_optimizer.py article.md "keyword" --json
+python3 content-creator/scripts/brand_voice_analyzer.py content-creator/assets/flawed_voice.md --target casual
+python3 content-creator/scripts/seo_optimizer.py content-creator/assets/flawed_article.md --keyword "reconcile stripe payouts"
+python3 content-creator/scripts/seo_optimizer.py content-creator/assets/sample_article.md --keyword "reconcile stripe payouts" --format json
 ```
 
-**Output Example:**
-```
-SEO Analysis Results:
-- Overall SEO Score: 78/100
-- Primary Keyword Density: 1.8% (target: 1-2%)
-- Secondary Keyword Usage: 5/7 keywords present
-- Content Structure: Good (H2, H3 hierarchy)
-- Meta Description: Present (145 chars)
+### 3. SEO Audit (`seo-audit/scripts/`)
 
-Recommendations:
-1. Add primary keyword to H2 heading
-2. Increase secondary keyword "conversion" usage
-3. Add alt text to 2 images
-```
+- `page_auditor.py` - tag-level audit of saved HTML (noindex, canonical host, title, meta, H1, alt, JSON-LD). It does not fetch URLs: pass saved `.html` files, and `--url` only to name the live host.
+- `content_scorer.py` - article quality: keyword placement, thin content, duplicate H1, author and date (`--keyword`, `--min-words`, `--verbose`).
+- `sitemap_analyzer.py --file` - sitemap protocol problems with corrected `<loc>` elements.
+- `redirect_checker.py --map` - chains, loops and temporary redirects in a `source,status,target` CSV, with a `corrected_map`. `--url`/`--file` need the network; add `--patterns-only` to stay offline.
 
-**Implementation Notes:**
-- 419 lines of pure algorithmic analysis
-- No LLM calls or external APIs
-- CLI-first design for automation
-- Supports markdown and HTML input
-
-### 3. CAC Calculator (`marketing-demand-acquisition/scripts/calculate_cac.py`)
-
-**Purpose:** Calculate customer acquisition cost per channel and blended
-
-**Features:**
-- Per-channel CAC (spend / customers)
-- Blended CAC across channels
-- B2B SaaS CAC benchmarks by channel
-
-**Usage:**
 ```bash
-# Takes no arguments: edit the channel data in the script, then run
-python marketing-demand-acquisition/scripts/calculate_cac.py
+python3 seo-audit/scripts/page_auditor.py seo-audit/assets/flawed_page.html
+python3 seo-audit/scripts/content_scorer.py seo-audit/assets/flawed_article.md --keyword "reconcile stripe payouts"
+python3 seo-audit/scripts/sitemap_analyzer.py --file seo-audit/assets/flawed_sitemap.xml
+python3 seo-audit/scripts/redirect_checker.py --map seo-audit/assets/flawed_redirects.csv
 ```
 
-### Campaign Analytics Tools
+### 4. Cold Email (`cold-email/scripts/`)
 
-#### 4. Attribution Analyzer (`campaign-analytics/scripts/attribution_analyzer.py`)
+`deliverability_checker.py` audits one email (merge tags, spam phrases, links, opener, unsubscribe and
+auth headers when given a raw `.eml`) and prints a revised email. `subject_line_scorer.py` checks and
+rewrites subject lines. `sequence_optimizer.py` reads send data (sent, bounced, replied, complaints per
+step) and prints a revised plan. Flags: `--first-name`, `--company`, `--context`, `--daily-volume`,
+`--spam-rate`.
 
-**Purpose:** Multi-touch attribution modeling across marketing channels
-
-**Features:**
-- Five attribution models (first-touch, last-touch, linear, time-decay, position-based)
-- Configurable time-decay half-life
-- Per-channel credit allocation and revenue attribution
-- Conversion and non-conversion journey analysis
-
-**Usage:**
 ```bash
-python campaign-analytics/scripts/attribution_analyzer.py campaign_data.json
-python campaign-analytics/scripts/attribution_analyzer.py campaign_data.json --model time-decay --half-life 14
-python campaign-analytics/scripts/attribution_analyzer.py campaign_data.json --format json
+python3 cold-email/scripts/deliverability_checker.py cold-email/assets/flawed_email.txt --first-name Dana --company Ledgerline
+python3 cold-email/scripts/subject_line_scorer.py --file cold-email/assets/flawed_subjects.txt
+python3 cold-email/scripts/sequence_optimizer.py cold-email/assets/flawed_sequence.json --format json
 ```
 
-#### 5. Funnel Analyzer (`campaign-analytics/scripts/funnel_analyzer.py`)
+### 5. Paid Ads (`paid-ads/scripts/`)
 
-**Purpose:** Conversion funnel analysis with bottleneck detection
+`ad_copy_scorer.py` checks ad copy against platform limits (each limit cites its source) and rewrites
+from your words. `audience_sizer.py` sizes an audience from numbers you supply (`--platform-estimate`,
+`--base`, `--filter NAME=PCT`, `--daily-budget`, `--cpm`) and reports `UNKNOWN` rather than guessing.
+`cpc_calculator.py` computes CPC, CPA and ROAS from your numbers against your own targets
+(`--target-cpa`, `--target-roas`).
 
-**Features:**
-- Stage-to-stage conversion rates and drop-off percentages
-- Automatic bottleneck identification (largest absolute and relative drops)
-- Overall funnel conversion rate
-- Segment comparison when multiple segments provided
-
-**Usage:**
 ```bash
-python campaign-analytics/scripts/funnel_analyzer.py funnel_data.json
-python campaign-analytics/scripts/funnel_analyzer.py funnel_data.json --format json
+python3 paid-ads/scripts/ad_copy_scorer.py paid-ads/assets/flawed_ads.json
+python3 paid-ads/scripts/audience_sizer.py paid-ads/assets/sample_audience.json
+python3 paid-ads/scripts/cpc_calculator.py paid-ads/assets/flawed_campaigns.json --format json
 ```
 
-#### 6. Campaign ROI Calculator (`campaign-analytics/scripts/campaign_roi_calculator.py`)
+### 6. Social Media Manager (`social-media-manager/scripts/`)
 
-**Purpose:** Calculate comprehensive campaign ROI metrics with benchmarking
+`social_audit_scorer.py` checks profile fields, post habits and engagement from an audit JSON.
+`content_calendar_generator.py` plans slots from your own post history (CSV or JSON, at least 6 dated
+posts; `--weeks`, `--posts-per-week`, `--start`). `growth_tracker.py` reports follower growth,
+engagement trend and a labelled linear projection from weekly analytics.
 
-**Features:**
-- ROI, ROAS, CPA, CPL, CAC calculation
-- CTR and conversion rate metrics
-- Industry benchmark comparison
-- Underperformance flagging
-
-**Usage:**
 ```bash
-python campaign-analytics/scripts/campaign_roi_calculator.py campaign_data.json
-python campaign-analytics/scripts/campaign_roi_calculator.py campaign_data.json --format json
+python3 social-media-manager/scripts/social_audit_scorer.py social-media-manager/assets/flawed_audit.json
+python3 social-media-manager/scripts/content_calendar_generator.py social-media-manager/assets/sample_posts.csv --weeks 2
+python3 social-media-manager/scripts/growth_tracker.py social-media-manager/assets/flawed_weekly.json
 ```
+
+### 7. Email Sequence (`email-sequence/scripts/`)
+
+`sequence_mapper.py` checks a lifecycle sequence definition before launch (branches, exits, timing).
+`performance_analyzer.py` reads per-email metrics and flags clicks, unsubscribes and complaints against
+cited sender limits (open rate is shown as directional only). `subject_line_scorer.py` rewrites
+lifecycle subject lines (`--about` names the email's topic).
+
+```bash
+python3 email-sequence/scripts/sequence_mapper.py email-sequence/assets/flawed_sequence.json
+python3 email-sequence/scripts/performance_analyzer.py email-sequence/assets/flawed_metrics.json
+python3 email-sequence/scripts/subject_line_scorer.py --file email-sequence/assets/flawed_subjects.txt
+```
+
+### 8. Landing Page Generator (`landing-page-generator/scripts/`)
+
+`conversion_checklist.py`, `cta_analyzer.py` and `page_speed_estimator.py` audit a saved HTML page.
+Speed values are static estimates from the HTML, not a lab run.
+
+```bash
+python3 landing-page-generator/scripts/conversion_checklist.py landing-page-generator/assets/flawed_landing_page.html
+python3 landing-page-generator/scripts/cta_analyzer.py landing-page-generator/assets/flawed_landing_page.html --format json
+```
+
+### 9. CAC Calculator (`marketing-demand-acquisition/scripts/calculate_cac.py`)
+
+Per-channel and blended CAC from your spend and conversions (counts, or one row per customer). Flags
+channels above `--max-cac`, spend with no customers, and rows it could not parse (exit 1). `--demo`
+runs labelled illustrative numbers and is not for real analysis.
+
+```bash
+python3 marketing-demand-acquisition/scripts/calculate_cac.py marketing-demand-acquisition/assets/sample_spend.csv marketing-demand-acquisition/assets/sample_conversions.csv --max-cac 500
+```
+
+### Campaign Analytics Tools (`campaign-analytics/scripts/`)
+
+These read your JSON and exit 2 with an `Error:` line on unusable input. In `campaign_roi_calculator.py`
+trust the computed `metrics`; its built-in benchmark `assessments` and `flags` carry no source or year.
+
+#### 10. Attribution Analyzer
+
+Five models (`first-touch`, `last-touch`, `linear`, `time-decay`, `position-based`), `--half-life` for
+time-decay, per-channel credit and revenue.
+
+```bash
+python3 campaign-analytics/scripts/attribution_analyzer.py campaign-analytics/assets/sample_campaign_data.json --model time-decay --half-life 14
+```
+
+#### 11. Funnel Analyzer
+
+Stage conversion, drop-off, the biggest bottleneck and segment ranking.
+
+```bash
+python3 campaign-analytics/scripts/funnel_analyzer.py campaign-analytics/assets/sample_campaign_data.json --format json
+```
+
+#### 12. Campaign ROI Calculator
+
+ROI, ROAS, CPA, CPL, CAC, CTR and conversion rate per campaign, channel and portfolio.
+
+```bash
+python3 campaign-analytics/scripts/campaign_roi_calculator.py campaign-analytics/assets/sample_campaign_data.json
+```
+
+### Strategy tools that need care
+
+`marketing-context/scripts/context_completeness_checker.py <context.md>` and
+`launch-strategy/scripts/launch_readiness_checker.py <checklist.json> --tier 1` read your input and
+exit 1 when it is not ready. The other `marketing-strategy-pmm`, `brand-strategist`, `brand-guidelines`
+and `marketing-context` scripts print placeholder defaults on empty input, so use them only with
+complete data you wrote yourself, never `--demo`.
 
 ## Knowledge Bases
 
@@ -208,11 +233,8 @@ python campaign-analytics/scripts/campaign_roi_calculator.py campaign_data.json 
 
 **Location:** `content-creator/assets/`
 
-- Content calendar template
-- SEO checklist
-- Social media posting schedule
-- Content brief template
-- Campaign planning worksheet
+- `content_calendar_template.md`
+- Sample and flawed inputs (`sample_article.md`, `flawed_article.md`, `flawed_voice.md`, `flawed_page.html`)
 
 **Usage:** Copy template and customize for your needs
 
@@ -221,86 +243,61 @@ python campaign-analytics/scripts/campaign_roi_calculator.py campaign_data.json 
 ### Pattern 1: Content Quality Workflow
 
 ```bash
-# 1. Create draft content
-vim blog-post.md
+# 1. Check voice, then on-page SEO (replace the sample path with your draft)
+python3 content-creator/scripts/brand_voice_analyzer.py content-creator/assets/flawed_voice.md --target casual
+python3 content-creator/scripts/seo_optimizer.py content-creator/assets/flawed_article.md --keyword "reconcile stripe payouts"
 
-# 2. Analyze brand voice
-python content-creator/scripts/brand_voice_analyzer.py blog-post.md
-
-# 3. Optimize for SEO
-python content-creator/scripts/seo_optimizer.py blog-post.md "target keyword"
-
-# 4. Refine based on feedback
-
-# 5. Publish
+# 2. Apply the fixes the tools print, then re-run until the verdict is PASS
+python3 content-creator/scripts/seo_optimizer.py content-creator/assets/sample_article.md --keyword "reconcile stripe payouts"
 ```
 
-### Pattern 2: Campaign Planning
+### Pattern 2: Landing Page and Copy
 
 ```bash
-# 1. Reference frameworks
-cat content-creator/references/content_frameworks.md
-
-# 2. Draft campaign content
-
-# 3. Validate against brand guidelines
-cat content-creator/references/brand_guidelines.md
-
-# 4. Analyze performance
-python campaign-analytics/scripts/campaign_roi_calculator.py campaign-results.json
+python3 copywriting/scripts/page_copy_auditor.py copywriting/assets/flawed_page.html
+python3 landing-page-generator/scripts/conversion_checklist.py landing-page-generator/assets/flawed_landing_page.html
+python3 seo-audit/scripts/page_auditor.py seo-audit/assets/flawed_page.html
 ```
 
 ### Pattern 3: Campaign Performance Analysis
 
 ```bash
-# 1. Analyze multi-touch attribution
-python campaign-analytics/scripts/attribution_analyzer.py journey_data.json
-
-# 2. Identify funnel bottlenecks
-python campaign-analytics/scripts/funnel_analyzer.py funnel_data.json
-
-# 3. Calculate campaign ROI
-python campaign-analytics/scripts/campaign_roi_calculator.py campaign_data.json
-
-# 4. Document findings using templates
-# Reference: campaign-analytics/assets/campaign_report_template.md
+python3 campaign-analytics/scripts/attribution_analyzer.py campaign-analytics/assets/sample_campaign_data.json
+python3 campaign-analytics/scripts/funnel_analyzer.py campaign-analytics/assets/sample_campaign_data.json
+python3 campaign-analytics/scripts/campaign_roi_calculator.py campaign-analytics/assets/sample_campaign_data.json
+# Document findings with campaign-analytics/assets/campaign_report_template.md
 ```
 
 ## Development Commands
 
 ```bash
-# Content analysis
-python content-creator/scripts/brand_voice_analyzer.py content.txt
-python content-creator/scripts/brand_voice_analyzer.py content.txt json
-
-# SEO optimization
-python content-creator/scripts/seo_optimizer.py article.md "main keyword"
-python content-creator/scripts/seo_optimizer.py article.md "main keyword" "secondary,keywords"
+# Content and copy
+python3 content-creator/scripts/brand_voice_analyzer.py content-creator/assets/flawed_voice.md --target casual
+python3 content-creator/scripts/seo_optimizer.py content-creator/assets/flawed_article.md --keyword "reconcile stripe payouts" --secondary "month-end,bank feed"
+python3 copywriting/scripts/headline_scorer.py --file copywriting/assets/sample_headlines.txt
 
 # Demand generation
-python marketing-demand-acquisition/scripts/calculate_cac.py
+python3 marketing-demand-acquisition/scripts/calculate_cac.py marketing-demand-acquisition/assets/sample_spend.csv marketing-demand-acquisition/assets/sample_conversions.csv
 
-# Campaign analytics
-python campaign-analytics/scripts/attribution_analyzer.py campaign_data.json
-python campaign-analytics/scripts/funnel_analyzer.py funnel_data.json
-python campaign-analytics/scripts/campaign_roi_calculator.py campaign_data.json
+# Skill contract check (repo root)
+python3 scripts/skill_contract_check.py --skill marketing/cold-email
 
-# AI content disclosure (exit 2 = unresolved high-risk item)
-python ai-content-disclosure/scripts/disclosure_checker.py ai-content-disclosure/assets/sample_content_manifest.json
-python ai-content-disclosure/scripts/review_authenticity_linter.py ai-content-disclosure/assets/sample_reviews.json
+# AI content disclosure (sound_* exit 0; flawed_* exit 1 with unresolved high-risk items)
+python3 ai-content-disclosure/scripts/disclosure_checker.py ai-content-disclosure/assets/sound_content_manifest.json
+python3 ai-content-disclosure/scripts/review_authenticity_linter.py ai-content-disclosure/assets/sound_reviews.json
 
-# Conversational ads (exit 2 = blocker / copy error)
-python conversational-ads/scripts/conversational_ad_planner.py conversational-ads/assets/sample_plan_input.json
-python conversational-ads/scripts/answer_adjacent_copy_linter.py conversational-ads/assets/sample_ad_copy.json
+# Conversational ads (exit 1 = blocker / copy finding, 2 = bad input)
+python3 conversational-ads/scripts/conversational_ad_planner.py conversational-ads/assets/sample_plan_input.json
+python3 conversational-ads/scripts/answer_adjacent_copy_linter.py conversational-ads/assets/sample_ad_copy.json
 ```
 
 ## Quality Standards
 
 **All marketing Python tools must:**
 - Use standard library only (no external dependencies)
-- Support both JSON and human-readable output
-- Provide clear error messages
-- Return appropriate exit codes
+- Support `--format text|json`
+- Print a one-line message on unusable input, never a traceback
+- Exit 0 clean, 1 findings, 2 unusable input
 - Process files locally (no API calls)
 
 ## Roadmap

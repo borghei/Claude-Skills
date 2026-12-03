@@ -1,0 +1,5 @@
+[
+ {"name": "AI search citations", "scores": {"relevance": 5, "timing": 4}},
+ {"name": "Podcast ads", "scores": {"relevance": 9, "competitor_adoption": 3, "timing": 3, "risk": 2, "brand_alignment": 3, "resource_fit": "high"}},
+ {"name": "Community-led growth"}
+]

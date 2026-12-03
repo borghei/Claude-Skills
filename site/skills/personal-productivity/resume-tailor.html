@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Resume Tailor - Claude Skills</title>
-  <meta name="description" content="Tailor a resume to a job description by extracting keywords, scoring match, and rewriting bullets for impact. Use when applying to a role, optimizing for ATS keyword match, or customizing a cover lett">
+  <meta name="description" content="Tailor a resume to a job description: report keyword coverage, quote the JD line behind each missing keyword and give a fix, then rewrite bullets for impact. Use when applying to a role, checking a re">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/resume-tailor.html">
   <meta property="og:title" content="Resume Tailor - Claude Skills">
-  <meta property="og:description" content="Tailor a resume to a job description by extracting keywords, scoring match, and rewriting bullets for impact. Use when applying to a role, optimizing for ATS keyword match, or customizing a cover lett">
+  <meta property="og:description" content="Tailor a resume to a job description: report keyword coverage, quote the JD line behind each missing keyword and give a fix, then rewrite bullets for impact. Use when applying to a role, checking a re">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/personal-productivity/resume-tailor.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Resume Tailor", "description": "Tailor a resume to a job description by extracting keywords, scoring match, and rewriting bullets for impact. Use when applying to a role, optimizing for ATS keyword match, or customizing a cover letter.", "applicationCategory": "Personal Productivity", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/personal-productivity/resume-tailor.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Resume Tailor", "description": "Tailor a resume to a job description: report keyword coverage, quote the JD line behind each missing keyword and give a fix, then rewrite bullets for impact. Use when applying to a role, checking a resume against a posting before submitting, or pulling evidence for a cover letter.", "applicationCategory": "Personal Productivity", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/personal-productivity/resume-tailor.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Resume Tailor</h1>
-    <p class="page-subtitle">Tailor a resume to a job description by extracting keywords, scoring match, and rewriting bullets for impact. Use when applying to a role, optimizing for ATS keyword match, or customizing a cover letter.</p>
+    <p class="page-subtitle">Tailor a resume to a job description: report keyword coverage, quote the JD line behind each missing keyword and give a fix, then rewrite bullets for impact. Use when applying to a role, checking a resume against a posting before submitting, or pulling evidence for a cover letter.</p>
     <div class="badge-bar"><span class="badge badge-domain">Personal Productivity</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">resume</span><span class="tag">job-search</span><span class="tag">ats</span><span class="tag">keywords</span><span class="tag">career</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Resume Tailor (Personal Productivity domain).
 
-Tailor a resume to a job description by extracting keywords, scoring match, and rewriting bullets for impact. Use when applying to a role, optimizing for ATS keyword match, or customizing a cover letter.
+Tailor a resume to a job description: report keyword coverage, quote the JD line behind each missing keyword and give a fix, then rewrite bullets for impact. Use when applying to a role, checking a resume against a posting before submitting, or pulling evidence for a cover letter.
 
 Tailor a base resume to a specific job description with keyword-match scoring, gap analysis, and rewritten-bullet suggestions. - [Keywords](#keywords) - [Quick Start](#quick-start)
 
@@ -403,6 +405,7 @@ Tailor a base resume to a specific job description with keyword-match scoring, g
 - Bullet Rewrite for Impact
 - Cover Letter Hooks
 - resume_matcher.py
+- Exit codes
 
 ## Frameworks &amp; Templates You Know
 - - [Templates](#templates)
@@ -426,7 +429,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Resume Tailor (Personal Productivity domain).
 
-Tailor a resume to a job description by extracting keywords, scoring match, and rewriting bullets for impact. Use when applying to a role, optimizing for ATS keyword match, or customizing a cover letter.
+Tailor a resume to a job description: report keyword coverage, quote the JD line behind each missing keyword and give a fix, then rewrite bullets for impact. Use when applying to a role, checking a resume against a posting before submitting, or pulling evidence for a cover letter.
 
 Tailor a base resume to a specific job description with keyword-match scoring, gap analysis, and rewritten-bullet suggestions. - [Keywords](#keywords) - [Quick Start](#quick-start)
 
@@ -436,6 +439,7 @@ Tailor a base resume to a specific job description with keyword-match scoring, g
 - Bullet Rewrite for Impact
 - Cover Letter Hooks
 - resume_matcher.py
+- Exit codes
 
 ## Frameworks &amp; Templates You Know
 - - [Templates](#templates)
@@ -513,7 +517,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 2. Save your base resume text as `resume.txt`
 3. Run the matcher:
    ```bash
-   python scripts/resume_matcher.py resume.txt jd.txt
+   python3 scripts/resume_matcher.py resume.txt jd.txt
    ```
 4. Review the keyword-gap report
 5. Rewrite low-scoring bullets using `references/bullet_rewrite_patterns.md`
@@ -529,8 +533,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 **Steps:**
 1. Capture the job description verbatim into `jd.txt`
-2. Run: `python scripts/resume_matcher.py resume.txt jd.txt`
-3. Review the score — anything below 70% means significant gaps
+2. Run: `python3 scripts/resume_matcher.py resume.txt jd.txt`
+3. Review the coverage — below 70% (an internal heuristic cut-off, not an ATS rule) exits 1 with a fix per missing keyword
 4. Read the missing-keywords list; classify each as (a) skills you have but did not list, (b) skills you do not have, (c) buzzwords that do not apply
 5. Add (a) to the resume; ignore (c); be honest about (b)
 
@@ -557,8 +561,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 **Goal:** Pull the strongest 3-5 hooks from the resume that map directly to the top requirements in the job description.
 
 **Steps:**
-1. Run matcher in JSON mode: `python scripts/resume_matcher.py resume.txt jd.txt --json`
-2. Take the top 5 matched keywords by relevance
+1. Run matcher in JSON mode: `python3 scripts/resume_matcher.py resume.txt jd.txt --format json`
+2. Take the top 5 matched keywords from `kept`
 3. For each, find the matching resume bullet
 4. Use them as evidence sentences in the cover letter
 
@@ -572,20 +576,36 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### resume_matcher.py
 
-Reads a resume text file and a job description text file, returns:
+Reads a resume and a job description (plain text) and reports:
 
-- A **match score** (0-100) based on keyword overlap weighted by JD frequency
-- A **kept keywords** list (in both resume and JD)
-- A **missing keywords** list (in JD only)
-- A **resume-only keywords** list (in resume but not JD — candidate to drop)
+- **keyword coverage** (0-100), JD keywords found in the resume, weighted by JD frequency (capped at 3). Filler words are excluded and a crude suffix strip matches mentor/mentored. This is overlap, not an ATS simulation.
+- **findings**: each missing keyword, the JD line it came from (quoted) and a fix
+- **kept** keywords and what was read (token counts, keywords scored)
 
 ```bash
-# Human-readable
-python scripts/resume_matcher.py resume.txt jd.txt
-
-# JSON for programmatic use
-python scripts/resume_matcher.py resume.txt jd.txt --json
+python3 scripts/resume_matcher.py assets/flawed_resume.txt assets/sample_jd.txt
+python3 scripts/resume_matcher.py resume.txt jd.txt --format json --threshold 60 --top 15
 ```
+
+Real output (excerpt, `assets/flawed_resume.txt` against `assets/sample_jd.txt`):
+
+```
+Read: resume 46 tokens, job description 52 tokens, 24 JD keywords scored (filler words excluded)
+Keyword coverage: 0.0% (cut-off 70%, internal heuristic, not an ATS rule)
+- MISSING &#x27;postgresql&#x27; (x1 in JD): &quot;We are hiring a backend engineer to build Python services on PostgreSQL and Kubernetes.&quot;
+  Fix: If you have done this, name &#x27;postgresql&#x27; in your Skills line and in one bullet (CAR: ...). If you have not, leave it out.
+FIX 24 missing keywords
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | coverage at or above `--threshold` (default 70, heuristic); prints `PASS` |
+| 1 | coverage below threshold; prints `FIX N missing keywords` |
+| 2 | unusable input: file missing/unreadable, resume under 20 words, JD under 15 words, or JD only filler; prints `BLOCKED: &lt;reason&gt;` |
+
+Options: `--format text|json` (`--json` is an alias), `--threshold`, `--top`.
 
 ---
 
@@ -637,7 +657,6 @@ python scripts/resume_matcher.py resume.txt jd.txt --json
 
 - Pairs with `personal-productivity/lead-researcher/` for prepping informational interviews
 - Pairs with `marketing/copywriting/` for cover letter prose quality
-- Used by `agents/personas/` workflows when authoring sample profiles
 
 ---
 
@@ -665,7 +684,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Resume Tailor&quot;**
-   - Description: &quot;Tailor a resume to a job description by extracting keywords, scoring match, and rewriting bullets for impact. Use when applying to a role, optimizing for ATS keyword match, or customizing a cover letter.&quot;
+   - Description: &quot;Tailor a resume to a job description: report keyword coverage, quote the JD line behind each missing keyword and give a fix, then rewrite bullets for impact. Use when applying to a role, checking a resume against a posting before submitting, or pulling evidence for a cover letter.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -734,7 +753,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 2. Save your base resume text as `resume.txt`
 3. Run the matcher:
    ```bash
-   python scripts/resume_matcher.py resume.txt jd.txt
+   python3 scripts/resume_matcher.py resume.txt jd.txt
    ```
 4. Review the keyword-gap report
 5. Rewrite low-scoring bullets using `references/bullet_rewrite_patterns.md`
@@ -750,8 +769,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 **Steps:**
 1. Capture the job description verbatim into `jd.txt`
-2. Run: `python scripts/resume_matcher.py resume.txt jd.txt`
-3. Review the score — anything below 70% means significant gaps
+2. Run: `python3 scripts/resume_matcher.py resume.txt jd.txt`
+3. Review the coverage — below 70% (an internal heuristic cut-off, not an ATS rule) exits 1 with a fix per missing keyword
 4. Read the missing-keywords list; classify each as (a) skills you have but did not list, (b) skills you do not have, (c) buzzwords that do not apply
 5. Add (a) to the resume; ignore (c); be honest about (b)
 
@@ -778,8 +797,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 **Goal:** Pull the strongest 3-5 hooks from the resume that map directly to the top requirements in the job description.
 
 **Steps:**
-1. Run matcher in JSON mode: `python scripts/resume_matcher.py resume.txt jd.txt --json`
-2. Take the top 5 matched keywords by relevance
+1. Run matcher in JSON mode: `python3 scripts/resume_matcher.py resume.txt jd.txt --format json`
+2. Take the top 5 matched keywords from `kept`
 3. For each, find the matching resume bullet
 4. Use them as evidence sentences in the cover letter
 
@@ -793,20 +812,36 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### resume_matcher.py
 
-Reads a resume text file and a job description text file, returns:
+Reads a resume and a job description (plain text) and reports:
 
-- A **match score** (0-100) based on keyword overlap weighted by JD frequency
-- A **kept keywords** list (in both resume and JD)
-- A **missing keywords** list (in JD only)
-- A **resume-only keywords** list (in resume but not JD — candidate to drop)
+- **keyword coverage** (0-100), JD keywords found in the resume, weighted by JD frequency (capped at 3). Filler words are excluded and a crude suffix strip matches mentor/mentored. This is overlap, not an ATS simulation.
+- **findings**: each missing keyword, the JD line it came from (quoted) and a fix
+- **kept** keywords and what was read (token counts, keywords scored)
 
 ```bash
-# Human-readable
-python scripts/resume_matcher.py resume.txt jd.txt
-
-# JSON for programmatic use
-python scripts/resume_matcher.py resume.txt jd.txt --json
+python3 scripts/resume_matcher.py assets/flawed_resume.txt assets/sample_jd.txt
+python3 scripts/resume_matcher.py resume.txt jd.txt --format json --threshold 60 --top 15
 ```
+
+Real output (excerpt, `assets/flawed_resume.txt` against `assets/sample_jd.txt`):
+
+```
+Read: resume 46 tokens, job description 52 tokens, 24 JD keywords scored (filler words excluded)
+Keyword coverage: 0.0% (cut-off 70%, internal heuristic, not an ATS rule)
+- MISSING &#x27;postgresql&#x27; (x1 in JD): &quot;We are hiring a backend engineer to build Python services on PostgreSQL and Kubernetes.&quot;
+  Fix: If you have done this, name &#x27;postgresql&#x27; in your Skills line and in one bullet (CAR: ...). If you have not, leave it out.
+FIX 24 missing keywords
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | coverage at or above `--threshold` (default 70, heuristic); prints `PASS` |
+| 1 | coverage below threshold; prints `FIX N missing keywords` |
+| 2 | unusable input: file missing/unreadable, resume under 20 words, JD under 15 words, or JD only filler; prints `BLOCKED: &lt;reason&gt;` |
+
+Options: `--format text|json` (`--json` is an alias), `--threshold`, `--top`.
 
 ---
 
@@ -858,7 +893,6 @@ python scripts/resume_matcher.py resume.txt jd.txt --json
 
 - Pairs with `personal-productivity/lead-researcher/` for prepping informational interviews
 - Pairs with `marketing/copywriting/` for cover letter prose quality
-- Used by `agents/personas/` workflows when authoring sample profiles
 
 ---
 
@@ -886,7 +920,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Resume Tailor&quot;**
-   - Description: &quot;Tailor a resume to a job description by extracting keywords, scoring match, and rewriting bullets for impact. Use when applying to a role, optimizing for ATS keyword match, or customizing a cover letter.&quot;
+   - Description: &quot;Tailor a resume to a job description: report keyword coverage, quote the JD line behind each missing keyword and give a fix, then rewrite bullets for impact. Use when applying to a role, checking a resume against a posting before submitting, or pulling evidence for a cover letter.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -951,14 +985,14 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 1. Save the job description as `jd.txt`
 2. Save your base resume text as `resume.txt`
 3. Run the matcher:
-   <pre><code>   python scripts/resume_matcher.py resume.txt jd.txt
+   <pre><code>   python3 scripts/resume_matcher.py resume.txt jd.txt
    </code></pre>
 4. Review the keyword-gap report
 5. Rewrite low-scoring bullets using `references/bullet_rewrite_patterns.md`
 6. Cross-check the final resume against the rewritten template in `assets/tailored_resume_template.md`
 
 ---
-  <h2>Related Skills in Personal Productivity</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/calendar-prep.html" class="skill-card" style="text-decoration:none"><h3>Calendar Prep</h3><p>Generate one-page meeting briefings from structured input (attendees, prior context, decisions...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/capture.html" class="skill-card" style="text-decoration:none"><h3>Capture</h3><p>Build a trusted capture-and-triage front door so no commitment lives in your head. Use when open...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/deep-work.html" class="skill-card" style="text-decoration:none"><h3>Deep Work</h3><p>Protect, design, and measure focused work — block defence, session structure, interruption...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/domain-name-brainstormer.html" class="skill-card" style="text-decoration:none"><h3>Domain Name Brainstormer</h3><p>Generate and score candidate brand, product, and domain names for memorability and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/email-triage.html" class="skill-card" style="text-decoration:none"><h3>Email Triage</h3><p>Classify a batch of emails into action categories (reply now, reply later, archive, delete,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/investor-update-generator.html" class="skill-card" style="text-decoration:none"><h3>Investor Update Generator</h3><p>Validate a monthly investor update against a rubric of strong-update sections (transparency,...</p></a></div>
+  <h2>Related Skills in Personal Productivity</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/calendar-prep.html" class="skill-card" style="text-decoration:none"><h3>Calendar Prep</h3><p>Render a one-page meeting briefing from structured JSON (attendees, prior context, decisions...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/capture.html" class="skill-card" style="text-decoration:none"><h3>Capture</h3><p>Triage a capture log (JSON or markdown bullets) into action / project / reference / someday /...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/deep-work.html" class="skill-card" style="text-decoration:none"><h3>Deep Work</h3><p>Measures calendar fragmentation (longest free block, deep-work ratio, one proposed meeting move)...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/domain-name-brainstormer.html" class="skill-card" style="text-decoration:none"><h3>Domain Name Brainstormer</h3><p>Generate and score candidate brand, product, and domain names for memorability and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/email-triage.html" class="skill-card" style="text-decoration:none"><h3>Email Triage</h3><p>Classify a batch of emails into action categories (reply now, reply later, archive, delete,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/investor-update-generator.html" class="skill-card" style="text-decoration:none"><h3>Investor Update Generator</h3><p>Check a draft monthly investor update for missing sections, thin metrics, no runway figure,...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/personal-productivity/resume-tailor/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

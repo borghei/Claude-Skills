@@ -84,9 +84,9 @@ Computes the four core flow metrics plus aging WIP and a Mermaid cumulative flow
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
-| `--input` | path | (required unless `--demo`) | JSON file with issue history |
+| `--input` | path | (required unless `--demo`) | JSON file with issue history (or pass it positionally) |
 | `--demo` | flag | off | Use built-in sample data instead of `--input` |
-| `--format` | string | `markdown` | One of `json`, `markdown`, `mermaid`, `confluence`, `notion`, `linear` |
+| `--format` | string | `text` | One of `text` (markdown report with verdict and findings), `json`, `markdown`, `mermaid`, `confluence`, `notion`, `linear` |
 | `--output` | path | stdout | Output file path |
 | `--ready-state` | string (repeatable) | `Ready`, `To Do` | Status name(s) representing committed-not-started |
 | `--in-progress-state` | string (repeatable) | `In Progress`, `In Review` | Status name(s) representing active work |

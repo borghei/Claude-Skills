@@ -1,0 +1,128 @@
+{
+  "dns": {
+    "spf": {
+      "enabled": true,
+      "qualifier": "~all"
+    },
+    "dkim": {
+      "enabled": true,
+      "key_size_bits": 1024
+    },
+    "dmarc": {
+      "enabled": true,
+      "policy": "none"
+    },
+    "dnssec_enabled": true,
+    "caa_records": [
+      "letsencrypt.org"
+    ]
+  },
+  "tls": {
+    "minimum_version": "1.2",
+    "hsts": {
+      "enabled": true,
+      "max_age": 86400,
+      "include_subdomains": true,
+      "preload": true
+    },
+    "weak_ciphers_enabled": [],
+    "certificate": {
+      "automated_renewal": true,
+      "signature_algorithm": "SHA-256"
+    },
+    "ocsp_stapling": true
+  },
+  "cloud": {
+    "provider": "aws",
+    "encryption_at_rest": {
+      "enabled": true,
+      "key_management": "customer_managed",
+      "key_rotation_enabled": true
+    },
+    "logging": {
+      "audit_logging_enabled": true,
+      "retention_days": 365,
+      "flow_logs_enabled": true
+    },
+    "iam": {
+      "root_account_mfa": true,
+      "root_account_used_recently": false,
+      "password_policy_enforced": true,
+      "sso_enabled": true
+    },
+    "security_services": {
+      "cspm_enabled": true,
+      "threat_detection_enabled": true
+    },
+    "network": {
+      "default_vpc_in_use": false,
+      "environment_segmentation": true
+    },
+    "storage": {
+      "public_buckets": []
+    }
+  },
+  "endpoints": {
+    "mdm": {
+      "enabled": true,
+      "enrollment_percentage": 72
+    },
+    "disk_encryption": {
+      "enforced": true,
+      "compliance_percentage": 100
+    },
+    "edr": {
+      "deployed": true,
+      "coverage_percentage": 100
+    },
+    "patch_management": {
+      "automated": true,
+      "critical_patch_sla_days": 14
+    },
+    "screen_lock_enforced": true,
+    "host_firewall_enabled": true
+  },
+  "cicd": {
+    "branch_protection": {
+      "enabled": true,
+      "require_approvals": true,
+      "minimum_approvals": 1,
+      "allow_force_push": false,
+      "require_status_checks": true
+    },
+    "signed_commits_required": true,
+    "sast_enabled": true,
+    "dependency_scanning_enabled": true,
+    "secret_scanning_enabled": true,
+    "uses_containers": true,
+    "container_scanning_enabled": true,
+    "environment_separation": true
+  },
+  "secrets_management": {
+    "centralized_vault": true,
+    "vault_provider": "hashicorp_vault",
+    "rotation_policy_enabled": true,
+    "hardcoded_secrets_detected": false,
+    "long_lived_service_account_keys": false
+  },
+  "access_control": {
+    "mfa": {
+      "enforced": true,
+      "sms_allowed": false,
+      "hardware_keys_for_admins": true
+    },
+    "sso": {
+      "enabled": true,
+      "provider": "okta",
+      "application_coverage_pct": 95
+    },
+    "access_reviews": {
+      "performed": true,
+      "frequency": "quarterly"
+    },
+    "offboarding": {
+      "automated": true,
+      "sla_hours": 1
+    }
+  }
+}

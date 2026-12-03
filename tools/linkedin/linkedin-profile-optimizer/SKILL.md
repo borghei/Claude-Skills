@@ -85,8 +85,23 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 python3 tools/linkedin/linkedin-profile-optimizer/scripts/profile_auditor.py \
-  --input tools/linkedin/linkedin-profile-optimizer/assets/sample_profile.json
+  --input tools/linkedin/linkedin-profile-optimizer/assets/sample_profile.json --top 3
 ```
+
+Real output (excerpt):
+
+```
+Profile audit: Ines Varga   goal: clients   overall: 45/100 (assessed sections only)
+  headline      41/100  fail       weight 20  findings 3
+  about          0/100  fail       weight 20  findings 7
+Fixes in priority order (3 of 23):
+ 1. [HIGH  ] AB-03  The preview before the fold carries nothing specific
+      evidence: first 260 characters: "Ines is a passionate and results-driven ..."
+      fix: Open with a claim, a number, or the reader's problem, not a greeting or a biography.
+```
+
+Sections missing from the JSON (no key) are listed under "Not assessed" and left
+out of the overall score; they are never scored as zero.
 
 ### Workflow 2 — Rewrite in priority order
 
@@ -114,8 +129,8 @@ python3 tools/linkedin/linkedin-profile-optimizer/scripts/profile_auditor.py \
 1. Put the rewritten text into a second JSON file and run the auditor again.
 2. Compare scores section by section. For every finding left open on purpose,
    record the reason in worksheet section 10.
-3. Use `--fail-under` as a quality gate when a team wants a floor before
-   profiles are linked from a campaign.
+3. Any open finding exits 1. Add `--fail-under` to also require a minimum score
+   before profiles are linked from a campaign.
 4. Validate the platform limits in the product on the day of publishing and
    pass any change with `--headline-limit` or `--about-preview`.
 5. Set a review date: quarterly, and after any change of role or goal.
@@ -127,6 +142,17 @@ python3 tools/linkedin/linkedin-profile-optimizer/scripts/profile_auditor.py \
 
 python3 tools/linkedin/linkedin-profile-optimizer/scripts/profile_rules.py --list-rules
 ```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`), and the score met `--fail-under` if given |
+| 1 | Findings to act on (`FIX n issues`), or score below `--fail-under` |
+| 2 | Unusable input: file missing, invalid JSON, wrong type, or no headline/About/experience text. One-line message on stderr |
+
+`--format json` carries `verdict`, `not_assessed`, `scorecard` and `fixes`.
+`profile_rules.py --list-rules` prints the catalogue and exits 0.
 
 ## Decision frameworks
 
@@ -168,9 +194,9 @@ differs.
 |---------------|---------|--------|
 | Under 50 | Several sections are in their default state | Workflow 2 in full |
 | 50 to 79 | Structure is there; proof or visuals are thin | Work the top eight fixes |
-| 80 and over | No obvious rule failures | Human read for tone and truth; the tool cannot judge either |
+| 80 and over | Few or no rule failures | Human read for tone and truth; the tool cannot judge either |
 
-A clean report means no rule fired. It does not mean the profile is good. The
+A clean report (exit 0) means no rule fired. It does not mean the profile is good. The
 sample rewrite scores 100 and still needs a person to confirm every figure in
 it.
 
@@ -217,7 +243,9 @@ Tools overview and reference documentation for this skill:
 | `references/headline-and-about.md` | Headline block model, patterns by goal, three pre-publish tests, the five-move About, preview writing, a worked example |
 | `references/experience-skills-and-credibility.md` | Duty-to-result conversion, what to do without numbers, publication checks, skills selection, recommendation requests, public URL |
 | `references/featured-and-visuals.md` | Featured slot model by goal, titles and thumbnails, rotation triggers, banner and photo guidance, the self-assessment questions |
-| `assets/sample_profile.json` | Invented CV-shaped profile that triggers most rules |
+| `assets/sample_profile.json` | Invented CV-shaped profile that triggers most rules (exit 1) |
+| `assets/malformed_profile.json` | Not valid JSON; shows the exit 2 path |
+| `assets/contract.json` | Contract runs for every command, checked by `scripts/skill_contract_check.py` |
 | `assets/sample_profile_rewritten.json` | The same invented profile after a rewrite, for the re-audit workflow |
 | `assets/profile_template.json` | Blank profile to fill in with pasted text and visual answers |
 | `assets/profile_rewrite_worksheet.md` | Fill-in worksheet: goal, evidence inventory, section rewrites, re-audit record |

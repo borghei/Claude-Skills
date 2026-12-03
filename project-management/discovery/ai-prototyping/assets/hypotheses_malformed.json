@@ -1,0 +1,1 @@
+{"hypotheses": [{"id": "H1", "uncertainty": "usability", "statement": "Approvers finish in 60 seconds", "target_segment": "Finance approvers", "success_metric": "unassisted success", "threshold": "at least 5 of 6"}]}

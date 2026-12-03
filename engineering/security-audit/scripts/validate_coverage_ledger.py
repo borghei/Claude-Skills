@@ -8,7 +8,8 @@ archives. Optional inputs tighten the check: run metadata confines companion
 blocks to the selected breadth tier, findings are cross-linked by fingerprint,
 and --final refuses a ledger that still has unassigned or running work.
 
-Exit codes: 0 valid, 1 invalid, 2 unreadable input or usage error.
+Exit codes: 0 valid, 1 invalid (including a ledger with zero units), 2 unreadable
+or wrong-shape input or usage error.
 
 Usage:
     python3 validate_coverage_ledger.py coverage-ledger.json
@@ -107,6 +108,10 @@ def validate(ledger: Any, ctx: Dict[str, Any], metadata: Any = None,
     if not is_text(ledger.get("run_id")):
         errors.append("$.run_id: must contain visible text")
     units = ledger["units"]
+    if not units:
+        errors.append("$.units: the ledger has zero units, so it claims no "
+                      "coverage; seed units from reconnaissance (coverage-id "
+                      "derives each ID) before validating")
     if len(units) > MAX_UNITS:
         errors.append(f"$.units: {len(units)} units exceeds the {MAX_UNITS} limit; "
                       "split the audit into scoped runs")
@@ -177,6 +182,10 @@ def main() -> None:
         ctx = build_context(args, metadata)
     except AuditInputError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
+        sys.exit(2)
+    if not isinstance(ledger, dict) or not isinstance(ledger.get("units"), list):
+        print(f"ERROR: {args.ledger} is not a ledger: expected an object with "
+              "schema_version, run_id and a 'units' array", file=sys.stderr)
         sys.exit(2)
     report = validate(ledger, ctx, metadata, findings_doc, args.final)
     report["file"] = str(args.ledger)

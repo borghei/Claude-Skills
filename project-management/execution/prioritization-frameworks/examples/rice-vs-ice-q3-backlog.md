@@ -50,7 +50,7 @@ Two pressures collide. First, the CEO has put a "self-serve onboarding" goal on 
 ### Command
 
 ```bash
-python scripts/prioritization_scorer.py --input q3_backlog.json --framework rice --format markdown
+python3 scripts/prioritization_scorer.py --input q3_backlog.json --framework rice --format markdown
 ```
 
 ### RICE Output (ranked)

@@ -1,0 +1,4 @@
+[
+  {"name": "release-notes-writer", "description": "Turn merged PRs and commit history into audience-segmented release notes. Use when cutting a release, writing changelog entries, or preparing a customer-facing what's-new post."},
+  {"name": "invoice-reconciler", "description": "Match bank statement lines to open invoices and list mismatches. Use when closing the month, chasing unpaid invoices, or auditing payment records before a tax filing."}
+]

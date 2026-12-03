@@ -1,0 +1,86 @@
+{
+  "name": "fraud_training",
+  "external_inputs": [
+    "raw_transactions",
+    "test_data"
+  ],
+  "stages": [
+    {
+      "name": "ingest",
+      "type": "data",
+      "inputs": [
+        "raw_transactions"
+      ],
+      "outputs": [
+        "cleaned"
+      ],
+      "timeout_minutes": 30
+    },
+    {
+      "name": "features",
+      "type": "transform",
+      "inputs": [
+        "cleaned"
+      ],
+      "outputs": [
+        "feature_set"
+      ],
+      "timeout_minutes": 30
+    },
+    {
+      "name": "train",
+      "type": "train",
+      "inputs": [
+        "feature_set"
+      ],
+      "outputs": [
+        "model"
+      ],
+      "timeout_minutes": 120
+    },
+    {
+      "name": "evaluate",
+      "type": "evaluate",
+      "inputs": [
+        "model",
+        "test_data"
+      ],
+      "outputs": [
+        "metrics"
+      ],
+      "gate": {
+        "metric": "f1",
+        "threshold": 0.85
+      },
+      "timeout_minutes": 20
+    },
+    {
+      "name": "deploy",
+      "type": "deploy",
+      "inputs": [
+        "model",
+        "metrics"
+      ],
+      "outputs": [
+        "endpoint"
+      ],
+      "rollback": true,
+      "timeout_minutes": 15
+    },
+    {
+      "name": "monitor",
+      "type": "monitor",
+      "inputs": [
+        "endpoint"
+      ],
+      "outputs": [
+        "alerts"
+      ],
+      "timeout_minutes": 10
+    }
+  ],
+  "schedule": "0 2 * * 1",
+  "notifications": {
+    "on_failure": "ml-team@example.com"
+  }
+}

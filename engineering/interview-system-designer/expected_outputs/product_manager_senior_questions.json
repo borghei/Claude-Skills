@@ -2,33 +2,56 @@
   "role": "Product Manager",
   "level": "senior",
   "competencies": [
-    "strategy",
-    "analytics",
-    "business_strategy",
     "product_strategy",
-    "stakeholder_management",
-    "p&l_responsibility",
-    "leadership",
-    "team_leadership",
     "user_research",
-    "data_analysis"
+    "data_analysis",
+    "stakeholder_management",
+    "business_strategy",
+    "team_leadership",
+    "p&l_responsibility"
   ],
   "question_types": [
     "technical",
     "behavioral",
     "situational"
   ],
-  "generated_at": "2026-02-16T13:27:41.303329",
-  "total_questions": 20,
+  "generated_at": "2026-12-03T02:23:50.233405",
+  "requested_questions": 20,
+  "total_questions": 14,
+  "generic_questions": 0,
   "questions": [
     {
-      "question": "What challenges have you faced related to p&l responsibility and how did you overcome them?",
+      "question": "Estimate the market for the service you own in a new region. Walk me through your assumptions and which one you would test first.",
       "competency": "p&l_responsibility",
-      "type": "challenge_based",
+      "type": "technical",
       "focus_areas": [
-        "problem_solving",
-        "learning_from_experience"
-      ]
+        "market_sizing",
+        "assumption_testing"
+      ],
+      "generic": false
+    },
+    {
+      "question": "Two senior engineers on your team disagree on an architecture choice and work has stalled for a week. What do you do?",
+      "competency": "team_leadership",
+      "type": "situational",
+      "focus_areas": [
+        "decision_making",
+        "conflict_resolution"
+      ],
+      "generic": false
+    },
+    {
+      "question": "How would you prioritize features for a mobile app with limited engineering resources?",
+      "competency": "product_strategy",
+      "type": "case_study",
+      "difficulty": "medium",
+      "time_limit": 45,
+      "key_concepts": [
+        "prioritization_frameworks",
+        "resource_allocation",
+        "impact_estimation"
+      ],
+      "generic": false
     },
     {
       "question": "Analyze conversion funnel data to identify the biggest drop-off point and propose solutions.",
@@ -40,16 +63,8 @@
         "funnel_analysis",
         "conversion_optimization",
         "statistical_significance"
-      ]
-    },
-    {
-      "question": "What challenges have you faced related to team leadership and how did you overcome them?",
-      "competency": "team_leadership",
-      "type": "challenge_based",
-      "focus_areas": [
-        "problem_solving",
-        "learning_from_experience"
-      ]
+      ],
+      "generic": false
     },
     {
       "question": "Design a go-to-market strategy for a new B2B SaaS product entering a competitive market.",
@@ -62,45 +77,93 @@
         "competitive_positioning",
         "pricing_strategy",
         "channel_strategy"
-      ]
+      ],
+      "generic": false
     },
     {
-      "question": "What challenges have you faced related to business strategy and how did you overcome them?",
+      "question": "Usage of the service you own has plateaued for two quarters. What would you investigate, and how would you decide what to build next?",
+      "competency": "product_strategy",
+      "type": "situational",
+      "focus_areas": [
+        "diagnosis",
+        "prioritisation"
+      ],
+      "generic": false
+    },
+    {
+      "question": "A stakeholder keeps adding requirements to the service you own after sign-off. How do you handle it over the next two quarters?",
+      "competency": "stakeholder_management",
+      "type": "situational",
+      "focus_areas": [
+        "expectation_setting",
+        "scope_control"
+      ],
+      "generic": false
+    },
+    {
+      "question": "Leadership asks whether the service you own is worth more investment next two quarters. What numbers would you bring and how would you frame the decision?",
+      "competency": "p&l_responsibility",
+      "type": "situational",
+      "focus_areas": [
+        "unit_economics",
+        "business_case"
+      ],
+      "generic": false
+    },
+    {
+      "question": "Design an A/B testing framework to measure the impact of a new recommendation algorithm.",
+      "competency": "data_analysis",
+      "type": "analytical",
+      "difficulty": "hard",
+      "time_limit": 60,
+      "key_concepts": [
+        "experiment_design",
+        "statistical_power",
+        "bias_mitigation",
+        "causal_inference"
+      ],
+      "generic": false
+    },
+    {
+      "question": "Tell me about a strategy you set for the service you own that turned out wrong. How did you notice, and what did you change?",
       "competency": "business_strategy",
-      "type": "challenge_based",
-      "focus_areas": [
-        "problem_solving",
-        "learning_from_experience"
-      ]
-    },
-    {
-      "question": "Describe your experience with business strategy in your current or previous role.",
-      "competency": "business_strategy",
-      "type": "experience",
-      "focus_areas": [
-        "experience_depth",
-        "practical_application"
-      ]
-    },
-    {
-      "question": "Describe your experience with team leadership in your current or previous role.",
-      "competency": "team_leadership",
-      "type": "experience",
-      "focus_areas": [
-        "experience_depth",
-        "practical_application"
-      ]
-    },
-    {
-      "question": "Describe a situation where you had to influence someone without having direct authority over them.",
-      "competency": "leadership",
       "type": "behavioral",
-      "method": "STAR",
       "focus_areas": [
-        "influence",
-        "persuasion",
-        "stakeholder_management"
-      ]
+        "feedback_loops",
+        "course_correction"
+      ],
+      "generic": false
+    },
+    {
+      "question": "Tell me about a time the service you own was off track. What did you notice first, what did you change, and what happened?",
+      "competency": "team_leadership",
+      "type": "behavioral",
+      "focus_areas": [
+        "ownership",
+        "course_correction"
+      ],
+      "generic": false
+    },
+    {
+      "question": "You have two weeks to find out why trial users of the service you own do not convert. What research do you run?",
+      "competency": "user_research",
+      "type": "situational",
+      "focus_areas": [
+        "research_planning",
+        "method_choice"
+      ],
+      "generic": false
+    },
+    {
+      "question": "What should the service you own look like at the end of two quarters? Name the two bets you would make and the one thing you would stop doing.",
+      "competency": "business_strategy",
+      "type": "situational",
+      "focus_areas": [
+        "vision",
+        "focus",
+        "trade_offs"
+      ],
+      "generic": false
     },
     {
       "question": "Given a dataset of user activities, calculate the daily active users for the past month.",
@@ -112,117 +175,14 @@
         "sql_basics",
         "date_functions",
         "aggregation"
-      ]
-    },
-    {
-      "question": "Describe your experience with analytics in your current or previous role.",
-      "competency": "analytics",
-      "type": "experience",
-      "focus_areas": [
-        "experience_depth",
-        "practical_application"
-      ]
-    },
-    {
-      "question": "How would you prioritize features for a mobile app with limited engineering resources?",
-      "competency": "product_strategy",
-      "type": "case_study",
-      "difficulty": "medium",
-      "time_limit": 45,
-      "key_concepts": [
-        "prioritization_frameworks",
-        "resource_allocation",
-        "impact_estimation"
-      ]
-    },
-    {
-      "question": "Describe your experience with stakeholder management in your current or previous role.",
-      "competency": "stakeholder_management",
-      "type": "experience",
-      "focus_areas": [
-        "experience_depth",
-        "practical_application"
-      ]
-    },
-    {
-      "question": "What challenges have you faced related to stakeholder management and how did you overcome them?",
-      "competency": "stakeholder_management",
-      "type": "challenge_based",
-      "focus_areas": [
-        "problem_solving",
-        "learning_from_experience"
-      ]
-    },
-    {
-      "question": "What challenges have you faced related to user research and how did you overcome them?",
-      "competency": "user_research",
-      "type": "challenge_based",
-      "focus_areas": [
-        "problem_solving",
-        "learning_from_experience"
-      ]
-    },
-    {
-      "question": "What challenges have you faced related to strategy and how did you overcome them?",
-      "competency": "strategy",
-      "type": "challenge_based",
-      "focus_areas": [
-        "problem_solving",
-        "learning_from_experience"
-      ]
-    },
-    {
-      "question": "Describe your experience with user research in your current or previous role.",
-      "competency": "user_research",
-      "type": "experience",
-      "focus_areas": [
-        "experience_depth",
-        "practical_application"
-      ]
-    },
-    {
-      "question": "Describe your experience with p&l responsibility in your current or previous role.",
-      "competency": "p&l_responsibility",
-      "type": "experience",
-      "focus_areas": [
-        "experience_depth",
-        "practical_application"
-      ]
-    },
-    {
-      "question": "Describe your experience with strategy in your current or previous role.",
-      "competency": "strategy",
-      "type": "experience",
-      "focus_areas": [
-        "experience_depth",
-        "practical_application"
-      ]
-    },
-    {
-      "question": "Tell me about a time when you had to lead a team through a significant change or challenge.",
-      "competency": "leadership",
-      "type": "behavioral",
-      "method": "STAR",
-      "focus_areas": [
-        "change_management",
-        "team_motivation",
-        "communication"
-      ]
-    },
-    {
-      "question": "What challenges have you faced related to analytics and how did you overcome them?",
-      "competency": "analytics",
-      "type": "challenge_based",
-      "focus_areas": [
-        "problem_solving",
-        "learning_from_experience"
-      ]
+      ],
+      "generic": false
     }
   ],
   "scoring_rubrics": {
-    "question_8": {
-      "question": "Describe a situation where you had to influence someone without having direct authority over them.",
-      "competency": "leadership",
+    "question_10": {
+      "question": "Tell me about a strategy you set for the service you own that turned out wrong. How did you notice, and what did you change?",
+      "competency": "business_strategy",
       "type": "behavioral",
       "scoring_criteria": {
         "situation_clarity": {
@@ -250,12 +210,12 @@
           "1": "Limited self-awareness or reflection"
         }
       },
-      "weight": "high",
+      "weight": "medium",
       "time_limit": 30
     },
-    "question_19": {
-      "question": "Tell me about a time when you had to lead a team through a significant change or challenge.",
-      "competency": "leadership",
+    "question_11": {
+      "question": "Tell me about a time the service you own was off track. What did you notice first, what did you change, and what happened?",
+      "competency": "team_leadership",
       "type": "behavioral",
       "scoring_criteria": {
         "situation_clarity": {
@@ -283,7 +243,7 @@
           "1": "Limited self-awareness or reflection"
         }
       },
-      "weight": "high",
+      "weight": "medium",
       "time_limit": 30
     }
   },
@@ -324,11 +284,9 @@
       "What challenges did you face and how did you overcome them?"
     ],
     "question_8": [
-      "What would you do differently if you faced this situation again?",
-      "How did you handle team members who were resistant to the change?",
-      "What metrics did you use to measure success?",
-      "How did you communicate progress to stakeholders?",
-      "What did you learn from this experience?"
+      "Can you provide more specific details about your approach?",
+      "What would you do differently if you had to do this again?",
+      "What challenges did you face and how did you overcome them?"
     ],
     "question_9": [
       "Can you provide more specific details about your approach?",
@@ -338,12 +296,16 @@
     "question_10": [
       "Can you provide more specific details about your approach?",
       "What would you do differently if you had to do this again?",
-      "What challenges did you face and how did you overcome them?"
+      "What challenges did you face and how did you overcome them?",
+      "What did you learn from this experience?",
+      "How did others react to your approach?"
     ],
     "question_11": [
       "Can you provide more specific details about your approach?",
       "What would you do differently if you had to do this again?",
-      "What challenges did you face and how did you overcome them?"
+      "What challenges did you face and how did you overcome them?",
+      "What did you learn from this experience?",
+      "How did others react to your approach?"
     ],
     "question_12": [
       "Can you provide more specific details about your approach?",
@@ -359,43 +321,11 @@
       "Can you provide more specific details about your approach?",
       "What would you do differently if you had to do this again?",
       "What challenges did you face and how did you overcome them?"
-    ],
-    "question_15": [
-      "Can you provide more specific details about your approach?",
-      "What would you do differently if you had to do this again?",
-      "What challenges did you face and how did you overcome them?"
-    ],
-    "question_16": [
-      "Can you provide more specific details about your approach?",
-      "What would you do differently if you had to do this again?",
-      "What challenges did you face and how did you overcome them?"
-    ],
-    "question_17": [
-      "Can you provide more specific details about your approach?",
-      "What would you do differently if you had to do this again?",
-      "What challenges did you face and how did you overcome them?"
-    ],
-    "question_18": [
-      "Can you provide more specific details about your approach?",
-      "What would you do differently if you had to do this again?",
-      "What challenges did you face and how did you overcome them?"
-    ],
-    "question_19": [
-      "What would you do differently if you faced this situation again?",
-      "How did you handle team members who were resistant to the change?",
-      "What metrics did you use to measure success?",
-      "How did you communicate progress to stakeholders?",
-      "What did you learn from this experience?"
-    ],
-    "question_20": [
-      "Can you provide more specific details about your approach?",
-      "What would you do differently if you had to do this again?",
-      "What challenges did you face and how did you overcome them?"
     ]
   },
   "calibration_examples": {
     "question_1": {
-      "question": "What challenges have you faced related to p&l responsibility and how did you overcome them?",
+      "question": "Estimate the market for the service you own in a new region. Walk me through your assumptions and which one you would test first.",
       "competency": "p&l_responsibility",
       "sample_answers": {
         "poor_answer": {
@@ -434,6 +364,84 @@
       }
     },
     "question_2": {
+      "question": "Two senior engineers on your team disagree on an architecture choice and work has stalled for a week. What do you do?",
+      "competency": "team_leadership",
+      "sample_answers": {
+        "poor_answer": {
+          "answer": "Sample poor answer for team_leadership question - lacks detail, specificity, or demonstrates weak competency",
+          "score": "1-2",
+          "issues": [
+            "Vague response",
+            "Limited evidence of competency",
+            "Poor structure"
+          ]
+        },
+        "good_answer": {
+          "answer": "Sample good answer for team_leadership question - adequate detail, demonstrates competency clearly",
+          "score": "3",
+          "strengths": [
+            "Clear structure",
+            "Demonstrates competency",
+            "Adequate detail"
+          ]
+        },
+        "great_answer": {
+          "answer": "Sample excellent answer for team_leadership question - exceptional detail, strong evidence, goes above and beyond",
+          "score": "4",
+          "strengths": [
+            "Exceptional detail",
+            "Strong evidence",
+            "Strategic thinking",
+            "Goes beyond requirements"
+          ]
+        }
+      },
+      "scoring_rationale": {
+        "key_indicators": "Look for evidence of team leadership competency",
+        "red_flags": "Vague answers, lack of specifics, negative outcomes without learning",
+        "green_flags": "Specific examples, clear impact, demonstrates growth and learning"
+      }
+    },
+    "question_3": {
+      "question": "How would you prioritize features for a mobile app with limited engineering resources?",
+      "competency": "product_strategy",
+      "sample_answers": {
+        "poor_answer": {
+          "answer": "Sample poor answer for product_strategy question - lacks detail, specificity, or demonstrates weak competency",
+          "score": "1-2",
+          "issues": [
+            "Vague response",
+            "Limited evidence of competency",
+            "Poor structure"
+          ]
+        },
+        "good_answer": {
+          "answer": "Sample good answer for product_strategy question - adequate detail, demonstrates competency clearly",
+          "score": "3",
+          "strengths": [
+            "Clear structure",
+            "Demonstrates competency",
+            "Adequate detail"
+          ]
+        },
+        "great_answer": {
+          "answer": "Sample excellent answer for product_strategy question - exceptional detail, strong evidence, goes above and beyond",
+          "score": "4",
+          "strengths": [
+            "Exceptional detail",
+            "Strong evidence",
+            "Strategic thinking",
+            "Goes beyond requirements"
+          ]
+        }
+      },
+      "scoring_rationale": {
+        "key_indicators": "Look for evidence of product strategy competency",
+        "red_flags": "Vague answers, lack of specifics, negative outcomes without learning",
+        "green_flags": "Specific examples, clear impact, demonstrates growth and learning"
+      }
+    },
+    "question_4": {
       "question": "Analyze conversion funnel data to identify the biggest drop-off point and propose solutions.",
       "competency": "data_analysis",
       "sample_answers": {
@@ -472,46 +480,7 @@
         "green_flags": "Specific examples, clear impact, demonstrates growth and learning"
       }
     },
-    "question_3": {
-      "question": "What challenges have you faced related to team leadership and how did you overcome them?",
-      "competency": "team_leadership",
-      "sample_answers": {
-        "poor_answer": {
-          "answer": "Sample poor answer for team_leadership question - lacks detail, specificity, or demonstrates weak competency",
-          "score": "1-2",
-          "issues": [
-            "Vague response",
-            "Limited evidence of competency",
-            "Poor structure"
-          ]
-        },
-        "good_answer": {
-          "answer": "Sample good answer for team_leadership question - adequate detail, demonstrates competency clearly",
-          "score": "3",
-          "strengths": [
-            "Clear structure",
-            "Demonstrates competency",
-            "Adequate detail"
-          ]
-        },
-        "great_answer": {
-          "answer": "Sample excellent answer for team_leadership question - exceptional detail, strong evidence, goes above and beyond",
-          "score": "4",
-          "strengths": [
-            "Exceptional detail",
-            "Strong evidence",
-            "Strategic thinking",
-            "Goes beyond requirements"
-          ]
-        }
-      },
-      "scoring_rationale": {
-        "key_indicators": "Look for evidence of team leadership competency",
-        "red_flags": "Vague answers, lack of specifics, negative outcomes without learning",
-        "green_flags": "Specific examples, clear impact, demonstrates growth and learning"
-      }
-    },
-    "question_4": {
+    "question_5": {
       "question": "Design a go-to-market strategy for a new B2B SaaS product entering a competitive market.",
       "competency": "product_strategy",
       "sample_answers": {
@@ -546,45 +515,6 @@
       },
       "scoring_rationale": {
         "key_indicators": "Look for evidence of product strategy competency",
-        "red_flags": "Vague answers, lack of specifics, negative outcomes without learning",
-        "green_flags": "Specific examples, clear impact, demonstrates growth and learning"
-      }
-    },
-    "question_5": {
-      "question": "What challenges have you faced related to business strategy and how did you overcome them?",
-      "competency": "business_strategy",
-      "sample_answers": {
-        "poor_answer": {
-          "answer": "Sample poor answer for business_strategy question - lacks detail, specificity, or demonstrates weak competency",
-          "score": "1-2",
-          "issues": [
-            "Vague response",
-            "Limited evidence of competency",
-            "Poor structure"
-          ]
-        },
-        "good_answer": {
-          "answer": "Sample good answer for business_strategy question - adequate detail, demonstrates competency clearly",
-          "score": "3",
-          "strengths": [
-            "Clear structure",
-            "Demonstrates competency",
-            "Adequate detail"
-          ]
-        },
-        "great_answer": {
-          "answer": "Sample excellent answer for business_strategy question - exceptional detail, strong evidence, goes above and beyond",
-          "score": "4",
-          "strengths": [
-            "Exceptional detail",
-            "Strong evidence",
-            "Strategic thinking",
-            "Goes beyond requirements"
-          ]
-        }
-      },
-      "scoring_rationale": {
-        "key_indicators": "Look for evidence of business strategy competency",
         "red_flags": "Vague answers, lack of specifics, negative outcomes without learning",
         "green_flags": "Specific examples, clear impact, demonstrates growth and learning"
       }

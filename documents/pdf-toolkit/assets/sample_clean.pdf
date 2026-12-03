@@ -1,0 +1,16 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R >>
+endobj
+4 0 obj
+<< /Title (Q3 Pricing Proposal) /Author (Jane Doe) /Producer (Acme Export 2.1) >>
+endobj
+trailer
+<< /Root 1 0 R /Info 4 0 R >>
+%%EOF

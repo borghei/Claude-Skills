@@ -1,658 +1,239 @@
 #!/usr/bin/env python3
-"""GTM Efficiency Calculator - Calculates go-to-market efficiency metrics for SaaS.
+"""GTM Efficiency Calculator - Magic Number, LTV:CAC, CAC payback, burn multiple,
+Rule of 40 and net dollar retention from the user's own financials.
 
-Computes Magic Number, LTV:CAC, CAC Payback, Burn Multiple, Rule of 40,
-and Net Dollar Retention with industry benchmarking and ratings.
+A metric whose inputs are missing, or whose denominator is zero, is reported as
+"not computed" with the fields it needs; it is never scored as 0. Thresholds are
+common rules of thumb (internal heuristics), not measured benchmarks. Only a Red
+metric is a finding; Yellow is shown as "watch".
+
+Exit codes: 0 no Red metric or data inconsistency, 1 findings, 2 unusable input.
 
 Usage:
-    python gtm_efficiency_calculator.py gtm_data.json --format text
-    python gtm_efficiency_calculator.py gtm_data.json --format json
+    python3 gtm_efficiency_calculator.py gtm.json
+    python3 gtm_efficiency_calculator.py gtm.json --format json
 """
 
 import argparse
 import json
 import sys
-from typing import Any
 
 
-def safe_divide(numerator: float, denominator: float, default: float = 0.0) -> float:
-    """Safely divide two numbers, returning default if denominator is zero."""
-    if denominator == 0:
-        return default
-    return numerator / denominator
+class InputError(Exception):
+    pass
 
 
-# --- Benchmark tables ---
-# Each benchmark defines green/yellow/red thresholds
-# and optional percentile placement guidance
-
-BENCHMARKS = {
-    "magic_number": {
-        "green": {"min": 0.75, "label": ">0.75 - Efficient GTM spend"},
-        "yellow": {"min": 0.50, "max": 0.75, "label": "0.50-0.75 - Acceptable efficiency"},
-        "red": {"max": 0.50, "label": "<0.50 - Inefficient GTM spend"},
-        "elite": 1.0,
-        "description": "Net New ARR / Prior Period S&M Spend",
-    },
-    "ltv_cac_ratio": {
-        "green": {"min": 3.0, "label": ">3:1 - Strong unit economics"},
-        "yellow": {"min": 1.0, "max": 3.0, "label": "1:1-3:1 - Marginal unit economics"},
-        "red": {"max": 1.0, "label": "<1:1 - Unsustainable unit economics"},
-        "elite": 5.0,
-        "description": "Customer LTV / Customer Acquisition Cost",
-    },
-    "cac_payback_months": {
-        "green": {"max": 18, "label": "<18 months - Healthy payback"},
-        "yellow": {"min": 18, "max": 24, "label": "18-24 months - Acceptable payback"},
-        "red": {"min": 24, "label": ">24 months - Capital intensive"},
-        "elite": 12,
-        "description": "CAC / (ARPA x Gross Margin) in months",
-    },
-    "burn_multiple": {
-        "green": {"max": 2.0, "label": "<2x - Capital efficient growth"},
-        "yellow": {"min": 2.0, "max": 4.0, "label": "2-4x - Moderate burn"},
-        "red": {"min": 4.0, "label": ">4x - Unsustainable burn"},
-        "elite": 1.0,
-        "description": "Net Burn / Net New ARR",
-    },
-    "rule_of_40": {
-        "green": {"min": 40, "label": ">40% - Strong balance of growth & profitability"},
-        "yellow": {"min": 20, "max": 40, "label": "20-40% - Acceptable balance"},
-        "red": {"max": 20, "label": "<20% - Needs improvement"},
-        "elite": 60,
-        "description": "Revenue Growth % + FCF Margin %",
-    },
-    "ndr_pct": {
-        "green": {"min": 110, "label": ">110% - Strong expansion revenue"},
-        "yellow": {"min": 100, "max": 110, "label": "100-110% - Stable base"},
-        "red": {"max": 100, "label": "<100% - Net revenue contraction"},
-        "elite": 130,
-        "description": "(Begin ARR + Expansion - Contraction - Churn) / Begin ARR",
-    },
-}
+def is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
-def rate_metric(metric_name: str, value: float) -> dict[str, str]:
-    """Rate a metric as Green/Yellow/Red based on benchmark thresholds.
+def money(v):
+    v = float(v)
+    if abs(v) >= 1_000_000:
+        return f"${v / 1_000_000:,.2f}M"
+    if abs(v) >= 1_000:
+        return f"${v / 1_000:,.1f}K"
+    return f"${v:,.0f}"
 
-    Args:
-        metric_name: Key into BENCHMARKS dict.
-        value: The metric value to rate.
 
-    Returns:
-        Dict with rating color, label, and percentile guidance.
-    """
-    bench = BENCHMARKS.get(metric_name)
-    if not bench:
-        return {"rating": "Unknown", "label": "No benchmark available"}
+def get(section, key, where):
+    """Numeric field or None; raise on a present-but-wrong-type value."""
+    v = section.get(key)
+    if v is None:
+        return None
+    if not is_num(v):
+        raise InputError(f"{where}.{key} must be a number, got {v!r}")
+    return v
 
-    # For metrics where lower is better (cac_payback, burn_multiple)
-    lower_is_better = metric_name in ("cac_payback_months", "burn_multiple")
 
-    if lower_is_better:
-        if "max" in bench["green"] and value <= bench["green"]["max"]:
-            rating = "Green"
-            label = bench["green"]["label"]
-        elif "min" in bench.get("yellow", {}) and "max" in bench.get("yellow", {}):
-            if bench["yellow"]["min"] <= value <= bench["yellow"]["max"]:
-                rating = "Yellow"
-                label = bench["yellow"]["label"]
-            else:
-                rating = "Red"
-                label = bench["red"]["label"]
+def rate(value, green_ok, red_if):
+    return "Red" if red_if(value) else ("Green" if green_ok(value) else "Yellow")
+
+
+def analyze(data):
+    if not isinstance(data, dict):
+        raise InputError("top level must be a JSON object with revenue, costs, customers")
+    sections = {}
+    for s in ("revenue", "costs", "customers"):
+        v = data.get(s)
+        if v is None:
+            sections[s] = {}
+        elif not isinstance(v, dict):
+            raise InputError(f"{s} must be an object")
         else:
-            rating = "Red"
-            label = bench["red"]["label"]
-    else:
-        if "min" in bench["green"] and value >= bench["green"]["min"]:
-            rating = "Green"
-            label = bench["green"]["label"]
-        elif "min" in bench.get("yellow", {}) and "max" in bench.get("yellow", {}):
-            if bench["yellow"]["min"] <= value <= bench["yellow"]["max"]:
-                rating = "Yellow"
-                label = bench["yellow"]["label"]
-            else:
-                rating = "Red"
-                label = bench["red"]["label"]
+            sections[s] = v
+    if not any(sections.values()):
+        raise InputError("none of revenue, costs, customers found; nothing to compute")
+    rv, co, cu = sections["revenue"], sections["costs"], sections["customers"]
+
+    cur, pri = get(rv, "current_arr", "revenue"), get(rv, "prior_arr", "revenue")
+    nn = get(rv, "net_new_arr", "revenue")
+    arpa = get(rv, "arpa_monthly", "revenue")
+    growth = get(rv, "revenue_growth_pct", "revenue")
+    sm, cac = get(co, "sales_marketing_spend", "costs"), get(co, "cac", "costs")
+    gm, burn = get(co, "gross_margin_pct", "costs"), get(co, "net_burn", "costs")
+    fcf = get(co, "fcf_margin_pct", "costs")
+    beg, exp = get(cu, "beginning_arr", "customers"), get(cu, "expansion_arr", "customers")
+    con, chu = get(cu, "contraction_arr", "customers"), get(cu, "churned_arr", "customers")
+    churn = get(cu, "annual_churn_rate_pct", "customers")
+
+    findings, derived, inconsist = [], [], []
+    if cur is not None and pri is not None and pri > 0:
+        if nn is None:
+            nn = cur - pri
+            derived.append(f"net_new_arr = current_arr - prior_arr = {money(nn)}")
+        elif abs(nn - (cur - pri)) > 0.01 * max(abs(cur - pri), 1):
+            inconsist.append(f"net_new_arr {money(nn)} differs from current_arr - prior_arr = {money(cur - pri)}")
+        if growth is None:
+            growth = (cur / pri - 1) * 100
+            derived.append(f"revenue_growth_pct = ARR growth = {growth:.1f}% (ARR growth used as a proxy for revenue growth)")
+    if churn is None and beg and chu is not None:
+        churn = chu / beg * 100
+        derived.append(f"annual_churn_rate_pct = churned_arr / beginning_arr = {churn:.1f}% (dollar churn used as a proxy for logo churn)")
+    if beg is None and pri is not None:
+        beg = pri
+        derived.append(f"beginning_arr = prior_arr = {money(pri)}")
+
+    metrics, missing = {}, {}
+
+    def need(name, **fields):
+        gone = [k for k, v in fields.items() if v is None]
+        if gone:
+            missing[name] = gone
+        return not gone
+
+    # Magic number
+    if need("magic_number", net_new_arr=nn, sales_marketing_spend=sm):
+        if sm <= 0:
+            missing["magic_number"] = ["sales_marketing_spend > 0"]
         else:
-            rating = "Red"
-            label = bench["red"]["label"]
-
-    # Percentile placement (simplified)
-    elite = bench.get("elite", 0)
-    if lower_is_better:
-        if elite > 0 and value > 0:
-            if value <= elite:
-                percentile = "Top 10%"
-            elif rating == "Green":
-                percentile = "Top 25%"
-            elif rating == "Yellow":
-                percentile = "Median"
-            else:
-                percentile = "Below median"
+            v = nn / sm
+            st = rate(v, lambda x: x >= 0.75, lambda x: x < 0.5)
+            metrics["magic_number"] = {"value": round(v, 2), "status": st, "threshold": ">=0.75 green, <0.50 red (heuristic)",
+                "inputs": f"net_new_arr {money(nn)} / sales_marketing_spend {money(sm)}",
+                "fix": f"Reach 0.75 by lifting net new ARR to {money(0.75 * sm)} at the same spend, or cutting S&M spend to {money(nn / 0.75)} at the same net new ARR." if v < 0.5 else None}
+    # LTV:CAC and payback
+    if need("ltv_cac", arpa_monthly=arpa, gross_margin_pct=gm, annual_churn_rate_pct=churn, cac=cac):
+        if churn <= 0 or cac <= 0:
+            missing["ltv_cac"] = ["annual_churn_rate_pct > 0", "cac > 0"]
         else:
-            percentile = "N/A"
-    else:
-        if elite > 0:
-            if value >= elite:
-                percentile = "Top 10%"
-            elif rating == "Green":
-                percentile = "Top 25%"
-            elif rating == "Yellow":
-                percentile = "Median"
-            else:
-                percentile = "Below median"
+            ltv = arpa * 12 * (gm / 100) / (churn / 100)
+            v = ltv / cac
+            st = rate(v, lambda x: x >= 3, lambda x: x < 1)
+            metrics["ltv_cac"] = {"value": round(v, 1), "status": st, "threshold": ">=3 green, <1 red (heuristic)",
+                "inputs": f"LTV {money(ltv)} (arpa_monthly {money(arpa)} x12 x {gm}% margin / {churn:.1f}% churn) / cac {money(cac)}",
+                "fix": f"Reach 3:1 by cutting CAC to {money(ltv / 3)} or raising LTV to {money(3 * cac)} (cut churn to {arpa * 12 * gm / 100 / (3 * cac) * 100:.1f}% or lift ARPA)." if v < 1 else None}
+    if need("cac_payback", cac=cac, arpa_monthly=arpa, gross_margin_pct=gm):
+        contrib = arpa * gm / 100
+        if contrib <= 0:
+            missing["cac_payback"] = ["arpa_monthly x gross_margin_pct > 0"]
         else:
-            percentile = "N/A"
-
-    return {
-        "rating": rating,
-        "label": label,
-        "percentile": percentile,
-    }
-
-
-def calculate_magic_number(net_new_arr: float, sm_spend: float) -> dict[str, Any]:
-    """Calculate Magic Number.
-
-    Formula: Net New ARR / Prior Period S&M Spend
-    Target: >0.75
-
-    Args:
-        net_new_arr: Net new annual recurring revenue in the period.
-        sm_spend: Sales & marketing spend in the prior period.
-
-    Returns:
-        Magic number value with rating and benchmark.
-    """
-    value = safe_divide(net_new_arr, sm_spend)
-    benchmark = rate_metric("magic_number", value)
-
-    return {
-        "value": round(value, 2),
-        "net_new_arr": net_new_arr,
-        "sm_spend": sm_spend,
-        "formula": "Net New ARR / Prior Period S&M Spend",
-        "target": ">0.75",
-        **benchmark,
-    }
-
-
-def calculate_ltv_cac(
-    arpa_monthly: float,
-    gross_margin_pct: float,
-    annual_churn_rate_pct: float,
-    cac: float,
-) -> dict[str, Any]:
-    """Calculate LTV:CAC Ratio.
-
-    LTV = ARPA_monthly x 12 x Gross Margin / Annual Churn Rate
-    Ratio = LTV / CAC
-    Target: >3:1
-
-    Args:
-        arpa_monthly: Average revenue per account per month.
-        gross_margin_pct: Gross margin as percentage (e.g., 78 for 78%).
-        annual_churn_rate_pct: Annual churn rate as percentage (e.g., 8 for 8%).
-        cac: Customer acquisition cost.
-
-    Returns:
-        LTV:CAC ratio with component values, rating, and benchmark.
-    """
-    gross_margin = gross_margin_pct / 100
-    churn_rate = annual_churn_rate_pct / 100
-
-    arpa_annual = arpa_monthly * 12
-    ltv = safe_divide(arpa_annual * gross_margin, churn_rate)
-    ratio = safe_divide(ltv, cac)
-
-    benchmark = rate_metric("ltv_cac_ratio", ratio)
-
-    return {
-        "ratio": round(ratio, 1),
-        "ltv": round(ltv, 2),
-        "cac": cac,
-        "arpa_monthly": arpa_monthly,
-        "arpa_annual": arpa_annual,
-        "gross_margin_pct": gross_margin_pct,
-        "annual_churn_rate_pct": annual_churn_rate_pct,
-        "formula": "LTV (ARPA x Gross Margin / Churn Rate) / CAC",
-        "target": ">3:1",
-        **benchmark,
-    }
-
-
-def calculate_cac_payback(
-    cac: float, arpa_monthly: float, gross_margin_pct: float
-) -> dict[str, Any]:
-    """Calculate CAC Payback Period.
-
-    Formula: CAC / (ARPA_monthly x Gross Margin) in months
-    Target: <18 months
-
-    Args:
-        cac: Customer acquisition cost.
-        arpa_monthly: Average revenue per account per month.
-        gross_margin_pct: Gross margin as percentage.
-
-    Returns:
-        CAC payback months with rating and benchmark.
-    """
-    gross_margin = gross_margin_pct / 100
-    monthly_contribution = arpa_monthly * gross_margin
-    payback_months = safe_divide(cac, monthly_contribution)
-
-    benchmark = rate_metric("cac_payback_months", payback_months)
-
-    return {
-        "months": round(payback_months, 1),
-        "cac": cac,
-        "arpa_monthly": arpa_monthly,
-        "gross_margin_pct": gross_margin_pct,
-        "monthly_contribution": round(monthly_contribution, 2),
-        "formula": "CAC / (ARPA_monthly x Gross Margin)",
-        "target": "<18 months",
-        **benchmark,
-    }
-
-
-def calculate_burn_multiple(net_burn: float, net_new_arr: float) -> dict[str, Any]:
-    """Calculate Burn Multiple.
-
-    Formula: Net Burn / Net New ARR
-    Target: <2x (lower is better)
-
-    Args:
-        net_burn: Net cash burn in the period.
-        net_new_arr: Net new ARR added in the period.
-
-    Returns:
-        Burn multiple with rating and benchmark.
-    """
-    value = safe_divide(net_burn, net_new_arr)
-    benchmark = rate_metric("burn_multiple", value)
-
-    return {
-        "value": round(value, 2),
-        "net_burn": net_burn,
-        "net_new_arr": net_new_arr,
-        "formula": "Net Burn / Net New ARR",
-        "target": "<2x",
-        **benchmark,
-    }
-
-
-def calculate_rule_of_40(
-    revenue_growth_pct: float, fcf_margin_pct: float
-) -> dict[str, Any]:
-    """Calculate Rule of 40.
-
-    Formula: Revenue Growth % + FCF Margin %
-    Target: >40%
-
-    Args:
-        revenue_growth_pct: Year-over-year revenue growth percentage.
-        fcf_margin_pct: Free cash flow margin percentage.
-
-    Returns:
-        Rule of 40 score with rating and benchmark.
-    """
-    value = revenue_growth_pct + fcf_margin_pct
-    benchmark = rate_metric("rule_of_40", value)
-
-    return {
-        "value": round(value, 1),
-        "revenue_growth_pct": revenue_growth_pct,
-        "fcf_margin_pct": fcf_margin_pct,
-        "formula": "Revenue Growth % + FCF Margin %",
-        "target": ">40%",
-        **benchmark,
-    }
-
-
-def calculate_ndr(
-    beginning_arr: float,
-    expansion_arr: float,
-    contraction_arr: float,
-    churned_arr: float,
-) -> dict[str, Any]:
-    """Calculate Net Dollar Retention.
-
-    Formula: (Beginning ARR + Expansion - Contraction - Churn) / Beginning ARR
-    Target: >110%
-
-    Args:
-        beginning_arr: ARR at start of period.
-        expansion_arr: Expansion revenue from existing customers.
-        contraction_arr: Revenue lost from downgrades.
-        churned_arr: Revenue lost from customer churn.
-
-    Returns:
-        NDR percentage with rating and benchmark.
-    """
-    ending_arr = beginning_arr + expansion_arr - contraction_arr - churned_arr
-    ndr_pct = safe_divide(ending_arr, beginning_arr) * 100
-
-    benchmark = rate_metric("ndr_pct", ndr_pct)
-
-    return {
-        "ndr_pct": round(ndr_pct, 1),
-        "beginning_arr": beginning_arr,
-        "expansion_arr": expansion_arr,
-        "contraction_arr": contraction_arr,
-        "churned_arr": churned_arr,
-        "ending_arr": round(ending_arr, 2),
-        "formula": "(Begin ARR + Expansion - Contraction - Churn) / Begin ARR",
-        "target": ">110%",
-        **benchmark,
-    }
-
-
-def generate_recommendations(metrics: dict) -> list[str]:
-    """Generate strategic recommendations based on GTM efficiency metrics.
-
-    Args:
-        metrics: Dict of all calculated metric results.
-
-    Returns:
-        List of recommendation strings.
-    """
-    recs = []
-
-    # Magic Number
-    mn = metrics["magic_number"]
-    if mn["rating"] == "Red":
-        recs.append(
-            f"Magic Number is {mn['value']} (target >0.75). GTM spend is inefficient. "
-            "Audit channel ROI, optimize sales productivity, and consider reducing "
-            "low-performing spend."
-        )
-    elif mn["rating"] == "Yellow":
-        recs.append(
-            f"Magic Number is {mn['value']}. GTM efficiency is acceptable but can improve. "
-            "Focus on sales enablement and pipeline quality over quantity."
-        )
-
-    # LTV:CAC
-    lc = metrics["ltv_cac"]
-    if lc["rating"] == "Red":
-        recs.append(
-            f"LTV:CAC ratio is {lc['ratio']}:1 (target >3:1). Unit economics are unsustainable. "
-            "Reduce CAC through better targeting, improve retention to increase LTV, "
-            "or increase ARPA through pricing optimization."
-        )
-    elif lc["rating"] == "Yellow":
-        recs.append(
-            f"LTV:CAC ratio is {lc['ratio']}:1. Unit economics are marginal. "
-            "Focus on reducing churn and expanding within existing accounts."
-        )
-
-    # CAC Payback
-    cp = metrics["cac_payback"]
-    if cp["rating"] == "Red":
-        recs.append(
-            f"CAC payback is {cp['months']} months (target <18). Capital recovery is too slow. "
-            "Reduce acquisition costs or increase gross-margin-weighted ARPA."
-        )
-
-    # Burn Multiple
-    bm = metrics["burn_multiple"]
-    if bm["rating"] == "Red":
-        recs.append(
-            f"Burn multiple is {bm['value']}x (target <2x). Cash consumption relative to "
-            "growth is unsustainable. Prioritize operating efficiency and path to profitability."
-        )
-
+            v = cac / contrib
+            st = rate(v, lambda x: x <= 18, lambda x: x > 24)
+            metrics["cac_payback"] = {"value": round(v, 1), "status": st, "threshold": "<=18 months green, >24 red (heuristic)",
+                "inputs": f"cac {money(cac)} / monthly gross profit per account {money(contrib)}",
+                "fix": f"Reach 18 months by cutting CAC to {money(18 * contrib)} or lifting ARPA to {money(cac / 18 / (gm / 100))}/month." if v > 24 else None}
+    # Burn multiple
+    if need("burn_multiple", net_burn=burn, net_new_arr=nn):
+        if nn <= 0:
+            missing["burn_multiple"] = ["net_new_arr > 0"]
+        else:
+            v = burn / nn
+            st = rate(v, lambda x: x <= 2, lambda x: x > 4)
+            metrics["burn_multiple"] = {"value": round(v, 2), "status": st, "threshold": "<=2 green, >4 red (heuristic)",
+                "inputs": f"net_burn {money(burn)} / net_new_arr {money(nn)}",
+                "fix": f"Reach 2x by holding net burn to {money(2 * nn)} at this growth, or adding {money(burn / 2 - nn)} of net new ARR at this burn." if v > 4 else None}
     # Rule of 40
-    r40 = metrics["rule_of_40"]
-    if r40["rating"] == "Red":
-        recs.append(
-            f"Rule of 40 score is {r40['value']}% (target >40%). Balance of growth and "
-            "profitability needs improvement. Either accelerate growth or improve margins."
-        )
-
+    if need("rule_of_40", revenue_growth_pct=growth, fcf_margin_pct=fcf):
+        v = growth + fcf
+        st = rate(v, lambda x: x >= 40, lambda x: x < 20)
+        metrics["rule_of_40"] = {"value": round(v, 1), "status": st, "threshold": ">=40 green, <20 red (heuristic)",
+            "inputs": f"growth {growth:.1f}% + fcf_margin {fcf}%",
+            "fix": f"Add {40 - v:.1f} points: faster growth or a higher free-cash-flow margin." if v < 20 else None}
     # NDR
-    ndr = metrics["ndr"]
-    if ndr["rating"] == "Red":
-        recs.append(
-            f"NDR is {ndr['ndr_pct']}% (target >110%). Net revenue is contracting from "
-            "the existing base. Prioritize churn reduction and expansion playbooks."
-        )
-    elif ndr["rating"] == "Yellow":
-        recs.append(
-            f"NDR is {ndr['ndr_pct']}%. Base is stable but not expanding. "
-            "Invest in cross-sell/upsell motions and customer success capacity."
-        )
+    if need("ndr", beginning_arr=beg, expansion_arr=exp, contraction_arr=con, churned_arr=chu):
+        if beg <= 0:
+            missing["ndr"] = ["beginning_arr > 0"]
+        else:
+            v = (beg + exp - con - chu) / beg * 100
+            st = rate(v, lambda x: x >= 110, lambda x: x < 100)
+            metrics["ndr"] = {"value": round(v, 1), "status": st, "threshold": ">=110% green, <100% red (heuristic)",
+                "inputs": f"({money(beg)} + {money(exp)} expansion - {money(con)} contraction - {money(chu)} churn) / {money(beg)}",
+                "fix": f"Reach 100% by adding {money(beg - (beg + exp - con - chu))} of expansion or removing that much churn/contraction." if v < 100 else None}
 
-    # Positive summary if everything is green
-    green_count = sum(
-        1 for m in metrics.values()
-        if isinstance(m, dict) and m.get("rating") == "Green"
-    )
-    total_metrics = 6
-    if green_count == total_metrics:
-        recs.append(
-            "All GTM efficiency metrics are in healthy ranges. Maintain current "
-            "trajectory and optimize for best-in-class performance."
-        )
-    elif green_count >= 4:
-        recs.append(
-            f"{green_count}/{total_metrics} metrics are green. GTM efficiency is generally "
-            "healthy. Address the yellow/red areas for continuous improvement."
-        )
+    if not metrics:
+        raise InputError("no metric could be computed; needs e.g. " + "; ".join(
+            f"{k}: {', '.join(v)}" for k, v in list(missing.items())[:3]))
 
-    return recs
+    for name, m in metrics.items():
+        if m["status"] == "Red":
+            findings.append({"rule": name, "severity": "high",
+                             "quote": f"{name} = {m['value']} ({m['inputs']})",
+                             "threshold": m["threshold"], "fix": m["fix"]})
+    for s in inconsist:
+        findings.append({"rule": "inconsistent_input", "severity": "medium", "quote": s,
+                         "threshold": "net new ARR should equal current ARR minus prior ARR (within 1%)",
+                         "fix": "Correct one of the two figures; every metric that uses net_new_arr is affected."})
 
-
-def calculate_all_metrics(data: dict) -> dict[str, Any]:
-    """Calculate all GTM efficiency metrics from input data.
-
-    Args:
-        data: Input data with revenue, costs, and customers sections.
-
-    Returns:
-        Complete GTM efficiency analysis results.
-    """
-    revenue = data["revenue"]
-    costs = data["costs"]
-    customers = data["customers"]
-
-    metrics = {
-        "magic_number": calculate_magic_number(
-            net_new_arr=revenue["net_new_arr"],
-            sm_spend=costs["sales_marketing_spend"],
-        ),
-        "ltv_cac": calculate_ltv_cac(
-            arpa_monthly=revenue["arpa_monthly"],
-            gross_margin_pct=costs["gross_margin_pct"],
-            annual_churn_rate_pct=customers["annual_churn_rate_pct"],
-            cac=costs["cac"],
-        ),
-        "cac_payback": calculate_cac_payback(
-            cac=costs["cac"],
-            arpa_monthly=revenue["arpa_monthly"],
-            gross_margin_pct=costs["gross_margin_pct"],
-        ),
-        "burn_multiple": calculate_burn_multiple(
-            net_burn=costs["net_burn"],
-            net_new_arr=revenue["net_new_arr"],
-        ),
-        "rule_of_40": calculate_rule_of_40(
-            revenue_growth_pct=revenue["revenue_growth_pct"],
-            fcf_margin_pct=costs["fcf_margin_pct"],
-        ),
-        "ndr": calculate_ndr(
-            beginning_arr=customers["beginning_arr"],
-            expansion_arr=customers["expansion_arr"],
-            contraction_arr=customers["contraction_arr"],
-            churned_arr=customers["churned_arr"],
-        ),
+    return {
+        "read": {"metrics_computed": len(metrics), "metrics_not_computed": len(missing)},
+        "metrics": metrics, "derived_inputs": derived,
+        "not_computed": {k: "needs " + ", ".join(v) for k, v in missing.items()},
+        "watch": [f"{n} = {m['value']} is Yellow ({m['threshold']})" for n, m in metrics.items() if m["status"] == "Yellow"],
+        "findings": findings, "next_actions": [f["fix"] for f in findings[:3]],
+        "note": "Thresholds are common rules of thumb, not measured benchmarks; see references/gtm-efficiency-benchmarks.md for sources and stage adjustments.",
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}",
     }
 
-    metrics["recommendations"] = generate_recommendations(metrics)
 
-    return metrics
-
-
-def format_currency(value: float) -> str:
-    """Format a number as currency."""
-    if abs(value) >= 1_000_000:
-        return f"${value / 1_000_000:,.1f}M"
-    elif abs(value) >= 1_000:
-        return f"${value / 1_000:,.1f}K"
-    return f"${value:,.0f}"
-
-
-def format_text_report(results: dict) -> str:
-    """Format analysis results as a human-readable text report."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("GTM EFFICIENCY REPORT")
-    lines.append("=" * 70)
-
-    # Metric summary table
-    metrics_order = [
-        ("magic_number", "Magic Number", lambda m: f"{m['value']}"),
-        ("ltv_cac", "LTV:CAC Ratio", lambda m: f"{m['ratio']}:1"),
-        ("cac_payback", "CAC Payback", lambda m: f"{m['months']} months"),
-        ("burn_multiple", "Burn Multiple", lambda m: f"{m['value']}x"),
-        ("rule_of_40", "Rule of 40", lambda m: f"{m['value']}%"),
-        ("ndr", "Net Dollar Retention", lambda m: f"{m['ndr_pct']}%"),
-    ]
-
-    lines.append("")
-    lines.append("METRICS SUMMARY")
-    lines.append("-" * 70)
-    lines.append(f"  {'Metric':25s} {'Value':>12s} {'Rating':>8s} {'Target':>15s}")
-    lines.append(f"  {'':25s} {'':>12s} {'':>8s} {'':>15s}")
-
-    for key, name, fmt_fn in metrics_order:
-        m = results[key]
-        lines.append(
-            f"  {name:25s} {fmt_fn(m):>12s} {m['rating']:>8s} {m['target']:>15s}"
-        )
-
-    # Detailed breakdown
-    lines.append("")
-    lines.append("DETAILED BREAKDOWN")
-    lines.append("-" * 70)
-
-    # Magic Number
-    mn = results["magic_number"]
-    lines.append("")
-    lines.append(f"  MAGIC NUMBER: {mn['value']}")
-    lines.append(f"    Net New ARR:         {format_currency(mn['net_new_arr'])}")
-    lines.append(f"    S&M Spend:           {format_currency(mn['sm_spend'])}")
-    lines.append(f"    Rating:              {mn['rating']} - {mn['label']}")
-    lines.append(f"    Percentile:          {mn['percentile']}")
-
-    # LTV:CAC
-    lc = results["ltv_cac"]
-    lines.append("")
-    lines.append(f"  LTV:CAC RATIO: {lc['ratio']}:1")
-    lines.append(f"    Customer LTV:        {format_currency(lc['ltv'])}")
-    lines.append(f"    CAC:                 {format_currency(lc['cac'])}")
-    lines.append(f"    ARPA (Monthly):      {format_currency(lc['arpa_monthly'])}")
-    lines.append(f"    Gross Margin:        {lc['gross_margin_pct']}%")
-    lines.append(f"    Churn Rate:          {lc['annual_churn_rate_pct']}%")
-    lines.append(f"    Rating:              {lc['rating']} - {lc['label']}")
-    lines.append(f"    Percentile:          {lc['percentile']}")
-
-    # CAC Payback
-    cp = results["cac_payback"]
-    lines.append("")
-    lines.append(f"  CAC PAYBACK: {cp['months']} months")
-    lines.append(f"    CAC:                 {format_currency(cp['cac'])}")
-    lines.append(f"    Monthly Contribution:{format_currency(cp['monthly_contribution'])}")
-    lines.append(f"    Rating:              {cp['rating']} - {cp['label']}")
-    lines.append(f"    Percentile:          {cp['percentile']}")
-
-    # Burn Multiple
-    bm = results["burn_multiple"]
-    lines.append("")
-    lines.append(f"  BURN MULTIPLE: {bm['value']}x")
-    lines.append(f"    Net Burn:            {format_currency(bm['net_burn'])}")
-    lines.append(f"    Net New ARR:         {format_currency(bm['net_new_arr'])}")
-    lines.append(f"    Rating:              {bm['rating']} - {bm['label']}")
-    lines.append(f"    Percentile:          {bm['percentile']}")
-
-    # Rule of 40
-    r40 = results["rule_of_40"]
-    lines.append("")
-    lines.append(f"  RULE OF 40: {r40['value']}%")
-    lines.append(f"    Revenue Growth:      {r40['revenue_growth_pct']}%")
-    lines.append(f"    FCF Margin:          {r40['fcf_margin_pct']}%")
-    lines.append(f"    Rating:              {r40['rating']} - {r40['label']}")
-    lines.append(f"    Percentile:          {r40['percentile']}")
-
-    # NDR
-    ndr = results["ndr"]
-    lines.append("")
-    lines.append(f"  NET DOLLAR RETENTION: {ndr['ndr_pct']}%")
-    lines.append(f"    Beginning ARR:       {format_currency(ndr['beginning_arr'])}")
-    lines.append(f"    Expansion:           +{format_currency(ndr['expansion_arr'])}")
-    lines.append(f"    Contraction:         -{format_currency(ndr['contraction_arr'])}")
-    lines.append(f"    Churn:               -{format_currency(ndr['churned_arr'])}")
-    lines.append(f"    Ending ARR:          {format_currency(ndr['ending_arr'])}")
-    lines.append(f"    Rating:              {ndr['rating']} - {ndr['label']}")
-    lines.append(f"    Percentile:          {ndr['percentile']}")
-
-    # Recommendations
-    lines.append("")
-    lines.append("RECOMMENDATIONS")
-    lines.append("-" * 70)
-    for i, rec in enumerate(results["recommendations"], 1):
-        lines.append(f"  {i}. {rec}")
-
-    lines.append("")
-    lines.append("=" * 70)
-    return "\n".join(lines)
+def render_text(r):
+    L = [f"Read: {r['read']['metrics_computed']} metric(s) computed, {r['read']['metrics_not_computed']} not computed", ""]
+    L.append(f"{'Metric':16s} {'Value':>8s}  {'Status':7s} Inputs")
+    for n, m in r["metrics"].items():
+        L.append(f"{n:16s} {m['value']:>8}  {m['status']:7s} {m['inputs']}")
+    if r["derived_inputs"]:
+        L += ["", "Derived from your other fields"] + [f"- {d}" for d in r["derived_inputs"]]
+    if r["not_computed"]:
+        L += ["", "Not computed"] + [f"- {k}: {v}" for k, v in r["not_computed"].items()]
+    if r["watch"]:
+        L += ["", "Watch (Yellow, not a finding)"] + [f"- {w}" for w in r["watch"]]
+    if r["findings"]:
+        L += ["", "Findings"]
+        for i, f in enumerate(r["findings"], 1):
+            L += [f"{i}. [{f['severity']}] {f['rule']}: {f['quote']}", f"   Rule: {f['threshold']}", f"   Fix: {f['fix']}"]
+        L += ["", "Next actions (ranked)"] + [f"{i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    L += ["", r["note"], r["verdict"]]
+    return "\n".join(L)
 
 
-def main() -> None:
-    """Main entry point for GTM efficiency calculator CLI."""
-    parser = argparse.ArgumentParser(
-        description="Calculate GTM efficiency metrics for SaaS revenue teams."
-    )
-    parser.add_argument(
-        "input",
-        help="Path to JSON file containing GTM data",
-    )
-    parser.add_argument(
-        "--format",
-        choices=["json", "text"],
-        default="text",
-        help="Output format: json or text (default: text)",
-    )
-
-    args = parser.parse_args()
-
+def main():
+    p = argparse.ArgumentParser(description="Compute GTM efficiency metrics (Magic Number, LTV:CAC, CAC payback, burn multiple, Rule of 40, NDR).")
+    p.add_argument("file", nargs="?", help="GTM JSON file (or use --input)")
+    p.add_argument("--input", help="GTM JSON file")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    path = a.input or a.file
+    if not path:
+        print("BLOCKED: no input file given (positional or --input)", file=sys.stderr)
+        return 2
     try:
-        with open(args.input, "r") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"BLOCKED: cannot read {path}: {e}", file=sys.stderr)
+        return 2
     except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {args.input}: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    required_sections = ["revenue", "costs", "customers"]
-    for section in required_sections:
-        if section not in data:
-            print(
-                f"Error: Missing required section '{section}' in input data",
-                file=sys.stderr,
-            )
-            sys.exit(1)
-
-    results = calculate_all_metrics(data)
-
-    if args.format == "json":
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text_report(results))
+        print(f"BLOCKED: {path} is not valid JSON: {e}", file=sys.stderr)
+        return 2
+    try:
+        r = analyze(data)
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else render_text(r))
+    return 0 if not r["findings"] else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

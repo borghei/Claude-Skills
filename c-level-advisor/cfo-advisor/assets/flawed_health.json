@@ -1,0 +1,4 @@
+{"company": "FlawedCo", "stage": "Series A", "arr": 2000000, "revenue_growth_pct": 15, "profit_margin_pct": -60,
+ "net_burn_monthly": 400000, "net_new_arr_quarterly": 150000, "sales_marketing_spend_quarterly": 700000,
+ "new_customers_quarterly": 10, "arpu_monthly": 1500, "gross_margin_pct": 55, "customer_lifetime_months": 20,
+ "nrr_pct": 92, "headcount": 40, "cash_balance": 1800000}

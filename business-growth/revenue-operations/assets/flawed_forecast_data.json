@@ -1,0 +1,38 @@
+{
+  "forecast_periods": [
+    {
+      "period": "2025-Q1",
+      "forecast": 600000,
+      "actual": 450000
+    },
+    {
+      "period": "2025-Q2",
+      "forecast": 650000,
+      "actual": 480000
+    },
+    {
+      "period": "2025-Q3",
+      "forecast": 620000,
+      "actual": 520000
+    },
+    {
+      "period": "2025-Q4",
+      "forecast": 700000,
+      "actual": 430000
+    }
+  ],
+  "category_breakdowns": {
+    "by_rep": [
+      {
+        "category": "Dana",
+        "forecast": 300000,
+        "actual": 150000
+      },
+      {
+        "category": "Lee",
+        "forecast": 200000,
+        "actual": 190000
+      }
+    ]
+  }
+}

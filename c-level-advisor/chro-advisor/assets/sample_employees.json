@@ -1,0 +1,3 @@
+{"employees":[
+{"name":"Ana Ruiz","role":"Sr Engineer","department":"Engineering","manager":"Lee","key_person":true,"comp_competitiveness":1,"manager_relationship":1,"career_growth":1,"engagement":1,"tenure_risk":1,"external_demand":2},
+{"name":"Ben Ode","role":"Designer","department":"Product","manager":"Kim","comp_competitiveness":2,"manager_relationship":1,"career_growth":2,"engagement":1,"tenure_risk":1,"external_demand":1}]}

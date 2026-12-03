@@ -981,8 +981,6 @@ Examples:
                        help='Output file path (default: stdout)')
     parser.add_argument('--policy', choices=['permissive', 'strict'], default='permissive',
                        help='License policy strictness (default: permissive)')
-    parser.add_argument('--warn-conflicts', action='store_true',
-                       help='Exit 1 when any license conflict is found')
     parser.add_argument('--project-license', help='SPDX id of the project license (default: package.json "license" or LICENSE file)')
 
     args = parser.parse_args()
@@ -1002,12 +1000,18 @@ Examples:
             print(report)
         
         # Exit with error code for policy violations
+        problems = []
+        if results['conflicts']:
+            problems.append(f"{len(results['conflicts'])} license conflict(s)")
+        if results['unresolved']:
+            problems.append(f"{len(results['unresolved'])} dependency(ies) with no license data (supply --inventory)")
         if args.policy == 'strict' and results['compliance_score'] < 80:
+            problems.append(f"strict policy: compliance score {results['compliance_score']:.0f} < 80")
+        out = sys.stderr if args.format == 'json' or args.output else sys.stdout
+        if problems:
+            print("FIX " + "; ".join(problems), file=out)
             sys.exit(1)
-        
-        if args.warn_conflicts and results['conflicts']:
-            print("WARNING: License conflicts detected!", file=sys.stderr)
-            sys.exit(1)
+        print("PASS: all licenses resolved, no conflicts", file=out)
 
     except Exception as e:
         print(f"error: {e}", file=sys.stderr)

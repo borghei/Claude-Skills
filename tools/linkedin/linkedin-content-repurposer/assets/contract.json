@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/repurpose_analyzer.py", "args": ["--input", "assets/sample_note_sound.txt"], "exit": 0},
+    {"tool": "scripts/repurpose_analyzer.py", "args": ["--input", "assets/sample_thread.txt"], "exit": 1},
+    {"tool": "scripts/repurpose_analyzer.py", "args": ["--input", "assets/malformed_source.txt"], "exit": 2},
+    {"tool": "scripts/repurpose_analyzer.py", "args": ["--input", "assets/sample_article.md", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/draft_fidelity_check.py", "args": ["--source", "assets/sample_thread.txt", "--draft", "assets/sample_draft_clean.txt"], "exit": 0},
+    {"tool": "scripts/draft_fidelity_check.py", "args": ["--source", "assets/sample_thread.txt", "--draft", "assets/sample_draft_clean.txt", "--story-bank", "assets/sample_story_bank.json"], "exit": 0},
+    {"tool": "scripts/draft_fidelity_check.py", "args": ["--source", "assets/sample_thread.txt", "--draft", "assets/sample_draft.txt"], "exit": 1},
+    {"tool": "scripts/draft_fidelity_check.py", "args": ["--source", "assets/sample_thread.txt", "--draft", "assets/malformed_draft.txt"], "exit": 2},
+    {"tool": "scripts/draft_fidelity_check.py", "args": ["--source", "assets/sample_thread.txt", "--draft", "assets/sample_draft_clean.txt", "--story-bank", "assets/malformed_story_bank.json"], "exit": 2},
+    {"tool": "scripts/draft_fidelity_check.py", "args": ["--source", "assets/sample_thread.txt", "--draft", "assets/sample_draft.txt", "--format", "json"], "exit": 1, "json": true}
+  ],
+  "library": ["scripts/repurpose_rules.py"]
+}

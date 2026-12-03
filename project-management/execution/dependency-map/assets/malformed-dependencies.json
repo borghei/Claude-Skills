@@ -1,0 +1,1 @@
+{"program": "X", "dependencies": [{"id": "DEP-1", "from_team": "A", "to_team": "B", "description": "thing", "needed_by": "next friday", "expected_delivery": "2026-06-01", "status": "in_progress"}]}

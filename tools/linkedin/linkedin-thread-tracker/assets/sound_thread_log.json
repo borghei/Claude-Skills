@@ -1,0 +1,31 @@
+{
+  "_about": "Invented sample. Every person and exchange is fictional. With --as-of 2026-10-07T09:00:00+00:00 nothing is overdue or lapsed.",
+  "owner": "Tomas Okafor-Reyes",
+  "threads": [
+    {"id": "T-001", "post_author": "Ilse Vandermeer", "tier": "priority",
+     "post_topic": "Removing the kickoff call from onboarding", "post_ref": "",
+     "commented_at": "2026-10-06T08:20:00+00:00",
+     "comment": "We dropped our kickoff for accounts under 50 seats last year and nobody blinked.",
+     "events": [
+       {"at": "2026-10-06T19:40:00+00:00", "who": "author", "note": "Asked who runs the short call for large accounts"},
+       {"at": "2026-10-07T07:10:00+00:00", "who": "me", "note": "Answered: success, with sales joining for contract questions"}
+     ]},
+    {"id": "T-002", "post_author": "Kwabena Osei-Hartley", "tier": "standard",
+     "post_topic": "Hiring a first revenue-operations person", "post_ref": "",
+     "commented_at": "2026-10-06T15:00:00+00:00",
+     "comment": "We hired ours too late, after the third pricing change.", "events": []},
+    {"id": "T-003", "post_author": "Freya Lindahl-Moreau", "tier": "priority",
+     "post_topic": "Annual versus monthly billing for small clinics", "post_ref": "",
+     "commented_at": "2026-10-03T09:00:00+00:00",
+     "comment": "Monthly kept clinics under five staff from churning in their first year.",
+     "events": [
+       {"at": "2026-10-03T13:00:00+00:00", "who": "author", "note": "Asked what share moved to annual later"},
+       {"at": "2026-10-05T08:00:00+00:00", "who": "me", "note": "Answered: about a third"}
+     ]},
+    {"id": "T-004", "post_author": "Marisol Etxeberria", "tier": "standard",
+     "post_topic": "Why her team stopped doing quarterly business reviews", "post_ref": "",
+     "commented_at": "2026-09-26T14:00:00+00:00",
+     "comment": "We replaced ours with a one-page note sent before renewal talks.",
+     "events": [], "closed": {"at": "2026-10-05T09:00:00+00:00", "reason": "No reply after 9 days"}}
+  ]
+}

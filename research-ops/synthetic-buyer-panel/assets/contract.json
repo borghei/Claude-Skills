@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/panel_deal.py", "args": ["--profile", "assets/sample_customer_profile.json", "--n", "40"], "exit": 0},
+    {"tool": "scripts/panel_deal.py", "args": ["--profile", "assets/sample_customer_profile_flawed.json"], "exit": 1},
+    {"tool": "scripts/panel_deal.py", "args": ["--profile", "assets/malformed_customer_profile.json"], "exit": 2},
+    {"tool": "scripts/panel_deal.py", "args": ["--profile", "assets/sample_customer_profile.json", "--n", "40", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/panel_deal.py", "args": ["--profile", "assets/sample_customer_profile.json", "--n", "40", "--out-dir", "dealt"], "exit": 0},
+    {"tool": "scripts/panel_tally.py", "args": ["--cards", "assets/sample_panel_cards.json", "--answers", "assets/sample_panel_answers.json"], "exit": 0},
+    {"tool": "scripts/panel_tally.py", "args": ["--cards", "assets/sample_panel_cards.json", "--answers", "assets/sample_panel_answers_flawed.json"], "exit": 1},
+    {"tool": "scripts/panel_tally.py", "args": ["--cards", "assets/sample_panel_cards.json", "--answers", "assets/malformed_panel_answers.json"], "exit": 2},
+    {"tool": "scripts/panel_tally.py", "args": ["--cards", "assets/sample_panel_cards.json", "--answers", "assets/sample_panel_answers_flawed.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

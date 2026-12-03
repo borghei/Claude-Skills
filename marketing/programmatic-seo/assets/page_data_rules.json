@@ -1,0 +1,22 @@
+{
+  "required_fields": [
+    "slug",
+    "industry",
+    "headline",
+    "intro",
+    "details",
+    "price_from",
+    "updated"
+  ],
+  "key_fields": [
+    "slug"
+  ],
+  "text_fields": [
+    "intro",
+    "details"
+  ],
+  "date_fields": [
+    "updated"
+  ],
+  "min_fields": 6
+}

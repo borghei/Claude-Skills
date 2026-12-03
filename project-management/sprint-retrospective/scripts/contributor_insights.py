@@ -21,6 +21,9 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Any
 
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
+from repo_source import resolve_repo  # noqa: E402
+
 
 # --- Git Helpers ---
 
@@ -501,8 +504,16 @@ def format_text(data: dict) -> str:
 
 # --- CLI ---
 
+class OneLineParser(argparse.ArgumentParser):
+    """argparse that reports usage errors as one line with exit 2."""
+
+    def error(self, message):
+        print(f"Error: {message}", file=sys.stderr)
+        sys.exit(2)
+
+
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
+    parser = OneLineParser(
         description="Contributor Insights — per-person analysis from git history"
     )
     parser.add_argument("--days", type=int, default=7,
@@ -518,14 +529,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--gap-minutes", type=int, default=45,
                         help="Session gap threshold in minutes (default: 45)")
     parser.add_argument("--repo", type=str, default=".",
-                        help="Path to git repository")
+                        help="Path to a git repository, or a .bundle file (default: current directory)")
     parser.add_argument("-f", "--format", choices=["text", "json"], default="text",
                         help="Output format (default: text)")
+    parser.add_argument("--json", dest="format", action="store_const", const="json",
+                        help="Alias for --format json")
     return parser.parse_args()
 
 
 def main():
     args = parse_args()
+    args.repo = resolve_repo(args.repo)
     for flag in ("since", "until"):
         value = getattr(args, flag, None)
         if value:
@@ -547,6 +561,13 @@ def main():
         d_since = d_until - timedelta(days=args.days)
         since_date = d_since.strftime("%Y-%m-%d")
 
+    if not args.since and args.days < 1:
+        print(f"Error: --days must be at least 1, got {args.days}", file=sys.stderr)
+        sys.exit(2)
+    if since_date >= until_date:
+        print(f"Error: window is empty or reversed ({since_date} to {until_date}); --since must be before --until", file=sys.stderr)
+        sys.exit(2)
+
     check = run_git(["rev-parse", "--is-inside-work-tree"], args.repo)
     if check != "true":
         print(f"Error: '{args.repo}' is not a git repository.", file=sys.stderr)
@@ -558,6 +579,11 @@ def main():
         collaboration=args.collaboration,
         gap_minutes=args.gap_minutes,
     )
+
+    if data.get("contributor_count", 0) == 0:
+        who = f" by author matching {args.author!r}" if args.author else ""
+        print(f"Error: no commits{who} in {args.repo} between {since_date} and {until_date}; widen the window", file=sys.stderr)
+        sys.exit(2)
 
     if args.format == "json":
         print(json.dumps(data, indent=2, default=str))

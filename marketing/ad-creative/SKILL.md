@@ -493,7 +493,7 @@ After 7-14 days with statistical significance:
 
 8. **Test video vs. static on Meta and TikTok** — Video consistently outperforms static for awareness, but static can win for retargeting.
 
-9. **Lead with mobile** — 80%+ of social ad impressions are mobile. Design for small screens first.
+9. **Lead with mobile** — most social ad viewing is on phones. Design for small screens first.
 
 10. **Keep proof points current** — "Trusted by 500 companies" should update as you grow. Stale numbers erode credibility.
 
@@ -513,12 +513,12 @@ After 7-14 days with statistical significance:
 
 | Symptom | Likely Cause | Fix |
 |---------|-------------|-----|
-| Ad rejected by platform | Policy violation (caps, claims, trademarked terms) | Run `headline_generator.py` to generate compliant variants. Check rejection triggers. |
+| Ad rejected by platform | Policy violation (caps, claims, trademarked terms) | Run `headline_generator.py` to generate variants within the limit. Check rejection triggers. |
 | All headlines same style | No formula diversity | Generate across 5 formula types: benefit, curiosity, social proof, problem, urgency. |
 | CTR declining across ad set | Creative fatigue | Run `creative_fatigue_detector.py`. Refresh every 2-4 weeks. |
-| High CTR but low conversions | Ad-to-landing-page mismatch | Ensure headline promise matches landing page. Message match is the #1 conversion factor. |
+| High CTR but low conversions | Ad-to-landing-page mismatch | Ensure headline promise matches landing page. Message match between ad and page strongly affects conversion. |
 | Can't fill all Google RSA slots | Not enough headline variations | Use `headline_generator.py` to produce 15+ variations from value proposition. |
-| Video underperforming on Meta | Hook not in first 2-3 seconds | 80%+ of social impressions are mobile. Hook must appear in first 2 seconds. |
+| Video underperforming on Meta | Hook not in first 2-3 seconds | Most social viewing is on mobile; put the hook in the first 2 seconds. |
 | Same CPA across all creative | Not testing enough angles | Build a creative testing matrix with 5 hook types x platforms. Use `creative_matrix_builder.py`. |
 
 ---
@@ -531,7 +531,7 @@ After 7-14 days with statistical significance:
 - Creative refreshed every 2-4 weeks before fatigue signals appear
 - A/B test documentation for every test: hypothesis, variants, result, learning
 - Winning patterns documented in creative playbook for institutional knowledge
-- CTR above platform benchmarks with declining CPA trend
+- CTR stable or rising against your own trailing weeks, with a flat or falling CPA
 
 ---
 
@@ -545,26 +545,40 @@ After 7-14 days with statistical significance:
 
 ## Python Automation Tools
 
-### 1. Headline Generator (`scripts/headline_generator.py`)
-Generates ad headline variations from a value proposition using proven formula patterns, scored for platform compliance.
+All three tools use only the standard library, read your input, and never invent data: a formula or hook whose fact is missing is skipped and reported. Each supports `--format text|json` (`--json` is a legacy alias) and `--input FILE` or a positional file.
 
 ```bash
-python scripts/headline_generator.py --value-prop "Reduce churn by 30%" --platform google --audience "SaaS teams"
-python scripts/headline_generator.py --value-prop "Reduce churn by 30%" --json
+python3 scripts/headline_generator.py --value-prop "Cut churn 30%" --platform google --product ChurnGuard --audience "CS teams" --pain churn --number 400 --number-unit teams
+python3 scripts/headline_generator.py assets/sample_headline_brief.json --format json
+python3 scripts/creative_matrix_builder.py assets/sample_brief.json
+python3 scripts/creative_fatigue_detector.py assets/flawed_campaign_fatigued.json
 ```
 
-### 2. Creative Fatigue Detector (`scripts/creative_fatigue_detector.py`)
-Analyzes ad performance trends (CTR, CPA, frequency) to detect creative fatigue and recommend refresh timing.
+| Tool | Input | Output |
+|------|-------|--------|
+| `headline_generator.py` | `--value-prop` plus optional facts (`--product --audience --pain --timeframe --topic --number --number-unit --company --metric`), or a JSON file | Headlines that fit the platform limit, over-limit ones with the overage, formulas skipped for missing facts |
+| `creative_matrix_builder.py` | Brief JSON: `product`, `key_benefit`, `platforms`, `funnel_stages`; optional `proof_point`, `pain_point` (an "-ing" phrase), `urgency_deadline` | Variants per hook x platform x stage with character counts; over-limit fields with a fix; skipped hooks |
+| `creative_fatigue_detector.py` | Weekly JSON rows: `week` (YYYY-MM-DD), `impressions`, `clicks`; optional `conversions`, `spend`, `frequency` | Weekly CTR/CVR/CPA table and fatigue signals, each quoting the numbers and giving a fix |
 
-```bash
-python scripts/creative_fatigue_detector.py campaign_data.json
-python scripts/creative_fatigue_detector.py --sample --json
+Real output (`creative_fatigue_detector.py assets/flawed_campaign_fatigued.json`, excerpt):
+
+```text
+FIX 4 signals: fatigue severity critical
+Campaign: Q1 SaaS Demo Campaign (meta, conversion); read 6 weeks 2026-01-06 to 2026-02-10
+
+
+[high] CTR declining
+  Found: CTR fell 31.1% (1.8% in 2026-01-06 -> 1.24% in 2026-02-10); rule: drop over 20% (internal heuristic)
+  Fix: Launch 3-5 new variants this week that keep the current hook but change the image or first line; target a CTR back above 1.44%.
+
 ```
 
-### 3. Creative Matrix Builder (`scripts/creative_matrix_builder.py`)
-Generates a cross-platform creative testing matrix from a brief, organized by hook type and funnel stage.
+### Exit codes
 
-```bash
-python scripts/creative_matrix_builder.py brief.json
-python scripts/creative_matrix_builder.py --sample --json
-```
+- `0` clean: all copy fits its limits / no fatigue signal.
+- `1` findings: copy over a limit, no headline fits, or fatigue signals found.
+- `2` unusable input (missing file, invalid JSON, missing required field, unknown platform, no words in the value prop). One `BLOCKED: <reason>` line on stderr, never a traceback.
+
+Limits used: Google RSA 30/90, Meta 40/125, LinkedIn 70/150 (platform help pages, 2026; confirm before upload); Twitter/X 70 and TikTok 100 are heuristics. Fatigue thresholds (CTR drop over 20%, CPA rise over 15%, frequency over 3 for conversion and 5 for retargeting, 3 consecutive CTR drops) are internal heuristics, labelled as such in the output; tune them to your account history.
+
+Samples: `assets/sample_*` exit 0, `assets/flawed_*` exit 1, `assets/malformed_*` exit 2; `assets/contract.json` lists every run.

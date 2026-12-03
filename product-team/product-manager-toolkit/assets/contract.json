@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/rice_prioritizer.py", "args": ["assets/sample_features.csv"], "exit": 0},
+    {"tool": "scripts/rice_prioritizer.py", "args": ["assets/flawed_features.csv"], "exit": 1},
+    {"tool": "scripts/rice_prioritizer.py", "args": ["assets/malformed_features.csv"], "exit": 2},
+    {"tool": "scripts/rice_prioritizer.py", "args": ["assets/flawed_features.csv", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/rice_prioritizer.py", "args": ["sample"], "exit": 0},
+    {"tool": "scripts/customer_interview_analyzer.py", "args": ["assets/sample_interview.txt"], "exit": 0},
+    {"tool": "scripts/customer_interview_analyzer.py", "args": ["assets/flawed_interview.txt"], "exit": 1},
+    {"tool": "scripts/customer_interview_analyzer.py", "args": ["assets/malformed_interview.txt"], "exit": 2},
+    {"tool": "scripts/customer_interview_analyzer.py", "args": ["assets/flawed_interview.txt", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

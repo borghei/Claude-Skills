@@ -88,7 +88,7 @@ def measure(slide: Dict[str, Any]) -> Dict[str, Any]:
     """Compute the density metrics for one slide."""
     words, bullets, bullet_words = 0, 0, []
     table_rows, code_lines, images = 0, 0, []
-    heading, in_code = "", False
+    heading, in_code, longest = "", False, ""
     for line in slide["lines"]:
         stripped = line.strip()
         if stripped.startswith("```"):
@@ -112,9 +112,11 @@ def measure(slide: Dict[str, Any]) -> Dict[str, Any]:
         if item:
             bullets += 1
             bullet_words.append(len(item.group(1).split()))
+            if len(item.group(1).split()) >= max(bullet_words):
+                longest = item.group(1)
         words += len(re.sub(r"[#>*`\-]", " ", stripped).split())
     return {"words": words, "bullets": bullets,
-            "max_bullet_words": max(bullet_words) if bullet_words else 0,
+            "max_bullet_words": max(bullet_words) if bullet_words else 0, "longest_bullet": longest,
             "heading": heading, "heading_chars": len(heading),
             "table_rows": table_rows, "code_lines": code_lines, "images": images}
 
@@ -141,8 +143,8 @@ def audit(slides: List[Dict[str, Any]], profile: str) -> List[Dict[str, Any]]:
             sev = check(m["words"], limits["words"])
             if sev:
                 add(sev, "DENSITY_WORDS", index, line,
-                    f"{m['words']} words (limit {limits['words'][0]})",
-                    "split into two slides, or move the detail into speaker notes")
+                    f"{m['words']} words under \"{m['heading'][:50]}\" (limit {limits['words'][0]}, house heuristic)",
+                    f"split into two slides, or move about {m['words'] - limits['words'][0]} words into speaker notes")
             sev = check(m["bullets"], limits["bullets"])
             if sev:
                 add(sev, "DENSITY_BULLETS", index, line,
@@ -151,14 +153,14 @@ def audit(slides: List[Dict[str, Any]], profile: str) -> List[Dict[str, Any]]:
             sev = check(m["max_bullet_words"], limits["bullet_words"])
             if sev:
                 add(sev, "BULLET_TOO_LONG", index, line,
-                    f"longest bullet is {m['max_bullet_words']} words "
+                    f"bullet \"{m['longest_bullet'][:60]}...\" is {m['max_bullet_words']} words "
                     f"(limit {limits['bullet_words'][0]})",
-                    "a bullet is a label, not a sentence; move the sentence to notes")
+                    f"shorten to a label such as \"{' '.join(m['longest_bullet'].split()[:4])}\"; move the sentence to notes")
         sev = check(m["heading_chars"], limits["heading_chars"])
         if sev:
             add(sev, "HEADING_LONG", index, line,
-                f"heading is {m['heading_chars']} characters",
-                "headings wrap to two lines and eat the slide; shorten to a claim")
+                f"heading \"{m['heading'][:60]}\" is {m['heading_chars']} characters (limit {limits['heading_chars'][0]})",
+                f"shorten to under {limits['heading_chars'][0]} characters, e.g. \"{m['heading'][:limits['heading_chars'][0]-3].rsplit(' ',1)[0]}\"")
         sev = check(m["table_rows"], limits["table_rows"])
         if sev:
             add(sev, "TABLE_LARGE", index, line,
@@ -172,8 +174,8 @@ def audit(slides: List[Dict[str, Any]], profile: str) -> List[Dict[str, Any]]:
         for alt, _src in m["images"]:
             if len(alt.strip()) < 8:
                 add("error", "IMAGE_ALT_MISSING", index, line,
-                    f"image has empty or placeholder alt text: '{alt}'",
-                    "describe what the image shows for non-sighted attendees")
+                    f"image {_src} has empty or placeholder alt text: '{alt}'",
+                    f"write alt text of 8+ characters, e.g. ![chart of monthly storage cost by tier]({_src})")
         if not slide["notes"] and not light and m["words"] > 10:
             add("info", "NOTES_MISSING", index, line,
                 "content slide has no speaker notes",
@@ -213,42 +215,59 @@ def output(findings: List[Dict[str, Any]], slides: List[Dict[str, Any]],
             print(f"                            fix: {f['fix']}")
     print(f"\n{counts['error']} error, {counts['warning']} warning, {counts['info']} info")
     print(f"GATE ({threshold}+): {'FAIL' if blocking else 'PASS'}")
+    print(f"{'FIX ' + str(len(blocking)) + ' issues' if blocking else 'PASS'}")
     return len(blocking)
+
+
+def _die(msg: str) -> None:
+    """Report unusable input on one line and exit 2."""
+    print(msg, file=sys.stderr)
+    sys.exit(2)
 
 
 def main() -> None:
     """Parse arguments, lint the deck, and exit non-zero on blocking findings."""
     parser = argparse.ArgumentParser(
         description="Flag slides carrying more content than an audience can absorb.")
-    parser.add_argument("--input", required=True, help="path to the markdown deck source")
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="markdown deck source (or use --input)")
+    parser.add_argument("--input", help="path to the markdown deck source")
     parser.add_argument("--profile", choices=["present", "read"], default="present",
                         help="density budget: projected deck (default) or read-alone deck")
     parser.add_argument("--max-severity", choices=["info", "warning", "error"],
-                        default="error", dest="threshold",
-                        help="lowest severity that fails the gate (default: error)")
+                        default="warning", dest="threshold",
+                        help="lowest severity that fails the gate (default: warning)")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="output format (default: text)")
     parser.add_argument("--no-gate", action="store_true",
                         help="always exit 0, even when findings block (report-only mode)")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
+    args.input = args.input or args.input_pos
+    if not args.input:
+        print("error: no input given (pass a markdown file)", file=sys.stderr)
+        sys.exit(2)
+    if args.json:
+        args.format = "json"
 
     try:
-        text = Path(args.input).read_text(encoding="utf-8")
-        slides = parse_slides(text.replace("\r\n", "\n").split("\n"))
+        text = Path(args.input).read_text(encoding="utf-8").replace("\r\n", "\n")
+        if not any(HEADING_RE.match(l.strip()) for l in text.split("\n")):
+            _die("error: not a slide deck - no markdown heading (# Title) found")
+        slides = parse_slides(text.split("\n"))
         if not slides:
-            raise SystemExit("error: no slides found - separate slides with a '---' line")
+            _die("error: no slides found - separate slides with a '---' line")
         blocking = output(audit(slides, args.profile), slides,
                           args.profile, args.threshold, args.format)
     except FileNotFoundError:
         print(f"error: input file not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     except SystemExit:
         raise
     except Exception as exc:  # noqa: BLE001 - surface an actionable message
         print(f"error: density lint failed ({type(exc).__name__}: {exc})", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     if blocking and not args.no_gate:
-        sys.exit(2)  # 2 = gate failed (1 is reserved for tool errors)
+        sys.exit(1)  # 1 = findings at or above the threshold; 2 = unusable input
 
 
 if __name__ == "__main__":

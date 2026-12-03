@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/pipeline_analyzer.py",
+      "args": [
+        "assets/sample_generated_ci.yml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/pipeline_analyzer.py",
+      "args": [
+        "assets/sample_flawed_workflow.yml"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/pipeline_analyzer.py",
+      "args": [
+        "assets/malformed_workflow.yml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/pipeline_analyzer.py",
+      "args": [
+        "assets/sample_flawed_workflow.yml",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/deployment_planner.py",
+      "args": [
+        "--type",
+        "webapp",
+        "--environments",
+        "dev,staging,prod",
+        "--strategy",
+        "canary"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/deployment_planner.py",
+      "args": [
+        "--type",
+        "webapp",
+        "--environments",
+        "dev,staging,prod",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/deployment_planner.py",
+      "args": [
+        "--type",
+        "library",
+        "--environments",
+        "prod",
+        "--strategy",
+        "canary"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/deployment_planner.py",
+      "args": [
+        "--type",
+        "webapp",
+        "--environments",
+        "dev,,prod"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/workflow_generator.py",
+      "args": [
+        "--type",
+        "ci",
+        "--language",
+        "node",
+        "--no-tests",
+        "--branches",
+        "main"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/workflow_generator.py",
+      "args": [
+        "--type",
+        "cd",
+        "--language",
+        "python",
+        "--deploy-target",
+        "aws-ecs",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/workflow_generator.py",
+      "args": [
+        "--type",
+        "ci",
+        "--language",
+        "python",
+        "--branches",
+        "a'b"
+      ],
+      "exit": 2
+    }
+  ]
+}

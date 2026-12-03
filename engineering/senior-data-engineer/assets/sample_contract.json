@@ -1,0 +1,11 @@
+{
+  "name": "orders",
+  "schema": {
+    "columns": [
+      {"name": "order_id", "type": "integer", "nullable": false},
+      {"name": "customer_email", "type": "string", "nullable": false},
+      {"name": "amount", "type": "float", "nullable": false}
+    ]
+  },
+  "quality": {"min_rows": 3, "max_rows": 1000}
+}

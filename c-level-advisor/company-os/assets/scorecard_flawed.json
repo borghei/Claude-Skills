@@ -1,0 +1,8 @@
+{"metrics": [
+ {"name": "New MRR", "owner": "CRO", "target": 50000, "current": 43000, "previous": 47000, "consecutive_weeks_red": 1},
+ {"name": "Critical bugs open", "owner": "CTO", "target": 0, "current": 2, "previous": 1, "direction": "lower_is_better"},
+ {"name": "Runway (months)", "owner": "CFO", "target": 18, "current": 16, "previous": 17, "consecutive_weeks_red": 3},
+ {"name": "Active users", "target": 2000, "current": 2150},
+ {"name": "Pipeline coverage", "owner": "CRO", "target": 3}
+],
+"rocks": [{"description": "Hire 3 senior engineers by Apr 15", "owner": "CTO", "status": "off_track", "due_date": "2027-04-15"}]}

@@ -217,6 +217,10 @@ def main() -> None:
     except AuditInputError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         sys.exit(2)
+    if not isinstance(document, dict) or not isinstance(document.get("findings"), list):
+        print(f"ERROR: {args.findings} is not a findings file: expected an "
+              "object with a 'findings' array", file=sys.stderr)
+        sys.exit(2)
     report = validate(document, schema)
     report["file"] = str(args.findings)
     emit(report, args.format)

@@ -1,7 +1,7 @@
 ---
 name: tabular-document-review
 description: >
-  Extract structured data from multiple documents into comparison matrix with citations. Use for bulk document review.
+  Inventories a folder of legal documents and merges per-document extraction JSONs into one cited comparison matrix, flagging conflicts, missing citations, LOW-confidence and NOT FOUND cells. Use when reviewing many contracts, NDAs, leases or employment agreements side by side, or when parallel agents have produced extraction files that must be reconciled.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -29,6 +29,7 @@ Production-ready toolkit for extracting structured data from multiple legal docu
 - [Success Criteria](#success-criteria)
 - [Scope & Limitations](#scope--limitations)
 - [Anti-Patterns](#anti-patterns)
+- [Exit codes](#exit-codes)
 - [Tool Reference](#tool-reference)
 
 ## Clarify First
@@ -36,45 +37,71 @@ Production-ready toolkit for extracting structured data from multiple legal docu
 Before the review, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn't, use a sensible default and say which one you used.
 
 - **The extraction columns:** define exactly what each cell holds; a vague "Date" matches dozens of dates, while "Effective Date" with guidance does not.
-- **Document set location and formats:** drives discovery and how many parallel agents to allocate (ceil(N/10), max 10).
+- **Document set location and formats:** drives discovery and how many parallel agents to allocate (heuristic: one per 5 documents, max 10).
 - **Document type:** contracts, NDAs, employment, leases — selects the pre-defined column set and per-column extraction guidance.
 
 Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
 
 ## Tools
 
+Both tools use the standard library only, read only your files, and print a verdict line (`PASS` or `FIX n issue(s)`). Every finding quotes the input and gives a fix.
+
 ### 1. Document Discovery (`scripts/document_discovery.py`)
 
-Scan a directory for legal documents and generate an inventory manifest.
+Scans a directory for documents, reports what it read and skipped, plans the agent split, and flags empty files, duplicate content and same-name files.
 
 ```bash
-python scripts/document_discovery.py /path/to/contracts
+python3 scripts/document_discovery.py assets/flawed_docs
+python3 scripts/document_discovery.py /path/to/ndas --types pdf,docx --format json
+python3 scripts/document_discovery.py /path/to/leases --min-size 1024
+```
 
-python scripts/document_discovery.py /path/to/ndas --types pdf,docx --json
+Real output (excerpt) on `assets/flawed_docs`:
 
-python scripts/document_discovery.py /path/to/leases --types pdf,docx,txt,md --min-size 1024
+```
+Read: 3 documents (138 B); types pdf, docx, doc, txt, md, rtf
+Agent plan (heuristic: 5 documents per agent, max 10 agents): 1 agent(s), 3 documents each
+[empty-file] size 0 bytes
+    Fix: Re-export or re-download lease_empty.txt, or exclude it with --min-size 1.
+[duplicate-content] nda_acme_beta.txt == nda_acme_beta_copy.txt
+    Fix: Keep one copy (nda_acme_beta.txt) and move the rest out of the review folder so each document is extracted once.
+FIX 2 issue(s)
 ```
 
 ### 2. Extraction Aggregator (`scripts/extraction_aggregator.py`)
 
-Aggregate multiple extraction result JSONs into a unified comparison matrix.
+Merges extraction result JSONs into one matrix and checks them.
 
 ```bash
-python scripts/extraction_aggregator.py \
-  --results extraction_1.json extraction_2.json extraction_3.json
-
-python scripts/extraction_aggregator.py \
-  --results-dir ./extraction_results/ --json
-
-python scripts/extraction_aggregator.py \
-  --results-dir ./extraction_results/ \
-  --format markdown \
-  --output review_matrix.md
-
-python scripts/extraction_aggregator.py \
-  --results extraction_1.json extraction_2.json \
-  --columns "Parties,Effective Date,Term,Governing Law"
+python3 scripts/extraction_aggregator.py --results assets/sample_results/agent_1.json
+python3 scripts/extraction_aggregator.py --results-dir assets/flawed_results
+python3 scripts/extraction_aggregator.py --results-dir assets/sample_results --format markdown --output review_matrix.md
+python3 scripts/extraction_aggregator.py --results-dir assets/sample_results --columns "Parties,Governing Law"
 ```
+
+Real output (excerpt) on `assets/flawed_results`:
+
+```
+Read: 2 documents, 2 columns, 5 extractions (4 cells)
+Not found: 1 of 4 cells (25.0%)
+[missing-citation] nda_acme_beta.txt / Governing Law: value='Delaware'
+    Fix: Add a page or section citation (e.g. "p.3, s.2.1"), or mark the cell NOT FOUND.
+[conflict] nda_acme_beta.txt / Governing Law: 'Delaware' (agent_1) vs 'New York' (agent_2)
+    Fix: Open the source, decide which value is right, and delete the other extraction.
+FIX 5 issue(s)
+```
+
+Confidence labels are whatever the extracting agent reported; the tool counts them and does not verify them. No averaged "confidence score" is produced.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: nothing to act on |
+| 1 | Findings printed (empty or duplicate files, no documents matched, conflicts, NOT FOUND, LOW confidence, missing citation, bad confidence label, unreadable result file) |
+| 2 | Unusable input: directory missing, no result file parseable, results with no documents or columns, unwritable `--output` |
+
+`--format text|json` on both tools (`--format markdown` on the aggregator); `--json` remains an alias.
 
 ## Reference Guides
 
@@ -97,13 +124,7 @@ python scripts/extraction_aggregator.py \
 
 ### Parallel Processing Strategy
 
-| Agents | Documents per Agent | Use When |
-|--------|-------------------|----------|
-| 1 | All | 1-5 documents |
-| 2-3 | ceil(N/agents) | 6-15 documents |
-| 4-6 | ceil(N/agents) | 16-40 documents |
-| 7-10 | ceil(N/agents) | 41-100 documents |
-| 10 (max) | ceil(N/10) | 100+ documents |
+`document_discovery.py` plans one agent per 5 documents, capped at 10 agents. This is a heuristic chosen to keep each agent's context small, not a measured benchmark; adjust to your documents' length.
 
 ### Agent Prompt Template
 
@@ -147,8 +168,8 @@ Output as JSON per the extraction schema.
 |--------|-------|
 | Documents processed | 25 |
 | Columns extracted | 8 |
-| Average confidence | 87% |
-| Not found rate | 12% |
+| Not found cells | 3 of 25 |
+| Conflicts | 1 |
 
 ## Extraction Scenarios
 
@@ -189,11 +210,12 @@ Output as JSON per the extraction schema.
 | Aggregator shows conflicts | Multiple values for same cell | Review source documents; aggregator marks conflicts for manual review |
 | High "NOT FOUND" rate | Columns too specific for document type | Use column definitions from `common_extraction_columns.md`; broaden definitions |
 | Confidence all LOW | Agent unable to locate values | Check column definitions are specific enough; verify document is readable |
-| Aggregator crashes on large set | Too many result files loaded at once | Process in batches of 50 results; use `--columns` to limit output width |
 | Markdown table misaligned | Long values or special characters | Use `--format json` for machine processing; truncate long values |
 | Missing citations | Agent did not include page/section references | Reinforce citation requirement in agent prompt; check extraction schema |
 
 ## Success Criteria
+
+Targets below are internal heuristics, not published benchmarks.
 
 - **Extraction Coverage**: 90%+ of defined columns populated across all documents
 - **Confidence Distribution**: 70%+ of extractions rated HIGH confidence
@@ -224,52 +246,9 @@ Output as JSON per the extraction schema.
 | Vague column definitions | "Date" could match dozens of dates in a contract | Use specific definitions: "Effective Date" with guidance on where to look |
 | Skipping document discovery | Unknown document count leads to wrong agent allocation | Always run discovery first; use manifest for pipeline planning |
 | Ignoring LOW confidence results | Missing or uncertain data treated as fact | Review all LOW confidence cells manually; flag in final report |
-| Processing 100+ docs with 1 agent | Slow, context window overflow, quality degradation | Use parallel processing: ceil(N/10) documents per agent, max 10 agents |
+| Processing 100+ docs with 1 agent | Slow, context window overflow, quality degradation | Split across agents; discovery proposes one per 5 documents, max 10 |
 | No citation requirement | Cannot verify extracted values against source | Require page/section citation for every extraction; reject uncited values |
 
 ## Tool Reference
 
-### `scripts/document_discovery.py`
-
-Scan directory for legal documents and generate inventory manifest.
-
-```
-usage: document_discovery.py [-h] [--json]
-                              [--types TYPES]
-                              [--min-size MIN_SIZE]
-                              [--max-size MAX_SIZE]
-                              directory
-
-positional arguments:
-  directory             Path to directory containing documents
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output in JSON format
-  --types TYPES         Comma-separated file extensions to include
-                        (default: pdf,docx,doc,txt,md,rtf)
-  --min-size MIN_SIZE   Minimum file size in bytes (default: 0)
-  --max-size MAX_SIZE   Maximum file size in bytes (default: no limit)
-```
-
-### `scripts/extraction_aggregator.py`
-
-Aggregate extraction results into unified comparison matrix.
-
-```
-usage: extraction_aggregator.py [-h] [--json]
-                                 [--results RESULTS [RESULTS ...]]
-                                 [--results-dir RESULTS_DIR]
-                                 [--format {markdown,json}]
-                                 [--columns COLUMNS]
-                                 [--output OUTPUT]
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output in JSON format (alias for --format json)
-  --results             One or more extraction result JSON files
-  --results-dir         Directory containing extraction result JSON files
-  --format              Output format: markdown table or JSON (default: markdown)
-  --columns             Comma-separated column names to include (default: all)
-  --output              Write output to file instead of stdout
-```
+Run `python3 scripts/document_discovery.py --help` and `python3 scripts/extraction_aggregator.py --help` for the full option lists.

@@ -1,0 +1,5 @@
+{"deal_value": 5000000, "synergies": [
+ {"name": "Market expansion", "type": "revenue", "annual_run_rate": 2000000, "confidence": 0.9, "start_month": 12, "ramp_months": 30},
+ {"name": "Pricing power", "type": "revenue", "annual_run_rate": 500000, "confidence": 0.8, "margin": 0.6, "start_month": 6, "ramp_months": 12, "owner": "CMO", "metric": "average discount rate"},
+ {"name": "Tool consolidation", "type": "cost", "annual_run_rate": 100000, "confidence": 0.7, "start_month": 3, "ramp_months": 6, "owner": "COO", "metric": "vendor invoices cancelled"}
+]}

@@ -1,570 +1,315 @@
 #!/usr/bin/env python3
 """
-Data-Driven Persona Generator
-Creates research-backed user personas from user data and interviews.
+persona_generator.py - build personas only from the research rows you supply.
+
+Every attribute on the persona cites the interview or survey rows behind it. An attribute with no
+supporting row is printed as "no evidence"; nothing is filled in from templates, archetypes or
+defaults, and no name is invented.
 
 Usage:
-    python persona_generator.py [json]
+    python3 persona_generator.py research.json
+    python3 persona_generator.py research.csv --segment-by segment
+    python3 persona_generator.py research.json --min-rows 5 --format json      (legacy alias: --json)
 
-    Without arguments: Human-readable formatted output
-    With 'json': JSON output for integration with other tools
+Input: JSON ({"participants": [...]} or a list) or CSV, one row per interview or survey response.
+Recognised fields (all optional except that each row needs at least one of them):
+    id                 row identifier cited as evidence (default: row number, e.g. r3)
+    source             interview | survey | ...
+    segment            segment label (used by --segment-by segment)
+    age                number
+    occupation, location, usage_frequency, primary_device, usage_context   text
+    tech_proficiency   1-10 or a label (beginner / intermediate / advanced)
+    goals, pain_points, motivations, features_used, quotes                 list (CSV: separate with ';')
+Other fields are listed under "not used".
 
-Examples:
-    python persona_generator.py           # Formatted persona output
-    python persona_generator.py json      # JSON for programmatic use
+Findings (exit 1): a persona resting on fewer than --min-rows rows (default 5, internal heuristic),
+attributes with no evidence, attributes resting on a single row, an age spread over 25 years or no
+dominant value (internal heuristics for "this segment is too broad").
 
-Table of Contents:
-==================
-
-CLASS: PersonaGenerator
-    __init__()                      - Initialize archetype templates and persona components
-    generate_persona_from_data()    - Main entry: generate persona from user data + interviews
-    format_persona_output()         - Format persona dict as human-readable text
-
-PATTERN ANALYSIS:
-    _analyze_user_patterns()        - Extract usage, device, context patterns from data
-    _identify_archetype()           - Classify user into power/casual/business/mobile archetype
-    _analyze_behaviors()            - Analyze usage patterns and feature preferences
-
-DEMOGRAPHIC EXTRACTION:
-    _aggregate_demographics()       - Calculate age range, location, tech proficiency
-    _extract_psychographics()       - Extract motivations, values, attitudes, lifestyle
-
-NEEDS & FRUSTRATIONS:
-    _identify_needs()               - Identify primary/secondary goals, functional/emotional needs
-    _extract_frustrations()         - Extract pain points from patterns and interviews
-
-CONTENT GENERATION:
-    _generate_name()                - Generate persona name from archetype
-    _generate_tagline()             - Generate one-line persona summary
-    _generate_scenarios()           - Create usage scenarios based on archetype
-    _select_quote()                 - Select representative quote from interviews
-
-DATA VALIDATION:
-    _calculate_data_points()        - Calculate sample size and confidence level
-    _derive_design_implications()   - Generate actionable design recommendations
-
-FUNCTIONS:
-    create_sample_user_data()       - Generate sample data for testing/demo
-    main()                          - CLI entry point
-
-Archetypes Supported:
-    - power_user: Daily users, 10+ features, efficiency-focused
-    - casual_user: Weekly users, basic needs, simplicity-focused
-    - business_user: Work context, team collaboration, ROI-focused
-    - mobile_first: Mobile primary, on-the-go, quick interactions
-
-Output Components:
-    - name, archetype, tagline, quote
-    - demographics: age, location, occupation, education, tech_proficiency
-    - psychographics: motivations, values, attitudes, lifestyle
-    - behaviors: usage_patterns, feature_preferences, interaction_style
-    - needs_and_goals: primary, secondary, functional, emotional
-    - frustrations: pain points with frequency
-    - scenarios: contextual usage stories
-    - data_points: sample_size, confidence_level, validation_method
-    - design_implications: actionable recommendations
+Exit codes: 0 every persona is fully evidenced, 1 findings, 2 unusable input (missing, empty, wrong shape,
+no recognised fields).
 """
 
+from __future__ import annotations
+
+import argparse
+import csv
 import json
-from typing import Dict, List, Tuple
-from collections import Counter, defaultdict
-import random
+import statistics
+import sys
+from collections import Counter, OrderedDict
+from pathlib import Path
 
-class PersonaGenerator:
-    """Generate data-driven personas from user research"""
-    
-    def __init__(self):
-        self.persona_components = {
-            'demographics': ['age', 'location', 'occupation', 'education', 'income'],
-            'psychographics': ['goals', 'frustrations', 'motivations', 'values'],
-            'behaviors': ['tech_savviness', 'usage_frequency', 'preferred_devices', 'key_activities'],
-            'needs': ['functional', 'emotional', 'social']
-        }
-        
-        self.archetype_templates = {
-            'power_user': {
-                'characteristics': ['tech-savvy', 'frequent user', 'early adopter', 'efficiency-focused'],
-                'goals': ['maximize productivity', 'automate workflows', 'access advanced features'],
-                'frustrations': ['slow performance', 'limited customization', 'lack of shortcuts'],
-                'quote': "I need tools that can keep up with my workflow"
-            },
-            'casual_user': {
-                'characteristics': ['occasional user', 'basic needs', 'prefers simplicity'],
-                'goals': ['accomplish specific tasks', 'easy to use', 'minimal learning curve'],
-                'frustrations': ['complexity', 'too many options', 'unclear navigation'],
-                'quote': "I just want it to work without having to think about it"
-            },
-            'business_user': {
-                'characteristics': ['professional context', 'ROI-focused', 'team collaboration'],
-                'goals': ['improve team efficiency', 'track metrics', 'integrate with tools'],
-                'frustrations': ['lack of reporting', 'poor collaboration features', 'no enterprise features'],
-                'quote': "I need to show clear value to my stakeholders"
-            },
-            'mobile_first': {
-                'characteristics': ['primarily mobile', 'on-the-go usage', 'quick interactions'],
-                'goals': ['access anywhere', 'quick actions', 'offline capability'],
-                'frustrations': ['poor mobile experience', 'desktop-only features', 'slow loading'],
-                'quote': "My phone is my primary computing device"
-            }
-        }
-    
-    def generate_persona_from_data(self, user_data: List[Dict], 
-                                  interview_insights: List[Dict] = None) -> Dict:
-        """Generate persona from user data and optional interview insights"""
-        
-        # Analyze user data for patterns
-        patterns = self._analyze_user_patterns(user_data)
-        
-        # Identify persona archetype
-        archetype = self._identify_archetype(patterns)
-        
-        # Generate persona
-        persona = {
-            'name': self._generate_name(archetype),
-            'archetype': archetype,
-            'tagline': self._generate_tagline(patterns),
-            'demographics': self._aggregate_demographics(user_data),
-            'psychographics': self._extract_psychographics(patterns, interview_insights),
-            'behaviors': self._analyze_behaviors(user_data),
-            'needs_and_goals': self._identify_needs(patterns, interview_insights),
-            'frustrations': self._extract_frustrations(patterns, interview_insights),
-            'scenarios': self._generate_scenarios(archetype, patterns),
-            'quote': self._select_quote(interview_insights, archetype),
-            'data_points': self._calculate_data_points(user_data),
-            'design_implications': self._derive_design_implications(patterns)
-        }
-        
-        return persona
-    
-    def _analyze_user_patterns(self, user_data: List[Dict]) -> Dict:
-        """Analyze patterns in user data"""
-        
-        patterns = {
-            'usage_frequency': defaultdict(int),
-            'feature_usage': defaultdict(int),
-            'devices': defaultdict(int),
-            'contexts': defaultdict(int),
-            'pain_points': [],
-            'success_metrics': []
-        }
-        
-        for user in user_data:
-            # Frequency patterns
-            freq = user.get('usage_frequency', 'medium')
-            patterns['usage_frequency'][freq] += 1
-            
-            # Feature usage
-            for feature in user.get('features_used', []):
-                patterns['feature_usage'][feature] += 1
-            
-            # Device patterns
-            device = user.get('primary_device', 'desktop')
-            patterns['devices'][device] += 1
-            
-            # Context patterns
-            context = user.get('usage_context', 'work')
-            patterns['contexts'][context] += 1
-            
-            # Pain points
-            if 'pain_points' in user:
-                patterns['pain_points'].extend(user['pain_points'])
-        
-        return patterns
-    
-    def _identify_archetype(self, patterns: Dict) -> str:
-        """Identify persona archetype based on patterns"""
-        
-        # Simple heuristic-based archetype identification
-        freq_pattern = max(patterns['usage_frequency'].items(), key=lambda x: x[1])[0] if patterns['usage_frequency'] else 'medium'
-        device_pattern = max(patterns['devices'].items(), key=lambda x: x[1])[0] if patterns['devices'] else 'desktop'
-        
-        if freq_pattern == 'daily' and len(patterns['feature_usage']) > 10:
-            return 'power_user'
-        elif device_pattern in ['mobile', 'tablet']:
-            return 'mobile_first'
-        elif patterns['contexts'].get('work', 0) > patterns['contexts'].get('personal', 0):
-            return 'business_user'
-        else:
-            return 'casual_user'
-    
-    def _generate_name(self, archetype: str) -> str:
-        """Generate persona name based on archetype"""
-        
-        names = {
-            'power_user': ['Alex', 'Sam', 'Jordan', 'Morgan'],
-            'casual_user': ['Pat', 'Jamie', 'Casey', 'Riley'],
-            'business_user': ['Taylor', 'Cameron', 'Avery', 'Blake'],
-            'mobile_first': ['Quinn', 'Skylar', 'River', 'Sage']
-        }
-        
-        name_pool = names.get(archetype, names['casual_user'])
-        first_name = random.choice(name_pool)
-        
-        roles = {
-            'power_user': 'the Power User',
-            'casual_user': 'the Casual User',
-            'business_user': 'the Business Professional',
-            'mobile_first': 'the Mobile Native'
-        }
-        
-        return f"{first_name} {roles[archetype]}"
-    
-    def _generate_tagline(self, patterns: Dict) -> str:
-        """Generate persona tagline"""
-        
-        freq = max(patterns['usage_frequency'].items(), key=lambda x: x[1])[0] if patterns['usage_frequency'] else 'regular'
-        context = max(patterns['contexts'].items(), key=lambda x: x[1])[0] if patterns['contexts'] else 'general'
-        
-        return f"A {freq} user who primarily uses the product for {context} purposes"
-    
-    def _aggregate_demographics(self, user_data: List[Dict]) -> Dict:
-        """Aggregate demographic information"""
-        
-        demographics = {
-            'age_range': '',
-            'location_type': '',
-            'occupation_category': '',
-            'education_level': '',
-            'tech_proficiency': ''
-        }
-        
-        if not user_data:
-            return demographics
-        
-        # Age range
-        ages = [u.get('age', 30) for u in user_data if 'age' in u]
-        if ages:
-            avg_age = sum(ages) / len(ages)
-            if avg_age < 25:
-                demographics['age_range'] = '18-24'
-            elif avg_age < 35:
-                demographics['age_range'] = '25-34'
-            elif avg_age < 45:
-                demographics['age_range'] = '35-44'
-            else:
-                demographics['age_range'] = '45+'
-        
-        # Location type
-        locations = [u.get('location_type', 'urban') for u in user_data if 'location_type' in u]
-        if locations:
-            demographics['location_type'] = Counter(locations).most_common(1)[0][0]
-        
-        # Tech proficiency
-        tech_scores = [u.get('tech_proficiency', 5) for u in user_data if 'tech_proficiency' in u]
-        if tech_scores:
-            avg_tech = sum(tech_scores) / len(tech_scores)
-            if avg_tech < 3:
-                demographics['tech_proficiency'] = 'Beginner'
-            elif avg_tech < 7:
-                demographics['tech_proficiency'] = 'Intermediate'
-            else:
-                demographics['tech_proficiency'] = 'Advanced'
-        
-        return demographics
-    
-    def _extract_psychographics(self, patterns: Dict, interviews: List[Dict] = None) -> Dict:
-        """Extract psychographic information"""
-        
-        psychographics = {
-            'motivations': [],
-            'values': [],
-            'attitudes': [],
-            'lifestyle': ''
-        }
-        
-        # Extract from patterns
-        if patterns['usage_frequency'].get('daily', 0) > 0:
-            psychographics['motivations'].append('Efficiency')
-            psychographics['values'].append('Time-saving')
-        
-        if patterns['devices'].get('mobile', 0) > patterns['devices'].get('desktop', 0):
-            psychographics['lifestyle'] = 'On-the-go, mobile-first'
-            psychographics['values'].append('Flexibility')
-        
-        # Extract from interviews if available
-        if interviews:
-            for interview in interviews:
-                if 'motivations' in interview:
-                    psychographics['motivations'].extend(interview['motivations'])
-                if 'values' in interview:
-                    psychographics['values'].extend(interview['values'])
-        
-        # Deduplicate
-        psychographics['motivations'] = list(set(psychographics['motivations']))[:5]
-        psychographics['values'] = list(set(psychographics['values']))[:5]
-        
-        return psychographics
-    
-    def _analyze_behaviors(self, user_data: List[Dict]) -> Dict:
-        """Analyze user behaviors"""
-        
-        behaviors = {
-            'usage_patterns': [],
-            'feature_preferences': [],
-            'interaction_style': '',
-            'learning_preference': ''
-        }
-        
-        if not user_data:
-            return behaviors
-        
-        # Usage patterns
-        frequencies = [u.get('usage_frequency', 'medium') for u in user_data]
-        freq_counter = Counter(frequencies)
-        behaviors['usage_patterns'] = [f"{freq}: {count} users" for freq, count in freq_counter.most_common(3)]
-        
-        # Feature preferences
-        all_features = []
-        for user in user_data:
-            all_features.extend(user.get('features_used', []))
-        
-        feature_counter = Counter(all_features)
-        behaviors['feature_preferences'] = [feat for feat, count in feature_counter.most_common(5)]
-        
-        # Interaction style
-        if len(behaviors['feature_preferences']) > 10:
-            behaviors['interaction_style'] = 'Exploratory - uses many features'
-        else:
-            behaviors['interaction_style'] = 'Focused - uses core features'
-        
-        return behaviors
-    
-    def _identify_needs(self, patterns: Dict, interviews: List[Dict] = None) -> Dict:
-        """Identify user needs and goals"""
-        
-        needs = {
-            'primary_goals': [],
-            'secondary_goals': [],
-            'functional_needs': [],
-            'emotional_needs': []
-        }
-        
-        # Derive from usage patterns
-        if patterns['usage_frequency'].get('daily', 0) > 0:
-            needs['primary_goals'].append('Complete tasks efficiently')
-            needs['functional_needs'].append('Speed and performance')
-        
-        if patterns['contexts'].get('work', 0) > 0:
-            needs['primary_goals'].append('Professional productivity')
-            needs['functional_needs'].append('Integration with work tools')
-        
-        # Common emotional needs
-        needs['emotional_needs'] = [
-            'Feel confident using the product',
-            'Trust the system with data',
-            'Feel supported when issues arise'
-        ]
-        
-        # Extract from interviews
-        if interviews:
-            for interview in interviews:
-                if 'goals' in interview:
-                    needs['primary_goals'].extend(interview['goals'][:2])
-                if 'needs' in interview:
-                    needs['functional_needs'].extend(interview['needs'][:3])
-        
-        return needs
-    
-    def _extract_frustrations(self, patterns: Dict, interviews: List[Dict] = None) -> List[str]:
-        """Extract user frustrations"""
-        
-        frustrations = []
-        
-        # Common frustrations from patterns
-        if patterns['pain_points']:
-            frustration_counter = Counter(patterns['pain_points'])
-            frustrations = [pain for pain, count in frustration_counter.most_common(5)]
-        
-        # Add archetype-specific frustrations if not enough from data
-        if len(frustrations) < 3:
-            frustrations.extend([
-                'Slow loading times',
-                'Confusing navigation',
-                'Lack of mobile optimization'
-            ])
-        
-        return frustrations[:5]
-    
-    def _generate_scenarios(self, archetype: str, patterns: Dict) -> List[Dict]:
-        """Generate usage scenarios"""
-        
-        scenarios = []
-        
-        # Common scenarios based on archetype
-        scenario_templates = {
-            'power_user': [
-                {
-                    'title': 'Bulk Processing',
-                    'context': 'Monday morning, needs to process week\'s data',
-                    'goal': 'Complete batch operations quickly',
-                    'steps': ['Import data', 'Apply bulk actions', 'Export results'],
-                    'pain_points': ['No keyboard shortcuts', 'Slow processing']
-                }
-            ],
-            'casual_user': [
-                {
-                    'title': 'Quick Task',
-                    'context': 'Needs to complete single task',
-                    'goal': 'Get in, complete task, get out',
-                    'steps': ['Find feature', 'Complete task', 'Save/Exit'],
-                    'pain_points': ['Can\'t find feature', 'Too many steps']
-                }
-            ],
-            'business_user': [
-                {
-                    'title': 'Team Collaboration',
-                    'context': 'Working with team on project',
-                    'goal': 'Share and collaborate efficiently',
-                    'steps': ['Create content', 'Share with team', 'Track feedback'],
-                    'pain_points': ['No real-time collaboration', 'Poor permission management']
-                }
-            ],
-            'mobile_first': [
-                {
-                    'title': 'On-the-Go Access',
-                    'context': 'Commuting, needs quick access',
-                    'goal': 'Complete task on mobile',
-                    'steps': ['Open mobile app', 'Quick action', 'Sync with desktop'],
-                    'pain_points': ['Feature parity issues', 'Poor mobile UX']
-                }
-            ]
-        }
-        
-        return scenario_templates.get(archetype, scenario_templates['casual_user'])
-    
-    def _select_quote(self, interviews: List[Dict] = None, archetype: str = 'casual_user') -> str:
-        """Select representative quote"""
-        
-        if interviews:
-            # Try to find a real quote
-            for interview in interviews:
-                if 'quotes' in interview and interview['quotes']:
-                    return interview['quotes'][0]
-        
-        # Use archetype default
-        return self.archetype_templates[archetype]['quote']
-    
-    def _calculate_data_points(self, user_data: List[Dict]) -> Dict:
-        """Calculate supporting data points"""
-        
-        return {
-            'sample_size': len(user_data),
-            'confidence_level': 'High' if len(user_data) > 50 else 'Medium' if len(user_data) > 20 else 'Low',
-            'last_updated': 'Current',
-            'validation_method': 'Quantitative analysis + Qualitative interviews'
-        }
-    
-    def _derive_design_implications(self, patterns: Dict) -> List[str]:
-        """Derive design implications from persona"""
-        
-        implications = []
-        
-        # Based on frequency
-        if patterns['usage_frequency'].get('daily', 0) > patterns['usage_frequency'].get('weekly', 0):
-            implications.append('Optimize for speed and efficiency')
-            implications.append('Provide keyboard shortcuts and power features')
-        else:
-            implications.append('Focus on discoverability and guidance')
-            implications.append('Simplify onboarding experience')
-        
-        # Based on device
-        if patterns['devices'].get('mobile', 0) > 0:
-            implications.append('Mobile-first responsive design')
-            implications.append('Touch-optimized interactions')
-        
-        # Based on context
-        if patterns['contexts'].get('work', 0) > patterns['contexts'].get('personal', 0):
-            implications.append('Professional visual design')
-            implications.append('Enterprise features (SSO, audit logs)')
-        
-        return implications[:5]
-    
-    def format_persona_output(self, persona: Dict) -> str:
-        """Format persona for display"""
-        
-        output = []
-        output.append("=" * 60)
-        output.append(f"PERSONA: {persona['name']}")
-        output.append("=" * 60)
-        output.append(f"\n📝 {persona['tagline']}\n")
-        
-        output.append(f"Archetype: {persona['archetype'].replace('_', ' ').title()}")
-        output.append(f"Quote: \"{persona['quote']}\"\n")
-        
-        output.append("👤 Demographics:")
-        for key, value in persona['demographics'].items():
-            if value:
-                output.append(f"  • {key.replace('_', ' ').title()}: {value}")
-        
-        output.append("\n🧠 Psychographics:")
-        if persona['psychographics']['motivations']:
-            output.append(f"  Motivations: {', '.join(persona['psychographics']['motivations'])}")
-        if persona['psychographics']['values']:
-            output.append(f"  Values: {', '.join(persona['psychographics']['values'])}")
-        
-        output.append("\n🎯 Goals & Needs:")
-        for goal in persona['needs_and_goals'].get('primary_goals', [])[:3]:
-            output.append(f"  • {goal}")
-        
-        output.append("\n😤 Frustrations:")
-        for frustration in persona['frustrations'][:3]:
-            output.append(f"  • {frustration}")
-        
-        output.append("\n📊 Behaviors:")
-        for pref in persona['behaviors'].get('feature_preferences', [])[:3]:
-            output.append(f"  • Frequently uses: {pref}")
-        
-        output.append("\n💡 Design Implications:")
-        for implication in persona['design_implications']:
-            output.append(f"  → {implication}")
-        
-        output.append(f"\n📈 Data: Based on {persona['data_points']['sample_size']} users")
-        output.append(f"    Confidence: {persona['data_points']['confidence_level']}")
-        
-        return "\n".join(output)
+SCALAR = ["occupation", "location", "usage_frequency", "primary_device", "usage_context"]
+LISTS = ["goals", "pain_points", "motivations", "features_used"]
+ALL_ATTRS = ["age"] + SCALAR + ["tech_proficiency"] + LISTS + ["quotes"]
+KNOWN = set(ALL_ATTRS) | {"id", "source", "segment", "name", "participant", "user_id"}
+TECH_LABELS = {"beginner": 2, "novice": 2, "low": 2, "intermediate": 5, "medium": 5, "advanced": 8, "high": 8, "expert": 9}
+AGE_SPREAD_MAX = 25
+HEURISTIC = "internal heuristic"
 
-def create_sample_user_data():
-    """Create sample user data for testing"""
-    return [
-        {
-            'user_id': f'user_{i}',
-            'age': 25 + (i % 30),
-            'usage_frequency': ['daily', 'weekly', 'monthly'][i % 3],
-            'features_used': ['dashboard', 'reports', 'settings', 'sharing', 'export'][:3 + (i % 3)],
-            'primary_device': ['desktop', 'mobile', 'tablet'][i % 3],
-            'usage_context': ['work', 'personal'][i % 2],
-            'tech_proficiency': 3 + (i % 7),
-            'pain_points': ['slow loading', 'confusing UI', 'missing features'][:(i % 3) + 1]
-        }
-        for i in range(30)
-    ]
 
-def main():
-    import sys
-    
-    generator = PersonaGenerator()
-    
-    # Create sample data
-    user_data = create_sample_user_data()
-    
-    # Optional interview insights
-    interview_insights = [
-        {
-            'quotes': ["I need to see all my data in one place"],
-            'motivations': ['Efficiency', 'Control'],
-            'goals': ['Save time', 'Make better decisions']
-        }
-    ]
-    
-    # Generate persona
-    persona = generator.generate_persona_from_data(user_data, interview_insights)
-    
-    # Output
-    if len(sys.argv) > 1 and sys.argv[1] == 'json':
-        print(json.dumps(persona, indent=2))
+class InputError(Exception):
+    pass
+
+
+def as_list(value) -> list[str]:
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return [str(v).strip() for v in value if str(v).strip()]
+    return [v.strip() for v in str(value).split(";") if v.strip()]
+
+
+def load(path: str) -> list[dict]:
+    p = Path(path)
+    if not p.is_file():
+        raise InputError(f"file not found: {path}")
+    try:
+        text = p.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise InputError(f"cannot read {path}: {exc}")
+    if not text.strip():
+        raise InputError(f"{path} is empty")
+    if path.lower().endswith(".csv"):
+        try:
+            rows = list(csv.DictReader(text.splitlines()))
+        except csv.Error as exc:
+            raise InputError(f"{path}: bad CSV ({exc})")
     else:
-        print(generator.format_persona_output(persona))
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise InputError(f"{path} is not valid JSON (line {exc.lineno}: {exc.msg})")
+        if isinstance(data, dict):
+            for key in ("participants", "responses", "rows", "users"):
+                if isinstance(data.get(key), list):
+                    data = data[key]
+                    break
+            else:
+                raise InputError("expected a list of research rows or {\"participants\": [...]}")
+        rows = data
+    if not isinstance(rows, list) or not rows:
+        raise InputError("no research rows: supply at least one interview or survey row")
+    if not all(isinstance(r, dict) for r in rows):
+        raise InputError("every research row must be an object with fields like age, occupation, pain_points")
+    out = []
+    for i, r in enumerate(rows, 1):
+        r = {str(k).strip().lower(): v for k, v in r.items() if v not in (None, "", [])}
+        if not any(k in r for k in ALL_ATTRS):
+            continue
+        r["_id"] = str(r.get("id") or r.get("participant") or r.get("user_id") or f"r{i}")
+        out.append(r)
+    if not out:
+        raise InputError(f"none of the {len(rows)} rows has a recognised field ({', '.join(ALL_ATTRS)})")
+    return out
+
+
+def cite(ids: list[str], limit: int = 8) -> str:
+    ids = list(OrderedDict.fromkeys(ids))
+    return ", ".join(ids[:limit]) + (f" +{len(ids) - limit} more" if len(ids) > limit else "")
+
+
+def build_persona(label: str, rows: list[dict], min_rows: int) -> dict:
+    n = len(rows)
+    attrs, findings = OrderedDict(), []
+
+    def add(rule, quote, problem, fix):
+        findings.append({"persona": label, "rule": rule, "quote": quote, "problem": problem, "fix": fix})
+
+    # age
+    ages = []
+    for r in rows:
+        try:
+            ages.append((float(r["age"]), r["_id"]))
+        except (KeyError, TypeError, ValueError):
+            pass
+    if ages:
+        vals = [a for a, _ in ages]
+        med = statistics.median(vals)
+        attrs["age"] = {"value": f"median {med:g} (range {min(vals):g}-{max(vals):g})", "support": len(ages),
+                        "rows": [i for _, i in ages]}
+        if max(vals) - min(vals) > AGE_SPREAD_MAX:
+            add("too_broad.age", f"ages {min(vals):g}-{max(vals):g}",
+                f"Age spread over {AGE_SPREAD_MAX} years in one persona ({HEURISTIC}); a median hides two groups.",
+                "Re-run with --segment-by occupation (or another field) so each persona covers one group.")
+    else:
+        attrs["age"] = None
+
+    # scalar fields
+    for field in SCALAR:
+        vals = [(str(r[field]).strip(), r["_id"]) for r in rows if field in r]
+        if not vals:
+            attrs[field] = None
+            continue
+        counts = Counter(v.lower() for v, _ in vals)
+        top, c = counts.most_common(1)[0]
+        shown = next(v for v, _ in vals if v.lower() == top)
+        others = [f"{k} ({v})" for k, v in counts.most_common()[1:4]]
+        ranked = counts.most_common()
+        if len(ranked) > 1 and ranked[1][1] == c:
+            shown = "no majority: " + ", ".join(f"{k} ({v})" for k, v in ranked if v == c)
+            others = [f"{k} ({v})" for k, v in ranked if v != c][:3]
+        attrs[field] = {"value": shown + (f"; also {', '.join(others)}" if others else ""),
+                        "support": c, "of": len(vals), "rows": [i for v, i in vals if v.lower() == top]}
+        if len(vals) >= 4 and c / len(vals) < 0.5:
+            add(f"too_broad.{field}", f"{field}: " + ", ".join(f"{k} ({v})" for k, v in counts.most_common(3)),
+                f"No {field} value covers half the rows ({HEURISTIC}); this persona blends groups.",
+                f"Re-run with --segment-by {field}.")
+
+    # tech proficiency
+    tech = []
+    for r in rows:
+        v = r.get("tech_proficiency")
+        if v is None:
+            continue
+        try:
+            tech.append((float(v), r["_id"]))
+        except (TypeError, ValueError):
+            if str(v).strip().lower() in TECH_LABELS:
+                tech.append((TECH_LABELS[str(v).strip().lower()], r["_id"]))
+    if tech:
+        med = statistics.median(t for t, _ in tech)
+        label_t = "beginner" if med < 3 else "intermediate" if med < 7 else "advanced"
+        attrs["tech_proficiency"] = {"value": f"{label_t} (median {med:g} on 1-10)", "support": len(tech),
+                                     "rows": [i for _, i in tech]}
+    else:
+        attrs["tech_proficiency"] = None
+
+    # list fields
+    for field in LISTS:
+        mentions: dict = {}
+        display: dict = {}
+        for r in rows:
+            for item in as_list(r.get(field)):
+                key = item.lower()
+                display.setdefault(key, item)
+                mentions.setdefault(key, []).append(r["_id"])
+        if not mentions:
+            attrs[field] = None
+            continue
+        ranked = sorted(mentions.items(), key=lambda kv: (-len(set(kv[1])), kv[0]))[:5]
+        attrs[field] = {"items": [{"value": display[k], "support": len(set(ids)), "rows": list(OrderedDict.fromkeys(ids))}
+                                  for k, ids in ranked]}
+
+    # quotes: verbatim only
+    quotes = [(q, r["_id"]) for r in rows for q in as_list(r.get("quotes"))]
+    attrs["quotes"] = {"items": [{"value": q, "support": 1, "rows": [i]} for q, i in quotes[:3]]} if quotes else None
+
+    # evidence findings
+    missing = [k for k, v in attrs.items() if v is None]
+    if missing:
+        add("no_evidence", ", ".join(missing), f"{len(missing)} attribute(s) have no supporting row and are shown as \"no evidence\".",
+            "Add these as questions or columns in the next round: "
+            + "; ".join(f"'{m}'" for m in missing[:6]) + ". Do not fill them in by assumption.")
+    single = []
+    for k, v in attrs.items():
+        if v is None or k == "quotes":
+            continue
+        top_support = v["items"][0]["support"] if "items" in v else v["support"]
+        if top_support == 1 and n > 1:
+            single.append(k)
+    if single:
+        add("single_source", ", ".join(single), "These attributes rest on one row each.",
+            "Treat them as hypotheses; confirm each with at least 2 more participants before design decisions.")
+    if n < min_rows:
+        add("small_sample", f"{n} row(s): {cite([r['_id'] for r in rows])}",
+            f"Persona rests on fewer than {min_rows} rows ({HEURISTIC}).",
+            f"Recruit {min_rows - n} more participant{'s' if min_rows - n != 1 else ''} from this segment, then re-run.")
+
+    implications = []
+    pains = attrs.get("pain_points")
+    if pains and pains["items"][0]["support"] >= 2:
+        top = pains["items"][0]
+        implications.append(f"Fix \"{top['value']}\" first: raised by {top['support']} of {n} rows ({cite(top['rows'])}).")
+    dev = attrs.get("primary_device")
+    if dev and dev["support"] >= 2 and dev["support"] / dev["of"] >= 0.6:
+        implications.append(f"Design for {dev['value'].split(';')[0]} first: {dev['support']} of {dev['of']} rows ({cite(dev['rows'])}).")
+    goals = attrs.get("goals")
+    if goals and goals["items"][0]["support"] >= 2:
+        g = goals["items"][0]
+        implications.append(f"Make \"{g['value']}\" the primary task flow: {g['support']} of {n} rows ({cite(g['rows'])}).")
+
+    sources = Counter(str(r.get("source", "unspecified")).lower() for r in rows)
+    return {"persona": label, "rows": n, "row_ids": [r["_id"] for r in rows],
+            "sources": dict(sources), "attributes": attrs, "design_implications": implications,
+            "findings": findings}
+
+
+def generate(rows: list[dict], segment_by: str | None, min_rows: int) -> dict:
+    unused = sorted({k for r in rows for k in r if not k.startswith("_") and k not in KNOWN})
+    groups: OrderedDict = OrderedDict()
+    if segment_by:
+        if not any(segment_by in r for r in rows):
+            raise InputError(f"--segment-by '{segment_by}': no row has that field")
+        for r in rows:
+            groups.setdefault(str(r.get(segment_by, "(no value)")).strip(), []).append(r)
+    else:
+        groups["all participants"] = rows
+    personas = [build_persona(f"{segment_by}={k}" if segment_by else k, v, min_rows) for k, v in groups.items()]
+    findings = [f for p in personas for f in p["findings"]]
+    return {
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}",
+        "read": {"rows": len(rows), "personas": len(personas), "segment_by": segment_by, "not_used": unused},
+        "personas": personas,
+        "findings": findings,
+        "next_actions": [f["fix"] for f in sorted(findings, key=lambda f: {"small_sample": 0, "no_evidence": 1}.get(f["rule"], 2))[:3]],
+    }
+
+
+def fmt_attr(v) -> tuple[str, str]:
+    if v is None:
+        return "no evidence", "-"
+    if "items" in v:
+        return "; ".join(f"{i['value']} ({i['support']})" for i in v["items"]), cite([x for i in v["items"] for x in i["rows"]])
+    support = f"{v['support']} of {v['of']}" if "of" in v else f"{v['support']}"
+    return f"{v['value']} [{support}]", cite(v["rows"])
+
+
+def render_text(r: dict) -> str:
+    out = [f"{r['verdict']}  personas: {r['read']['personas']} from {r['read']['rows']} research rows"
+           + (f", segmented by {r['read']['segment_by']}" if r["read"]["segment_by"] else "")]
+    if r["read"]["not_used"]:
+        out.append("Fields not used: " + ", ".join(r["read"]["not_used"]))
+    for p in r["personas"]:
+        out += ["", f"## Persona: {p['persona']} ({p['rows']} rows: {cite(p['row_ids'])}; sources: "
+                + ", ".join(f"{k} {v}" for k, v in p["sources"].items()) + ")",
+                "Name it yourself; the tool does not invent names.", "",
+                "| Attribute | Value (rows supporting) | Evidence rows |", "|-----------|-------------------------|---------------|"]
+        for k, v in p["attributes"].items():
+            val, rows = fmt_attr(v)
+            out.append(f"| {k} | {val} | {rows} |")
+        if p["design_implications"]:
+            out += ["", "Design implications (from rows above):"] + [f"- {i}" for i in p["design_implications"]]
+    if r["findings"]:
+        out += ["", "Findings:"]
+        for i, f in enumerate(r["findings"], 1):
+            out.append(f"{i}. [{f['persona']}] {f['rule']}: {f['quote']}. {f['problem']} Fix: {f['fix']}")
+    if r["next_actions"]:
+        out += ["", "Next actions:"] + [f"{i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    return "\n".join(out)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Build evidence-cited personas from interview or survey rows (JSON or CSV).")
+    ap.add_argument("input", help="research rows, .json or .csv (see assets/sample_research.json)")
+    ap.add_argument("legacy_format", nargs="?", choices=["text", "json"], help=argparse.SUPPRESS)
+    ap.add_argument("--segment-by", default=None, help="field to split personas on, e.g. segment or occupation")
+    ap.add_argument("--min-rows", type=int, default=5, help="rows a persona needs before it is trusted (default 5)")
+    ap.add_argument("--format", choices=["text", "json"], default="text", help="output format (default text)")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    args = ap.parse_args()
+    fmt = "json" if (args.json or args.legacy_format == "json") else args.format
+    try:
+        if args.min_rows < 1:
+            raise InputError("--min-rows must be at least 1")
+        result = generate(load(args.input), args.segment_by and args.segment_by.lower(), args.min_rows)
+    except InputError as exc:
+        print(f"BLOCKED: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(result, indent=2) if fmt == "json" else render_text(result))
+    return 1 if result["findings"] else 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

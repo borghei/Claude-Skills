@@ -264,6 +264,61 @@ def format_human_readable(
     return "\n".join(lines)
 
 
+RECHECK = {
+    "functional": "re-run the failing flow in the browser and attach the screenshot",
+    "accessibility": "python3 scripts/accessibility_auditor.py <saved-page.html> --level AA",
+    "console_errors": "reload the page with read_console_messages and confirm the error is gone",
+    "broken_links": "re-request the URL with read_network_requests and confirm a 2xx/3xx",
+    "visual_consistency": "python3 scripts/visual_regression_tracker.py --baseline <dir> --current <dir>",
+    "ux_flow": "walk the flow again at 320px and 1440px and confirm the feedback state appears",
+    "performance": "re-measure the page and compare to the budget in references/performance_benchmarks.md",
+    "content_quality": "search the page text for the quoted string and confirm it is replaced",
+    "security_headers": "re-fetch the response headers and confirm the header is present",
+    "mobile_responsive": "resize to 320px and confirm no horizontal scroll and 44x44px targets",
+}
+
+
+def blocking_entry(f: dict[str, Any]) -> dict[str, str]:
+    return {
+        "title": str(f["title"]),
+        "location": str(f.get("location", "")),
+        "fix": str(f.get("fix") or f.get("recommendation") or "fix, then verify: " + RECHECK[f["category"]]),
+    }
+
+
+def next_actions(findings, category_scores, overall_score, threshold, severity_summary) -> list[str]:
+    """At most three actions, highest severity first; each quotes the finding."""
+    order = {s: i for i, s in enumerate(SEVERITY_DEDUCTIONS)}
+    ranked = sorted(findings, key=lambda f: order[f["severity"]])
+    actions = []
+    for f in ranked[:3]:
+        loc = f" at {f['location']}" if f.get("location") else ""
+        fix = f.get("fix") or f.get("recommendation") or "fix, then verify: " + RECHECK[f["category"]]
+        actions.append(f"[{f['severity']}] \"{f['title']}\"{loc} -> {fix}")
+    return actions
+
+
+def format_actions(findings, category_scores, overall_score, threshold, severity_summary) -> str:
+    n = len(findings)
+    gate = passes_gate(overall_score, threshold, severity_summary)
+    lines = ["  NEXT ACTIONS (highest severity first)"] if findings else []
+    for i, a in enumerate(next_actions(findings, category_scores, overall_score, threshold, severity_summary), 1):
+        lines.append(f"  {i}. {a}")
+    lines.append("")
+    lines.append("  Score basis: heuristic (severity deductions scaled by category weight), not an industry benchmark.")
+    lines.append(f"  Read: {n} finding(s).")
+    if gate:
+        lines.append(f"PASS score {overall_score} >= {threshold}, no P0")
+    else:
+        why = []
+        if severity_summary.get("P0", 0):
+            why.append(f"{severity_summary['P0']} P0")
+        if overall_score < threshold:
+            why.append(f"score {overall_score} < {threshold}")
+        lines.append(f"FAIL {', '.join(why)}")
+    return "\n".join(lines)
+
+
 def format_json_output(
     overall_score: float,
     grade: str,
@@ -271,6 +326,7 @@ def format_json_output(
     severity_summary: dict[str, int],
     trend: dict[str, Any] | None,
     threshold: int,
+    findings: list[dict[str, Any]],
 ) -> str:
     """Format results as JSON for machine consumption."""
     result: dict[str, Any] = {
@@ -282,6 +338,9 @@ def format_json_output(
         "severity_summary": severity_summary,
         "total_findings": sum(severity_summary.values()),
         "categories": {},
+        "score_basis": "heuristic: severity deductions scaled by category weight; not an industry benchmark",
+        "blocking_findings": [blocking_entry(f) for f in findings if f["severity"] == "P0"],
+        "next_actions": next_actions(findings, category_scores, overall_score, threshold, severity_summary),
     }
 
     for cat, data in category_scores.items():
@@ -318,20 +377,45 @@ def load_findings(filepath: str) -> list[dict[str, Any]]:
     try:
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
-    except json.JSONDecodeError as exc:
-        print(f"Error: Invalid JSON in {filepath}: {exc}", file=sys.stderr)
+    except (ValueError, OSError) as exc:
+        print(f"Error: Cannot read {filepath} as UTF-8 JSON: {exc}".splitlines()[0], file=sys.stderr)
         sys.exit(2)
 
-    if isinstance(data, list):
-        return data
-    if isinstance(data, dict):
-        if "findings" in data:
-            return data["findings"]
-        # Single finding object
-        return [data]
+    return validate_session(data, filepath)
 
-    print(f"Error: Unexpected JSON structure in {filepath}", file=sys.stderr)
+
+def _fail(msg: str) -> None:
+    print(f"Error: {msg}", file=sys.stderr)
     sys.exit(2)
+
+
+def validate_session(data: Any, source: str) -> list[dict[str, Any]]:
+    """Return the findings list or exit 2 with a one-line reason.
+
+    Nothing is defaulted: a finding without a valid severity and category cannot
+    be scored, and an empty list is only a clean sweep when the file says what
+    was tested ("routes_tested": N).
+    """
+    if isinstance(data, list):
+        findings, meta = data, {}
+    elif isinstance(data, dict) and isinstance(data.get("findings"), list):
+        findings, meta = data["findings"], data
+    else:
+        _fail(f"{source}: expected a JSON array of findings or an object with a \"findings\" array")
+    for i, f in enumerate(findings):
+        if not isinstance(f, dict):
+            _fail(f"{source}: finding #{i} is not an object: {str(f)[:40]!r}")
+        if f.get("severity") not in SEVERITY_DEDUCTIONS:
+            _fail(f"{source}: finding #{i} has severity {f.get('severity')!r}; use one of P0, P1, P2, P3, P4")
+        if f.get("category") not in CATEGORY_WEIGHTS:
+            _fail(f"{source}: finding #{i} has category {f.get('category')!r}; use one of {', '.join(CATEGORY_WEIGHTS)}")
+        if not str(f.get("title", "")).strip():
+            _fail(f"{source}: finding #{i} has no title")
+    if not findings:
+        rt = meta.get("routes_tested")
+        if not (isinstance(rt, int) and not isinstance(rt, bool) and rt > 0):
+            _fail(f"{source}: no findings recorded. If the sweep was clean, add \"routes_tested\": <count>; otherwise there is nothing to score")
+    return findings
 
 
 def validate_findings(findings: list[dict[str, Any]]) -> list[str]:
@@ -376,10 +460,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Path to JSON file containing QA findings",
     )
     parser.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        dest="output_format",
+        help="Output format (default: text)",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         dest="json_output",
-        help="Output results as JSON",
+        help="Alias for --format json",
     )
     parser.add_argument(
         "--baseline",
@@ -408,11 +499,7 @@ def main() -> None:
 
     # Load and validate
     findings = load_findings(args.findings_file)
-    warnings = validate_findings(findings)
-
-    if warnings and not args.json_output:
-        for w in warnings:
-            print(f"Warning: {w}", file=sys.stderr)
+    args.json_output = args.json_output or args.output_format == "json"
 
     # Compute scores
     category_scores = compute_category_scores(findings)
@@ -425,13 +512,14 @@ def main() -> None:
     if args.json_output:
         print(format_json_output(
             overall_score, grade, category_scores,
-            severity_summary, trend, args.threshold,
+            severity_summary, trend, args.threshold, findings,
         ))
     else:
         print(format_human_readable(
             overall_score, grade, category_scores,
             severity_summary, trend, args.threshold,
         ))
+        print(format_actions(findings, category_scores, overall_score, args.threshold, severity_summary))
 
     # Save baseline if requested
     if args.save_baseline:

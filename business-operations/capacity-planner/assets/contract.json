@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/planning_io.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/capacity_model.py",
+      "args": [
+        "assets/sample_team.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/capacity_model.py",
+      "args": [
+        "assets/flawed_team.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/capacity_model.py",
+      "args": [
+        "assets/malformed_team.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/capacity_model.py",
+      "args": [
+        "assets/flawed_team.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/commitment_gap.py",
+      "args": [
+        "assets/sample_commitments.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/commitment_gap.py",
+      "args": [
+        "assets/flawed_commitments.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/commitment_gap.py",
+      "args": [
+        "assets/malformed_commitments.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/commitment_gap.py",
+      "args": [
+        "assets/flawed_commitments.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/scenario_compare.py",
+      "args": [
+        "assets/sample_scenarios.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/scenario_compare.py",
+      "args": [
+        "assets/flawed_scenarios.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/scenario_compare.py",
+      "args": [
+        "assets/malformed_scenarios.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/scenario_compare.py",
+      "args": [
+        "assets/flawed_scenarios.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

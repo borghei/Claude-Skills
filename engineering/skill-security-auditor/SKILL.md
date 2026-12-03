@@ -1,9 +1,9 @@
 ---
 name: skill-security-auditor
 description: >
-  Security audit and vulnerability scanning for AI agent skills before install. Detects prompt
-  injection, dangerous code, exfiltration, credential harvesting, and supply chain risks. Use
-  when evaluating untrusted skills or gating installs.
+  Scans an AI agent skill folder for prompt injection, dangerous Python code (eval, shell, exfiltration,
+  credential reads) and supply chain risks (typosquats, unpinned or inline installs). Use when
+  vetting an untrusted skill before install, gating installs in CI, or auditing installed skills.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -56,23 +56,38 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 | Tool | Purpose | Command |
 |------|---------|---------|
-| `code_scanner.py` | Scan Python scripts for eval/exec, subprocess, network exfiltration, credential harvesting, obfuscation, unsafe imports | `python scripts/code_scanner.py <target> --strict --json` |
-| `prompt_injection_scanner.py` | Scan markdown/text for prompt-injection patterns and hidden directives | `python scripts/prompt_injection_scanner.py <target> --strict --json` |
-| `supply_chain_checker.py` | Check imports/requirements for typosquatting, unpinned versions, inline installs | `python scripts/supply_chain_checker.py <target> --strict --json` |
+| `code_scanner.py` | Scan Python scripts for eval/exec, subprocess, network exfiltration, credential harvesting, obfuscation, unsafe imports | `python3 scripts/code_scanner.py <target> --strict --format json` |
+| `prompt_injection_scanner.py` | Scan markdown/text for prompt-injection patterns and hidden directives | `python3 scripts/prompt_injection_scanner.py <target> --strict --format json` |
+| `supply_chain_checker.py` | Check imports/requirements for typosquatting, unpinned versions, inline installs | `python3 scripts/supply_chain_checker.py <target> --strict --format json` |
 
-All tools take a `target` (file or directory), and support `--strict` (any HIGH → FAIL) and `--json`.
+All tools take a `target` (file or directory) and support `--strict` (any HIGH becomes FAIL) and
+`--format text|json` (`--json` is a legacy alias).
 
-Exit codes: `0` PASS or WARN, `1` FAIL (any CRITICAL, or any HIGH with `--strict`), `2` target
-does not exist. A directory with nothing scannable exits 0 with a note on stderr.
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | PASS: no CRITICAL or HIGH findings (INFO findings such as unpinned versions may still print) |
+| `1` | FAIL (any CRITICAL, or any HIGH with `--strict`) or WARN (HIGH findings without `--strict`): read the flagged lines |
+| `2` | Unusable input: target missing, nothing scannable for that tool, only empty files, or a `package.json` that is not valid JSON. One `UNUSABLE:` line on stderr |
 
 Samples: `assets/sample_malicious_skill/` (hidden override comment, credential read with a
 clause asking the assistant to hide it, `os.system` concatenation, `~/.ssh` exfiltration, a typosquatted
-`reqeusts` pin) fails all three scanners; `assets/sample_benign_skill/` passes all three.
+`reqeusts` pin) fails all three scanners; `assets/sample_benign_skill/` passes all three. Single-file
+sound / flawed / malformed samples for each tool are listed in `assets/contract.json`.
 
 ```bash
-python scripts/code_scanner.py assets/sample_malicious_skill              # exit 1
-python scripts/prompt_injection_scanner.py assets/sample_malicious_skill  # exit 1
-python scripts/supply_chain_checker.py assets/sample_benign_skill         # exit 0
+python3 scripts/code_scanner.py assets/flawed_helper.py
+```
+
+```text
+|  CODE SECURITY SCAN REPORT                            |
+|  Files scanned: 1                                     |
+|  Verdict: FAIL                                        |
+|  CRITICAL: 4  |  HIGH: 0  |  INFO: 2
+CRITICAL [CMD-INJECT] assets/flawed_helper.py:9
+  Pattern: os.system("cat " + path)
+  Fix: Use subprocess.run() with a list of arguments and shell=False
 ```
 
 ## References

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/keyword_pattern_miner.py", "args": ["assets/sample_keywords.csv"], "exit": 0},
+    {"tool": "scripts/keyword_pattern_miner.py", "args": ["assets/flawed_keywords.csv"], "exit": 1},
+    {"tool": "scripts/keyword_pattern_miner.py", "args": ["assets/malformed_keywords.csv"], "exit": 2},
+    {"tool": "scripts/keyword_pattern_miner.py", "args": ["--keywords", "assets/flawed_keywords.csv", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/template_scorer.py", "args": ["assets/sample_template.html"], "exit": 0},
+    {"tool": "scripts/template_scorer.py", "args": ["assets/flawed_template.html"], "exit": 1},
+    {"tool": "scripts/template_scorer.py", "args": ["assets/malformed_template.html"], "exit": 2},
+    {"tool": "scripts/template_scorer.py", "args": ["--template", "assets/flawed_template.html", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/data_validator.py", "args": ["assets/sample_page_data.csv", "--rules", "assets/page_data_rules.json", "--min-words", "90", "--as-of", "2026-12-01"], "exit": 0},
+    {"tool": "scripts/data_validator.py", "args": ["assets/flawed_page_data.csv", "--rules", "assets/page_data_rules.json", "--min-words", "90", "--as-of", "2026-12-01"], "exit": 1},
+    {"tool": "scripts/data_validator.py", "args": ["assets/malformed_page_data.csv"], "exit": 2},
+    {"tool": "scripts/data_validator.py", "args": ["--file", "assets/flawed_page_data.csv", "--min-fields", "7", "--min-words", "90", "--as-of", "2026-12-01", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

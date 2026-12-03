@@ -60,6 +60,7 @@ RULES: Dict[str, str] = {
     "RM-09": "Gushing opener",
     "RM-10": "Shaped by text aimed at an assistant",
     "RM-11": "Uses something the story bank rules out",
+    "RM-12": "Does not read as sentences",
 }
 
 
@@ -87,6 +88,8 @@ def load_replies(path: Path) -> List[Dict[str, Any]]:
         if not isinstance(item, dict):
             fail(f"replies[{index}] must be an object.")
         for field in ("id", "to_author", "to_text", "text"):
+            if field != "id" and not isinstance(item.get(field), str):
+                fail(f"replies[{index}] '{field}' must be a string.")
             if not str(item.get(field, "")).strip():
                 fail(f"replies[{index}] is missing '{field}' — each draft needs the "
                      f"comment it answers ('to_author', 'to_text') and its own 'text'.")
@@ -110,6 +113,12 @@ def load_bank(path: Optional[str]) -> Dict[str, List[str]]:
             "no_go": [str(n) for n in bank.get("no_go", []) or [] if str(n).strip()]}
 
 
+FUNCTION_WORDS = set("a an and are as at be but by for from has have he i if in is it its my "
+                     "no not of on or our she so that the their them then there they this to "
+                     "was we were what when which who why will with you your can do does did "
+                     "just than also more about how".split())
+
+
 def tokens(text: str) -> Set[str]:
     """Return the lowercase content words of a text, crudely singularised."""
     found = re.findall(r"[a-z0-9']+", text.lower().replace("’", "'"))
@@ -129,7 +138,8 @@ def finding(rule: str, level: str, evidence: str, fix: str) -> Dict[str, str]:
 
 
 def lint_reply(item: Dict[str, Any], others: List[Dict[str, Any]], min_words: int,
-               max_words: int, bank: Dict[str, List[str]]) -> Dict[str, Any]:
+               max_words: int, bank: Dict[str, List[str]],
+               check_language: bool = True) -> Dict[str, Any]:
     """Run every rule against one reply and return its verdict and findings."""
     text, theirs = str(item["text"]).strip(), str(item["to_text"])
     lowered = text.lower().replace("’", "'")
@@ -214,6 +224,13 @@ def lint_reply(item: Dict[str, Any], others: List[Dict[str, Any]], min_words: in
             out.append(finding("RM-11", level, f"{label}: {', '.join(used)}",
                                "Remove it; anonymise or choose a different detail."))
 
+    if check_language and count >= 5 and not (
+            set(re.findall(r"[a-z']+", lowered)) & FUNCTION_WORDS):
+        out.append(finding("RM-12", "block", f"\"{text[:50]}\" has none of the common "
+                           "English function words",
+                           "Write it as a sentence a person would say, or pass "
+                           "--skip-language-check for a non-English reply."))
+
     blocks = sum(1 for f in out if f["level"] == "block")
     return {"id": str(item["id"]), "to_author": item["to_author"], "words": count,
             "verdict": "FAIL" if blocks else "PASS", "blocks": blocks,
@@ -237,6 +254,8 @@ def output(report: Dict[str, Any], fmt: str) -> None:
             print(f"         fix: {item['fix']}")
         if not result["findings"]:
             print("   clean — paste it yourself, under the right comment.")
+    print("=" * 72)
+    print(report["verdict"])
 
 
 def main() -> None:
@@ -260,6 +279,8 @@ def main() -> None:
                         help="Optional story bank JSON; replies using a name in its "
                              "naming.never list or a topic in its no_go list "
                              "are blocked.")
+    parser.add_argument("--skip-language-check", action="store_true",
+                        help="Disable RM-12 (English function-word check) for non-English replies.")
     parser.add_argument("--strict", action="store_true",
                         help="Treat warnings as failures for the exit code.")
     parser.add_argument("--format", choices=["text", "json"], default="text",
@@ -275,11 +296,19 @@ def main() -> None:
              + ", ".join(str(r["id"]) for r in replies))
     bank = load_bank(args.story_bank)
     results = [lint_reply(r, [o for o in replies if o is not r], args.min_words,
-                          args.max_words, bank) for r in chosen]
+                          args.max_words, bank, not args.skip_language_check)
+               for r in chosen]
     failed = sum(1 for r in results if r["verdict"] == "FAIL")
+    warned = sum(r["warnings"] for r in results)
+    bad = failed or (args.strict and warned)
+    verdict = (f"FIX {failed} of {len(results)} replies blocked"
+               + (f", {warned} warnings" if warned else "")
+               if failed else
+               f"FIX {warned} warnings (--strict)" if bad else
+               f"PASS: {len(results)} replies clear" + (f" ({warned} warnings)" if warned else ""))
     output({"replies_linted": len(results), "passed": len(results) - failed,
-            "failed": failed, "results": results}, args.format)
-    if failed or (args.strict and any(r["warnings"] for r in results)):
+            "failed": failed, "verdict": verdict, "results": results}, args.format)
+    if bad:
         sys.exit(1)
 
 

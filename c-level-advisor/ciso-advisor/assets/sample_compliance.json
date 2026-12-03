@@ -1,0 +1,53 @@
+{
+  "company": "Sample Co",
+  "target_frameworks": [
+    "soc2_type1",
+    "gdpr"
+  ],
+  "control_status": {
+    "soc2_type1": {
+      "security": {
+        "implemented": 24,
+        "in_progress": 1
+      },
+      "availability": {
+        "implemented": 8,
+        "in_progress": 0
+      },
+      "processing_integrity": {
+        "implemented": 6,
+        "in_progress": 0
+      },
+      "confidentiality": {
+        "implemented": 7,
+        "in_progress": 0
+      },
+      "privacy": {
+        "implemented": 11,
+        "in_progress": 1
+      }
+    },
+    "gdpr": {
+      "lawful_basis": {
+        "implemented": 6,
+        "in_progress": 0
+      },
+      "data_rights": {
+        "implemented": 7,
+        "in_progress": 1
+      },
+      "data_protection": {
+        "implemented": 9,
+        "in_progress": 1
+      },
+      "accountability": {
+        "implemented": 6,
+        "in_progress": 1
+      },
+      "transfers": {
+        "implemented": 4,
+        "in_progress": 0
+      }
+    }
+  }
+}

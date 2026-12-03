@@ -1,0 +1,15 @@
+{
+  "quota": 500000,
+  "stages": [
+    "Discovery",
+    "Closed Won"
+  ],
+  "deals": [
+    {
+      "id": "X",
+      "name": "Acme",
+      "stage": "Won?",
+      "value": "lots"
+    }
+  ]
+}

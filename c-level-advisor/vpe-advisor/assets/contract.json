@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "library": ["scripts/vpe_common.py"],
+  "runs": [
+    {"tool": "scripts/eng_org_health_scorer.py", "args": ["assets/sample_eng_state.json"], "exit": 0},
+    {"tool": "scripts/eng_org_health_scorer.py", "args": ["assets/flawed_eng_state.json"], "exit": 1},
+    {"tool": "scripts/eng_org_health_scorer.py", "args": ["assets/malformed_eng_state.json"], "exit": 2},
+    {"tool": "scripts/eng_org_health_scorer.py", "args": ["assets/flawed_eng_state.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/eng_productivity_dashboard.py", "args": ["assets/sample_team_metrics.json"], "exit": 0},
+    {"tool": "scripts/eng_productivity_dashboard.py", "args": ["assets/flawed_team_metrics.json"], "exit": 1},
+    {"tool": "scripts/eng_productivity_dashboard.py", "args": ["assets/malformed_team_metrics.json"], "exit": 2},
+    {"tool": "scripts/eng_productivity_dashboard.py", "args": ["assets/flawed_team_metrics.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/eng_capacity_planner.py", "args": ["assets/sample_capacity.json"], "exit": 0},
+    {"tool": "scripts/eng_capacity_planner.py", "args": ["assets/flawed_capacity.json"], "exit": 1},
+    {"tool": "scripts/eng_capacity_planner.py", "args": ["assets/malformed_capacity.json"], "exit": 2},
+    {"tool": "scripts/eng_capacity_planner.py", "args": ["assets/flawed_capacity.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

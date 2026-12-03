@@ -3,7 +3,8 @@ name: skill-tester
 description: >
   Validate and score Claude Code skill packages for quality, completeness, and best-practice
   compliance. Tests Python scripts, checks YAML frontmatter, and generates reports. Use when
-  creating, validating, or auditing skill packages.
+  creating a skill and checking it before publishing, auditing an existing skill's structure
+  and scripts, or adding a quality gate to CI. Exits 0 clean, 1 findings, 2 unusable path.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -29,7 +30,7 @@ Validate skill packages for structure compliance, test Python scripts for syntax
 - **Script testing** — AST syntax checks, stdlib-only import analysis, argparse and `__main__`-guard detection, runtime `--help` and sample-data execution.
 - **Quality scoring** — four equally weighted dimensions producing an overall score, letter grade (A+ through F), and a prioritized improvement roadmap.
 - **Tier classification** — BASIC / STANDARD / POWERFUL requirements for SKILL.md depth, script count/LOC, argparse, output formats, and error handling.
-- **Dual output** — human-readable reports and `--json` for CI/CD gating with meaningful exit codes.
+- **Dual output** — human-readable reports and `--format json` (`--json` alias) for CI/CD gating with meaningful exit codes.
 
 ## When to Use
 
@@ -51,11 +52,26 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 # Validate the bundled fixture skill, then score it
-python scripts/skill_validator.py assets/sample-skill --tier BASIC
-python scripts/quality_scorer.py assets/sample-skill --detailed --minimum-score 75
+python3 scripts/skill_validator.py assets/sample-skill --tier BASIC
+python3 scripts/quality_scorer.py assets/sample-skill --detailed --minimum-score 75
 
 # Run its scripts (this EXECUTES the target's code; see the warning below)
-python scripts/script_tester.py assets/sample-skill --timeout 30
+python3 scripts/script_tester.py assets/sample-skill --timeout 30
+
+# A deliberately flawed skill (syntax error, one-line SKILL.md) fails every tool
+python3 scripts/skill_validator.py assets/flawed-skill
+```
+
+Real output of the last command (excerpt):
+
+```
+SCRIPT VALIDATION:
+  ✗ FAIL: broken.py has syntax error: invalid syntax (<unknown>, line 3)
+
+OTHER CHECKS:
+  ✗ FAIL: No frontmatter found
+...
+FIX 4 error(s), score 38.9
 ```
 
 **Warning: `script_tester.py` runs the target skill's scripts** (`--help` and their sample
@@ -67,16 +83,24 @@ credentials or network.
 
 | Tool | Purpose | Command |
 |------|---------|---------|
-| `skill_validator.py` | Validate structure, frontmatter, required sections, and scripts against tier rules | `python scripts/skill_validator.py engineering/my-skill --tier POWERFUL --json` |
-| `script_tester.py` | Static + runtime tests of scripts (syntax, imports, argparse, `--help`, samples) | `python scripts/script_tester.py engineering/my-skill --timeout 60 --json` |
-| `quality_scorer.py` | Score four quality dimensions with letter grade and improvement roadmap | `python scripts/quality_scorer.py engineering/my-skill --detailed --minimum-score 75 --json` |
+| `skill_validator.py` | Validate structure, frontmatter, required sections, and scripts against tier rules | `python3 scripts/skill_validator.py engineering/my-skill --tier POWERFUL --format json` |
+| `script_tester.py` | Static + runtime tests of scripts (syntax, imports, argparse, `--help`, samples) | `python3 scripts/script_tester.py engineering/my-skill --timeout 60 --format json` |
+| `quality_scorer.py` | Score four quality dimensions with letter grade and improvement roadmap | `python3 scripts/quality_scorer.py engineering/my-skill --detailed --minimum-score 75 --format json` |
 
-Exit codes: `skill_validator.py` 0 pass, 1 errors or score below 60, 2 skill path not found;
-`script_tester.py` 0 all pass, 1 failure (including a missing path), 2 partial pass;
-`quality_scorer.py` 0 grades A-C, 1 grade F, below `--minimum-score` or missing path,
-2 grade D. The length checks are bands, not minimums: SKILL.md passes at 40-500 non-blank
-lines and scores best at 60-500; scripts score best at 100-300 lines, because a lean
-SKILL.md with detail in `references/` is the goal.
+## Exit codes
+
+All three tools share one contract. Text output ends with a `PASS` or `FIX` verdict line.
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: validator has no errors and a score of 60 or more; tester has every test passing in every script; scorer meets `--minimum-score` (default bar 60, grade C) |
+| 1 | Findings: errors or a score under the bar; any failed script test |
+| 2 | Unusable input: path missing, not a directory, no `SKILL.md` (tester: no `scripts/*.py`) |
+
+Scores are heuristics of this tool, not an external benchmark. A sample file that a script rejects with an
+argparse usage error (for example a subcommand CLI) is reported as "not tried", never as a pass or a failure.
+The length checks are bands, not minimums: SKILL.md passes at 40-500 non-blank lines and scores best at
+60-500; scripts score best at 100-300 lines, because a lean SKILL.md with detail in `references/` is the goal.
 
 See **[references/tool-reference.md](references/tool-reference.md)** for full parameter tables and output formats.
 
@@ -139,6 +163,8 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/skill_validator.py` | Structure, frontmatter, section and script checks per tier |
 | `scripts/script_tester.py` | Static and runtime checks of a skill's scripts (executes them) |
 | `scripts/quality_scorer.py` | Four-dimension quality score, grade and roadmap |
-| `assets/sample-skill/` | Fixture skill for trying the tools |
+| `assets/sample-skill/` | Sound fixture skill (exit 0) |
+| `assets/flawed-skill/`, `assets/malformed-skill/` | Flawed (exit 1) and unusable (exit 2) fixtures |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `expected_outputs/` | Reference outputs for the fixture |
 | `references/*.md` | Tool reference, structure spec, tier matrix, scoring rubric, CI workflows |

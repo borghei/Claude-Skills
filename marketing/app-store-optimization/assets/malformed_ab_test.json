@@ -1,0 +1,8 @@
+{
+  "test_type": "icon",
+  "baseline_conversion": 0.04,
+  "results": {
+    "variant_a": {"conversions": 1400, "visitors": 1000},
+    "variant_b": {"conversions": 52, "visitors": 990}
+  }
+}

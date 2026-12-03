@@ -1,9 +1,12 @@
 ---
 name: sales-operations
 description: >
-  Sales operations across CRM, analytics, territory planning, and compensation.
-  Use when building pipeline reports, designing territories, setting quotas,
-  creating comp plans, or auditing CRM data quality.
+  Sales operations toolkit: check forecast accuracy and bias from quarterly history,
+  track quota attainment and pacing per rep, and assign accounts to balanced
+  territories, plus frameworks for CRM hygiene, quota models and comp plans.
+  Use when you have a forecast history, rep bookings or an account list as CSV/JSON
+  and need flagged problems with concrete fixes, or when designing quotas,
+  territories or comp plans.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -40,6 +43,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Sales Metrics Framework
 
+Targets in the tables below are rules of thumb to calibrate against your own history, not published benchmarks.
+
 **Activity Metrics:**
 
 | Metric | Formula | Target |
@@ -67,39 +72,12 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Account Scoring
 
-```python
-def score_account(account):
-    """Score accounts for territory assignment and prioritization."""
-    score = 0
-
-    # Company size (0-30 points)
-    if account['employees'] > 5000:
-        score += 30
-    elif account['employees'] > 1000:
-        score += 20
-    elif account['employees'] > 200:
-        score += 10
-
-    # Industry fit (0-25 points)
-    if account['industry'] in ['Technology', 'Finance']:
-        score += 25
-    elif account['industry'] in ['Healthcare', 'Manufacturing']:
-        score += 15
-
-    # Engagement (0-25 points)
-    if account['website_visits'] > 10:
-        score += 15
-    if account['content_downloads'] > 0:
-        score += 10
-
-    # Intent signals (0-20 points)
-    if account['intent_score'] > 80:
-        score += 20
-    elif account['intent_score'] > 50:
-        score += 10
-
-    return score  # Max 100; 70+ = Tier 1, 40-69 = Tier 2, <40 = Tier 3
-```
+`scripts/territory_planner.py` computes a heuristic 0-100 priority score per account from the
+columns present in your file (employees 30, potential 25, industry fit 25, engagement 20),
+normalised to the components available, then tiers it (70+ Tier 1, 40-69 Tier 2, below 40
+Tier 3). The weights are an internal heuristic, not a benchmark; tune `INDUSTRY_POINTS` and
+the thresholds in the script to your ICP. The score is for prioritising accounts; balance is
+always computed on `potential`.
 
 ## Territory Design
 
@@ -156,7 +134,7 @@ TOTAL ON-TARGET EARNINGS (OTE)
       Quarterly accelerators
       SPIFs
 
-COMMISSION RATE TIERS
+COMMISSION RATE TIERS (illustrative; set your own)
   0-50% quota:   0.5x rate
   50-100% quota:  1.0x rate
   100-150% quota: 1.5x rate
@@ -166,6 +144,8 @@ COMMISSION RATE TIERS
 ## Forecasting
 
 ### Forecast Categories
+
+Weights are illustrative defaults; calibrate them with `forecast_analyzer.py` on your own history.
 
 | Category | Definition | Weighting |
 |----------|------------|-----------|
@@ -228,16 +208,51 @@ TOOL UTILIZATION
 
 ## Scripts
 
+All three read CSV or JSON, use only the standard library and never invent data: a missing
+column stops the run, and unreadable rows are listed and left out of every figure.
+
 ```bash
-# Territory planner
-python scripts/territory_planner.py --accounts accounts.csv --reps 10
-
-# Quota calculator
-python scripts/quota_calculator.py --data team.csv --quarter Q4-2026
-
-# Forecast analyzer
-python scripts/forecast_analyzer.py --data forecast_history.csv --quarters 4
+python3 scripts/forecast_analyzer.py assets/flawed_forecast_history.csv --quarters 4
+python3 scripts/quota_calculator.py assets/flawed_team.csv --weeks-elapsed 8 --total-weeks 13
+python3 scripts/territory_planner.py assets/flawed_accounts.csv --reps assets/sample_reps.csv --strategy geographic
 ```
+
+| Tool | Input columns | Key flags |
+|------|---------------|-----------|
+| `forecast_analyzer.py` | `quarter`, `forecast`, `actual`; optional `rep`, `category` | `--quarters N`, `--threshold 15` |
+| `quota_calculator.py` | `rep`, `quota`, `closed`; optional `commit`, `best_case`, `pipeline`, `ramping` | `--weeks-elapsed`, `--total-weeks` (both or neither), `--target 100`, `--min-coverage 3` |
+| `territory_planner.py` | `name`, `potential`; optional `region`, `industry`, `employees`, `engagement_score` | `--reps` (a count or a roster file with `name`, `region`, `capacity`), `--strategy balanced or geographic`, `--tolerance 15` |
+
+Every tool takes `--format text|json` (`--json` is an alias). Thresholds marked "heuristic"
+(15% forecast error, 20% rep bias, 3x pipeline coverage, 15% territory deviation) are internal
+rules of thumb, not published benchmarks; change them with the flags.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to act on (`FIX n issue(s)`) |
+| 2 | Unusable input: missing file, wrong type, empty, required column absent (`BLOCKED: <reason>` on stderr) |
+
+### Example: real output
+
+```
+$ python3 scripts/quota_calculator.py assets/flawed_team.csv --weeks-elapsed 8 --total-weeks 13
+Read 4 rows: 3 reps used, 1 skipped. Pacing: computed.
+Team: $540,000 of $1,400,000 (38.6%), gap $860,000, 0 rep(s) at 100%+. Projected 62.7%.
+...
+1. [projected-miss] Ben: closed $120,000 of $500,000 after 8/13 weeks; run rate $15,000/wk projects 39.0%
+   Rule: projected attainment < 100% of quota
+   Fix: Close $380,000 more: that is $76,000/wk for 5 weeks versus $15,000/wk so far.
+2. [pipeline-below-gap] Ben: gap $380,000 but open pipeline only $180,000
+   Fix: Add at least $200,000 of qualified pipeline, or re-forecast to $300,000 at a 100% win rate.
+...
+FIX 5 issue(s)
+```
+
+The territory planner also prints a paste-ready assignment table (account, rep, potential, tier).
+Samples: `assets/sample_*` exit 0, `assets/flawed_*` exit 1, `assets/malformed_*` exit 2.
 
 ## Troubleshooting
 

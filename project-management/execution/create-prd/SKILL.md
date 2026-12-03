@@ -30,7 +30,7 @@ Structured product requirements document creation using a proven 8-section frame
 - **Pre-PRD framing** — Problem Framing Canvas (user-perspective narrative) and Working Backwards Press Release sharpen the problem before solutions.
 - **8-section PRD framework** — Summary, Contacts, Background, Objective (SMART KRs), Market Segments (JTBD), Value Proposition (Value Curve), Solution (P0/P1/P2), Release.
 - **Plain-language discipline** — one idea per sentence, specificity over abstraction, 10-second executive test.
-- **Optional scaffolder** — `prd_scaffolder.py` prints the empty skeleton; the framework and problem framing do the work.
+- **Optional scaffolder** — `prd_scaffolder.py` prints the skeleton with your inputs filled in and lints the objective; the framework and problem framing do the work.
 
 ## When to Use
 
@@ -60,11 +60,20 @@ Optional: the scaffolder prints the empty 8-section skeleton with your name, obj
 
 ```bash
 python3 project-management/execution/create-prd/scripts/prd_scaffolder.py --product-name "SearchBoost" \
-  --objective "Help shoppers find the right product in under a minute" \
-  --segments "Power users, New customers"   # add --output PRD.md to write a file
+  --objective "Help shoppers find the right product" \
+  --segments "Power users, New customers" --output PRD.md   # or omit --output to print; --format json for JSON
 ```
 
-**Exit codes:** 0 skeleton written; 2 missing or empty arguments, or an unwritable `--output` path.
+Real output (the skeleton is written to `PRD.md`; the verdict is printed, input warnings go to stderr):
+
+```
+OK: 8-section PRD skeleton for 'SearchBoost', 2 segment(s), 91 placeholders to fill, 1 input warning(s)
+Written to PRD.md
+```
+
+Warnings quote your input and give a rewrite, e.g. an objective with no number: `fix: Restate as '[metric] from [baseline] to [target] by [date]'`. They are heuristics and never block generation.
+
+**Exit codes:** 0 skeleton produced (warnings do not change this); 2 unusable input: blank `--product-name`, `--objective` or `--segments`, or an unwritable `--output` path. Without `--output` the PRD goes to stdout and the verdict to stderr.
 
 ## Prototype-First Path
 
@@ -115,7 +124,7 @@ Nine more, each with a bad and a good example: `references/red-flags.md`.
 
 | File | Purpose |
 |---|---|
-| `scripts/prd_scaffolder.py` | Optional skeleton generator |
+| `scripts/prd_scaffolder.py` | Skeleton generator + objective lint (exit 0/2) |
 | `assets/prd_template.md` | Complete PRD template |
 | `examples/shared-dashboards-prd.md` | Worked PRD |
 

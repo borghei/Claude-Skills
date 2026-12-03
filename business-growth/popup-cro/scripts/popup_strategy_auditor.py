@@ -1,325 +1,266 @@
 #!/usr/bin/env python3
-"""Popup Strategy Auditor - Audit popup configurations for compliance and best practices.
+"""Popup Strategy Auditor - audit a popup inventory for frequency, targeting,
+mobile, dark-pattern and consent problems.
 
-Checks popup inventory for frequency conflicts, targeting gaps, mobile safety,
-compliance issues (GDPR, CAN-SPAM), and dark pattern risks.
+Input: JSON file {"popups": [ {...}, ... ]}. Fields that are absent are reported
+as "not set" findings; nothing is silently defaulted.
 
 Usage:
     python popup_strategy_auditor.py popups.json
     python popup_strategy_auditor.py popups.json --format json
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 """
 
 import argparse
 import json
 import sys
-from typing import Any
 
-
-MOBILE_SAFE_FORMATS = ["bottom_bar", "top_bar", "slide_in", "inline_expansion"]
+VALID_FORMATS = ["center_modal", "slide_in", "top_bar", "bottom_bar",
+                 "full_screen_overlay", "inline_expansion", "exit_intent_modal"]
+VALID_TRIGGERS = ["exit_intent", "time_delay", "scroll_depth", "page_count",
+                  "click_trigger", "inactivity", "entry"]
 MOBILE_UNSAFE_FORMATS = ["full_screen_overlay"]
-
-VALID_FORMATS = [
-    "center_modal", "slide_in", "top_bar", "bottom_bar",
-    "full_screen_overlay", "inline_expansion", "exit_intent_modal",
-]
-
-VALID_TRIGGERS = [
-    "exit_intent", "time_delay", "scroll_depth", "page_count",
-    "click_trigger", "inactivity", "entry",
-]
-
 COMPLIANCE_REQUIREMENTS = {
     "gdpr": ["consent_checkbox", "privacy_link", "data_purpose"],
     "ccpa": ["do_not_sell_link", "privacy_policy"],
     "can_spam": ["unsubscribe_mechanism", "physical_address"],
 }
+SHAME_PHRASES = ["no, i don't want to", "no thanks, i prefer", "i don't need",
+                 "i hate saving", "i'll pay full price", "i don't like saving",
+                 "i don't want to save", "i like paying more"]
 
-SHAME_PHRASES = [
-    "no, i don't want to",
-    "no thanks, i prefer",
-    "i don't need",
-    "i hate saving",
-]
+MIN_DELAY_S = 10        # heuristic
+MIN_COOLDOWN_DAYS = 7   # heuristic
+SRC_GOOGLE = "Google Search intrusive-interstitial guidance, 2017"
+SRC_ICO = "heuristic"
 
 
-def audit_single_popup(popup: dict, index: int) -> list[dict]:
-    """Audit a single popup configuration."""
-    issues = []
-    popup_id = popup.get("id", f"popup_{index}")
+class InputError(Exception):
+    pass
 
-    # Format validation
-    fmt = popup.get("format", "")
-    if fmt and fmt not in VALID_FORMATS:
-        issues.append({
-            "popup_id": popup_id,
-            "category": "configuration",
-            "severity": "warning",
-            "issue": f"Unknown format: {fmt}",
-            "fix": f"Use one of: {', '.join(VALID_FORMATS)}",
-        })
 
-    # Mobile safety
-    if fmt in MOBILE_UNSAFE_FORMATS and popup.get("show_on_mobile", True):
-        issues.append({
-            "popup_id": popup_id,
-            "category": "mobile",
-            "severity": "error",
-            "issue": f"Format '{fmt}' is not mobile-safe and will trigger Google penalty",
-            "fix": "Set show_on_mobile to false or switch to a mobile-safe format (slide_in, bottom_bar)",
-        })
+def num(popup: dict, key: str, pid: str):
+    """Return a number or None when absent; raise InputError on a non-number."""
+    if key not in popup or popup[key] is None:
+        return None
+    v = popup[key]
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise InputError(f"popup '{pid}': '{key}' must be a number, got {v!r}")
+    return v
 
-    # Trigger validation
-    trigger = popup.get("trigger", "")
-    if trigger == "exit_intent" and popup.get("show_on_mobile", True):
-        issues.append({
-            "popup_id": popup_id,
-            "category": "mobile",
-            "severity": "warning",
-            "issue": "Exit intent trigger does not work on mobile devices",
-            "fix": "Add mobile-specific trigger (scroll_up, inactivity) or disable popup on mobile",
-        })
 
-    # Time delay check
+def f(pid, cat, sev, rule, found, fix, basis=SRC_ICO):
+    return {"popup_id": pid, "category": cat, "severity": sev, "rule": rule,
+            "found": found, "fix": fix, "basis": basis}
+
+
+def audit_single_popup(popup: dict, index: int) -> list:
+    out = []
+    pid = str(popup.get("id", f"popup_{index}"))
+    fmt = popup.get("format")
+    trigger = popup.get("trigger")
+    mobile = popup.get("show_on_mobile")
+
+    if fmt is None:
+        out.append(f(pid, "configuration", "warning", "format set",
+                     "'format' not set", f"Set format to one of: {', '.join(VALID_FORMATS)}"))
+    elif fmt not in VALID_FORMATS:
+        out.append(f(pid, "configuration", "warning", "known format",
+                     f"format = {fmt!r}", f"Use one of: {', '.join(VALID_FORMATS)}"))
+    if trigger is None:
+        out.append(f(pid, "configuration", "warning", "trigger set",
+                     "'trigger' not set", f"Set trigger to one of: {', '.join(VALID_TRIGGERS)}"))
+    elif trigger not in VALID_TRIGGERS:
+        out.append(f(pid, "configuration", "warning", "known trigger",
+                     f"trigger = {trigger!r}", f"Use one of: {', '.join(VALID_TRIGGERS)}"))
+    if mobile is None:
+        out.append(f(pid, "mobile", "warning", "show_on_mobile set",
+                     "'show_on_mobile' not set (cannot check mobile safety)",
+                     "Set show_on_mobile to true or false explicitly"))
+
+    if fmt in MOBILE_UNSAFE_FORMATS and mobile is not False:
+        out.append(f(pid, "mobile", "error", "no full-screen interstitials on mobile",
+                     f"format = {fmt!r}, show_on_mobile = {mobile!r}",
+                     "Set \"show_on_mobile\": false, or switch format to slide_in or bottom_bar",
+                     SRC_GOOGLE))
+    if trigger in ("exit_intent",) or fmt == "exit_intent_modal":
+        if mobile is not False:
+            out.append(f(pid, "mobile", "warning", "exit intent needs a mouse",
+                         f"trigger = {trigger!r}, format = {fmt!r}, show_on_mobile = {mobile!r}",
+                         "Set \"show_on_mobile\": false, or add a mobile trigger (scroll_depth 50-70% or inactivity)",
+                         "mouse-leave detection does not exist on touch devices"))
+
     if trigger == "time_delay":
-        delay = popup.get("delay_seconds", 0)
-        if delay < 10:
-            issues.append({
-                "popup_id": popup_id,
-                "category": "timing",
-                "severity": "warning",
-                "issue": f"Time delay of {delay}s is too aggressive (< 10s)",
-                "fix": "Set delay to 15-30 seconds for optimal balance",
-            })
+        delay = num(popup, "delay_seconds", pid)
+        if delay is None:
+            out.append(f(pid, "timing", "warning", "delay_seconds set",
+                         "trigger = 'time_delay' but 'delay_seconds' not set",
+                         f"Set \"delay_seconds\": 15 (range 15-30)"))
+        elif delay < MIN_DELAY_S:
+            out.append(f(pid, "timing", "warning", f"delay >= {MIN_DELAY_S}s",
+                         f"delay_seconds = {delay}",
+                         "Set \"delay_seconds\": 15 (range 15-30)"))
 
-    # Frequency caps
-    max_per_session = popup.get("max_per_session")
-    if max_per_session is not None and max_per_session > 1:
-        issues.append({
-            "popup_id": popup_id,
-            "category": "frequency",
-            "severity": "warning",
-            "issue": f"Allows {max_per_session} impressions per session (should be max 1)",
-            "fix": "Limit to 1 popup impression per session",
-        })
+    cap = num(popup, "max_per_session", pid)
+    if cap is None:
+        out.append(f(pid, "frequency", "warning", "max_per_session set",
+                     "'max_per_session' not set", 'Set "max_per_session": 1'))
+    elif cap > 1:
+        out.append(f(pid, "frequency", "warning", "max 1 impression per session",
+                     f"max_per_session = {cap}", 'Set "max_per_session": 1'))
 
-    cooldown = popup.get("cooldown_days", 0)
-    if cooldown < 3:
-        issues.append({
-            "popup_id": popup_id,
-            "category": "frequency",
-            "severity": "warning",
-            "issue": f"Cooldown of {cooldown} days is too short after dismissal",
-            "fix": "Set cooldown to minimum 7 days after dismissal",
-        })
+    cd = num(popup, "cooldown_days", pid)
+    if cd is None:
+        out.append(f(pid, "frequency", "warning", "cooldown_days set",
+                     "'cooldown_days' not set",
+                     f'Set "cooldown_days": {MIN_COOLDOWN_DAYS}'))
+    elif cd < MIN_COOLDOWN_DAYS:
+        out.append(f(pid, "frequency", "warning", f"cooldown >= {MIN_COOLDOWN_DAYS} days after dismissal",
+                     f"cooldown_days = {cd}", f'Set "cooldown_days": {MIN_COOLDOWN_DAYS}'))
 
-    # Exclusion rules
-    if not popup.get("exclude_converted_users", False):
-        issues.append({
-            "popup_id": popup_id,
-            "category": "targeting",
-            "severity": "error",
-            "issue": "Not excluding users who already converted",
-            "fix": "Always suppress popup for users who have already subscribed/purchased/signed up",
-        })
+    if popup.get("exclude_converted_users") is not True:
+        out.append(f(pid, "targeting", "error", "suppress converted users",
+                     f"exclude_converted_users = {popup.get('exclude_converted_users', 'not set')!r}",
+                     'Set "exclude_converted_users": true (suppress after subscribe/purchase/signup)'))
+    if popup.get("exclude_checkout_flow") is not True:
+        out.append(f(pid, "targeting", "error", "keep popups out of checkout",
+                     f"exclude_checkout_flow = {popup.get('exclude_checkout_flow', 'not set')!r}",
+                     'Set "exclude_checkout_flow": true and exclude /checkout and /cart/payment paths'))
 
-    if not popup.get("exclude_checkout_flow", False):
-        issues.append({
-            "popup_id": popup_id,
-            "category": "targeting",
-            "severity": "error",
-            "issue": "Popup may appear during checkout flow",
-            "fix": "Exclude checkout and payment pages from popup targeting",
-        })
-
-    # Decline text dark pattern check
-    decline_text = popup.get("decline_text", "").lower()
-    for phrase in SHAME_PHRASES:
-        if phrase in decline_text:
-            issues.append({
-                "popup_id": popup_id,
-                "category": "dark_pattern",
-                "severity": "error",
-                "issue": f"Shame language in decline text: '{popup.get('decline_text')}'",
-                "fix": "Use neutral text: 'No thanks', 'Maybe later', 'Not now'",
-            })
-            break
-
-    # Close button
+    decline = popup.get("decline_text")
+    if isinstance(decline, str):
+        low = decline.lower()
+        for ph in SHAME_PHRASES:
+            if ph in low:
+                out.append(f(pid, "dark_pattern", "error", "neutral decline text",
+                             f"decline_text = {decline!r}",
+                             "Replace with a neutral label: \"No thanks\", \"Maybe later\" or \"Not now\""))
+                break
     if popup.get("close_button_visible") is False:
-        issues.append({
-            "popup_id": popup_id,
-            "category": "dark_pattern",
-            "severity": "error",
-            "issue": "Close button is hidden",
-            "fix": "Close button must be clearly visible with minimum 44x44px touch target on mobile",
-        })
+        out.append(f(pid, "dark_pattern", "error", "visible close control",
+                     "close_button_visible = false",
+                     'Set "close_button_visible": true with a 44x44px minimum touch target',
+                     "WCAG 2.2 target size guidance (24px AA, 44px AAA); 44px is the common mobile standard"))
 
-    # Compliance checks
-    if popup.get("captures_email", False):
-        compliance_regions = popup.get("target_regions", [])
-        for region, requirements in COMPLIANCE_REQUIREMENTS.items():
-            if not compliance_regions or region in compliance_regions:
-                compliance_features = popup.get("compliance", {})
-                for req in requirements:
-                    if not compliance_features.get(req, False):
-                        issues.append({
-                            "popup_id": popup_id,
-                            "category": "compliance",
-                            "severity": "error",
-                            "issue": f"Missing {region.upper()} requirement: {req.replace('_', ' ')}",
-                            "fix": f"Add {req.replace('_', ' ')} to comply with {region.upper()} regulations",
-                        })
-
-    return issues
+    if popup.get("captures_email") is True:
+        regions = popup.get("target_regions") or []
+        comp = popup.get("compliance") or {}
+        if not isinstance(comp, dict):
+            raise InputError(f"popup '{pid}': 'compliance' must be an object")
+        scope = "target_regions not set, checking all regimes" if not regions else f"target_regions = {regions}"
+        for region, reqs in COMPLIANCE_REQUIREMENTS.items():
+            if regions and region not in regions:
+                continue
+            for req in reqs:
+                if comp.get(req) is not True:
+                    out.append(f(pid, "compliance", "error", f"{region.upper()}: {req.replace('_', ' ')}",
+                                 f"compliance.{req} = {comp.get(req, 'not set')!r} ({scope})",
+                                 f'Add {req.replace("_", " ")} to the form and set "compliance.{req}": true',
+                                 f"{region.upper()} regulation (consult counsel for your case)"))
+    return out
 
 
-def check_conflicts(popups: list[dict]) -> list[dict]:
-    """Check for conflicts between multiple popups."""
+def check_conflicts(popups: list) -> list:
+    out = []
+    pages = {}
+    for i, p in enumerate(popups):
+        tp = p.get("target_pages") or ["all"]
+        for page in tp:
+            pages.setdefault(page, []).append(str(p.get("id", f"popup_{i}")))
+    for page, ids in pages.items():
+        if len(ids) > 2:
+            out.append(f("system", "conflict", "warning", "max 2 popups per page",
+                         f"page {page!r} has {len(ids)} popups: {', '.join(ids)}",
+                         "Add a priority queue: legal popup first, then at most 1 marketing popup per session"))
+    types = [p.get("type") for p in popups]
+    if any(t != "cookie_consent" for t in types) and "cookie_consent" not in types:
+        out.append(f("system", "compliance", "warning", "cookie consent present",
+                     f"{len(popups)} popup(s), none with type 'cookie_consent'",
+                     "Add a cookie_consent popup with highest priority if you serve EU/UK visitors"))
+    return out
+
+
+def audit_popups(data) -> dict:
+    if not isinstance(data, dict) or "popups" not in data:
+        raise InputError('expected a JSON object with a "popups" list')
+    popups = data["popups"]
+    if not isinstance(popups, list) or not popups:
+        raise InputError('"popups" must be a non-empty list')
+    for i, p in enumerate(popups):
+        if not isinstance(p, dict):
+            raise InputError(f"popups[{i}] must be an object, got {type(p).__name__}")
     issues = []
-
-    # Check for overlapping triggers on same pages
-    page_popups: dict[str, list] = {}
-    for popup in popups:
-        for page in popup.get("target_pages", ["all"]):
-            page_popups.setdefault(page, []).append(popup)
-
-    for page, page_popup_list in page_popups.items():
-        if len(page_popup_list) > 2:
-            popup_ids = [p.get("id", "unknown") for p in page_popup_list]
-            issues.append({
-                "popup_id": "system",
-                "category": "conflict",
-                "severity": "warning",
-                "issue": f"Page '{page}' has {len(page_popup_list)} popups configured: {', '.join(popup_ids)}",
-                "fix": "Implement priority queue -- max 1 marketing popup per session after legal popups",
-            })
-
-    # Check for missing cookie consent priority
-    has_cookie_consent = any(p.get("type") == "cookie_consent" for p in popups)
-    has_marketing = any(p.get("type") != "cookie_consent" for p in popups)
-    if has_marketing and not has_cookie_consent:
-        issues.append({
-            "popup_id": "system",
-            "category": "compliance",
-            "severity": "warning",
-            "issue": "Marketing popups configured but no cookie consent popup found",
-            "fix": "Add cookie consent popup with highest priority if targeting EU/UK users",
-        })
-
-    return issues
-
-
-def audit_popups(data: dict) -> dict:
-    """Run full popup audit."""
-    popups = data.get("popups", [])
-
-    all_issues = []
-    for i, popup in enumerate(popups):
-        all_issues.extend(audit_single_popup(popup, i))
-
-    all_issues.extend(check_conflicts(popups))
-
-    error_count = sum(1 for i in all_issues if i["severity"] == "error")
-    warning_count = sum(1 for i in all_issues if i["severity"] == "warning")
-
-    # Category summary
-    categories = {}
-    for issue in all_issues:
-        cat = issue["category"]
-        categories.setdefault(cat, {"errors": 0, "warnings": 0})
-        categories[cat]["errors" if issue["severity"] == "error" else "warnings"] += 1
-
-    if error_count == 0 and warning_count <= 2:
-        health = "Healthy"
-    elif error_count <= 3:
-        health = "Needs Attention"
-    else:
-        health = "Critical"
-
+    for i, p in enumerate(popups):
+        issues.extend(audit_single_popup(p, i))
+    issues.extend(check_conflicts(popups))
+    sev = {"error": 0, "warning": 0}
+    cats = {}
+    for it in issues:
+        sev[it["severity"]] += 1
+        cats[it["category"]] = cats.get(it["category"], 0) + 1
+    order = sorted(issues, key=lambda x: (x["severity"] != "error",))
+    nxt = []
+    for it in order:
+        a = f"{it['popup_id']}: {it['fix']}"
+        if a not in nxt:
+            nxt.append(a)
+        if len(nxt) == 3:
+            break
     return {
-        "summary": {
-            "total_popups": len(popups),
-            "total_issues": len(all_issues),
-            "errors": error_count,
-            "warnings": warning_count,
-            "health_rating": health,
-        },
-        "category_summary": categories,
-        "issues": all_issues,
+        "read": {"popups": len(popups)},
+        "verdict": "PASS" if not issues else f"FIX {len(issues)} issues ({sev['error']} errors, {sev['warning']} warnings)",
+        "summary": {"total_popups": len(popups), "total_issues": len(issues),
+                    "errors": sev["error"], "warnings": sev["warning"], "by_category": cats},
+        "issues": issues,
+        "next_actions": nxt,
     }
 
 
-def format_text(result: dict) -> str:
-    """Format audit results as human-readable text."""
-    lines = []
-    summary = result["summary"]
-
-    lines.append("=" * 60)
-    lines.append("POPUP STRATEGY AUDIT REPORT")
-    lines.append("=" * 60)
-    lines.append("")
-    lines.append(f"Health Rating: {summary['health_rating']}")
-    lines.append(f"Total Popups: {summary['total_popups']}")
-    lines.append(f"Issues: {summary['total_issues']} ({summary['errors']} errors, {summary['warnings']} warnings)")
-    lines.append("")
-
-    if result["category_summary"]:
-        lines.append("-" * 40)
-        lines.append("ISSUES BY CATEGORY")
-        lines.append("-" * 40)
-        for cat, counts in sorted(result["category_summary"].items()):
-            lines.append(f"  {cat}: {counts['errors']} errors, {counts['warnings']} warnings")
-        lines.append("")
-
-    if result["issues"]:
-        lines.append("-" * 40)
-        lines.append("DETAILED ISSUES")
-        lines.append("-" * 40)
-        for issue in result["issues"]:
-            severity = "[ERROR]" if issue["severity"] == "error" else "[WARN]"
-            lines.append(f"\n{severity} [{issue['category']}] {issue['popup_id']}")
-            lines.append(f"  Issue: {issue['issue']}")
-            lines.append(f"  Fix: {issue['fix']}")
-    else:
-        lines.append("No issues found.")
-
-    lines.append("")
-    return "\n".join(lines)
+def format_text(r: dict) -> str:
+    L = [f"Popup audit: read {r['read']['popups']} popup(s)", ""]
+    for it in r["issues"]:
+        tag = "ERROR" if it["severity"] == "error" else "WARN "
+        L.append(f"[{tag}] {it['popup_id']} / {it['category']}: {it['rule']}")
+        L.append(f"    found: {it['found']}")
+        L.append(f"    fix:   {it['fix']}")
+        L.append(f"    basis: {it['basis']}")
+    if r["next_actions"]:
+        L += ["", "Next actions (ranked, errors first):"]
+        L += [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    L += ["", r["verdict"]]
+    return "\n".join(L)
 
 
 def main() -> None:
-    """Main entry point."""
-    parser = argparse.ArgumentParser(
-        description="Audit popup configurations for compliance, frequency, and best practices."
-    )
-    parser.add_argument(
-        "input_file",
-        help="Path to JSON file with popup inventory",
-    )
-    parser.add_argument(
-        "--format",
-        choices=["text", "json"],
-        default="text",
-        help="Output format (default: text)",
-    )
-    args = parser.parse_args()
-
+    ap = argparse.ArgumentParser(description="Audit a popup inventory (JSON) for frequency, targeting, mobile, dark-pattern and consent problems.")
+    ap.add_argument("input_file", nargs="?", help="JSON file with a \"popups\" list")
+    ap.add_argument("--input", dest="input_opt", help="same as the positional path")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", dest="as_json", action="store_true", help="alias for --format json")
+    a = ap.parse_args()
+    path = a.input_opt or a.input_file
     try:
-        with open(args.input_file, "r") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.input_file}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    result = audit_popups(data)
-
-    if args.format == "json":
+        if not path:
+            raise InputError("no input file given")
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+        except FileNotFoundError:
+            raise InputError(f"file not found: {path}")
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
+            raise InputError(f"invalid JSON in {path}: {e}")
+        except OSError as e:
+            raise InputError(f"cannot read {path}: {e}")
+        result = audit_popups(data)
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        sys.exit(2)
+    if a.format == "json" or a.as_json:
         print(json.dumps(result, indent=2))
     else:
         print(format_text(result))
+    sys.exit(0 if not result["issues"] else 1)
 
 
 if __name__ == "__main__":

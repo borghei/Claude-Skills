@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Prompt Engineer Toolkit - Claude Skills</title>
-  <meta name="description" content="Tests, versions and scores production prompts: prompt linting, version diffs, eval-suite scoring with a CI gate. Use when changing a production prompt, building an eval suite, debugging a regression, ">
+  <meta name="description" content="Lints prompts, diffs prompt versions for dropped constraints or format changes, and scores recorded outputs against an eval suite with a CI gate (exit codes 0/1/2). Use when changing a production prom">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/prompt-engineer-toolkit.html">
   <meta property="og:title" content="Prompt Engineer Toolkit - Claude Skills">
-  <meta property="og:description" content="Tests, versions and scores production prompts: prompt linting, version diffs, eval-suite scoring with a CI gate. Use when changing a production prompt, building an eval suite, debugging a regression, ">
+  <meta property="og:description" content="Lints prompts, diffs prompt versions for dropped constraints or format changes, and scores recorded outputs against an eval suite with a CI gate (exit codes 0/1/2). Use when changing a production prom">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/prompt-engineer-toolkit.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Prompt Engineer Toolkit", "description": "Tests, versions and scores production prompts: prompt linting, version diffs, eval-suite scoring with a CI gate. Use when changing a production prompt, building an eval suite, debugging a regression, or migrating to a new model.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/prompt-engineer-toolkit.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Prompt Engineer Toolkit", "description": "Lints prompts, diffs prompt versions for dropped constraints or format changes, and scores recorded outputs against an eval suite with a CI gate (exit codes 0/1/2). Use when changing a production prompt, building an eval suite, debugging a regression, or migrating to a new model.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/prompt-engineer-toolkit.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Prompt Engineer Toolkit</h1>
-    <p class="page-subtitle">Tests, versions and scores production prompts: prompt linting, version diffs, eval-suite scoring with a CI gate. Use when changing a production prompt, building an eval suite, debugging a regression, or migrating to a new model.</p>
+    <p class="page-subtitle">Lints prompts, diffs prompt versions for dropped constraints or format changes, and scores recorded outputs against an eval suite with a CI gate (exit codes 0/1/2). Use when changing a production prompt, building an eval suite, debugging a regression, or migrating to a new model.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.2.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">prompt-engineering</span><span class="tag">few-shot</span><span class="tag">evals</span><span class="tag">regression-testing</span><span class="tag">llm</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Prompt Engineer Toolkit (Engineering domain).
 
-Tests, versions and scores production prompts: prompt linting, version diffs, eval-suite scoring with a CI gate. Use when changing a production prompt, building an eval suite, debugging a regression, or migrating to a new model.
+Lints prompts, diffs prompt versions for dropped constraints or format changes, and scores recorded outputs against an eval suite with a CI gate (exit codes 0/1/2). Use when changing a production prompt, building an eval suite, debugging a regression, or migrating to a new model.
 
 The agent treats production prompts like code: it writes them against a stated goal, tests them with an eval suite, versions every change with a reason and a baseline score, and refuses a change that lowers the score. The tools measure prompt text, diff versions and score eval results, so &quot;looks bet
 
@@ -415,7 +417,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Prompt Engineer Toolkit (Engineering domain).
 
-Tests, versions and scores production prompts: prompt linting, version diffs, eval-suite scoring with a CI gate. Use when changing a production prompt, building an eval suite, debugging a regression, or migrating to a new model.
+Lints prompts, diffs prompt versions for dropped constraints or format changes, and scores recorded outputs against an eval suite with a CI gate (exit codes 0/1/2). Use when changing a production prompt, building an eval suite, debugging a regression, or migrating to a new model.
 
 The agent treats production prompts like code: it writes them against a stated goal, tests them with an eval suite, versions every change with a reason and a baseline score, and refuses a change that lowers the score. The tools measure prompt text, diff versions and score eval results, so &quot;looks bet
 
@@ -485,18 +487,37 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 # from engineering/prompt-engineer-toolkit/
-python3 scripts/prompt_analyzer.py assets/prompt_v1.txt     # 57/100: CoT scaffold, all-caps, vague words
+python3 scripts/prompt_analyzer.py assets/prompt_v1.txt
 python3 scripts/prompt_diff.py assets/prompt_v1.txt assets/prompt_v2.txt
-python3 scripts/eval_scorer.py assets/sample_eval_suite.json --fail-under 0.9   # exit 1: tc-004 breaks the JSON contract
+python3 scripts/eval_scorer.py assets/sample_eval_suite.json --fail-under 0.9
+```
+
+Real output of the last command (exit 1):
+
+```
+Eval score: 4 case(s) read; average 87.5%, 3 pass / 0 warn / 1 fail (heuristic thresholds: pass &gt;= 0.8, warn &gt;= 0.7)
+  [FAIL] tc-004 50% (1/2 checks)
+      pattern &#x27;^\\{.*\\}$&#x27; did not match &quot;Sure! This looks like a feature request. {...}&quot;; fix: tighten the output contract (e.g. &#x27;Return JSON only, no preamble&#x27;)
+FIX: 1 case(s) below pass; average 0.875 &lt; --fail-under 0.9
 ```
 
 ## Tools Overview
 
-| Tool | Purpose | Key flags | Exit codes |
-|------|---------|-----------|------------|
-| `scripts/prompt_analyzer.py` | Clarity score with deductions (vague words, CoT scaffolding, all-caps emphasis), instruction density, few-shot coverage, layer coverage, token estimate | `files...`, `--json` | 0 analyzed; 2 missing file |
-| `scripts/prompt_diff.py` | Structural diff of two versions: sections, instructions added and removed, risk findings | `old new`, `--show-diff`, `--json` | 0 compared; 2 missing file |
-| `scripts/eval_scorer.py` | Scores outputs against `exact`, `contains` and `regex` expectations; per-tag and per-case results | `suite.json`, `--fail-under 0.8`, `--json` | 0 scored (at or above threshold); 1 below `--fail-under`; 2 unreadable or malformed suite |
+| Tool | Purpose | Key flags |
+|------|---------|-----------|
+| `scripts/prompt_analyzer.py` | Lints prompt text: vague wording, reasoning scaffolds, shouted emphasis, missing output contract. Each finding quotes the line and gives a rewrite. No composite score. | `files...`, `--format text\|json` (`--json` alias) |
+| `scripts/prompt_diff.py` | Diffs two versions: constraint sentences with no counterpart in the new text, dropped or swapped output-format keywords, fewer examples. Replacing shouted emphasis is not a finding; length growth is a note. | `old new`, `--show-diff`, `--format text\|json` |
+| `scripts/eval_scorer.py` | Scores recorded outputs against `exact`, `contains`, `not_contains`, `regex`, `max_tokens`, `required_fields`; failing checks quote the output and give a fix | `suite.json`, `--fail-under 0.9`, `--format text\|json` |
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings. `eval_scorer.py`: every case passes and the average is at or above `--fail-under`. |
+| 1 | Findings. `eval_scorer.py`: a case is below the pass threshold, or the average is below `--fail-under`. |
+| 2 | Unusable input: missing or unreadable file, empty or fewer than 5 words (prompts), invalid JSON, a case with no `actual` or no expectation (suites). One-line `BLOCKED:` message, no traceback. |
+
+Samples: `assets/prompt_v2.txt` (sound), `prompt_v1.txt` (flawed), `malformed_prompt.txt` (too short); `prompt_v3_regressed.txt` is a version that drops constraints and the JSON contract (diff v2 to v3 exits 1, v1 to v2 exits 0); `sound_eval_suite.json`, `sample_eval_suite.json` (one failing case), `malformed_eval_suite.json`. The runs are listed in `assets/contract.json`.
 
 The analyzer and diff are heuristics on text: they catch common smells, not whether the prompt works. Only the eval suite answers that.
 
@@ -527,7 +548,8 @@ The analyzer and diff are heuristics on text: they catch common smells, not whet
 | `scripts/prompt_analyzer.py`, `scripts/prompt_diff.py`, `scripts/eval_scorer.py` | Stdlib CLIs |
 | `assets/prompt_v1.txt` | Weak ticket-triage prompt (scaffolding, shouting, vague words) |
 | `assets/prompt_v2.txt` | Rewrite with goal, reasons, examples and a JSON contract |
-| `assets/sample_eval_suite.json` | Four cases; one breaks the JSON-only contract (75% average) |
+| `assets/sample_eval_suite.json` | Four cases; one breaks the JSON-only contract (87.5% average, exit 1) |
+| `assets/prompt_v3_regressed.txt`, `sound_eval_suite.json`, `malformed_*` | Regression, passing and unusable samples |
 
 ## Scope &amp; Limitations
 
@@ -566,7 +588,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Prompt Engineer Toolkit&quot;**
-   - Description: &quot;Tests, versions and scores production prompts: prompt linting, version diffs, eval-suite scoring with a CI gate. Use when changing a production prompt, building an eval suite, debugging a regression, or migrating to a new model.&quot;
+   - Description: &quot;Lints prompts, diffs prompt versions for dropped constraints or format changes, and scores recorded outputs against an eval suite with a CI gate (exit codes 0/1/2). Use when changing a production prompt, building an eval suite, debugging a regression, or migrating to a new model.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -629,18 +651,37 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 # from engineering/prompt-engineer-toolkit/
-python3 scripts/prompt_analyzer.py assets/prompt_v1.txt     # 57/100: CoT scaffold, all-caps, vague words
+python3 scripts/prompt_analyzer.py assets/prompt_v1.txt
 python3 scripts/prompt_diff.py assets/prompt_v1.txt assets/prompt_v2.txt
-python3 scripts/eval_scorer.py assets/sample_eval_suite.json --fail-under 0.9   # exit 1: tc-004 breaks the JSON contract
+python3 scripts/eval_scorer.py assets/sample_eval_suite.json --fail-under 0.9
+```
+
+Real output of the last command (exit 1):
+
+```
+Eval score: 4 case(s) read; average 87.5%, 3 pass / 0 warn / 1 fail (heuristic thresholds: pass &gt;= 0.8, warn &gt;= 0.7)
+  [FAIL] tc-004 50% (1/2 checks)
+      pattern &#x27;^\\{.*\\}$&#x27; did not match &quot;Sure! This looks like a feature request. {...}&quot;; fix: tighten the output contract (e.g. &#x27;Return JSON only, no preamble&#x27;)
+FIX: 1 case(s) below pass; average 0.875 &lt; --fail-under 0.9
 ```
 
 ## Tools Overview
 
-| Tool | Purpose | Key flags | Exit codes |
-|------|---------|-----------|------------|
-| `scripts/prompt_analyzer.py` | Clarity score with deductions (vague words, CoT scaffolding, all-caps emphasis), instruction density, few-shot coverage, layer coverage, token estimate | `files...`, `--json` | 0 analyzed; 2 missing file |
-| `scripts/prompt_diff.py` | Structural diff of two versions: sections, instructions added and removed, risk findings | `old new`, `--show-diff`, `--json` | 0 compared; 2 missing file |
-| `scripts/eval_scorer.py` | Scores outputs against `exact`, `contains` and `regex` expectations; per-tag and per-case results | `suite.json`, `--fail-under 0.8`, `--json` | 0 scored (at or above threshold); 1 below `--fail-under`; 2 unreadable or malformed suite |
+| Tool | Purpose | Key flags |
+|------|---------|-----------|
+| `scripts/prompt_analyzer.py` | Lints prompt text: vague wording, reasoning scaffolds, shouted emphasis, missing output contract. Each finding quotes the line and gives a rewrite. No composite score. | `files...`, `--format text\|json` (`--json` alias) |
+| `scripts/prompt_diff.py` | Diffs two versions: constraint sentences with no counterpart in the new text, dropped or swapped output-format keywords, fewer examples. Replacing shouted emphasis is not a finding; length growth is a note. | `old new`, `--show-diff`, `--format text\|json` |
+| `scripts/eval_scorer.py` | Scores recorded outputs against `exact`, `contains`, `not_contains`, `regex`, `max_tokens`, `required_fields`; failing checks quote the output and give a fix | `suite.json`, `--fail-under 0.9`, `--format text\|json` |
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings. `eval_scorer.py`: every case passes and the average is at or above `--fail-under`. |
+| 1 | Findings. `eval_scorer.py`: a case is below the pass threshold, or the average is below `--fail-under`. |
+| 2 | Unusable input: missing or unreadable file, empty or fewer than 5 words (prompts), invalid JSON, a case with no `actual` or no expectation (suites). One-line `BLOCKED:` message, no traceback. |
+
+Samples: `assets/prompt_v2.txt` (sound), `prompt_v1.txt` (flawed), `malformed_prompt.txt` (too short); `prompt_v3_regressed.txt` is a version that drops constraints and the JSON contract (diff v2 to v3 exits 1, v1 to v2 exits 0); `sound_eval_suite.json`, `sample_eval_suite.json` (one failing case), `malformed_eval_suite.json`. The runs are listed in `assets/contract.json`.
 
 The analyzer and diff are heuristics on text: they catch common smells, not whether the prompt works. Only the eval suite answers that.
 
@@ -671,7 +712,8 @@ The analyzer and diff are heuristics on text: they catch common smells, not whet
 | `scripts/prompt_analyzer.py`, `scripts/prompt_diff.py`, `scripts/eval_scorer.py` | Stdlib CLIs |
 | `assets/prompt_v1.txt` | Weak ticket-triage prompt (scaffolding, shouting, vague words) |
 | `assets/prompt_v2.txt` | Rewrite with goal, reasons, examples and a JSON contract |
-| `assets/sample_eval_suite.json` | Four cases; one breaks the JSON-only contract (75% average) |
+| `assets/sample_eval_suite.json` | Four cases; one breaks the JSON-only contract (87.5% average, exit 1) |
+| `assets/prompt_v3_regressed.txt`, `sound_eval_suite.json`, `malformed_*` | Regression, passing and unusable samples |
 
 ## Scope &amp; Limitations
 
@@ -710,7 +752,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Prompt Engineer Toolkit&quot;**
-   - Description: &quot;Tests, versions and scores production prompts: prompt linting, version diffs, eval-suite scoring with a CI gate. Use when changing a production prompt, building an eval suite, debugging a regression, or migrating to a new model.&quot;
+   - Description: &quot;Lints prompts, diffs prompt versions for dropped constraints or format changes, and scores recorded outputs against an eval suite with a CI gate (exit codes 0/1/2). Use when changing a production prompt, building an eval suite, debugging a regression, or migrating to a new model.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -771,11 +813,19 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python engineering/prompt-engineer-toolkit/scripts/tool_name.py --help</code></pre>
   
   <h2>Quick Start</h2><pre><code># from engineering/prompt-engineer-toolkit/
-python3 scripts/prompt_analyzer.py assets/prompt_v1.txt     # 57/100: CoT scaffold, all-caps, vague words
+python3 scripts/prompt_analyzer.py assets/prompt_v1.txt
 python3 scripts/prompt_diff.py assets/prompt_v1.txt assets/prompt_v2.txt
-python3 scripts/eval_scorer.py assets/sample_eval_suite.json --fail-under 0.9   # exit 1: tc-004 breaks the JSON contract
+python3 scripts/eval_scorer.py assets/sample_eval_suite.json --fail-under 0.9
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+
+Real output of the last command (exit 1):
+
+<pre><code>Eval score: 4 case(s) read; average 87.5%, 3 pass / 0 warn / 1 fail (heuristic thresholds: pass &gt;= 0.8, warn &gt;= 0.7)
+  [FAIL] tc-004 50% (1/2 checks)
+      pattern &#x27;^\\{.*\\}$&#x27; did not match &quot;Sure! This looks like a feature request. {...}&quot;; fix: tighten the output contract (e.g. &#x27;Return JSON only, no preamble&#x27;)
+FIX: 1 case(s) below pass; average 0.875 &lt; --fail-under 0.9
+</code></pre>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/prompt-engineer-toolkit/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

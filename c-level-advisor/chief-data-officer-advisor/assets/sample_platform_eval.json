@@ -1,0 +1,51 @@
+{
+  "scope": "Replace legacy warehouse - FY27",
+  "evaluator": "Data platform working group",
+  "options": [
+    {
+      "name": "Lakehouse A",
+      "annual_tco_usd": 900000,
+      "migration_cost_usd": 600000,
+      "scores": {
+        "tco": 4,
+        "time_to_value": 4,
+        "openness": 5,
+        "governance_fit": 4,
+        "ai_readiness": 5,
+        "vendor_risk": 2,
+        "ecosystem": 4
+      },
+      "notes": "Open table format; proof completed on 3 pipelines."
+    },
+    {
+      "name": "Warehouse B",
+      "annual_tco_usd": 1000000,
+      "migration_cost_usd": 500000,
+      "scores": {
+        "tco": 3,
+        "time_to_value": 4,
+        "openness": 3,
+        "governance_fit": 4,
+        "ai_readiness": 3,
+        "vendor_risk": 3,
+        "ecosystem": 4
+      },
+      "notes": "Strong SQL; weaker for ML training."
+    },
+    {
+      "name": "Legacy upgrade",
+      "annual_tco_usd": 1100000,
+      "migration_cost_usd": 200000,
+      "scores": {
+        "tco": 2,
+        "time_to_value": 3,
+        "openness": 2,
+        "governance_fit": 3,
+        "ai_readiness": 2,
+        "vendor_risk": 3,
+        "ecosystem": 3
+      },
+      "notes": "Lowest migration effort."
+    }
+  ]
+}

@@ -1,279 +1,230 @@
 #!/usr/bin/env python3
-"""
-ISMS Audit Scheduler
+"""ISMS audit scheduler: risk-based annual plan from a control risk register.
 
-Risk-based audit planning and scheduling for ISO 27001 compliance.
-Generates annual audit plans based on control risk ratings.
+Reads a CSV of controls (control_id, name, risk), checks it against the 93
+ISO/IEC 27001:2022 Annex A controls, and schedules audits by risk.
+
+Exit codes: 0 plan complete and clean, 1 findings (coverage gaps, bad rows),
+2 unusable input.
 
 Usage:
-    python isms_audit_scheduler.py --year 2025 --output audit_plan.json
-    python isms_audit_scheduler.py --controls controls.csv --format markdown
+    isms_audit_scheduler.py controls.csv --year 2026
+    isms_audit_scheduler.py --controls controls.csv --format json
+    isms_audit_scheduler.py --demo
 """
-
 import argparse
 import csv
 import json
+import re
 import sys
-from datetime import datetime, timedelta
-from typing import Dict, List, Any, Optional
+from datetime import datetime
+
+# ISO/IEC 27001:2022 Annex A: number of controls per theme.
+THEMES = {"A.5": 37, "A.6": 8, "A.7": 14, "A.8": 34}
+TOTAL = sum(THEMES.values())  # 93
+ID_RE = re.compile(r"^A\.([5-8])\.(\d{1,2})$")
+
+# Internal heuristic (not from the standard): audits per year by risk.
+FREQUENCY = {"critical": 4, "high": 2, "medium": 1, "low": 1}
+ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+QUARTERS = {"Q1": "January-March", "Q2": "April-June", "Q3": "July-September", "Q4": "October-December"}
+
+DEMO = [
+    ("A.5.15", "Access control", "high"),
+    ("A.8.2", "Privileged access rights", "critical"),
+    ("A.8.15", "Logging", "critical"),
+    ("A.5.1", "Policies for information security", "medium"),
+]
 
 
-# ISO 27001:2022 Annex A control domains
-CONTROL_DOMAINS = {
-    "A.5": {"name": "Organizational Controls", "count": 37},
-    "A.6": {"name": "People Controls", "count": 8},
-    "A.7": {"name": "Physical Controls", "count": 14},
-    "A.8": {"name": "Technological Controls", "count": 34},
-}
-
-# Default risk ratings for control areas
-DEFAULT_RISK_RATINGS = {
-    "A.5.1": {"name": "Policies for information security", "risk": "medium"},
-    "A.5.2": {"name": "Information security roles", "risk": "medium"},
-    "A.5.15": {"name": "Access control", "risk": "high"},
-    "A.5.24": {"name": "Incident management planning", "risk": "high"},
-    "A.5.25": {"name": "Assessment of security events", "risk": "high"},
-    "A.6.1": {"name": "Screening", "risk": "medium"},
-    "A.6.3": {"name": "Information security awareness", "risk": "medium"},
-    "A.6.7": {"name": "Remote working", "risk": "high"},
-    "A.7.1": {"name": "Physical security perimeters", "risk": "medium"},
-    "A.7.4": {"name": "Physical security monitoring", "risk": "medium"},
-    "A.8.2": {"name": "Privileged access rights", "risk": "critical"},
-    "A.8.5": {"name": "Secure authentication", "risk": "critical"},
-    "A.8.7": {"name": "Protection against malware", "risk": "high"},
-    "A.8.8": {"name": "Management of vulnerabilities", "risk": "critical"},
-    "A.8.13": {"name": "Information backup", "risk": "high"},
-    "A.8.15": {"name": "Logging", "risk": "critical"},
-    "A.8.20": {"name": "Networks security", "risk": "high"},
-    "A.8.24": {"name": "Use of cryptography", "risk": "high"},
-}
-
-# Audit frequency based on risk level
-AUDIT_FREQUENCY = {
-    "critical": 4,  # Quarterly
-    "high": 2,      # Semi-annual
-    "medium": 1,    # Annual
-    "low": 1,       # Annual
-}
+class InputError(Exception):
+    pass
 
 
-def load_controls_from_csv(filepath: str) -> Dict[str, Dict]:
-    """Load control risk ratings from CSV file."""
-    controls = {}
+class OneLineParser(argparse.ArgumentParser):
+    """Bad flag values give one BLOCKED line and exit 2, not a usage block."""
+
+    def error(self, message):
+        print(f"BLOCKED: {message.splitlines()[0]}", file=sys.stderr)
+        sys.exit(2)
+
+
+def valid_id(cid):
+    m = ID_RE.match(cid)
+    return bool(m) and 1 <= int(m.group(2)) <= THEMES["A." + m.group(1)]
+
+
+def load_csv(path):
     try:
-        with open(filepath, "r", encoding="utf-8") as f:
-            reader = csv.DictReader(f)
-            for row in reader:
-                control_id = row.get("control_id", row.get("id", ""))
-                if control_id:
-                    controls[control_id] = {
-                        "name": row.get("name", "Unknown"),
-                        "risk": row.get("risk", "medium").lower(),
-                    }
-    except FileNotFoundError:
-        print(f"Error: File not found: {filepath}", file=sys.stderr)
-        sys.exit(1)
-    return controls
+        with open(path, "r", encoding="utf-8-sig", newline="") as f:
+            text = f.read()
+    except (OSError, UnicodeDecodeError) as e:
+        raise InputError(f"cannot read {path}: {e}")
+    if not text.strip():
+        raise InputError(f"{path} is empty")
+    reader = csv.DictReader(text.splitlines())
+    fields = [(h or "").strip().lower() for h in (reader.fieldnames or [])]
+    idcol = "control_id" if "control_id" in fields else "id" if "id" in fields else None
+    if idcol is None or "risk" not in fields:
+        raise InputError(f"{path} needs a header with control_id (or id) and risk columns; got: {', '.join(fields) or 'none'}")
+    rows = []
+    for n, raw in enumerate(reader, start=2):
+        row = {(k or "").strip().lower(): (v or "").strip() for k, v in raw.items() if k}
+        if not any(row.values()):
+            continue
+        rows.append((n, row.get(idcol, ""), row.get("name", ""), row.get("risk", "").lower()))
+    if not rows:
+        raise InputError(f"{path} has a header but no control rows")
+    return rows
 
 
-def calculate_audit_dates(
-    year: int,
-    frequency: int
-) -> List[str]:
-    """Calculate audit dates based on frequency."""
-    dates = []
-    interval = 12 // frequency
-    for i in range(frequency):
-        month = (i * interval) + 2  # Start in February
-        if month > 12:
-            month = month - 12
-        date = datetime(year, month, 15)
-        dates.append(date.strftime("%Y-%m-%d"))
-    return dates
+def build(year, rows, quarters):
+    findings, controls, seen = [], {}, {}
+    for line, cid, name, risk in rows:
+        if not valid_id(cid):
+            findings.append({"line": line, "value": cid, "rule": "control id must be an ISO 27001:2022 Annex A id (A.5.1-A.5.37, A.6.1-A.6.8, A.7.1-A.7.14, A.8.1-A.8.34)",
+                             "fix": f"replace '{cid}' with a real Annex A id or remove the row"})
+            continue
+        if cid in seen:
+            findings.append({"line": line, "value": cid, "rule": f"duplicate control id (first seen on line {seen[cid]})",
+                             "fix": f"delete line {line} or merge it into line {seen[cid]}"})
+            continue
+        seen[cid] = line
+        if risk not in FREQUENCY:
+            findings.append({"line": line, "value": f"{cid} risk='{risk}'", "rule": "risk must be critical, high, medium or low; control not scheduled",
+                             "fix": f"set the risk of {cid} to one of critical|high|medium|low"})
+            continue
+        controls[cid] = {"name": name or "(no name given)", "risk": risk}
+    missing = [f"A.{t}.{i}" for t, n in ((k[2:], v) for k, v in THEMES.items()) for i in range(1, n + 1) if f"A.{t}.{i}" not in controls]
+    return controls, missing, findings
 
 
-def generate_audit_plan(
-    year: int,
-    controls: Optional[Dict[str, Dict]] = None
-) -> Dict[str, Any]:
-    """Generate risk-based annual audit plan."""
-    if controls is None:
-        controls = DEFAULT_RISK_RATINGS
-
-    plan = {
-        "metadata": {
-            "year": year,
-            "generated": datetime.now().isoformat(),
-            "methodology": "ISO 27001 Risk-Based Internal Auditing",
-            "total_controls": len(controls),
-        },
-        "schedule": {
-            "Q1": {"month": "February-March", "audits": []},
-            "Q2": {"month": "May-June", "audits": []},
-            "Q3": {"month": "August-September", "audits": []},
-            "Q4": {"month": "November", "audits": []},
-        },
-        "controls": {},
-    }
-
-    # Assign controls to quarters based on risk
-    for control_id, control_data in controls.items():
-        risk = control_data.get("risk", "medium")
-        frequency = AUDIT_FREQUENCY.get(risk, 1)
-        audit_dates = calculate_audit_dates(year, frequency)
-
-        plan["controls"][control_id] = {
-            "name": control_data.get("name", "Unknown"),
-            "risk": risk,
-            "frequency": frequency,
-            "scheduled_audits": audit_dates,
-        }
-
-        # Add to quarterly schedule
-        for i, date in enumerate(audit_dates):
-            month = int(date.split("-")[1])
-            if month <= 3:
-                quarter = "Q1"
-            elif month <= 6:
-                quarter = "Q2"
-            elif month <= 9:
-                quarter = "Q3"
-            else:
-                quarter = "Q4"
-
-            plan["schedule"][quarter]["audits"].append({
-                "control_id": control_id,
-                "control_name": control_data.get("name", "Unknown"),
-                "risk_level": risk,
-                "target_date": date,
-            })
-
-    # Sort audits within each quarter
-    for quarter in plan["schedule"]:
-        plan["schedule"][quarter]["audits"].sort(
-            key=lambda x: (
-                {"critical": 0, "high": 1, "medium": 2, "low": 3}.get(x["risk_level"], 4),
-                x["target_date"]
-            )
-        )
-
-    # Calculate summary statistics
-    risk_counts = {"critical": 0, "high": 0, "medium": 0, "low": 0}
-    total_audits = 0
-    for control_data in plan["controls"].values():
-        risk_counts[control_data["risk"]] += 1
-        total_audits += control_data["frequency"]
-
-    plan["summary"] = {
-        "total_controls_in_scope": len(controls),
-        "total_audits_planned": total_audits,
-        "risk_distribution": risk_counts,
-        "audits_per_quarter": {
-            q: len(plan["schedule"][q]["audits"])
-            for q in plan["schedule"]
-        },
-    }
-
-    return plan
+def dates_for(year, freq, slot):
+    """Spread audits evenly; single/twice-yearly controls rotate across quarters
+    (slot = running index) so no quarter carries the whole load."""
+    base = [2, 5, 8, 11]
+    if freq >= 4:
+        months = base
+    elif freq == 2:
+        off = slot % 2
+        months = [base[off], base[off + 2]]
+    else:
+        months = [base[slot % 4]]
+    return [f"{year}-{m:02d}-15" for m in months]
 
 
-def format_markdown(plan: Dict[str, Any]) -> str:
-    """Format audit plan as markdown."""
-    lines = [
-        f"# ISMS Audit Plan {plan['metadata']['year']}",
-        f"",
-        f"**Generated:** {plan['metadata']['generated'][:10]}",
-        f"**Methodology:** {plan['metadata']['methodology']}",
-        f"",
-        f"## Summary",
-        f"",
-        f"| Metric | Value |",
-        f"|--------|-------|",
-        f"| Controls in Scope | {plan['summary']['total_controls_in_scope']} |",
-        f"| Total Audits Planned | {plan['summary']['total_audits_planned']} |",
-        f"| Critical Risk Controls | {plan['summary']['risk_distribution']['critical']} |",
-        f"| High Risk Controls | {plan['summary']['risk_distribution']['high']} |",
-        f"| Medium Risk Controls | {plan['summary']['risk_distribution']['medium']} |",
-        f"",
-    ]
+def quarter_of(date):
+    m = int(date[5:7])
+    return "Q1" if m <= 3 else "Q2" if m <= 6 else "Q3" if m <= 9 else "Q4"
 
-    for quarter, data in plan["schedule"].items():
-        lines.extend([
-            f"## {quarter}: {data['month']}",
-            f"",
-            f"| Control | Name | Risk | Target Date |",
-            f"|---------|------|------|-------------|",
-        ])
-        for audit in data["audits"]:
-            lines.append(
-                f"| {audit['control_id']} | {audit['control_name']} | "
-                f"{audit['risk_level'].capitalize()} | {audit['target_date']} |"
-            )
-        lines.append("")
 
-    lines.extend([
-        f"## Risk-Based Audit Frequency",
-        f"",
-        f"| Risk Level | Audit Frequency |",
-        f"|------------|-----------------|",
-        f"| Critical | Quarterly (4x/year) |",
-        f"| High | Semi-Annual (2x/year) |",
-        f"| Medium | Annual (1x/year) |",
-        f"| Low | Annual (1x/year) |",
-    ])
-
-    return "\n".join(lines)
+def plan_for(year, controls, quarters):
+    schedule = {q: {"months": QUARTERS[q], "audits": []} for q in quarters}
+    cmap = {}
+    slots = {}
+    for cid, c in controls.items():
+        f = FREQUENCY[c["risk"]]
+        slot = slots.get(f, 0)
+        slots[f] = slot + 1
+        ds = dates_for(year, f, slot)
+        cmap[cid] = {**c, "audits_per_year": len(ds), "dates": ds}
+        for d in ds:
+            q = quarter_of(d)
+            if q in schedule:
+                schedule[q]["audits"].append({"control_id": cid, "name": c["name"], "risk": c["risk"], "date": d})
+    for q in schedule.values():
+        q["audits"].sort(key=lambda a: (ORDER[a["risk"]], a["date"], a["control_id"]))
+    return schedule, cmap
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="ISMS Audit Scheduler - Risk-based audit planning"
-    )
-    parser.add_argument(
-        "--year", "-y",
-        type=int,
-        default=datetime.now().year,
-        help="Audit plan year (default: current year)"
-    )
-    parser.add_argument(
-        "--controls", "-c",
-        help="CSV file with control risk ratings"
-    )
-    parser.add_argument(
-        "--output", "-o",
-        help="Output file path"
-    )
-    parser.add_argument(
-        "--format", "-f",
-        choices=["json", "markdown"],
-        default="json",
-        help="Output format (default: json)"
-    )
+    p = OneLineParser(description="Risk-based ISMS audit schedule from a control risk CSV (columns: control_id, name, risk).")
+    p.add_argument("input", nargs="?", help="CSV file of controls (same as --controls)")
+    p.add_argument("--controls", "-c", help="CSV file of controls")
+    p.add_argument("--year", "-y", type=int, default=datetime.now().year, help="plan year (default: current year)")
+    p.add_argument("--quarters", nargs="+", choices=list(QUARTERS), help="only list these quarters")
+    p.add_argument("--format", "-f", choices=["text", "json", "markdown"], default="text", help="text (markdown plan, default) or json")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output", "-o", help="write the plan to this file")
+    p.add_argument("--demo", action="store_true", help="use 4 built-in demo controls (labelled DEMO DATA)")
+    a = p.parse_args()
+    fmt = "json" if a.json else a.format
+    path = a.controls or a.input
+    try:
+        if not 2000 <= a.year <= 2100:
+            raise InputError(f"year {a.year} is out of range 2000-2100")
+        if a.demo and path:
+            raise InputError("--demo cannot be combined with an input file; use one or the other")
+        if a.demo:
+            rows = [(i + 2, c, n, r) for i, (c, n, r) in enumerate(DEMO)]
+        elif path:
+            rows = load_csv(path)
+        else:
+            raise InputError("no input: pass a controls CSV (control_id,name,risk) or --demo")
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 2
 
-    args = parser.parse_args()
+    qs = a.quarters or list(QUARTERS)
+    controls, missing, findings = build(a.year, rows, qs)
+    if not controls:
+        print("BLOCKED: no schedulable controls in the input", file=sys.stderr)
+        return 2
+    schedule, cmap = plan_for(a.year, controls, qs)
+    # Coverage gaps are findings unless demo (demo is a 4-control illustration).
+    gap = bool(missing) and not a.demo
+    if gap:
+        shown = ", ".join(missing[:8]) + (f" ... (+{len(missing) - 8} more)" if len(missing) > 8 else "")
+        findings.append({"line": None, "value": f"{len(controls)}/{TOTAL} Annex A controls scheduled", "rule": "plan must cover all 93 Annex A controls within the certification cycle (ISO/IEC 27001:2022)",
+                         "fix": f"add rows with a risk rating for: {shown}"})
+    risk_counts = {k: sum(1 for c in controls.values() if c["risk"] == k) for k in ORDER}
+    total_audits = sum(c["audits_per_year"] for c in cmap.values())
+    verdict = "DEMO (illustration only, not a compliance verdict)" if a.demo and not findings else "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
+    actions = []
+    if gap:
+        actions.append(f"Rate the {len(missing)} unscheduled Annex A controls and add them to the CSV.")
+    if any(f["line"] for f in findings):
+        actions.append("Correct the rejected rows listed under Findings and rerun.")
+    actions.append("Obtain management approval of the plan and confirm auditor independence per area.")
 
-    # Load controls
-    controls = None
-    if args.controls:
-        controls = load_controls_from_csv(args.controls)
-
-    # Generate plan
-    plan = generate_audit_plan(args.year, controls)
-
-    # Format output
-    if args.format == "markdown":
-        output = format_markdown(plan)
+    result = {
+        "verdict": verdict, "demo": a.demo, "year": a.year,
+        "read": {"rows": len(rows), "scheduled": len(controls), "rejected": sum(1 for f in findings if f["line"]), "source": "DEMO DATA" if a.demo else path},
+        "coverage": {"scheduled": len(controls), "total": TOTAL, "missing": missing},
+        "risk_distribution": risk_counts, "audits_planned": total_audits,
+        "schedule": schedule, "controls": cmap, "findings": findings, "next_actions": actions[:3],
+    }
+    if fmt == "json":
+        out = json.dumps(result, indent=2)
     else:
-        output = json.dumps(plan, indent=2)
-
-    # Write output
-    if args.output:
-        with open(args.output, "w", encoding="utf-8") as f:
-            f.write(output)
-        print(f"Audit plan saved to: {args.output}", file=sys.stderr)
+        L = [f"# ISMS Audit Plan {a.year}" + (" (DEMO DATA)" if a.demo else ""), "", f"Verdict: {verdict}",
+             f"Read: {len(rows)} rows from {result['read']['source']}; {len(controls)} scheduled, {result['read']['rejected']} rejected.",
+             f"Coverage: {len(controls)}/{TOTAL} Annex A controls; {total_audits} audits planned (heuristic frequency: critical 4x, high 2x, medium/low 1x per year).",
+             f"Risk mix: " + ", ".join(f"{k} {v}" for k, v in risk_counts.items()), ""]
+        for q, d in schedule.items():
+            n = len(d["audits"])
+            L += [f"## {q}: {d['months']} ({n} audit{'' if n == 1 else 's'})", "", "| Control | Name | Risk | Date |", "|---|---|---|---|"]
+            L += [f"| {x['control_id']} | {x['name']} | {x['risk']} | {x['date']} |" for x in d["audits"]] + [""]
+        if findings:
+            L += ["## Findings", ""]
+            for f in findings:
+                where = f"line {f['line']}: " if f["line"] else ""
+                L.append(f"- {where}`{f['value']}` - {f['rule']}. Fix: {f['fix']}.")
+            L.append("")
+        L += ["## Next actions", ""] + [f"{i}. {t}" for i, t in enumerate(actions[:3], 1)]
+        out = "\n".join(L)
+    if a.output:
+        try:
+            with open(a.output, "w", encoding="utf-8") as f:
+                f.write(out + "\n")
+        except OSError as e:
+            print(f"BLOCKED: cannot write {a.output}: {e}", file=sys.stderr)
+            return 2
+        print(f"{verdict}: plan written to {a.output}")
     else:
-        print(output)
+        print(out)
+    return 0 if not findings else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

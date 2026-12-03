@@ -1,0 +1,49 @@
+{
+  "competitor": {
+    "name": "CompetitorX",
+    "founded": "2019",
+    "tagline": "The all-in-one analytics platform",
+    "category": "product analytics",
+    "positioning_reality": "Strong for large enterprises; setup is heavy",
+    "strengths": [
+      "Enterprise SSO",
+      "Deep warehouse integration"
+    ],
+    "weaknesses": [
+      "Complex onboarding",
+      "Slow support"
+    ],
+    "features": [
+      "funnel analysis",
+      "cohort analysis",
+      "a/b testing",
+      "enterprise sso"
+    ],
+    "starting_price": 499,
+    "pricing": "499/mo starter",
+    "last_verified": "2026-11-01",
+    "when_we_win": [
+      "No dedicated analytics engineer"
+    ],
+    "when_we_lose": [
+      "Large enterprise with analytics team"
+    ],
+    "common_objections": [
+      {
+        "objection": "CompetitorX has more features",
+        "response": "True, and our users self-serve without engineering.",
+        "proof_point": "Median time to first insight: 90 seconds (our onboarding logs, Q3)"
+      }
+    ]
+  },
+  "our_product": {
+    "name": "FlowMetrics",
+    "features": [
+      "funnel analysis",
+      "cohort analysis",
+      "no-code queries"
+    ],
+    "starting_price": 99,
+    "pricing": "99/mo starter"
+  }
+}

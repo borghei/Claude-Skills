@@ -1,9 +1,10 @@
 ---
 name: investor-update-generator
 description: >
-  Validate a monthly investor update against a rubric of strong-update
-  sections (transparency, decision-relevance, specific asks). Use before
-  sending a monthly investor update or setting a fundraise communication cadence.
+  Check a draft monthly investor update for missing sections, thin metrics, no
+  runway figure, empty lowlights, vague asks and unfilled placeholders, quoting
+  each problem with a fix. Use when you have a draft update to review before
+  sending, or when setting up an investor update cadence.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -47,11 +48,9 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-1. Draft your update as `update.md`
-2. Run: `python scripts/investor_update_validator.py update.md`
-3. Address any missing sections; aim for the rubric score > 80
-
-OR start from scratch with `assets/investor_update_template.md`.
+1. Draft your update as `update.md` (start from `assets/investor_update_template.md`)
+2. Run: `python3 scripts/investor_update_validator.py update.md`
+3. Fix each finding, re-run until it prints `PASS`
 
 ---
 
@@ -79,19 +78,43 @@ OR start from scratch with `assets/investor_update_template.md`.
 
 ### investor_update_validator.py
 
-Scans an update markdown file for the structural sections of a strong update and scores it.
+Finds sections by heading and checks their content: at least 3 numeric metrics with a prior-period comparison, runway in months, a lowlights section with substance, asks that name a person profile, no unfilled `[placeholders]`. No score: each finding quotes the draft and gives a fix. Length over 800 words is flagged as advice (internal heuristic).
 
 ```bash
-python scripts/investor_update_validator.py update.md
-python scripts/investor_update_validator.py update.md --json
+python3 scripts/investor_update_validator.py update.md
+python3 scripts/investor_update_validator.py update.md --format json   # --json also works
+cat update.md | python3 scripts/investor_update_validator.py -
 ```
+
+Real output on `assets/flawed_update.md` (excerpt):
+
+```
+Read: 68 words; sections found: highlights, metrics, product, asks
+Not found: lowlights, sales, team
+
+4. [unfilled-placeholder] (line 1)
+   Found: "[Company]"
+   Fix: Replace the template placeholder with your real value or delete the line.
+...
+FIX 8 issue(s)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `PASS`, no structural issues |
+| 1 | `FIX n issue(s)`, findings to act on |
+| 2 | `BLOCKED`: file unreadable, under 40 words, or no markdown headings |
+
+Samples: `assets/sample_update.md` (0), `assets/flawed_update.md` (1), `assets/malformed_update.md` (2); runs declared in `assets/contract.json`.
 
 ---
 
 ## Scope & Limitations
 
 **In Scope:**
-- Structural validation of a markdown draft with `investor_update_validator.py`: a 0-100 score, sections present, missing or weak sections, and penalties for anti-patterns.
+- Structural validation of a markdown draft with `investor_update_validator.py`: sections found, missing or weak sections, and quoted findings with fixes.
 - A monthly update template in `assets/investor_update_template.md`.
 - Guidance on what good updates contain: highlights and lowlights, hard numbers, context behind the numbers, and specific asks.
 - Setting a monthly or quarterly update cadence and distribution list.
@@ -103,7 +126,7 @@ python scripts/investor_update_validator.py update.md --json
 - Pitch decks for a fundraise (see `personal-productivity/pitch-deck-reviewer/`).
 
 **Important Caveats:**
-- The validator checks for sections by pattern matching. A high score means the structure is present, not that the numbers are right or the update is persuasive.
+- The validator checks for sections by pattern matching. A PASS means the structure is present, not that the numbers are right or the update is persuasive.
 - No metrics, accounting or cap-table system is read. All figures come from the user.
 - The output is not legal or securities advice on what can be disclosed to investors.
 

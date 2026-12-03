@@ -1,440 +1,262 @@
 #!/usr/bin/env python3
 """
-Customer Interview Analyzer
-Extracts insights, patterns, and opportunities from user interviews
+customer_interview_analyzer.py - pull pain points, requests, jobs to be done, metrics and quotes out of
+one interview transcript, and check the interviewer's questions for bias.
+
+Usage:
+    python3 customer_interview_analyzer.py interview.txt
+    python3 customer_interview_analyzer.py interview.txt --format json     (legacy: a trailing `json`, or --json)
+
+Input: a plain-text transcript. Label speakers at the start of a line ("Interviewer:", "Q:", "Moderator:"
+for the interviewer; any other "Name:" for the participant). With labels, extraction reads only the
+participant's lines and the question checks read only the interviewer's.
+
+Findings (exit 1):
+    leading       questions that suggest the answer ("Don't you think...", "How frustrating is...")
+    hypothetical  questions about future behaviour ("Would you use/pay for...") instead of past behaviour
+    talk_share    interviewer speaks more than 40% of the words (internal heuristic)
+    no_labels     no speaker labels, so questions and answers cannot be told apart
+    no_pain       no pain point found in the participant's words
+Each finding quotes the line and gives a rewritten question.
+
+Exit codes: 0 analysed with no findings, 1 findings, 2 unusable input (missing, empty, under 50 words,
+not text).
 """
 
-import re
-from typing import Dict, List, Tuple, Set
-from collections import Counter, defaultdict
+from __future__ import annotations
+
+import argparse
 import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
 
-class InterviewAnalyzer:
-    """Analyze customer interviews for insights and patterns"""
-    
-    def __init__(self):
-        # Pain point indicators
-        self.pain_indicators = [
-            'frustrat', 'annoy', 'difficult', 'hard', 'confus', 'slow',
-            'problem', 'issue', 'struggle', 'challeng', 'pain', 'waste',
-            'manual', 'repetitive', 'tedious', 'boring', 'time-consuming',
-            'complicated', 'complex', 'unclear', 'wish', 'need', 'want'
-        ]
-        
-        # Positive indicators
-        self.delight_indicators = [
-            'love', 'great', 'awesome', 'amazing', 'perfect', 'easy',
-            'simple', 'quick', 'fast', 'helpful', 'useful', 'valuable',
-            'save', 'efficient', 'convenient', 'intuitive', 'clear'
-        ]
-        
-        # Feature request indicators
-        self.request_indicators = [
-            'would be nice', 'wish', 'hope', 'want', 'need', 'should',
-            'could', 'would love', 'if only', 'it would help', 'suggest',
-            'recommend', 'idea', 'what if', 'have you considered'
-        ]
-        
-        # Jobs to be done patterns
-        self.jtbd_patterns = [
-            r'when i\s+(.+?),\s+i want to\s+(.+?)\s+so that\s+(.+)',
-            r'i need to\s+(.+?)\s+because\s+(.+)',
-            r'my goal is to\s+(.+)',
-            r'i\'m trying to\s+(.+)',
-            r'i use \w+ to\s+(.+)',
-            r'helps me\s+(.+)',
-        ]
-    
-    def analyze_interview(self, text: str) -> Dict:
-        """Analyze a single interview transcript"""
-        text_lower = text.lower()
-        sentences = self._split_sentences(text)
-        
-        analysis = {
-            'pain_points': self._extract_pain_points(sentences),
-            'delights': self._extract_delights(sentences),
-            'feature_requests': self._extract_requests(sentences),
-            'jobs_to_be_done': self._extract_jtbd(text_lower),
-            'sentiment_score': self._calculate_sentiment(text_lower),
-            'key_themes': self._extract_themes(text_lower),
-            'quotes': self._extract_key_quotes(sentences),
-            'metrics_mentioned': self._extract_metrics(text),
-            'competitors_mentioned': self._extract_competitors(text)
-        }
-        
-        return analysis
-    
-    def _split_sentences(self, text: str) -> List[str]:
-        """Split text into sentences"""
-        # Simple sentence splitting
-        sentences = re.split(r'[.!?]+', text)
-        return [s.strip() for s in sentences if s.strip()]
-    
-    def _extract_pain_points(self, sentences: List[str]) -> List[Dict]:
-        """Extract pain points from sentences"""
-        pain_points = []
-        
-        for sentence in sentences:
-            sentence_lower = sentence.lower()
-            for indicator in self.pain_indicators:
-                if indicator in sentence_lower:
-                    # Extract context around the pain point
-                    pain_points.append({
-                        'quote': sentence,
-                        'indicator': indicator,
-                        'severity': self._assess_severity(sentence_lower)
-                    })
-                    break
-        
-        return pain_points[:10]  # Return top 10
-    
-    def _extract_delights(self, sentences: List[str]) -> List[Dict]:
-        """Extract positive feedback"""
-        delights = []
-        
-        for sentence in sentences:
-            sentence_lower = sentence.lower()
-            for indicator in self.delight_indicators:
-                if indicator in sentence_lower:
-                    delights.append({
-                        'quote': sentence,
-                        'indicator': indicator,
-                        'strength': self._assess_strength(sentence_lower)
-                    })
-                    break
-        
-        return delights[:10]
-    
-    def _extract_requests(self, sentences: List[str]) -> List[Dict]:
-        """Extract feature requests and suggestions"""
-        requests = []
-        
-        for sentence in sentences:
-            sentence_lower = sentence.lower()
-            for indicator in self.request_indicators:
-                if indicator in sentence_lower:
-                    requests.append({
-                        'quote': sentence,
-                        'type': self._classify_request(sentence_lower),
-                        'priority': self._assess_request_priority(sentence_lower)
-                    })
-                    break
-        
-        return requests[:10]
-    
-    def _extract_jtbd(self, text: str) -> List[Dict]:
-        """Extract Jobs to Be Done patterns"""
-        jobs = []
-        
-        for pattern in self.jtbd_patterns:
-            matches = re.findall(pattern, text, re.IGNORECASE)
-            for match in matches:
-                if isinstance(match, tuple):
-                    job = ' → '.join(match)
-                else:
-                    job = match
-                
-                jobs.append({
-                    'job': job,
-                    'pattern': pattern.pattern if hasattr(pattern, 'pattern') else pattern
-                })
-        
-        return jobs[:5]
-    
-    def _calculate_sentiment(self, text: str) -> Dict:
-        """Calculate overall sentiment of the interview"""
-        positive_count = sum(1 for ind in self.delight_indicators if ind in text)
-        negative_count = sum(1 for ind in self.pain_indicators if ind in text)
-        
-        total = positive_count + negative_count
-        if total == 0:
-            sentiment_score = 0
-        else:
-            sentiment_score = (positive_count - negative_count) / total
-        
-        if sentiment_score > 0.3:
-            sentiment_label = 'positive'
-        elif sentiment_score < -0.3:
-            sentiment_label = 'negative'
-        else:
-            sentiment_label = 'neutral'
-        
-        return {
-            'score': round(sentiment_score, 2),
-            'label': sentiment_label,
-            'positive_signals': positive_count,
-            'negative_signals': negative_count
-        }
-    
-    def _extract_themes(self, text: str) -> List[str]:
-        """Extract key themes using word frequency"""
-        # Remove common words
-        stop_words = {'the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at',
-                     'to', 'for', 'of', 'with', 'by', 'from', 'as', 'is',
-                     'was', 'are', 'were', 'been', 'be', 'have', 'has',
-                     'had', 'do', 'does', 'did', 'will', 'would', 'could',
-                     'should', 'may', 'might', 'must', 'can', 'shall',
-                     'it', 'i', 'you', 'we', 'they', 'them', 'their'}
-        
-        # Extract meaningful words
-        words = re.findall(r'\b[a-z]{4,}\b', text)
-        meaningful_words = [w for w in words if w not in stop_words]
-        
-        # Count frequency
-        word_freq = Counter(meaningful_words)
-        
-        # Extract themes (top frequent meaningful words)
-        themes = [word for word, count in word_freq.most_common(10) if count >= 3]
-        
-        return themes
-    
-    def _extract_key_quotes(self, sentences: List[str]) -> List[str]:
-        """Extract the most insightful quotes"""
-        scored_sentences = []
-        
-        for sentence in sentences:
-            if len(sentence) < 20 or len(sentence) > 200:
-                continue
-            
-            score = 0
-            sentence_lower = sentence.lower()
-            
-            # Score based on insight indicators
-            if any(ind in sentence_lower for ind in self.pain_indicators):
-                score += 2
-            if any(ind in sentence_lower for ind in self.request_indicators):
-                score += 2
-            if 'because' in sentence_lower:
-                score += 1
-            if 'but' in sentence_lower:
-                score += 1
-            if '?' in sentence:
-                score += 1
-            
-            if score > 0:
-                scored_sentences.append((score, sentence))
-        
-        # Sort by score and return top quotes
-        scored_sentences.sort(reverse=True)
-        return [s[1] for s in scored_sentences[:5]]
-    
-    def _extract_metrics(self, text: str) -> List[str]:
-        """Extract any metrics or numbers mentioned"""
-        metrics = []
-        
-        # Find percentages
-        percentages = re.findall(r'\d+%', text)
-        metrics.extend(percentages)
-        
-        # Find time metrics
-        time_metrics = re.findall(r'\d+\s*(?:hours?|minutes?|days?|weeks?|months?)', text, re.IGNORECASE)
-        metrics.extend(time_metrics)
-        
-        # Find money metrics
-        money_metrics = re.findall(r'\$[\d,]+', text)
-        metrics.extend(money_metrics)
-        
-        # Find general numbers with context
-        number_contexts = re.findall(r'(\d+)\s+(\w+)', text)
-        for num, context in number_contexts:
-            if context.lower() not in ['the', 'a', 'an', 'and', 'or', 'of']:
-                metrics.append(f"{num} {context}")
-        
-        return list(set(metrics))[:10]
-    
-    def _extract_competitors(self, text: str) -> List[str]:
-        """Extract competitor mentions"""
-        # Common competitor indicators
-        competitor_patterns = [
-            r'(?:use|used|using|tried|trying|switch from|switched from|instead of)\s+(\w+)',
-            r'(\w+)\s+(?:is better|works better|is easier)',
-            r'compared to\s+(\w+)',
-            r'like\s+(\w+)',
-            r'similar to\s+(\w+)',
-        ]
-        
-        competitors = set()
-        for pattern in competitor_patterns:
-            matches = re.findall(pattern, text, re.IGNORECASE)
-            competitors.update(matches)
-        
-        # Filter out common words
-        common_words = {'this', 'that', 'it', 'them', 'other', 'another', 'something'}
-        competitors = [c for c in competitors if c.lower() not in common_words and len(c) > 2]
-        
-        return list(competitors)[:5]
-    
-    def _assess_severity(self, text: str) -> str:
-        """Assess severity of pain point"""
-        if any(word in text for word in ['very', 'extremely', 'really', 'totally', 'completely']):
-            return 'high'
-        elif any(word in text for word in ['somewhat', 'bit', 'little', 'slightly']):
-            return 'low'
-        return 'medium'
-    
-    def _assess_strength(self, text: str) -> str:
-        """Assess strength of positive feedback"""
-        if any(word in text for word in ['absolutely', 'definitely', 'really', 'very']):
-            return 'strong'
-        return 'moderate'
-    
-    def _classify_request(self, text: str) -> str:
-        """Classify the type of request"""
-        if any(word in text for word in ['ui', 'design', 'look', 'color', 'layout']):
-            return 'ui_improvement'
-        elif any(word in text for word in ['feature', 'add', 'new', 'build']):
-            return 'new_feature'
-        elif any(word in text for word in ['fix', 'bug', 'broken', 'work']):
-            return 'bug_fix'
-        elif any(word in text for word in ['faster', 'slow', 'performance', 'speed']):
-            return 'performance'
-        return 'general'
-    
-    def _assess_request_priority(self, text: str) -> str:
-        """Assess priority of request"""
-        if any(word in text for word in ['critical', 'urgent', 'asap', 'immediately', 'blocking']):
-            return 'critical'
-        elif any(word in text for word in ['need', 'important', 'should', 'must']):
-            return 'high'
-        elif any(word in text for word in ['nice', 'would', 'could', 'maybe']):
-            return 'low'
-        return 'medium'
+INTERVIEWER = re.compile(r"^\s*(interviewer|moderator|q|i|pm|researcher|host)\s*[:\-]\s*", re.I)
+SPEAKER = re.compile(r"^\s*([A-Za-z][\w.'-]*(?: [A-Za-z][\w.'-]*){0,2})\s*:\s+")
+MIN_WORDS = 50
+TALK_SHARE_MAX = 0.40
 
-def aggregate_interviews(interviews: List[Dict]) -> Dict:
-    """Aggregate insights from multiple interviews"""
-    aggregated = {
-        'total_interviews': len(interviews),
-        'common_pain_points': defaultdict(list),
-        'common_requests': defaultdict(list),
-        'jobs_to_be_done': [],
-        'overall_sentiment': {
-            'positive': 0,
-            'negative': 0,
-            'neutral': 0
-        },
-        'top_themes': Counter(),
-        'metrics_summary': set(),
-        'competitors_mentioned': Counter()
+PAIN = re.compile(r"\b(frustrat\w*|annoy\w*|difficult|hard to|confus\w*|slow(er|ly)?|problem\w*|issue\w*|struggl\w*|"
+                  r"painful|pain|wast\w*|manual(ly)?|repetitive|tedious|time-consuming|complicated|unclear|broken|"
+                  r"bug\w*|crash\w*|by hand|workaround|hate)\b", re.I)
+DELIGHT = re.compile(r"\b(love|great|awesome|amazing|perfect|easy|simple|quick|fast|helpful|useful|valuable|"
+                     r"saves?|efficient|convenient|intuitive)\b", re.I)
+REQUEST = re.compile(r"\b(would be nice|i wish|wish (it|there|you|we)|if only|it would help|would love|i'd love|"
+                     r"should (have|be|let|show)|could you add|can you add|we need|i need)\b", re.I)
+JTBD = [re.compile(p, re.I) for p in (
+    r"when i\s+(.+?),\s*i want to\s+(.+?)\s+so (?:that\s+)?(.+)",
+    r"i need to\s+(.+?)\s+because\s+(.+)",
+    r"my goal is to\s+(.+)",
+    r"i'?m trying to\s+(.+)",
+    r"i use \w+ to\s+(.+)",
+    r"helps me\s+(.+)",
+)]
+METRIC = re.compile(r"\b\d+(?:\.\d+)?\s?%|\$\s?\d[\d,]*(?:\.\d+)?\b|\b\d+(?:\.\d+)?\s*(?:hours?|hrs?|minutes?|mins?|days?|weeks?|months?)\b", re.I)
+COMPETITOR = re.compile(r"(?i:switched from|instead of|compared to|used to use|we tried|we use|we're using|moved to)\s+([A-Z][\w.]+)")
+SEVERITY_HIGH = re.compile(r"\b(very|extremely|really|totally|completely|every (day|time|week)|always|hours)\b", re.I)
+
+LEADING = [
+    (re.compile(r"\b(don't|doesn't|wouldn't|isn't|aren't|wasn't|didn't)\s+(you|it|that|this)\b", re.I), "negative framing invites agreement"),
+    (re.compile(r"\bhow (frustrating|annoying|great|helpful|useful|easy|hard|painful|bad|good)\b", re.I), "loaded adjective presumes the answer"),
+    (re.compile(r"\b(do|did) you (like|love|hate|enjoy)\b", re.I), "asks for an opinion, not behaviour"),
+    (re.compile(r"\bagree\b|\bright\?", re.I), "asks for agreement"),
+]
+HYPOTHETICAL = re.compile(r"\b(would you|will you|if we (built|added|made|offered)|how much would you pay|would it help)\b", re.I)
+
+
+class InputError(Exception):
+    pass
+
+
+def load(path: str) -> str:
+    p = Path(path)
+    if not p.is_file():
+        raise InputError(f"file not found: {path}")
+    raw = p.read_bytes()
+    if b"\x00" in raw[:4096]:
+        raise InputError(f"{path} is not a text transcript")
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise InputError(f"{path} is not UTF-8 text")
+    words = len(text.split())
+    if words == 0:
+        raise InputError(f"{path} is empty")
+    if words < MIN_WORDS:
+        raise InputError(f"{path} has {words} words; a transcript needs at least {MIN_WORDS} to analyse")
+    return text
+
+
+def split_turns(text: str) -> tuple[list[tuple[str, str]], bool]:
+    turns, labelled = [], False
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        if INTERVIEWER.match(line):
+            turns.append(("interviewer", INTERVIEWER.sub("", line, count=1).strip()))
+            labelled = True
+        elif SPEAKER.match(line):
+            turns.append(("participant", SPEAKER.sub("", line, count=1).strip()))
+            labelled = True
+        elif turns:
+            role, prev = turns[-1]
+            turns[-1] = (role, prev + " " + line.strip())
+        else:
+            turns.append(("participant", line.strip()))
+    return turns, labelled
+
+
+def sentences(text: str) -> list[str]:
+    return [s.strip() for s in re.split(r"(?<=[.!?])\s+", text) if len(s.strip()) > 3]
+
+
+def rewrite_question(q: str, kind: str) -> str:
+    core = re.sub(r"[?]+$", "", q).strip()
+    if re.search(r"how much would you pay", core, re.I):
+        return "\"What do you spend on this today, in money or hours per month?\""
+    m = re.search(r"(?:would you|will you)\s+(?:use|pay for|buy|like|want|try)\s+(.+)", core, re.I)
+    if m:
+        return f"\"When did you last need {m.group(1)}? What did you use, and what did it cost you?\""
+    m = re.search(r"if we (?:built|added|made|offered)\s+(.+)", core, re.I)
+    if m:
+        return "\"Tell me about the last time this came up. What did you do?\""
+    m = re.search(r"how (?:frustrating|annoying|great|helpful|useful|easy|hard|painful|bad|good)\s+(?:is|was|are|were)\s+(.+)", core, re.I)
+    if m:
+        return f"\"Walk me through the last time you dealt with {m.group(1)}. What happened?\""
+    if re.search(r"(?:don't|doesn't|wouldn't|isn't|aren't|wasn't|didn't)\s+(?:you|it|that|this)\b", core, re.I):
+        return "\"Walk me through how you handle this today. What takes the most time?\""
+    m = re.search(r"(?:do|did) you (?:like|love|hate|enjoy)\s+(.+)", core, re.I)
+    if m:
+        return f"\"How did you use {m.group(1)} last week? What happened?\""
+    return "\"Tell me about the last time that happened. What did you do next?\""
+
+
+def analyse(text: str) -> dict:
+    turns, labelled = split_turns(text)
+    participant = " ".join(t for r, t in turns if r == "participant")
+    asked = [t for r, t in turns if r == "interviewer"]
+    p_sents = sentences(participant)
+    words_p = len(participant.split())
+    words_i = sum(len(t.split()) for t in asked)
+
+    def pick(rx, cap=10):
+        out = []
+        for s in p_sents:
+            m = rx.search(s)
+            if m:
+                out.append({"quote": s, "signal": m.group(0).lower()})
+        return out[:cap]
+
+    pains = pick(PAIN)
+    for p in pains:
+        p["severity"] = "high" if SEVERITY_HIGH.search(p["quote"]) else "medium"
+    requests = pick(REQUEST)
+    delights = pick(DELIGHT)
+    jobs = []
+    for s in p_sents:
+        for rx in JTBD:
+            m = rx.search(s)
+            if m:
+                jobs.append({"job": " -> ".join(g.strip(" .") for g in m.groups()), "quote": s})
+                break
+    pos, neg = len(DELIGHT.findall(participant)), len(PAIN.findall(participant))
+    score = round((pos - neg) / (pos + neg), 2) if pos + neg else 0.0
+    stop = set("that this with have from they them their there what when your about would could should which were been "
+               "just like really very also into than then because where these those some more most much many only".split())
+    words = [w for w in re.findall(r"[a-z]{4,}", participant.lower()) if w not in stop]
+    themes = [w for w, c in Counter(words).most_common(10) if c >= 3]
+    key_quotes = sorted((s for s in p_sents if 20 <= len(s) <= 220 and (PAIN.search(s) or REQUEST.search(s) or "because" in s.lower())),
+                        key=lambda s: -(bool(PAIN.search(s)) * 2 + bool(REQUEST.search(s)) * 2 + ("because" in s.lower())))[:5]
+
+    findings = []
+    if not labelled:
+        findings.append({"rule": "no_labels", "quote": text.strip().splitlines()[0][:80],
+                         "problem": "No speaker labels: the interviewer's questions are mixed into the answers and the question checks cannot run.",
+                         "fix": "Prefix every line with 'Interviewer:' or the participant's name followed by ':' and re-run."})
+    for q in asked:
+        for s in [x for x in sentences(q) if x.endswith("?")]:
+            kind = None
+            if HYPOTHETICAL.search(s):
+                kind, why = "hypothetical", "asks about future behaviour, which people predict poorly"
+            else:
+                for rx, reason in LEADING:
+                    if rx.search(s):
+                        kind, why = "leading", reason
+                        break
+            if kind:
+                findings.append({"rule": kind, "quote": s.strip(), "problem": f"Question {why}.",
+                                 "fix": f"Ask instead: {rewrite_question(s.strip(), kind)}"})
+    if labelled and words_p + words_i:
+        share = words_i / (words_p + words_i)
+        if share > TALK_SHARE_MAX:
+            findings.append({"rule": "talk_share", "quote": f"interviewer {words_i} words of {words_p + words_i} ({share:.0%})",
+                             "problem": f"Interviewer talks more than {TALK_SHARE_MAX:.0%} of the time (internal heuristic).",
+                             "fix": "Cut each question to one sentence and follow answers with 'Tell me more about that.' before moving on."})
+    if not pains:
+        findings.append({"rule": "no_pain", "quote": f"{len(p_sents)} participant sentences, 0 pain signals",
+                         "problem": "No pain point surfaced, so this interview cannot support a problem statement.",
+                         "fix": "Next session ask: \"What was the hardest part of the last time you did this?\" and \"What did you do about it?\""})
+
+    return {
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}",
+        "read": {"words": len(text.split()), "speaker_labels": labelled, "participant_words": words_p,
+                 "interviewer_words": words_i, "questions": sum(q.count("?") for q in asked), "participant_sentences": len(p_sents)},
+        "pain_points": pains, "feature_requests": requests, "delights": delights, "jobs_to_be_done": jobs[:5],
+        "sentiment": {"score": score, "label": "positive" if score > 0.3 else "negative" if score < -0.3 else "neutral",
+                      "positive_signals": pos, "negative_signals": neg, "method": "keyword count, internal heuristic"},
+        "themes": themes, "key_quotes": key_quotes,
+        "metrics_mentioned": sorted({m.group(0).strip() for m in METRIC.finditer(participant)}),
+        "tools_mentioned": sorted(set(COMPETITOR.findall(participant))),
+        "findings": findings,
+        "next_actions": [f["fix"] for f in findings[:3]],
     }
-    
-    for interview in interviews:
-        # Aggregate pain points
-        for pain in interview.get('pain_points', []):
-            indicator = pain.get('indicator', 'unknown')
-            aggregated['common_pain_points'][indicator].append(pain['quote'])
-        
-        # Aggregate requests
-        for request in interview.get('feature_requests', []):
-            req_type = request.get('type', 'general')
-            aggregated['common_requests'][req_type].append(request['quote'])
-        
-        # Aggregate JTBD
-        aggregated['jobs_to_be_done'].extend(interview.get('jobs_to_be_done', []))
-        
-        # Aggregate sentiment
-        sentiment = interview.get('sentiment_score', {}).get('label', 'neutral')
-        aggregated['overall_sentiment'][sentiment] += 1
-        
-        # Aggregate themes
-        for theme in interview.get('key_themes', []):
-            aggregated['top_themes'][theme] += 1
-        
-        # Aggregate metrics
-        aggregated['metrics_summary'].update(interview.get('metrics_mentioned', []))
-        
-        # Aggregate competitors
-        for competitor in interview.get('competitors_mentioned', []):
-            aggregated['competitors_mentioned'][competitor] += 1
-    
-    # Process aggregated data
-    aggregated['common_pain_points'] = dict(aggregated['common_pain_points'])
-    aggregated['common_requests'] = dict(aggregated['common_requests'])
-    aggregated['top_themes'] = dict(aggregated['top_themes'].most_common(10))
-    aggregated['metrics_summary'] = list(aggregated['metrics_summary'])
-    aggregated['competitors_mentioned'] = dict(aggregated['competitors_mentioned'])
-    
-    return aggregated
 
-def format_single_interview(analysis: Dict) -> str:
-    """Format single interview analysis"""
-    output = ["=" * 60]
-    output.append("CUSTOMER INTERVIEW ANALYSIS")
-    output.append("=" * 60)
-    
-    # Sentiment
-    sentiment = analysis['sentiment_score']
-    output.append(f"\n📊 Overall Sentiment: {sentiment['label'].upper()}")
-    output.append(f"   Score: {sentiment['score']}")
-    output.append(f"   Positive signals: {sentiment['positive_signals']}")
-    output.append(f"   Negative signals: {sentiment['negative_signals']}")
-    
-    # Pain Points
-    if analysis['pain_points']:
-        output.append("\n🔥 Pain Points Identified:")
-        for i, pain in enumerate(analysis['pain_points'][:5], 1):
-            output.append(f"\n{i}. [{pain['severity'].upper()}] {pain['quote'][:100]}...")
-    
-    # Feature Requests
-    if analysis['feature_requests']:
-        output.append("\n💡 Feature Requests:")
-        for i, req in enumerate(analysis['feature_requests'][:5], 1):
-            output.append(f"\n{i}. [{req['type']}] Priority: {req['priority']}")
-            output.append(f"   \"{req['quote'][:100]}...\"")
-    
-    # Jobs to Be Done
-    if analysis['jobs_to_be_done']:
-        output.append("\n🎯 Jobs to Be Done:")
-        for i, job in enumerate(analysis['jobs_to_be_done'], 1):
-            output.append(f"{i}. {job['job']}")
-    
-    # Key Themes
-    if analysis['key_themes']:
-        output.append("\n🏷️ Key Themes:")
-        output.append(", ".join(analysis['key_themes']))
-    
-    # Key Quotes
-    if analysis['quotes']:
-        output.append("\n💬 Key Quotes:")
-        for i, quote in enumerate(analysis['quotes'][:3], 1):
-            output.append(f'{i}. "{quote}"')
-    
-    # Metrics
-    if analysis['metrics_mentioned']:
-        output.append("\n📈 Metrics Mentioned:")
-        output.append(", ".join(analysis['metrics_mentioned']))
-    
-    # Competitors
-    if analysis['competitors_mentioned']:
-        output.append("\n🏢 Competitors Mentioned:")
-        output.append(", ".join(analysis['competitors_mentioned']))
-    
-    return "\n".join(output)
 
-def main():
-    import argparse
+def render_text(r: dict) -> str:
+    rd = r["read"]
+    out = [f"{r['verdict']}  interview analysis: {rd['words']} words, {rd['participant_sentences']} participant sentences, "
+           f"{rd['questions']} questions" + ("" if rd["speaker_labels"] else " (no speaker labels)")]
+    s = r["sentiment"]
+    out.append(f"Sentiment: {s['label']} ({s['score']}; {s['positive_signals']} positive vs {s['negative_signals']} negative keywords, {s['method']})")
+    if r["pain_points"]:
+        out += ["", "Pain points (participant's words):"] + [f"- [{p['severity']}] \"{p['quote']}\"" for p in r["pain_points"][:6]]
+    if r["feature_requests"]:
+        out += ["", "Requests:"] + [f"- \"{p['quote']}\"" for p in r["feature_requests"][:5]]
+    if r["jobs_to_be_done"]:
+        out += ["", "Jobs to be done:"] + [f"- {j['job']}" for j in r["jobs_to_be_done"]]
+    if r["metrics_mentioned"]:
+        out += ["", "Numbers mentioned: " + ", ".join(r["metrics_mentioned"])]
+    if r["tools_mentioned"]:
+        out.append("Tools mentioned: " + ", ".join(r["tools_mentioned"]))
+    if r["themes"]:
+        out.append("Repeated words (3+): " + ", ".join(r["themes"]))
+    if r["findings"]:
+        out += ["", "Findings:"]
+        for i, f in enumerate(r["findings"], 1):
+            out.append(f"{i}. [{f['rule']}] \"{f['quote']}\" {f['problem']} Fix: {f['fix']}")
+    if r["next_actions"]:
+        out += ["", "Next actions:"] + [f"{i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    return "\n".join(out)
 
-    parser = argparse.ArgumentParser(
-        description="Extract pain points, feature requests, jobs to be done, sentiment, "
-                    "themes and key quotes from a customer interview transcript.")
-    parser.add_argument("file", help="Interview transcript (.txt)")
-    parser.add_argument("format", nargs="?", choices=["json", "text"], default="text",
-                        help="Output format (default: text)")
-    parser.add_argument("--json", action="store_true", help="Shorthand for the json format")
-    args = parser.parse_args()
 
-    # Read interview transcript
-    with open(args.file, 'r') as f:
-        interview_text = f.read()
-    
-    # Analyze
-    analyzer = InterviewAnalyzer()
-    analysis = analyzer.analyze_interview(interview_text)
-    
-    # Output
-    if args.json or args.format == 'json':
-        print(json.dumps(analysis, indent=2))
-    else:
-        print(format_single_interview(analysis))
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Extract pain points, requests, jobs to be done and quotes from an interview "
+                                             "transcript, and flag leading or hypothetical questions.")
+    ap.add_argument("file", help="interview transcript (.txt), speakers labelled 'Interviewer:' / 'Name:'")
+    ap.add_argument("legacy_format", nargs="?", choices=["json", "text"], help=argparse.SUPPRESS)
+    ap.add_argument("--format", choices=["text", "json"], default="text", help="output format (default text)")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    args = ap.parse_args()
+    fmt = "json" if (args.json or args.legacy_format == "json") else args.format
+    try:
+        result = analyse(load(args.file))
+    except InputError as exc:
+        print(f"BLOCKED: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(result, indent=2) if fmt == "json" else render_text(result))
+    return 1 if result["findings"] else 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

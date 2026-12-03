@@ -1,0 +1,6 @@
+{"channels": [
+ {"name": "Paid Search", "spend": 45000, "revenue": 180000, "leads": 520, "customers": 52},
+ {"name": "Email", "spend": 5000, "revenue": 120000, "leads": 380, "customers": 40},
+ {"name": "Display", "spend": 15000, "revenue": 9000, "leads": 90, "customers": 3},
+ {"name": "Podcast", "spend": 12000, "revenue": 30000, "leads": 60, "customers": 5}
+]}

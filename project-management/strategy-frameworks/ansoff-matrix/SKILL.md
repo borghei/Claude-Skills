@@ -24,7 +24,7 @@ metadata:
 
 The agent uses the product/market matrix to force an explicit choice between four growth bets of increasing risk. Market penetration (existing product, existing market) carries the least risk, diversification (new product, new market) the most; market and product development sit between. Quadrant tactics, the risk ladder and misclassification patterns are in `references/ansoff-matrix-deep.md`.
 
-**Done looks like:** "existing market" and "existing product" defined in a sentence each; every initiative in one quadrant with investment, expected return, a 1-5 risk score, an owner and a rationale; the mix compared with the stage target and every drift over 20 points explained; `ansoff_growth_scorer.py` exits 0.
+**Done looks like:** "existing market" and "existing product" defined in a sentence each; every initiative in one quadrant with investment, expected return, a 1-5 risk score, an owner and a rationale; the mix compared with the stage target and every drift over 20 points explained; `ansoff_growth_scorer.py` prints PASS.
 
 ## When to Use
 
@@ -45,27 +45,34 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Balanced growth-stage portfolio: exit 0
 python3 project-management/strategy-frameworks/ansoff-matrix/scripts/ansoff_growth_scorer.py \
-  --input project-management/strategy-frameworks/ansoff-matrix/assets/sample_initiatives.json --format markdown
+  project-management/strategy-frameworks/ansoff-matrix/assets/sample_initiatives_flawed.json
 ```
 
-```bash
-# Invalid quadrant, low-risk diversification, return below investment: exit 1
-python3 project-management/strategy-frameworks/ansoff-matrix/scripts/ansoff_growth_scorer.py \
-  --input project-management/strategy-frameworks/ansoff-matrix/assets/sample_initiatives_flawed.json --format markdown
+Real output (excerpt, exit 1):
+
+```
+## Findings: fail 1 | warn 9 | info 2
+| fail | Grow the core | invalid quadrant: 'core' | set quadrant to one of: ... |
+| warn | Acquire a consulting firm | Q4 with risk_score 2: usually misclassified or under-assessed | re-test the quadrant ... or raise risk_score to 4-5 |
+| warn | (mix) | Q3: Product Development at 54.5% vs target 20%: drift +34.5pp (limit 20pp, heuristic) | move about $3,795,000 out of Q3 ... |
+
+FIX 10 issues
 ```
 
-```bash
-# Input schema and flags
-python3 project-management/strategy-frameworks/ansoff-matrix/scripts/ansoff_growth_scorer.py --help
-```
+`assets/sample_initiatives.json` (balanced growth-stage portfolio) prints `PASS`, exit 0. Add `--format json` for machine output, `--help` for the input schema.
 
 ## Tools Overview
 
-`ansoff_growth_scorer.py` is the quality gate for this skill. **What the scorer checks:** a valid quadrant per initiative (fail otherwise); missing investment, return, rationale or owner; risk scores that contradict the quadrant (low-risk diversification, maximum-risk product development); expected return below investment; drift over 20 points from the target mix; diversification above 25%; penetration above 85% past the early stage. It classifies nothing itself: you assign the quadrant.
+`ansoff_growth_scorer.py INPUT [--format text|json] [--output FILE]` (`--input FILE` and `--json` also work). It reads your initiatives, reports how many it read and classified, and checks: a valid quadrant per initiative; missing or non-numeric investment, return, risk (1-5), rationale or owner; risk scores that contradict the quadrant; expected return below investment; drift over 20 points from the target mix (internal heuristic); diversification above 25%; penetration above 85% past the early stage. Every finding quotes the value and gives a fix, plus a rebalance table in USD and at most three next actions. It classifies nothing itself: you assign the quadrant. Missing numbers are reported and excluded, never scored as zero. `company_stage` (or your own `target_mix`) is required; no stage is assumed.
 
-**Exit codes:** `0` no fail findings · `1` at least one fail (no initiatives, an invalid quadrant, a `target_mix` that does not sum to 100) · `2` unreadable file, invalid JSON or a top level that is not an object. JSON by default, `--format markdown`, `--output FILE`.
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | PASS: no fail or warn findings (info notes do not gate) |
+| 1 | FIX n issues: at least one fail or warn finding (invalid quadrant, non-numeric value, mix drift, ...) |
+| 2 | Unusable input: missing file, invalid JSON, not an object, no initiatives, missing or unknown `company_stage` without `target_mix`, `target_mix` not summing to 100, no positive investment |
 
 ## Workflow
 
@@ -73,7 +80,7 @@ python3 project-management/strategy-frameworks/ansoff-matrix/scripts/ansoff_grow
 2. **Classify each initiative.** A different geography, vertical, size band or buyer persona is a new market; if it needs a different sales motion or channel, treat it as new. A new SKU, module, value proposition or underlying technology is a new product; a feature or pricing tier of the same product is not. "Adjacent" often hides diversification.
 3. **Size each bet:** investment, expected return, risk (1-5), time to revenue, owner, rationale.
 4. **Compare the mix with the stage target.** The defaults are a heuristic starting point, not a standard: early 75/10/15/0, growth 50/25/20/5, mature 35/27/28/10, declining 25/25/35/15 (penetration / market dev / product dev / diversification, % of investment). Put your own split in `target_mix` when leadership has one.
-5. **Audit.** Write the bets as JSON (schema in `--help`; `assets/sample_initiatives.json` is a complete example) and run the scorer. It must pass with no fail findings; then verify that each drift is either fixed or explained in the plan.
+5. **Audit.** Write the bets as JSON (schema in `--help`; `assets/sample_initiatives.json` is a complete example) and run the scorer. It must print PASS; then verify that each drift is either fixed or explained in the plan.
 
 ## Anti-Patterns
 
@@ -118,8 +125,9 @@ python3 project-management/strategy-frameworks/ansoff-matrix/scripts/ansoff_grow
 | File | Purpose |
 |------|---------|
 | `scripts/ansoff_growth_scorer.py` | Quadrant mix audit and misclassification flags |
-| `assets/sample_initiatives.json` | Five growth-stage bets; exits 0 |
+| `assets/sample_initiatives.json` | Five growth-stage bets; prints PASS (exit 0) |
 | `assets/sample_initiatives_flawed.json` | Misclassified and invalid bets; exits 1 |
+| `assets/malformed_initiatives.json` | Truncated JSON; exits 2 |
 | `assets/ansoff_template.md` | Fill-in template |
 
 ## Reference Documentation

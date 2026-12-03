@@ -1,0 +1,155 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/database_migration_tool.py",
+      "args": [
+        "assets/sound_schema.sql",
+        "--analyze"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/database_migration_tool.py",
+      "args": [
+        "assets/sample_schema.sql",
+        "--analyze"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/database_migration_tool.py",
+      "args": [
+        "assets/flawed_schema.sql",
+        "--analyze"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/database_migration_tool.py",
+      "args": [
+        "assets/malformed_schema.sql",
+        "--analyze"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/database_migration_tool.py",
+      "args": [
+        "assets/flawed_schema.sql",
+        "--analyze",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/database_migration_tool.py",
+      "args": [
+        "assets/sample_schema.sql",
+        "--suggest-indexes"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/database_migration_tool.py",
+      "args": [
+        "assets/sound_schema.sql",
+        "--suggest-indexes"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/database_migration_tool.py",
+      "args": [
+        "assets/sample_schema.sql",
+        "--compare",
+        "assets/schema_v2.sql"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/database_migration_tool.py",
+      "args": [
+        "assets/sample_schema.sql",
+        "--compare",
+        "assets/malformed_schema.sql"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/api_scaffolder.py",
+      "args": [
+        "assets/sample_openapi.json",
+        "--output",
+        "out"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/api_scaffolder.py",
+      "args": [
+        "assets/sample_openapi.json",
+        "--framework",
+        "fastify",
+        "--output",
+        "out",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/api_scaffolder.py",
+      "args": [
+        "assets/empty_paths_openapi.json",
+        "--output",
+        "out"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/api_scaffolder.py",
+      "args": [
+        "assets/malformed_openapi.json",
+        "--output",
+        "out"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/api_load_tester.py",
+      "args": [
+        "http://127.0.0.1:1/",
+        "--duration",
+        "1",
+        "--concurrency",
+        "2"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/api_load_tester.py",
+      "args": [
+        "http://127.0.0.1:1/",
+        "--duration",
+        "1",
+        "--concurrency",
+        "2",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/api_load_tester.py",
+      "args": [
+        "not-a-url"
+      ],
+      "exit": 2
+    }
+  ]
+}

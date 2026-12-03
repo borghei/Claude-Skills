@@ -14,7 +14,8 @@ Usage:
     python3 hook_classifier.py --input swipe.json --fold-chars 200 --summary-only
 
 Exit codes:
-    0  posts classified
+    0  every post matched a reusable pattern
+    1  at least one post is unclassified or opens with a caution-class pattern
     2  bad input (missing, empty, unreadable or malformed file; no posts found)
 """
 
@@ -63,10 +64,16 @@ def load_posts(path_arg: str) -> List[Dict[str, str]]:
             fail("JSON input must be a list of {\"label\", \"text\"} objects, or an object "
                  "with a 'posts' list.")
         for index, row in enumerate(rows, 1):
-            text = row.get("text", "") if isinstance(row, dict) else str(row)
-            label = row.get("label", "") if isinstance(row, dict) else ""
-            if str(text).strip():
-                posts.append({"label": str(label) or f"post {index}", "text": str(text).strip()})
+            if isinstance(row, str):
+                text, label = row, ""
+            elif isinstance(row, dict) and isinstance(row.get("text", ""), str) \
+                    and isinstance(row.get("label", ""), str):
+                text, label = row.get("text", ""), row.get("label", "")
+            else:
+                fail(f"entry {index} must be a string or a {{\"label\", \"text\"}} object "
+                     "with string values.")
+            if text.strip():
+                posts.append({"label": label or f"post {index}", "text": text.strip()})
     else:
         for index, chunk in enumerate(re.split(r"(?m)^\s*-{3,}\s*$", raw), 1):
             rows = [ln for ln in chunk.strip().splitlines()]
@@ -178,6 +185,7 @@ def output(results: List[Dict[str, Any]], summary: Dict[str, Any], fmt: str,
            summary_only: bool) -> None:
     """Print per-post analysis and the swipe-file summary as JSON or text."""
     if fmt == "json":
+        summary["verdict"] = "FIX" if summary["caution_patterns"] + summary["unclassified"] else "PASS"
         print(json.dumps({"summary": summary, "posts": [] if summary_only else results},
                          indent=2, ensure_ascii=False))
         return
@@ -203,13 +211,17 @@ def output(results: List[Dict[str, Any]], summary: Dict[str, Any], fmt: str,
     print("Closes: " + ", ".join(f"{k} {v}" for k, v in summary["close_mix"].items()))
     print(f"Caution-class openings: {summary['caution_patterns']}   "
           f"Unclassified: {summary['unclassified']}")
+    flagged = summary["caution_patterns"] + summary["unclassified"]
+    print(f"FIX {flagged} of {summary['posts']} openings: study the unclassified and "
+          "caution-class ones by hand, do not reuse them" if flagged
+          else f"PASS: {summary['posts']} of {summary['posts']} openings match a reusable pattern")
 
 
 def main() -> None:
     """Parse arguments, classify every post and print the analysis."""
     parser = argparse.ArgumentParser(
         description="Extract and classify the opening pattern of saved LinkedIn posts (offline).",
-        epilog="Exit codes: 0 posts classified, 2 bad input. Classification is a "
+        epilog="Exit codes: 0 all reusable, 1 unclassified or caution-class openings found, 2 bad input. Classification is a "
                "keyword heuristic: check low-confidence results by eye.")
     parser.add_argument("--input", required=True,
                         help="Text file of posts separated by '---' lines (optional '# label' "
@@ -227,7 +239,9 @@ def main() -> None:
     if args.fold_chars < 1 or not 0 <= args.min_confidence <= 1:
         fail("--fold-chars must be positive and --min-confidence between 0 and 1.")
     results = [analyse(p, args.fold_chars, args.min_confidence) for p in load_posts(args.input)]
-    output(results, summarise(results), args.format, args.summary_only)
+    summary = summarise(results)
+    output(results, summary, args.format, args.summary_only)
+    sys.exit(1 if summary["caution_patterns"] + summary["unclassified"] else 0)
 
 
 if __name__ == "__main__":

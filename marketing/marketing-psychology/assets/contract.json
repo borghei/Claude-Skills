@@ -1,0 +1,108 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/psy_common.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/persuasion_auditor.py",
+      "args": [
+        "assets/sample_copy.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/persuasion_auditor.py",
+      "args": [
+        "assets/flawed_copy.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/persuasion_auditor.py",
+      "args": [
+        "assets/malformed_copy.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/persuasion_auditor.py",
+      "args": [
+        "assets/flawed_copy.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/cognitive_bias_checker.py",
+      "args": [
+        "assets/sample_copy.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/cognitive_bias_checker.py",
+      "args": [
+        "assets/flawed_copy.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/cognitive_bias_checker.py",
+      "args": [
+        "assets/malformed_copy.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/cognitive_bias_checker.py",
+      "args": [
+        "assets/flawed_copy.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/pricing_psychology_analyzer.py",
+      "args": [
+        "assets/sample_pricing.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/pricing_psychology_analyzer.py",
+      "args": [
+        "assets/flawed_pricing.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/pricing_psychology_analyzer.py",
+      "args": [
+        "assets/malformed_pricing.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/pricing_psychology_analyzer.py",
+      "args": [
+        "assets/flawed_pricing.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/pricing_psychology_analyzer.py",
+      "args": [
+        "--demo"
+      ],
+      "exit": 1
+    }
+  ]
+}

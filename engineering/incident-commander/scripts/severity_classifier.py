@@ -290,6 +290,19 @@ class SLAImpact:
 
 # ---------- Input Parsing -----------------------------------------------------
 
+IMPACT_FIELDS = {
+    "revenue_impact", "affected_users_percentage", "affected_regions", "data_integrity_risk",
+    "security_breach", "customer_facing", "degradation_type", "workaround_available",
+}
+
+
+def _num(value: Any) -> float:
+    try:
+        return float(str(value).strip().rstrip("%"))
+    except ValueError:
+        raise ValueError("'affected_users_percentage' must be a number, got %r." % (value,))
+
+
 def parse_incident_data(raw: Dict[str, Any]) -> Tuple[Dict, ImpactAssessment, Dict, Dict]:
     """
     Validate and normalise raw JSON input into typed structures.
@@ -297,14 +310,23 @@ def parse_incident_data(raw: Dict[str, Any]) -> Tuple[Dict, ImpactAssessment, Di
     Returns:
         (incident_info, impact_assessment, signals, context)
     """
+    if not isinstance(raw, dict):
+        raise ValueError("Input must be a JSON object with 'incident' and 'impact' keys, got %s."
+                         % type(raw).__name__)
     incident = raw.get("incident", {})
-    if not incident:
-        raise ValueError("Input must contain an 'incident' key with title and description.")
+    if not isinstance(incident, dict) or not incident:
+        raise ValueError("Input must contain an 'incident' object with title and description.")
 
     impact_raw = raw.get("impact", {})
+    if not isinstance(impact_raw, dict) or not (set(impact_raw) & IMPACT_FIELDS):
+        raise ValueError("Input has no usable 'impact' data (need at least one of: %s). "
+                         "Severity is not scored from an incident title alone."
+                         % ", ".join(sorted(IMPACT_FIELDS)))
+    if not isinstance(raw.get("signals", {}), dict) or not isinstance(raw.get("context", {}), dict):
+        raise ValueError("'signals' and 'context' must be JSON objects.")
     impact = ImpactAssessment(
         revenue_impact=impact_raw.get("revenue_impact", "none"),
-        affected_users_percentage=float(impact_raw.get("affected_users_percentage", 0)),
+        affected_users_percentage=_num(impact_raw.get("affected_users_percentage", 0)),
         affected_regions=impact_raw.get("affected_regions", []),
         data_integrity_risk=bool(impact_raw.get("data_integrity_risk", False)),
         security_breach=bool(impact_raw.get("security_breach", False)),
@@ -1155,7 +1177,7 @@ examples:
   %(prog)s incident.json --fail-on SEV2   # exit 1 when SEV1 or SEV2
 
 exit codes: 0 classified (any severity), 1 severity at or above --fail-on,
-            2 bad input (missing file, invalid JSON, missing incident fields)
+            2 bad input (missing file, invalid JSON, wrong shape, no impact data)
 """,
     )
 
@@ -1203,7 +1225,7 @@ exit codes: 0 classified (any severity), 1 severity at or above --fail-on,
     # -- Parse and validate --
     try:
         incident, impact, signals, context = parse_incident_data(raw_data)
-    except ValueError as exc:
+    except (ValueError, TypeError, AttributeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(2)
 
@@ -1223,6 +1245,18 @@ exit codes: 0 classified (any severity), 1 severity at or above --fail-on,
     else:
         output = format_text(incident, severity_score, escalation, action_plan, sla_impact)
 
+    level_name = str(getattr(severity_score.severity_level, "value", severity_score.severity_level)).upper().replace("-", "")
+    given = sorted(set(raw_data["impact"]) & IMPACT_FIELDS)
+    absent = sorted(IMPACT_FIELDS - set(given))
+    read_note = ("Read: impact fields given: %s. Not provided (defaults assumed): %s."
+                 % (", ".join(given), ", ".join(absent) or "none"))
+    if args.output_format == "json":
+        doc = json.loads(output)
+        doc["input_read"] = {"impact_fields_given": given, "impact_fields_defaulted": absent}
+        doc["verdict"] = level_name
+        output = json.dumps(doc, indent=2)
+    else:
+        output = output.rstrip("\n") + "\n\n" + read_note + "\nVERDICT: " + level_name
     print(output)
 
     # -- Exit code: 0 = classified; 1 only when an explicit --fail-on gate is met --

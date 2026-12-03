@@ -1,0 +1,3 @@
+{"jobId": "job_slow", "duration": 300000, "numStages": 5, "numTasks": 200, "shuffleReadBytes": 5368709120,
+ "shuffleWriteBytes": 21474836480, "inputBytes": 10737418240, "outputBytes": 1073741824, "gcTime": 90000,
+ "failedTasks": 12, "speculativeTasks": 5, "skewRatio": 9.0}

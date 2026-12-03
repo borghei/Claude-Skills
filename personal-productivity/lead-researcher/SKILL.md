@@ -1,8 +1,9 @@
 ---
 name: lead-researcher
 description: >
-  Qualify and prioritize sales leads against an ICP, score lead lists, and
-  draft personalized outreach hooks. Use when building a target account list,
+  Scores a leads CSV against an ICP JSON file, tiers each lead (A/B/C,
+  unscored, disqualified), reports missing data and drafts an opener from the
+  strongest matched signal. Use when building a target account list,
   qualifying inbound leads, prepping for outreach, or scoring prospects.
 license: MIT + Commons Clause
 metadata:
@@ -66,7 +67,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 2. Save your lead list as a CSV with columns: `company,industry,size,country,website,signals`
 3. Run the qualifier:
    ```bash
-   python scripts/lead_qualifier.py icp.json leads.csv
+   python3 scripts/lead_qualifier.py icp.json leads.csv
    ```
 4. Review the ranked output — top 20% is your A-tier outreach list
 
@@ -81,9 +82,9 @@ Ask about the two or three inputs that matter most for this request, not the who
 **Steps:**
 1. Build your ICP in `icp.json` — see `assets/icp_schema.json` for the full schema
 2. Capture leads in a CSV with at minimum: `company,industry,size,country`
-3. Run: `python scripts/lead_qualifier.py icp.json leads.csv`
+3. Run: `python3 scripts/lead_qualifier.py icp.json leads.csv`
 4. Sort the result by `score` (highest first); the top 20% is your A-tier
-5. Discard everything below the disqualification threshold rather than mass-emailing
+5. Drop disqualified and C-tier leads, and fill missing data on unscored ones, rather than mass-emailing
 
 **Expected Output:** Ranked list with score, tier (A/B/C/disqualified), and reason per lead.
 
@@ -125,22 +126,36 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### lead_qualifier.py
 
-Reads an ICP JSON file and a leads CSV, returns a scored & tiered list.
+Reads an ICP JSON file and a leads CSV, returns a scored and tiered list.
 
 ```bash
-# Human-readable
-python scripts/lead_qualifier.py icp.json leads.csv
+python3 scripts/lead_qualifier.py assets/sample_icp.json assets/flawed_leads.csv
+python3 scripts/lead_qualifier.py assets/sample_icp.json assets/flawed_leads.csv --format json
+```
 
-# JSON for programmatic use
-python scripts/lead_qualifier.py icp.json leads.csv --json
+Real output (excerpt):
+
+```
+Read 4 leads; columns: company, industry, size, country, signals
+[C] Tiny Tools  score 40.0
+    why: fails: size=12 (needs size in [100, 2000]); country=Australia (needs country in ['US', 'UK', 'DE'])
+[disqualified] Fedline  score -
+    why: industry=Government contractor hits disqualifier industry in ['government', 'defense']
+[unscored] Mystery Co  score -
+    why: missing data for must-have field(s): country, industry, size
+FIX 3 lead(s)  (A 1, B 0, C 1, unscored 1, disqualified 1)
 ```
 
 **Scoring model:**
-- Each ICP attribute has a weight (default 10) and direction (must / nice / disqualify)
-- Must-have hits: full weight
-- Nice-to-have hits: half weight
-- Disqualifier hits: lead drops out of consideration entirely
-- Score is normalized to 0-100
+- Rules carry a weight (default 10 must-have, 5 nice-to-have, which counts at half weight). A rule with `min`/`max` is a numeric band on any field; otherwise `value` is matched as a whole word or phrase, case-insensitive ("us" does not match "Australia").
+- Disqualifier hit: the lead is `disqualified` with no score.
+- Blank cells are missing data, not misses: they are excluded from the score and listed per lead. If more than half of the must-have weight is missing, the lead is `unscored`.
+- Score is 0-100. Tier cut-offs A >= 75 and B >= 50 are internal heuristics, not benchmarks; tune them against your own closed-won and closed-lost accounts.
+- A-tier leads get a paste-ready opener built from the strongest matched nice-to-have value. Verify that signal before sending.
+
+**Exit codes:** `0` every lead is A or B with no missing data; `1` at least one lead is C, unscored, disqualified or has missing data; `2` unusable input (invalid ICP, ICP without `must_have`, empty or unreadable CSV, CSV with none of the ICP's fields). `--json` is kept as an alias for `--format json`.
+
+Samples: `assets/sample_icp.json` with `sample_leads.csv` (exit 0), `flawed_leads.csv` (exit 1), `malformed_leads.csv` (exit 2); `assets/malformed_icp.json` (exit 2).
 
 ---
 
@@ -152,6 +167,7 @@ python scripts/lead_qualifier.py icp.json leads.csv --json
 
 ## Templates
 
+- **`assets/sample_icp.json`** — working ICP used by the samples
 - **`assets/icp_schema.json`** — JSON schema for an ICP definition file
 - **`assets/outreach_template.md`** — Cold-touch email template with placeholder slots tied to ICP signals
 

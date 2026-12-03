@@ -177,7 +177,7 @@ def escalate(findings: List[dict], refusals: Set[str]) -> int:
 
 def main(argv: Optional[List[str]] = None) -> int:
     p = argparse.ArgumentParser(description="Report literal values outside the context file's visual system.")
-    p.add_argument("--input", nargs="+", required=True, help="Markup or stylesheet files")
+    R.add_inputs(p, what="markup or stylesheet file(s)")
     p.add_argument("--context", required=True, help="Path to interface-context.md")
     p.add_argument("--format", choices=("text", "json"), default="text", help="Output format")
     args = p.parse_args(argv)
@@ -185,8 +185,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         cat = R.load_catalog()
         system = load_context(args.context)
         findings: List[dict] = []
-        for raw in args.input:
-            findings += drift_file(Path(raw).read_text(encoding="utf-8-sig"), raw, system, cat)
+        for raw in R.inputs(args, p):
+            findings += drift_file(R.read_usable(raw), raw, system, cat)
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

@@ -6,10 +6,14 @@ and scores entries by relevance to a query using TF-IDF-inspired ranking.
 Designed for the Context Engine's Session Memory and Knowledge Base layers.
 
 Usage:
-    python memory_indexer.py path/to/knowledge_base --query "authentication flow"
-    python memory_indexer.py path/to/memory_dir --query "deployment" --top 5 --json
-    python memory_indexer.py path/to/dir --index-only --json
-    python memory_indexer.py path/to/dir --stats
+    python3 memory_indexer.py path/to/knowledge_base --query "authentication flow"
+    python3 memory_indexer.py path/to/memory_dir --query "deployment" --top 5 --format json
+    python3 memory_indexer.py path/to/dir --index-only
+    python3 memory_indexer.py path/to/dir --stats
+
+Exit codes: 0 query matched (or --index-only/--stats succeeded), 1 query matched nothing,
+2 unusable input (not a directory, nothing indexable, empty query, --top < 1).
+Matching is lexical (TF-IDF style); it finds words, not meaning.
 """
 
 import argparse
@@ -121,10 +125,15 @@ def extract_sections(content):
 def build_file_entry(file_path):
     """Build an index entry for a single file."""
     try:
-        with open(file_path, "r", encoding="utf-8", errors="replace") as f:
-            content = f.read()
-    except (OSError, IOError) as e:
+        with open(file_path, "rb") as f:
+            raw = f.read()
+    except (OSError, IOError):
         return None
+    if b"\0" in raw[:4096]:
+        return None  # binary
+    content = raw.decode("utf-8", errors="replace")
+    if not content.strip():
+        return None  # empty
 
     stat = os.stat(file_path)
     sections = extract_sections(content)
@@ -228,6 +237,20 @@ def build_index(directory, max_files=500):
     return entries, dict(doc_freq)
 
 
+def best_line(path, query_set):
+    """First line of the file containing the most distinct query terms (quoted in results)."""
+    best, best_n = "", 0
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            for lineno, line in enumerate(f, 1):
+                n = len(query_set & set(tokenize(line)))
+                if n > best_n:
+                    best, best_n = f"line {lineno}: {line.strip()[:160]}", n
+    except OSError:
+        pass
+    return best
+
+
 def score_query(query, entries, doc_freq):
     """Score all entries against a query using TF-IDF-inspired ranking."""
     query_tokens = tokenize(query)
@@ -273,8 +296,10 @@ def score_query(query, entries, doc_freq):
                 if query_set & set(sec_terms):
                     matched_sections.append(sec_name)
 
+            snippet = best_line(entry["path"], set(query_tokens))
             results.append({
                 "path": entry["path"],
+                "snippet": snippet,
                 "title": entry["title"],
                 "score": round(score, 4),
                 "matched_terms": list(set(matched_terms)),
@@ -327,6 +352,8 @@ def format_search_results(results, query, top_n):
     if not results:
         lines.append("\n  No matching entries found.")
         lines.append("")
+        lines.append("FIX 1 issue: no entry contains the query terms. Try other words from the notes, "
+                     "or run with --index-only to see what is indexed.")
         return "\n".join(lines)
 
     shown = results[:top_n]
@@ -338,12 +365,15 @@ def format_search_results(results, query, top_n):
         lines.append(f"     Path: {r['path']}")
         lines.append(f"     Score: {r['score']:.4f}  |  Age: {r['days_old']}d ({r['freshness']})")
         lines.append(f"     Matched: {', '.join(r['matched_terms'])}")
+        if r.get("snippet"):
+            lines.append(f"     Quote:   {r['snippet']}")
         if r["matched_sections"]:
             lines.append(f"     Sections: {', '.join(r['matched_sections'][:5])}")
         lines.append("")
 
-    lines.append(f"  Legend: [+] fresh (<7d)  [~] aging (7-30d)  [-] stale (>30d)")
+    lines.append(f"  Legend: [+] fresh (<7d)  [~] aging (7-30d)  [-] stale (>30d), by file modification time")
     lines.append("")
+    lines.append(f"PASS: {len(results)} matching file(s)")
     return "\n".join(lines)
 
 
@@ -393,23 +423,31 @@ def main():
     parser.add_argument("--index-only", action="store_true", help="Build and display the index without searching")
     parser.add_argument("--stats", action="store_true", help="Show index statistics")
     parser.add_argument("--max-files", type=int, default=500, help="Maximum files to index (default: 500)")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output results as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", dest="json_output", help="Alias for --format json")
 
     args = parser.parse_args()
+    if args.format == "json":
+        args.json_output = True
 
     if not os.path.isdir(args.directory):
-        print(f"Error: '{args.directory}' is not a directory", file=sys.stderr)
+        print(f"BLOCKED: '{args.directory}' is not a directory", file=sys.stderr)
         sys.exit(2)
 
-    if not args.query and not args.index_only and not args.stats:
-        parser.print_help()
-        print("\nError: Provide --query, --index-only, or --stats", file=sys.stderr)
+    if args.query is None and not args.index_only and not args.stats:
+        print("BLOCKED: provide --query, --index-only, or --stats", file=sys.stderr)
+        sys.exit(2)
+    if args.query is not None and not tokenize(args.query):
+        print("BLOCKED: --query has no searchable words", file=sys.stderr)
+        sys.exit(2)
+    if args.top < 1:
+        print("BLOCKED: --top must be at least 1", file=sys.stderr)
         sys.exit(2)
 
     entries, doc_freq = build_index(args.directory, max_files=args.max_files)
 
     if not entries:
-        print(f"No indexable files found in '{args.directory}'", file=sys.stderr)
+        print(f"BLOCKED: no indexable files in '{args.directory}'", file=sys.stderr)
         sys.exit(2)
 
     if args.stats:
@@ -449,12 +487,14 @@ def main():
         if args.json_output:
             output = {
                 "query": args.query,
+                "verdict": "PASS" if results else "FIX",
                 "total_matches": len(results),
                 "results": results[:args.top],
             }
             print(json.dumps(output, indent=2))
         else:
             print(format_search_results(results, args.query, args.top))
+        sys.exit(0 if results else 1)
 
 
 if __name__ == "__main__":

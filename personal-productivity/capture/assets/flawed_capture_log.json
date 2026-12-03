@@ -1,0 +1,7 @@
+{"items": [
+  {"id": "F1", "text": "taxes", "captured_at": "2026-06-01", "source": "notebook"},
+  {"id": "F2", "text": "Think about the pricing page rewrite", "captured_at": "2026-05-28", "source": "shower-thought"},
+  {"id": "F3", "text": "Follow up with the landlord", "captured_at": "2026-07-02", "source": "phone-voice-memo"},
+  {"id": "F4", "text": "Q3 offsite stuff", "captured_at": "2026-06-20", "source": "meeting"},
+  {"id": "F5", "text": "Call the dentist", "captured_at": "2026-07-20", "source": "inbox"}
+]}

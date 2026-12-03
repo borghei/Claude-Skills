@@ -1,0 +1,8 @@
+{
+  "orchestrator": {"role": "lead", "tier": "frontier", "calls": 8, "input_tokens": 20000, "output_tokens": 6000, "effort": 1.0},
+  "subagents": [
+    {"role": "researcher", "tier": "frontier", "calls": 4, "input_tokens": 12000, "output_tokens": 3000, "effort": 1.0}
+  ],
+  "baseline_tier": "standard",
+  "baseline_context_multiplier": 1.0
+}

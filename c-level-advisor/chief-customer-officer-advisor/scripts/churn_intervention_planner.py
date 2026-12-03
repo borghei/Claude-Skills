@@ -1,38 +1,25 @@
 #!/usr/bin/env python3
-"""
-churn_intervention_planner.py — Prioritize at-risk accounts and recommend
-interventions matched to risk driver and segment tier.
+"""churn_intervention_planner.py - rank at-risk accounts and match interventions.
 
-Reads a JSON of at-risk accounts; scores priority by ARR x risk x recoverability;
-picks intervention(s) from a catalog keyed by primary driver and segment;
-emits ordered list with owner and SLA.
+Reads a JSON file (or stdin) of accounts. Required per account: id, name, segment
+(enterprise|mid-market|smb|plg), arr_usd, health (red|yellow|green), risk_drivers
+(non-empty list from the catalog; an empty list is exit 2 because no
+intervention can be matched without a driver), days_to_renewal. Optional: last_touch_days_ago,
+exec_sponsor_engaged, support_open_p1. Optional fields left out are not assumed;
+the recoverability factor that needs them is skipped and the account says so.
 
-Stdlib only. JSON or markdown output.
+The priority score is an internal heuristic (segment x health x renewal urgency x
+ARR), shown for ranking only. Recoverability (0-1) is reported beside it and
+does not lower the rank: the account that is hardest to save is not less urgent. Interventions come from a fixed
+catalog keyed by driver and segment, not from a prediction model.
+
+Exit codes: 0 no account needs escalation, 1 at least one account flagged,
+2 unusable input.
 
 Usage:
-    python3 churn_intervention_planner.py --input at_risk_accounts.json
-    python3 churn_intervention_planner.py --input at_risk_accounts.json --format markdown
-
-Input schema:
-{
-  "as_of": "2026-05-27",
-  "accounts": [
-      {
-          "id": "ACC-001",
-          "name": "Acme Inc",
-          "segment": "enterprise",          # enterprise|mid-market|smb|plg
-          "arr_usd": 250000,
-          "health": "red",                  # red|yellow|green
-          "risk_drivers": ["adoption-decline","sponsor-change"],
-          "days_to_renewal": 75,
-          "last_touch_days_ago": 28,
-          "exec_sponsor_engaged": false,
-          "support_open_p1": 0
-      }
-  ]
-}
+    python3 churn_intervention_planner.py at_risk_accounts.json
+    python3 churn_intervention_planner.py --input at_risk_accounts.json --format json
 """
-
 from __future__ import annotations
 
 import argparse
@@ -126,188 +113,195 @@ INTERVENTIONS: dict[str, list[dict[str, Any]]] = {
 }
 
 
-@dataclass
-class Account:
-    id: str
-    name: str
-    segment: str
-    arr_usd: float
-    health: str
-    risk_drivers: list[str]
-    days_to_renewal: int
-    last_touch_days_ago: int
-    exec_sponsor_engaged: bool
-    support_open_p1: int
-    priority_score: float = 0.0
-    recoverability: float = 0.0
-    interventions: list[dict[str, Any]] = field(default_factory=list)
+
+class BadInput(Exception):
+    pass
 
 
-def compute_recoverability(acct: Account) -> float:
-    """0-1; higher = more recoverable based on time + sponsor + support state."""
-    base = 0.5
-    if acct.days_to_renewal > 90:
-        base += 0.2
-    elif acct.days_to_renewal > 60:
-        base += 0.1
-    elif acct.days_to_renewal < 30:
-        base -= 0.2
-    if acct.exec_sponsor_engaged:
-        base += 0.15
+SEGMENTS = list(SEGMENT_TIER_FACTOR)
+HEALTHS = list(HEALTH_FACTOR)
+
+
+def need(r: dict, k: str, i: int):
+    if k not in r or r[k] is None or r[k] == "":
+        raise BadInput(f"accounts[{i}] is missing required field '{k}'")
+    return r[k]
+
+
+def to_num(v: Any, path: str, lo: float = 0) -> float:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v < lo:
+        raise BadInput(f"{path} must be a number >= {lo}, got {v!r}")
+    return float(v)
+
+
+def recoverability(a: dict) -> tuple[float, list[str]]:
+    """0-1 heuristic; only factors whose inputs were supplied are applied."""
+    base, notes = 0.5, []
+    d = a["days_to_renewal"]
+    base += 0.2 if d > 90 else 0.1 if d > 60 else -0.2 if d < 30 else 0
+    if a.get("exec_sponsor_engaged") is None:
+        notes.append("exec_sponsor_engaged not supplied; sponsor factor skipped")
     else:
-        base -= 0.1
-    if acct.last_touch_days_ago > 60:
+        base += 0.15 if a["exec_sponsor_engaged"] else -0.1
+    if a.get("last_touch_days_ago") is None:
+        notes.append("last_touch_days_ago not supplied; touch factor skipped")
+    elif a["last_touch_days_ago"] > 60:
         base -= 0.15
-    if acct.support_open_p1 > 0:
+    if a.get("support_open_p1") is None:
+        notes.append("support_open_p1 not supplied; support factor skipped")
+    elif a["support_open_p1"] > 0:
         base -= 0.1
-    return max(0.0, min(1.0, base))
+    return max(0.0, min(1.0, base)), notes
 
 
-def compute_priority(acct: Account) -> float:
-    """Higher = more urgent."""
-    tier = SEGMENT_TIER_FACTOR.get(acct.segment, 0.5)
-    health = HEALTH_FACTOR.get(acct.health, 0.5)
-    urgency = 1.0
-    if acct.days_to_renewal <= 30:
-        urgency = 1.5
-    elif acct.days_to_renewal <= 60:
-        urgency = 1.2
-    elif acct.days_to_renewal <= 90:
-        urgency = 1.0
-    else:
-        urgency = 0.8
-    arr_score = min(1.0, acct.arr_usd / 500_000.0)
-    return round(tier * health * urgency * (0.3 + 0.7 * arr_score) * acct.recoverability, 4)
+def priority(a: dict) -> float:
+    """Exposure x urgency. Recoverability is shown beside it, never multiplied in:
+    a hard-to-save account is more urgent, not less."""
+    d = a["days_to_renewal"]
+    urgency = 1.5 if d <= 30 else 1.2 if d <= 60 else 1.0 if d <= 90 else 0.8
+    arr = min(1.0, a["arr_usd"] / 500_000.0)
+    return round(SEGMENT_TIER_FACTOR[a["segment"]] * HEALTH_FACTOR[a["health"]] * urgency * (0.3 + 0.7 * arr), 4)
 
 
-def pick_interventions(acct: Account) -> list[dict[str, Any]]:
-    picks: list[dict[str, Any]] = []
-    for driver in acct.risk_drivers:
-        candidates = INTERVENTIONS.get(driver, [])
-        for c in candidates:
-            if acct.segment in c["applicable_segments"]:
-                picks.append({**c, "driver": driver})
-    # Dedupe by action text
-    seen = set()
-    deduped = []
-    for p in picks:
-        if p["action"] not in seen:
-            seen.add(p["action"])
-            deduped.append(p)
-    return deduped
-
-
-def plan(accounts: list[dict[str, Any]]) -> list[Account]:
-    out: list[Account] = []
-    for r in accounts:
-        a = Account(
-            id=r.get("id", ""),
-            name=r.get("name", ""),
-            segment=r.get("segment", "smb").lower(),
-            arr_usd=float(r.get("arr_usd", 0)),
-            health=r.get("health", "yellow").lower(),
-            risk_drivers=list(r.get("risk_drivers", []) or []),
-            days_to_renewal=int(r.get("days_to_renewal", 365) or 365),
-            last_touch_days_ago=int(r.get("last_touch_days_ago", 30) or 30),
-            exec_sponsor_engaged=bool(r.get("exec_sponsor_engaged", False)),
-            support_open_p1=int(r.get("support_open_p1", 0) or 0),
-        )
-        a.recoverability = compute_recoverability(a)
-        a.priority_score = compute_priority(a)
-        a.interventions = pick_interventions(a)
-        out.append(a)
-    out.sort(key=lambda x: x.priority_score, reverse=True)
+def pick(a: dict) -> list[dict[str, Any]]:
+    seen, out = set(), []
+    for drv in a["risk_drivers"]:
+        for c in INTERVENTIONS[drv]:
+            if a["segment"] in c["applicable_segments"] and c["action"] not in seen:
+                seen.add(c["action"])
+                out.append({"driver": drv, "action": c["action"], "owner": c["owner"], "sla_days": c["sla_days"]})
     return out
 
 
-def render_markdown(as_of: str, accounts: list[Account]) -> str:
-    lines = []
-    lines.append(f"# Churn Intervention Plan — {as_of or '(no date)'}")
-    lines.append(f"\nTotal at-risk accounts: {len(accounts)}\n")
-    total_arr = sum(a.arr_usd for a in accounts)
-    lines.append(f"ARR at risk: ${total_arr:,.0f}\n")
-    lines.append("## Prioritized account list")
-    lines.append("| Rank | Account | Segment | ARR | Health | DTR | Priority | Recoverability |")
-    lines.append("|------|---------|---------|-----|--------|-----|----------|----------------|")
-    for i, a in enumerate(accounts, start=1):
-        lines.append(
-            f"| {i} | {a.name} | {a.segment} | ${a.arr_usd:,.0f} | {a.health} | "
-            f"{a.days_to_renewal}d | {a.priority_score:.3f} | {a.recoverability:.2f} |"
-        )
-    lines.append("")
-    lines.append("## Recommended interventions per account")
-    for a in accounts:
-        lines.append(f"### {a.name} ({a.id}) — priority {a.priority_score:.3f}")
-        lines.append(f"_segment: {a.segment} | ARR: ${a.arr_usd:,.0f} | "
-                    f"health: {a.health} | renewal in {a.days_to_renewal} days_")
-        lines.append(f"Risk drivers: {', '.join(a.risk_drivers) or '(none provided)'}")
-        if a.interventions:
-            lines.append("\n**Interventions:**")
-            for iv in a.interventions:
-                lines.append(
-                    f"- ({iv['driver']}) {iv['action']} — owner: {iv['owner']}, SLA: {iv['sla_days']} days"
-                )
-        else:
-            lines.append("\n_No interventions matched; consider executive review._")
-        lines.append("")
-    return "\n".join(lines)
+def flags(a: dict, ivs: list) -> list[dict[str, str]]:
+    f = []
+    q = f"{a['name']} ({a['id']})"
+    if a["health"] == "red" and a["days_to_renewal"] <= 30:
+        f.append({"finding": f"{q}: health=red with days_to_renewal={a['days_to_renewal']} (rule: red and <=30 days)",
+                  "fix": "Take it to this week's save room; CCO or CRO calls the sponsor within 3 business days."})
+    if a.get("last_touch_days_ago") is not None and a["last_touch_days_ago"] > 60:
+        f.append({"finding": f"{q}: last_touch_days_ago={a['last_touch_days_ago']} (rule: >60 days)",
+                  "fix": "Book a call with the sponsor this week and log it; set a 30-day touch cadence."})
+    if a["segment"] == "enterprise" and a.get("exec_sponsor_engaged") is False:
+        f.append({"finding": f"{q}: enterprise account with exec_sponsor_engaged=false",
+                  "fix": "Assign an executive sponsor and schedule an exec-to-exec call within 14 days."})
+    if a.get("support_open_p1"):
+        f.append({"finding": f"{q}: support_open_p1={a['support_open_p1']} (rule: any open P1)",
+                  "fix": "Escalate the open P1 to the support lead and give the customer a dated update."})
+    if not ivs:
+        f.append({"finding": f"{q}: no catalog intervention for drivers {a['risk_drivers']} in segment '{a['segment']}'",
+                  "fix": "Run an executive review of this account and write a custom save plan."})
+    return f
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Prioritize at-risk accounts and recommend interventions",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--input", required=True, help="JSON file with at-risk accounts")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
+def plan(raw: dict) -> dict[str, Any]:
+    accts = raw.get("accounts")
+    if not isinstance(accts, list) or not accts:
+        raise BadInput("expected a non-empty 'accounts' list")
+    out = []
+    for i, r in enumerate(accts):
+        if not isinstance(r, dict):
+            raise BadInput(f"accounts[{i}] must be an object")
+        a = {"id": str(need(r, "id", i)), "name": str(need(r, "name", i))}
+        seg = str(need(r, "segment", i)).lower()
+        if seg not in SEGMENTS:
+            raise BadInput(f"accounts[{i}].segment {r['segment']!r} must be one of {', '.join(SEGMENTS)}")
+        h = str(need(r, "health", i)).lower()
+        if h not in HEALTHS:
+            raise BadInput(f"accounts[{i}].health {r['health']!r} must be one of {', '.join(HEALTHS)}")
+        drv = need(r, "risk_drivers", i)
+        if not isinstance(drv, list) or not drv:
+            raise BadInput(f"accounts[{i}].risk_drivers must be a non-empty list")
+        for d in drv:
+            if d not in INTERVENTIONS:
+                raise BadInput(f"accounts[{i}].risk_drivers has unknown driver {d!r}; known: {', '.join(INTERVENTIONS)}")
+        a.update(segment=seg, health=h, risk_drivers=list(drv),
+                 arr_usd=to_num(need(r, "arr_usd", i), f"accounts[{i}].arr_usd"),
+                 days_to_renewal=int(to_num(need(r, "days_to_renewal", i), f"accounts[{i}].days_to_renewal")))
+        if r.get("last_touch_days_ago") is not None:
+            a["last_touch_days_ago"] = int(to_num(r["last_touch_days_ago"], f"accounts[{i}].last_touch_days_ago"))
+        if r.get("exec_sponsor_engaged") is not None:
+            if not isinstance(r["exec_sponsor_engaged"], bool):
+                raise BadInput(f"accounts[{i}].exec_sponsor_engaged must be true or false")
+            a["exec_sponsor_engaged"] = r["exec_sponsor_engaged"]
+        if r.get("support_open_p1") is not None:
+            a["support_open_p1"] = int(to_num(r["support_open_p1"], f"accounts[{i}].support_open_p1"))
+        rec, notes = recoverability(a)
+        a["recoverability"] = round(rec, 2)
+        a["priority_score"] = priority(a)
+        a["interventions"] = pick(a)
+        a["flags"] = flags(a, a["interventions"])
+        a["notes"] = notes
+        out.append(a)
+    out.sort(key=lambda x: x["priority_score"], reverse=True)
+    nflags = sum(len(a["flags"]) for a in out)
+    nxt = []
+    for a in out:
+        if a["interventions"] and len(nxt) < 3:
+            iv = a["interventions"][0]
+            nxt.append(f"{a['name']}: {iv['action']} (owner {iv['owner']}, within {iv['sla_days']} days)")
+    return {"as_of": raw.get("as_of", ""), "accounts_read": len(out),
+            "total_arr_at_risk_usd": sum(a["arr_usd"] for a in out),
+            "score_note": "priority_score is an internal heuristic used for ranking only",
+            "verdict": "PASS: no account needs escalation" if not nflags else f"FIX {nflags} flags across {sum(1 for a in out if a['flags'])} accounts",
+            "accounts": out, "next_actions": nxt}
+
+
+def render_text(r: dict) -> str:
+    L = [f"# Churn intervention plan {r['as_of']}".rstrip(),
+         f"Read {r['accounts_read']} accounts; ARR at risk ${r['total_arr_at_risk_usd']:,.0f}.", "",
+         "| Rank | Account | Segment | ARR | Health | Renewal | Priority (heuristic) | Recoverability |",
+         "|---|---|---|---|---|---|---|---|"]
+    for i, a in enumerate(r["accounts"], 1):
+        L.append(f"| {i} | {a['name']} | {a['segment']} | ${a['arr_usd']:,.0f} | {a['health']} | {a['days_to_renewal']}d | {a['priority_score']:.3f} | {a['recoverability']:.2f} |")
+    L.append("")
+    for a in r["accounts"]:
+        L.append(f"## {a['name']} ({a['id']}) drivers: {', '.join(a['risk_drivers'])}")
+        for iv in a["interventions"]:
+            L.append(f"- ({iv['driver']}) {iv['action']}; owner {iv['owner']}; SLA {iv['sla_days']} days")
+        for f in a["flags"]:
+            L.append(f"- FLAG {f['finding']}. Fix: {f['fix']}")
+        for n in a["notes"]:
+            L.append(f"- note: {n}")
+        L.append("")
+    L += ["## Next actions"] + [f"{i}. {x}" for i, x in enumerate(r["next_actions"], 1)]
+    L += ["", r["verdict"]]
+    return "\n".join(L)
 
 
 def main() -> int:
-    args = parse_args()
+    p = argparse.ArgumentParser(description="Rank at-risk accounts and match interventions.")
+    p.add_argument("input_pos", nargs="?", metavar="INPUT", help="JSON file (or - for stdin)")
+    p.add_argument("--input", dest="input_opt", help="JSON file (or - for stdin)")
+    p.add_argument("--format", choices=["text", "json", "markdown"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output", help="write result to this file")
+    a = p.parse_args()
+    src = a.input_opt or a.input_pos
+    if not src:
+        print("error: no input given (pass a JSON file or --input -)", file=sys.stderr)
+        return 2
     try:
-        raw = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    except OSError as e:
+        text = sys.stdin.read() if src == "-" else Path(src).read_text(encoding="utf-8")
+        raw = json.loads(text)
+        if not isinstance(raw, dict):
+            raise BadInput("top level must be a JSON object with an 'accounts' list")
+        r = plan(raw)
+    except (OSError, UnicodeDecodeError) as e:
         print(f"error: cannot read input: {e}", file=sys.stderr)
         return 2
     except json.JSONDecodeError as e:
         print(f"error: invalid JSON: {e}", file=sys.stderr)
         return 2
-
-    accounts = plan(raw.get("accounts", []))
-
-    if args.format == "markdown":
-        out = render_markdown(raw.get("as_of", ""), accounts)
-    else:
-        out = json.dumps({
-            "as_of": raw.get("as_of", ""),
-            "total_accounts": len(accounts),
-            "total_arr_at_risk_usd": sum(a.arr_usd for a in accounts),
-            "accounts": [
-                {
-                    "id": a.id, "name": a.name, "segment": a.segment,
-                    "arr_usd": a.arr_usd, "health": a.health,
-                    "days_to_renewal": a.days_to_renewal,
-                    "last_touch_days_ago": a.last_touch_days_ago,
-                    "exec_sponsor_engaged": a.exec_sponsor_engaged,
-                    "support_open_p1": a.support_open_p1,
-                    "risk_drivers": a.risk_drivers,
-                    "priority_score": a.priority_score,
-                    "recoverability": a.recoverability,
-                    "interventions": a.interventions,
-                }
-                for a in accounts
-            ],
-        }, indent=2)
-
-    if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
-        print(f"wrote {args.output}", file=sys.stderr)
+    except BadInput as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    out = json.dumps(r, indent=2) if (a.json or a.format == "json") else render_text(r)
+    if a.output:
+        Path(a.output).write_text(out, encoding="utf-8")
     else:
         print(out)
-    return 0
+    return 1 if any(x["flags"] for x in r["accounts"]) else 0
 
 
 if __name__ == "__main__":

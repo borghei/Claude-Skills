@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/dora_incident_classifier.py",
+      "args": [
+        "assets/sound_incident.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dora_incident_classifier.py",
+      "args": [
+        "assets/flawed_incident.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/dora_incident_classifier.py",
+      "args": [
+        "assets/malformed_incident.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dora_incident_classifier.py",
+      "args": [
+        "assets/flawed_incident.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/dora_readiness_checker.py",
+      "args": [
+        "assets/sound_assessment.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dora_readiness_checker.py",
+      "args": [
+        "assets/flawed_assessment.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/dora_readiness_checker.py",
+      "args": [
+        "assets/malformed_assessment.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dora_readiness_checker.py",
+      "args": [
+        "assets/flawed_assessment.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/dora_incident_classifier.py",
+      "args": [
+        "--template"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

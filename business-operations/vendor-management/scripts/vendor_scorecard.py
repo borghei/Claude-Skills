@@ -6,8 +6,11 @@ normalises cost into a value ratio, and runs a weight-sensitivity check so a
 narrow win is not mistaken for a clear one.
 
 Usage:
-    python3 vendor_scorecard.py --input sample_vendor_candidates.json
-    python3 vendor_scorecard.py --input sample_vendor_candidates.json --format json
+    python3 vendor_scorecard.py assets/sample_vendor_candidates.json
+    python3 vendor_scorecard.py --input assets/sample_vendor_candidates.json --format json
+
+Exit codes: 0 clear and stable winner, 1 findings (tie, weight-sensitive result, no
+qualified vendor), 2 unusable input. A disqualification alone is reported, not a finding.
 """
 
 import argparse
@@ -32,7 +35,12 @@ def validate(data: Dict[str, Any]) -> None:
     if not vendors:
         raise ValueError("input JSON needs a non-empty 'vendors' array")
 
-    total_weight = sum(float(c.get("weight", 0)) for c in criteria)
+    for c in criteria:
+        if not isinstance(c, dict) or not c.get("name") or "weight" not in c:
+            raise ValueError("every criterion needs a 'name' and a 'weight'")
+        if float(c["weight"]) < 0:
+            raise ValueError(f"criterion '{c['name']}' has a negative weight")
+    total_weight = sum(float(c["weight"]) for c in criteria)
     if total_weight <= 0:
         raise ValueError("criteria weights must sum to more than zero")
 
@@ -41,6 +49,8 @@ def validate(data: Dict[str, Any]) -> None:
         raise ValueError("criterion names must be unique")
 
     for v in vendors:
+        if not isinstance(v, dict) or not v.get("name"):
+            raise ValueError("every vendor needs a 'name'")
         scores = v.get("scores", {})
         missing = [n for n in names if n not in scores]
         if missing:
@@ -106,13 +116,14 @@ def analyse(data: Dict[str, Any]) -> Dict[str, Any]:
     for v in data["vendors"]:
         failures = disqualifications(v, must_haves)
         score = weighted_score(v, criteria)
-        cost = float(v.get("annual_cost", 0))
+        cost = float(v["annual_cost"]) if v.get("annual_cost") is not None else None
         scored.append(
             {
                 "name": v.get("name", "unnamed"),
                 "weighted_score": round(score, 2),
                 "annual_cost": cost,
                 "value_ratio": round(score / (cost / 100000), 2) if cost else None,
+                "cost_missing": cost is None,
                 "disqualified": bool(failures),
                 "failed_must_haves": failures,
                 "scores": {c["name"]: float(v["scores"][c["name"]]) for c in criteria},
@@ -124,15 +135,18 @@ def analyse(data: Dict[str, Any]) -> Dict[str, Any]:
     qualified.sort(key=lambda s: -s["weighted_score"])
     scored.sort(key=lambda s: (s["disqualified"], -s["weighted_score"]))
 
-    findings: List[str] = []
+    findings: List[Dict[str, str]] = []
+    notes: List[str] = []
     recommendation: Optional[Dict[str, Any]] = None
     flips: List[Dict[str, Any]] = []
 
     if not qualified:
-        findings.append(
-            "Every candidate fails at least one must-have. Either the must-have list is "
-            "aspirational, or this market cannot serve the requirement — revisit before re-running."
-        )
+        findings.append(finding(
+            "must-haves",
+            "Every candidate fails at least one must-have: " + "; ".join(
+                f"{s['name']} ({', '.join(s['failed_must_haves'])})" for s in scored) + ".",
+            "a candidate failing any must-have is eliminated",
+            "Either move the preference-type must-haves into the weighted criteria, or widen the candidate list; then re-run."))
     else:
         leader = qualified[0]
         raw_vendors = [v for v in data["vendors"] if v.get("name") in {q["name"] for q in qualified}]
@@ -140,35 +154,34 @@ def analyse(data: Dict[str, Any]) -> Dict[str, Any]:
 
         if len(qualified) > 1:
             runner_up = qualified[1]
-            gap = (leader["weighted_score"] - runner_up["weighted_score"]) / leader["weighted_score"]
+            gap = (leader["weighted_score"] - runner_up["weighted_score"]) / leader["weighted_score"] if leader["weighted_score"] else 0.0
             if gap < TIE_THRESHOLD:
-                margin = (
-                    "score identically"
-                    if gap == 0
-                    else f"are separated by only {gap:.1%}"
-                )
-                findings.append(
-                    f"{leader['name']} and {runner_up['name']} {margin} — inside the noise floor "
-                    "of subjective scoring. Treat as a tie and decide on commercial terms, exit "
-                    "cost, or reference checks."
-                )
-            if runner_up["annual_cost"] and leader["annual_cost"] > runner_up["annual_cost"] * 1.3:
-                findings.append(
+                findings.append(finding(
+                    f"{leader['name']} vs {runner_up['name']}",
+                    f"{leader['name']} ({leader['weighted_score']:.1f}) and {runner_up['name']} ({runner_up['weighted_score']:.1f}) "
+                    f"are separated by {gap:.1%}.",
+                    f"score gap under {TIE_THRESHOLD:.0%} of the leader's score is inside the noise of subjective scoring (internal heuristic)",
+                    "Treat it as a tie: decide on commercial terms, exit cost, or reference calls, and record which."))
+            if runner_up["annual_cost"] and leader["annual_cost"] and leader["annual_cost"] > runner_up["annual_cost"] * 1.3:
+                findings.append(finding(
+                    leader["name"],
                     f"{leader['name']} costs {leader['annual_cost'] / runner_up['annual_cost']:.1f}x "
-                    f"{runner_up['name']} for a {gap:.1%} score advantage. Confirm the delta is "
-                    "worth the premium before committing."
-                )
+                    f"{runner_up['name']} ({leader['annual_cost']:,.0f} vs {runner_up['annual_cost']:,.0f}) for a {gap:.1%} score advantage.",
+                    "cost premium above 30% for the leader (internal heuristic)",
+                    f"Ask {leader['name']} to justify the premium in writing, or negotiate toward {runner_up['annual_cost']:,.0f}."))
         if flips:
-            criteria_flipped = sorted({f["criterion"] for f in flips})
-            findings.append(
-                f"Result is weight-sensitive: the leader changes if weighting on "
-                f"{', '.join(criteria_flipped)} moves by 50%. Re-confirm those weights with the "
-                "decision owner before proceeding."
-            )
+            for crit in sorted({f["criterion"] for f in flips}):
+                to = sorted({f["new_leader"] for f in flips if f["criterion"] == crit})
+                findings.append(finding(
+                    crit,
+                    f"Moving the weight on '{crit}' by 50% makes {', '.join(to)} the leader instead of {leader['name']}.",
+                    f"leader must survive a {SENSITIVITY_SWING:.0%} swing on each weight (internal heuristic)",
+                    f"Take the '{crit}' weight back to the decision owner and re-confirm it before signing."))
         else:
-            findings.append(
-                "Result is stable under a 50% swing on every criterion weight."
-            )
+            notes.append("Result is stable under a 50% swing on every criterion weight.")
+        missing_cost = [s["name"] for s in qualified if s["cost_missing"]]
+        if missing_cost:
+            notes.append("No annual_cost given for: " + ", ".join(missing_cost) + ". Value ratio not computed.")
 
         recommendation = {
             "vendor": leader["name"],
@@ -177,11 +190,9 @@ def analyse(data: Dict[str, Any]) -> Dict[str, Any]:
             "stable": not flips,
         }
 
-    dq = [s for s in scored if s["disqualified"]]
-    for d in dq:
-        findings.append(
-            f"{d['name']} disqualified on: {', '.join(d['failed_must_haves'])}."
-        )
+    for d in scored:
+        if d["disqualified"]:
+            notes.append(f"{d['name']} disqualified on: {', '.join(d['failed_must_haves'])} (no evidence of a pass counts as a fail).")
 
     return {
         "decision": data.get("decision", "vendor selection"),
@@ -196,6 +207,8 @@ def analyse(data: Dict[str, Any]) -> Dict[str, Any]:
         "sensitivity_flips": flips,
         "recommendation": recommendation,
         "findings": findings,
+        "notes": notes,
+        "verdict": f"FIX {len(findings)} issue(s)" if findings else "PASS",
     }
 
 
@@ -217,7 +230,7 @@ def output(result: Dict[str, Any], fmt: str) -> None:
         status = "DISQUALIFIED" if v["disqualified"] else "qualified"
         value = f"{v['value_ratio']:.1f}" if v["value_ratio"] is not None else "n/a"
         print(
-            f"{v['name'][:25]:<26}{v['weighted_score']:>8.1f}{v['annual_cost']:>14,.0f}"
+            f"{v['name'][:25]:<26}{v['weighted_score']:>8.1f}{(format(v['annual_cost'], ',.0f') if v['annual_cost'] is not None else 'n/a'):>14}"
             f"{value:>9}  {status}"
         )
     print("-" * 76)
@@ -228,44 +241,70 @@ def output(result: Dict[str, Any], fmt: str) -> None:
         print()
         print("RECOMMENDATION")
         print(
-            f"  {r['vendor']} — score {r['weighted_score']:.1f} at {r['annual_cost']:,.0f}/year "
+            f"  {r['vendor']} — score {r['weighted_score']:.1f} at {format(r['annual_cost'], ',.0f') if r['annual_cost'] is not None else 'n/a'}/year "
             f"({'stable' if r['stable'] else 'weight-sensitive'} result)"
         )
-    if result["findings"]:
+    print_findings(result)
+
+
+def run(parser_desc: str, sample: str, analyse_fn, output_fn) -> None:
+    """Shared command line: positional or --input, --format/--json, exit 0/1/2."""
+    parser = argparse.ArgumentParser(
+        description=parser_desc,
+        epilog="Exit codes: 0 clean, 1 findings to act on, 2 unusable input.",
+    )
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help=f"JSON file (see assets/{sample})")
+    parser.add_argument("--input", dest="input_opt", help="JSON file (same as the positional argument)")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
+    args = parser.parse_args()
+    path = args.input_opt or args.input_pos
+    if not path:
+        print("Error: no input file given (pass a JSON file path)", file=sys.stderr)
+        sys.exit(2)
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("top level of the JSON must be an object")
+        result = analyse_fn(data)
+    except FileNotFoundError:
+        print(f"Error: input file not found: {path}", file=sys.stderr)
+        sys.exit(2)
+    except json.JSONDecodeError as exc:
+        print(f"Error: {path} is not valid JSON ({exc})", file=sys.stderr)
+        sys.exit(2)
+    except (ValueError, KeyError, TypeError, AttributeError, OSError) as exc:
+        print(f"Error: unusable input in {path}: {exc}", file=sys.stderr)
+        sys.exit(2)
+    fmt = "json" if args.json else args.format
+    output_fn(result, fmt)
+    sys.exit(1 if result["findings"] else 0)
+
+
+def finding(subject: str, issue: str, rule: str, fix: str) -> Dict[str, str]:
+    """One grounded finding: what was read, which rule it broke, and the fix."""
+    return {"subject": subject, "issue": issue, "rule": rule, "fix": fix}
+
+
+def print_findings(result: Dict[str, Any]) -> None:
+    """Print findings with their fixes and one verdict line."""
+    findings = result["findings"]
+    if findings:
         print()
         print("FINDINGS")
-        for f in result["findings"]:
-            print(f"  ! {f}")
+        for i, f in enumerate(findings, 1):
+            print(f"  {i}. {f['issue']}")
+            print(f"     Rule: {f['rule']}")
+            print(f"     Fix:  {f['fix']}")
+    for n in result.get("notes", []):
+        print(f"  note: {n}")
+    print()
+    print(f"FIX {len(findings)} issue(s)" if findings else "PASS: no findings")
 
 
 def main() -> None:
-    """Parse arguments, score the candidates, and print the result."""
-    parser = argparse.ArgumentParser(
-        description="Score vendor candidates against weighted criteria with must-have gating.",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
-    )
-    parser.add_argument(
-        "--input",
-        required=True,
-        help="Path to a candidates JSON file (see assets/sample_vendor_candidates.json)",
-    )
-    parser.add_argument(
-        "--format", choices=["text", "json"], default="text", help="Output format"
-    )
-    args = parser.parse_args()
-
-    try:
-        data = json.loads(Path(args.input).read_text(encoding="utf-8"))
-        output(analyse(data), args.format)
-    except FileNotFoundError:
-        print(f"Error: input file not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as exc:
-        print(f"Error: {args.input} is not valid JSON ({exc})", file=sys.stderr)
-        sys.exit(1)
-    except (ValueError, KeyError, TypeError) as exc:
-        print(f"Error: could not score vendors — {exc}", file=sys.stderr)
-        sys.exit(1)
+    run("Score vendor candidates against weighted criteria with must-have gating.",
+        "sample_vendor_candidates.json", analyse, output)
 
 
 if __name__ == "__main__":

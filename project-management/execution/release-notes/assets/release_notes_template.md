@@ -32,7 +32,7 @@
 
 **Full changelog:** [link to changelog or diff]
 **Migration guide:** [link, if breaking changes exist]
-**Questions?** [support link or contact]
+**Questions?** Add the support URL or contact address for this release.
 
 ---
 

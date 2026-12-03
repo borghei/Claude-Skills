@@ -35,12 +35,31 @@ IMPL_DETAIL_PATTERNS = [
 
 def load_data(path: str) -> dict:
     try:
-        with open(path, "r") as f:
+        with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
-    except (OSError, json.JSONDecodeError) as e:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
         fail(f"cannot read {path}: {e}")
     if not isinstance(data, dict):
         fail(f"{path}: top level must be a JSON object (see --example)")
+    items = data.get("items")
+    if not isinstance(items, list) or not items:
+        fail(f"{path}: needs a non-empty items[] list (see --example)")
+    for i, it in enumerate(items):
+        if not isinstance(it, dict):
+            fail(f"{path}: items[{i}] must be an object")
+        for key in ("title", "why", "what", "design_link", "okr_ref"):
+            if key in it and not isinstance(it[key], str):
+                fail(f"{path}: items[{i}].{key} must be a string")
+        for key in ("acceptance_criteria", "dependencies"):
+            v = it.get(key, [])
+            if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+                fail(f"{path}: items[{i}].{key} must be a list of strings")
+        sp = it.get("story_points")
+        if sp is not None and (isinstance(sp, bool) or not isinstance(sp, (int, float))):
+            fail(f"{path}: items[{i}].story_points must be a number")
+        it.setdefault("title", f"(untitled item {i + 1})")
+        if not it["title"].strip():
+            it["title"] = f"(untitled item {i + 1})"
     return data
 
 
@@ -65,22 +84,23 @@ def score_item(item: dict) -> dict:
     why_score = 0
     why_issues = []
     if not why:
-        why_issues.append("Why is missing entirely")
+        why_issues.append("Why is missing. Fix: write '<OKR or metric>, because <evidence with a number>'")
     elif len(why) < 30:
         why_score = 5
-        why_issues.append("Why is too brief -- add strategic context")
+        why_issues.append(f'Why "{why}" is {len(why)} chars (under 30). Fix: name the objective and the evidence, e.g. "Supports Q2 churn target: 60% of churned users never finished setup"')
     else:
         why_score = 10
         # Check for metric reference
         if re.search(r'\d+%|\$\d|#\d|\d+[xX]', why):
             why_score += 10  # Has quantitative reference
         else:
-            why_issues.append("Why lacks quantitative metrics (e.g., '40% increase', '$500K pipeline')")
+            why_issues.append(f'Why "{why[:70]}" has no number. Fix: add the metric or evidence, e.g. "40% of tickets", "$500K pipeline"')
             why_score += 5
 
         # Check for weak patterns
-        if any(re.search(p, why, re.IGNORECASE) for p in WEAK_WHY_PATTERNS):
-            why_issues.append("Why uses generic rationale -- connect to a specific business objective")
+        weak = next((m.group(0) for p in WEAK_WHY_PATTERNS if (m := re.search(p, why, re.IGNORECASE))), None)
+        if weak:
+            why_issues.append(f'Why uses generic rationale "{weak}". Fix: replace it with the objective it serves and the evidence behind it')
             why_score = max(5, why_score - 5)
         else:
             why_score += 5
@@ -89,7 +109,7 @@ def score_item(item: dict) -> dict:
         if re.search(r'Q[1-4]|OKR|objective|target|goal|north star', why, re.IGNORECASE):
             why_score += 10
         else:
-            why_issues.append("Why does not reference a specific OKR or business objective")
+            why_issues.append(f'Why "{why[:70]}" names no OKR, quarter or goal. Fix: start with "Supports <OKR id/name>:"')
             why_score += 5
 
     checks["why"] = {"score": min(35, why_score), "max": 35, "issues": why_issues}
@@ -99,20 +119,20 @@ def score_item(item: dict) -> dict:
     what_score = 0
     what_issues = []
     if not what:
-        what_issues.append("What is missing entirely")
+        what_issues.append("What is missing. Fix: 1-2 sentences recalling the refinement discussion")
     elif len(what) < 50:
         what_score = 5
-        what_issues.append("What is too brief -- should be a reminder of the discussion (1-2 paragraphs)")
+        what_issues.append(f'What "{what}" is {len(what)} chars (under 50). Fix: add who it is for and what changes for them')
     elif len(what) > 1000:
         what_score = 15
-        what_issues.append("What is too detailed -- this should be a reminder, not a specification. Move details to a design doc.")
+        what_issues.append(f"What is {len(what)} chars (over 1000). Fix: keep 1-2 paragraphs and move the specification to a linked design doc")
     else:
         what_score = 20
 
     if design_link:
         what_score += 10
     elif what and len(what) > 50:
-        what_issues.append("No design link provided (add if design exists)")
+        what_issues.append("No design_link. Fix: add the design URL if one exists (minor: costs 5 points)")
         what_score += 5
 
     checks["what"] = {"score": min(30, what_score), "max": 30, "issues": what_issues}
@@ -124,20 +144,18 @@ def score_item(item: dict) -> dict:
     ac_count = len(acceptance_criteria)
 
     if ac_count == 0:
-        ac_issues.append("No acceptance criteria defined")
+        ac_issues.append("No acceptance criteria. Fix: add 4+ observable outcomes")
     elif ac_count < 4:
         ac_score = 10
-        ac_issues.append(f"Only {ac_count} criteria (minimum: 4)")
+        ac_issues.append(f"Only {ac_count} criteria (minimum 4, heuristic). Fix: add {4 - ac_count} more, e.g. an error state and a does-not-apply case")
     else:
         ac_score = 15
 
     # Check for implementation details in AC
-    impl_count = 0
-    for ac in acceptance_criteria:
-        if any(re.search(p, ac, re.IGNORECASE) for p in IMPL_DETAIL_PATTERNS):
-            impl_count += 1
+    impl = [ac for ac in acceptance_criteria if any(re.search(p, ac, re.IGNORECASE) for p in IMPL_DETAIL_PATTERNS)]
+    impl_count = len(impl)
     if impl_count > 0:
-        ac_issues.append(f"{impl_count} criteria contain implementation details -- rewrite as observable user outcomes")
+        ac_issues.append(f'{impl_count} criteria describe implementation, e.g. "{impl[0]}". Fix: restate as what the user or system observably does')
         ac_score = max(5, ac_score - 5)
     elif ac_count > 0:
         ac_score += 10
@@ -148,7 +166,7 @@ def score_item(item: dict) -> dict:
     if has_edge_case:
         ac_score += 10
     elif ac_count >= 4:
-        ac_issues.append("No edge case or error state criteria -- add at least 1")
+        ac_issues.append("No criterion covers an error, empty or invalid state. Fix: add one, e.g. 'If the import file is empty, shows \"No rows found\" and saves nothing'")
         ac_score += 5
 
     checks["acceptance_criteria"] = {"score": min(35, ac_score), "max": 35, "count": ac_count, "issues": ac_issues}
@@ -187,19 +205,23 @@ def analyze_items(data: dict) -> dict:
     needs_work = sum(1 for r in results if r["rating"] == "Needs Refinement")
     not_ready = sum(1 for r in results if r["rating"] == "Not Ready")
 
+    worst = sorted((r for r in results if r["rating"] != "Sprint Ready"), key=lambda r: r["score"])
+    next_actions = [f'{r["title"]} ({r["score"]}): {r["issues"][0]}' for r in worst[:3] if r["issues"]]
     return {
         "total_items": len(results),
         "average_score": avg,
         "sprint_ready": ready,
         "needs_refinement": needs_work,
         "not_ready": not_ready,
+        "next_actions": next_actions,
+        "verdict": "PASS" if ready == len(results) else f"FIX {len(results) - ready} of {len(results)} items below Sprint Ready (80+)",
         "items": results,
     }
 
 
 def print_report(result: dict) -> None:
     print(f"\nWWAS Quality Report")
-    print(f"Items: {result['total_items']}  |  Avg Score: {result['average_score']:.0f}/100")
+    print(f"Read: {result['total_items']} item(s)  |  Avg Score: {result['average_score']:.0f}/100 (internal heuristic, 80+ = Sprint Ready)")
     print("=" * 65)
     print(f"Sprint Ready: {result['sprint_ready']}  |  Needs Refinement: {result['needs_refinement']}  |  Not Ready: {result['not_ready']}")
 
@@ -208,9 +230,13 @@ def print_report(result: dict) -> None:
     for item in sorted(result["items"], key=lambda x: x["score"]):
         title = item["title"][:28] + ".." if len(item["title"]) > 30 else item["title"]
         print(f"  {title:<30} {item['score']:>5}% {item['why_score']:>4} {item['what_score']:>4} {item['ac_score']:>4} {item['rating']}")
-        for issue in item["issues"][:2]:
+        for issue in item["issues"]:
             print(f"    ! {issue}")
-    print()
+    if result["next_actions"]:
+        print("\nNext actions (lowest score first):")
+        for i, a in enumerate(result["next_actions"], 1):
+            print(f"  {i}. {a}")
+    print(f"\n{result['verdict']}")
 
 
 def print_example() -> None:
@@ -243,6 +269,7 @@ def print_example() -> None:
 
 def main():
     parser = argparse.ArgumentParser(description="Score WWAS backlog item quality.")
+    parser.add_argument("input", nargs="?", help="Path to items JSON file (same as --items)")
     parser.add_argument("--items", type=str, help="Path to items JSON file")
     parser.add_argument("--json", action="store_true", help="Output as JSON")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (--json is the same as --format json)")
@@ -252,10 +279,11 @@ def main():
     if args.example:
         print_example()
         return
-    if not args.items:
-        parser.error("--items is required")
+    path = args.items or args.input
+    if not path:
+        parser.error("an items JSON file is required (--items FILE or positional)")
 
-    data = load_data(args.items)
+    data = load_data(path)
     try:
         result = analyze_items(data)
     except (AttributeError, TypeError, KeyError, ValueError) as e:
@@ -264,6 +292,7 @@ def main():
         print(json.dumps(result, indent=2))
     else:
         print_report(result)
+    sys.exit(0 if result["sprint_ready"] == result["total_items"] else 1)
 
 
 if __name__ == "__main__":

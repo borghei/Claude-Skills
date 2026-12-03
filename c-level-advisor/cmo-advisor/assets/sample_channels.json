@@ -1,0 +1,7 @@
+{"period": "Q3 (sample)", "new_arr_period": 500000, "total_marketing_spend": 300000, "total_revenue": 2000000, "target_cac": 25000,
+ "channels": [
+  {"name": "Paid Search", "spend": 100000, "leads": 2000, "mqls": 300, "sqls": 90, "customers_won": 6, "pipeline_generated": 700000, "revenue_attributed": 240000},
+  {"name": "Content", "spend": 60000, "leads": 3000, "mqls": 400, "sqls": 70, "customers_won": 5, "pipeline_generated": 500000, "revenue_attributed": 200000},
+  {"name": "Events", "spend": 80000, "leads": 300, "mqls": 100, "sqls": 40, "customers_won": 4, "pipeline_generated": 350000, "revenue_attributed": 160000},
+  {"name": "Referral", "spend": 10000, "leads": 80, "mqls": 50, "sqls": 25, "customers_won": 3, "pipeline_generated": 200000, "revenue_attributed": 120000}
+ ]}

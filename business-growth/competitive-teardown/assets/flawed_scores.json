@@ -1,0 +1,53 @@
+{
+  "competitors": [
+    {
+      "name": "Acme",
+      "scores": {
+        "features": 4,
+        "pricing": 3,
+        "ux_design": 9,
+        "performance": 4,
+        "documentation": 3,
+        "support": 4,
+        "integrations": 3,
+        "security": 4,
+        "scalability": 3,
+        "brand": 3,
+        "community": 2
+      },
+      "evidence": {
+        "features": "Acme features: observed on public site/docs, Nov 2026",
+        "pricing": "ok",
+        "ux_design": "",
+        "performance": "Acme performance: observed on public site/docs, Nov 2026",
+        "documentation": "Acme documentation: observed on public site/docs, Nov 2026",
+        "support": "Acme support: observed on public site/docs, Nov 2026",
+        "integrations": "Acme integrations: observed on public site/docs, Nov 2026",
+        "security": "Acme security: observed on public site/docs, Nov 2026",
+        "scalability": "Acme scalability: observed on public site/docs, Nov 2026",
+        "brand": "Acme brand: observed on public site/docs, Nov 2026",
+        "community": "Acme community: observed on public site/docs, Nov 2026",
+        "innovation": "Acme innovation: observed on public site/docs, Nov 2026"
+      },
+      "you": true
+    },
+    {
+      "name": "Rivalo",
+      "scores": {
+        "features": 3,
+        "pricing": 4,
+        "ux_design": 3,
+        "performance": 4,
+        "documentation": 4,
+        "support": 3,
+        "integrations": 5,
+        "security": 4,
+        "scalability": 4,
+        "brand": 4,
+        "community": 4,
+        "innovation": 3
+      },
+      "evidence": {}
+    }
+  ]
+}

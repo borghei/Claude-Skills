@@ -6,24 +6,24 @@ Read this when running any of the three core workflows (pre-flight, version/chan
 
 ```bash
 # Pre-flight: branch sync, secrets, conflicts, commits, deps
-python scripts/preflight_checker.py --repo . --base main --verbose
+python3 scripts/preflight_checker.py --repo . --base main --verbose
 
 # Changelog from conventional commits
-python scripts/changelog_generator.py --repo . --from v1.2.0 --to HEAD
+python3 scripts/changelog_generator.py --repo . --from v1.2.0 --to HEAD
 
 # Auto-detect version bump from commit history
-python scripts/version_bumper.py --repo . --dry-run
+python3 scripts/version_bumper.py --repo . --dry-run
 
 # Score deployment readiness (7 categories, weighted)
-python scripts/release_readiness_scorer.py --input release_data.json --json
+python3 scripts/release_readiness_scorer.py --input release_data.json --json
 ```
 
-All tools support `--json` for machine output. Exit code 0 = pass, 1 = fail (CI-friendly).
+All tools support `--format json` (`--json` is an alias). Exit 0 = pass, 1 = findings, 2 = unusable input (CI-friendly).
 
 ## Workflow 1: Pre-Flight Validation
 
 ```bash
-python scripts/preflight_checker.py --repo . --base main --json
+python3 scripts/preflight_checker.py --repo . --base main --json
 ```
 
 The agent runs seven automated checks:
@@ -33,17 +33,17 @@ The agent runs seven automated checks:
 3. **Uncommitted changes** -- fail if working tree is dirty
 4. **Secret scanning** -- pattern-match for API keys, tokens, passwords (AWS, GCP, GitHub, Stripe, JWT)
 5. **Gitignore validation** -- `.env`, credential files covered
-6. **Conventional commits** -- recent commits follow `type(scope): description`
+6. **Conventional commits** -- recent commits follow `type(scope): description` (the last 20 by default; set `--commits N`)
 7. **Dependency audit** -- lock file consistency (package-lock.json, poetry.lock, etc.)
 
-**Validation checkpoint:** All 7 checks pass. Exit code 0.
+**Validation checkpoint:** All checks pass. Exit code 0.
 
 ## Workflow 2: Version Management and Changelog
 
 **Step 1 -- Auto-detect version bump.**
 
 ```bash
-python scripts/version_bumper.py --repo . --dry-run --json
+python3 scripts/version_bumper.py --repo . --dry-run --json
 ```
 
 | Commit Type | Bump | Example |
@@ -59,7 +59,7 @@ Pre-release support: `--pre alpha|beta|rc` produces `1.3.0-rc.1`.
 **Step 2 -- Generate changelog.**
 
 ```bash
-python scripts/changelog_generator.py --repo . --from latest --to HEAD --output CHANGELOG.md --full
+python3 scripts/changelog_generator.py --repo . --from latest --to HEAD --output CHANGELOG.md --full
 ```
 
 Groups commits by type (Added, Changed, Fixed, Security, Breaking Changes) with hashes and `@author` attribution.
@@ -67,7 +67,7 @@ Groups commits by type (Added, Changed, Fixed, Security, Breaking Changes) with 
 **Step 3 -- Apply version bump.**
 
 ```bash
-python scripts/version_bumper.py --repo .  # writes to all discovered version files
+python3 scripts/version_bumper.py --repo .  # writes to all discovered version files
 ```
 
 **Validation checkpoint:** `--dry-run` shows expected version. Changelog covers 100% of commits.
@@ -75,7 +75,7 @@ python scripts/version_bumper.py --repo .  # writes to all discovered version fi
 ## Workflow 3: Deployment Readiness
 
 ```bash
-python scripts/release_readiness_scorer.py --input release_data.json --json
+python3 scripts/release_readiness_scorer.py --input release_data.json --json
 ```
 
 The agent scores across 7 weighted categories:
@@ -90,17 +90,18 @@ The agent scores across 7 weighted categories:
 | Dependencies | 10% | Lock files consistent, no yanked packages |
 | Rollback Plan | 5% | Procedure documented, DB migration reversible, feature flags |
 
-**Decision thresholds:**
+**Decision rules** (weights and penalties are an internal heuristic, not an industry benchmark):
 
-| Score | Decision | Action |
+| Decision | When | Exit |
 |---|---|---|
-| 80-100 | **GO** | Proceed with deployment |
-| 60-79 | **CONDITIONAL** | Proceed with mitigations documented |
-| 0-59 | **NO-GO** | Address blockers first |
+| **GO** | Input complete, no findings | 0 |
+| **CONDITIONAL** | Complete input, findings remain, score >= 60 | 1 |
+| **NO-GO** | Any hard gate (failing test, secret, critical CVE, yanked package, undocumented breaking change, no rollback doc) or score < 60 | 1 |
+| **INCOMPLETE** | A required field is missing; absent data is never scored as clean | 1 |
 
-Any single category below 40 triggers a mandatory blocker regardless of overall score.
+Invalid JSON, a wrong field type or an empty object exits 2.
 
-**Validation checkpoint:** Score >= 80 (GO). Zero category blockers.
+**Validation checkpoint:** decision is GO (exit 0). A pipeline that tolerates CONDITIONAL must read `decision` from the JSON output.
 
 ## End-to-End Release Pipeline
 
@@ -111,19 +112,19 @@ Chain all workflows into a single automated pipeline:
 set -e
 
 # Phase 1: Pre-flight
-python scripts/preflight_checker.py --repo . --base main --json > /tmp/preflight.json
+python3 scripts/preflight_checker.py --repo . --base main --json > /tmp/preflight.json
 
 # Phase 2: Tests (project-specific)
 python -m pytest --cov=src --cov-report=json:coverage.json -v
 
 # Phase 3: Version bump (dry-run)
-python scripts/version_bumper.py --repo . --dry-run --json > /tmp/version.json
+python3 scripts/version_bumper.py --repo . --dry-run --json > /tmp/version.json
 
 # Phase 4: Changelog
-python scripts/changelog_generator.py --repo . --from latest --to HEAD
+python3 scripts/changelog_generator.py --repo . --from latest --to HEAD
 
 # Phase 5: Readiness assessment
-python scripts/release_readiness_scorer.py --input release_data.json --json > /tmp/readiness.json
+python3 scripts/release_readiness_scorer.py --input release_data.json --json > /tmp/readiness.json
 DECISION=$(python -c "import json; print(json.load(open('/tmp/readiness.json'))['decision'])")
 echo "Decision: $DECISION"
 ```

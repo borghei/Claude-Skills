@@ -1,0 +1,41 @@
+{
+  "as_of": "2026-12-03",
+  "org_name": "Northwind Health",
+  "items": [
+    {
+      "id": "REG-001",
+      "regime": "EU AI Act",
+      "jurisdiction": "EU",
+      "item_type": "effective_date",
+      "title": "High-risk AI obligations apply",
+      "date": "2027-12-02",
+      "owner": "GC + CAIO",
+      "action_required": "Complete conformity assessment for in-scope systems",
+      "criticality": "high"
+    },
+    {
+      "id": "REG-002",
+      "regime": "GDPR",
+      "jurisdiction": "EU",
+      "item_type": "audit",
+      "title": "Annual RoPA review",
+      "date": "2027-03-15",
+      "owner": "DPO",
+      "action_required": "Review and sign the record of processing",
+      "criticality": "medium"
+    },
+    {
+      "id": "REG-003",
+      "regime": "SOC 2",
+      "jurisdiction": "EU",
+      "item_type": "audit",
+      "title": "SOC 2 Type II period close",
+      "date": "2027-06-30",
+      "owner": "CISO",
+      "action_required": "Deliver evidence to auditor",
+      "criticality": "medium",
+      "recurring": true,
+      "recurrence_months": 12
+    }
+  ]
+}

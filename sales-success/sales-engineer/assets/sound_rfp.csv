@@ -1,0 +1,7 @@
+id,section,requirement,priority,response,owner,detail
+1,Security,SAML 2.0 single sign-on,mandatory,full,Priya,Native SAML
+2,Security,SOC 2 Type II report on request,mandatory,full,Priya,Report available under NDA
+3,Technical,Public REST API,important,full,Marco,OpenAPI spec published
+4,Integration,Salesforce connector,important,partner,Marco,Certified partner connector
+5,Support,24x7 phone support,optional,partial,Lee,Business hours phone; 24x7 chat
+6,Company,Three customer references,optional,full,Lee,Provided in appendix

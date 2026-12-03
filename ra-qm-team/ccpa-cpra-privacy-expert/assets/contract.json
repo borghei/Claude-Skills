@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/ccpa_compliance_checker.py",
+      "args": [
+        "assets/sample_profile.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ccpa_compliance_checker.py",
+      "args": [
+        "assets/flawed_profile.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ccpa_compliance_checker.py",
+      "args": [
+        "assets/malformed_profile.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ccpa_compliance_checker.py",
+      "args": [
+        "assets/flawed_profile.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/ccpa_data_mapper.py",
+      "args": [
+        "assets/sample_inventory.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ccpa_data_mapper.py",
+      "args": [
+        "assets/flawed_inventory.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ccpa_data_mapper.py",
+      "args": [
+        "assets/malformed_inventory.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ccpa_data_mapper.py",
+      "args": [
+        "assets/flawed_inventory.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/ccpa_data_mapper.py",
+      "args": [
+        "assets/sample_inventory.json",
+        "--flow-diagram"
+      ],
+      "exit": 0
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{"fields":[{"name":"email"},{"name":"password"},{"name":"first_name"},{"name":"last_name"},{"name":"phone"},{"name":"company"},{"name":"job_title"}],
+ "authentication":{"sso_providers":["google"],"sso_above_email_form":false,"branded_sso_buttons":false},
+ "flow_structure":{"step_count":1,"account_creation_first_step":true},
+ "mobile":{"single_column_layout":false,"min_touch_target_44px":false,"appropriate_keyboard_types":false},
+ "error_handling":{"inline_validation":false,"existing_email_helpful_message":false},
+ "post_submit":{"auto_login":false,"email_verification_strategy":"immediate_required"},
+ "security_ux":{"password_show_hide_toggle":false}}

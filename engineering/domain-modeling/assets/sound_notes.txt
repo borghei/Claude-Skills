@@ -1,0 +1,2 @@
+Customer asked about the Subscription. The Subscription renews monthly.
+The Invoice for the Customer lists each Plan. Plan changes show on the Invoice.

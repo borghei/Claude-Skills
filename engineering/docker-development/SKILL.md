@@ -38,15 +38,17 @@ Ask about the two or three inputs that matter most for this request, not the who
 1. **Analyse** the Dockerfile with `dockerfile_analyzer.py` and the Compose file with `compose_validator.py`.
 2. **Fix critical findings first**: secrets in `ENV`/environment, root user, privileged mode, host port conflicts. Then floating tags, then layer and cache order, then health checks and limits.
 3. **Change the design where the findings point to it**: a multi-stage build when build tools ship in the runtime image, a non-root `USER`, dependency files copied before source.
-4. **Verify** by rerunning both tools (critical count must be 0), then a real `docker build` and `docker compose config` to confirm the files still work. The analyzers read text; only a build proves the image.
+4. **Verify** by rerunning both tools (exit 0, no critical or warning findings), then a real `docker build` and `docker compose config` to confirm the files still work. The analyzers read text; only a build proves the image.
 
 ## Quick Start
 
 ```bash
-python3 scripts/dockerfile_analyzer.py --file examples/Dockerfile.sample                 # latest tag, ENV secret, root (exit 1)
-python3 scripts/compose_validator.py --file examples/docker-compose.sample.yml          # port clash, privileged, literal passwords (exit 1)
-python3 scripts/compose_validator.py --file examples/docker-compose.sound.yml           # clean (exit 0)
-python3 scripts/compose_validator.py --file examples/docker-compose.sample.yml --check-ports   # port check only
+python3 scripts/dockerfile_analyzer.py --file assets/Dockerfile.flawed                  # latest tag, ENV secret, root (exit 1)
+python3 scripts/dockerfile_analyzer.py --file assets/Dockerfile.sound                   # clean (exit 0)
+python3 scripts/compose_validator.py --file assets/docker-compose.flawed.yml            # port clash, privileged, literal passwords (exit 1)
+python3 scripts/compose_validator.py --file assets/docker-compose.sound.yml             # clean (exit 0)
+python3 scripts/compose_validator.py --file assets/docker-compose.flawed.yml --check-ports   # port check only (exit 1)
+python3 scripts/dockerfile_analyzer.py assets/Dockerfile.malformed                      # unusable input (exit 2)
 ```
 
 In CI, write one report per tool (two JSON documents in one file is not valid JSON) and gate on the exit codes:
@@ -56,12 +58,43 @@ python3 scripts/dockerfile_analyzer.py --file Dockerfile --format json > dockerf
 python3 scripts/compose_validator.py --file docker-compose.yml --format json > compose-report.json
 ```
 
+Real output of the sound Compose sample (exit 0):
+
+```
+Services found: 2
+  - app
+  - postgres
+
+Findings: 0 critical, 0 warnings, 0 info
+------------------------------------------------------------
+
+No issues found by the structure, dependency, port, volume, security and best-practice checks.
+============================================================
+PASS
+============================================================
+```
+
+The flawed sample ends with `FIX <n> issues (critical or warning)` instead of `PASS` and exits 1.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | PASS: no critical or warning finding (info findings do not fail) |
+| 1 | FIX n: at least one critical or warning finding |
+| 2 | Unusable input: missing file, a directory, non-UTF-8 bytes, no `FROM` in a Dockerfile, no top-level `services:` in a Compose file. One-line message, no traceback |
+
+```
+$ python3 scripts/dockerfile_analyzer.py assets/Dockerfile.malformed
+Error: assets/Dockerfile.malformed has no FROM instruction; it is not a Dockerfile.     (exit 2)
+```
+
 ## Tools Overview
 
 | Tool | Checks | Key flags | Exit codes |
 |------|--------|-----------|------------|
-| `dockerfile_analyzer.py` | Root user, `latest`/untagged base, secrets in `ENV`/`ARG`, oversized base images, runs of consecutive `RUN` layers, missing `--no-install-recommends`, cache-breaking `COPY .` before installs, single-stage builds with many steps, missing `HEALTHCHECK`, missing `.dockerignore` next to the Dockerfile | `--file`, `--security-only`, `--format text|json` | 0 no critical, 1 critical finding, 2 file not found |
-| `compose_validator.py` | Structure, circular `depends_on`, host port conflicts, Docker socket and sensitive mounts, privileged and host network mode, floating image tags, literal passwords/secrets/tokens in `environment`, restart policy, resource limits | `--file`, `--check-ports` (runs only the port check), `--format text|json` | 0 no critical, 1 critical finding, 2 file not found |
+| `dockerfile_analyzer.py` | Root user, `latest`/untagged base, secrets in `ENV`/`ARG`, oversized base images, runs of consecutive `RUN` layers, missing `--no-install-recommends`, cache-breaking `COPY .` before installs, single-stage builds with many steps, missing `HEALTHCHECK`, missing `.dockerignore` next to the Dockerfile | `--file`, `--security-only`, `--format text|json` | 0 PASS, 1 critical or warning finding, 2 unusable input |
+| `compose_validator.py` | Structure, circular `depends_on`, host port conflicts, Docker socket and sensitive mounts, privileged and host network mode, floating image tags, literal passwords/secrets/tokens in `environment`, restart policy, resource limits | `--file`, `--check-ports` (runs only the port check), `--format text|json` | 0 PASS, 1 critical or warning finding, 2 unusable input |
 
 ## Anti-Patterns
 
@@ -80,7 +113,8 @@ python3 scripts/compose_validator.py --file docker-compose.yml --format json > c
 ## Files
 
 - `scripts/dockerfile_analyzer.py`, `scripts/compose_validator.py` — the analyzers.
-- `examples/Dockerfile.sample`, `examples/docker-compose.sample.yml` (deliberately flawed), `examples/docker-compose.sound.yml` (passes).
+- `assets/Dockerfile.flawed`, `assets/docker-compose.flawed.yml` (deliberately flawed, exit 1); `assets/Dockerfile.sound`, `assets/docker-compose.sound.yml` (pass, exit 0); `assets/Dockerfile.malformed`, `assets/docker-compose.malformed.yml` (exit 2).
+- `assets/contract.json` — commands and expected exit codes used by `scripts/skill_contract_check.py`.
 
 ## Scope & Limitations
 

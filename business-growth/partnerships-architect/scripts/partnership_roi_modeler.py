@@ -1,14 +1,23 @@
 #!/usr/bin/env python3
 """
-partnership_roi_modeler.py — Model 3-year partnership ROI.
+partnership_roi_modeler.py - Model 3-year partnership ROI from your revenue and cost estimates.
 
-Reads a partnership spec YAML; emits 3-year P&L, payback period, sensitivity analysis.
+Reads a partnership spec (YAML subset or JSON) with revenue_year1..3 and a `costs`
+block (pm_headcount_y1..y3, eng_integration_y1, eng_ongoing_y2/y3, marketing_y1..y3,
+enablement_y1..y3, travel_events_y1..y3, exec_time_y1..y3). Missing cost lines are an
+error unless --assume-template-costs is passed; then they are filled from the skill's
+ROI template (a generic placeholder, not a benchmark) and labelled ASSUMED.
 
-Stdlib only. Markdown or JSON output.
+Findings (thresholds are internal heuristics):
+  - no payback within 3 years
+  - 3-year net turns negative at 75% of planned revenue
+  - revenue falls year over year
 
 Usage:
-    python3 partnership_roi_modeler.py --partnership partnership.yaml
-    python3 partnership_roi_modeler.py --partnership partnership.yaml --format json
+    python3 partnership_roi_modeler.py partnership.yaml
+    python3 partnership_roi_modeler.py partnership.yaml --format json
+
+Exit codes: 0 pays back and survives the 75% case; 1 findings; 2 unusable input.
 """
 
 from __future__ import annotations
@@ -16,12 +25,17 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any
 
-
+# Minimal YAML subset parser (maps, lists, scalars). A JSON object is also accepted.
 def parse_yaml(text: str) -> dict[str, Any]:
+    if text.lstrip().startswith("{"):
+        try:
+            obj = json.loads(text)
+        except ValueError as e:
+            raise InputError(f"invalid JSON: {e}")
+        return obj if isinstance(obj, dict) else {}
     lines: list[tuple[int, str]] = []
     for raw in text.splitlines():
         line = raw.split("#", 1)[0].rstrip()
@@ -127,189 +141,222 @@ def _scalar(s: str):
     return s
 
 
-@dataclass
-class YearP_L:
-    year: int
-    revenue: float
-    costs: dict[str, float]
-    total_cost: float
-    net: float
-    cumulative_net: float
+class InputError(Exception):
+    """Unusable input; main() prints one line and exits 2."""
 
 
-@dataclass
-class ROIAnalysis:
-    partnership_name: str
-    year1: YearP_L
-    year2: YearP_L
-    year3: YearP_L
-    cumulative_3yr_net: float
-    payback_year: int | None
-    payback_message: str
-    sensitivity: dict[str, dict[str, float]]
-
-
-def compute_year(
-    year: int,
-    revenue: float,
-    cost_components: dict[str, float],
-    cumulative_prior: float,
-) -> YearP_L:
-    total = sum(cost_components.values())
-    net = revenue - total
-    return YearP_L(
-        year=year,
-        revenue=round(revenue, 2),
-        costs={k: round(v, 2) for k, v in cost_components.items()},
-        total_cost=round(total, 2),
-        net=round(net, 2),
-        cumulative_net=round(cumulative_prior + net, 2),
-    )
-
-
-def model(spec: dict[str, Any]) -> ROIAnalysis:
-    name = spec.get("partnership_name", "unknown")
-
-    rev_y1 = float(spec.get("revenue_year1", 0))
-    rev_y2 = float(spec.get("revenue_year2", 0))
-    rev_y3 = float(spec.get("revenue_year3", 0))
-
-    costs = spec.get("costs", {}) or {}
-    base_costs_y1 = {
-        "partnership_manager_headcount": float(costs.get("pm_headcount_y1", 200000)),
-        "engineering_integration_onetime": float(costs.get("eng_integration_y1", 300000)),
-        "marketing_co_launch": float(costs.get("marketing_y1", 50000)),
-        "partner_enablement": float(costs.get("enablement_y1", 50000)),
-        "travel_events": float(costs.get("travel_events_y1", 30000)),
-        "exec_time_allocation": float(costs.get("exec_time_y1", 50000)),
-    }
-    costs_y2 = {
-        "partnership_manager_headcount": float(costs.get("pm_headcount_y2", 200000)),
-        "engineering_ongoing": float(costs.get("eng_ongoing_y2", 100000)),
-        "marketing": float(costs.get("marketing_y2", 80000)),
-        "partner_enablement": float(costs.get("enablement_y2", 30000)),
-        "travel_events": float(costs.get("travel_events_y2", 40000)),
-        "exec_time_allocation": float(costs.get("exec_time_y2", 30000)),
-    }
-    costs_y3 = {
-        "partnership_manager_headcount": float(costs.get("pm_headcount_y3", 200000)),
-        "engineering_ongoing": float(costs.get("eng_ongoing_y3", 80000)),
-        "marketing": float(costs.get("marketing_y3", 70000)),
-        "partner_enablement": float(costs.get("enablement_y3", 25000)),
-        "travel_events": float(costs.get("travel_events_y3", 40000)),
-        "exec_time_allocation": float(costs.get("exec_time_y3", 25000)),
-    }
-
-    y1 = compute_year(1, rev_y1, base_costs_y1, 0)
-    y2 = compute_year(2, rev_y2, costs_y2, y1.cumulative_net)
-    y3 = compute_year(3, rev_y3, costs_y3, y2.cumulative_net)
-
-    payback_year = None
-    payback_message = ""
-    if y1.cumulative_net >= 0:
-        payback_year = 1
-        payback_message = "Payback in year 1"
-    elif y2.cumulative_net >= 0:
-        payback_year = 2
-        payback_message = "Payback in year 2"
-    elif y3.cumulative_net >= 0:
-        payback_year = 3
-        payback_message = "Payback in year 3"
-    else:
-        payback_message = f"No payback within 3 years; cumulative deficit ${y3.cumulative_net:,.0f}"
-
-    # Sensitivity: what if revenue is 50% / 75% / 125% / 150%?
-    sensitivity: dict[str, dict[str, float]] = {}
-    for mult in (0.5, 0.75, 1.0, 1.25, 1.5):
-        rev1 = rev_y1 * mult
-        rev2 = rev_y2 * mult
-        rev3 = rev_y3 * mult
-        s_y1 = compute_year(1, rev1, base_costs_y1, 0)
-        s_y2 = compute_year(2, rev2, costs_y2, s_y1.cumulative_net)
-        s_y3 = compute_year(3, rev3, costs_y3, s_y2.cumulative_net)
-        sensitivity[f"{int(mult*100)}%_revenue"] = {
-            "3yr_cumulative_net": round(s_y3.cumulative_net, 2),
-            "payback_year": (
-                1 if s_y1.cumulative_net >= 0
-                else (2 if s_y2.cumulative_net >= 0
-                      else (3 if s_y3.cumulative_net >= 0 else 0))
-            ),
-        }
-
-    return ROIAnalysis(
-        partnership_name=name,
-        year1=y1, year2=y2, year3=y3,
-        cumulative_3yr_net=y3.cumulative_net,
-        payback_year=payback_year,
-        payback_message=payback_message,
-        sensitivity=sensitivity,
-    )
-
-
-def render_markdown(a: ROIAnalysis) -> str:
-    out = [f"# Partnership ROI: {a.partnership_name}", ""]
-    out.append("## 3-Year P&L")
-    out.append("")
-    out.append("| Year | Revenue | Total Cost | Net | Cumulative Net |")
-    out.append("|------|---------|-----------|-----|----------------|")
-    for y in (a.year1, a.year2, a.year3):
-        out.append(f"| Year {y.year} | ${y.revenue:,.0f} | ${y.total_cost:,.0f} | ${y.net:,.0f} | ${y.cumulative_net:,.0f} |")
-    out.append("")
-    out.append("## Cost Breakdown")
-    out.append("")
-    for y in (a.year1, a.year2, a.year3):
-        out.append(f"### Year {y.year}")
-        out.append("")
-        for k, v in y.costs.items():
-            out.append(f"- {k}: ${v:,.0f}")
-        out.append(f"- **Total: ${y.total_cost:,.0f}**")
-        out.append("")
-    out.append("## Payback")
-    out.append("")
-    out.append(f"- **3-year cumulative net**: ${a.cumulative_3yr_net:,.0f}")
-    out.append(f"- **Payback**: {a.payback_message}")
-    out.append("")
-    out.append("## Sensitivity Analysis")
-    out.append("")
-    out.append("| Scenario | 3yr Cumulative Net | Payback Year |")
-    out.append("|----------|---------------------|--------------|")
-    for scen, vals in a.sensitivity.items():
-        py = vals['payback_year']
-        py_display = f"Year {py}" if py else "Beyond 3yr"
-        out.append(f"| {scen} | ${vals['3yr_cumulative_net']:,.0f} | {py_display} |")
-    return "\n".join(out)
-
-
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Model partnership ROI over 3 years",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--partnership", required=True, help="Partnership spec YAML")
-    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
-    p.add_argument("--output", help="Output file path")
-    return p.parse_args()
-
-
-def main() -> int:
-    args = parse_args()
+def load_spec(path: str) -> dict[str, Any]:
     try:
-        spec = parse_yaml(Path(args.partnership).read_text())
-    except OSError as e:
-        print(f"error: {e}", file=sys.stderr)
-        return 2
-    analysis = model(spec)
-    if args.format == "json":
-        out = json.dumps(asdict(analysis), indent=2)
-    else:
-        out = render_markdown(analysis)
+        text = Path(path).read_text(encoding="utf-8")
+    except (OSError, ValueError) as e:
+        raise InputError(f"cannot read {path}: {e}")
+    if not text.strip():
+        raise InputError(f"{path} is empty")
+    spec = parse_yaml(text)
+    if not spec:
+        raise InputError(f"{path} has no key: value pairs to read")
+    return spec
+
+
+def get_bool(d: dict[str, Any], key: str, where: str = "") -> Any:
+    """Return True/False, or None when the key is absent. Raises on a non-boolean."""
+    if key not in d or d[key] is None:
+        return None
+    v = d[key]
+    if not isinstance(v, bool):
+        raise InputError(f"{where}{key} must be yes/no or true/false, got {v!r}")
+    return v
+
+
+def get_num(d: dict[str, Any], key: str, where: str = "") -> Any:
+    """Return a non-negative number, or None when absent. Raises on text or negatives."""
+    if key not in d or d[key] is None:
+        return None
+    v = d[key]
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise InputError(f"{where}{key} must be a plain number (no $ or commas), got {v!r}")
+    if v < 0:
+        raise InputError(f"{where}{key} must not be negative, got {v!r}")
+    return v
+
+
+def common_args(description: str, flag: str, helptext: str) -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
+    p.add_argument("input", nargs="?", help=helptext)
+    p.add_argument(flag, dest="legacy_input", help=argparse.SUPPRESS)
+    p.add_argument("--input", dest="opt_input", help=helptext)
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output", help="write the report to this file instead of stdout")
+    return p
+
+
+def emit(args: argparse.Namespace, text: str, payload: dict[str, Any]) -> None:
+    out = json.dumps(payload, indent=2) if (args.json or args.format == "json") else text
     if args.output:
-        Path(args.output).write_text(out)
+        Path(args.output).write_text(out + "\n", encoding="utf-8")
         print(f"wrote {args.output}", file=sys.stderr)
     else:
         print(out)
-    return 0
+
+
+def resolve_input(args: argparse.Namespace) -> str:
+    path = args.input or args.opt_input or args.legacy_input
+    if not path:
+        raise InputError("no input file given (pass it as the first argument or with --input)")
+    return path
+
+
+# Template cost lines from SKILL.md "ROI model template" (placeholders, not benchmarks).
+TEMPLATE = {
+    1: {"pm_headcount_y1": 200000, "eng_integration_y1": 300000, "marketing_y1": 50000,
+        "enablement_y1": 50000, "travel_events_y1": 30000, "exec_time_y1": 50000},
+    2: {"pm_headcount_y2": 200000, "eng_ongoing_y2": 100000, "marketing_y2": 80000,
+        "enablement_y2": 30000, "travel_events_y2": 40000, "exec_time_y2": 30000},
+    3: {"pm_headcount_y3": 200000, "eng_ongoing_y3": 80000, "marketing_y3": 70000,
+        "enablement_y3": 25000, "travel_events_y3": 40000, "exec_time_y3": 25000},
+}
+LABEL = {"pm_headcount": "partnership_manager_headcount", "eng_integration": "engineering_integration_onetime",
+         "eng_ongoing": "engineering_ongoing", "marketing": "marketing", "enablement": "partner_enablement",
+         "travel_events": "travel_events", "exec_time": "exec_time_allocation"}
+
+
+def label(key: str) -> str:
+    return LABEL[key.rsplit("_y", 1)[0]]
+
+
+def year_pl(year: int, revenue: float, costs: dict[str, float], prior: float) -> dict[str, Any]:
+    total = sum(costs.values())
+    net = revenue - total
+    return {"year": year, "revenue": round(revenue, 2), "costs": {k: round(v, 2) for k, v in costs.items()},
+            "total_cost": round(total, 2), "net": round(net, 2), "cumulative_net": round(prior + net, 2)}
+
+
+def run(rev: list[float], cost_by_year: list[dict[str, float]]) -> list[dict[str, Any]]:
+    out, prior = [], 0.0
+    for i in range(3):
+        y = year_pl(i + 1, rev[i], cost_by_year[i], prior)
+        out.append(y)
+        prior = y["cumulative_net"]
+    return out
+
+
+def payback(years: list[dict[str, Any]]):
+    for y in years:
+        if y["cumulative_net"] >= 0:
+            return y["year"]
+    return None
+
+
+def model(spec: dict[str, Any], assume: bool) -> dict[str, Any]:
+    rev = []
+    for i in (1, 2, 3):
+        v = get_num(spec, f"revenue_year{i}")
+        if v is None:
+            raise InputError(f"revenue_year{i} is required (a plain number; your own estimate)")
+        rev.append(float(v))
+    if sum(rev) == 0:
+        raise InputError("revenue_year1..3 are all 0; there is nothing to model")
+    raw_costs = spec.get("costs")
+    if raw_costs is not None and not isinstance(raw_costs, dict):
+        raise InputError("costs must be a block of key: value lines")
+    raw_costs = raw_costs or {}
+    cost_by_year: list[dict[str, float]] = []
+    missing: list[str] = []
+    assumed: list[str] = []
+    for y in (1, 2, 3):
+        cy: dict[str, float] = {}
+        for k, default in TEMPLATE[y].items():
+            v = get_num(raw_costs, k, "costs.")
+            if v is None:
+                missing.append(k)
+                v = default
+                assumed.append(k)
+            cy[label(k)] = float(v)
+        cost_by_year.append(cy)
+    if missing and not assume:
+        what = "no `costs` block found" if len(missing) == 18 else "missing cost lines under `costs`: " + ", ".join(missing)
+        raise InputError(what + " (add the 18 cost lines listed in --help, or pass --assume-template-costs to use the generic template)")
+
+    years = run(rev, cost_by_year)
+    pb = payback(years)
+    total_cost = sum(y["total_cost"] for y in years)
+    total_rev = sum(rev)
+    net3 = years[2]["cumulative_net"]
+
+    sens: dict[str, Any] = {}
+    for mult in (0.5, 0.75, 1.0, 1.25, 1.5):
+        ys = run([r * mult for r in rev], cost_by_year)
+        sens[f"{int(mult * 100)}%_revenue"] = {"3yr_cumulative_net": ys[2]["cumulative_net"], "payback_year": payback(ys)}
+
+    breakeven_mult = round(total_cost / total_rev, 3)
+    findings: list[dict[str, str]] = []
+    if pb is None:
+        need_pct = breakeven_mult * 100
+        lines: dict[str, float] = {}
+        for y in years:
+            for k, v in y["costs"].items():
+                lines[k] = lines.get(k, 0.0) + v
+        big = max(lines, key=lambda k: lines[k])
+        findings.append({"rule": "no payback within 3 years",
+                         "input": f"3-year revenue {total_rev:,.0f} vs cost {total_cost:,.0f}; cumulative net {net3:,.0f}",
+                         "fix": f"Revenue must reach {need_pct:.0f}% of plan, or cut {-net3:,.0f} of cost. "
+                                f"Largest 3-year cost line is {big} ({lines[big]:,.0f}); stage it behind a signed pilot milestone."})
+    elif sens["75%_revenue"]["3yr_cumulative_net"] < 0:
+        findings.append({"rule": "3-year net turns negative at 75% of planned revenue (internal heuristic)",
+                         "input": f"75% case 3-year net {sens['75%_revenue']['3yr_cumulative_net']:,.0f}",
+                         "fix": f"Break-even needs {breakeven_mult * 100:.0f}% of planned revenue. Gate the integration spend on pilot revenue, or negotiate a partner-funded share."})
+    for i in (1, 2):
+        if rev[i] < rev[i - 1]:
+            findings.append({"rule": "revenue falls year over year",
+                             "input": f"revenue_year{i}: {rev[i-1]:,.0f} -> revenue_year{i+1}: {rev[i]:,.0f}",
+                             "fix": "Write down why partner revenue shrinks (churn, one-off deal); if it is a one-off, model the recurring part only."})
+    msg = (f"Payback in year {pb}" if pb else f"No payback within 3 years; cumulative deficit {-net3:,.0f}")
+    paste = [f"| Year {y['year']} | {y['revenue']:,.0f} | {y['total_cost']:,.0f} | {y['net']:,.0f} | {y['cumulative_net']:,.0f} |" for y in years]
+    actions = [f["fix"] for f in findings][:3]
+    return {"partnership_name": spec.get("partnership_name"), "years": years, "cumulative_3yr_net": net3,
+            "payback_year": pb, "payback_message": msg, "break_even_revenue_multiple": round(breakeven_mult, 3),
+            "sensitivity": sens, "read": {"revenue_years": 3, "cost_lines_read": 18 - len(assumed), "cost_lines_assumed": assumed},
+            "findings": findings, "next_actions": actions, "pl_table_rows": paste}
+
+
+def render_text(a: dict[str, Any]) -> str:
+    out = [f"# Partnership ROI: {a['partnership_name'] or '(unnamed)'}", ""]
+    r = a["read"]
+    out.append(f"Read: 3 revenue years, {r['cost_lines_read']}/18 cost lines from your file")
+    if r["cost_lines_assumed"]:
+        out.append(f"ASSUMED (generic template, not your data): {', '.join(r['cost_lines_assumed'])}")
+    out += ["", "## 3-Year P&L", "", "| Year | Revenue | Total Cost | Net | Cumulative Net |", "|---|---|---|---|---|"] + a["pl_table_rows"]
+    out += ["", "## Cost breakdown"]
+    for y in a["years"]:
+        out.append(f"- Year {y['year']}: " + ", ".join(f"{k} {v:,.0f}" for k, v in y["costs"].items()))
+    out += ["", f"Payback: {a['payback_message']}. Break-even needs {a['break_even_revenue_multiple'] * 100:.0f}% of planned revenue.",
+            "", "## Sensitivity (revenue scaled, costs fixed)", "", "| Scenario | 3yr net | Payback |", "|---|---|---|"]
+    for k, v in a["sensitivity"].items():
+        out.append(f"| {k} | {v['3yr_cumulative_net']:,.0f} | {'Year ' + str(v['payback_year']) if v['payback_year'] else 'Beyond 3yr'} |")
+    if a["findings"]:
+        out += ["", "## Findings"]
+        for i, f in enumerate(a["findings"], 1):
+            out.append(f"{i}. `{f['input']}`. Rule: {f['rule']}. Fix: {f['fix']}")
+        out += ["", "## Next actions"] + [f"{i}. {x}" for i, x in enumerate(a["next_actions"], 1)]
+    n = len(a["findings"])
+    out += ["", "PASS: pays back and survives the 75% case" if n == 0 else f"FIX {n} issue{'s' if n != 1 else ''}"]
+    return "\n".join(out)
+
+
+def main() -> int:
+    p = common_args("Model partnership ROI over 3 years", "--partnership", "partnership spec file (YAML subset or JSON)")
+    p.add_argument("--assume-template-costs", action="store_true",
+                   help="fill missing cost lines from the skill's generic template (labelled ASSUMED)")
+    args = p.parse_args()
+    try:
+        spec = load_spec(resolve_input(args))
+        result = model(spec, args.assume_template_costs)
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 2
+    emit(args, render_text(result), result)
+    return 1 if result["findings"] else 0
 
 
 if __name__ == "__main__":

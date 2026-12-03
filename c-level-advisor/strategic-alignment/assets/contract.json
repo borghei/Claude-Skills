@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/okr_cascade_validator.py", "args": ["--company-okrs", "assets/sound_company_okrs.csv", "--team-okrs", "assets/sound_team_okrs.csv"], "exit": 0},
+    {"tool": "scripts/okr_cascade_validator.py", "args": ["--company-okrs", "assets/sound_company_okrs.csv", "--team-okrs", "assets/flawed_team_okrs.csv"], "exit": 1},
+    {"tool": "scripts/okr_cascade_validator.py", "args": ["--company-okrs", "assets/sound_company_okrs.csv", "--team-okrs", "assets/malformed_team_okrs.csv"], "exit": 2},
+    {"tool": "scripts/okr_cascade_validator.py", "args": ["--company-okrs", "assets/sound_company_okrs.csv", "--team-okrs", "assets/flawed_team_okrs.csv", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/alignment_scorer.py", "args": ["--clarity", "8", "--cascade", "8", "--conflicts", "9", "--coverage", "8", "--communication", "9"], "exit": 0},
+    {"tool": "scripts/alignment_scorer.py", "args": ["--clarity", "4", "--cascade", "3", "--conflicts", "5", "--coverage", "5", "--communication", "6", "--previous-score", "30"], "exit": 1},
+    {"tool": "scripts/alignment_scorer.py", "args": ["--clarity", "14", "--cascade", "3", "--conflicts", "5", "--coverage", "5", "--communication", "6"], "exit": 2},
+    {"tool": "scripts/alignment_scorer.py", "args": ["--clarity", "4", "--cascade", "3", "--conflicts", "5", "--coverage", "5", "--communication", "6", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/strategy_map_generator.py", "args": ["--objective", "Win mid-market healthcare in DACH by Q4", "--financial", "5M ARR by Q4", "--customer", "NPS > 40", "--process", "Ship workflow automation to 80% of accounts", "--learning", "Hire 3 healthcare domain experts"], "exit": 0},
+    {"tool": "scripts/strategy_map_generator.py", "args": ["--objective", "Become the category leader", "--financial", "Grow revenue", "--customer", "Delight customers", "--process", "Ship faster", "--learning", "Build a great team"], "exit": 1},
+    {"tool": "scripts/strategy_map_generator.py", "args": ["--objective", "Become the category leader", "--financial", " , ", "--customer", "NPS > 40", "--process", "Cycle time under 3 days", "--learning", "Hire 3 experts"], "exit": 2},
+    {"tool": "scripts/strategy_map_generator.py", "args": ["--objective", "Become the category leader", "--financial", "Grow revenue", "--customer", "NPS > 40", "--process", "Cycle time under 3 days", "--learning", "Hire 3 experts", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

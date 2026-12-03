@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/drift_detector.py", "args": ["--reference", "assets/reference.csv", "--current", "assets/current_stable.csv"], "exit": 0},
+    {"tool": "scripts/drift_detector.py", "args": ["--reference", "assets/reference.csv", "--current", "assets/current_drifted.csv"], "exit": 1},
+    {"tool": "scripts/drift_detector.py", "args": ["--reference", "assets/malformed_reference.csv", "--current", "assets/current_drifted.csv"], "exit": 2},
+    {"tool": "scripts/drift_detector.py", "args": ["--reference", "assets/reference.csv", "--current", "assets/current_drifted.csv", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/pipeline_validator.py", "args": ["assets/sample_pipeline.json", "--strict"], "exit": 0},
+    {"tool": "scripts/pipeline_validator.py", "args": ["assets/flawed_pipeline.json"], "exit": 1},
+    {"tool": "scripts/pipeline_validator.py", "args": ["assets/malformed_pipeline.json"], "exit": 2},
+    {"tool": "scripts/pipeline_validator.py", "args": ["assets/flawed_pipeline.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/model_registry.py", "args": ["--registry", "assets/sample_registry.json", "list"], "exit": 0},
+    {"tool": "scripts/model_registry.py", "args": ["--registry", "assets/sample_registry.json", "compare", "--name", "fraud_detector", "--versions", "v1", "v2"], "exit": 0},
+    {"tool": "scripts/model_registry.py", "args": ["--registry", "assets/sample_registry.json", "compare", "--name", "fraud_detector", "--versions", "v1", "v2", "v3"], "exit": 1},
+    {"tool": "scripts/model_registry.py", "args": ["--registry", "assets/sample_registry.json", "compare", "--name", "fraud_detector", "--versions", "v1", "v2", "v3", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/model_registry.py", "args": ["--registry", "assets/malformed_registry.json", "list"], "exit": 2},
+    {"tool": "scripts/model_registry.py", "args": ["--registry", "assets/new_registry.json", "register", "--name", "churn", "--version", "v1", "--metrics", "{\"f1\":0.8}"], "exit": 0},
+    {"tool": "scripts/model_registry.py", "args": ["--registry", "assets/new_registry.json", "register", "--name", "churn", "--version", "v1"], "exit": 2},
+    {"tool": "scripts/model_registry.py", "args": ["--registry", "assets/sample_registry.json", "promote", "--name", "fraud_detector", "--version", "v3", "--stage", "production"], "exit": 0}
+  ]
+}

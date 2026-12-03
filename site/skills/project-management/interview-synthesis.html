@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Interview Synthesis - Claude Skills</title>
-  <meta name="description" content="Turns customer interview notes into evidenced themes, an opportunity tree and follow-up questions. Use when you have just run interviews, need to show what customers said, or must find evidence gaps b">
+  <meta name="description" content="Turns customer interview notes into evidenced themes, an opportunity tree, evidence-gap findings and follow-up questions. Use when you have just run interviews, need to show what customers said, or mu">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/project-management/interview-synthesis.html">
   <meta property="og:title" content="Interview Synthesis - Claude Skills">
-  <meta property="og:description" content="Turns customer interview notes into evidenced themes, an opportunity tree and follow-up questions. Use when you have just run interviews, need to show what customers said, or must find evidence gaps b">
+  <meta property="og:description" content="Turns customer interview notes into evidenced themes, an opportunity tree, evidence-gap findings and follow-up questions. Use when you have just run interviews, need to show what customers said, or mu">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/project-management/interview-synthesis.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Interview Synthesis", "description": "Turns customer interview notes into evidenced themes, an opportunity tree and follow-up questions. Use when you have just run interviews, need to show what customers said, or must find evidence gaps before the next round.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/interview-synthesis.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Interview Synthesis", "description": "Turns customer interview notes into evidenced themes, an opportunity tree, evidence-gap findings and follow-up questions. Use when you have just run interviews, need to show what customers said, or must find evidence gaps before the next round.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/interview-synthesis.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Interview Synthesis</h1>
-    <p class="page-subtitle">Turns customer interview notes into evidenced themes, an opportunity tree and follow-up questions. Use when you have just run interviews, need to show what customers said, or must find evidence gaps before the next round.</p>
+    <p class="page-subtitle">Turns customer interview notes into evidenced themes, an opportunity tree, evidence-gap findings and follow-up questions. Use when you have just run interviews, need to show what customers said, or must find evidence gaps before the next round.</p>
     <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v1.0.1</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">interview-synthesis</span><span class="tag">insights</span><span class="tag">continuous-discovery</span><span class="tag">opportunity-solution-tree</span></div>
   </div>
@@ -393,13 +395,14 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Interview Synthesis (Project Management domain).
 
-Turns customer interview notes into evidenced themes, an opportunity tree and follow-up questions. Use when you have just run interviews, need to show what customers said, or must find evidence gaps before the next round.
+Turns customer interview notes into evidenced themes, an opportunity tree, evidence-gap findings and follow-up questions. Use when you have just run interviews, need to show what customers said, or must find evidence gaps before the next round.
 
 Turn customer interview transcripts into actionable product opportunities. This skill takes raw question-and-answer transcripts and produces three artifacts: (1) themed insight clusters, (2) an opportunity solution tree mapping outcomes to opportunities and candidate solutions, and (3) a prioritized
 
 ## Your Key Capabilities
 - When to Use
 - When NOT to Use
+- Exit codes
 - Synthesis that confirms the starting hypothesis
 - One theme pooled across segments
 - Percentages from a handful of interviews
@@ -425,13 +428,14 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Interview Synthesis (Project Management domain).
 
-Turns customer interview notes into evidenced themes, an opportunity tree and follow-up questions. Use when you have just run interviews, need to show what customers said, or must find evidence gaps before the next round.
+Turns customer interview notes into evidenced themes, an opportunity tree, evidence-gap findings and follow-up questions. Use when you have just run interviews, need to show what customers said, or must find evidence gaps before the next round.
 
 Turn customer interview transcripts into actionable product opportunities. This skill takes raw question-and-answer transcripts and produces three artifacts: (1) themed insight clusters, (2) an opportunity solution tree mapping outcomes to opportunities and candidate solutions, and (3) a prioritized
 
 ## Your Key Capabilities
 - When to Use
 - When NOT to Use
+- Exit codes
 - Synthesis that confirms the starting hypothesis
 - One theme pooled across segments
 - Percentages from a handful of interviews
@@ -513,11 +517,36 @@ Ask about the two or three inputs that matter most for this request, not the who
 4. Done when every opportunity rests on a strength-2+ theme and the follow-up questions are scheduled for the next interviews. To audit the resulting tree, use `discovery/opportunity-solution-tree`.
 
 ```bash
-python3 project-management/discovery/interview-synthesis/scripts/interview_synthesizer.py --input project-management/discovery/interview-synthesis/assets/interview_input_template.json --format markdown
-python3 project-management/discovery/interview-synthesis/scripts/interview_synthesizer.py --demo --format mermaid --min-strength 2
+python3 project-management/discovery/interview-synthesis/scripts/interview_synthesizer.py project-management/discovery/interview-synthesis/assets/flawed_interviews.json
+python3 project-management/discovery/interview-synthesis/scripts/interview_synthesizer.py my_interviews.json --format json --min-strength 2
 ```
 
-Formats: `markdown` (default), `json`, `mermaid`, `confluence`, `notion`, `linear`; `--output` writes a file, `--outcome` overrides the tree root, `--min-strength` drops weaker themes. Exit 0 on success, 2 on bad input (missing file, invalid JSON, wrong shape).
+Real output (excerpt) for the flawed sample, 2 interviews with no outcome and one participant id missing:
+
+```
+**Verdict:** FIX 5 issues
+**Outcome:** (outcome not set)
+**Read:** 2 interviews, 2 answers, 2 coded snippets; 0 themes, 0 opportunities
+
+1. **sample-size (heuristic: 3+ interviews)** -- 2 interview(s) supplied
+   Fix: Run 1 more interview(s) before treating any theme as a pattern.
+2. **outcome-missing** -- study.outcome and --outcome are both empty
+   Fix: Set study.outcome (or pass --outcome &quot;&lt;measurable outcome&gt;&quot;) so the tree has a root.
+```
+
+Input is a positional file or `--input`. Formats: `text` (default, markdown), `json` (also `--json`), `markdown`, `mermaid`, `confluence`, `notion`, `linear`. `--output` writes a file, `--outcome` overrides the tree root, `--min-strength` drops weaker themes, `--demo` runs a built-in fixture labelled DEMO DATA. The tool never invents an outcome or a participant id: missing ones become findings. Every finding quotes the input and carries a fix; the output ends with at most three next actions.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No evidence gaps: 3+ interviews, outcome set, every theme has 2+ participants |
+| 1 | Evidence gaps found (single-participant theme, weak opportunity, missing outcome/ids, no themes, fewer than 3 interviews). Findings are in the output |
+| 2 | Unusable input: missing file, invalid JSON, no `interviews` list, no non-empty answers. One-line message, no traceback |
+
+The 3-interview floor and the 2-participant rule are this skill&#x27;s own heuristics, not external benchmarks. Theme clustering is keyword-based (pain, gain, emotion lexicons); opportunity solutions are generic seeds to edit, not findings.
+
+Samples in `assets/`: `sound_interviews.json` (exit 0), `flawed_interviews.json` (1), `nonsense_interviews.json` (1, no themes), `malformed_interviews.json` (2). `assets/contract.json` lists every run.
 
 ## Anti-Patterns
 
@@ -574,7 +603,8 @@ Load the reference that matches the task — keep this file lean and pull detail
 | File | Purpose |
 |------|---------|
 | `scripts/interview_synthesizer.py` | Interview notes to themes, opportunity tree and follow-ups in six formats |
-| `assets/interview_input_template.json` | Input shape and runnable sample (3 interviews) |
+| `assets/interview_input_template.json` | Input shape and runnable sample (3 interviews; exits 1 on its single-participant theme) |
+| `assets/*_interviews.json`, `assets/contract.json` | Sound / flawed / nonsense / malformed samples and the run contract |
 | `assets/opportunity_tree_template.md` | Tree worksheet |
 | `examples/wayfinder-8-interview-synthesis.md` | Worked synthesis |
 | `references/*.md` | See References |
@@ -605,7 +635,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Interview Synthesis&quot;**
-   - Description: &quot;Turns customer interview notes into evidenced themes, an opportunity tree and follow-up questions. Use when you have just run interviews, need to show what customers said, or must find evidence gaps before the next round.&quot;
+   - Description: &quot;Turns customer interview notes into evidenced themes, an opportunity tree, evidence-gap findings and follow-up questions. Use when you have just run interviews, need to show what customers said, or must find evidence gaps before the next round.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -676,11 +706,36 @@ Ask about the two or three inputs that matter most for this request, not the who
 4. Done when every opportunity rests on a strength-2+ theme and the follow-up questions are scheduled for the next interviews. To audit the resulting tree, use `discovery/opportunity-solution-tree`.
 
 ```bash
-python3 project-management/discovery/interview-synthesis/scripts/interview_synthesizer.py --input project-management/discovery/interview-synthesis/assets/interview_input_template.json --format markdown
-python3 project-management/discovery/interview-synthesis/scripts/interview_synthesizer.py --demo --format mermaid --min-strength 2
+python3 project-management/discovery/interview-synthesis/scripts/interview_synthesizer.py project-management/discovery/interview-synthesis/assets/flawed_interviews.json
+python3 project-management/discovery/interview-synthesis/scripts/interview_synthesizer.py my_interviews.json --format json --min-strength 2
 ```
 
-Formats: `markdown` (default), `json`, `mermaid`, `confluence`, `notion`, `linear`; `--output` writes a file, `--outcome` overrides the tree root, `--min-strength` drops weaker themes. Exit 0 on success, 2 on bad input (missing file, invalid JSON, wrong shape).
+Real output (excerpt) for the flawed sample, 2 interviews with no outcome and one participant id missing:
+
+```
+**Verdict:** FIX 5 issues
+**Outcome:** (outcome not set)
+**Read:** 2 interviews, 2 answers, 2 coded snippets; 0 themes, 0 opportunities
+
+1. **sample-size (heuristic: 3+ interviews)** -- 2 interview(s) supplied
+   Fix: Run 1 more interview(s) before treating any theme as a pattern.
+2. **outcome-missing** -- study.outcome and --outcome are both empty
+   Fix: Set study.outcome (or pass --outcome &quot;&lt;measurable outcome&gt;&quot;) so the tree has a root.
+```
+
+Input is a positional file or `--input`. Formats: `text` (default, markdown), `json` (also `--json`), `markdown`, `mermaid`, `confluence`, `notion`, `linear`. `--output` writes a file, `--outcome` overrides the tree root, `--min-strength` drops weaker themes, `--demo` runs a built-in fixture labelled DEMO DATA. The tool never invents an outcome or a participant id: missing ones become findings. Every finding quotes the input and carries a fix; the output ends with at most three next actions.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No evidence gaps: 3+ interviews, outcome set, every theme has 2+ participants |
+| 1 | Evidence gaps found (single-participant theme, weak opportunity, missing outcome/ids, no themes, fewer than 3 interviews). Findings are in the output |
+| 2 | Unusable input: missing file, invalid JSON, no `interviews` list, no non-empty answers. One-line message, no traceback |
+
+The 3-interview floor and the 2-participant rule are this skill&#x27;s own heuristics, not external benchmarks. Theme clustering is keyword-based (pain, gain, emotion lexicons); opportunity solutions are generic seeds to edit, not findings.
+
+Samples in `assets/`: `sound_interviews.json` (exit 0), `flawed_interviews.json` (1), `nonsense_interviews.json` (1, no themes), `malformed_interviews.json` (2). `assets/contract.json` lists every run.
 
 ## Anti-Patterns
 
@@ -737,7 +792,8 @@ Load the reference that matches the task — keep this file lean and pull detail
 | File | Purpose |
 |------|---------|
 | `scripts/interview_synthesizer.py` | Interview notes to themes, opportunity tree and follow-ups in six formats |
-| `assets/interview_input_template.json` | Input shape and runnable sample (3 interviews) |
+| `assets/interview_input_template.json` | Input shape and runnable sample (3 interviews; exits 1 on its single-participant theme) |
+| `assets/*_interviews.json`, `assets/contract.json` | Sound / flawed / nonsense / malformed samples and the run contract |
 | `assets/opportunity_tree_template.md` | Tree worksheet |
 | `examples/wayfinder-8-interview-synthesis.md` | Worked synthesis |
 | `references/*.md` | See References |
@@ -768,7 +824,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Interview Synthesis&quot;**
-   - Description: &quot;Turns customer interview notes into evidenced themes, an opportunity tree and follow-up questions. Use when you have just run interviews, need to show what customers said, or must find evidence gaps before the next round.&quot;
+   - Description: &quot;Turns customer interview notes into evidenced themes, an opportunity tree, evidence-gap findings and follow-up questions. Use when you have just run interviews, need to show what customers said, or must find evidence gaps before the next round.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 

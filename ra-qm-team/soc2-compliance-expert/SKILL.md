@@ -1,9 +1,11 @@
 ---
 name: soc2-compliance-expert
 description: >
-  SOC 2 Type I and Type II compliance management against the Trust Services
-  Criteria. Use for SOC 2 readiness assessments, TSC gap analysis, audit evidence
-  collection, infrastructure control validation, and CPA firm audit preparation.
+  SOC 2 Type I and Type II readiness against the Trust Services Criteria. Scores
+  a controls file for gaps, audits an infrastructure config (DNS, TLS, cloud,
+  endpoints, CI/CD, secrets, access) and tracks audit evidence. Use when preparing
+  for a SOC 2 audit, checking which controls or evidence are missing, or validating
+  infrastructure settings before a CPA firm engagement.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -121,21 +123,17 @@ The agent guides organizations through SOC 2 readiness from gap analysis through
 ### Example: Evidence Collection Command
 
 ```bash
-# Generate evidence checklist for all TSC categories
-python scripts/evidence_collector.py --generate-checklist --categories all
+# Create a tracker (JSON) for the categories in scope
+python3 scripts/evidence_collector.py --generate-checklist --categories security availability --format json > evidence-tracker.json
 
-# Track evidence status
-python scripts/evidence_collector.py --status evidence-tracker.json
+# Mark one item collected (writes evidence-tracker.json)
+python3 scripts/evidence_collector.py --update evidence-tracker.json \
+  --item CC6.1-MFA --new-status collected --collector "<name>"
 
-# Update specific evidence item
-python scripts/evidence_collector.py --update evidence-tracker.json \
-  --item CC6.1-MFA --status collected
-
-# Generate readiness dashboard
-python scripts/evidence_collector.py --dashboard evidence-tracker.json
-
-# Export for auditor review
-python scripts/evidence_collector.py --export evidence-tracker.json --format json
+# Readiness dashboard, full status report, auditor export
+python3 scripts/evidence_collector.py --dashboard evidence-tracker.json
+python3 scripts/evidence_collector.py --status evidence-tracker.json
+python3 scripts/evidence_collector.py --export evidence-tracker.json --format json
 ```
 
 ### Automation Strategies
@@ -168,18 +166,10 @@ For detailed per-provider control mappings, see [REFERENCE.md](REFERENCE.md#infr
 ### Example: Infrastructure Audit Command
 
 ```bash
-# Full infrastructure audit
-python scripts/soc2_infrastructure_auditor.py --config infra-config.json
-
-# Audit specific domains only
-python scripts/soc2_infrastructure_auditor.py --config infra-config.json \
-  --domains dns tls cloud
-
-# JSON output with severity ratings
-python scripts/soc2_infrastructure_auditor.py --config infra-config.json --format json
-
-# Generate sample configuration template
-python scripts/soc2_infrastructure_auditor.py --generate-template
+python3 scripts/soc2_infrastructure_auditor.py --generate-template > infra-config.json   # then edit to your real values
+python3 scripts/soc2_infrastructure_auditor.py --config infra-config.json
+python3 scripts/soc2_infrastructure_auditor.py --config infra-config.json --domains dns tls cloud
+python3 scripts/soc2_infrastructure_auditor.py --config infra-config.json --format json
 ```
 
 ---
@@ -187,6 +177,8 @@ python scripts/soc2_infrastructure_auditor.py --generate-template
 ## Audit Timeline
 
 ### Typical Timeline (First SOC 2)
+
+Planning ranges from general practice; they vary by firm and organization size and are not figures from the AICPA.
 
 | Phase | Duration | Activities |
 |-------|----------|------------|
@@ -222,39 +214,54 @@ For severity level definitions and breach notification timelines, see [REFERENCE
 
 ## Tools
 
-### SOC 2 Readiness Checker
+All three tools read your files, print a final verdict line (`PASS` or `FIX n issues`), and give a fix for
+every finding. Samples to try them on are in `assets/`.
 
 ```bash
-# Full readiness assessment
-python scripts/soc2_readiness_checker.py --config org-controls.json
-
-# JSON output for programmatic use
-python scripts/soc2_readiness_checker.py --config org-controls.json --format json
-
-# Check specific TSC categories
-python scripts/soc2_readiness_checker.py --config org-controls.json \
-  --categories security availability
-
-# Include cloud provider control mapping
-python scripts/soc2_readiness_checker.py --config org-controls.json --cloud-mapping
+python3 scripts/soc2_readiness_checker.py --generate-sample > org-controls.json   # edit to your real statuses
+python3 scripts/soc2_readiness_checker.py --config org-controls.json
+python3 scripts/soc2_readiness_checker.py --config org-controls.json --categories security availability --cloud-mapping
+python3 scripts/soc2_readiness_checker.py --config assets/flawed_controls.json --format json
 ```
 
-### Evidence Collector
+Real output (excerpt) of `python3 scripts/soc2_readiness_checker.py --config assets/flawed_controls.json`:
 
-```bash
-# Generate checklist and track status
-python scripts/evidence_collector.py --generate-checklist --categories all
-python scripts/evidence_collector.py --status evidence-tracker.json
-python scripts/evidence_collector.py --dashboard evidence-tracker.json
+```
+Scope assessed: security, availability, confidentiality
+Read: 35 of 35 in-scope controls found in your file
+
+READINESS (heuristic, weighted status average of assessed controls): 50.8/100
+Status: NEEDS WORK
+...
+    [CRITICAL]   CC6.3: Access Reviews and Removal
+                 Your input: not_implemented
+                 Fix: Schedule quarterly access reviews for privileged accounts, semi-annual for standard. ...
+NEXT ACTIONS
+  1. CC6.3 Access Reviews and Removal (is not implemented): Schedule quarterly access reviews ...
+FIX 24 issues
 ```
 
-### Infrastructure Auditor
+How the readiness checker reads your file:
+- Scope comes from `organization.tsc_scope` (Security is always included); `--categories` overrides it.
+- A control absent from your file is listed under "NOT IN YOUR FILE" and is not scored; status becomes `INCOMPLETE`.
+- Status weights (implemented 100, partially 50, planned 20, not implemented 0) and the control weights are this tool's own heuristics, not AICPA thresholds. The score bands (80/60/40) are heuristic too.
+- A misspelled status, an unknown key set, or an empty `controls` object stops with exit 2.
 
-```bash
-# Validate infrastructure against SOC 2 requirements
-python scripts/soc2_infrastructure_auditor.py --config infra-config.json
-python scripts/soc2_infrastructure_auditor.py --config infra-config.json --format json
-```
+The infrastructure auditor does not assume values you leave out: a missing field is reported as
+"Value Not Provided". Its thresholds (2048-bit DKIM, 90-day log retention, 14-day critical patches, 90-day
+secret age) are common-practice heuristics, not AICPA requirements.
+
+The evidence collector's readiness is the share of items you marked `collected`; it does not inspect artifacts.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no gaps, no failed checks, all evidence items collected or not applicable. Generators (`--generate-*`) and `--update` also exit 0 on success. |
+| 1 | Findings to act on (gaps, unassessed controls, failed checks, open evidence items). |
+| 2 | Unusable input: missing or unreadable file, invalid JSON, empty or wrong-shaped config, unknown status, unknown evidence item. One `BLOCKED: ...` line on stderr. |
+
+`--format text|json` is supported by every command (`--json` is an alias for `--format json`).
 
 ---
 
@@ -292,8 +299,8 @@ Seven more in `references/audit-preparation-playbook.md` (Common Mistakes to Avo
 
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
-| Readiness checker scores are 0% across all categories | Controls JSON missing `config_key` values or all set to false | Verify the input JSON maps each TSC control to a boolean value under the correct `config_key`. Run `--generate-sample > sample-config.json` to see the expected structure. |
-| Infrastructure auditor reports all checks as "fail" | Infrastructure config JSON is empty or uses wrong key names | Run `--generate-template` to produce a valid template. Populate DNS, TLS, cloud, endpoint, and other sections with actual infrastructure state. |
+| Readiness checker exits 2 or lists controls under "NOT IN YOUR FILE" | Control keys do not match, or a status is misspelled | Use the keys and status words (`implemented`, `partially_implemented`, `planned`, `not_implemented`, `not_applicable`) from `--generate-sample`. |
+| Infrastructure auditor exits 2 or reports sections "Not Provided" | Config uses wrong section names (`dns`, `tls`, `cloud`, `endpoints`, `cicd`, `secrets_management`, `access_control`) | Run `--generate-template` to produce a valid template. Populate DNS, TLS, cloud, endpoint, and other sections with actual infrastructure state. |
 | Evidence collector checklist missing categories | `--categories` flag filtering output | Use `--categories all` to generate the complete checklist. Available categories: `security`, `availability`, `processing_integrity`, `confidentiality`, `privacy`. |
 | Evidence tracker status not updating | Tracker file path incorrect or file not writable | Verify the path passed to `--status` or `--update` points to an existing tracker JSON file. Check file permissions. |
 | Cloud mapping not appearing in readiness report | `--cloud-mapping` flag not included | Add `--cloud-mapping` to the readiness checker command to include AWS/Azure/GCP control mappings in the output. |
@@ -306,7 +313,7 @@ Seven more in `references/audit-preparation-playbook.md` (Common Mistakes to Avo
 
 - SOC 2 scope defined with all applicable TSC categories selected, system boundaries documented, and subservice organizations identified (carve-out vs inclusive)
 - Gap analysis completed with every identified gap assigned a severity rating, remediation owner, and target completion date
-- Readiness score of 80%+ across all in-scope TSC categories before engaging the CPA firm, trending to 95%+ before Type II fieldwork
+- Readiness checker reports no critical or high gaps and no unassessed controls across all in-scope TSC categories before engaging the CPA firm (the 80 and 95 score levels are internal heuristics, not AICPA thresholds)
 - Evidence collection framework operational with centralized repository, defined refresh cadence per TSC category, and automated collection where possible
 - Infrastructure audit passes with no critical or high-severity findings in DNS, TLS, cloud, endpoint, or access control domains
 - Type II observation period of at least 6 months with continuous control operation, quarterly self-assessments, and no significant control failures
@@ -357,8 +364,8 @@ Evaluates organizational controls against SOC 2 Trust Services Criteria with per
 
 | Flag | Required | Description |
 |------|----------|-------------|
-| `--config` | Yes (or `--generate-sample`) | Path to organization controls JSON file with boolean values for each TSC control |
-| `--format` | No | Output format: `json` for structured output, omit for human-readable text |
+| `--config` | Yes (or `--generate-sample`) | Path to organization controls JSON file with a status word per control (see Tools) |
+| `--format` | No | `text` (default) or `json` |
 | `--categories` | No | Space-separated TSC categories to assess (e.g., `security availability`). Omit for all. |
 | `--cloud-mapping` | No | Include cloud provider (AWS/Azure/GCP) control mappings in the output |
 | `--generate-sample` | No | Generate a sample controls JSON template (pipe to file with `> sample-config.json`) |
@@ -372,11 +379,11 @@ Generates evidence collection checklists and tracks evidence gathering status.
 | `--generate-checklist` | No | Generate an evidence collection checklist for the specified categories |
 | `--categories` | No | Space-separated TSC categories: `security`, `availability`, `processing_integrity`, `confidentiality`, `privacy`, or `all` |
 | `--status` | No | Path to evidence tracker JSON file to display collection status |
-| `--update` | No | Path to evidence tracker JSON file to update (use with `--item` and `--status`) |
+| `--update` | No | Path to evidence tracker JSON file to update (use with `--item` and `--new-status`) |
 | `--item` | No | Evidence item identifier to update (e.g., `CC6.1-MFA`) |
 | `--dashboard` | No | Path to evidence tracker JSON file to generate a readiness dashboard |
 | `--export` | No | Path to evidence tracker JSON file to export |
-| `--format` | No | Export format: `json` for structured output |
+| `--format` | No | `text` (default) or `json` |
 
 ### soc2_infrastructure_auditor.py
 
@@ -385,6 +392,6 @@ Audits infrastructure configurations against SOC 2 requirements with severity-ra
 | Flag | Required | Description |
 |------|----------|-------------|
 | `--config` | Yes (or `--generate-template`) | Path to infrastructure configuration JSON file with DNS, TLS, cloud, endpoint, and other domain settings |
-| `--format` | No | Output format: `json` for structured findings with severity ratings, omit for human-readable text |
+| `--format` | No | `text` (default) or `json` |
 | `--domains` | No | Space-separated infrastructure domains to audit (e.g., `dns tls cloud`). Omit for all domains. |
 | `--generate-template` | No | Generate a sample infrastructure configuration template (pipe to file with `> infra-config.json`) |

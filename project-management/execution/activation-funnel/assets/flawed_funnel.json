@@ -1,0 +1,10 @@
+{
+  "name": "Flawed onboarding funnel",
+  "stages": [
+    {"name": "Visit", "stage": "acquisition", "count": 8000},
+    {"name": "Signup", "stage": "acquisition", "count": 900},
+    {"name": "Project created", "stage": "activation", "count": 620},
+    {"name": "Invited a teammate", "stage": "activation", "count": 49},
+    {"name": "Weekly active in week 4", "stage": "retention", "count": 61}
+  ]
+}

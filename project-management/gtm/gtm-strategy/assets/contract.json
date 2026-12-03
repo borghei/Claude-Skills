@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/gtm_strategy_validator.py", "args": ["assets/sample_gtm.json"], "exit": 0},
+    {"tool": "scripts/gtm_strategy_validator.py", "args": ["assets/sample_gtm_flawed.json"], "exit": 1},
+    {"tool": "scripts/gtm_strategy_validator.py", "args": ["assets/malformed_gtm.json"], "exit": 2},
+    {"tool": "scripts/gtm_strategy_validator.py", "args": ["assets/sample_gtm_flawed.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

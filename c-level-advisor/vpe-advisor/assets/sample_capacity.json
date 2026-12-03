@@ -1,0 +1,4 @@
+{"starting_quarter":"Q1-2027","horizon_quarters":4,"overhead_pct":30,"ramp_curve":[0.3,0.6,0.9,1.0],"regrettable_attrition_pct_annual":8,
+ "teams":[
+  {"id":"payments","name":"Payments","current_engineers":8,"hires_planned_by_quarter":[1,1,0,0],"demand_eng_quarters_per_quarter":[5,5,6,6]},
+  {"id":"search","name":"Search","current_engineers":6,"hires_planned_by_quarter":[0,0,0,0],"demand_eng_quarters_per_quarter":[4,4,4,4]}]}

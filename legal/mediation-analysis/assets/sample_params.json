@@ -1,0 +1,5 @@
+{"claimed_amount": 184500, "litigation_cost_a": 42000, "litigation_cost_b": 55000,
+ "success_probability": 0.7, "time_to_trial_months": 14, "discount_rate_annual": 0.05,
+ "counterclaim_amount": 40000, "counterclaim_probability": 0.3,
+ "non_monetary_factors": ["ongoing relationship", "confidentiality"],
+ "party_a_name": "Harbor Logistics", "party_b_name": "Northwind Retail"}

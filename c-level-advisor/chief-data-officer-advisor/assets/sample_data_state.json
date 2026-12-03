@@ -1,0 +1,49 @@
+{
+  "org_name": "Northwind Retail",
+  "as_of": "2026-11-30",
+  "strategy": {
+    "written_strategy": true,
+    "themes_count": 4,
+    "kpis_count": 4,
+    "ties_to_business_outcomes": "strong",
+    "board_review_cadence_months": 3,
+    "monetization_thesis_defined": true
+  },
+  "governance": {
+    "policy_published": true,
+    "council_active": true,
+    "working_group_active": true,
+    "data_owners_assigned_pct": 92,
+    "classification_in_use": true,
+    "catalog_state": "comprehensive",
+    "lineage_coverage_pct": 85,
+    "internal_audit_cadence_months": 3,
+    "open_audit_findings": 0
+  },
+  "quality": {
+    "critical_datasets_with_sla_pct": 90,
+    "sla_hit_rate_pct": 97,
+    "incident_runbook_in_use": true,
+    "automated_quality_tests": "comprehensive",
+    "dq_owners_named": true,
+    "postmortems_completed_pct": 90
+  },
+  "platform": {
+    "single_warehouse_or_lakehouse": true,
+    "orchestration_in_place": true,
+    "transformation_framework": "established",
+    "catalog_lineage_tooling": "established",
+    "observability": "comprehensive",
+    "cost_attribution": "comprehensive",
+    "vendor_consolidation_score": 8,
+    "data_products_count": 14
+  },
+  "people": {
+    "cdo_or_head_of_data_filled": true,
+    "data_engineers": 7,
+    "analytics_engineers": 3,
+    "governance_lead": true,
+    "stewards_assigned": true,
+    "literacy_program": "all-tiers"
+  }
+}

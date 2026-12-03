@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/batch_cost_estimator.py", "args": ["--input", "assets/sample_job.json"], "exit": 0},
+    {"tool": "scripts/batch_cost_estimator.py", "args": ["--input", "assets/flawed_job.json"], "exit": 1},
+    {"tool": "scripts/batch_cost_estimator.py", "args": ["--input", "assets/malformed_job.json"], "exit": 2},
+    {"tool": "scripts/batch_cost_estimator.py", "args": ["--input", "assets/sample_job.json", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/batch_job_planner.py", "args": ["--total-items", "50000", "--max-batch-size", "10000", "--provider-max-requests", "100000"], "exit": 0},
+    {"tool": "scripts/batch_job_planner.py", "args": ["--total-items", "500000", "--max-batch-size", "400000", "--provider-max-requests", "100000"], "exit": 1},
+    {"tool": "scripts/batch_job_planner.py", "args": ["--total-items", "0", "--max-batch-size", "10"], "exit": 2},
+    {"tool": "scripts/batch_job_planner.py", "args": ["--total-items", "50000", "--max-batch-size", "10000", "--format", "json"], "exit": 0, "json": true}
+  ]
+}

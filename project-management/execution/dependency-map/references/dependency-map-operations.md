@@ -98,7 +98,7 @@ Computes critical path, lists risks, and renders the dependency graph from a JSO
 |------|------|---------|-------------|
 | `--input` | path | (required unless `--demo`) | JSON file with dependencies |
 | `--demo` | flag | off | Use built-in demo data |
-| `--format` | string | `markdown` | One of `json`, `markdown`, `mermaid`, `confluence`, `notion`, `linear` |
+| `--format` | string | `text` | One of `text`, `json`, `markdown`, `mermaid`, `confluence`, `notion`, `linear` |
 | `--output` | path | stdout | Output file path |
 | `--criticality` | string | (all) | Comma-separated filter: `critical,high,medium,low` |
 | `--team` | string (repeatable) | (none) | Filter to dependencies involving these team names |

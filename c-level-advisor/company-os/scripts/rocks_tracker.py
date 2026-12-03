@@ -1,165 +1,190 @@
 #!/usr/bin/env python3
-"""
-90-Day Rocks Tracker - Track quarterly rocks with binary status and accountability.
+"""90-Day Rocks Tracker - audit quarterly company and individual rocks.
 
-Manages company and individual rocks with on/off track status,
-accountability assignments, and quarterly review preparation.
+Reads JSON (or stdin with "-i -"). Binary status only: on_track, off_track, complete.
+A missing or invalid status is reported, never defaulted to on_track.
+
+Exit codes: 0 clean, 1 findings, 2 unusable input.
 """
 
 import argparse
 import json
+import re
 import sys
-from datetime import datetime
+from datetime import date
+
+STATUSES = ("on_track", "off_track", "complete")
+MIN_ROCKS, MAX_ROCKS = 3, 7  # EOS rule of thumb: 3-7 rocks per person / company
+DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}$")
+
+DEMO = {
+    "quarter": "Q1",
+    "company_rocks": [
+        {"description": "Hit $3M ARR by Mar 31", "owner": "CRO", "status": "on_track", "due_date": "2026-03-31"},
+        {"description": "Launch enterprise tier", "owner": "CPO", "status": "off_track", "due_date": "2026-03-31"},
+        {"description": "Achieve SOC 2 Type I by Mar 31", "owner": "CISO", "status": "complete", "due_date": "2026-03-31"},
+    ],
+    "individual_rocks": [],
+}
 
 
-def track_rocks(data: dict) -> dict:
-    """Track 90-day rocks status."""
-    company_rocks = data.get("company_rocks", [])
-    individual_rocks = data.get("individual_rocks", [])
-    quarter = data.get("quarter", "Q1")
-
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "quarter": quarter,
-        "company_rocks": {"total": 0, "on_track": 0, "off_track": 0, "complete": 0, "rocks": []},
-        "individual_summary": {},
-        "individual_rocks": [],
-        "issues": [],
-        "recommendations": [],
-    }
-
-    for rock in company_rocks:
-        status = rock.get("status", "on_track")
-        result = {
-            "description": rock.get("description", ""),
-            "owner": rock.get("owner", ""),
-            "status": status,
-            "due_date": rock.get("due_date", ""),
-            "progress_note": rock.get("progress_note", ""),
-            "blocker": rock.get("blocker", ""),
-        }
-        results["company_rocks"]["rocks"].append(result)
-        results["company_rocks"]["total"] += 1
-        if status == "complete":
-            results["company_rocks"]["complete"] += 1
-        elif status == "on_track":
-            results["company_rocks"]["on_track"] += 1
-        else:
-            results["company_rocks"]["off_track"] += 1
-            if result["blocker"]:
-                results["issues"].append({
-                    "rock": result["description"][:50],
-                    "owner": result["owner"],
-                    "blocker": result["blocker"],
-                    "type": "company_rock",
-                })
-
-    for rock in individual_rocks:
-        owner = rock.get("owner", "")
-        status = rock.get("status", "on_track")
-        result = {
-            "description": rock.get("description", ""),
-            "owner": owner,
-            "status": status,
-            "due_date": rock.get("due_date", ""),
-        }
-        results["individual_rocks"].append(result)
-
-        if owner not in results["individual_summary"]:
-            results["individual_summary"][owner] = {"total": 0, "on_track": 0, "off_track": 0, "complete": 0}
-        results["individual_summary"][owner]["total"] += 1
-        if status == "complete":
-            results["individual_summary"][owner]["complete"] += 1
-        elif status == "on_track":
-            results["individual_summary"][owner]["on_track"] += 1
-        else:
-            results["individual_summary"][owner]["off_track"] += 1
-
-    # Recommendations
-    cr = results["company_rocks"]
-    if cr["total"] > 7:
-        results["recommendations"].append(f"Too many company rocks ({cr['total']}). Max 7. Prioritize ruthlessly.")
-    if cr["off_track"] > 0:
-        results["recommendations"].append(f"{cr['off_track']} company rock(s) off track. Address in L10.")
-
-    for owner, summary in results["individual_summary"].items():
-        if summary["total"] > 7:
-            results["recommendations"].append(f"{owner} has {summary['total']} rocks (max 7). Reduce or delegate.")
-        if summary["off_track"] >= 2:
-            results["recommendations"].append(f"{owner} has {summary['off_track']} rocks off track. Capacity issue.")
-
-    return results
+def die(msg):
+    print(f"error: {msg}", file=sys.stderr)
+    sys.exit(2)
 
 
-def format_text(results: dict) -> str:
-    """Format as L10-ready rocks review."""
-    cr = results["company_rocks"]
-    lines = [
-        "=" * 65,
-        f"90-DAY ROCKS TRACKER - {results['quarter']}",
-        "=" * 65,
-        f"Company: {cr['complete']} done / {cr['on_track']} on track / {cr['off_track']} off track (of {cr['total']})",
-        "",
-        "COMPANY ROCKS:",
-    ]
+def load(path):
+    try:
+        text = sys.stdin.read() if path == "-" else open(path, encoding="utf-8-sig").read()
+    except (OSError, UnicodeDecodeError) as exc:
+        die(f"cannot read {path}: {exc}")
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        die(f"{path} is not valid JSON ({exc.msg} at line {exc.lineno})")
+    if not isinstance(data, dict):
+        die("top level must be a JSON object with 'company_rocks' and/or 'individual_rocks'")
+    return data
 
-    for r in cr["rocks"]:
-        icon = "[x]" if r["status"] == "complete" else "[~]" if r["status"] == "on_track" else "[!]"
-        lines.append(f"  {icon} {r['description']} ({r['owner']}, due: {r['due_date']})")
-        if r["blocker"]:
-            lines.append(f"      Blocker: {r['blocker']}")
 
-    lines.extend(["", "INDIVIDUAL ROCKS BY OWNER:"])
-    for owner, summary in results["individual_summary"].items():
-        lines.append(f"  {owner}: {summary['complete']}x / {summary['on_track']}~ / {summary['off_track']}! (of {summary['total']})")
+def parse_date(s):
+    if isinstance(s, str) and DATE_RE.match(s):
+        try:
+            return date.fromisoformat(s)
+        except ValueError:
+            return None
+    return None
 
-    if results["issues"]:
-        lines.extend(["", "ISSUES FOR IDS:"])
-        for issue in results["issues"]:
-            lines.append(f"  >> {issue['rock']}... ({issue['owner']}): {issue['blocker']}")
 
-    if results["recommendations"]:
-        lines.extend(["", "RECOMMENDATIONS:"])
-        for r in results["recommendations"]:
-            lines.append(f"  -> {r}")
+def measurable(desc):
+    """Heuristic: a rock names a number, a date or a month."""
+    return bool(re.search(r"\d|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\bq[1-4]\b", desc, re.I))
 
-    lines.extend(["", "=" * 65])
-    return "\n".join(lines)
+
+def audit_rock(r, kind, today, f):
+    desc = r.get("description")
+    owner = r.get("owner")
+    status = r.get("status")
+    if not isinstance(desc, str) or not desc.strip():
+        f.append({"rule": "no-description", "quote": json.dumps(r)[:80], "threshold": "every rock has a description",
+                  "fix": "add a description: '<verb> <metric> from X to Y by <date>'"})
+        return None
+    q = f"{desc} ({owner or 'no owner'})"
+    if not owner:
+        f.append({"rule": "no-owner", "quote": q, "threshold": "exactly one owner", "fix": f"assign one named owner to '{desc}'"})
+    if status not in STATUSES:
+        f.append({"rule": "bad-status", "quote": f"{desc}: status={status!r}", "threshold": "binary: " + " | ".join(STATUSES),
+                  "fix": f"set status of '{desc}' to on_track, off_track or complete (no percentages)"})
+    if not measurable(desc):
+        f.append({"rule": "not-measurable", "quote": desc, "threshold": "names a number or a date (heuristic)",
+                  "fix": f"rewrite as: '{desc.rstrip('.')} from <current> to <target> by {r.get('due_date') or '<date>'}'"})
+    due = parse_date(r.get("due_date"))
+    if r.get("due_date") and due is None:
+        f.append({"rule": "bad-date", "quote": f"{desc}: due_date={r.get('due_date')!r}", "threshold": "YYYY-MM-DD",
+                  "fix": "write the due date as YYYY-MM-DD"})
+    elif due is None:
+        f.append({"rule": "no-due-date", "quote": desc, "threshold": "every rock has a due date", "fix": f"add due_date (quarter end) to '{desc}'"})
+    elif status != "complete" and due < today:
+        f.append({"rule": "overdue", "quote": f"{desc}: due {due.isoformat()}, status {status}", "threshold": f"due date before {today.isoformat()}",
+                  "fix": f"mark '{desc}' complete or not done for the quarter review, then re-set it as a new rock if still needed"})
+    if status == "off_track" and kind == "company" and not r.get("blocker"):
+        f.append({"rule": "off-track-no-blocker", "quote": q, "threshold": "off-track rocks name a blocker",
+                  "fix": f"add \"blocker\" for '{desc}' so it can go on the IDS list"})
+    elif status == "off_track":
+        f.append({"rule": "off-track", "quote": f"{q}" + (f": {r['blocker']}" if r.get("blocker") else ""), "threshold": "rocks are on_track or complete",
+                  "fix": f"put '{desc}' on the next L10 issues list; decide to unblock, re-scope or drop it"})
+    return status
+
+
+def track(data, quarter, today):
+    cr, ir = data.get("company_rocks", []), data.get("individual_rocks", [])
+    if not isinstance(cr, list) or not isinstance(ir, list):
+        die("'company_rocks' and 'individual_rocks' must be lists")
+    rocks_c = [r for r in cr if isinstance(r, dict)]
+    rocks_i = [r for r in ir if isinstance(r, dict)]
+    if not rocks_c and not rocks_i:
+        die("no rocks found: need 'company_rocks' and/or 'individual_rocks' with description, owner, status, due_date")
+    f = []
+    res = {"quarter": quarter or data.get("quarter") or "unspecified", "as_of": today.isoformat(),
+           "company": {"total": len(rocks_c), "on_track": 0, "off_track": 0, "complete": 0, "invalid": 0},
+           "individual_by_owner": {}, "findings": f, "next_actions": []}
+    for r in rocks_c:
+        s = audit_rock(r, "company", today, f)
+        res["company"][s if s in STATUSES else "invalid"] += 1
+    owners = {}
+    for r in rocks_i:
+        s = audit_rock(r, "individual", today, f)
+        o = r.get("owner") or "(no owner)"
+        d = owners.setdefault(o, {"total": 0, "on_track": 0, "off_track": 0, "complete": 0, "invalid": 0})
+        d["total"] += 1
+        d[s if s in STATUSES else "invalid"] += 1
+    res["individual_by_owner"] = owners
+    n = len(rocks_c)
+    if n > MAX_ROCKS:
+        f.append({"rule": "too-many-company-rocks", "quote": f"{n} company rocks", "threshold": f"max {MAX_ROCKS} (EOS guideline)",
+                  "fix": f"drop or merge {n - MAX_ROCKS} rock(s); keep the ones that move the 1-year plan"})
+    elif 0 < n < MIN_ROCKS:
+        f.append({"rule": "few-company-rocks", "quote": f"{n} company rock(s)", "threshold": f"{MIN_ROCKS}-{MAX_ROCKS} (EOS guideline)",
+                  "fix": f"add {MIN_ROCKS - n} company rock(s) or confirm the quarter really has fewer priorities"})
+    for o, d in owners.items():
+        if d["total"] > MAX_ROCKS:
+            f.append({"rule": "owner-overloaded", "quote": f"{o}: {d['total']} rocks", "threshold": f"max {MAX_ROCKS} per person",
+                      "fix": f"move {d['total'] - MAX_ROCKS} of {o}'s rocks to another owner or drop them"})
+        if d["off_track"] >= 2:
+            f.append({"rule": "owner-capacity", "quote": f"{o}: {d['off_track']} rocks off track", "threshold": ">= 2 off track (heuristic)",
+                      "fix": f"cut {o}'s rock list to the single most important rock and reassign the rest"})
+    order = ["overdue", "off-track-no-blocker", "off-track", "owner-capacity", "owner-overloaded", "too-many-company-rocks", "bad-status"]
+    seen = []
+    for rule in order:
+        for x in f:
+            if x["rule"] == rule and x["fix"] not in seen:
+                seen.append(x["fix"])
+    res["next_actions"] = seen[:3]
+    return res
+
+
+def text(res):
+    c = res["company"]
+    L = [f"ROCKS {res['quarter']} (as of {res['as_of']})",
+         f"Company: {c['complete']} complete / {c['on_track']} on track / {c['off_track']} off track / {c['invalid']} invalid (of {c['total']})"]
+    for o, d in res["individual_by_owner"].items():
+        L.append(f"  {o}: {d['complete']} done / {d['on_track']} on track / {d['off_track']} off (of {d['total']})")
+    if res["findings"]:
+        L += ["", "FINDINGS"]
+        for x in res["findings"]:
+            L += [f"  [{x['rule']}] {x['quote']}  ({x['threshold']})", f"      fix: {x['fix']}"]
+    if res["next_actions"]:
+        L += ["", "NEXT ACTIONS"] + [f"  {i}. {a}" for i, a in enumerate(res["next_actions"], 1)]
+    L += ["", f"FIX {len(res['findings'])} issue(s)" if res["findings"] else "PASS"]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Track 90-day rocks")
-    parser.add_argument("--input", "-i", help="JSON file with rocks data")
-    parser.add_argument("--quarter", default="Q1", help="Quarter label")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    if args.input:
-        with open(args.input) as f:
-            data = json.load(f)
+    ap = argparse.ArgumentParser(description="Audit 90-day rocks from JSON. Exit 0 clean, 1 findings, 2 unusable input.")
+    ap.add_argument("--input", "-i", help="JSON file ('-' for stdin) with 'company_rocks' / 'individual_rocks' (description, owner, status, due_date, blocker)")
+    ap.add_argument("--quarter", help="quarter label (overrides the file's 'quarter')")
+    ap.add_argument("--as-of", help="review date YYYY-MM-DD for overdue checks (default today)")
+    ap.add_argument("--demo", action="store_true", help="run on built-in DEMO DATA instead of a file")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    a = ap.parse_args()
+    today = date.today()
+    if a.as_of:
+        today = parse_date(a.as_of) or die(f"--as-of must be YYYY-MM-DD, got {a.as_of!r}")
+    if a.demo:
+        data = DEMO
+    elif a.input:
+        data = load(a.input)
     else:
-        data = {
-            "quarter": args.quarter,
-            "company_rocks": [
-                {"description": "Hit $3M ARR", "owner": "CRO", "status": "on_track", "due_date": "2026-03-31"},
-                {"description": "Launch enterprise tier", "owner": "CPO", "status": "off_track", "due_date": "2026-03-31", "blocker": "API redesign delayed by 3 weeks"},
-                {"description": "Achieve SOC 2 Type I", "owner": "CISO", "status": "on_track", "due_date": "2026-03-31"},
-                {"description": "Hire 5 key roles", "owner": "CHRO", "status": "off_track", "due_date": "2026-03-31", "blocker": "2 offers declined, comp bands may need refresh"},
-            ],
-            "individual_rocks": [
-                {"description": "Close 3 enterprise deals", "owner": "CRO", "status": "on_track", "due_date": "2026-03-31"},
-                {"description": "Reduce MTTR to < 4 hours", "owner": "CTO", "status": "complete", "due_date": "2026-03-31"},
-                {"description": "Launch content hub", "owner": "CMO", "status": "on_track", "due_date": "2026-03-31"},
-                {"description": "Implement weekly L10", "owner": "COO", "status": "complete", "due_date": "2026-02-28"},
-                {"description": "Build hiring scorecard v2", "owner": "CHRO", "status": "off_track", "due_date": "2026-03-31"},
-            ],
-        }
-
-    results = track_rocks(data)
-    if args.json:
-        print(json.dumps(results, indent=2))
+        die("give --input FILE (or --demo for labelled sample data)")
+    res = track(data, a.quarter, today)
+    if a.demo:
+        res["demo"] = True
+    if a.format == "json" or a.json:
+        print(json.dumps(res, indent=2))
     else:
-        print(format_text(results))
+        print(("DEMO DATA\n" if a.demo else "") + text(res))
+    sys.exit(1 if res["findings"] else 0)
 
 
 if __name__ == "__main__":

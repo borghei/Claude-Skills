@@ -1,0 +1,7 @@
+{"org_name":"Sound Co","as_of":"2026-11-30",
+ "structure":{"squad_count":8,"avg_squad_size":6,"platform_team_size_pct":12,"em_ic_ratio":6,"missions_published":true,"cross_team_dependency_friction":2},
+ "delivery":{"deploy_frequency_band":"elite","lead_time_band":"elite","mttr_band":"high","change_fail_rate_pct":8,"release_safety_practices":["feature-flags","canaries","auto-rollback"]},
+ "quality":{"slo_coverage_pct":90,"uptime_pct":99.96,"sev1_incidents_quarter":0,"blameless_postmortems_pct":100,"test_flake_rate_pct":0.6},
+ "productivity":{"ci_pipeline_median_minutes":8,"pr_review_median_hours":6,"devex_survey_score":78,"platform_adoption_pct":85,"meetings_per_week_per_engineer":6},
+ "culture":{"blameless_culture":true,"psych_safety_score":82,"code_review_norms_published":true,"career_ladder_published":true,"ic_track_real":true,"ladders_calibrated":true},
+ "talent":{"headcount":60,"open_reqs":6,"time_to_hire_days":40,"regrettable_attrition_pct_annual":4,"diverse_panel_pct":90,"promotion_cycle_run":true}}

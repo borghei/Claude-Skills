@@ -1,0 +1,8 @@
+{"bands":{"L3":{"min":130000,"mid":155000,"max":180000},"L4":{"min":170000,"mid":200000,"max":230000},"M1":{"min":200000,"mid":150000,"max":190000}},
+"employees":[
+{"name":"Alice Chen","level":"L4","base_salary":165000,"performance_rating":4,"gender":"F"},
+{"name":"Bob Smith","level":"L4","base_salary":235000,"performance_rating":4,"gender":"M"},
+{"name":"Carol Davis","level":"L3","base_salary":125000,"performance_rating":3,"gender":"F"},
+{"name":"Dan Lee","level":"L3","base_salary":160000,"performance_rating":3,"gender":"M"},
+{"name":"Eve Martinez","level":"L3","base_salary":132000,"performance_rating":3,"gender":"F"},
+{"name":"Frank Johnson","level":"L7","base_salary":175000,"performance_rating":5,"gender":"M"}]}

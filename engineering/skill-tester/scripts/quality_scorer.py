@@ -1245,6 +1245,9 @@ Quality Dimensions (each 25%):
   Completeness   - Directory structure, assets, expected outputs, tests
   Usability      - Installation simplicity, usage clarity, help accessibility
 
+Exit codes: 0 score meets the bar (default 60, or --minimum-score), 1 below it, 2 unusable path.
+Scores are heuristics of this tool, not an external benchmark.
+
 Letter Grades: A+ (95+), A (90+), A- (85+), B+ (80+), B (75+), B- (70+), C+ (65+), C (60+), C- (55+), D (50+), F (<50)
         """
     )
@@ -1258,18 +1261,24 @@ Letter Grades: A+ (95+), A (90+), A- (85+), B+ (80+), B (75+), B- (70+), C+ (65+
                        type=float,
                        default=0,
                        help="Minimum acceptable score (exit with error if below)")
+    parser.add_argument("--format", choices=["text", "json"], default="text",
+                       help="Output format (default: text)")
     parser.add_argument("--json",
                        action="store_true",
-                       help="Output results in JSON format")
+                       help="Alias for --format json")
     parser.add_argument("--verbose",
                        action="store_true",
                        help="Enable verbose logging")
                        
     args = parser.parse_args()
 
+    use_json = args.json or args.format == "json"
     if not Path(args.skill_path).is_dir():
         print(f"error: skill directory not found: {args.skill_path}", file=sys.stderr)
-        sys.exit(1)  # 2 already means grade D for this tool
+        sys.exit(2)
+    if not (Path(args.skill_path) / "SKILL.md").is_file():
+        print(f"error: not a skill directory (no SKILL.md): {args.skill_path}", file=sys.stderr)
+        sys.exit(2)
     
     try:
         # Create scorer and assess quality
@@ -1277,37 +1286,30 @@ Letter Grades: A+ (95+), A (90+), A- (85+), B+ (80+), B (75+), B- (70+), C+ (65+
         report = scorer.assess_quality()
         
         # Format and output report
-        if args.json:
+        if use_json:
             print(QualityReportFormatter.format_json(report))
         else:
             print(QualityReportFormatter.format_human_readable(report, args.detailed))
             
-        # Check minimum score requirement
-        if report.overall_score < args.minimum_score:
-            print(f"\nERROR: Quality score {report.overall_score:.1f} is below minimum {args.minimum_score}", file=sys.stderr)
+        # Exit 1 when the score is under --minimum-score or the grade is below C (60)
+        floor = max(args.minimum_score, 60.0 if args.minimum_score == 0 else 0)
+        if report.overall_score < floor:
+            print(f"\nFIX: quality score {report.overall_score:.1f} is below the bar of {floor:g}"
+                  f" (grade {report.letter_grade})", file=sys.stderr if use_json else sys.stdout)
             sys.exit(1)
-            
-        # Exit with different codes based on grade
-        if report.letter_grade in ["A+", "A", "A-"]:
-            sys.exit(0)  # Excellent
-        elif report.letter_grade in ["B+", "B", "B-"]:
-            sys.exit(0)  # Good
-        elif report.letter_grade in ["C+", "C", "C-"]:
-            sys.exit(0)  # Acceptable
-        elif report.letter_grade == "D":
-            sys.exit(2)  # Needs improvement
-        else:  # F
-            sys.exit(1)  # Poor quality
-            
+        print(f"\nPASS: quality score {report.overall_score:.1f} (grade {report.letter_grade}) meets the bar of {floor:g}",
+              file=sys.stderr if use_json else sys.stdout)
+        sys.exit(0)
+
     except KeyboardInterrupt:
         print("\nQuality assessment interrupted by user", file=sys.stderr)
         sys.exit(130)
     except Exception as e:
-        print(f"Quality assessment failed: {str(e)}", file=sys.stderr)
+        print(f"error: quality assessment failed: {str(e)}", file=sys.stderr)
         if args.verbose:
             import traceback
             traceback.print_exc()
-        sys.exit(1)
+        sys.exit(2)
 
 
 if __name__ == "__main__":

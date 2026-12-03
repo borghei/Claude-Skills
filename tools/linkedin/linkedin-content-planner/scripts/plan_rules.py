@@ -21,6 +21,7 @@ import json
 import sys
 from typing import Any, Dict, List, Optional, Sequence
 
+ASKS = ["reply", "keep", "pass-on", "contact"]
 WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 SEVERITY_RANK = {"error": 0, "warn": 1, "info": 2}
 

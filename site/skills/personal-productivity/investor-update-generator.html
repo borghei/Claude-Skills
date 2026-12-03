@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Investor Update Generator - Claude Skills</title>
-  <meta name="description" content="Validate a monthly investor update against a rubric of strong-update sections (transparency, decision-relevance, specific asks). Use before sending a monthly investor update or setting a fundraise com">
+  <meta name="description" content="Check a draft monthly investor update for missing sections, thin metrics, no runway figure, empty lowlights, vague asks and unfilled placeholders, quoting each problem with a fix. Use when you have a ">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/investor-update-generator.html">
   <meta property="og:title" content="Investor Update Generator - Claude Skills">
-  <meta property="og:description" content="Validate a monthly investor update against a rubric of strong-update sections (transparency, decision-relevance, specific asks). Use before sending a monthly investor update or setting a fundraise com">
+  <meta property="og:description" content="Check a draft monthly investor update for missing sections, thin metrics, no runway figure, empty lowlights, vague asks and unfilled placeholders, quoting each problem with a fix. Use when you have a ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/personal-productivity/investor-update-generator.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Investor Update Generator", "description": "Validate a monthly investor update against a rubric of strong-update sections (transparency, decision-relevance, specific asks). Use before sending a monthly investor update or setting a fundraise communication cadence.", "applicationCategory": "Personal Productivity", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/personal-productivity/investor-update-generator.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Investor Update Generator", "description": "Check a draft monthly investor update for missing sections, thin metrics, no runway figure, empty lowlights, vague asks and unfilled placeholders, quoting each problem with a fix. Use when you have a draft update to review before sending, or when setting up an investor update cadence.", "applicationCategory": "Personal Productivity", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/personal-productivity/investor-update-generator.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Investor Update Generator</h1>
-    <p class="page-subtitle">Validate a monthly investor update against a rubric of strong-update sections (transparency, decision-relevance, specific asks). Use before sending a monthly investor update or setting a fundraise communication cadence.</p>
+    <p class="page-subtitle">Check a draft monthly investor update for missing sections, thin metrics, no runway figure, empty lowlights, vague asks and unfilled placeholders, quoting each problem with a fix. Use when you have a draft update to review before sending, or when setting up an investor update cadence.</p>
     <div class="badge-bar"><span class="badge badge-domain">Personal Productivity</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">investor-update</span><span class="tag">fundraising</span><span class="tag">founders</span><span class="tag">reporting</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Investor Update Generator (Personal Productivity domain).
 
-Validate a monthly investor update against a rubric of strong-update sections (transparency, decision-relevance, specific asks). Use before sending a monthly investor update or setting a fundraise communication cadence.
+Check a draft monthly investor update for missing sections, thin metrics, no runway figure, empty lowlights, vague asks and unfilled placeholders, quoting each problem with a fix. Use when you have a draft update to review before sending, or when setting up an investor update cadence.
 
 Write a monthly investor update and check it against a rubric of what makes updates work. The assistant writes the draft, starting from `assets/investor_update_template.md` and your metrics, asks and news. The one tool, `investor_update_validator.py`, does not generate text: it only scores a finishe
 
@@ -401,10 +403,11 @@ Write a monthly investor update and check it against a rubric of what makes upda
 - Monthly Update Production
 - Update Cadence Establishment
 - investor_update_validator.py
+- Exit codes
 
 ## Frameworks &amp; Templates You Know
-- OR start from scratch with `assets/investor_update_template.md`.
 - 2. Draft against `assets/investor_update_template.md`
+- Fix: Replace the template placeholder with your real value or delete the line.
 - - A monthly update template in `assets/investor_update_template.md`.
 - Templates
 - - **`assets/investor_update_template.md`** — Monthly update template
@@ -427,7 +430,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Investor Update Generator (Personal Productivity domain).
 
-Validate a monthly investor update against a rubric of strong-update sections (transparency, decision-relevance, specific asks). Use before sending a monthly investor update or setting a fundraise communication cadence.
+Check a draft monthly investor update for missing sections, thin metrics, no runway figure, empty lowlights, vague asks and unfilled placeholders, quoting each problem with a fix. Use when you have a draft update to review before sending, or when setting up an investor update cadence.
 
 Write a monthly investor update and check it against a rubric of what makes updates work. The assistant writes the draft, starting from `assets/investor_update_template.md` and your metrics, asks and news. The one tool, `investor_update_validator.py`, does not generate text: it only scores a finishe
 
@@ -435,10 +438,11 @@ Write a monthly investor update and check it against a rubric of what makes upda
 - Monthly Update Production
 - Update Cadence Establishment
 - investor_update_validator.py
+- Exit codes
 
 ## Frameworks &amp; Templates You Know
-- OR start from scratch with `assets/investor_update_template.md`.
 - 2. Draft against `assets/investor_update_template.md`
+- Fix: Replace the template placeholder with your real value or delete the line.
 - - A monthly update template in `assets/investor_update_template.md`.
 - Templates
 - - **`assets/investor_update_template.md`** — Monthly update template
@@ -496,11 +500,9 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-1. Draft your update as `update.md`
-2. Run: `python scripts/investor_update_validator.py update.md`
-3. Address any missing sections; aim for the rubric score &gt; 80
-
-OR start from scratch with `assets/investor_update_template.md`.
+1. Draft your update as `update.md` (start from `assets/investor_update_template.md`)
+2. Run: `python3 scripts/investor_update_validator.py update.md`
+3. Fix each finding, re-run until it prints `PASS`
 
 ---
 
@@ -528,19 +530,43 @@ OR start from scratch with `assets/investor_update_template.md`.
 
 ### investor_update_validator.py
 
-Scans an update markdown file for the structural sections of a strong update and scores it.
+Finds sections by heading and checks their content: at least 3 numeric metrics with a prior-period comparison, runway in months, a lowlights section with substance, asks that name a person profile, no unfilled `[placeholders]`. No score: each finding quotes the draft and gives a fix. Length over 800 words is flagged as advice (internal heuristic).
 
 ```bash
-python scripts/investor_update_validator.py update.md
-python scripts/investor_update_validator.py update.md --json
+python3 scripts/investor_update_validator.py update.md
+python3 scripts/investor_update_validator.py update.md --format json   # --json also works
+cat update.md | python3 scripts/investor_update_validator.py -
 ```
+
+Real output on `assets/flawed_update.md` (excerpt):
+
+```
+Read: 68 words; sections found: highlights, metrics, product, asks
+Not found: lowlights, sales, team
+
+4. [unfilled-placeholder] (line 1)
+   Found: &quot;[Company]&quot;
+   Fix: Replace the template placeholder with your real value or delete the line.
+...
+FIX 8 issue(s)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `PASS`, no structural issues |
+| 1 | `FIX n issue(s)`, findings to act on |
+| 2 | `BLOCKED`: file unreadable, under 40 words, or no markdown headings |
+
+Samples: `assets/sample_update.md` (0), `assets/flawed_update.md` (1), `assets/malformed_update.md` (2); runs declared in `assets/contract.json`.
 
 ---
 
 ## Scope &amp; Limitations
 
 **In Scope:**
-- Structural validation of a markdown draft with `investor_update_validator.py`: a 0-100 score, sections present, missing or weak sections, and penalties for anti-patterns.
+- Structural validation of a markdown draft with `investor_update_validator.py`: sections found, missing or weak sections, and quoted findings with fixes.
 - A monthly update template in `assets/investor_update_template.md`.
 - Guidance on what good updates contain: highlights and lowlights, hard numbers, context behind the numbers, and specific asks.
 - Setting a monthly or quarterly update cadence and distribution list.
@@ -552,7 +578,7 @@ python scripts/investor_update_validator.py update.md --json
 - Pitch decks for a fundraise (see `personal-productivity/pitch-deck-reviewer/`).
 
 **Important Caveats:**
-- The validator checks for sections by pattern matching. A high score means the structure is present, not that the numbers are right or the update is persuasive.
+- The validator checks for sections by pattern matching. A PASS means the structure is present, not that the numbers are right or the update is persuasive.
 - No metrics, accounting or cap-table system is read. All figures come from the user.
 - The output is not legal or securities advice on what can be disclosed to investors.
 
@@ -604,7 +630,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Investor Update Generator&quot;**
-   - Description: &quot;Validate a monthly investor update against a rubric of strong-update sections (transparency, decision-relevance, specific asks). Use before sending a monthly investor update or setting a fundraise communication cadence.&quot;
+   - Description: &quot;Check a draft monthly investor update for missing sections, thin metrics, no runway figure, empty lowlights, vague asks and unfilled placeholders, quoting each problem with a fix. Use when you have a draft update to review before sending, or when setting up an investor update cadence.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -654,11 +680,9 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-1. Draft your update as `update.md`
-2. Run: `python scripts/investor_update_validator.py update.md`
-3. Address any missing sections; aim for the rubric score &gt; 80
-
-OR start from scratch with `assets/investor_update_template.md`.
+1. Draft your update as `update.md` (start from `assets/investor_update_template.md`)
+2. Run: `python3 scripts/investor_update_validator.py update.md`
+3. Fix each finding, re-run until it prints `PASS`
 
 ---
 
@@ -686,19 +710,43 @@ OR start from scratch with `assets/investor_update_template.md`.
 
 ### investor_update_validator.py
 
-Scans an update markdown file for the structural sections of a strong update and scores it.
+Finds sections by heading and checks their content: at least 3 numeric metrics with a prior-period comparison, runway in months, a lowlights section with substance, asks that name a person profile, no unfilled `[placeholders]`. No score: each finding quotes the draft and gives a fix. Length over 800 words is flagged as advice (internal heuristic).
 
 ```bash
-python scripts/investor_update_validator.py update.md
-python scripts/investor_update_validator.py update.md --json
+python3 scripts/investor_update_validator.py update.md
+python3 scripts/investor_update_validator.py update.md --format json   # --json also works
+cat update.md | python3 scripts/investor_update_validator.py -
 ```
+
+Real output on `assets/flawed_update.md` (excerpt):
+
+```
+Read: 68 words; sections found: highlights, metrics, product, asks
+Not found: lowlights, sales, team
+
+4. [unfilled-placeholder] (line 1)
+   Found: &quot;[Company]&quot;
+   Fix: Replace the template placeholder with your real value or delete the line.
+...
+FIX 8 issue(s)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `PASS`, no structural issues |
+| 1 | `FIX n issue(s)`, findings to act on |
+| 2 | `BLOCKED`: file unreadable, under 40 words, or no markdown headings |
+
+Samples: `assets/sample_update.md` (0), `assets/flawed_update.md` (1), `assets/malformed_update.md` (2); runs declared in `assets/contract.json`.
 
 ---
 
 ## Scope &amp; Limitations
 
 **In Scope:**
-- Structural validation of a markdown draft with `investor_update_validator.py`: a 0-100 score, sections present, missing or weak sections, and penalties for anti-patterns.
+- Structural validation of a markdown draft with `investor_update_validator.py`: sections found, missing or weak sections, and quoted findings with fixes.
 - A monthly update template in `assets/investor_update_template.md`.
 - Guidance on what good updates contain: highlights and lowlights, hard numbers, context behind the numbers, and specific asks.
 - Setting a monthly or quarterly update cadence and distribution list.
@@ -710,7 +758,7 @@ python scripts/investor_update_validator.py update.md --json
 - Pitch decks for a fundraise (see `personal-productivity/pitch-deck-reviewer/`).
 
 **Important Caveats:**
-- The validator checks for sections by pattern matching. A high score means the structure is present, not that the numbers are right or the update is persuasive.
+- The validator checks for sections by pattern matching. A PASS means the structure is present, not that the numbers are right or the update is persuasive.
 - No metrics, accounting or cap-table system is read. All figures come from the user.
 - The output is not legal or securities advice on what can be disclosed to investors.
 
@@ -762,7 +810,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Investor Update Generator&quot;**
-   - Description: &quot;Validate a monthly investor update against a rubric of strong-update sections (transparency, decision-relevance, specific asks). Use before sending a monthly investor update or setting a fundraise communication cadence.&quot;
+   - Description: &quot;Check a draft monthly investor update for missing sections, thin metrics, no runway figure, empty lowlights, vague asks and unfilled placeholders, quoting each problem with a fix. Use when you have a draft update to review before sending, or when setting up an investor update cadence.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -822,14 +870,12 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python personal-productivity/investor-update-generator/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2>1. Draft your update as `update.md`
-2. Run: `python scripts/investor_update_validator.py update.md`
-3. Address any missing sections; aim for the rubric score > 80
-
-OR start from scratch with `assets/investor_update_template.md`.
+  <h2>Quick Start</h2>1. Draft your update as `update.md` (start from `assets/investor_update_template.md`)
+2. Run: `python3 scripts/investor_update_validator.py update.md`
+3. Fix each finding, re-run until it prints `PASS`
 
 ---
-  <h2>Related Skills in Personal Productivity</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/calendar-prep.html" class="skill-card" style="text-decoration:none"><h3>Calendar Prep</h3><p>Generate one-page meeting briefings from structured input (attendees, prior context, decisions...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/capture.html" class="skill-card" style="text-decoration:none"><h3>Capture</h3><p>Build a trusted capture-and-triage front door so no commitment lives in your head. Use when open...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/deep-work.html" class="skill-card" style="text-decoration:none"><h3>Deep Work</h3><p>Protect, design, and measure focused work — block defence, session structure, interruption...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/domain-name-brainstormer.html" class="skill-card" style="text-decoration:none"><h3>Domain Name Brainstormer</h3><p>Generate and score candidate brand, product, and domain names for memorability and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/email-triage.html" class="skill-card" style="text-decoration:none"><h3>Email Triage</h3><p>Classify a batch of emails into action categories (reply now, reply later, archive, delete,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/invoice-organizer.html" class="skill-card" style="text-decoration:none"><h3>Invoice Organizer</h3><p>Categorize invoices and receipts by vendor, expense, and tax bucket, detect duplicates, and...</p></a></div>
+  <h2>Related Skills in Personal Productivity</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/calendar-prep.html" class="skill-card" style="text-decoration:none"><h3>Calendar Prep</h3><p>Render a one-page meeting briefing from structured JSON (attendees, prior context, decisions...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/capture.html" class="skill-card" style="text-decoration:none"><h3>Capture</h3><p>Triage a capture log (JSON or markdown bullets) into action / project / reference / someday /...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/deep-work.html" class="skill-card" style="text-decoration:none"><h3>Deep Work</h3><p>Measures calendar fragmentation (longest free block, deep-work ratio, one proposed meeting move)...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/domain-name-brainstormer.html" class="skill-card" style="text-decoration:none"><h3>Domain Name Brainstormer</h3><p>Generate and score candidate brand, product, and domain names for memorability and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/email-triage.html" class="skill-card" style="text-decoration:none"><h3>Email Triage</h3><p>Classify a batch of emails into action categories (reply now, reply later, archive, delete,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/invoice-organizer.html" class="skill-card" style="text-decoration:none"><h3>Invoice Organizer</h3><p>Categorize invoices and receipts by vendor, expense, and tax bucket, detect duplicates, and...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/personal-productivity/investor-update-generator/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

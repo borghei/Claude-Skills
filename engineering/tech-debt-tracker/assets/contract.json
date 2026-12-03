@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/debt_scanner.py",
+      "args": [
+        "assets/clean_codebase"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/debt_scanner.py",
+      "args": [
+        "assets/sample_codebase"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/debt_scanner.py",
+      "args": [
+        "assets/malformed_codebase"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/debt_scanner.py",
+      "args": [
+        "assets/sample_codebase",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/debt_prioritizer.py",
+      "args": [
+        "assets/sound_inventory.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/debt_prioritizer.py",
+      "args": [
+        "assets/sample_debt_inventory.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/debt_prioritizer.py",
+      "args": [
+        "assets/malformed_inventory.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/debt_prioritizer.py",
+      "args": [
+        "assets/sample_debt_inventory.json",
+        "--framework",
+        "wsjf",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/debt_dashboard.py",
+      "args": [
+        "assets/sound_snapshot_2024-03-01.json",
+        "assets/sound_snapshot_2024-04-01.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/debt_dashboard.py",
+      "args": [
+        "assets/flawed_snapshot_2024-03-01.json",
+        "assets/flawed_snapshot_2024-04-01.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/debt_dashboard.py",
+      "args": [
+        "assets/malformed_snapshot.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/debt_dashboard.py",
+      "args": [
+        "assets/flawed_snapshot_2024-03-01.json",
+        "assets/flawed_snapshot_2024-04-01.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

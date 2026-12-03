@@ -50,7 +50,7 @@ ci:       # CI/CD configuration changes
 
 ```bash
 # New agent implementation
-feat(agents): implement cs-content-creator agent
+feat(agents): implement cs-content-strategist agent
 
 # Bug fix in Python tool
 fix(seo-optimizer): correct keyword density calculation
@@ -133,7 +133,7 @@ git checkout -b feature/agents-product-manager
 # ... edit files ...
 
 # Stage changes
-git add agents/product/cs-product-manager.md
+git add product-team/agents/cs-product-manager.md
 
 # Commit with conventional message
 git commit -m "feat(agents): implement cs-product-manager agent
@@ -369,13 +369,13 @@ git push origin v1.0.1-hotfix
 # Coordinating changes across multiple agents
 git checkout -b feature/update-all-marketing-agents
 
-# Update cs-content-creator
-git add agents/marketing/cs-content-creator.md
-git commit -m "feat(agents): enhance cs-content-creator workflows"
+# Update cs-content-strategist
+git add marketing/agents/cs-content-strategist.md
+git commit -m "feat(agents): enhance cs-content-strategist workflows"
 
-# Update cs-demand-gen-specialist
-git add agents/marketing/cs-demand-gen-specialist.md
-git commit -m "feat(agents): enhance cs-demand-gen-specialist workflows"
+# Update cs-growth-marketer
+git add marketing/agents/cs-growth-marketer.md
+git commit -m "feat(agents): enhance cs-growth-marketer workflows"
 
 # Push coordinated changes
 git push origin feature/update-all-marketing-agents

@@ -135,8 +135,24 @@ def cmd_summary(args: argparse.Namespace) -> Dict[str, Any]:
     """Count unit states and verdicts, and list every disclosed gap."""
     run_dir = args.run_dir.expanduser()
     metadata = load_json(run_dir / "run-metadata.json")
-    units = load_json(run_dir / "coverage-ledger.json").get("units", [])
-    records = load_json(run_dir / "findings.json").get("findings", [])
+    ledger = load_json(run_dir / "coverage-ledger.json")
+    findings = load_json(run_dir / "findings.json")
+    if not isinstance(metadata, dict) or not isinstance(ledger, dict) \
+            or not isinstance(findings, dict):
+        raise AuditInputError("run-metadata.json, coverage-ledger.json and "
+                              "findings.json must each be a JSON object")
+    units = ledger.get("units")
+    records = findings.get("findings")
+    if not isinstance(units, list) or not isinstance(records, list):
+        raise AuditInputError("coverage-ledger.json needs a 'units' array and "
+                              "findings.json a 'findings' array")
+    if not all(isinstance(u, dict) for u in units):
+        raise AuditInputError("coverage-ledger.json 'units' must be an array of objects")
+    if not all(isinstance(r, dict) for r in records):
+        raise AuditInputError("findings.json 'findings' must be an array of objects")
+    if not units:
+        return {"ok": False, "error": "the ledger has zero units, so there is "
+                "no coverage to summarise; seed units and validate the ledger first"}
     statuses: Dict[str, int] = {}
     gaps: List[Dict[str, Any]] = []
     linked: set = set()
@@ -204,8 +220,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
     init = sub.add_parser("init", help="create a run directory outside the target")
     init.add_argument("--target", type=Path, required=True, help="repository root to audit")
-    init.add_argument("--output-root", type=Path, default=Path("~/security-audits"),
-                      help="parent of <repo>/run-<N> (default: ~/security-audits)")
+    init.add_argument("--output-root", type=Path, required=True,
+                      help="parent of <repo>/run-<N>, outside the target "
+                           "(for example ~/security-audits)")
     init.add_argument("--tier", choices=sorted(TIERS), default="focused",
                       help="breadth: core, focused (core + 4 companions), full (all 10)")
     init.add_argument("--profile", choices=PROFILES, default="standard",
@@ -239,12 +256,18 @@ def main() -> None:
         elif args.command == "summary":
             result = cmd_summary(args)
         elif args.command == "budget":
+            if args.budget < 1 or args.units < 1:
+                raise AuditInputError("--budget and --units must be at least 1")
             result = plan_budget(args.budget, args.profile, args.units, args.candidates)
             result["ok"] = result["feasible"]
             if not result["feasible"]:
                 result["error"] = (f"budget below the minimum of "
                                    f"{result['minimum_budget']} for this profile")
         else:
+            blank = [n for n in ("surface", "boundary", "subsystem", "attack_class")
+                     if not str(getattr(args, n)).strip()]
+            if blank:
+                raise AuditInputError("blank reference(s): " + ", ".join(blank))
             refs = {"surface": args.surface, "boundary": args.boundary,
                     "subsystem": args.subsystem, "attack_class": args.attack_class}
             if args.lifecycle:

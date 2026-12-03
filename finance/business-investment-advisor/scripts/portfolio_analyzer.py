@@ -1,323 +1,248 @@
 #!/usr/bin/env python3
-"""
-Portfolio Analyzer
+"""Portfolio Analyzer.
 
-Analyzes investment portfolio for diversification, concentration risk, sector
-exposure, performance metrics, and liquidity profile.
+Reads a holdings file and reports performance, allocation, concentration and
+liquidity against a risk profile. Weights use current value. Holdings with no
+usable current_value or invested amount are reported, never filled in.
 
-Expected JSON input: {"portfolio": {"total_invested": N, "holdings": [...]}}
+Input: {"portfolio": {"holdings": [{"name", "invested", "current_value", "sector",
+        "liquidity", "date_invested", "type", "stage"}], "total_invested": N}}
+(total_invested is optional; if given it is checked against the holdings.)
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 
 Usage:
-    python portfolio_analyzer.py portfolio.json
-    python portfolio_analyzer.py portfolio.json --format json
-    python portfolio_analyzer.py portfolio.json --profile moderate
+    python3 portfolio_analyzer.py portfolio.json --profile moderate
+    python3 portfolio_analyzer.py portfolio.json --format json --as-of 2026-12-01
 """
 
 import argparse
 import json
-import math
 import sys
 from collections import defaultdict
-from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from datetime import datetime, date
+from typing import Any, Dict, List, Optional
 
-
+# Internal heuristic profile limits (not an external standard).
 PROFILES = {
     "conservative": {"max_single": 0.15, "min_sectors": 4, "max_sector": 0.40, "min_liquid": 0.20},
     "moderate": {"max_single": 0.20, "min_sectors": 3, "max_sector": 0.50, "min_liquid": 0.15},
     "aggressive": {"max_single": 0.30, "min_sectors": 2, "max_sector": 0.60, "min_liquid": 0.10},
 }
+LIQUID = ("liquid", "semi-liquid", "semi_liquid")
 
 
-def parse_date(date_str: str) -> Optional[datetime]:
-    """Parse date string."""
-    if not date_str or date_str.strip() == "":
+class InputError(Exception):
+    pass
+
+
+def num(v: Any) -> Optional[float]:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    return float(v)
+
+
+def parse_date(s: Any) -> Optional[date]:
+    if not isinstance(s, str):
         return None
     for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%m/%d/%Y"):
         try:
-            return datetime.strptime(date_str.strip(), fmt)
+            return datetime.strptime(s.strip(), fmt).date()
         except ValueError:
-            continue
+            pass
     return None
 
 
-def calculate_hhi(weights: List[float]) -> float:
-    """Calculate Herfindahl-Hirschman Index for concentration measurement.
-    HHI ranges from 1/N (perfect diversification) to 1.0 (complete concentration).
-    """
-    return sum(w ** 2 for w in weights)
+def money(a: float) -> str:
+    s = "-" if a < 0 else ""
+    a = abs(a)
+    return f"{s}${a/1e6:.2f}M" if a >= 1e6 else f"{s}${a/1e3:.1f}K" if a >= 1e3 else f"{s}${a:,.0f}"
 
 
-def analyze_holdings(holdings: List[Dict], total_invested: float) -> Dict[str, Any]:
-    """Analyze individual holdings."""
-    analyzed = []
-    for h in holdings:
-        invested = h.get("invested", 0)
-        current = h.get("current_value", invested)
-        weight = invested / total_invested if total_invested > 0 else 0
-        gain_loss = current - invested
-        gain_loss_pct = (gain_loss / invested * 100) if invested > 0 else 0
+def load(path: str) -> Dict[str, Any]:
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except OSError as e:
+        raise InputError(f"cannot read {path}: {e.strerror}")
+    except (ValueError, UnicodeDecodeError) as e:
+        raise InputError(f"{path} is not valid JSON: {e}")
+    pf = data.get("portfolio", data) if isinstance(data, dict) else None
+    holdings = pf.get("holdings") if isinstance(pf, dict) else None
+    if not isinstance(holdings, list) or not holdings:
+        raise InputError(f'{path} has no non-empty "holdings" list')
+    if not all(isinstance(h, dict) for h in holdings):
+        raise InputError('every entry in "holdings" must be an object')
+    for i, h in enumerate(holdings, 1):
+        inv = num(h.get("invested"))
+        if inv is None or inv < 0:
+            raise InputError(f"holding #{i} ({h.get('name', 'unnamed')}): 'invested' must be a number >= 0, got {h.get('invested')!r}")
+        cv = h.get("current_value")
+        if cv is not None and (num(cv) is None or num(cv) < 0):
+            raise InputError(f"holding #{i} ({h.get('name', 'unnamed')}): 'current_value' must be a number >= 0, got {cv!r}")
+    if sum(num(h["invested"]) for h in holdings) <= 0:
+        raise InputError("total invested across holdings is 0")
+    return pf
 
-        # Calculate holding period
-        date_invested = parse_date(h.get("date_invested", ""))
-        holding_months = None
-        if date_invested:
-            now = datetime.now()
-            holding_months = (now.year - date_invested.year) * 12 + (now.month - date_invested.month)
 
-        # Annualized return
-        annual_return = None
-        if holding_months and holding_months > 0 and invested > 0:
-            total_return = current / invested
-            years = holding_months / 12
-            if years > 0 and total_return > 0:
-                annual_return = (total_return ** (1 / years) - 1) * 100
-
-        analyzed.append({
-            "name": h.get("name", "Unknown"),
-            "type": h.get("type", "unknown"),
-            "sector": h.get("sector", "unknown"),
-            "stage": h.get("stage", "unknown"),
-            "invested": invested,
-            "current_value": current,
-            "weight_pct": round(weight * 100, 1),
-            "gain_loss": round(gain_loss, 2),
-            "gain_loss_pct": round(gain_loss_pct, 1),
-            "annual_return_pct": round(annual_return, 1) if annual_return else None,
-            "holding_months": holding_months,
-            "liquidity": h.get("liquidity", "unknown"),
-            "status": h.get("status", "active"),
+def analyze(pf: Dict[str, Any], profile_name: str, as_of: date) -> Dict[str, Any]:
+    prof = PROFILES[profile_name]
+    holdings = pf["holdings"]
+    findings: List[Dict[str, str]] = []
+    rows = []
+    for i, h in enumerate(holdings, 1):
+        name = h.get("name") if isinstance(h.get("name"), str) and h["name"].strip() else f"holding #{i}"
+        inv = num(h["invested"])
+        cv = num(h.get("current_value"))
+        d = parse_date(h.get("date_invested"))
+        months = (as_of.year - d.year) * 12 + (as_of.month - d.month) if d else None
+        ann = None
+        if cv is not None and months and months >= 12 and inv > 0 and cv > 0:
+            ann = ((cv / inv) ** (12 / months) - 1) * 100
+        rows.append({
+            "name": name, "type": h.get("type"), "stage": h.get("stage"),
+            "sector": h.get("sector") if isinstance(h.get("sector"), str) and h["sector"].strip() else None,
+            "liquidity": h.get("liquidity") if isinstance(h.get("liquidity"), str) and h["liquidity"].strip() else None,
+            "invested": inv, "current_value": cv,
+            "gain_loss": round(cv - inv, 2) if cv is not None else None,
+            "gain_loss_pct": round((cv - inv) / inv * 100, 1) if cv is not None and inv > 0 else None,
+            "annualized_return_pct": round(ann, 1) if ann is not None else None,
+            "holding_months": months,
         })
+        if cv is None:
+            findings.append({"rule": "current_value required", "quote": f"{name}: current_value missing",
+                             "fix": f"Add current_value to '{name}'; it is excluded from weights and performance until then."})
+        if rows[-1]["sector"] is None:
+            findings.append({"rule": "sector required", "quote": f"{name}: sector missing",
+                             "fix": f"Add a sector to '{name}' so sector concentration can be checked."})
+        if rows[-1]["liquidity"] is None:
+            findings.append({"rule": "liquidity required", "quote": f"{name}: liquidity missing (counted as illiquid)",
+                             "fix": f"Set liquidity on '{name}' to liquid, semi-liquid or illiquid."})
 
-    return analyzed
+    valued = [r for r in rows if r["current_value"] is not None]
+    total_cv = sum(r["current_value"] for r in valued)
+    total_inv_valued = sum(r["invested"] for r in valued)
+    total_inv_all = sum(r["invested"] for r in rows)
 
+    declared = num(pf.get("total_invested"))
+    if declared is not None and abs(declared - total_inv_all) > 0.005 * max(total_inv_all, 1):
+        findings.append({"rule": "total_invested must equal the sum of holdings",
+                         "quote": f"total_invested={declared:g}, sum of invested={total_inv_all:g}",
+                         "fix": f"Set total_invested to {total_inv_all:g} or correct the holdings."})
 
-def analyze_diversification(holdings: List[Dict], total_invested: float,
-                            profile: Dict) -> Dict[str, Any]:
-    """Analyze portfolio diversification."""
-    if not holdings or total_invested <= 0:
-        return {"status": "empty", "issues": ["Portfolio is empty"]}
+    perf: Dict[str, Any] = {"total_invested_valued": round(total_inv_valued, 2), "total_current_value": round(total_cv, 2)}
+    if valued and total_inv_valued > 0:
+        perf["total_gain_loss"] = round(total_cv - total_inv_valued, 2)
+        perf["total_return_pct"] = round((total_cv - total_inv_valued) / total_inv_valued * 100, 1)
+        perf["best"] = max(valued, key=lambda r: r["gain_loss_pct"])["name"]
+        perf["worst"] = min(valued, key=lambda r: r["gain_loss_pct"])["name"]
+        perf["winners"] = sum(1 for r in valued if r["gain_loss"] > 0)
+        perf["losers"] = sum(1 for r in valued if r["gain_loss"] < 0)
 
-    # Sector analysis
-    sector_totals = defaultdict(float)
-    for h in holdings:
-        sector_totals[h.get("sector", "unknown")] += h.get("invested", 0)
-
-    sector_weights = {s: v / total_invested for s, v in sector_totals.items()}
-
-    # Type analysis
-    type_totals = defaultdict(float)
-    for h in holdings:
-        type_totals[h.get("type", "unknown")] += h.get("invested", 0)
-
-    type_weights = {t: v / total_invested for t, v in type_totals.items()}
-
-    # Stage analysis
-    stage_totals = defaultdict(float)
-    for h in holdings:
-        stage_totals[h.get("stage", "unknown")] += h.get("invested", 0)
-
-    stage_weights = {s: v / total_invested for s, v in stage_totals.items()}
-
-    # Concentration metrics
-    holding_weights = [h.get("invested", 0) / total_invested for h in holdings]
-    hhi = calculate_hhi(holding_weights)
-    max_weight = max(holding_weights) if holding_weights else 0
-    top_3_weight = sum(sorted(holding_weights, reverse=True)[:3])
-
-    # Effective number of holdings (inverse HHI)
-    effective_n = 1 / hhi if hhi > 0 else 0
-
-    # Issues detection
-    issues = []
-    recommendations = []
-
-    if max_weight > profile["max_single"]:
-        largest = max(holdings, key=lambda h: h.get("invested", 0))
-        issues.append(f"Single investment concentration: {largest.get('name')} is "
-                      f"{max_weight*100:.1f}% (limit: {profile['max_single']*100:.0f}%)")
-        recommendations.append(f"Reduce position in {largest.get('name')} or increase total portfolio size")
-
-    max_sector_weight = max(sector_weights.values()) if sector_weights else 0
-    if max_sector_weight > profile["max_sector"]:
-        top_sector = max(sector_weights, key=sector_weights.get)
-        issues.append(f"Sector concentration: {top_sector} is {max_sector_weight*100:.1f}% "
-                      f"(limit: {profile['max_sector']*100:.0f}%)")
-        recommendations.append(f"Diversify away from {top_sector} sector")
-
-    if len(sector_totals) < profile["min_sectors"]:
-        issues.append(f"Insufficient sector diversification: {len(sector_totals)} sectors "
-                      f"(minimum: {profile['min_sectors']})")
-        recommendations.append("Add investments in underrepresented sectors")
-
-    # Liquidity analysis
-    liquid_total = sum(h.get("invested", 0) for h in holdings
-                       if h.get("liquidity", "").lower() in ("liquid", "semi-liquid"))
-    liquid_pct = liquid_total / total_invested if total_invested > 0 else 0
-
-    if liquid_pct < profile["min_liquid"]:
-        issues.append(f"Low liquidity: {liquid_pct*100:.1f}% liquid/semi-liquid "
-                      f"(minimum: {profile['min_liquid']*100:.0f}%)")
-        recommendations.append("Increase allocation to liquid or semi-liquid investments")
-
-    return {
-        "sector_allocation": {s: round(w * 100, 1) for s, w in sorted(sector_weights.items())},
-        "type_allocation": {t: round(w * 100, 1) for t, w in sorted(type_weights.items())},
-        "stage_allocation": {s: round(w * 100, 1) for s, w in sorted(stage_weights.items())},
-        "concentration": {
-            "hhi": round(hhi, 4),
-            "effective_holdings": round(effective_n, 1),
-            "max_single_weight_pct": round(max_weight * 100, 1),
-            "top_3_weight_pct": round(top_3_weight * 100, 1),
-        },
-        "liquidity": {
-            "liquid_pct": round(liquid_pct * 100, 1),
-            "illiquid_pct": round((1 - liquid_pct) * 100, 1),
-        },
-        "issues": issues,
-        "recommendations": recommendations,
-        "health_score": max(0, 100 - len(issues) * 15),
-    }
-
-
-def analyze_performance(analyzed_holdings: List[Dict], total_invested: float) -> Dict[str, Any]:
-    """Analyze portfolio performance."""
-    total_current = sum(h["current_value"] for h in analyzed_holdings)
-    total_gain = total_current - total_invested
-    total_return_pct = (total_gain / total_invested * 100) if total_invested > 0 else 0
-
-    winners = [h for h in analyzed_holdings if h["gain_loss"] > 0]
-    losers = [h for h in analyzed_holdings if h["gain_loss"] < 0]
-    flat = [h for h in analyzed_holdings if h["gain_loss"] == 0]
-
-    best = max(analyzed_holdings, key=lambda h: h["gain_loss_pct"]) if analyzed_holdings else None
-    worst = min(analyzed_holdings, key=lambda h: h["gain_loss_pct"]) if analyzed_holdings else None
-
-    return {
-        "total_invested": round(total_invested, 2),
-        "total_current_value": round(total_current, 2),
-        "total_gain_loss": round(total_gain, 2),
-        "total_return_pct": round(total_return_pct, 1),
-        "winners": len(winners),
-        "losers": len(losers),
-        "flat": len(flat),
-        "best_performer": {"name": best["name"], "return_pct": best["gain_loss_pct"]} if best else None,
-        "worst_performer": {"name": worst["name"], "return_pct": worst["gain_loss_pct"]} if worst else None,
-    }
-
-
-def format_currency(amount: float) -> str:
-    if abs(amount) >= 1_000_000:
-        return f"${amount/1_000_000:.2f}M"
-    elif abs(amount) >= 1_000:
-        return f"${amount/1_000:.1f}K"
-    return f"${amount:,.0f}"
-
-
-def print_human(holdings_data: List[Dict], diversification: Dict, performance: Dict,
-                profile_name: str) -> None:
-    """Print portfolio analysis in human-readable format."""
-    print("=" * 72)
-    print(f"  Portfolio Analysis Report (Profile: {profile_name})")
-    print("=" * 72)
-
-    # Performance summary
-    p = performance
-    print(f"\n  --- Performance Summary ---")
-    print(f"  Total Invested:      {format_currency(p['total_invested'])}")
-    print(f"  Current Value:       {format_currency(p['total_current_value'])}")
-    gain_sign = "+" if p['total_gain_loss'] >= 0 else ""
-    print(f"  Gain/Loss:           {gain_sign}{format_currency(p['total_gain_loss'])} ({gain_sign}{p['total_return_pct']:.1f}%)")
-    print(f"  Winners/Losers/Flat: {p['winners']}/{p['losers']}/{p['flat']}")
-    if p["best_performer"]:
-        print(f"  Best Performer:      {p['best_performer']['name']} (+{p['best_performer']['return_pct']:.1f}%)")
-    if p["worst_performer"]:
-        print(f"  Worst Performer:     {p['worst_performer']['name']} ({p['worst_performer']['return_pct']:.1f}%)")
-
-    # Holdings detail
-    print(f"\n  --- Holdings ---")
-    print(f"  {'Name':<20} {'Invested':>10} {'Current':>10} {'Return':>8} {'Weight':>7} {'Status':<8}")
-    print(f"  {'-'*20} {'-'*10} {'-'*10} {'-'*8} {'-'*7} {'-'*8}")
-    for h in sorted(holdings_data, key=lambda x: x["weight_pct"], reverse=True):
-        ret = f"{h['gain_loss_pct']:+.1f}%"
-        print(f"  {h['name']:<20} {format_currency(h['invested']):>10} "
-              f"{format_currency(h['current_value']):>10} {ret:>8} "
-              f"{h['weight_pct']:>6.1f}% {h['status']:<8}")
-
-    # Diversification
-    d = diversification
-    print(f"\n  --- Sector Allocation ---")
-    for sector, weight in sorted(d["sector_allocation"].items(), key=lambda x: -x[1]):
-        bar = "#" * int(weight / 2)
-        print(f"  {sector:<18} {weight:>5.1f}%  {bar}")
-
-    print(f"\n  --- Concentration ---")
-    c = d["concentration"]
-    print(f"  HHI Index:           {c['hhi']:.4f} (lower is more diversified)")
-    print(f"  Effective Holdings:  {c['effective_holdings']:.1f}")
-    print(f"  Largest Position:    {c['max_single_weight_pct']:.1f}%")
-    print(f"  Top 3 Concentration: {c['top_3_weight_pct']:.1f}%")
-
-    print(f"\n  --- Liquidity ---")
-    print(f"  Liquid/Semi-liquid:  {d['liquidity']['liquid_pct']:.1f}%")
-    print(f"  Illiquid:            {d['liquidity']['illiquid_pct']:.1f}%")
-
-    # Issues and recommendations
-    if d["issues"]:
-        print(f"\n  --- Issues ({len(d['issues'])}) ---")
-        for issue in d["issues"]:
-            print(f"  [!] {issue}")
-
-    if d["recommendations"]:
-        print(f"\n  --- Recommendations ---")
-        for rec in d["recommendations"]:
-            print(f"  --> {rec}")
-
-    print(f"\n  Portfolio Health Score: {d['health_score']}/100")
-    print()
-
-
-def main():
-    parser = argparse.ArgumentParser(
-        description="Analyze portfolio diversification, risk exposure, and performance"
-    )
-    parser.add_argument("file", help="JSON file with portfolio holdings")
-    parser.add_argument("--format", choices=["human", "json"], default="human", help="Output format")
-    parser.add_argument("--profile", choices=["conservative", "moderate", "aggressive"],
-                        default="moderate", help="Investor risk profile (default: moderate)")
-    args = parser.parse_args()
-
-    with open(args.file, "r", encoding="utf-8") as f:
-        data = json.load(f)
-
-    portfolio = data.get("portfolio", data)
-    total_invested = portfolio.get("total_invested", 0)
-    holdings = portfolio.get("holdings", [])
-
-    if not holdings:
-        print("Error: No holdings found in portfolio data", file=sys.stderr)
-        sys.exit(1)
-
-    # If total_invested not set, calculate from holdings
-    if total_invested <= 0:
-        total_invested = sum(h.get("invested", 0) for h in holdings)
-
-    profile = PROFILES[args.profile]
-    analyzed = analyze_holdings(holdings, total_invested)
-    diversification = analyze_diversification(holdings, total_invested, profile)
-    performance = analyze_performance(analyzed, total_invested)
-
-    if args.format == "json":
-        output = {
-            "profile": args.profile,
-            "holdings": analyzed,
-            "diversification": diversification,
-            "performance": performance,
+    alloc: Dict[str, Any] = {}
+    if total_cv > 0:
+        for r in valued:
+            r["weight_pct"] = round(r["current_value"] / total_cv * 100, 1)
+        w = [r["current_value"] / total_cv for r in valued]
+        hhi = sum(x * x for x in w)
+        sectors: Dict[str, float] = defaultdict(float)
+        for r in valued:
+            if r["sector"]:
+                sectors[r["sector"]] += r["current_value"]
+        liquid = sum(r["current_value"] for r in valued if r["liquidity"] and r["liquidity"].lower() in LIQUID)
+        alloc = {
+            "sector_pct": {s: round(v / total_cv * 100, 1) for s, v in sorted(sectors.items())},
+            "hhi": round(hhi, 4), "effective_holdings": round(1 / hhi, 1),
+            "max_single_pct": round(max(w) * 100, 1), "top3_pct": round(sum(sorted(w, reverse=True)[:3]) * 100, 1),
+            "liquid_pct": round(liquid / total_cv * 100, 1),
         }
-        print(json.dumps(output, indent=2, default=str))
-    else:
-        print_human(analyzed, diversification, performance, args.profile)
+        big = max(valued, key=lambda r: r["current_value"])
+        if max(w) > prof["max_single"]:
+            excess = (big["current_value"] - prof["max_single"] * total_cv)
+            findings.append({"rule": f"single holding > {prof['max_single']*100:.0f}% ({profile_name} profile, internal heuristic)",
+                             "quote": f"{big['name']} = {max(w)*100:.1f}% ({money(big['current_value'])})",
+                             "fix": f"Trim about {money(excess)} from {big['name']} and reinvest it elsewhere (portfolio total unchanged)."})
+        if sectors:
+            ts = max(sectors, key=sectors.get)
+            if sectors[ts] / total_cv > prof["max_sector"]:
+                excess = (sectors[ts] - prof["max_sector"] * total_cv)
+                findings.append({"rule": f"sector > {prof['max_sector']*100:.0f}% ({profile_name} profile, internal heuristic)",
+                                 "quote": f"{ts} = {sectors[ts]/total_cv*100:.1f}%",
+                                 "fix": f"Move about {money(excess)} out of {ts} or direct new capital elsewhere."})
+        if len(sectors) < prof["min_sectors"]:
+            findings.append({"rule": f"at least {prof['min_sectors']} sectors ({profile_name} profile, internal heuristic)",
+                             "quote": f"{len(sectors)} sector(s): {', '.join(sorted(sectors)) or 'none classified'}",
+                             "fix": f"Add holdings in {prof['min_sectors'] - len(sectors)} more sector(s)."})
+        if liquid / total_cv < prof["min_liquid"]:
+            need = prof["min_liquid"] * total_cv - liquid
+            findings.append({"rule": f"liquid >= {prof['min_liquid']*100:.0f}% ({profile_name} profile, internal heuristic)",
+                             "quote": f"liquid/semi-liquid = {liquid/total_cv*100:.1f}%",
+                             "fix": f"Shift about {money(need)} into liquid or semi-liquid holdings."})
+    return {"profile": profile_name, "as_of": as_of.isoformat(), "holdings": rows, "performance": perf,
+            "allocation": alloc, "findings": findings}
+
+
+def render_text(res: Dict[str, Any]) -> str:
+    L = [f"Read {len(res['holdings'])} holdings (profile {res['profile']}, as of {res['as_of']}); "
+         f"{sum(1 for r in res['holdings'] if r['current_value'] is not None)} valued."]
+    p = res["performance"]
+    if "total_return_pct" in p:
+        L += ["", f"Invested (valued holdings): {money(p['total_invested_valued'])} | Current: {money(p['total_current_value'])} | "
+              f"Gain/loss: {money(p['total_gain_loss'])} ({p['total_return_pct']:+.1f}%)",
+              f"Winners/losers: {p['winners']}/{p['losers']} | Best: {p['best']} | Worst: {p['worst']}"]
+    L += ["", "| Holding | Invested | Current | Return | Weight | Sector | Liquidity |", "|---|---|---|---|---|---|---|"]
+    for r in sorted(res["holdings"], key=lambda r: -(r.get("weight_pct") or 0)):
+        cur = money(r["current_value"]) if r["current_value"] is not None else "missing"
+        ret = f"{r['gain_loss_pct']:+.1f}%" if r["gain_loss_pct"] is not None else "n/a"
+        wt = f"{r['weight_pct']:.1f}%" if "weight_pct" in r else "n/a"
+        L.append(f"| {r['name']} | {money(r['invested'])} | {cur} | {ret} | {wt} | {r['sector'] or 'missing'} | {r['liquidity'] or 'missing'} |")
+    a = res["allocation"]
+    if a:
+        L += ["", f"Concentration: HHI {a['hhi']} (effective holdings {a['effective_holdings']}), largest {a['max_single_pct']}%, top 3 {a['top3_pct']}%, liquid {a['liquid_pct']}%",
+              "Sectors: " + ", ".join(f"{s} {v}%" for s, v in sorted(a["sector_pct"].items(), key=lambda x: -x[1]))]
+    if res["findings"]:
+        L += ["", "Findings:"]
+        for f in res["findings"]:
+            L += [f"  - {f['rule']}: {f['quote']}", f"    fix: {f['fix']}"]
+    if res["next_actions"]:
+        L += ["", "Next actions:"] + [f"  {i}. {x}" for i, x in enumerate(res["next_actions"], 1)]
+    L += ["", res["verdict"]]
+    return "\n".join(L)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Analyze portfolio concentration, liquidity and performance.")
+    ap.add_argument("file", help="JSON file with portfolio holdings")
+    ap.add_argument("--format", choices=["text", "human", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="Alias for --format json")
+    ap.add_argument("--profile", choices=list(PROFILES), default="moderate", help="Risk profile limits (default moderate)")
+    ap.add_argument("--as-of", help="Date for holding periods, YYYY-MM-DD (default today)")
+    args = ap.parse_args()
+    fmt = "json" if args.json else ("text" if args.format == "human" else args.format)
+    try:
+        as_of = date.today()
+        if args.as_of:
+            as_of = datetime.strptime(args.as_of, "%Y-%m-%d").date()
+    except ValueError:
+        print(f"ERROR: --as-of must be YYYY-MM-DD, got {args.as_of!r}", file=sys.stderr)
+        return 2
+    try:
+        pf = load(args.file)
+    except InputError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 2
+    res = analyze(pf, args.profile, as_of)
+    f = res["findings"]
+    actions: List[str] = []
+    for kw in ("single holding", "sector >", "liquid >=", "current_value", "total_invested"):
+        m = next((x for x in f if kw in x["rule"]), None)
+        if m:
+            actions.append(m["fix"])
+    res["next_actions"] = actions[:3]
+    res["verdict"] = "PASS: no findings" if not f else f"FIX {len(f)} issue{'s' if len(f) != 1 else ''}"
+    print(json.dumps(res, indent=2) if fmt == "json" else render_text(res))
+    return 0 if not f else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

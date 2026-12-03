@@ -665,16 +665,27 @@ output "table_name" {{
 
 def main():
     import argparse
-
-    parser = argparse.ArgumentParser(description="Generate infrastructure-as-code for a serverless AWS application.")
-    parser.add_argument("--app-name", required=True, help="Application name, used for resource naming")
-    parser.add_argument("--region", default="us-east-1", help="AWS region (default: us-east-1)")
-    parser.add_argument("--format", choices=["cloudformation", "cdk", "terraform"], default="cloudformation",
-                        help="Template type (default: cloudformation)")
-    parser.add_argument("--output", help="Write the template to this file instead of stdout")
-    args = parser.parse_args()
+    import json
     import re
     import sys
+
+    parser = argparse.ArgumentParser(
+        description="Generate infrastructure-as-code for a serverless AWS application. "
+                    "Exit 0 = template generated, 2 = invalid --app-name or --region.")
+    parser.add_argument("--app-name", required=True, help="Application name, used for resource naming")
+    parser.add_argument("--region", default="us-east-1", help="AWS region (default: us-east-1)")
+    parser.add_argument("--template", choices=["cloudformation", "cdk", "terraform"], default="cloudformation",
+                        help="Template type (default: cloudformation)")
+    parser.add_argument("--format", choices=["text", "json", "cloudformation", "cdk", "terraform"], default="text",
+                        help="text prints the template; json wraps it with metadata. "
+                             "cloudformation|cdk|terraform kept as legacy aliases for --template")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
+    parser.add_argument("--output", help="Write the template to this file instead of stdout")
+    args = parser.parse_args()
+    fmt = "json" if args.json else args.format
+    template_type = args.template
+    if fmt in ("cloudformation", "cdk", "terraform"):
+        template_type, fmt = fmt, "text"
     if not re.fullmatch(r"[a-z][a-z0-9-]{1,62}", args.app_name):
         print(f"Error: --app-name {args.app_name!r} must be 2-63 chars of lowercase letters, digits and "
               f"hyphens, starting with a letter (it becomes part of resource names)", file=sys.stderr)
@@ -688,12 +699,24 @@ def main():
         "cloudformation": generator.generate_cloudformation_template,
         "cdk": generator.generate_cdk_stack,
         "terraform": generator.generate_terraform_configuration,
-    }[args.format]
+    }[template_type]
     template = render()
     if args.output:
-        with open(args.output, "w") as f:
-            f.write(template)
-        print(f"Wrote {args.format} template to {args.output}")
+        try:
+            with open(args.output, "w") as f:
+                f.write(template)
+        except OSError as e:
+            print(f"Error: cannot write {args.output}: {e.strerror or e}", file=sys.stderr)
+            sys.exit(2)
+    if fmt == "json":
+        print(json.dumps({"verdict": "PASS", "app_name": args.app_name, "region": args.region,
+                          "template_type": template_type, "output": args.output,
+                          "template": None if args.output else template,
+                          "next_actions": ["Review IAM and CORS (CorsAllowedOrigins defaults to '*') before production.",
+                                           "Deploy to a sandbox account first.",
+                                           "Add alarms and a budget with alerts."]}, indent=2))
+    elif args.output:
+        print(f"PASS: wrote {template_type} template for {args.app_name} ({args.region}) to {args.output}")
     else:
         print(template)
 

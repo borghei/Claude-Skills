@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Mcp Server Builder - Claude Skills</title>
-  <meta name="description" content="Builds MCP servers: OpenAPI-to-tool conversion, tool and schema linting, TypeScript or Python scaffolds, transports. Use when exposing an API to AI agents, building a tool server, or reviewing MCP too">
+  <meta name="description" content="Converts OpenAPI specs to MCP tool definitions, lints tool names, descriptions and schemas, and scaffolds TypeScript or Python servers. Use when exposing an API to AI agents, building a tool server, o">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/mcp-server-builder.html">
   <meta property="og:title" content="Mcp Server Builder - Claude Skills">
-  <meta property="og:description" content="Builds MCP servers: OpenAPI-to-tool conversion, tool and schema linting, TypeScript or Python scaffolds, transports. Use when exposing an API to AI agents, building a tool server, or reviewing MCP too">
+  <meta property="og:description" content="Converts OpenAPI specs to MCP tool definitions, lints tool names, descriptions and schemas, and scaffolds TypeScript or Python servers. Use when exposing an API to AI agents, building a tool server, o">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/mcp-server-builder.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Mcp Server Builder", "description": "Builds MCP servers: OpenAPI-to-tool conversion, tool and schema linting, TypeScript or Python scaffolds, transports. Use when exposing an API to AI agents, building a tool server, or reviewing MCP tool definitions.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/mcp-server-builder.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Mcp Server Builder", "description": "Converts OpenAPI specs to MCP tool definitions, lints tool names, descriptions and schemas, and scaffolds TypeScript or Python servers. Use when exposing an API to AI agents, building a tool server, or reviewing MCP tool definitions before release.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/mcp-server-builder.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Mcp Server Builder</h1>
-    <p class="page-subtitle">Builds MCP servers: OpenAPI-to-tool conversion, tool and schema linting, TypeScript or Python scaffolds, transports. Use when exposing an API to AI agents, building a tool server, or reviewing MCP tool definitions.</p>
+    <p class="page-subtitle">Converts OpenAPI specs to MCP tool definitions, lints tool names, descriptions and schemas, and scaffolds TypeScript or Python servers. Use when exposing an API to AI agents, building a tool server, or reviewing MCP tool definitions before release.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.3.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">mcp</span><span class="tag">ai-integration</span><span class="tag">tool-definitions</span><span class="tag">api</span><span class="tag">ai-agents</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Mcp Server Builder (Engineering domain).
 
-Builds MCP servers: OpenAPI-to-tool conversion, tool and schema linting, TypeScript or Python scaffolds, transports. Use when exposing an API to AI agents, building a tool server, or reviewing MCP tool definitions.
+Converts OpenAPI specs to MCP tool definitions, lints tool names, descriptions and schemas, and scaffolds TypeScript or Python servers. Use when exposing an API to AI agents, building a tool server, or reviewing MCP tool definitions before release.
 
 The agent designs and ships MCP (Model Context Protocol) servers whose tools an agent picks correctly and calls safely: verb_noun names, descriptions that say when to use the tool and what it returns, typed inputs, paginated lists and gated destructive actions. Schema quality is the main lever: the 
 
@@ -415,7 +417,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Mcp Server Builder (Engineering domain).
 
-Builds MCP servers: OpenAPI-to-tool conversion, tool and schema linting, TypeScript or Python scaffolds, transports. Use when exposing an API to AI agents, building a tool server, or reviewing MCP tool definitions.
+Converts OpenAPI specs to MCP tool definitions, lints tool names, descriptions and schemas, and scaffolds TypeScript or Python servers. Use when exposing an API to AI agents, building a tool server, or reviewing MCP tool definitions before release.
 
 The agent designs and ships MCP (Model Context Protocol) servers whose tools an agent picks correctly and calls safely: verb_noun names, descriptions that say when to use the tool and what it returns, typed inputs, paginated lists and gated destructive actions. Schema quality is the main lever: the 
 
@@ -481,24 +483,46 @@ Ask about the two or three inputs that matter most for this request, not the who
 # from engineering/mcp-server-builder/; write output outside the repo
 OUT=$(mktemp -d)
 python3 scripts/openapi_converter.py assets/sample_openapi.json --prefix tasks -o &quot;$OUT/tools.json&quot;
-python3 scripts/tool_linter.py &quot;$OUT/tools.json&quot;                # exit 0: no errors, 2 usage-guidance warnings
+python3 scripts/tool_linter.py &quot;$OUT/tools.json&quot;
 python3 scripts/tool_schema_linter.py &quot;$OUT/tools.json&quot;         # exit 1: delete has no confirm gate
 python3 scripts/server_scaffolder.py &quot;$OUT/tools.json&quot; --lang python --output &quot;$OUT/server&quot; --dry-run
 ```
 
+A real run on a deliberately weak file:
+
 ```bash
-python3 scripts/tool_linter.py assets/flawed_tools.json         # exit 1: camelCase name, 1-char description, untyped property
-python3 scripts/tool_schema_linter.py assets/flawed_tools.json  # exit 1: unpaginated list, ungated delete
+python3 scripts/tool_schema_linter.py assets/flawed_tools.json
 ```
+
+```text
+list_all_users
+  W [list-pagination] Tool &#x27;list_all_users&#x27; returns a collection but exposes no pagination/limit param (limit, cursor, page_size...). ...
+      fix: In &#x27;list_all_users&#x27;.inputSchema.properties add &quot;limit&quot;: {&quot;type&quot;: &quot;integer&quot;, &quot;maximum&quot;: 100, &quot;default&quot;: 25} and &quot;cursor&quot;: {&quot;type&quot;: &quot;string&quot;}; say in the description that it returns next_cursor.
+============================================================
+Tools read: 3  Warnings: 2  Info: 3
+FIX 2 warnings, 3 info across 3 tools
+```
+
+Every finding quotes the tool and property from your file and ends with a `fix:` line. The heuristics are name, description and schema based; they prompt a review, they do not prove a defect.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean (linters), or the conversion or scaffold succeeded |
+| 1 | Linters only: findings to fix (`tool_linter.py` errors, or warnings with `--strict`; `tool_schema_linter.py` warnings, or info with `--strict`) |
+| 2 | Unusable input: unreadable or invalid JSON, wrong shape, empty tools array, converter produced no tools, scaffolder run without `--output` or `--dry-run`. One-line message on stderr, no traceback |
+
+All four tools take `--format text|json` (`--json` is a legacy alias). The scaffolder never writes into the current directory unless you pass `--output`.
 
 ## Tools Overview
 
 | Tool | Purpose | Key flags | Exit codes |
 |------|---------|-----------|------------|
-| `scripts/openapi_converter.py` | OpenAPI 3.x / Swagger 2.0 JSON to MCP tool definitions (`{&quot;tools&quot;: [...]}`), operationId to snake_case | `spec`, `-o`, `--prefix`, `--filter GET,POST`, `--exclude GLOB`, `--no-source`, `--json` | 0 converted; 2 missing or invalid spec |
-| `scripts/tool_linter.py` | Naming (snake_case, verb_noun), description length and guidance, property types and descriptions | `file`, `--path`, `--strict`, `--json` | 0 no errors (or no warnings with `--strict`); 1 issues; 2 unreadable input |
-| `scripts/tool_schema_linter.py` | Interaction smells: list tools without pagination, destructive tools without a gate, chatty single-item tools, unconstrained inputs | `file`, `--path`, `--strict`, `--json` | 0 no warnings; 1 smells found; 2 unreadable input |
-| `scripts/server_scaffolder.py` | TypeScript or Python server skeleton with one handler stub per tool | `config`, `--lang`, `--output`, `--dry-run`, `--json` | 0 generated; 2 invalid config |
+| `scripts/openapi_converter.py` | OpenAPI 3.x / Swagger 2.0 JSON to MCP tool definitions (`{&quot;tools&quot;: [...]}`), operationId to snake_case | `spec`, `-o`, `--prefix`, `--filter GET,POST`, `--exclude GLOB`, `--no-source`, `--format` | 0 converted; 2 missing or invalid spec, or no operations left after filters |
+| `scripts/tool_linter.py` | Naming (snake_case, verb_noun), description length and guidance, property types and descriptions | `file`, `--path`, `--strict`, `--format` | 0 no errors (or no warnings with `--strict`); 1 issues; 2 unreadable input |
+| `scripts/tool_schema_linter.py` | Interaction smells: list tools without pagination, destructive tools without a gate, chatty single-item tools, unconstrained inputs | `file`, `--path`, `--strict`, `--format` | 0 no warnings; 1 smells found; 2 unreadable input |
+| `scripts/server_scaffolder.py` | TypeScript or Python server skeleton with one handler stub per tool | `config`, `--lang`, `--output` (required unless `--dry-run`), `--dry-run`, `--format` | 0 generated; 2 invalid config or no output target |
 
 The linters accept a bare tool, a tool array, or a `{&quot;tools&quot;: [...]}` wrapper (converter output); use `--path` for other nesting. The scaffolder takes the converter output directly and derives the server name from the spec title when `name` is absent. Run both linters: they check different things.
 
@@ -539,7 +563,10 @@ The linters accept a bare tool, a tool array, or a `{&quot;tools&quot;: [...]}` 
 | `scripts/tool_schema_linter.py` | Interaction-design linter |
 | `scripts/server_scaffolder.py` | Server skeleton generator |
 | `assets/sample_openapi.json` | Three-operation Tasks API (list, create, delete) |
+| `assets/sound_tools.json` | Well-formed tool definitions; both linters exit 0 with `--strict` |
 | `assets/flawed_tools.json` | Deliberately weak tool definitions; both linters exit 1 |
+| `assets/malformed_tools.json`, `assets/malformed_openapi.json` | Unusable inputs; every tool exits 2 |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope &amp; Limitations
 
@@ -577,7 +604,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Mcp Server Builder&quot;**
-   - Description: &quot;Builds MCP servers: OpenAPI-to-tool conversion, tool and schema linting, TypeScript or Python scaffolds, transports. Use when exposing an API to AI agents, building a tool server, or reviewing MCP tool definitions.&quot;
+   - Description: &quot;Converts OpenAPI specs to MCP tool definitions, lints tool names, descriptions and schemas, and scaffolds TypeScript or Python servers. Use when exposing an API to AI agents, building a tool server, or reviewing MCP tool definitions before release.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -636,24 +663,46 @@ Ask about the two or three inputs that matter most for this request, not the who
 # from engineering/mcp-server-builder/; write output outside the repo
 OUT=$(mktemp -d)
 python3 scripts/openapi_converter.py assets/sample_openapi.json --prefix tasks -o &quot;$OUT/tools.json&quot;
-python3 scripts/tool_linter.py &quot;$OUT/tools.json&quot;                # exit 0: no errors, 2 usage-guidance warnings
+python3 scripts/tool_linter.py &quot;$OUT/tools.json&quot;
 python3 scripts/tool_schema_linter.py &quot;$OUT/tools.json&quot;         # exit 1: delete has no confirm gate
 python3 scripts/server_scaffolder.py &quot;$OUT/tools.json&quot; --lang python --output &quot;$OUT/server&quot; --dry-run
 ```
 
+A real run on a deliberately weak file:
+
 ```bash
-python3 scripts/tool_linter.py assets/flawed_tools.json         # exit 1: camelCase name, 1-char description, untyped property
-python3 scripts/tool_schema_linter.py assets/flawed_tools.json  # exit 1: unpaginated list, ungated delete
+python3 scripts/tool_schema_linter.py assets/flawed_tools.json
 ```
+
+```text
+list_all_users
+  W [list-pagination] Tool &#x27;list_all_users&#x27; returns a collection but exposes no pagination/limit param (limit, cursor, page_size...). ...
+      fix: In &#x27;list_all_users&#x27;.inputSchema.properties add &quot;limit&quot;: {&quot;type&quot;: &quot;integer&quot;, &quot;maximum&quot;: 100, &quot;default&quot;: 25} and &quot;cursor&quot;: {&quot;type&quot;: &quot;string&quot;}; say in the description that it returns next_cursor.
+============================================================
+Tools read: 3  Warnings: 2  Info: 3
+FIX 2 warnings, 3 info across 3 tools
+```
+
+Every finding quotes the tool and property from your file and ends with a `fix:` line. The heuristics are name, description and schema based; they prompt a review, they do not prove a defect.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean (linters), or the conversion or scaffold succeeded |
+| 1 | Linters only: findings to fix (`tool_linter.py` errors, or warnings with `--strict`; `tool_schema_linter.py` warnings, or info with `--strict`) |
+| 2 | Unusable input: unreadable or invalid JSON, wrong shape, empty tools array, converter produced no tools, scaffolder run without `--output` or `--dry-run`. One-line message on stderr, no traceback |
+
+All four tools take `--format text|json` (`--json` is a legacy alias). The scaffolder never writes into the current directory unless you pass `--output`.
 
 ## Tools Overview
 
 | Tool | Purpose | Key flags | Exit codes |
 |------|---------|-----------|------------|
-| `scripts/openapi_converter.py` | OpenAPI 3.x / Swagger 2.0 JSON to MCP tool definitions (`{&quot;tools&quot;: [...]}`), operationId to snake_case | `spec`, `-o`, `--prefix`, `--filter GET,POST`, `--exclude GLOB`, `--no-source`, `--json` | 0 converted; 2 missing or invalid spec |
-| `scripts/tool_linter.py` | Naming (snake_case, verb_noun), description length and guidance, property types and descriptions | `file`, `--path`, `--strict`, `--json` | 0 no errors (or no warnings with `--strict`); 1 issues; 2 unreadable input |
-| `scripts/tool_schema_linter.py` | Interaction smells: list tools without pagination, destructive tools without a gate, chatty single-item tools, unconstrained inputs | `file`, `--path`, `--strict`, `--json` | 0 no warnings; 1 smells found; 2 unreadable input |
-| `scripts/server_scaffolder.py` | TypeScript or Python server skeleton with one handler stub per tool | `config`, `--lang`, `--output`, `--dry-run`, `--json` | 0 generated; 2 invalid config |
+| `scripts/openapi_converter.py` | OpenAPI 3.x / Swagger 2.0 JSON to MCP tool definitions (`{&quot;tools&quot;: [...]}`), operationId to snake_case | `spec`, `-o`, `--prefix`, `--filter GET,POST`, `--exclude GLOB`, `--no-source`, `--format` | 0 converted; 2 missing or invalid spec, or no operations left after filters |
+| `scripts/tool_linter.py` | Naming (snake_case, verb_noun), description length and guidance, property types and descriptions | `file`, `--path`, `--strict`, `--format` | 0 no errors (or no warnings with `--strict`); 1 issues; 2 unreadable input |
+| `scripts/tool_schema_linter.py` | Interaction smells: list tools without pagination, destructive tools without a gate, chatty single-item tools, unconstrained inputs | `file`, `--path`, `--strict`, `--format` | 0 no warnings; 1 smells found; 2 unreadable input |
+| `scripts/server_scaffolder.py` | TypeScript or Python server skeleton with one handler stub per tool | `config`, `--lang`, `--output` (required unless `--dry-run`), `--dry-run`, `--format` | 0 generated; 2 invalid config or no output target |
 
 The linters accept a bare tool, a tool array, or a `{&quot;tools&quot;: [...]}` wrapper (converter output); use `--path` for other nesting. The scaffolder takes the converter output directly and derives the server name from the spec title when `name` is absent. Run both linters: they check different things.
 
@@ -694,7 +743,10 @@ The linters accept a bare tool, a tool array, or a `{&quot;tools&quot;: [...]}` 
 | `scripts/tool_schema_linter.py` | Interaction-design linter |
 | `scripts/server_scaffolder.py` | Server skeleton generator |
 | `assets/sample_openapi.json` | Three-operation Tasks API (list, create, delete) |
+| `assets/sound_tools.json` | Well-formed tool definitions; both linters exit 0 with `--strict` |
 | `assets/flawed_tools.json` | Deliberately weak tool definitions; both linters exit 1 |
+| `assets/malformed_tools.json`, `assets/malformed_openapi.json` | Unusable inputs; every tool exits 2 |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope &amp; Limitations
 
@@ -732,7 +784,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Mcp Server Builder&quot;**
-   - Description: &quot;Builds MCP servers: OpenAPI-to-tool conversion, tool and schema linting, TypeScript or Python scaffolds, transports. Use when exposing an API to AI agents, building a tool server, or reviewing MCP tool definitions.&quot;
+   - Description: &quot;Converts OpenAPI specs to MCP tool definitions, lints tool names, descriptions and schemas, and scaffolds TypeScript or Python servers. Use when exposing an API to AI agents, building a tool server, or reviewing MCP tool definitions before release.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -795,15 +847,26 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
   <h2>Quick Start</h2><pre><code># from engineering/mcp-server-builder/; write output outside the repo
 OUT=$(mktemp -d)
 python3 scripts/openapi_converter.py assets/sample_openapi.json --prefix tasks -o &quot;$OUT/tools.json&quot;
-python3 scripts/tool_linter.py &quot;$OUT/tools.json&quot;                # exit 0: no errors, 2 usage-guidance warnings
+python3 scripts/tool_linter.py &quot;$OUT/tools.json&quot;
 python3 scripts/tool_schema_linter.py &quot;$OUT/tools.json&quot;         # exit 1: delete has no confirm gate
 python3 scripts/server_scaffolder.py &quot;$OUT/tools.json&quot; --lang python --output &quot;$OUT/server&quot; --dry-run
 </code></pre>
 
-<pre><code>python3 scripts/tool_linter.py assets/flawed_tools.json         # exit 1: camelCase name, 1-char description, untyped property
-python3 scripts/tool_schema_linter.py assets/flawed_tools.json  # exit 1: unpaginated list, ungated delete
+A real run on a deliberately weak file:
+
+<pre><code>python3 scripts/tool_schema_linter.py assets/flawed_tools.json
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+
+<pre><code>list_all_users
+  W [list-pagination] Tool &#x27;list_all_users&#x27; returns a collection but exposes no pagination/limit param (limit, cursor, page_size...). ...
+      fix: In &#x27;list_all_users&#x27;.inputSchema.properties add &quot;limit&quot;: {&quot;type&quot;: &quot;integer&quot;, &quot;maximum&quot;: 100, &quot;default&quot;: 25} and &quot;cursor&quot;: {&quot;type&quot;: &quot;string&quot;}; say in the description that it returns next_cursor.
+============================================================
+Tools read: 3  Warnings: 2  Info: 3
+FIX 2 warnings, 3 info across 3 tools
+</code></pre>
+
+Every finding quotes the tool and property from your file and ends with a `fix:` line. The heuristics are name, description and schema based; they prompt a review, they do not prove a defect.
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/mcp-server-builder/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

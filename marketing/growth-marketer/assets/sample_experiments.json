@@ -1,0 +1,5 @@
+{"experiments": [
+ {"name": "Onboarding checklist v2", "hypothesis": "If we add a progress bar to the checklist, then 7-day activation will rise 15% because users want to finish what they started", "metric": "7-day activation", "impact": 8, "confidence": 7, "ease": 9},
+ {"name": "Referral credit test", "hypothesis": "If we give a $10 credit per invite, then referral rate will double because the reward lowers sharing cost", "metric": "referral rate", "impact": 6, "confidence": 8, "ease": 7},
+ {"name": "Pricing page redesign", "hypothesis": "If we cut the pricing page to three plans, then signup rate will rise 20% because choice overload drops", "metric": "signup rate", "impact": 9, "confidence": 5, "ease": 4}
+]}

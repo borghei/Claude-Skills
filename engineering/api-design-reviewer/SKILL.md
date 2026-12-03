@@ -1,9 +1,9 @@
 ---
 name: api-design-reviewer
 description: >
-  Review REST API designs for quality, consistency, and breaking changes. Lints OpenAPI specs,
-  generates scorecards, and detects breaking changes between versions. Use when designing
-  APIs, reviewing contracts, or managing API versioning.
+  Lint OpenAPI/Swagger JSON specs for REST conventions, diff two spec versions for breaking
+  changes, and grade design maturity. Use when designing or reviewing an API contract, before
+  merging a change to an OpenAPI file, or when a release must not break existing clients.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -50,15 +50,27 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 # 1. Lint conventions (naming, methods, status codes, error format, docs coverage)
-python scripts/api_linter.py assets/sample_openapi_v1.json                 # 93/100, 0 errors, exit 0
+python3 scripts/api_linter.py assets/flawed_api.json        # exit 1: 2 errors, 15 warnings
 
 # 2. Diff two versions for breaking changes, with migration notes
-python scripts/breaking_change_detector.py assets/sample_openapi_v1.json assets/sample_openapi_v2.json --exit-on-breaking
-#    -> 3 breaking (DELETE removed, User.id integer->string, new required field), exit 1
+python3 scripts/breaking_change_detector.py assets/sample_openapi_v1.json assets/sample_openapi_v2.json
+#    -> 3 breaking changes, exit 1
 
-# 3. Score overall design maturity across five weighted dimensions
-python scripts/api_scorecard.py assets/sample_openapi_v1.json --min-grade C   # F (51/100), exit 1
+# 3. Grade design maturity across five weighted dimensions; gate with --min-grade
+python3 scripts/api_scorecard.py assets/sample_good_api.json --min-grade C   # C (79.5/100), exit 0
 ```
+
+Real output of `python3 scripts/api_linter.py assets/flawed_api.json` (excerpt):
+
+```text
+🔴 ERROR: Missing required info field: version
+🔴 ERROR: Missing success response for PUT /orders
+...
+FIX 2 error(s), 15 warning(s): errors gate the build (exit 1)
+```
+
+Every finding carries its path in the spec and a suggestion. Inputs that are not OpenAPI/Swagger
+documents (no `openapi`/`swagger` field, or no `paths`) are rejected with exit 2 instead of being scored.
 
 ## Tools Overview
 
@@ -75,9 +87,17 @@ a complete, well-documented API?".
 
 All three take `--format text|json` and `--output FILE`.
 
-**Exit codes.** `0` pass; `1` linter errors found, breaking changes found (with
-`--exit-on-breaking`) or grade below `--min-grade`; `2` missing or unreadable spec, invalid JSON,
-or a spec the tool cannot analyse.
+## Exit codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `api_linter.py` | no error-level issues (warnings are listed, not gated) | one or more errors | missing file, invalid JSON, not an OpenAPI/Swagger document, no paths |
+| `breaking_change_detector.py` | no breaking or potentially-breaking change | any breaking or potentially-breaking change (`--exit-on-breaking` is a kept-for-compatibility no-op) | either spec missing, invalid, or not OpenAPI |
+| `api_scorecard.py` | grade at or above `--min-grade`, or no `--min-grade` given | grade below `--min-grade` | same as the linter |
+
+Use `--raw-endpoints` with the linter for a plain `{"endpoints": {...}}` file. Parameter `$ref`s to
+`#/components/parameters/*` are resolved before checking. Score weights and thresholds are internal
+heuristics of this skill, not an industry benchmark.
 
 **Done when:**
 1. The linter reports no errors and every warning is fixed or accepted with a reason.
@@ -105,6 +125,7 @@ or a spec the tool cannot analyse.
 
 - `scripts/api_linter.py`, `scripts/breaking_change_detector.py`, `scripts/api_scorecard.py` — the three CLIs above.
 - `assets/sample_openapi_v1.json` (Users API) and `assets/sample_openapi_v2.json` (same API with three breaking changes and a verb path).
+- `assets/sample_good_api.json` (well-documented), `assets/flawed_api.json` (errors), `assets/malformed_api.json` (not a spec, exit 2) and `assets/contract.json` (the runs `scripts/skill_contract_check.py` replays).
 - `references/` — REST design patterns, rules, anti-patterns, tooling and CI integration.
 
 ## Reference Documentation

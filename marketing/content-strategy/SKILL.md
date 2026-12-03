@@ -2,8 +2,10 @@
 name: content-strategy
 description: >
   Plan content strategy: content pillars, audience research, topic clustering,
-  funnel mapping, and content audits. Use when deciding what content to create,
-  building a content calendar, planning topic clusters, or finding content gaps.
+  funnel mapping, and content audits; includes a calendar planner, headline
+  checker and brief generator. Use when deciding what content to create,
+  building a dated content calendar from a topic list, checking headlines,
+  writing a content brief for a keyword, or finding content gaps.
 license: MIT
 metadata:
   version: 1.0.0
@@ -446,13 +448,47 @@ For each top competitor:
 
 ## Scripts
 
+All three read your input, print a verdict line (`PASS` or `FIX n issues`) and support `--format text|json` (`--json` is an alias).
+
+| Script | Input | Output |
+|---|---|---|
+| `scripts/content_calendar_planner.py` | topics CSV/TSV (header: topic, optional pillar, funnel, type, priority, volume) or one topic per line | dated calendar table plus findings: duplicates, over-capacity, funnel imbalance, missing pillars |
+| `scripts/headline_analyzer.py` | `--headline "..."` or a file, optional `--keyword` | per-headline findings, each quoting the text with a rewrite |
+| `scripts/content_brief_generator.py` | `--keyword "..."`, optional `--audience`, `--funnel` | brief: intent, draft titles, slug, outline, checklist |
+
 ```bash
-# Generate a content calendar plan from topic list
-python scripts/content_calendar_planner.py --topics topics.csv --cadence weekly --json
-
-# Analyze headlines for click-worthiness and SEO
-python scripts/headline_analyzer.py --headlines headlines.txt --json
-
-# Score content brief completeness
-python scripts/content_brief_generator.py --keyword "cloud cost optimization" --json
+python3 scripts/content_calendar_planner.py assets/flawed_topics.csv --start 2026-01-05 --weeks 4
+python3 scripts/headline_analyzer.py assets/flawed_headlines.txt
+python3 scripts/content_brief_generator.py --keyword "cloud cost optimization" --audience "FinOps leads"
 ```
+
+Real output (`headline_analyzer.py --headline "asdf qwe"`, excerpt: the first and third of 4 findings; the run also prints [word_count] and [capitalization]):
+
+```
+asdf qwe  (8 chars, 2 words)
+  [length] "asdf qwe" - needs: >= 25 chars (heuristic: too short to carry a promise)
+      fix: Add the audience or the outcome, e.g. "<headline> for <audience>" or "<headline>: <result>"
+  [no_hook] "asdf qwe" - needs: a number, how-to/why/question form, comparison or one power word
+  ...
+FIX 4 issues in 1 of 1 headlines
+```
+
+Real output (`content_calendar_planner.py assets/flawed_topics.csv --start 2026-01-05 --weeks 4`, findings excerpt):
+
+```
+- [duplicate_topic] What is FinOps (needs: each topic once)
+- [over_capacity] 10 topics unscheduled ... fix: Rerun with --weeks 9 or cut the lowest-priority topics
+FIX 4 issues
+```
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | clean (calendar and headlines: no findings; brief: generated) |
+| 1 | findings to act on (calendar and headline checker only) |
+| 2 | unusable input: missing or empty file, no topics, bad `--start`, empty or wordless keyword (one-line message, no traceback) |
+
+### Notes on the numbers
+
+Word counts, the 60-character title limit, the 70% funnel-share limit and the 4-week refresh slot are internal heuristics, not measured benchmarks. Funnel, type and priority are inferred when your file omits them; the calendar lists how many were inferred. Secondary keywords from the brief are template candidates, not search data. Weekly cadence is 2 pieces per week (Mon, Thu); first publish is `--start` plus `--lead-days` (default 14).

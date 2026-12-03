@@ -20,7 +20,7 @@ import re
 import sys
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
-from typing import List, Dict, Set, Tuple
+from typing import List, Dict, Optional, Set, Tuple
 
 
 # ---------------------------------------------------------------------------
@@ -196,17 +196,22 @@ def extract_deps_from_requirements(filepath: str) -> List[Tuple[int, str, bool]]
     return results
 
 
-def extract_deps_from_package_json(filepath: str) -> List[Tuple[int, str, bool]]:
+def extract_deps_from_package_json(filepath: str) -> Optional[List[Tuple[int, str, bool]]]:
     """Extract (line, name, is_pinned) from package.json dependency blocks."""
     try:
         text = Path(filepath).read_text(encoding="utf-8", errors="replace")
         data = json.loads(text)
     except (OSError, json.JSONDecodeError):
-        return []
+        return None
+    if not isinstance(data, dict):
+        return None
     results: List[Tuple[int, str, bool]] = []
     lines = text.splitlines()
     for block in ("dependencies", "devDependencies", "optionalDependencies"):
-        for name, spec in (data.get(block) or {}).items():
+        deps_block = data.get(block) or {}
+        if not isinstance(deps_block, dict):
+            continue
+        for name, spec in deps_block.items():
             line = next((i for i, l in enumerate(lines, 1) if f'"{name}"' in l), 0)
             pinned = bool(re.match(r"^\d+\.\d+\.\d+", str(spec)))  # ^, ~, *, ranges, tags are not pins
             results.append((line, name, pinned))
@@ -291,6 +296,17 @@ def run_check(target: str, strict: bool) -> CheckReport:
     for rf in req_files:
         is_npm = rf.endswith("package.json")
         deps = extract_deps_from_package_json(rf) if is_npm else extract_deps_from_requirements(rf)
+        if deps is None:
+            findings.append(Finding(
+                severity="HIGH",
+                category="UNPARSEABLE",
+                file=rf,
+                line=1,
+                package="package.json",
+                detail="package.json is not valid JSON, so its dependencies were not checked",
+                fix="Fix the JSON syntax (run: python3 -m json.tool package.json) and re-run",
+            ))
+            continue
         for line_num, pkg, is_pinned in deps:
             declared = f"npm:{pkg}" if is_npm else pkg
             # Typosquatting check (the reference list is PyPI, so Python manifests only)
@@ -394,6 +410,25 @@ def format_human_readable(report: CheckReport) -> str:
     return "\n".join(lines)
 
 
+def unusable_reason(files: List[str], label: str, target: str):
+    """Return a one-line reason when there is nothing real to scan, else None."""
+    if not files:
+        return f"nothing to scan in '{target}' ({label})"
+    has_content = False
+    for fp in files:
+        try:
+            with open(fp, "rb") as fh:
+                data = fh.read()
+        except OSError:
+            continue
+        if data.strip():
+            has_content = True
+            break
+    if not has_content:
+        return f"'{target}' has no readable content (empty or unreadable {label})"
+    return None
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Check for typosquatting risks in import statements and "
@@ -416,17 +451,35 @@ def main() -> None:
         help="Strict mode: any HIGH finding upgrades verdict to FAIL",
     )
     parser.add_argument(
+        "--format",
+        choices=("text", "json"),
+        default="text",
+        help="Output format (default: text)",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         default=False,
         dest="json_output",
-        help="Output results as JSON instead of human-readable text",
+        help="Alias for --format json",
     )
     args = parser.parse_args()
+    if args.format == "json":
+        args.json_output = True
 
     target = os.path.abspath(args.target)
     if not os.path.exists(target):
-        print(f"Error: target '{args.target}' does not exist.", file=sys.stderr)
+        print(f"UNUSABLE: target '{args.target}' does not exist.", file=sys.stderr)
+        sys.exit(2)
+
+    py_files, req_files, script_files = collect_files(target)
+    all_files = sorted(set(py_files + req_files + script_files))
+    why = unusable_reason(all_files, "no .py, .sh, requirements*.txt or package.json", args.target)
+    if why:
+        print(f"UNUSABLE: {why}", file=sys.stderr)
+        sys.exit(2)
+    if os.path.isfile(target) and target.endswith("package.json") and extract_deps_from_package_json(target) is None:
+        print(f"UNUSABLE: '{args.target}' is not a valid package.json object", file=sys.stderr)
         sys.exit(2)
 
     report = run_check(target, args.strict)
@@ -436,7 +489,7 @@ def main() -> None:
     else:
         print(format_human_readable(report))
 
-    sys.exit(1 if report.verdict == "FAIL" else 0)
+    sys.exit(1 if report.verdict in ("FAIL", "WARN") else 0)
 
 
 if __name__ == "__main__":

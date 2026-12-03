@@ -1,0 +1,5 @@
+[
+  {"customer_name": "Acme Corp", "arr": "$120,000", "active_users": 92, "licensed_seats": 100,
+   "goal_1": "Raise feature adoption from 8/10 to 9/10 by end of Q1"},
+  {"customer_name": "Cedar Health", "arr": "$40,000", "csm": "J. Rivera"}
+]

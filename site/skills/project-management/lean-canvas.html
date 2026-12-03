@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Lean Canvas - Claude Skills</title>
-  <meta name="description" content="Sketches a one-page startup model as testable hypotheses: problem, early adopters, value proposition, unfair advantage, riskiest assumptions. Use at the idea, pre-product-market-fit or pivot stage, or">
+  <meta name="description" content="Sketches a one-page startup model as testable hypotheses: problem, early adopters, value proposition, unfair advantage, riskiest assumptions. Use when you are at the idea, pre-product-market-fit or pi">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/project-management/lean-canvas.html">
   <meta property="og:title" content="Lean Canvas - Claude Skills">
-  <meta property="og:description" content="Sketches a one-page startup model as testable hypotheses: problem, early adopters, value proposition, unfair advantage, riskiest assumptions. Use at the idea, pre-product-market-fit or pivot stage, or">
+  <meta property="og:description" content="Sketches a one-page startup model as testable hypotheses: problem, early adopters, value proposition, unfair advantage, riskiest assumptions. Use when you are at the idea, pre-product-market-fit or pi">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/project-management/lean-canvas.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Lean Canvas", "description": "Sketches a one-page startup model as testable hypotheses: problem, early adopters, value proposition, unfair advantage, riskiest assumptions. Use at the idea, pre-product-market-fit or pivot stage, or for a fast model.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/lean-canvas.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Lean Canvas", "description": "Sketches a one-page startup model as testable hypotheses: problem, early adopters, value proposition, unfair advantage, riskiest assumptions. Use when you are at the idea, pre-product-market-fit or pivot stage, or need a fast model.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/lean-canvas.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Lean Canvas</h1>
-    <p class="page-subtitle">Sketches a one-page startup model as testable hypotheses: problem, early adopters, value proposition, unfair advantage, riskiest assumptions. Use at the idea, pre-product-market-fit or pivot stage, or for a fast model.</p>
+    <p class="page-subtitle">Sketches a one-page startup model as testable hypotheses: problem, early adopters, value proposition, unfair advantage, riskiest assumptions. Use when you are at the idea, pre-product-market-fit or pivot stage, or need a fast model.</p>
     <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">lean-canvas</span><span class="tag">startups</span><span class="tag">assumptions</span><span class="tag">business-model</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Lean Canvas (Project Management domain).
 
-Sketches a one-page startup model as testable hypotheses: problem, early adopters, value proposition, unfair advantage, riskiest assumptions. Use at the idea, pre-product-market-fit or pivot stage, or for a fast model.
+Sketches a one-page startup model as testable hypotheses: problem, early adopters, value proposition, unfair advantage, riskiest assumptions. Use when you are at the idea, pre-product-market-fit or pivot stage, or need a fast model.
 
 The agent sketches a startup&#x27;s model as hypotheses: problem and early adopter first, a one-sentence value proposition, three features, and an honest unfair advantage, then names the riskiest assumptions to test. Lean Canvas swaps four BMC blocks (resources, activities, partnerships, relationships) f
 
@@ -405,8 +407,8 @@ The agent sketches a startup&#x27;s model as hypotheses: problem and early adopt
 ## Frameworks &amp; Templates You Know
 - Lean Canvas
 - Mature, multi-segment businesses usually need `business-model-canvas` instead.
-- Restaurant shift-swap canvas: exit 0
-- Idea-stage canvas with no alternatives, channels, pricing or North Star: exit 1
+- Run from the repository root. Input is a JSON canvas, positional or `--input`.
+- Lean Canvas Validation: Idea
 - **Mistake:** The canvas starts from the feature list and back-fills a problem.
 
 ## How to Help
@@ -427,7 +429,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Lean Canvas (Project Management domain).
 
-Sketches a one-page startup model as testable hypotheses: problem, early adopters, value proposition, unfair advantage, riskiest assumptions. Use at the idea, pre-product-market-fit or pivot stage, or for a fast model.
+Sketches a one-page startup model as testable hypotheses: problem, early adopters, value proposition, unfair advantage, riskiest assumptions. Use when you are at the idea, pre-product-market-fit or pivot stage, or need a fast model.
 
 The agent sketches a startup&#x27;s model as hypotheses: problem and early adopter first, a one-sentence value proposition, three features, and an honest unfair advantage, then names the riskiest assumptions to test. Lean Canvas swaps four BMC blocks (resources, activities, partnerships, relationships) f
 
@@ -439,8 +441,8 @@ The agent sketches a startup&#x27;s model as hypotheses: problem and early adopt
 ## Frameworks &amp; Templates You Know
 - Lean Canvas
 - Mature, multi-segment businesses usually need `business-model-canvas` instead.
-- Restaurant shift-swap canvas: exit 0
-- Idea-stage canvas with no alternatives, channels, pricing or North Star: exit 1
+- Run from the repository root. Input is a JSON canvas, positional or `--input`.
+- Lean Canvas Validation: Idea
 - **Mistake:** The canvas starts from the feature list and back-fills a problem.
 
 ## How to Help
@@ -473,7 +475,7 @@ I want you to help me set up a reusable AI skill that I can use in future conver
 
 The agent sketches a startup&#x27;s model as hypotheses: problem and early adopter first, a one-sentence value proposition, three features, and an honest unfair advantage, then names the riskiest assumptions to test. Lean Canvas swaps four BMC blocks (resources, activities, partnerships, relationships) for problem, solution, key metrics and unfair advantage; block detail is in `references/lean-canvas-framework.md`.
 
-**Done looks like:** three problems for one specific segment, each with today&#x27;s alternative; at least five early adopters named with their workaround; a UVP naming segment, outcome and differentiator; at most three features; channels testable within four weeks; price, LTV and CAC estimates; a North Star with inputs; the unfair advantage classified honestly (most startups: none yet, with a plan); the top assumptions with tests; `lean_canvas_validator.py` exits 0.
+**Done looks like:** three problems for one specific segment, each with today&#x27;s alternative; at least five early adopters named with their workaround; a UVP naming segment, outcome and differentiator; at most three features; channels testable within four weeks; price, LTV and CAC estimates; a North Star with inputs; the unfair advantage classified honestly (most startups: none yet, with a plan); the top assumptions with tests; `lean_canvas_validator.py` prints PASS (exit 0).
 
 ## When to Use
 
@@ -495,28 +497,46 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-```bash
-# Restaurant shift-swap canvas: exit 0
-python3 project-management/strategy-frameworks/lean-canvas/scripts/lean_canvas_validator.py \
-  --input project-management/strategy-frameworks/lean-canvas/assets/sample_lean_canvas.json --format markdown
-```
+Run from the repository root. Input is a JSON canvas, positional or `--input`.
 
 ```bash
-# Idea-stage canvas with no alternatives, channels, pricing or North Star: exit 1
 python3 project-management/strategy-frameworks/lean-canvas/scripts/lean_canvas_validator.py \
-  --input project-management/strategy-frameworks/lean-canvas/assets/sample_lean_canvas_flawed.json --format markdown
+  project-management/strategy-frameworks/lean-canvas/assets/sample_lean_canvas_flawed.json
 ```
 
-```bash
-# Input schema and flags
-python3 project-management/strategy-frameworks/lean-canvas/scripts/lean_canvas_validator.py --help
+Real output (excerpt; exit 1):
+
+```text
+# Lean Canvas Validation: Idea
+
+Read 5/9 blocks populated, 0 assumption(s). Empty: channels, revenue_streams, cost_structure, key_metrics
+Findings: fail 4 | warn 14 | info 3
+
+## Findings
+- [fail] problem: no existing alternatives listed
+  - input: existing_alternatives: []
+  - fix: Write how the segment solves each problem today (spreadsheet, agency, &#x27;live with it&#x27;).
+...
+FIX 18 issue(s)
 ```
+
+Other runs: `assets/sample_lean_canvas.json` prints `PASS` (exit 0); `--format json` gives the same report as JSON; `--help` shows the input schema.
 
 ## Tools Overview
 
-`lean_canvas_validator.py` is the quality gate for this skill. **What the validator checks:** problems present (at most three) with existing alternatives; a target segment and at least five early adopters; UVP present, with the segment / outcome / differentiator flags set; at most three features; channels with a test plan and CAC; pricing model, price, LTV and a first-$10K MRR plan; burn, CAC and cost lines; a North Star and inputs; generic moats (&quot;passion&quot;, &quot;great team&quot;, &quot;first mover&quot;); an assumption register with tests. The UVP flags are self-reported, so read the sentence too.
+`scripts/lean_canvas_validator.py` is the quality gate. It checks: problems present (at most three) with existing alternatives; a specific target segment and at least five early adopters; UVP present with the segment / outcome / differentiator flags set and no buzzwords; at most three features; channels with a test plan and CAC; pricing model, price, LTV and a first-$10K MRR plan; burn, CAC and cost lines; a North Star and inputs; generic moats (&quot;passion&quot;, &quot;great team&quot;, &quot;first mover&quot;); an assumption register with tests. Thresholds (3 problems, 3 features, 5 early adopters, 2-4 input metrics) are heuristics from the Lean Canvas method, not external benchmarks. The UVP flags are self-reported, so read the sentence too.
 
-**Exit codes:** `0` no fail findings · `1` at least one fail (no problems or alternatives, no segment, no UVP, no features, no channels, no pricing model, no North Star) · `2` unreadable file, invalid JSON or a top level that is not an object. JSON by default, `--format markdown`, `--output FILE`.
+Every finding quotes the input value, names the block and gives a concrete fix; the three highest-ranked fixes are listed as next actions. There is no numeric score: a count of populated blocks is not quality.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No fail or warn findings (info items may still print) |
+| 1 | At least one fail or warn finding |
+| 2 | Unusable input: missing or unreadable file, invalid JSON, top level not an object, none of the nine canvas blocks present (for example `{}`), or a block of the wrong type |
+
+Flags: `--format text|json` (`markdown` is an alias for text), `--json` alias, `--output FILE`.
 
 ## Workflow
 
@@ -575,6 +595,7 @@ More with fixes: `references/lean-startup-anti-patterns.md`.
 | `scripts/lean_canvas_validator.py` | Lean Canvas completeness and quality audit |
 | `assets/sample_lean_canvas.json` | Restaurant shift-swap startup; exits 0 |
 | `assets/sample_lean_canvas_flawed.json` | Idea-stage canvas with gaps; exits 1 |
+| `assets/malformed_lean_canvas.json` | Invalid JSON; exits 2 |
 | `assets/lean_canvas_template.md` | Fill-in template |
 
 ## Reference Documentation
@@ -617,7 +638,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Lean Canvas&quot;**
-   - Description: &quot;Sketches a one-page startup model as testable hypotheses: problem, early adopters, value proposition, unfair advantage, riskiest assumptions. Use at the idea, pre-product-market-fit or pivot stage, or for a fast model.&quot;
+   - Description: &quot;Sketches a one-page startup model as testable hypotheses: problem, early adopters, value proposition, unfair advantage, riskiest assumptions. Use when you are at the idea, pre-product-market-fit or pivot stage, or need a fast model.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -644,7 +665,7 @@ I want you to help me set up a reusable AI skill that I can use in future conver
 
 The agent sketches a startup&#x27;s model as hypotheses: problem and early adopter first, a one-sentence value proposition, three features, and an honest unfair advantage, then names the riskiest assumptions to test. Lean Canvas swaps four BMC blocks (resources, activities, partnerships, relationships) for problem, solution, key metrics and unfair advantage; block detail is in `references/lean-canvas-framework.md`.
 
-**Done looks like:** three problems for one specific segment, each with today&#x27;s alternative; at least five early adopters named with their workaround; a UVP naming segment, outcome and differentiator; at most three features; channels testable within four weeks; price, LTV and CAC estimates; a North Star with inputs; the unfair advantage classified honestly (most startups: none yet, with a plan); the top assumptions with tests; `lean_canvas_validator.py` exits 0.
+**Done looks like:** three problems for one specific segment, each with today&#x27;s alternative; at least five early adopters named with their workaround; a UVP naming segment, outcome and differentiator; at most three features; channels testable within four weeks; price, LTV and CAC estimates; a North Star with inputs; the unfair advantage classified honestly (most startups: none yet, with a plan); the top assumptions with tests; `lean_canvas_validator.py` prints PASS (exit 0).
 
 ## When to Use
 
@@ -666,28 +687,46 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-```bash
-# Restaurant shift-swap canvas: exit 0
-python3 project-management/strategy-frameworks/lean-canvas/scripts/lean_canvas_validator.py \
-  --input project-management/strategy-frameworks/lean-canvas/assets/sample_lean_canvas.json --format markdown
-```
+Run from the repository root. Input is a JSON canvas, positional or `--input`.
 
 ```bash
-# Idea-stage canvas with no alternatives, channels, pricing or North Star: exit 1
 python3 project-management/strategy-frameworks/lean-canvas/scripts/lean_canvas_validator.py \
-  --input project-management/strategy-frameworks/lean-canvas/assets/sample_lean_canvas_flawed.json --format markdown
+  project-management/strategy-frameworks/lean-canvas/assets/sample_lean_canvas_flawed.json
 ```
 
-```bash
-# Input schema and flags
-python3 project-management/strategy-frameworks/lean-canvas/scripts/lean_canvas_validator.py --help
+Real output (excerpt; exit 1):
+
+```text
+# Lean Canvas Validation: Idea
+
+Read 5/9 blocks populated, 0 assumption(s). Empty: channels, revenue_streams, cost_structure, key_metrics
+Findings: fail 4 | warn 14 | info 3
+
+## Findings
+- [fail] problem: no existing alternatives listed
+  - input: existing_alternatives: []
+  - fix: Write how the segment solves each problem today (spreadsheet, agency, &#x27;live with it&#x27;).
+...
+FIX 18 issue(s)
 ```
+
+Other runs: `assets/sample_lean_canvas.json` prints `PASS` (exit 0); `--format json` gives the same report as JSON; `--help` shows the input schema.
 
 ## Tools Overview
 
-`lean_canvas_validator.py` is the quality gate for this skill. **What the validator checks:** problems present (at most three) with existing alternatives; a target segment and at least five early adopters; UVP present, with the segment / outcome / differentiator flags set; at most three features; channels with a test plan and CAC; pricing model, price, LTV and a first-$10K MRR plan; burn, CAC and cost lines; a North Star and inputs; generic moats (&quot;passion&quot;, &quot;great team&quot;, &quot;first mover&quot;); an assumption register with tests. The UVP flags are self-reported, so read the sentence too.
+`scripts/lean_canvas_validator.py` is the quality gate. It checks: problems present (at most three) with existing alternatives; a specific target segment and at least five early adopters; UVP present with the segment / outcome / differentiator flags set and no buzzwords; at most three features; channels with a test plan and CAC; pricing model, price, LTV and a first-$10K MRR plan; burn, CAC and cost lines; a North Star and inputs; generic moats (&quot;passion&quot;, &quot;great team&quot;, &quot;first mover&quot;); an assumption register with tests. Thresholds (3 problems, 3 features, 5 early adopters, 2-4 input metrics) are heuristics from the Lean Canvas method, not external benchmarks. The UVP flags are self-reported, so read the sentence too.
 
-**Exit codes:** `0` no fail findings · `1` at least one fail (no problems or alternatives, no segment, no UVP, no features, no channels, no pricing model, no North Star) · `2` unreadable file, invalid JSON or a top level that is not an object. JSON by default, `--format markdown`, `--output FILE`.
+Every finding quotes the input value, names the block and gives a concrete fix; the three highest-ranked fixes are listed as next actions. There is no numeric score: a count of populated blocks is not quality.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No fail or warn findings (info items may still print) |
+| 1 | At least one fail or warn finding |
+| 2 | Unusable input: missing or unreadable file, invalid JSON, top level not an object, none of the nine canvas blocks present (for example `{}`), or a block of the wrong type |
+
+Flags: `--format text|json` (`markdown` is an alias for text), `--json` alias, `--output FILE`.
 
 ## Workflow
 
@@ -746,6 +785,7 @@ More with fixes: `references/lean-startup-anti-patterns.md`.
 | `scripts/lean_canvas_validator.py` | Lean Canvas completeness and quality audit |
 | `assets/sample_lean_canvas.json` | Restaurant shift-swap startup; exits 0 |
 | `assets/sample_lean_canvas_flawed.json` | Idea-stage canvas with gaps; exits 1 |
+| `assets/malformed_lean_canvas.json` | Invalid JSON; exits 2 |
 | `assets/lean_canvas_template.md` | Fill-in template |
 
 ## Reference Documentation
@@ -788,7 +828,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Lean Canvas&quot;**
-   - Description: &quot;Sketches a one-page startup model as testable hypotheses: problem, early adopters, value proposition, unfair advantage, riskiest assumptions. Use at the idea, pre-product-market-fit or pivot stage, or for a fast model.&quot;
+   - Description: &quot;Sketches a one-page startup model as testable hypotheses: problem, early adopters, value proposition, unfair advantage, riskiest assumptions. Use when you are at the idea, pre-product-market-fit or pivot stage, or need a fast model.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -848,19 +888,19 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python project-management/strategy-frameworks/lean-canvas/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code># Restaurant shift-swap canvas: exit 0
-python3 project-management/strategy-frameworks/lean-canvas/scripts/lean_canvas_validator.py \
-  --input project-management/strategy-frameworks/lean-canvas/assets/sample_lean_canvas.json --format markdown
+  <h2>Quick Start</h2>Run from the repository root. Input is a JSON canvas, positional or `--input`.
+
+<pre><code>python3 project-management/strategy-frameworks/lean-canvas/scripts/lean_canvas_validator.py \
+  project-management/strategy-frameworks/lean-canvas/assets/sample_lean_canvas_flawed.json
 </code></pre>
 
-<pre><code># Idea-stage canvas with no alternatives, channels, pricing or North Star: exit 1
-python3 project-management/strategy-frameworks/lean-canvas/scripts/lean_canvas_validator.py \
-  --input project-management/strategy-frameworks/lean-canvas/assets/sample_lean_canvas_flawed.json --format markdown
-</code></pre>
+Real output (excerpt; exit 1):
 
-<pre><code># Input schema and flags
-python3 project-management/strategy-frameworks/lean-canvas/scripts/lean_canvas_validator.py --help
-</code></pre>
+```text
+# Lean Canvas Validation: Idea
+
+Read 5/9 blocks populated, 0 assumption(s). Empty: channels, revenue_streams, cost_structure, key_metrics
+Findings: fail 4 | warn 14 | info 3
   <h2>Related Skills in Project Management</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/project-management/agile-coach.html" class="skill-card" style="text-decoration:none"><h3>Agile Coach</h3><p>Expert agile coaching: framework selection, maturity assessment, retrospective facilitation,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/atlassian-admin.html" class="skill-card" style="text-decoration:none"><h3>Atlassian Admin</h3><p>Plans and audits Atlassian Cloud or Data Center administration: users, SSO, permissions,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/atlassian-templates.html" class="skill-card" style="text-decoration:none"><h3>Atlassian Templates</h3><p>Builds, validates and retires reusable Jira issue and Confluence page templates. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-1on1s.html" class="skill-card" style="text-decoration:none"><h3>Pm 1on1s</h3><p>Builds 1:1 agendas and kickoff scripts for a PM&#x27;s manager, EM, designer, reports and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-career-ladder.html" class="skill-card" style="text-decoration:none"><h3>Pm Career Ladder</h3><p>Scores a PM against level rubrics from APM to VP/CPO, then builds a gap analysis, 6-month growth...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-interview-prep.html" class="skill-card" style="text-decoration:none"><h3>Pm Interview Prep</h3><p>Plans PM interview prep across product sense, execution, strategy, behavioral and technical...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/project-management/strategy-frameworks/lean-canvas/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>

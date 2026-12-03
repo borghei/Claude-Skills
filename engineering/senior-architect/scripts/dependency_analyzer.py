@@ -15,6 +15,7 @@ Supports:
 - Rust (Cargo.toml)
 """
 
+import ast
 import os
 import sys
 import json
@@ -37,7 +38,9 @@ class DependencyAnalyzer:
         self.dev_deps: Dict[str, str] = {}
         self.internal_modules: Dict[str, Set[str]] = defaultdict(set)  # module -> imports
         self.circular_deps: List[List[str]] = []
-        self.coupling_score: float = 0
+        self.coupling_score = None  # None = fewer than 3 modules, not scored
+        self.files_read = 0
+        self.import_sites: Dict[Tuple[str, str], Tuple[str, int, str]] = {}
         self.issues: List[Dict] = []
         self.recommendations: List[str] = []
         self.package_manager: Optional[str] = None
@@ -276,344 +279,282 @@ class DependencyAnalyzer:
         return version.lstrip('^~>=<!')
 
     def _scan_internal_modules(self):
-        """Scan internal module imports for coupling analysis."""
+        """Scan source files; module = top-level directory (files at the root are module 'root')."""
         ignore_dirs = {'.git', 'node_modules', '__pycache__', '.venv', 'venv',
-                       'dist', 'build', '.next', 'coverage'}
-
-        # Find all code files
-        extensions = ['.py', '.js', '.ts', '.jsx', '.tsx', '.go', '.rs']
-
-        for ext in extensions:
-            for file_path in self.project_path.rglob(f'*{ext}'):
-                # Skip ignored directories
-                if any(ignored in file_path.parts for ignored in ignore_dirs):
+                       'dist', 'build', '.next', 'coverage', 'target'}
+        extensions = {'.py', '.js', '.ts', '.jsx', '.tsx', '.go', '.rs'}
+        for dp, dns, fns in os.walk(self.project_path):
+            dns[:] = sorted(d for d in dns if d not in ignore_dirs)
+            for fn in sorted(fns):
+                file_path = Path(dp) / fn
+                if file_path.suffix not in extensions:
                     continue
-
-                # Get module name (directory relative to project root)
-                try:
-                    rel_path = file_path.relative_to(self.project_path)
-                    module = rel_path.parts[0] if len(rel_path.parts) > 1 else 'root'
-
-                    # Extract imports
-                    imports = self._extract_imports(file_path)
-                    self.internal_modules[module].update(imports)
-
-                except Exception:
-                    continue
-
+                rel = file_path.relative_to(self.project_path)
+                module = rel.parts[0] if len(rel.parts) > 1 else 'root'
+                self.files_read += 1
+                if file_path.suffix == '.py':
+                    self._check_py_syntax(file_path, str(rel))
+                self.internal_modules[module]  # register even when it imports nothing
+                for imp, lineno, text in self._extract_imports(file_path):
+                    self.internal_modules[module].add(imp)
+                    self.import_sites.setdefault((module, imp), (str(rel), lineno, text))
         if self.verbose:
-            print(f"Scanned {len(self.internal_modules)} internal modules")
+            print(f"Scanned {self.files_read} files in {len(self.internal_modules)} modules")
 
-    def _extract_imports(self, file_path: Path) -> Set[str]:
-        """Extract import statements from a file."""
-        imports = set()
+    def _check_py_syntax(self, file_path: Path, rel: str):
+        """Flag Python files that do not parse: they cannot be analysed, so the result must not read as clean."""
         try:
-            content = file_path.read_text(encoding='utf-8', errors='ignore')
+            ast.parse(file_path.read_text(encoding='utf-8', errors='ignore'))
+        except (SyntaxError, ValueError) as e:
+            line = getattr(e, 'lineno', None) or 1
+            self.issues.append({
+                'type': 'syntax_error', 'severity': 'error',
+                'message': f"{rel}:{line}: Python syntax error, file not analysed ({getattr(e, 'msg', e)})",
+                'evidence': f"{rel}:{line}",
+                'fix': f"Fix the syntax at {rel}:{line} (check with `python3 -m py_compile {rel}`), then rerun.",
+            })
 
-            # Python imports
-            for match in re.finditer(r'^(?:from|import)\s+([\w.]+)', content, re.MULTILINE):
-                imports.add(match.group(1).split('.')[0])
+    def _extract_imports(self, file_path: Path):
+        """Return (first path segment, line number, line text) for every import."""
+        found = []
+        try:
+            lines = file_path.read_text(encoding='utf-8', errors='ignore').split('\n')
+        except OSError:
+            return found
+        for no, line in enumerate(lines, 1):
+            m = re.match(r'\s*(?:from|import)\s+([\w.]+)', line)
+            if m:
+                found.append((m.group(1).split('.')[0], no, line.strip()))
+            for m in re.finditer(r'(?:import|require)\s*\(?\s*[\'"]([^\'"\s]+)[\'"]', line):
+                imp = m.group(1)
+                segs = [s for s in re.split(r'[/\\]', imp) if s and s not in ('.', '..') and not s.startswith('@')]
+                if segs:
+                    # every path segment may name an internal module (../services/x, @/services/x, src/services/x)
+                    for seg in segs:
+                        found.append((seg.split('.')[0], no, line.strip()))
+        return found
 
-            # JS/TS imports
-            for match in re.finditer(r'(?:import|require)\s*\(?[\'"]([^\'"\s]+)[\'"]', content):
-                imp = match.group(1)
-                if imp.startswith('.') or imp.startswith('@/') or imp.startswith('~/'):
-                    # Relative import - extract first path component
-                    parts = imp.lstrip('./~@').split('/')
-                    if parts:
-                        imports.add(parts[0])
-
-        except Exception:
-            pass
-
-        return imports
-
-    def _detect_circular_dependencies(self):
-        """Detect circular dependencies between internal modules."""
-        # Build dependency graph
-        graph = defaultdict(set)
-        modules = set(self.internal_modules.keys())
-
+    def _edges(self) -> Dict[str, Set[str]]:
+        """Module -> other internal modules it imports (exact name match, no substrings)."""
+        modules = set(self.internal_modules)
+        graph: Dict[str, Set[str]] = defaultdict(set)
         for module, imports in self.internal_modules.items():
             for imp in imports:
-                # Check if import is an internal module
-                for internal_module in modules:
-                    if internal_module.lower() in imp.lower() and internal_module != module:
-                        graph[module].add(internal_module)
+                if imp in modules and imp != module:
+                    graph[module].add(imp)
+        return graph
 
-        # Find cycles using DFS
-        visited = set()
-        rec_stack = set()
-        cycles = []
+    def _detect_circular_dependencies(self):
+        """Detect circular dependencies between internal modules (DFS over exact-name edges)."""
+        graph = self._edges()
+        visited: Set[str] = set()
+        rec_stack: Set[str] = set()
+        cycles: List[List[str]] = []
 
         def find_cycles(node: str, path: List[str]):
             visited.add(node)
             rec_stack.add(node)
             path.append(node)
-
-            for neighbor in graph.get(node, []):
+            for neighbor in sorted(graph.get(node, [])):
                 if neighbor not in visited:
                     find_cycles(neighbor, path)
                 elif neighbor in rec_stack:
-                    # Found cycle
-                    cycle_start = path.index(neighbor)
-                    cycle = path[cycle_start:] + [neighbor]
+                    cycle = path[path.index(neighbor):] + [neighbor]
                     if cycle not in cycles:
                         cycles.append(cycle)
-
             path.pop()
             rec_stack.remove(node)
 
-        for module in modules:
+        for module in sorted(self.internal_modules):
             if module not in visited:
                 find_cycles(module, [])
 
         self.circular_deps = cycles
-
-        if cycles:
-            for cycle in cycles:
-                self.issues.append({
-                    'type': 'circular_dependency',
-                    'severity': 'warning',
-                    'message': f"Circular dependency: {' -> '.join(cycle)}"
-                })
-
-        if self.verbose:
-            print(f"Found {len(self.circular_deps)} circular dependencies")
+        for cycle in cycles:
+            a, b = cycle[-2], cycle[-1]
+            site = self.import_sites.get((a, b))
+            where = f"{site[0]}:{site[1]}  `{site[2]}`" if site else "(import site not found)"
+            self.issues.append({
+                'type': 'circular_dependency',
+                'severity': 'warning',
+                'message': f"Circular dependency: {' -> '.join(cycle)}",
+                'evidence': where,
+                'fix': (f"Break the cycle at the closing edge {a} -> {b} ({where}): move what {a} needs from {b} "
+                        f"into a module both can import, or have {a} receive it as a parameter/interface "
+                        f"so {a} no longer imports {b}."),
+            })
 
     def _calculate_coupling_score(self):
-        """Calculate coupling score (0-100, lower is better)."""
-        if not self.internal_modules:
-            self.coupling_score = 0
+        """Coupling score 0-100 (lower is better). INTERNAL HEURISTIC, not an industry benchmark:
+        share of possible module-to-module edges that exist, plus 10 per cycle. Needs 3+ modules."""
+        modules = len(self.internal_modules)
+        if modules < 3:
+            self.coupling_score = None
             return
-
-        # Count connections between modules
-        total_modules = len(self.internal_modules)
-        total_connections = 0
-        modules = set(self.internal_modules.keys())
-
-        for module, imports in self.internal_modules.items():
-            for imp in imports:
-                for internal_module in modules:
-                    if internal_module.lower() in imp.lower() and internal_module != module:
-                        total_connections += 1
-
-        # Max possible connections (complete graph)
-        max_connections = total_modules * (total_modules - 1) if total_modules > 1 else 1
-
-        # Coupling score as percentage of max connections
-        self.coupling_score = min(100, int((total_connections / max_connections) * 100))
-
-        # Add penalty for circular dependencies
-        self.coupling_score = min(100, self.coupling_score + len(self.circular_deps) * 10)
-
-        if self.verbose:
-            print(f"Coupling score: {self.coupling_score}/100")
+        edges = sum(len(v) for v in self._edges().values())
+        base = int(edges / (modules * (modules - 1)) * 100)
+        self.coupling_score = min(100, base + len(self.circular_deps) * 10)
+        if self.coupling_score > 70:
+            self.issues.append({
+                'type': 'high_coupling',
+                'severity': 'warning',
+                'message': f"Coupling score {self.coupling_score}/100 exceeds 70 (heuristic threshold)",
+                'fix': "List the modules with the most inbound and outbound edges (see internal_modules in --format json) "
+                       "and put an interface between the two busiest ones.",
+            })
 
     def _generate_recommendations(self):
-        """Generate actionable recommendations."""
-        # Circular dependency recommendations
-        if self.circular_deps:
-            self.recommendations.append(
-                "Extract shared interfaces or create a common module to break circular dependencies"
-            )
-
-        # High coupling recommendations
-        if self.coupling_score > 70:
-            self.recommendations.append(
-                "High coupling detected. Consider applying SOLID principles and "
-                "introducing abstraction layers"
-            )
-
-        # Too many dependencies
+        """Advisory notes (severity info; they do not fail the run)."""
         if len(self.direct_deps) > 50:
-            self.recommendations.append(
-                f"Large dependency count ({len(self.direct_deps)}). "
-                "Review for unused dependencies and consider bundle size impact"
-            )
-
-        # Check for known problematic packages (simplified check)
-        problematic = {
-            'lodash': 'Consider lodash-es or native methods for smaller bundle',
-            'moment': 'Consider day.js or date-fns for smaller bundle',
-            'request': 'Deprecated. Use axios, node-fetch, or native fetch',
+            self.issues.append({
+                'type': 'many_dependencies', 'severity': 'info',
+                'message': f"{len(self.direct_deps)} direct dependencies (heuristic threshold: 50)",
+                'fix': "Run your ecosystem's unused-dependency check (depcheck, deptry, cargo-udeps) and remove what it reports.",
+            })
+        notes = {
+            'moment': ("moment is in maintenance mode (its own project page says so)", "replace with date-fns or the Temporal API"),
+            'request': ("request was deprecated in 2020 (npm deprecation notice)", "replace with the built-in fetch or axios"),
         }
-
-        for pkg, suggestion in problematic.items():
+        for pkg, (why, fix) in notes.items():
             if pkg in self.direct_deps:
-                self.recommendations.append(f"{pkg}: {suggestion}")
+                self.issues.append({'type': 'dependency_note', 'severity': 'info',
+                                    'message': f"{pkg} {self.direct_deps[pkg]}: {why}", 'fix': fix})
 
     def _build_report(self) -> Dict:
-        """Build the analysis report."""
+        for i in self.issues:
+            if i['type'] == 'parse_error' and 'fix' not in i:
+                i['fix'] = 'Repair the manifest syntax (a validator such as `python3 -m json.tool package.json` shows the line), then rerun.'
+        findings = [i for i in self.issues if i['severity'] in ('warning', 'error')]
         return {
             'project_path': str(self.project_path),
             'package_manager': self.package_manager,
+            'verdict': f"FIX {len(findings)} issue(s)" if findings else "PASS",
             'summary': {
+                'source_files_read': self.files_read,
                 'direct_dependencies': len(self.direct_deps),
                 'dev_dependencies': len(self.dev_deps),
                 'internal_modules': len(self.internal_modules),
                 'coupling_score': self.coupling_score,
+                'coupling_note': ("heuristic: share of possible module-to-module edges plus 10 per cycle; "
+                                  "not an industry benchmark" if self.coupling_score is not None
+                                  else "not scored: needs at least 3 internal modules"),
                 'circular_dependencies': len(self.circular_deps),
-                'issues': len(self.issues),
+                'findings': len(findings),
             },
-            'dependencies': {
-                'direct': self.direct_deps,
-                'dev': self.dev_deps,
-            },
-            'internal_modules': {k: list(v) for k, v in self.internal_modules.items()},
+            'dependencies': {'direct': self.direct_deps, 'dev': self.dev_deps},
+            'internal_modules': {k: sorted(v) for k, v in sorted(self.internal_modules.items())},
             'circular_dependencies': self.circular_deps,
             'issues': self.issues,
-            'recommendations': self.recommendations,
+            'findings': findings,
         }
 
 
 def print_human_report(report: Dict):
-    """Print human-readable report."""
-    print("\n" + "=" * 60)
-    print("DEPENDENCY ANALYSIS REPORT")
-    print("=" * 60)
-    print(f"\nProject: {report['project_path']}")
-    print(f"Package Manager: {report['package_manager']}")
-
-    summary = report['summary']
-    print("\n--- Summary ---")
-    print(f"Direct dependencies: {summary['direct_dependencies']}")
-    print(f"Dev dependencies: {summary['dev_dependencies']}")
-    print(f"Internal modules: {summary['internal_modules']}")
-    print(f"Coupling score: {summary['coupling_score']}/100 ", end='')
-
-    if summary['coupling_score'] < 30:
-        print("(low - good)")
-    elif summary['coupling_score'] < 70:
-        print("(moderate)")
-    else:
-        print("(high - consider refactoring)")
-
+    s = report['summary']
+    print(f"Project: {report['project_path']}")
+    print(f"Read: {s['source_files_read']} source files in {s['internal_modules']} modules; "
+          f"package manager: {report['package_manager']} "
+          f"({s['direct_dependencies']} direct, {s['dev_dependencies']} dev dependencies)")
+    cs = s['coupling_score']
+    print(f"Coupling: {cs}/100 (internal heuristic)" if cs is not None else f"Coupling: {s['coupling_note']}")
     if report['circular_dependencies']:
-        print(f"\n--- Circular Dependencies ({len(report['circular_dependencies'])}) ---")
-        for cycle in report['circular_dependencies']:
-            print(f"  {' -> '.join(cycle)}")
-
-    if report['issues']:
-        print(f"\n--- Issues ({len(report['issues'])}) ---")
-        for issue in report['issues']:
-            severity = issue['severity'].upper()
-            print(f"  [{severity}] {issue['message']}")
-
-    if report['recommendations']:
-        print(f"\n--- Recommendations ---")
-        for i, rec in enumerate(report['recommendations'], 1):
-            print(f"  {i}. {rec}")
-
-    # Show top dependencies
+        print(f"\nCircular dependencies ({len(report['circular_dependencies'])}):")
+        for c in report['circular_dependencies']:
+            print(f"  {' -> '.join(c)}")
+    for i in report['issues']:
+        print(f"\n[{i['severity'].upper()}] {i['message']}")
+        if i.get('evidence'):
+            print(f"  Evidence: {i['evidence']}")
+        if i.get('fix'):
+            print(f"  Fix: {i['fix']}")
     deps = report['dependencies']['direct']
     if deps:
-        print(f"\n--- Top Dependencies (of {len(deps)}) ---")
-        for name, version in list(deps.items())[:10]:
-            print(f"  {name}: {version}")
-        if len(deps) > 10:
-            print(f"  ... and {len(deps) - 10} more")
+        print(f"\nDirect dependencies ({len(deps)}): " + ", ".join(f"{n} {v}" for n, v in list(deps.items())[:10])
+              + (f", ... and {len(deps) - 10} more" if len(deps) > 10 else ""))
+    print(f"\n{report['verdict']}")
 
-    print("\n" + "=" * 60)
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        description='Analyze project dependencies, module coupling and circular imports',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog='''Examples:
+  dependency_analyzer.py ./my-project
+  dependency_analyzer.py ./my-project --format json
+  dependency_analyzer.py ./my-project --check circular
+
+Supported manifests: package.json, requirements.txt, pyproject.toml (Poetry), go.mod, Cargo.toml.
+Exit codes: 0 clean, 1 findings (cycle, coupling above 70, unparseable manifest), 2 unusable input.''')
+    p.add_argument('project_path', nargs='?', help='Path to the project directory')
+    p.add_argument('--input', dest='input_path', help='Path to the project directory (same as the positional)')
+    p.add_argument('--format', '--output', '-o', dest='fmt', choices=['text', 'human', 'json'], default='text',
+                   help='Output format: text (default) or json ("human" is a legacy alias for text)')
+    p.add_argument('--json', action='store_true', help='Alias for --format json')
+    p.add_argument('--check', choices=['all', 'circular', 'coupling'], default='all', help='What to check (default: all)')
+    p.add_argument('--verbose', '-v', action='store_true', help='Print scan details')
+    p.add_argument('--save', '-s', help='Also save the JSON report to this file')
+    return p
+
+
+def fail(msg: str):
+    print(f"BLOCKED: {msg}", file=sys.stderr)
+    sys.exit(2)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description='Analyze project dependencies and module coupling',
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog='''
-Examples:
-  %(prog)s ./my-project
-  %(prog)s ./my-project --output json
-  %(prog)s ./my-project --check circular
-  %(prog)s ./my-project --verbose
-
-Supported package managers:
-  - npm/yarn (package.json)
-  - pip (requirements.txt)
-  - poetry (pyproject.toml)
-  - go (go.mod)
-  - cargo (Cargo.toml)
-        '''
-    )
-
-    parser.add_argument(
-        'project_path',
-        help='Path to the project directory'
-    )
-    parser.add_argument(
-        '--output', '-o',
-        choices=['human', 'json'],
-        default='human',
-        help='Output format (default: human)'
-    )
-    parser.add_argument(
-        '--check',
-        choices=['all', 'circular', 'coupling'],
-        default='all',
-        help='What to check (default: all)'
-    )
-    parser.add_argument(
-        '--verbose', '-v',
-        action='store_true',
-        help='Enable verbose output'
-    )
-    parser.add_argument(
-        '--save', '-s',
-        help='Save report to file'
-    )
-
-    args = parser.parse_args()
-
-    project_path = Path(args.project_path).resolve()
+    args = build_parser().parse_args()
+    raw = args.input_path or args.project_path
+    if not raw:
+        fail('no project path given')
+    project_path = Path(raw).resolve()
     if not project_path.exists():
-        print(f"Error: Project path does not exist: {project_path}", file=sys.stderr)
-        sys.exit(2)
-
+        fail(f"project path does not exist: {raw}")
     if not project_path.is_dir():
-        print(f"Error: Project path is not a directory: {project_path}", file=sys.stderr)
-        sys.exit(2)
+        fail(f"project path is not a directory: {raw}")
 
-    # Run analysis
-    analyzer = DependencyAnalyzer(project_path, verbose=args.verbose)
-    report = analyzer.analyze()
+    report = DependencyAnalyzer(project_path, verbose=args.verbose).analyze()
+    s = report['summary']
+    if s['source_files_read'] == 0 and report['package_manager'] == 'unknown':
+        fail(f"nothing to analyze in {raw}: no source files (.py .js .ts .jsx .tsx .go .rs) and no manifest "
+             "(package.json, requirements.txt, pyproject.toml, go.mod, Cargo.toml)")
+    as_json = args.json or args.fmt == 'json'
 
-    # Filter report based on --check option
-    # --check gates honour --output json too, so CI can parse either result
+    if args.save:
+        try:
+            Path(args.save).write_text(json.dumps(report, indent=2), encoding='utf-8')
+        except OSError as e:
+            fail(f"cannot write {args.save}: {e}")
+
     if args.check == 'circular':
         cycles = report['circular_dependencies']
-        if args.output == 'json':
-            print(json.dumps({"check": "circular", "passed": not cycles, "cycles": cycles}, indent=2))
+        fixes = [i for i in report['issues'] if i['type'] == 'circular_dependency']
+        if as_json:
+            print(json.dumps({"check": "circular", "passed": not cycles, "cycles": cycles, "issues": fixes}, indent=2))
         elif cycles:
-            print("Circular dependencies found:")
-            for cycle in cycles:
-                print(f"  {' -> '.join(cycle)}")
+            for i in fixes:
+                print(f"{i['message']}\n  Evidence: {i['evidence']}\n  Fix: {i['fix']}")
+            print(f"\nFIX {len(cycles)} circular dependenc{'y' if len(cycles) == 1 else 'ies'}")
         else:
-            print("No circular dependencies found.")
+            print(f"PASS: no circular dependencies among {s['internal_modules']} modules ({s['source_files_read']} files read)")
         sys.exit(1 if cycles else 0)
-    elif args.check == 'coupling':
-        score = report['summary']['coupling_score']
-        if args.output == 'json':
-            print(json.dumps({"check": "coupling", "passed": score <= 70, "coupling_score": score}, indent=2))
+    if args.check == 'coupling':
+        score = s['coupling_score']
+        failed = score is not None and score > 70
+        if as_json:
+            print(json.dumps({"check": "coupling", "passed": not failed, "coupling_score": score,
+                              "note": s['coupling_note']}, indent=2))
+        elif score is None:
+            print(f"PASS (not scored): {s['coupling_note']}")
         else:
-            print(f"Coupling score: {score}/100")
-            if score > 70:
-                print("WARNING: High coupling detected")
-        sys.exit(1 if score > 70 else 0)
+            print(f"Coupling score: {score}/100 (internal heuristic)")
+            print("FIX: coupling above 70" if failed else "PASS: coupling at or below 70")
+        sys.exit(1 if failed else 0)
 
-    # Output report
-    if args.output == 'json':
-        output = json.dumps(report, indent=2)
-        if args.save:
-            Path(args.save).write_text(output)
-            print(f"Report saved to {args.save}")
-        else:
-            print(output)
+    if as_json:
+        print(json.dumps(report, indent=2))
     else:
         print_human_report(report)
-        if args.save:
-            Path(args.save).write_text(json.dumps(report, indent=2))
-            print(f"\nJSON report saved to {args.save}")
+    sys.exit(1 if report['findings'] else 0)
 
 
 if __name__ == "__main__":

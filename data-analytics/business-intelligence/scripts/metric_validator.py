@@ -1,31 +1,17 @@
 #!/usr/bin/env python3
-"""Validate metric definitions for consistency, completeness, and correctness.
-
-Reads a metric definitions file (JSON) and checks for common issues:
-missing fields, conflicting aggregations, naming violations, undefined
-dimensions, and threshold logic errors.
+"""Validate metric definitions: required fields, names, aggregation, thresholds.
 
 Usage:
-    python metric_validator.py --definitions metrics.json
-    python metric_validator.py --definitions metrics.json --strict --json
+    python3 metric_validator.py --definitions metrics.json
+    python3 metric_validator.py --definitions metrics.json --strict --format json
 
-Metric definition format:
-[
-    {
-        "name": "Monthly Revenue",
-        "formula": "SUM(amount)",
-        "data_source": "orders",
-        "column": "amount",
-        "aggregation": "sum",
-        "owner": "Finance",
-        "dimensions": ["region", "product_line"],
-        "target": 100000,
-        "warning_pct": 0.9,
-        "critical_pct": 0.8,
-        "higher_is_better": true,
-        "granularity": "monthly"
-    }
-]
+Metric format: name, aggregation, data_source (required); owner, formula,
+granularity, dimensions (recommended, flagged with --strict); optional column,
+target, warning_pct, critical_pct, higher_is_better.
+
+Exit codes: 0 no issues, 1 any issue (error or warning), 2 unusable input.
+Every issue quotes the offending value and gives a concrete fix. Rules are
+internal consistency heuristics, not an external standard.
 """
 
 import argparse
@@ -34,214 +20,148 @@ import os
 import re
 import sys
 
-
-# ---------------------------------------------------------------------------
-# Validation rules
-# ---------------------------------------------------------------------------
-
-REQUIRED_FIELDS = ["name", "aggregation", "data_source"]
-RECOMMENDED_FIELDS = ["owner", "formula", "granularity", "dimensions"]
-VALID_AGGREGATIONS = {"sum", "mean", "average", "count", "count_distinct", "min", "max", "median", "ratio", "rate"}
-VALID_GRANULARITIES = {"daily", "weekly", "monthly", "quarterly", "yearly", "hourly", "real_time"}
-NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9 _-]{2,60}$")
+REQUIRED = ["name", "aggregation", "data_source"]
+RECOMMENDED = ["owner", "formula", "granularity", "dimensions"]
+AGGS = {"sum", "mean", "average", "count", "count_distinct", "min", "max", "median", "ratio", "rate"}
+GRAINS = {"daily", "weekly", "monthly", "quarterly", "yearly", "hourly", "real_time"}
+NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9 _-]{2,60}$")
+FORMULA_AGG = [("COUNT(DISTINCT", "count_distinct"), ("SUM(", "sum"), ("AVG(", "mean"),
+               ("AVERAGE(", "mean"), ("COUNT(", "count")]
+MAX_DIMS = 10  # heuristic: dashboard usability
 
 
-def _validate_metric(metric: dict, index: int, strict: bool = False) -> list:
-    issues = []
-    prefix = f"Metric #{index + 1}"
-    name = metric.get("name", f"(unnamed #{index + 1})")
+def _issue(metric, sev, rule, msg, fix):
+    return {"metric": metric, "severity": sev, "rule": rule, "message": msg, "fix": fix}
 
-    # Required fields
-    for field in REQUIRED_FIELDS:
-        if not metric.get(field):
-            issues.append({
-                "metric": name,
-                "severity": "error",
-                "rule": "MISSING_REQUIRED_FIELD",
-                "message": f"Missing required field '{field}'.",
-            })
 
-    # Recommended fields
+def _is_num(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def validate_metric(m, i, strict):
+    out = []
+    name = m.get("name") if isinstance(m.get("name"), str) and m.get("name") else f"(unnamed #{i + 1})"
+    for f in REQUIRED:
+        if not m.get(f):
+            out.append(_issue(name, "error", "MISSING_REQUIRED_FIELD", f"missing required field '{f}'",
+                              f'add "{f}": "<value>"'))
     if strict:
-        for field in RECOMMENDED_FIELDS:
-            if not metric.get(field):
-                issues.append({
-                    "metric": name,
-                    "severity": "warning",
-                    "rule": "MISSING_RECOMMENDED_FIELD",
-                    "message": f"Missing recommended field '{field}'.",
-                })
+        for f in RECOMMENDED:
+            if not m.get(f):
+                out.append(_issue(name, "warning", "MISSING_RECOMMENDED_FIELD", f"missing recommended field '{f}'",
+                                  f'add "{f}" (owner: team accountable; granularity: one of {sorted(GRAINS)})'
+                                  if f in ("owner", "granularity") else f'add "{f}"'))
+    if isinstance(m.get("name"), str) and m["name"] and not NAME_RE.match(m["name"]):
+        out.append(_issue(name, "warning", "INVALID_NAME_FORMAT", f"name {m['name']!r} breaks the 3-60 char pattern",
+                          "use 3-60 chars, start with a letter, only letters, digits, space, - or _"))
+    raw_agg = m.get("aggregation")
+    agg = raw_agg.lower() if isinstance(raw_agg, str) else ""
+    if raw_agg and (not isinstance(raw_agg, str) or agg not in AGGS):
+        out.append(_issue(name, "error", "INVALID_AGGREGATION", f"aggregation {raw_agg!r} not recognised",
+                          f"use one of: {', '.join(sorted(AGGS))}"))
+    gran = m.get("granularity")
+    if gran and (not isinstance(gran, str) or gran.lower() not in GRAINS):
+        out.append(_issue(name, "warning", "INVALID_GRANULARITY", f"granularity {gran!r} is not standard",
+                          f"use one of: {', '.join(sorted(GRAINS))}"))
 
-    # Name format
-    if metric.get("name") and not NAME_PATTERN.match(metric["name"]):
-        issues.append({
-            "metric": name,
-            "severity": "warning",
-            "rule": "INVALID_NAME_FORMAT",
-            "message": "Metric name should be 3-60 chars, start with a letter, and use only alphanumeric, spaces, hyphens, or underscores.",
-        })
+    wp, cp, target = m.get("warning_pct"), m.get("critical_pct"), m.get("target")
+    for key, v in (("warning_pct", wp), ("critical_pct", cp)):
+        if v is not None and (not _is_num(v) or v <= 0 or v > 1):
+            out.append(_issue(name, "error", "THRESHOLD_RANGE", f"{key} = {v!r} is outside (0, 1]",
+                              f'set "{key}" to a fraction such as {0.9 if key == "warning_pct" else 0.8}'))
+    if _is_num(wp) and _is_num(cp) and cp > wp:
+        out.append(_issue(name, "error", "THRESHOLD_ORDER",
+                          f"critical_pct ({cp}) is looser than warning_pct ({wp}); critical must be <= warning",
+                          f'swap them: "warning_pct": {cp}, "critical_pct": {wp}'))
+    if (wp is not None or cp is not None) and target is None:
+        out.append(_issue(name, "warning", "THRESHOLD_WITHOUT_TARGET", "warning/critical set but no target",
+                          'add "target": <number> or drop the thresholds'))
+    if target is not None and not _is_num(target):
+        out.append(_issue(name, "error", "INVALID_TARGET", f"target {target!r} is not a number", 'set "target" to a number'))
+    elif _is_num(target) and target < 0:
+        out.append(_issue(name, "error", "NEGATIVE_TARGET", f"target {target!r} is negative; percentage thresholds need a target >= 0",
+                          'set "target" to a non-negative number'))
+    hib = m.get("higher_is_better")
+    if hib is not None and not isinstance(hib, bool):
+        out.append(_issue(name, "error", "INVALID_HIGHER_IS_BETTER", f"higher_is_better {hib!r} is not a boolean",
+                          f'write "higher_is_better": {"true" if str(hib).strip().lower() in ("yes","true","1") else "false"}'))
 
-    # Aggregation
-    agg = metric.get("aggregation", "").lower()
-    if agg and agg not in VALID_AGGREGATIONS:
-        issues.append({
-            "metric": name,
-            "severity": "error",
-            "rule": "INVALID_AGGREGATION",
-            "message": f"Aggregation '{agg}' is not recognized. Valid: {', '.join(sorted(VALID_AGGREGATIONS))}.",
-        })
-
-    # Granularity
-    gran = metric.get("granularity", "").lower()
-    if gran and gran not in VALID_GRANULARITIES:
-        issues.append({
-            "metric": name,
-            "severity": "warning",
-            "rule": "INVALID_GRANULARITY",
-            "message": f"Granularity '{gran}' is not standard. Valid: {', '.join(sorted(VALID_GRANULARITIES))}.",
-        })
-
-    # Threshold logic
-    target = metric.get("target")
-    warning_pct = metric.get("warning_pct")
-    critical_pct = metric.get("critical_pct")
-    higher = metric.get("higher_is_better", True)
-
-    if target is not None:
-        if warning_pct is not None and critical_pct is not None:
-            if higher:
-                if warning_pct <= critical_pct:
-                    issues.append({
-                        "metric": name,
-                        "severity": "error",
-                        "rule": "THRESHOLD_ORDER",
-                        "message": f"warning_pct ({warning_pct}) should be > critical_pct ({critical_pct}) when higher_is_better=true.",
-                    })
-            if warning_pct is not None and (warning_pct <= 0 or warning_pct > 1):
-                issues.append({
-                    "metric": name,
-                    "severity": "error",
-                    "rule": "THRESHOLD_RANGE",
-                    "message": f"warning_pct ({warning_pct}) must be between 0 and 1.",
-                })
-            if critical_pct is not None and (critical_pct <= 0 or critical_pct > 1):
-                issues.append({
-                    "metric": name,
-                    "severity": "error",
-                    "rule": "THRESHOLD_RANGE",
-                    "message": f"critical_pct ({critical_pct}) must be between 0 and 1.",
-                })
-
-    # Dimensions validation
-    dims = metric.get("dimensions", [])
+    dims = m.get("dimensions", [])
     if not isinstance(dims, list):
-        issues.append({
-            "metric": name,
-            "severity": "error",
-            "rule": "INVALID_DIMENSIONS",
-            "message": "Dimensions must be a list.",
-        })
-    elif len(dims) > 10:
-        issues.append({
-            "metric": name,
-            "severity": "warning",
-            "rule": "EXCESSIVE_DIMENSIONS",
-            "message": f"Metric has {len(dims)} dimensions; consider limiting to <=10 for dashboard usability.",
-        })
+        out.append(_issue(name, "error", "INVALID_DIMENSIONS", f"dimensions {dims!r} is not a list",
+                          f'write "dimensions": [{json.dumps(dims)}]' if isinstance(dims, str) else 'use a JSON list of column names'))
+    elif len(dims) > MAX_DIMS:
+        out.append(_issue(name, "warning", "EXCESSIVE_DIMENSIONS", f"{len(dims)} dimensions (heuristic limit {MAX_DIMS})",
+                          f"keep the {MAX_DIMS} most used, move the rest to drill-down"))
 
-    # Formula vs aggregation consistency
-    formula = metric.get("formula", "").upper()
-    if formula and agg:
-        expected_agg = None
-        if formula.startswith("SUM("):
-            expected_agg = "sum"
-        elif formula.startswith("AVG(") or formula.startswith("AVERAGE("):
-            expected_agg = "mean"
-        elif formula.startswith("COUNT(DISTINCT"):
-            expected_agg = "count_distinct"
-        elif formula.startswith("COUNT("):
-            expected_agg = "count"
-        if expected_agg and expected_agg != agg:
-            issues.append({
-                "metric": name,
-                "severity": "warning",
-                "rule": "FORMULA_AGG_MISMATCH",
-                "message": f"Formula suggests '{expected_agg}' but aggregation is set to '{agg}'.",
-            })
-
-    return issues
+    formula = m.get("formula")
+    if isinstance(formula, str) and agg in AGGS:
+        up = formula.strip().upper()
+        for prefix, expect in FORMULA_AGG:
+            if up.startswith(prefix):
+                if expect != agg and not (expect == "mean" and agg == "average"):
+                    out.append(_issue(name, "warning", "FORMULA_AGG_MISMATCH",
+                                      f"formula {formula!r} implies '{expect}' but aggregation is '{agg}'",
+                                      f'set "aggregation": "{expect}" or rewrite the formula'))
+                break
+    return out
 
 
-def validate_all(metrics: list, strict: bool = False) -> dict:
-    all_issues = []
+def validate_all(metrics, strict=False):
+    issues = []
     for i, m in enumerate(metrics):
-        all_issues.extend(_validate_metric(m, i, strict))
-
-    # Cross-metric checks: duplicate names
-    names = [m.get("name", "") for m in metrics]
+        issues.extend(validate_metric(m, i, strict))
     seen = set()
-    for n in names:
-        if n in seen:
-            all_issues.append({
-                "metric": n,
-                "severity": "error",
-                "rule": "DUPLICATE_NAME",
-                "message": f"Metric name '{n}' appears more than once.",
-            })
-        seen.add(n)
-
-    errors = sum(1 for i in all_issues if i["severity"] == "error")
-    warnings = sum(1 for i in all_issues if i["severity"] == "warning")
-
-    return {
-        "total_metrics": len(metrics),
-        "total_issues": len(all_issues),
-        "errors": errors,
-        "warnings": warnings,
-        "valid": errors == 0,
-        "issues": all_issues,
-    }
+    for m in metrics:
+        n = m.get("name")
+        if isinstance(n, str) and n in seen:
+            issues.append(_issue(n, "error", "DUPLICATE_NAME", f"name {n!r} appears more than once",
+                                 f'rename one, e.g. "{n} (2)", or merge the definitions'))
+        if isinstance(n, str):
+            seen.add(n)
+    e = sum(1 for x in issues if x["severity"] == "error")
+    w = len(issues) - e
+    return {"metrics_read": len(metrics), "errors": e, "warnings": w,
+            "verdict": "PASS" if not issues else f"FIX {len(issues)} issue(s)",
+            "next_actions": [f"{x['metric']}: {x['fix']}" for x in
+                             sorted(issues, key=lambda x: x["severity"] != "error")][:3],
+            "issues": issues}
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Validate metric definitions for consistency and completeness.")
-    parser.add_argument("--definitions", required=True, help="Path to metric definitions JSON file")
-    parser.add_argument("--strict", action="store_true", help="Enable strict mode (flag missing recommended fields)")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    if not os.path.exists(args.definitions):
-        print(f"Error: File not found: {args.definitions}", file=sys.stderr)
-        sys.exit(1)
-
-    with open(args.definitions, "r") as f:
-        metrics = json.load(f)
-
-    if not isinstance(metrics, list):
-        print("Error: Definitions must be a JSON array.", file=sys.stderr)
-        sys.exit(1)
-
-    result = validate_all(metrics, args.strict)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
+    p = argparse.ArgumentParser(description="Validate metric definitions.")
+    p.add_argument("--definitions", "--input", dest="definitions", required=True, help="metric definitions JSON array")
+    p.add_argument("--strict", action="store_true", help="also flag missing recommended fields")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    if not os.path.isfile(a.definitions):
+        print(f"ERROR: file not found: {a.definitions}", file=sys.stderr)
+        return 2
+    try:
+        with open(a.definitions, encoding="utf-8") as f:
+            metrics = json.load(f)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        print(f"ERROR: cannot read {a.definitions}: {e}", file=sys.stderr)
+        return 2
+    if not isinstance(metrics, list) or not metrics or not all(isinstance(m, dict) for m in metrics):
+        print("ERROR: definitions must be a non-empty JSON array of objects", file=sys.stderr)
+        return 2
+    r = validate_all(metrics, a.strict)
+    if a.json or a.format == "json":
+        print(json.dumps(r, indent=2))
     else:
-        print("Metric Validation Report")
-        print("=" * 55)
-        status = "PASS" if result["valid"] else "FAIL"
-        print(f"Status: [{status}]  |  Metrics: {result['total_metrics']}  |  Errors: {result['errors']}  Warnings: {result['warnings']}")
-        print()
-
-        if not result["issues"]:
-            print("All metric definitions are valid.")
-        else:
-            for issue in result["issues"]:
-                sev = issue["severity"].upper()
-                print(f"  [{sev}] {issue['metric']}: {issue['rule']}")
-                print(f"    {issue['message']}")
-
-    sys.exit(1 if result["errors"] > 0 else 0)
+        print(f"Read {r['metrics_read']} metric definitions: {r['errors']} errors, {r['warnings']} warnings"
+              f"{'' if a.strict else ' (run --strict for recommended fields)'}")
+        for x in r["issues"]:
+            print(f"[{x['severity'].upper()}] {x['metric']}: {x['rule']} - {x['message']}\n        fix: {x['fix']}")
+        if r["next_actions"]:
+            print("\nNext actions:")
+            for i, s in enumerate(r["next_actions"], 1):
+                print(f"  {i}. {s}")
+        print(f"\n{r['verdict']}")
+    return 0 if not r["issues"] else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

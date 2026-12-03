@@ -1,0 +1,1 @@
+GET /orders/17 as user B returned user A's order (HTTP 200, 412 bytes)

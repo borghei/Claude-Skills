@@ -89,6 +89,8 @@ class DDLParser:
     def parse(self, sql: str) -> Dict[str, Table]:
         """Parse DDL into table definitions."""
         tables: Dict[str, Table] = {}
+        sql = re.sub(r"/\*.*?\*/", " ", sql, flags=re.S)
+        sql = re.sub(r"--[^\n]*", "", sql)
 
         # Parse CREATE TABLE statements
         for match in self.CREATE_TABLE.finditer(sql):
@@ -152,6 +154,13 @@ class DDLParser:
             # Parse as column definition
             col = self._parse_column(part)
             if col:
+                inline = re.search(r'\bREFERENCES\s+["`]?(\w+)["`]?\s*(?:\(([^)]+)\))?', part, re.IGNORECASE)
+                if inline:
+                    table.foreign_keys.append(ForeignKey(
+                        columns=[col.name],
+                        ref_table=inline.group(1),
+                        ref_columns=[c.strip().strip('"`') for c in (inline.group(2) or "id").split(",")],
+                    ))
                 table.columns.append(col)
                 if col.is_primary_key:
                     table.primary_key.append(col.name)
@@ -199,10 +208,12 @@ class DDLParser:
             word = parts[i].upper().strip('"`')
             if word in ("NOT", "NULL", "DEFAULT", "PRIMARY", "UNIQUE",
                        "REFERENCES", "CHECK", "CONSTRAINT", "AUTO_INCREMENT",
-                       "SERIAL", "GENERATED"):
+                       "GENERATED"):
                 break
             type_parts.append(parts[i])
             i += 1
+            if word in ("SERIAL", "BIGSERIAL", "SMALLSERIAL"):
+                break
 
         data_type = " ".join(type_parts).strip(",").strip()
         nullable = "NOT NULL" not in upper_def
@@ -217,7 +228,7 @@ class DDLParser:
             default = default_match.group(1).strip().rstrip(",")
 
         # Serial/auto-increment implies not null
-        if "SERIAL" in upper_def or "AUTO_INCREMENT" in upper_def:
+        if re.search(r"\b(?:BIG|SMALL)?SERIAL\b", upper_def) or "AUTO_INCREMENT" in upper_def:
             nullable = False
 
         return Column(
@@ -230,12 +241,39 @@ class DDLParser:
         )
 
 
+def schema_notes(tables: Dict[str, Table]) -> List[str]:
+    """Structural observations quoted from the DDL (heuristics, not errors)."""
+    notes = []
+    for name in sorted(tables):
+        t = tables[name]
+        if not t.primary_key:
+            notes.append(f"{name}: no PRIMARY KEY found. Fix: add one, e.g. ALTER TABLE {name} ADD PRIMARY KEY (id);")
+        for fk in t.foreign_keys:
+            if fk.ref_table not in tables:
+                notes.append(f"{name}({', '.join(fk.columns)}) references {fk.ref_table}, which is not defined in this file."
+                             f" Fix: include its CREATE TABLE or confirm it lives elsewhere.")
+            lead = fk.columns[0]
+            covered = (t.primary_key[:1] == [lead]) or any(ix.columns[:1] == [lead] for ix in t.indexes)
+            if not covered:
+                notes.append(f"{name}.{lead} is a foreign key with no index leading on it (joins and parent deletes scan {name})."
+                             f" Fix: CREATE INDEX idx_{name}_{lead} ON {name} ({lead});")
+    return notes
+
+
+def summary_line(tables: Dict[str, Table]) -> str:
+    cols = sum(len(t.columns) for t in tables.values())
+    fks = sum(len(t.foreign_keys) for t in tables.values())
+    idx = sum(len(t.indexes) for t in tables.values())
+    return f"Read: {len(tables)} tables, {cols} columns, {fks} foreign keys, {idx} indexes"
+
+
 def format_text(tables: Dict[str, Table]) -> str:
     """Format as human-readable text."""
     lines = []
     lines.append("=" * 60)
     lines.append("DATABASE SCHEMA DOCUMENTATION")
     lines.append("=" * 60)
+    lines.append(summary_line(tables))
     lines.append(f"\nTables: {len(tables)}")
 
     for name in sorted(tables.keys()):
@@ -272,7 +310,12 @@ def format_text(tables: Dict[str, Table]) -> str:
                 unique_str = "UNIQUE " if idx.unique else ""
                 lines.append(f"  {idx.name}: {unique_str}({', '.join(idx.columns)})")
 
+    notes = schema_notes(tables)
+    if notes:
+        lines.append("\nNotes (heuristic, review before acting):")
+        lines.extend(f"  - {n}" for n in notes)
     lines.append("\n" + "=" * 60)
+    lines.append(f"DONE: documented {len(tables)} tables" + (f", {len(notes)} note(s)" if notes else ""))
     return "\n".join(lines)
 
 
@@ -281,6 +324,7 @@ def format_markdown(tables: Dict[str, Table]) -> str:
     lines = []
     lines.append("# Database Schema\n")
     lines.append(f"**Tables:** {len(tables)}\n")
+    lines.append(f"_{summary_line(tables)}_\n")
 
     # Table of contents
     lines.append("## Tables\n")
@@ -311,6 +355,11 @@ def format_markdown(tables: Dict[str, Table]) -> str:
 
         lines.append("")
 
+    notes = schema_notes(tables)
+    if notes:
+        lines.append("## Notes\n")
+        lines.extend(f"- {n}" for n in notes)
+        lines.append("")
     return "\n".join(lines)
 
 
@@ -324,7 +373,8 @@ def format_json(tables: Dict[str, Table]) -> str:
             "foreign_keys": [asdict(fk) for fk in table.foreign_keys],
             "indexes": [asdict(idx) for idx in table.indexes],
         }
-    return json.dumps({"tables": data, "table_count": len(data)}, indent=2)
+    return json.dumps({"tables": data, "table_count": len(data),
+                       "notes": schema_notes(tables), "verdict": "DONE"}, indent=2)
 
 
 def main():
@@ -334,19 +384,20 @@ def main():
     parser.add_argument("--file", "-f", required=True, help="Path to SQL DDL file")
     parser.add_argument("--format", choices=["text", "json", "markdown"], default="text",
                        help="Output format")
+    parser.add_argument("--json", action="store_const", const="json", dest="format", help="Alias for --format json")
     args = parser.parse_args()
 
     path = Path(args.file)
-    if not path.exists():
-        print(f"Error: File not found: {args.file}", file=sys.stderr)
+    try:
+        sql = path.read_text()
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"Error: cannot read {args.file}: {exc.__class__.__name__}", file=sys.stderr)
         sys.exit(2)
-
-    sql = path.read_text()
     ddl_parser = DDLParser()
     tables = ddl_parser.parse(sql)
 
     if not tables:
-        print("No tables found in DDL file.", file=sys.stderr)
+        print(f"Error: no CREATE TABLE statement found in {args.file}", file=sys.stderr)
         sys.exit(2)
 
     if args.format == "json":

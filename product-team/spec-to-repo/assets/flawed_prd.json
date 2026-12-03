@@ -1,0 +1,7 @@
+{
+  "epic_name": "Notifications v2",
+  "user_capabilities": [
+    {"id": "C-001", "story": "As a user, I can mute notifications by channel", "components_touched": ["backend"], "estimated_days": 14, "cross_team_dependencies": ["identity team"], "tests_required": false},
+    {"id": "C-002", "story": "As a user, I can see a digest", "components_touched": ["backend", "frontend"], "tests_required": true}
+  ]
+}

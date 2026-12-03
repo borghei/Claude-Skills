@@ -1,0 +1,7 @@
+{"form": {"type": "lead_capture", "multi_step": false,
+  "fields": [{"label": "Work email", "type": "email", "required": true},
+             {"label": "First name", "type": "first_name", "required": true}],
+  "cta": {"text": "Get My Free Guide", "high_contrast": true},
+  "mobile_optimized": true, "single_column": true, "keyboard_types": true, "touch_targets_44px": true,
+  "trust_signals": ["No spam. Unsubscribe any time."],
+  "inline_validation": true, "error_messages_inline": true}}

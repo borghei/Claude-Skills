@@ -86,8 +86,16 @@ BINARY_EXTENSIONS = {
 # Files that commonly contain example/test secrets (lower severity)
 EXAMPLE_FILE_PATTERNS = {"*.example", "*.sample", "*.template", "*.test.*", "*.spec.*"}
 
+FILES_SCANNED = 0  # incremented by scan_file; reported so "0 findings" says what was read
+
 MAX_FILE_SIZE = 1_000_000  # 1 MB — skip large files
 MAX_LINE_LENGTH = 2000      # skip extremely long lines (minified JS, etc.)
+
+
+def redact_line(line: str, secret: str) -> str:
+    """Return the input line with the matched secret masked."""
+    shown = secret[:4] + "****" if len(secret) <= 16 else secret[:8] + "..." + secret[-4:]
+    return line.strip().replace(secret, shown)[:160]
 
 
 def shannon_entropy(s: str) -> float:
@@ -124,8 +132,17 @@ def is_example_file(filepath: Path) -> bool:
     return any(fnmatch.fnmatch(name, pat) for pat in EXAMPLE_FILE_PATTERNS)
 
 
+FIXES = {
+    "high": "Rotate this credential now (it is exposed), then load it from an environment variable or secret manager",
+    "medium": "Move the value out of source into an environment variable or secret manager; rotate it if it is real",
+    "low": "Review: only a 40-character base64-like string; ignore if it is not an AWS secret key",
+}
+
+
 def scan_file(filepath: Path, severity_filter: str | None = None) -> list[dict]:
     """Scan a single file for secrets. Returns list of findings."""
+    global FILES_SCANNED
+    FILES_SCANNED += 1
     findings = []
     severity_rank = {"low": 0, "medium": 1, "high": 2}
     min_rank = severity_rank.get(severity_filter, 0) if severity_filter else 0
@@ -158,6 +175,8 @@ def scan_file(filepath: Path, severity_filter: str | None = None) -> list[dict]:
                             "severity": severity,
                             "type": description,
                             "match_preview": display,
+                            "line_text": redact_line(line, matched_text),
+                            "fix": FIXES[severity],
                             "in_example_file": is_example_file(filepath),
                         })
     except (OSError, PermissionError, UnicodeDecodeError):
@@ -205,13 +224,14 @@ def scan_directory(
     return all_findings
 
 
-def print_human(findings: list[dict], root: str) -> None:
+def print_human(findings: list[dict], root: str, files_scanned: int) -> None:
     """Pretty-print scan results."""
     print(f"Secret Scanner: {root}")
+    print(f"  Files scanned: {files_scanned}")
     print(f"  Total findings: {len(findings)}")
 
     if not findings:
-        print("  No hardcoded secrets detected.")
+        print("  PASS: no hardcoded secrets detected.")
         return
 
     high = [f for f in findings if f["severity"] == "high"]
@@ -242,14 +262,18 @@ def print_human(findings: list[dict], root: str) -> None:
         preview = finding["match_preview"]
         example_tag = " [example file]" if finding["in_example_file"] else ""
         print(f"    L{line:<5} [{sev:<6}] {desc}: {preview}{example_tag}")
+        print(f"           line: {finding['line_text']}")
+        print(f"           fix:  {finding['fix']}")
 
     print()
-    if high:
-        print("  ACTION REQUIRED: High-severity findings should be rotated immediately.")
-        print("  Remove secrets from source, use environment variables or a secret manager.")
+    actionable = len(high) + len(medium)
+    if actionable:
+        print(f"  FIX {actionable} findings (high and medium; low is advisory)")
+    else:
+        print("  PASS: only low-severity advisories.")
 
 
-def build_summary(findings: list[dict], root: str) -> dict:
+def build_summary(findings: list[dict], root: str, files_scanned: int = 0) -> dict:
     """Build a JSON-friendly summary."""
     high = [f for f in findings if f["severity"] == "high"]
     medium = [f for f in findings if f["severity"] == "medium"]
@@ -258,12 +282,13 @@ def build_summary(findings: list[dict], root: str) -> dict:
 
     return {
         "scan_root": str(Path(root).resolve()),
+        "files_scanned": files_scanned,
         "total_findings": len(findings),
         "high_count": len(high),
         "medium_count": len(medium),
         "low_count": len(low),
         "files_affected": unique_files,
-        "passed": len(high) == 0,
+        "passed": len(high) + len(medium) == 0,
         "findings": findings,
     }
 
@@ -285,8 +310,10 @@ def main() -> int:
                         help="Directory names to exclude (added to defaults)")
     parser.add_argument("--severity", choices=["low", "medium", "high"],
                         help="Minimum severity to report")
-    parser.add_argument("--json", action="store_true", dest="json_output",
-                        help="Output results as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text",
+                        help="Output format (default: text)")
+    parser.add_argument("--json", action="store_const", const="json", dest="format",
+                        help="Alias for --format json")
 
     args = parser.parse_args()
 
@@ -300,19 +327,24 @@ def main() -> int:
         exclude_dirs.update(args.exclude)
 
     if target.is_file():
+        if target.stat().st_size == 0 or is_binary_file(target):
+            print(f"Error: not a scannable text file: {args.path}", file=sys.stderr)
+            return 2
         findings = scan_file(target, args.severity)
     else:
         findings = scan_directory(str(target), args.include, exclude_dirs, args.severity)
 
-    if args.json_output:
-        summary = build_summary(findings, args.path)
-        print(json.dumps(summary, indent=2))
-    else:
-        print_human(findings, args.path)
+    if FILES_SCANNED == 0:
+        print(f"Error: no scannable text files found under {args.path}", file=sys.stderr)
+        return 2
 
-    # Exit 1 if high-severity findings exist
-    has_high = any(f["severity"] == "high" for f in findings)
-    return 1 if has_high else 0
+    if args.format == "json":
+        print(json.dumps(build_summary(findings, args.path, FILES_SCANNED), indent=2))
+    else:
+        print_human(findings, args.path, FILES_SCANNED)
+
+    # Exit 1 on any high or medium finding; low is advisory.
+    return 1 if any(f["severity"] in ("high", "medium") for f in findings) else 0
 
 
 if __name__ == "__main__":

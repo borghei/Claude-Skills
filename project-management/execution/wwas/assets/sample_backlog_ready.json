@@ -10,16 +10,6 @@
       ]
     },
     {
-      "id": "OKR-2",
-      "name": "Grow ARR to $10M",
-      "keywords": [
-        "revenue",
-        "ARR",
-        "enterprise",
-        "upsell"
-      ]
-    },
-    {
       "id": "OKR-3",
       "name": "Improve developer experience",
       "keywords": [
@@ -48,14 +38,16 @@
     },
     {
       "title": "API Rate Limit Docs",
-      "why": "Developer support tickets about rate limits increased 40% last quarter, costing 10 hours/week.",
+      "why": "Supports the Q3 developer-experience objective: support tickets about rate limits rose 40% last quarter, costing 10 hours/week.",
       "what": "Create comprehensive rate limit documentation with examples and troubleshooting guide.",
       "acceptance_criteria": [
-        "Every public endpoint page shows its rate limit and reset window",
+        "Every public reference page shows its rate limit and reset window",
         "A developer who hits a 429 can find the retry guidance from the error message link",
         "Code examples in 3 languages show backoff handling and run against the sandbox",
-        "Rate-limit support tickets drop by 25% within 60 days of publishing"
-      ]
+        "Rate-limit support tickets drop by 25% within 60 days of publishing",
+        "If a page has no documented limit, it shows 'No limit documented' instead of a blank"
+      ],
+      "design_link": "https://figma.com/file/rate-limit-docs"
     }
   ]
 }

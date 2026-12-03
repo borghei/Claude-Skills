@@ -2,8 +2,10 @@
 name: board-meeting
 description: >
   Multi-agent board meeting protocol running a structured 6-phase deliberation
-  with isolated C-suite contributions to prevent groupthink. Use when making
-  major strategic decisions or resolving cross-functional disagreements.
+  with isolated C-suite contributions to prevent groupthink. Includes scripts to
+  score decision complexity, validate a meeting's roster, phases and contributions,
+  and audit a decision log. Use when making major strategic or irreversible
+  decisions, resolving cross-functional disagreements, or auditing past board decisions.
 license: MIT + Commons Clause
 metadata:
   version: 2.0.0
@@ -363,56 +365,61 @@ Step 6: Confirm to founder:
 
 ## Tool Reference
 
-### meeting_simulator.py
+Run from the skill folder. All three tools read your input, say what they read, quote the offending value in every finding with a fix, and end with a verdict line. Add `--format json` for machine output (`--json` is an alias). Sample inputs live in `assets/` (`sound_*`, `flawed_*`, `malformed_*`).
 
-Validates role activation, contribution completeness, and phase sequencing.
+### Exit codes
 
-```bash
-# Simulate with defaults
-python scripts/meeting_simulator.py
-
-# Specify topic and complexity
-python scripts/meeting_simulator.py --topic "Series B timing" --type fundraising --complexity 9
-
-# Specify activated roles
-python scripts/meeting_simulator.py --type m_and_a --roles CEO CFO CTO CHRO
-
-# List all topic types and required roles
-python scripts/meeting_simulator.py --list-topics
-
-# JSON output
-python scripts/meeting_simulator.py --type strategy --json
-```
-
-### decision_tracker.py
-
-Tracks board decisions, detects conflicts, flags overdue reviews and actions.
-
-```bash
-# Track demo decisions
-python scripts/decision_tracker.py
-
-# From decision log file
-python scripts/decision_tracker.py --input decisions.json
-
-# JSON output
-python scripts/decision_tracker.py --json
-```
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: protocol satisfied, log clean, or decision routes to a single/dual advisor |
+| 1 | Findings to act on (complexity: routes to multi-advisor or full board so convene, or the input has an unknown factor name) |
+| 2 | Unusable input (missing file, bad JSON, missing factor, unknown role or topic type); one-line message on stderr |
 
 ### complexity_scorer.py
 
-Scores decision complexity to determine single/dual/multi-advisor or board routing.
+Scores a decision 0-10 and routes it. All five factors (0, 1 or 2) are required; a missing one is an error, not a default. Weights, modifier points and bands are an internal heuristic of this skill.
 
 ```bash
-# Score with CLI flags
-python scripts/complexity_scorer.py --topic "Market expansion" --domains 2 --reversibility 2 --financial 1 --team 2 --urgency 0
-
-# Add modifiers
-python scripts/complexity_scorer.py --topic "Acquisition" --domains 2 --reversibility 2 --financial 2 --team 2 --urgency 1 --modifiers cross_functional external_stakeholders sets_precedent
-
-# JSON output
-python scripts/complexity_scorer.py --topic "Pricing change" --json
+python3 scripts/complexity_scorer.py --topic "Acquire a competitor" --domains 2 --reversibility 2 --financial 2 --team 2 --urgency 1 --modifiers cross_functional external_stakeholders sets_precedent
+python3 scripts/complexity_scorer.py --input assets/flawed_complexity.json --format json
 ```
+
+`assets/flawed_complexity.json` has a misspelled factor (`reversability`). The score ignores it, so the tool reports it and exits 1 even though the decision routes to a single advisor.
+
+Real output (excerpt, `--input assets/flawed_complexity.json`):
+
+```
+DECISION COMPLEXITY: Switch the office coffee supplier
+Read: 5 factors, 0 modifiers
+Score: 0/10 (base 0.0 + modifiers 0)
+Routing: SINGLE ADVISOR - Route to primary domain expert. Return answer directly.
+FINDINGS:
+  - factors.reversability = 2 | rule: unknown factor name, ignored by the score (valid: domain_count, reversibility, ...)
+    fix: Rename 'reversability' to 'reversibility' or remove it.
+ROUTE: SINGLE ADVISOR (score 0/10)
+```
+
+### meeting_simulator.py
+
+Checks a meeting against the protocol. Roster mode (`--type` + `--roles`) checks only who is in the room; `--input` adds phase sequencing and Phase 2 contribution format (key points max 5, recommendation, confidence, key assumption, what would change my mind). Phases or contributions you do not supply are reported as "not provided", never scored.
+
+```bash
+python3 scripts/meeting_simulator.py --list-topics
+python3 scripts/meeting_simulator.py --type m_and_a --roles CEO CFO CTO --complexity 9
+python3 scripts/meeting_simulator.py --input assets/sound_meeting.json
+```
+
+Input JSON: `topic`, `topic_type` (see `--list-topics`), `activated_roles`, optional `complexity_score`, `phase_status` (keys "1".."6", each `status` plus the required output flags), `contributions` (keyed by role), `cross_pollination_detected`.
+
+### decision_tracker.py
+
+Audits a decision log: overdue reviews and actions, duplicate active topics, topics logged 3+ times, missing owner/review date, malformed dates. `--today YYYY-MM-DD` makes an audit reproducible.
+
+```bash
+python3 scripts/decision_tracker.py --input assets/flawed_decisions.json --today 2026-12-03
+```
+
+Input JSON: `{"decisions": [{"id", "topic", "status", "owner", "decision_date", "review_date", "action_items": [{"action", "owner", "due_date", "status"}], "do_not_resurface", "superseded_by"}]}`. Conflict detection is exact topic match; semantic conflicts need human judgment.
 
 ---
 

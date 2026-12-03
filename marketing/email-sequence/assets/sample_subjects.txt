@@ -1,0 +1,5 @@
+# Acme Analytics welcome sequence, one subject per line
+Welcome to Acme: connect your first data source
+Your first dashboard in 4 minutes
+How Northwind cut reporting time 40%
+Your trial ends in 3 days

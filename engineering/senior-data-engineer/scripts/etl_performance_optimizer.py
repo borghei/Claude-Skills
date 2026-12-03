@@ -163,6 +163,9 @@ class SQLParser:
 
         # Extract joins
         joins = self._extract_joins(sql)
+        implicit = self._implicit_join_count(sql)
+        for _ in range(implicit):
+            joins.append({'type': 'IMPLICIT (comma)', 'table': None, 'alias': None, 'condition': None})
 
         # Extract WHERE conditions
         where_conditions = self._extract_where_conditions(sql)
@@ -274,7 +277,16 @@ class SQLParser:
         )
         tables.extend(update_pattern.findall(sql))
 
-        return list(set(tables))
+        # Comma-separated FROM list: FROM a, b c WHERE ...
+        m = re.search(r'\bFROM\s+(.+?)(?=\s+(?:WHERE|GROUP|ORDER|HAVING|LIMIT|UNION|INNER|LEFT|RIGHT|FULL|CROSS|JOIN)\b|$)',
+                      sql, re.IGNORECASE)
+        if m and ',' in m.group(1) and '(' not in m.group(1):
+            for part in m.group(1).split(',')[1:]:
+                name = part.strip().split()[0] if part.strip() else ''
+                if re.fullmatch(r'[a-zA-Z_][a-zA-Z0-9_]*(?:\.[a-zA-Z_][a-zA-Z0-9_]*)?', name):
+                    tables.append(name)
+
+        return sorted(set(tables))
 
     def _extract_columns(self, sql: str) -> List[str]:
         """Extract column references from SELECT clause"""
@@ -330,6 +342,13 @@ class SQLParser:
             })
 
         return joins
+
+    def _implicit_join_count(self, sql: str) -> int:
+        m = re.search(r'\bFROM\s+(.+?)(?=\s+(?:WHERE|GROUP|ORDER|HAVING|LIMIT|UNION|INNER|LEFT|RIGHT|FULL|CROSS|JOIN)\b|$)',
+                      sql, re.IGNORECASE)
+        if m and ',' in m.group(1) and '(' not in m.group(1):
+            return m.group(1).count(',')
+        return 0
 
     def _extract_where_conditions(self, sql: str) -> List[str]:
         """Extract WHERE clause conditions"""
@@ -474,6 +493,45 @@ class SQLOptimizer:
         if query_info.subqueries > 0:
             recommendations.append(self._recommend_cte_conversion())
 
+        # Implicit comma joins
+        for j in query_info.joins:
+            if j['type'].startswith('IMPLICIT'):
+                recommendations.append(OptimizationRecommendation(
+                    category="query_structure", severity="medium",
+                    title="Replace comma join with explicit JOIN",
+                    description="Comma-separated FROM lists hide the join condition in WHERE.",
+                    current_issue="FROM clause lists tables separated by commas: " + ", ".join(query_info.tables),
+                    recommendation="Use an explicit JOIN ... ON so a missing condition cannot become a cartesian product",
+                    expected_improvement="Heuristic: no speed change by itself; removes accidental cartesian products",
+                    implementation="FROM " + " JOIN ".join(query_info.tables[:2]) + " ON <join condition from WHERE>",
+                    priority=2))
+                break
+
+        # Functions wrapped around filter columns / leading wildcards
+        for cond in query_info.where_conditions:
+            fm = re.match(r'(?is)\s*(LOWER|UPPER|TRIM|DATE|CAST|SUBSTR|SUBSTRING|YEAR|MONTH|COALESCE|TO_CHAR|DATE_TRUNC)\s*\(\s*([\w.]+)', cond)
+            if fm:
+                col = fm.group(2)
+                recommendations.append(OptimizationRecommendation(
+                    category="sargability", severity="medium",
+                    title="Function on filter column defeats pruning/indexes",
+                    description="Wrapping a column in a function stops the engine from using its index or partition/clustering metadata.",
+                    current_issue=f"Filter: {cond}",
+                    recommendation=f"Compare the bare column {col} to a transformed constant, or store a normalised column",
+                    expected_improvement="Heuristic: lets the engine prune; verify with EXPLAIN / query profile",
+                    implementation=f"Rewrite `{cond}` so {col} appears unwrapped (e.g. range on dates, or a precomputed lower-case column)",
+                    priority=2))
+            if re.search(r"(?i)\bLIKE\s+'%", cond):
+                recommendations.append(OptimizationRecommendation(
+                    category="sargability", severity="medium",
+                    title="Leading wildcard in LIKE forces a full scan",
+                    description="A pattern starting with % cannot use ordered index or clustering lookups.",
+                    current_issue=f"Filter: {cond}",
+                    recommendation="Anchor the pattern (LIKE 'abc%'), or store/search the suffix in its own column",
+                    expected_improvement="Heuristic: allows range lookups; verify with EXPLAIN",
+                    implementation=f"Replace `{cond}` with an anchored pattern or an equality on a derived column",
+                    priority=2))
+
         # Check for index opportunities
         index_recs = self._analyze_index_opportunities(query_info)
         recommendations.extend(index_recs)
@@ -500,7 +558,7 @@ class SQLOptimizer:
             description="Using SELECT * retrieves all columns, increasing I/O and memory usage.",
             current_issue="Query uses SELECT * which fetches unnecessary columns",
             recommendation="Specify only the columns you need",
-            expected_improvement="10-50% reduction in data scanned depending on table width",
+            expected_improvement="Heuristic: fewer bytes read on columnar stores; measure bytes scanned before and after",
             implementation="Replace SELECT * with SELECT col1, col2, col3 ...",
             priority=2
         )
@@ -513,7 +571,7 @@ class SQLOptimizer:
             description="Query scans entire tables without filtering, causing full table scans.",
             current_issue="No WHERE clause filters found - full table scan required",
             recommendation="Add appropriate WHERE conditions to filter data early",
-            expected_improvement="Up to 90%+ reduction in data processed if highly selective",
+            expected_improvement="Heuristic: depends on filter selectivity; compare rows scanned before and after",
             implementation="Add WHERE column = value or WHERE date_column >= '2024-01-01'",
             priority=1
         )
@@ -532,13 +590,13 @@ class SQLOptimizer:
                     description="CROSS JOIN creates a Cartesian product, which can explode data volume.",
                     current_issue=f"CROSS JOIN with table {join['table']} detected",
                     recommendation="Replace with appropriate INNER/LEFT JOIN with ON condition",
-                    expected_improvement="Exponential reduction in intermediate data",
+                    expected_improvement="Heuristic: avoids intermediate row blow-up; compare join output rows",
                     implementation=f"Convert CROSS JOIN {join['table']} to INNER JOIN {join['table']} ON ...",
                     priority=1
                 ))
 
             # Check for missing join condition
-            if not join.get('condition'):
+            if not join.get('condition') and join.get('table') and join.get('type') != 'CROSS':
                 recommendations.append(OptimizationRecommendation(
                     category="join",
                     severity="high",
@@ -588,7 +646,7 @@ class SQLOptimizer:
             description="ORDER BY without LIMIT sorts entire result set unnecessarily.",
             current_issue="ORDER BY present without LIMIT clause",
             recommendation="Add LIMIT if only top N rows are needed",
-            expected_improvement="Significant reduction in sorting overhead for large results",
+            expected_improvement="Heuristic: sorting only the top N rows is cheaper than sorting the full result; compare with EXPLAIN",
             implementation="Add LIMIT 100 (or appropriate number) after ORDER BY",
             priority=4
         )
@@ -625,8 +683,8 @@ class SQLOptimizer:
                 description="Columns used in WHERE clauses benefit from indexes.",
                 current_issue=f"Filter columns detected: {', '.join(where_columns)}",
                 recommendation="Create indexes on frequently filtered columns",
-                expected_improvement="Orders of magnitude faster for selective queries",
-                implementation=f"CREATE INDEX idx_name ON table ({', '.join(list(where_columns)[:3])})",
+                expected_improvement="Heuristic: faster for selective lookups on large tables; verify with EXPLAIN",
+                implementation=f"CREATE INDEX idx_{sorted(where_columns)[0]} ON {query_info.tables[0] if len(query_info.tables) == 1 else '<table that owns the column>'} ({', '.join(sorted(where_columns)[:3])})",
                 priority=2
             ))
 
@@ -645,8 +703,8 @@ class SQLOptimizer:
                 description="Join columns without indexes cause expensive full table scans.",
                 current_issue=f"Join columns detected: {', '.join(join_columns)}",
                 recommendation="Ensure indexes exist on join key columns",
-                expected_improvement="Dramatic improvement in join performance",
-                implementation=f"CREATE INDEX idx_join ON table ({list(join_columns)[0]})",
+                expected_improvement="Heuristic: avoids full scans on join keys; verify with EXPLAIN",
+                implementation=f"CREATE INDEX idx_join_{sorted(join_columns)[0]} ON {query_info.tables[0] if len(query_info.tables) == 1 else '<table that owns the column>'} ({sorted(join_columns)[0]})",
                 priority=1
             ))
 
@@ -670,7 +728,7 @@ class SQLOptimizer:
                 description="Date-based filters can leverage partitioned tables for massive speedups.",
                 current_issue="Date/time filter detected - ensure table is partitioned",
                 recommendation="Partition table by date column and ensure filter format matches",
-                expected_improvement="90%+ reduction in data scanned for time-bounded queries",
+                expected_improvement="Heuristic: depends on how much of the table the date range excludes; compare partitions scanned vs total",
                 implementation="CREATE TABLE ... PARTITION BY RANGE (date_column) or use dynamic partitioning",
                 priority=2
             ))
@@ -704,7 +762,7 @@ class SQLOptimizer:
                 description="COUNT DISTINCT can be expensive for high cardinality columns.",
                 current_issue="COUNT DISTINCT pattern detected",
                 recommendation="Consider HyperLogLog approximation for very large datasets",
-                expected_improvement="Massive speedup with ~2% error tolerance",
+                expected_improvement="Heuristic: approximate aggregates trade exactness for speed; check the engine documentation for its error bound",
                 implementation="Use APPROX_COUNT_DISTINCT() if available in your warehouse",
                 priority=3
             ))
@@ -762,7 +820,7 @@ class SparkJobAnalyzer:
             description=f"Skew ratio of {metrics.skew_ratio:.1f}x indicates uneven data distribution.",
             current_issue=f"Task execution time varies by {metrics.skew_ratio:.1f}x, causing stragglers",
             recommendation="Apply skew handling techniques to rebalance data",
-            expected_improvement="Up to 80% reduction in job time by eliminating stragglers",
+            expected_improvement="Heuristic: job time is bounded by the slowest task; compare stage task-time distribution after the change",
             implementation="""Options:
 1. Salting: Add random prefix to skewed keys
    df.withColumn("salted_key", concat(col("key"), lit("_"), (rand() * 10).cast("int")))
@@ -803,7 +861,7 @@ class SparkJobAnalyzer:
             description=f"GC time is {gc_ratio * 100:.1f}% of total execution time.",
             current_issue=f"GC time: {metrics.gc_time_ms / 1000:.1f}s out of {metrics.duration_ms / 1000:.1f}s total",
             recommendation="Tune memory settings to reduce garbage collection",
-            expected_improvement="20-50% faster execution with proper memory config",
+            expected_improvement="Heuristic: less time lost to garbage collection; compare GC time after the change",
             implementation="""Memory tuning options:
 1. Increase executor memory:
    --executor-memory 8g
@@ -890,7 +948,7 @@ class SparkJobAnalyzer:
             description=f"Only {metrics.tasks} tasks for {metrics.input_bytes / 1e9:.2f} GB of data.",
             current_issue="Under-utilization of cluster resources",
             recommendation="Increase parallelism to better utilize cluster",
-            expected_improvement="Linear speedup with added parallelism",
+            expected_improvement="Heuristic: more tasks can run in parallel; compare stage duration after the change",
             implementation=f"""
 1. Increase shuffle partitions:
    spark.sql.shuffle.partitions={recommended_partitions}
@@ -1083,23 +1141,20 @@ class CostEstimator:
         data_scanned_bytes = self._estimate_data_scanned(query_info, data_stats)
         data_scanned_tb = data_scanned_bytes / (1024 ** 4)
 
-        if warehouse == 'bigquery':
-            return self._estimate_bigquery(query_info, data_scanned_tb, data_stats)
-        elif warehouse == 'snowflake':
-            return self._estimate_snowflake(query_info, data_scanned_tb, data_stats)
-        elif warehouse == 'redshift':
-            return self._estimate_redshift(query_info, data_scanned_tb, data_stats)
-        elif warehouse == 'databricks':
-            return self._estimate_databricks(query_info, data_scanned_tb, data_stats)
+        fn = {'bigquery': self._estimate_bigquery, 'snowflake': self._estimate_snowflake,
+              'redshift': self._estimate_redshift, 'databricks': self._estimate_databricks}[warehouse]
+        est = fn(query_info, data_scanned_tb, data_stats)
+        est.assumptions.append("Heuristic: scan fraction (50% per filter, 50% for column projection), runtime and "
+                               "list prices are built-in approximations (2024-era list prices); compare, do not budget")
+        return est
 
     def _estimate_data_scanned(self, query_info: SQLQueryInfo,
                                data_stats: Optional[Dict]) -> int:
         """Estimate bytes of data that will be scanned"""
-        if data_stats and 'total_size_bytes' in data_stats:
-            base_size = data_stats['total_size_bytes']
-        else:
-            # Default assumption: 1GB per table
-            base_size = len(query_info.tables) * 1e9
+        if not (data_stats and data_stats.get('total_size_bytes')):
+            raise ValueError("cost needs table sizes: pass --stats FILE with total_size_bytes "
+                             "(`template data_stats` shows the format)")
+        base_size = data_stats['total_size_bytes']
 
         # Adjust for filters
         filter_factor = 1.0
@@ -1331,6 +1386,16 @@ class ReportGenerator:
 # CLI Commands
 # =============================================================================
 
+def _read_json(path, what):
+    try:
+        with open(path, 'r') as f:
+            return json.load(f)
+    except FileNotFoundError:
+        raise ValueError(f"{what} file not found: {path}")
+    except json.JSONDecodeError as e:
+        raise ValueError(f"{path} is not valid JSON ({e.msg}, line {e.lineno})")
+
+
 def cmd_analyze_sql(args):
     """Analyze SQL query for optimization opportunities"""
     # Load SQL
@@ -1347,6 +1412,9 @@ def cmd_analyze_sql(args):
     # Parse and analyze
     parser = SQLParser()
     query_info = parser.parse(sql)
+    if query_info.query_type == 'UNKNOWN' or not query_info.tables:
+        print(f"error: {args.input}: no SQL statement with a table found", file=sys.stderr)
+        sys.exit(2)
 
     optimizer = SQLOptimizer()
     recommendations = optimizer.analyze(query_info, sql)
@@ -1364,13 +1432,12 @@ def cmd_analyze_sql(args):
 
     # Cost estimate if warehouse specified
     cost_estimate = None
-    if args.warehouse:
+    if args.warehouse and args.stats:
         estimator = CostEstimator()
-        data_stats = None
-        if args.stats:
-            with open(args.stats, 'r') as f:
-                data_stats = json.load(f)
+        data_stats = _read_json(args.stats, "stats")
         cost_estimate = estimator.estimate(query_info, args.warehouse, data_stats)
+    elif args.warehouse:
+        logger.warning("cost estimate skipped: pass --stats FILE with total_size_bytes")
 
     # Generate report
     reporter = ReportGenerator()
@@ -1381,24 +1448,34 @@ def cmd_analyze_sql(args):
     else:
         output = reporter.generate_text_report(query_info, recommendations, cost_estimate)
 
+    # index / partition-layout advice is advisory: shown, but it does not fail the run
+    findings = [r for r in recommendations if r.category not in ('index', 'partition')]
+    advisory = len(recommendations) - len(findings)
+    if not args.json:
+        note = f" (+{advisory} advisory layout notes)" if advisory else ""
+        output += (f"\nFIX {len(findings)} findings{note}") if findings else f"\nPASS{note}"
     if args.output:
         with open(args.output, 'w') as f:
             f.write(output)
         logger.info(f"Report saved to {args.output}")
     else:
         print(output)
+    if findings:
+        sys.exit(1)
 
 
 def cmd_analyze_spark(args):
     """Analyze Spark job metrics"""
-    with open(args.input, 'r') as f:
-        metrics_data = json.load(f)
+    metrics_data = _read_json(args.input, "metrics")
 
     # Handle both single job and array of jobs
-    if isinstance(metrics_data, list):
-        jobs = metrics_data
-    else:
-        jobs = [metrics_data]
+    jobs = metrics_data if isinstance(metrics_data, list) else [metrics_data]
+    known = {'jobId', 'duration', 'numStages', 'numTasks', 'shuffleReadBytes', 'shuffleWriteBytes', 'inputBytes',
+             'outputBytes', 'peakMemoryBytes', 'gcTime', 'failedTasks', 'speculativeTasks', 'skewRatio'}
+    jobs = [j for j in jobs if isinstance(j, dict) and known & set(j)]
+    if not jobs:
+        raise ValueError(f"{args.input}: no Spark job metrics found (expected keys like duration, "
+                         "numTasks, shuffleWriteBytes; `template spark_metrics` shows the format)")
 
     all_recommendations = []
     analyzer = SparkJobAnalyzer()
@@ -1444,8 +1521,10 @@ def cmd_analyze_spark(args):
 
         for i, rec in enumerate(unique_recs, 1):
             lines.append(f"\n{i}. [{rec.severity.upper()}] {rec.title}")
-            lines.append(f"   {rec.description}")
-            lines.append(f"   Implementation: {rec.implementation[:200]}...")
+            lines.append(f"   Observed: {rec.current_issue}")
+            lines.append(f"   Fix: {rec.recommendation}")
+            lines.append(f"   Implementation: {rec.implementation}")
+        lines.append(f"\nFIX {len(unique_recs)} findings" if unique_recs else "\nPASS")
 
         output = "\n".join(lines)
 
@@ -1454,12 +1533,16 @@ def cmd_analyze_spark(args):
             f.write(output)
     else:
         print(output)
+    if unique_recs:
+        sys.exit(1)
 
 
 def cmd_optimize_partition(args):
     """Recommend partition strategies"""
-    with open(args.input, 'r') as f:
-        data_stats = json.load(f)
+    data_stats = _read_json(args.input, "stats")
+    if not isinstance(data_stats, dict) or not data_stats.get('columns') or not data_stats.get('total_size_bytes'):
+        raise ValueError(f"{args.input}: needs total_size_bytes and a columns map "
+                         "(`template data_stats` shows the format)")
 
     advisor = PartitionAdvisor()
     strategies = advisor.recommend(data_stats)
@@ -1511,12 +1594,12 @@ def cmd_estimate_cost(args):
     # Parse
     parser = SQLParser()
     query_info = parser.parse(sql)
+    if query_info.query_type == 'UNKNOWN' or not query_info.tables:
+        print(f"error: {args.input}: no SQL statement with a table found", file=sys.stderr)
+        sys.exit(2)
 
     # Load data stats if provided
-    data_stats = None
-    if args.stats:
-        with open(args.stats, 'r') as f:
-            data_stats = json.load(f)
+    data_stats = _read_json(args.stats, "stats") if args.stats else None
 
     # Estimate cost
     estimator = CostEstimator()
@@ -1679,7 +1762,14 @@ Examples:
     template_parser.add_argument('--output', '-o', help='Output file')
     template_parser.set_defaults(func=cmd_generate_template)
 
+    for sp in subparsers.choices.values():
+        if any('--json' in a.option_strings for a in sp._actions):
+            sp.add_argument('--format', choices=['text', 'json'], default='text',
+                            help='Output format (default: text; --json is an alias for --format json)')
+
     args = parser.parse_args()
+    if getattr(args, 'format', 'text') == 'json':
+        args.json = True
 
     if args.verbose:
         logging.getLogger().setLevel(logging.DEBUG)

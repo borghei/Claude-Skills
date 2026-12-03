@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -399,6 +401,7 @@ Teresa Torres&#x27; framework from *Continuous Discovery Habits*. An OST visuali
 
 ## Your Key Capabilities
 - Levels
+- Exit codes
 - Outcome that is an output
 - Solutions in the opportunity layer
 - The static tree
@@ -432,6 +435,7 @@ Teresa Torres&#x27; framework from *Continuous Discovery Habits*. An OST visuali
 
 ## Your Key Capabilities
 - Levels
+- Exit codes
 - Outcome that is an output
 - Solutions in the opportunity layer
 - The static tree
@@ -533,16 +537,38 @@ To audit an existing roadmap, map each roadmap item to an opportunity and the ou
 
 ## Tool
 
-`ost_validator.py` reads a JSON tree (schema in its `--help`; JSON is the default output, `--format markdown` for a table, `--output` to write a file).
+`ost_validator.py` reads a JSON tree (schema in `--help`). Input is positional or `--input`; `--format text|json` (text is a markdown table with a verdict line; `markdown` and `--json` are aliases); `--output` writes a file.
 
 ```bash
 python3 project-management/discovery/opportunity-solution-tree/scripts/ost_validator.py \
-  --input project-management/discovery/opportunity-solution-tree/assets/sample_ost.json --format markdown         # exit 0
-python3 project-management/discovery/opportunity-solution-tree/scripts/ost_validator.py \
-  --input project-management/discovery/opportunity-solution-tree/assets/sample_ost_flawed.json --format markdown  # exit 1
+  project-management/discovery/opportunity-solution-tree/assets/sample_ost_flawed.json
 ```
 
-It fails a tree with no outcome or opportunities, an outcome not marked measurable or behavioral, or no update in 30+ days (measured from `as_of`, so a fixed file gives a fixed answer). It warns on output language in the outcome, opportunities that start with a build verb (add, build, create, implement and similar, checked against the text whatever the `is_customer_phrased` flag says), missing evidence, fewer than 3 solutions, solutions without tests or pass criteria, and no update in 14+ days. Exit codes: 0 no fail, 1 at least one fail, 2 bad input.
+Real output (excerpt):
+
+```
+# OST audit: Q3 roadmap
+Read: 1 opportunities, 1 solutions, 0 assumption tests. As of 2026-05-27.
+FIX 9 issues (3 fail, 6 warn)
+| fail | outcome | &quot;Ship the new onboarding&quot; | outcome must be measurable (flag set and a number in the text) | state baseline and target as numbers, e.g. &#x27;from X% to Y%&#x27; |
+| warn | opp:O1 | &quot;Add bulk CSV import&quot; | starts with build verb &#x27;add&#x27;, so it reads as a solution | ask &#x27;why would a customer want that?&#x27; ... |
+Next actions:
+1. outcome: state baseline and target as numbers, e.g. &#x27;from X% to Y%&#x27;
+```
+
+Every finding quotes the input, names the rule and gives a fix; at most three next actions are listed, fails first.
+
+Fails: no outcome statement, outcome without a number or not a behavior/business change, no opportunities, an opportunity with no statement, `last_updated` more than 30 days before `as_of`. Warns: outcome without a period, output language in the outcome, an opportunity starting with a build verb (checked against the text whatever the flag says), no evidence sources, a single solution under an opportunity, solutions without tests, tests without a time box or pass criterion, 14+ days stale. Info notes (do not affect the exit code): few opportunities, more than 6 solutions, unconfirmed flags, missing date. Limits such as 30 days or 3-7 opportunities are heuristics, not published benchmarks. If `as_of` is absent the tool uses today&#x27;s date and says so.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | clean (info notes at most) |
+| 1 | at least one fail or warn finding |
+| 2 | unusable input: missing file, invalid JSON, wrong shape, `{}` or an object with neither `outcome` nor `opportunities`, bad dates (one-line message, no traceback) |
+
+Samples: `assets/sample_ost.json` (0), `assets/sample_ost_flawed.json` (1), `assets/malformed_ost.json` (2); `assets/contract.json` lists the runs.
 
 ## Anti-Patterns
 
@@ -581,7 +607,7 @@ More failures and fixes: `references/ost-anti-patterns.md`.
 **Important Caveats:**
 - `ost_validator.py` reads a hand-built JSON tree. Flags such as `is_customer_phrased` and `has_evidence` are self-reported, so the tool checks structure, not the quality of the evidence.
 - Opportunity scoring (impact, frequency, strategic fit) is an estimate the team makes. The tool does not compute it from data.
-- The tree goes stale without weekly updates. The validator warns when `last_updated` is more than 14 days before `as_of` and fails it past 30.
+- The tree goes stale without weekly updates. The validator warns when `last_updated` is more than 14 days before `as_of` and fails it past 30 (heuristic limits).
 
 ## References
 
@@ -603,7 +629,7 @@ More failures and fixes: `references/ost-anti-patterns.md`.
 | File | Purpose |
 |------|---------|
 | `scripts/ost_validator.py` | Audits a JSON tree for outcome quality, opportunity phrasing, solution diversity, test coverage and freshness |
-| `assets/sample_ost.json`, `assets/sample_ost_flawed.json` | Runnable trees: sound (exit 0) and flawed (exit 1) |
+| `assets/sample_ost.json`, `assets/sample_ost_flawed.json`, `assets/malformed_ost.json` | Runnable trees: sound (exit 0), flawed (exit 1), malformed (exit 2); `assets/contract.json` declares the runs |
 | `assets/ost_template.md` | Tree worksheet to fill in |
 | `references/ost-fundamentals.md`, `references/ost-anti-patterns.md` | Framework detail; failures and fixes |
 
@@ -722,16 +748,38 @@ To audit an existing roadmap, map each roadmap item to an opportunity and the ou
 
 ## Tool
 
-`ost_validator.py` reads a JSON tree (schema in its `--help`; JSON is the default output, `--format markdown` for a table, `--output` to write a file).
+`ost_validator.py` reads a JSON tree (schema in `--help`). Input is positional or `--input`; `--format text|json` (text is a markdown table with a verdict line; `markdown` and `--json` are aliases); `--output` writes a file.
 
 ```bash
 python3 project-management/discovery/opportunity-solution-tree/scripts/ost_validator.py \
-  --input project-management/discovery/opportunity-solution-tree/assets/sample_ost.json --format markdown         # exit 0
-python3 project-management/discovery/opportunity-solution-tree/scripts/ost_validator.py \
-  --input project-management/discovery/opportunity-solution-tree/assets/sample_ost_flawed.json --format markdown  # exit 1
+  project-management/discovery/opportunity-solution-tree/assets/sample_ost_flawed.json
 ```
 
-It fails a tree with no outcome or opportunities, an outcome not marked measurable or behavioral, or no update in 30+ days (measured from `as_of`, so a fixed file gives a fixed answer). It warns on output language in the outcome, opportunities that start with a build verb (add, build, create, implement and similar, checked against the text whatever the `is_customer_phrased` flag says), missing evidence, fewer than 3 solutions, solutions without tests or pass criteria, and no update in 14+ days. Exit codes: 0 no fail, 1 at least one fail, 2 bad input.
+Real output (excerpt):
+
+```
+# OST audit: Q3 roadmap
+Read: 1 opportunities, 1 solutions, 0 assumption tests. As of 2026-05-27.
+FIX 9 issues (3 fail, 6 warn)
+| fail | outcome | &quot;Ship the new onboarding&quot; | outcome must be measurable (flag set and a number in the text) | state baseline and target as numbers, e.g. &#x27;from X% to Y%&#x27; |
+| warn | opp:O1 | &quot;Add bulk CSV import&quot; | starts with build verb &#x27;add&#x27;, so it reads as a solution | ask &#x27;why would a customer want that?&#x27; ... |
+Next actions:
+1. outcome: state baseline and target as numbers, e.g. &#x27;from X% to Y%&#x27;
+```
+
+Every finding quotes the input, names the rule and gives a fix; at most three next actions are listed, fails first.
+
+Fails: no outcome statement, outcome without a number or not a behavior/business change, no opportunities, an opportunity with no statement, `last_updated` more than 30 days before `as_of`. Warns: outcome without a period, output language in the outcome, an opportunity starting with a build verb (checked against the text whatever the flag says), no evidence sources, a single solution under an opportunity, solutions without tests, tests without a time box or pass criterion, 14+ days stale. Info notes (do not affect the exit code): few opportunities, more than 6 solutions, unconfirmed flags, missing date. Limits such as 30 days or 3-7 opportunities are heuristics, not published benchmarks. If `as_of` is absent the tool uses today&#x27;s date and says so.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | clean (info notes at most) |
+| 1 | at least one fail or warn finding |
+| 2 | unusable input: missing file, invalid JSON, wrong shape, `{}` or an object with neither `outcome` nor `opportunities`, bad dates (one-line message, no traceback) |
+
+Samples: `assets/sample_ost.json` (0), `assets/sample_ost_flawed.json` (1), `assets/malformed_ost.json` (2); `assets/contract.json` lists the runs.
 
 ## Anti-Patterns
 
@@ -770,7 +818,7 @@ More failures and fixes: `references/ost-anti-patterns.md`.
 **Important Caveats:**
 - `ost_validator.py` reads a hand-built JSON tree. Flags such as `is_customer_phrased` and `has_evidence` are self-reported, so the tool checks structure, not the quality of the evidence.
 - Opportunity scoring (impact, frequency, strategic fit) is an estimate the team makes. The tool does not compute it from data.
-- The tree goes stale without weekly updates. The validator warns when `last_updated` is more than 14 days before `as_of` and fails it past 30.
+- The tree goes stale without weekly updates. The validator warns when `last_updated` is more than 14 days before `as_of` and fails it past 30 (heuristic limits).
 
 ## References
 
@@ -792,7 +840,7 @@ More failures and fixes: `references/ost-anti-patterns.md`.
 | File | Purpose |
 |------|---------|
 | `scripts/ost_validator.py` | Audits a JSON tree for outcome quality, opportunity phrasing, solution diversity, test coverage and freshness |
-| `assets/sample_ost.json`, `assets/sample_ost_flawed.json` | Runnable trees: sound (exit 0) and flawed (exit 1) |
+| `assets/sample_ost.json`, `assets/sample_ost_flawed.json`, `assets/malformed_ost.json` | Runnable trees: sound (exit 0), flawed (exit 1), malformed (exit 2); `assets/contract.json` declares the runs |
 | `assets/ost_template.md` | Tree worksheet to fill in |
 | `references/ost-fundamentals.md`, `references/ost-anti-patterns.md` | Framework detail; failures and fixes |
 

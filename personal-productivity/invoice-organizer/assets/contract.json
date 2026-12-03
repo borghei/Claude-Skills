@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/invoice_categorizer.py",
+      "args": [
+        "assets/sample_receipts.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/invoice_categorizer.py",
+      "args": [
+        "assets/flawed_receipts.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/invoice_categorizer.py",
+      "args": [
+        "assets/malformed_receipts.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/invoice_categorizer.py",
+      "args": [
+        "assets/flawed_receipts.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

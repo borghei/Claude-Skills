@@ -2,8 +2,9 @@
 name: dora-compliance-expert
 description: >
   DORA (EU 2022/2554) digital operational resilience compliance for financial
-  entities, covering all 5 pillars. Use for DORA readiness assessments, ICT risk
-  management, incident classification, and third-party ICT oversight.
+  entities, covering all 5 pillars. Use when a financial entity needs a DORA
+  readiness gap assessment from its own answers, or an ICT incident must be tested
+  against the major-incident criteria with Art. 19 reporting stages.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -20,7 +21,7 @@ Tools and guidance for Regulation (EU) 2022/2554 on digital operational resilien
 ## Core Capabilities
 
 - **5-pillar readiness assessment** — score ICT risk management, incident management, resilience testing, third-party risk, and information sharing (0–100 per pillar) with gap analysis and prioritized remediation
-- **Incident classification & reporting** — classify ICT incidents per Article 18 criteria, determine major-incident status, and compute the 4h / 72h / 1-month reporting deadlines
+- **Incident classification & reporting** — classify ICT incidents per Article 18 criteria, determine major-incident status, and compute the 4h / 72h / final (one month, computed as 30 days) reporting deadlines
 - **Third-party ICT risk** — register structure, Article 30 contractual provisions, exit strategies, and concentration-risk assessment
 - **Resilience testing program design** — basic testing (12 test types) plus advanced Threat-Led Penetration Testing (TLPT) per the TIBER-EU framework
 
@@ -38,21 +39,50 @@ Before running the assessment, settle the inputs below. When one is missing or v
 
 - **Entity scope:** whether the organization is one of DORA's 20 financial-entity types (determines applicability and proportionality).
 - **Task:** 5-pillar readiness, incident classification, third-party register, or testing-program design (picks the tool and workflow).
-- **Incident facts (if classifying):** clients affected, duration, data loss, criticality, economic impact (drives major-incident determination and the 4h/72h/1-month deadlines).
+- **Incident facts (if classifying):** clients affected, duration, data loss, criticality, economic impact (drives major-incident determination and the 4h/72h/final-report (30-day approximation) deadlines).
 
 Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
 
 ## Quick Start
 
 ```bash
-# Generate and run a 5-pillar readiness assessment
-python scripts/dora_readiness_checker.py --template > assessment.json
-python scripts/dora_readiness_checker.py --config assessment.json --json
+# 5-pillar readiness: fill in the template, then assess it
+python3 scripts/dora_readiness_checker.py --template > assessment.json
+python3 scripts/dora_readiness_checker.py assessment.json
+python3 scripts/dora_readiness_checker.py assessment.json --pillars 1 3 --format json
 
-# Classify an ICT incident and get reporting deadlines
-python scripts/dora_incident_classifier.py --clients-affected 5000 --duration-hours 4 \
-  --data-loss yes --services-critical yes --economic-impact 500000
+# Incident classification (JSON file or flags; facts you omit are reported as "not provided")
+python3 scripts/dora_incident_classifier.py assets/flawed_incident.json
+python3 scripts/dora_incident_classifier.py --clients-affected 60000 --services-critical critical --data-loss integrity
+python3 scripts/dora_incident_classifier.py incident.json --generate-template --output notification.json
 ```
+
+Real output (`python3 scripts/dora_incident_classifier.py assets/flawed_incident.json`, trimmed):
+
+```
+  clients            MET           value={"clients_affected": 84000.0, "clients_affected_pct": 22.0}  rule: > 10% of clients using the service or > 50,000 clients
+  critical_services  MET           value="critical"  rule: a critical or important function / service is affected
+
+REPORTING
+  initial_notification: within 4 hours of classifying the incident as major and no later than 24 hours after becoming aware of it [...] -> latest 2026-11-02T15:30:00
+
+MAJOR INCIDENT: report to the competent authority (initial notification within 4h of classification)
+```
+
+## Exit Codes
+
+| Code | Readiness checker | Incident classifier |
+|------|-------------------|---------------------|
+| 0 | every answered control is compliant | not a major incident on the supplied facts |
+| 1 | gaps or unanswered controls | major, or undetermined because facts are missing |
+| 2 | unreadable file, wrong shape, invalid answer (`maybe`), unknown control id | no facts, bad enum or number, bad ISO timestamp |
+
+Both tools accept `--format text|json` (`--json` is an alias). Samples live in `assets/` (`sound_*`, `flawed_*`, `malformed_*`); `assets/contract.json` lists the checked runs.
+
+## How the tools judge
+
+- **Readiness:** answers are `yes` / `partial` / `no` / `not_applicable`. Unanswered and not-applicable controls are excluded from the score and listed, never counted as zero. Scores use the script's control weights, an internal heuristic, not a regulatory measure; the overall score is the plain mean of assessed pillars. Each gap quotes your answer and notes and gives the fix.
+- **Incident:** a simplified reading of Commission Delegated Regulation (EU) 2024/1772 (2024): major = critical services affected AND (data losses OR two of clients, duration/downtime, geographic spread, economic impact). Thresholds are printed beside each criterion. Reputational impact is not an input; check it by hand and confirm against the legal text. Reporting stages follow DORA Art. 19(4); calendar dates are "latest" values and need `detection_time` / `classification_time`.
 
 ## References
 
@@ -70,7 +100,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 **In Scope:**
 - Readiness assessment against all 5 DORA pillars with per-pillar scoring
 - ICT incident classification per Article 18 criteria with major incident determination
-- Reporting deadline calculation (4-hour initial, 72-hour intermediate, 1-month final)
+- Reporting deadline calculation (4-hour initial, 72-hour intermediate, one-month final, computed as 30 days)
 - Incident notification template generation for competent authority submissions
 - Third-party risk management guidance including register template and contractual requirements
 - Resilience testing program design covering basic and advanced (TLPT) testing

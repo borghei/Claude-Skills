@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Spec Driven Workflow - Claude Skills</title>
-  <meta name="description" content="Run development from an executable specification with traceable requirement IDs and merge-time coverage gates. Use when starting a greenfield feature, reviving a stale spec, or gating merges on requir">
+  <meta name="description" content="Lints a markdown spec for ambiguity, assigns stable requirement IDs with drift detection, and reports spec-to-code coverage in both directions. Use when you have a spec (or a conversation to turn into">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/spec-driven-workflow.html">
   <meta property="og:title" content="Spec Driven Workflow - Claude Skills">
-  <meta property="og:description" content="Run development from an executable specification with traceable requirement IDs and merge-time coverage gates. Use when starting a greenfield feature, reviving a stale spec, or gating merges on requir">
+  <meta property="og:description" content="Lints a markdown spec for ambiguity, assigns stable requirement IDs with drift detection, and reports spec-to-code coverage in both directions. Use when you have a spec (or a conversation to turn into">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/spec-driven-workflow.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Spec Driven Workflow", "description": "Run development from an executable specification with traceable requirement IDs and merge-time coverage gates. Use when starting a greenfield feature, reviving a stale spec, or gating merges on requirement coverage.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/spec-driven-workflow.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Spec Driven Workflow", "description": "Lints a markdown spec for ambiguity, assigns stable requirement IDs with drift detection, and reports spec-to-code coverage in both directions. Use when you have a spec (or a conversation to turn into one) and need to check it is verifiable, freeze its IDs, or gate merges on requirement coverage.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/spec-driven-workflow.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Spec Driven Workflow</h1>
-    <p class="page-subtitle">Run development from an executable specification with traceable requirement IDs and merge-time coverage gates. Use when starting a greenfield feature, reviving a stale spec, or gating merges on requirement coverage.</p>
+    <p class="page-subtitle">Lints a markdown spec for ambiguity, assigns stable requirement IDs with drift detection, and reports spec-to-code coverage in both directions. Use when you have a spec (or a conversation to turn into one) and need to check it is verifiable, freeze its IDs, or gate merges on requirement coverage.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">specification</span><span class="tag">requirements</span><span class="tag">traceability</span><span class="tag">acceptance-criteria</span><span class="tag">process</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Spec Driven Workflow (Engineering domain).
 
-Run development from an executable specification with traceable requirement IDs and merge-time coverage gates. Use when starting a greenfield feature, reviving a stale spec, or gating merges on requirement coverage.
+Lints a markdown spec for ambiguity, assigns stable requirement IDs with drift detection, and reports spec-to-code coverage in both directions. Use when you have a spec (or a conversation to turn into one) and need to check it is verifiable, freeze its IDs, or gate merges on requirement coverage.
 
 Development where the specification is the source of truth and the code is its implementation, rather than a document that was true at kickoff and fiction by week three. The mechanism is unglamorous: every normative statement gets a stable ID, every
 
@@ -426,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Spec Driven Workflow (Engineering domain).
 
-Run development from an executable specification with traceable requirement IDs and merge-time coverage gates. Use when starting a greenfield feature, reviving a stale spec, or gating merges on requirement coverage.
+Lints a markdown spec for ambiguity, assigns stable requirement IDs with drift detection, and reports spec-to-code coverage in both directions. Use when you have a spec (or a conversation to turn into one) and need to check it is verifiable, freeze its IDs, or gate merges on requirement coverage.
 
 Development where the specification is the source of truth and the code is its implementation, rather than a document that was true at kickoff and fiction by week three. The mechanism is unglamorous: every normative statement gets a stable ID, every
 
@@ -508,13 +510,37 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
+Run from the repository root. Samples: `sound_*` (exit 0), `sample_*` / `flawed_*` (exit 1), `malformed_*` (exit 2).
+
 ```bash
-# Lint the spec, freeze IDs, then gate on coverage (lint and coverage exit 1 on the samples&#x27; deliberate flaws;
-# every tool exits 2 on bad input such as a missing file or invalid JSON)
 python3 engineering/spec-driven-workflow/scripts/spec_lint.py --spec engineering/spec-driven-workflow/assets/sample_spec.md
-python3 engineering/spec-driven-workflow/scripts/spec_parse.py --spec engineering/spec-driven-workflow/assets/sample_spec.md --format text
+python3 engineering/spec-driven-workflow/scripts/spec_parse.py --spec engineering/spec-driven-workflow/assets/sound_spec.md
 python3 engineering/spec-driven-workflow/scripts/trace_coverage.py --requirements engineering/spec-driven-workflow/assets/sample_requirements.json --index engineering/spec-driven-workflow/assets/sample_trace_index.json
 ```
+
+Real output of the first command (abridged):
+
+```
+assets/sample_spec.md: 13 normative statements, precision ratio 0.54
+  9 errors, 3 warnings
+
+L13    [error] unquantified-adjective
+        unmeasurable term(s): fast — replace with a number and unit
+        &gt; Keys must be fast to generate.
+        fix: Replace &quot;fast&quot; with a measurable target, e.g. &quot;within 200 ms at p95&quot; (pick the real number for your system) ...
+...
+FIX 12 issues (9 errors, 3 warnings) across 13 normative statements
+```
+
+## Exit codes
+
+All three tools: `0` clean, `1` findings to act on, `2` unusable input (missing file, empty
+file, a spec with no must/shall/should/may statement, invalid or empty JSON, not a directory).
+`--format json` is available on all three; the last text line is the verdict (`PASS` / `FIX n issues`).
+
+- `spec_lint.py`: 1 when errors exceed `--max-findings` (default 0) or the precision ratio is below `--min-precision`.
+- `spec_parse.py`: 1 when a requirement drifted against `--baseline`, or with `--require-acceptance` when a mandatory requirement has no acceptance criteria.
+- `trace_coverage.py`: 1 when mandatory coverage is below `--min-coverage` (default 1.0) or any orphan annotation exists.
 
 ## Workflows
 
@@ -543,7 +569,7 @@ worked rules: `references/conversation-capture-and-implementation-loop.md`, Part
 2. Attach given/when/then acceptance criteria directly beneath each requirement.
 3. Run the ambiguity linter. Fix every error before circulating the draft; errors are
    statements no engineer could implement without guessing.
-4. Re-run until the precision ratio clears 0.85. Below that, review meetings will be
+4. Re-run until the precision ratio clears 0.85 (a heuristic starting bar, not an industry standard). Below that, review meetings will be
    spent discovering ambiguity rather than discussing design.
 
 ```bash
@@ -552,7 +578,7 @@ python3 engineering/spec-driven-workflow/scripts/spec_lint.py \
   --max-findings 0 --min-precision 0.85 --format text
 ```
 
-The shipped sample scores 0.46 on purpose — it contains the exact failures the linter
+The shipped sample scores 0.54 on purpose — it contains the exact failures the linter
 is built to catch, so you can see each rule fire before pointing it at real work.
 
 ### Workflow 2 — Extract requirement IDs and freeze the baseline
@@ -646,6 +672,8 @@ Every requirement sits in one of four states. Only one is acceptable at merge.
 
 ### Coverage floors by requirement modality [RECOMMENDED]
 
+These floors are heuristics from practice, not a published standard; tune them to your risk.
+
 | Modality | Keyword | Coverage floor at merge |
 |----------|---------|------------------------|
 | Mandatory | must, shall | 1.0 — no exceptions; a mandatory requirement without a test is not implemented |
@@ -717,6 +745,10 @@ gets waived twice stops being read.
 | `assets/sample_spec.md` | Runnable sample spec containing both precise and deliberately ambiguous requirements |
 | `assets/sample_requirements.json` | Parsed baseline for the drift and coverage workflows |
 | `assets/sample_trace_index.json` | Prebuilt trace index exercising covered, untested, test-only, and orphan states |
+| `assets/sound_spec.md`, `sound_requirements.json`, `sound_trace_index.json` | Clean samples: lint, parse and coverage all pass |
+| `assets/flawed_baseline.json` | Baseline with one drifted fingerprint, makes `spec_parse.py --baseline` exit 1 |
+| `assets/malformed_spec.md`, `malformed_requirements.json` | Unusable input, tools exit 2 |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
 | `assets/spec-template.md` | Skeleton for a new specification with the required structure |
 
 ## Scope &amp; Limitations
@@ -771,7 +803,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Spec Driven Workflow&quot;**
-   - Description: &quot;Run development from an executable specification with traceable requirement IDs and merge-time coverage gates. Use when starting a greenfield feature, reviving a stale spec, or gating merges on requirement coverage.&quot;
+   - Description: &quot;Lints a markdown spec for ambiguity, assigns stable requirement IDs with drift detection, and reports spec-to-code coverage in both directions. Use when you have a spec (or a conversation to turn into one) and need to check it is verifiable, freeze its IDs, or gate merges on requirement coverage.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -835,13 +867,37 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
+Run from the repository root. Samples: `sound_*` (exit 0), `sample_*` / `flawed_*` (exit 1), `malformed_*` (exit 2).
+
 ```bash
-# Lint the spec, freeze IDs, then gate on coverage (lint and coverage exit 1 on the samples&#x27; deliberate flaws;
-# every tool exits 2 on bad input such as a missing file or invalid JSON)
 python3 engineering/spec-driven-workflow/scripts/spec_lint.py --spec engineering/spec-driven-workflow/assets/sample_spec.md
-python3 engineering/spec-driven-workflow/scripts/spec_parse.py --spec engineering/spec-driven-workflow/assets/sample_spec.md --format text
+python3 engineering/spec-driven-workflow/scripts/spec_parse.py --spec engineering/spec-driven-workflow/assets/sound_spec.md
 python3 engineering/spec-driven-workflow/scripts/trace_coverage.py --requirements engineering/spec-driven-workflow/assets/sample_requirements.json --index engineering/spec-driven-workflow/assets/sample_trace_index.json
 ```
+
+Real output of the first command (abridged):
+
+```
+assets/sample_spec.md: 13 normative statements, precision ratio 0.54
+  9 errors, 3 warnings
+
+L13    [error] unquantified-adjective
+        unmeasurable term(s): fast — replace with a number and unit
+        &gt; Keys must be fast to generate.
+        fix: Replace &quot;fast&quot; with a measurable target, e.g. &quot;within 200 ms at p95&quot; (pick the real number for your system) ...
+...
+FIX 12 issues (9 errors, 3 warnings) across 13 normative statements
+```
+
+## Exit codes
+
+All three tools: `0` clean, `1` findings to act on, `2` unusable input (missing file, empty
+file, a spec with no must/shall/should/may statement, invalid or empty JSON, not a directory).
+`--format json` is available on all three; the last text line is the verdict (`PASS` / `FIX n issues`).
+
+- `spec_lint.py`: 1 when errors exceed `--max-findings` (default 0) or the precision ratio is below `--min-precision`.
+- `spec_parse.py`: 1 when a requirement drifted against `--baseline`, or with `--require-acceptance` when a mandatory requirement has no acceptance criteria.
+- `trace_coverage.py`: 1 when mandatory coverage is below `--min-coverage` (default 1.0) or any orphan annotation exists.
 
 ## Workflows
 
@@ -870,7 +926,7 @@ worked rules: `references/conversation-capture-and-implementation-loop.md`, Part
 2. Attach given/when/then acceptance criteria directly beneath each requirement.
 3. Run the ambiguity linter. Fix every error before circulating the draft; errors are
    statements no engineer could implement without guessing.
-4. Re-run until the precision ratio clears 0.85. Below that, review meetings will be
+4. Re-run until the precision ratio clears 0.85 (a heuristic starting bar, not an industry standard). Below that, review meetings will be
    spent discovering ambiguity rather than discussing design.
 
 ```bash
@@ -879,7 +935,7 @@ python3 engineering/spec-driven-workflow/scripts/spec_lint.py \
   --max-findings 0 --min-precision 0.85 --format text
 ```
 
-The shipped sample scores 0.46 on purpose — it contains the exact failures the linter
+The shipped sample scores 0.54 on purpose — it contains the exact failures the linter
 is built to catch, so you can see each rule fire before pointing it at real work.
 
 ### Workflow 2 — Extract requirement IDs and freeze the baseline
@@ -973,6 +1029,8 @@ Every requirement sits in one of four states. Only one is acceptable at merge.
 
 ### Coverage floors by requirement modality [RECOMMENDED]
 
+These floors are heuristics from practice, not a published standard; tune them to your risk.
+
 | Modality | Keyword | Coverage floor at merge |
 |----------|---------|------------------------|
 | Mandatory | must, shall | 1.0 — no exceptions; a mandatory requirement without a test is not implemented |
@@ -1044,6 +1102,10 @@ gets waived twice stops being read.
 | `assets/sample_spec.md` | Runnable sample spec containing both precise and deliberately ambiguous requirements |
 | `assets/sample_requirements.json` | Parsed baseline for the drift and coverage workflows |
 | `assets/sample_trace_index.json` | Prebuilt trace index exercising covered, untested, test-only, and orphan states |
+| `assets/sound_spec.md`, `sound_requirements.json`, `sound_trace_index.json` | Clean samples: lint, parse and coverage all pass |
+| `assets/flawed_baseline.json` | Baseline with one drifted fingerprint, makes `spec_parse.py --baseline` exit 1 |
+| `assets/malformed_spec.md`, `malformed_requirements.json` | Unusable input, tools exit 2 |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
 | `assets/spec-template.md` | Skeleton for a new specification with the required structure |
 
 ## Scope &amp; Limitations
@@ -1098,7 +1160,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Spec Driven Workflow&quot;**
-   - Description: &quot;Run development from an executable specification with traceable requirement IDs and merge-time coverage gates. Use when starting a greenfield feature, reviving a stale spec, or gating merges on requirement coverage.&quot;
+   - Description: &quot;Lints a markdown spec for ambiguity, assigns stable requirement IDs with drift detection, and reports spec-to-code coverage in both directions. Use when you have a spec (or a conversation to turn into one) and need to check it is verifiable, freeze its IDs, or gate merges on requirement coverage.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1158,13 +1220,26 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python engineering/spec-driven-workflow/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code># Lint the spec, freeze IDs, then gate on coverage (lint and coverage exit 1 on the samples&#x27; deliberate flaws;
-# every tool exits 2 on bad input such as a missing file or invalid JSON)
-python3 engineering/spec-driven-workflow/scripts/spec_lint.py --spec engineering/spec-driven-workflow/assets/sample_spec.md
-python3 engineering/spec-driven-workflow/scripts/spec_parse.py --spec engineering/spec-driven-workflow/assets/sample_spec.md --format text
+  <h2>Quick Start</h2>Run from the repository root. Samples: `sound_*` (exit 0), `sample_*` / `flawed_*` (exit 1), `malformed_*` (exit 2).
+
+<pre><code>python3 engineering/spec-driven-workflow/scripts/spec_lint.py --spec engineering/spec-driven-workflow/assets/sample_spec.md
+python3 engineering/spec-driven-workflow/scripts/spec_parse.py --spec engineering/spec-driven-workflow/assets/sound_spec.md
 python3 engineering/spec-driven-workflow/scripts/trace_coverage.py --requirements engineering/spec-driven-workflow/assets/sample_requirements.json --index engineering/spec-driven-workflow/assets/sample_trace_index.json
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+
+Real output of the first command (abridged):
+
+<pre><code>assets/sample_spec.md: 13 normative statements, precision ratio 0.54
+  9 errors, 3 warnings
+
+L13    [error] unquantified-adjective
+        unmeasurable term(s): fast — replace with a number and unit
+        &gt; Keys must be fast to generate.
+        fix: Replace &quot;fast&quot; with a measurable target, e.g. &quot;within 200 ms at p95&quot; (pick the real number for your system) ...
+...
+FIX 12 issues (9 errors, 3 warnings) across 13 normative statements
+</code></pre>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/spec-driven-workflow/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

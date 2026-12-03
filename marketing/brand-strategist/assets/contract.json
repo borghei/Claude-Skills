@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/brand_health_dashboard.py",
+      "args": [
+        "assets/sample_survey.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/brand_health_dashboard.py",
+      "args": [
+        "assets/flawed_survey.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/brand_health_dashboard.py",
+      "args": [
+        "assets/malformed_survey.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/brand_health_dashboard.py",
+      "args": [
+        "assets/flawed_survey.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/positioning_map_generator.py",
+      "args": [
+        "assets/sample_map.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/positioning_map_generator.py",
+      "args": [
+        "assets/flawed_map.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/positioning_map_generator.py",
+      "args": [
+        "assets/malformed_map.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/positioning_map_generator.py",
+      "args": [
+        "assets/flawed_map.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/brand_architecture_analyzer.py",
+      "args": [
+        "assets/sample_portfolio.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/brand_architecture_analyzer.py",
+      "args": [
+        "assets/flawed_portfolio.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/brand_architecture_analyzer.py",
+      "args": [
+        "assets/malformed_portfolio.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/brand_architecture_analyzer.py",
+      "args": [
+        "assets/flawed_portfolio.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

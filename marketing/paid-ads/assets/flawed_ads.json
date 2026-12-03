@@ -1,0 +1,12 @@
+{
+  "ads": [
+    {"name": "RSA - payroll", "platform": "google",
+     "headlines": ["The Best Payroll Software for Restaurants!", "AMAZING Payroll Solutions!!"],
+     "descriptions": ["Our innovative, cutting-edge payroll solution seamlessly helps restaurants of every size manage their really complex payroll needs. Click here."]},
+    {"name": "Meta - fitness", "platform": "meta",
+     "headline": "Are you overweight and tired?",
+     "description": "Our revolutionary program is very powerful.",
+     "cta": "Learn more"},
+    {"name": "Placeholder", "platform": "linkedin", "headline": "asdf qwer zxcv", "description": "lorem ipsum dolor sit amet"}
+  ]
+}

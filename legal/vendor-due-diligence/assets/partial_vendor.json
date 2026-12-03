@@ -1,0 +1,4 @@
+{"vendor_name":"Partial Co",
+ "financial":{"annual_revenue":80000000,"years_in_business":12,"profitability":"profitable","audited_financials":true,"insurance_coverage":true},
+ "security":{"encryption_at_rest":true,"encryption_in_transit":true,"mfa_enforced":true,"pen_test_frequency":"annual","incident_response_plan":true,"soc2_type2":true,"zero_trust_architecture":false},
+ "operational":{"employee_count":400}}

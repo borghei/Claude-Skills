@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Vendor Management - Claude Skills</title>
-  <meta name="description" content="Vendor lifecycle — weighted selection scorecards, risk tiering, renewal and notice-deadline tracking, spend concentration, and SLA credits. Use when selecting a vendor, preparing a renewal, or reviewi">
+  <meta name="description" content="Vendor lifecycle: weighted selection scorecards, risk tiering, renewal and notice-deadline tracking, spend concentration, and SLA credits, run on your own JSON. Use when selecting a vendor, finding no">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/business-operations/vendor-management.html">
   <meta property="og:title" content="Vendor Management - Claude Skills">
-  <meta property="og:description" content="Vendor lifecycle — weighted selection scorecards, risk tiering, renewal and notice-deadline tracking, spend concentration, and SLA credits. Use when selecting a vendor, preparing a renewal, or reviewi">
+  <meta property="og:description" content="Vendor lifecycle: weighted selection scorecards, risk tiering, renewal and notice-deadline tracking, spend concentration, and SLA credits, run on your own JSON. Use when selecting a vendor, finding no">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/business-operations/vendor-management.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Vendor Management", "description": "Vendor lifecycle — weighted selection scorecards, risk tiering, renewal and notice-deadline tracking, spend concentration, and SLA credits. Use when selecting a vendor, preparing a renewal, or reviewing a vendor portfolio.", "applicationCategory": "Business Operations", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/business-operations/vendor-management.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Vendor Management", "description": "Vendor lifecycle: weighted selection scorecards, risk tiering, renewal and notice-deadline tracking, spend concentration, and SLA credits, run on your own JSON. Use when selecting a vendor, finding notice deadlines before a renewal, reviewing a vendor portfolio, or claiming SLA credits.", "applicationCategory": "Business Operations", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/business-operations/vendor-management.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Vendor Management</h1>
-    <p class="page-subtitle">Vendor lifecycle — weighted selection scorecards, risk tiering, renewal and notice-deadline tracking, spend concentration, and SLA credits. Use when selecting a vendor, preparing a renewal, or reviewing a vendor portfolio.</p>
+    <p class="page-subtitle">Vendor lifecycle: weighted selection scorecards, risk tiering, renewal and notice-deadline tracking, spend concentration, and SLA credits, run on your own JSON. Use when selecting a vendor, finding notice deadlines before a renewal, reviewing a vendor portfolio, or claiming SLA credits.</p>
     <div class="badge-bar"><span class="badge badge-domain">Business Operations</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">vendor-management</span><span class="tag">procurement</span><span class="tag">sla</span><span class="tag">renewal</span><span class="tag">third-party-risk</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Vendor Management (Business Operations domain).
 
-Vendor lifecycle — weighted selection scorecards, risk tiering, renewal and notice-deadline tracking, spend concentration, and SLA credits. Use when selecting a vendor, preparing a renewal, or reviewing a vendor portfolio.
+Vendor lifecycle: weighted selection scorecards, risk tiering, renewal and notice-deadline tracking, spend concentration, and SLA credits, run on your own JSON. Use when selecting a vendor, finding notice deadlines before a renewal, reviewing a vendor portfolio, or claiming SLA credits.
 
 Covers the vendor lifecycle from selection to exit. Two failures dominate this discipline: tiering vendors by spend rather than by blast radius, and losing every point of renewal leverage to a missed notice deadline. This skill is built
 
@@ -401,9 +403,9 @@ Covers the vendor lifecycle from selection to exit. Two failures dominate this d
 - — Select a vendor
 - — Review the portfolio
 - — Run an SLA review
+- Exit codes
+- Real output
 - Risk tiering [PROVEN]
-- Where renewal leverage comes from [PROVEN]
-- Renewal calendar [PROVEN]
 
 ## Frameworks &amp; Templates You Know
 - Decision frameworks
@@ -426,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Vendor Management (Business Operations domain).
 
-Vendor lifecycle — weighted selection scorecards, risk tiering, renewal and notice-deadline tracking, spend concentration, and SLA credits. Use when selecting a vendor, preparing a renewal, or reviewing a vendor portfolio.
+Vendor lifecycle: weighted selection scorecards, risk tiering, renewal and notice-deadline tracking, spend concentration, and SLA credits, run on your own JSON. Use when selecting a vendor, finding notice deadlines before a renewal, reviewing a vendor portfolio, or claiming SLA credits.
 
 Covers the vendor lifecycle from selection to exit. Two failures dominate this discipline: tiering vendors by spend rather than by blast radius, and losing every point of renewal leverage to a missed notice deadline. This skill is built
 
@@ -434,9 +436,9 @@ Covers the vendor lifecycle from selection to exit. Two failures dominate this d
 - — Select a vendor
 - — Review the portfolio
 - — Run an SLA review
+- Exit codes
+- Real output
 - Risk tiering [PROVEN]
-- Where renewal leverage comes from [PROVEN]
-- Renewal calendar [PROVEN]
 
 ## Frameworks &amp; Templates You Know
 - Decision frameworks
@@ -515,7 +517,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 python3 business-operations/vendor-management/scripts/vendor_scorecard.py \
-  --input business-operations/vendor-management/assets/sample_vendor_candidates.json \
+  business-operations/vendor-management/assets/sample_vendor_candidates.json \
   --format text
 ```
 
@@ -529,7 +531,7 @@ python3 business-operations/vendor-management/scripts/vendor_scorecard.py \
 
 ```bash
 python3 business-operations/vendor-management/scripts/portfolio_analyzer.py \
-  --input business-operations/vendor-management/assets/sample_portfolio.json \
+  business-operations/vendor-management/assets/sample_portfolio.json \
   --format text
 ```
 
@@ -543,9 +545,36 @@ python3 business-operations/vendor-management/scripts/portfolio_analyzer.py \
 
 ```bash
 python3 business-operations/vendor-management/scripts/sla_report.py \
-  --input business-operations/vendor-management/assets/sample_sla.json \
+  business-operations/vendor-management/assets/sample_sla.json \
   --format json
 ```
+
+### Exit codes
+
+All three scripts: `0` clean, `1` findings to act on, `2` unusable input (one-line message on stderr,
+never a traceback). Input is a positional JSON path or `--input`; `--format text|json` (`--json` is an alias).
+Required fields are never defaulted: a missing `annual_spend`, `notice_days`, `data_classification`,
+`direction`, `annual_contract_value` or criterion `weight` is exit 2. Optional risk modifiers
+(`has_alternative: false`, `network_access`, `subprocessors`, `non_adequate_jurisdiction`, `small_vendor`)
+add points only when stated.
+
+### Real output
+
+The flawed portfolio sample (`assets/flawed_portfolio.json`) has a locked auto-renewal, an unowned
+contract and a 34% single-vendor share. Run it with `python3 business-operations/vendor-management/scripts/portfolio_analyzer.py business-operations/vendor-management/assets/flawed_portfolio.json`:
+
+```
+  2. Beacon Payroll: LOCKED — notice window missed, auto-renews (74,000/year, renews 2026-08-15, 60d notice).
+     Rule: notice deadline within 30 days or already passed (internal heuristic)
+     Fix:  Notice date 2026-06-16 has passed. Ask the vendor in writing for a short extension ...
+  5. Sentry Cloud Hosting is 34% of total vendor spend (420,000 of 1,247,000).
+     Rule: single-vendor share above 25% (internal heuristic)
+FIX 7 issue(s)            # exit code 1
+```
+
+The sound samples (`assets/sample_*.json`) print `PASS: no findings` and exit 0; the
+`assets/malformed_*.json` files exit 2. Thresholds (30-day notice window, 25% single-vendor share,
+HHI bands, 5% tie gap) are internal heuristics, labelled as such in each finding.
 
 ## Decision frameworks
 
@@ -650,9 +679,12 @@ contract lets you add seats mid-term and forbids reducing them.
 | `references/renewal-negotiation-leverage.md` | Renewal calendar, ranked leverage sources, terms beyond price, making SLAs bite, negotiation sequence, exit execution |
 | `assets/vendor-selection-scorecard.md` | Selection deliverable: must-haves, weighted criteria with anchors, stability check, risk tier, commercial position |
 | `assets/vendor-review-template.md` | Business review: SLA performance, usage vs entitlement, risk checks, renewal plan with milestone dates |
-| `assets/sample_vendor_candidates.json` | Four candidates including one disqualified on a must-have and a near-tie between the top two |
-| `assets/sample_portfolio.json` | Ten-vendor portfolio with a locked auto-renewal, an unowned contract, and a consolidation candidate |
-| `assets/sample_sla.json` | Five metrics in both directions with credit tiers, a capped credit total, and a degrading trend |
+| `assets/sample_*.json` | Sound inputs for each script (exit 0) |
+| `assets/flawed_vendor_candidates.json` | Four candidates: one disqualified on a must-have, a near-tie, a weight-sensitive leader (exit 1) |
+| `assets/flawed_portfolio.json` | Ten-vendor portfolio with a locked auto-renewal, an unowned contract, and a consolidation candidate (exit 1) |
+| `assets/flawed_sla.json` | Five metrics in both directions with credit tiers, a capped credit total, and a degrading trend (exit 1) |
+| `assets/malformed_*.json` | Inputs with missing required fields (exit 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope &amp; Limitations
 
@@ -700,7 +732,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Vendor Management&quot;**
-   - Description: &quot;Vendor lifecycle — weighted selection scorecards, risk tiering, renewal and notice-deadline tracking, spend concentration, and SLA credits. Use when selecting a vendor, preparing a renewal, or reviewing a vendor portfolio.&quot;
+   - Description: &quot;Vendor lifecycle: weighted selection scorecards, risk tiering, renewal and notice-deadline tracking, spend concentration, and SLA credits, run on your own JSON. Use when selecting a vendor, finding notice deadlines before a renewal, reviewing a vendor portfolio, or claiming SLA credits.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -771,7 +803,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 python3 business-operations/vendor-management/scripts/vendor_scorecard.py \
-  --input business-operations/vendor-management/assets/sample_vendor_candidates.json \
+  business-operations/vendor-management/assets/sample_vendor_candidates.json \
   --format text
 ```
 
@@ -785,7 +817,7 @@ python3 business-operations/vendor-management/scripts/vendor_scorecard.py \
 
 ```bash
 python3 business-operations/vendor-management/scripts/portfolio_analyzer.py \
-  --input business-operations/vendor-management/assets/sample_portfolio.json \
+  business-operations/vendor-management/assets/sample_portfolio.json \
   --format text
 ```
 
@@ -799,9 +831,36 @@ python3 business-operations/vendor-management/scripts/portfolio_analyzer.py \
 
 ```bash
 python3 business-operations/vendor-management/scripts/sla_report.py \
-  --input business-operations/vendor-management/assets/sample_sla.json \
+  business-operations/vendor-management/assets/sample_sla.json \
   --format json
 ```
+
+### Exit codes
+
+All three scripts: `0` clean, `1` findings to act on, `2` unusable input (one-line message on stderr,
+never a traceback). Input is a positional JSON path or `--input`; `--format text|json` (`--json` is an alias).
+Required fields are never defaulted: a missing `annual_spend`, `notice_days`, `data_classification`,
+`direction`, `annual_contract_value` or criterion `weight` is exit 2. Optional risk modifiers
+(`has_alternative: false`, `network_access`, `subprocessors`, `non_adequate_jurisdiction`, `small_vendor`)
+add points only when stated.
+
+### Real output
+
+The flawed portfolio sample (`assets/flawed_portfolio.json`) has a locked auto-renewal, an unowned
+contract and a 34% single-vendor share. Run it with `python3 business-operations/vendor-management/scripts/portfolio_analyzer.py business-operations/vendor-management/assets/flawed_portfolio.json`:
+
+```
+  2. Beacon Payroll: LOCKED — notice window missed, auto-renews (74,000/year, renews 2026-08-15, 60d notice).
+     Rule: notice deadline within 30 days or already passed (internal heuristic)
+     Fix:  Notice date 2026-06-16 has passed. Ask the vendor in writing for a short extension ...
+  5. Sentry Cloud Hosting is 34% of total vendor spend (420,000 of 1,247,000).
+     Rule: single-vendor share above 25% (internal heuristic)
+FIX 7 issue(s)            # exit code 1
+```
+
+The sound samples (`assets/sample_*.json`) print `PASS: no findings` and exit 0; the
+`assets/malformed_*.json` files exit 2. Thresholds (30-day notice window, 25% single-vendor share,
+HHI bands, 5% tie gap) are internal heuristics, labelled as such in each finding.
 
 ## Decision frameworks
 
@@ -906,9 +965,12 @@ contract lets you add seats mid-term and forbids reducing them.
 | `references/renewal-negotiation-leverage.md` | Renewal calendar, ranked leverage sources, terms beyond price, making SLAs bite, negotiation sequence, exit execution |
 | `assets/vendor-selection-scorecard.md` | Selection deliverable: must-haves, weighted criteria with anchors, stability check, risk tier, commercial position |
 | `assets/vendor-review-template.md` | Business review: SLA performance, usage vs entitlement, risk checks, renewal plan with milestone dates |
-| `assets/sample_vendor_candidates.json` | Four candidates including one disqualified on a must-have and a near-tie between the top two |
-| `assets/sample_portfolio.json` | Ten-vendor portfolio with a locked auto-renewal, an unowned contract, and a consolidation candidate |
-| `assets/sample_sla.json` | Five metrics in both directions with credit tiers, a capped credit total, and a degrading trend |
+| `assets/sample_*.json` | Sound inputs for each script (exit 0) |
+| `assets/flawed_vendor_candidates.json` | Four candidates: one disqualified on a must-have, a near-tie, a weight-sensitive leader (exit 1) |
+| `assets/flawed_portfolio.json` | Ten-vendor portfolio with a locked auto-renewal, an unowned contract, and a consolidation candidate (exit 1) |
+| `assets/flawed_sla.json` | Five metrics in both directions with credit tiers, a capped credit total, and a degrading trend (exit 1) |
+| `assets/malformed_*.json` | Inputs with missing required fields (exit 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope &amp; Limitations
 
@@ -956,7 +1018,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Vendor Management&quot;**
-   - Description: &quot;Vendor lifecycle — weighted selection scorecards, risk tiering, renewal and notice-deadline tracking, spend concentration, and SLA credits. Use when selecting a vendor, preparing a renewal, or reviewing a vendor portfolio.&quot;
+   - Description: &quot;Vendor lifecycle: weighted selection scorecards, risk tiering, renewal and notice-deadline tracking, spend concentration, and SLA credits, run on your own JSON. Use when selecting a vendor, finding notice deadlines before a renewal, reviewing a vendor portfolio, or claiming SLA credits.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1017,7 +1079,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python business-operations/vendor-management/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Business Operations</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/capacity-planner.html" class="skill-card" style="text-decoration:none"><h3>Capacity Planner</h3><p>Headcount and delivery-capacity planning — effective capacity from raw headcount,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/internal-comms.html" class="skill-card" style="text-decoration:none"><h3>Internal Comms</h3><p>Plan, sequence, and pressure-test internal announcements before they send. Use when announcing a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/knowledge-ops.html" class="skill-card" style="text-decoration:none"><h3>Knowledge Ops</h3><p>Audit and repair an internal knowledge base — staleness, ownership gaps, orphans, duplication,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/process-mapper.html" class="skill-card" style="text-decoration:none"><h3>Process Mapper</h3><p>Map, measure and improve business processes — SIPOC and swimlane capture, cycle-time and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/procurement-optimizer.html" class="skill-card" style="text-decoration:none"><h3>Procurement Optimizer</h3><p>Cut software and services spend through seat-utilisation analysis, redundant-tool detection, and...</p></a></div>
+  <h2>Related Skills in Business Operations</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/capacity-planner.html" class="skill-card" style="text-decoration:none"><h3>Capacity Planner</h3><p>Turns a team roster JSON into effective delivery hours, finds the cut line where a prioritised...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/internal-comms.html" class="skill-card" style="text-decoration:none"><h3>Internal Comms</h3><p>Audits an internal announcement draft for the five required elements, jargon and reading level;...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/knowledge-ops.html" class="skill-card" style="text-decoration:none"><h3>Knowledge Ops</h3><p>Audit and repair an internal knowledge base — staleness, ownership gaps, orphans, duplication,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/process-mapper.html" class="skill-card" style="text-decoration:none"><h3>Process Mapper</h3><p>Map, measure and improve business processes — SIPOC and swimlane capture, cycle-time and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-operations/procurement-optimizer.html" class="skill-card" style="text-decoration:none"><h3>Procurement Optimizer</h3><p>Cut software spend through seat-utilisation analysis, redundant-tool detection and...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/business-operations/vendor-management/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

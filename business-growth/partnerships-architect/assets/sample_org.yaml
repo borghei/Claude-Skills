@@ -1,0 +1,8 @@
+name: Acme Analytics
+stage: growth
+icp_segment: mid-market
+target_active_partners: 25
+year1_budget: 600000
+cost_assumptions:
+  channel_manager_cost: 180000
+  portal_build: 90000

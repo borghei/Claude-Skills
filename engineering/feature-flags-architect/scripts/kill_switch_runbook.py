@@ -7,17 +7,27 @@ covering when to flip, how to flip, expected behavior, validation steps, and
 post-incident actions. Designed so anyone on oncall can flip the switch without
 paging the feature owner.
 
-Stdlib only. Markdown or JSON output.
+Every value in the runbook comes from your arguments. Owner team, oncall
+rotation and console URL are required (no placeholders). Numeric flip triggers
+appear only when you pass them; without them the runbook says they are unset.
+
+Exit codes: 0 runbook generated, 2 unusable arguments (missing or malformed).
+
+Stdlib only. Markdown (text) or JSON output.
 
 Usage:
-    python3 kill_switch_runbook.py --flag ops.recs.kill_switch --feature recommendations --dependency recs-svc --oncall sre-rotation
-    python3 kill_switch_runbook.py --flag ops.payments.psp_v2.kill --feature 'PSP v2 payment flow' --dependency 'PSP-v2 vendor API' --oncall payments-oncall --fail-mode closed --format json
+    python3 kill_switch_runbook.py --flag ops.recs.kill_switch --feature Recommendations --dependency recs-svc \\
+        --owner-team recs-team --oncall recs-oncall --flag-console-url https://flags.example.com/flags/ops.recs.kill_switch
+    python3 kill_switch_runbook.py --flag ops.payments.psp_v2.kill --feature 'PSP v2 payment flow' --dependency 'PSP-v2 vendor API' \\
+        --owner-team payments --oncall payments-oncall --flag-console-url https://flags.example.com/f/psp --fail-mode closed \\
+        --error-threshold-pct 5 --error-window-min 3 --format json
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from dataclasses import dataclass, asdict, field
 from datetime import datetime, timezone
@@ -49,11 +59,19 @@ class Runbook:
 def build_runbook(args: argparse.Namespace) -> Runbook:
     is_fail_open = args.fail_mode == "open"
 
-    when_to_flip = [
-        f"Error rate on `{args.dependency}` exceeds {args.error_threshold_pct}% for {args.error_window_min}+ minutes",
-        f"p99 latency on `{args.dependency}` exceeds {args.latency_threshold_ms}ms for {args.error_window_min}+ minutes",
+    window = f"{args.error_window_min:g}+ minutes" if args.error_window_min is not None else "the agreed window"
+    when_to_flip = []
+    if args.error_threshold_pct is not None:
+        when_to_flip.append(f"Error rate on `{args.dependency}` exceeds {args.error_threshold_pct:g}% for {window}")
+    else:
+        when_to_flip.append(f"Error-rate trigger NOT SET (pass --error-threshold-pct): agree a number with {args.owner_team} before relying on this runbook")
+    if args.latency_threshold_ms is not None:
+        when_to_flip.append(f"p99 latency on `{args.dependency}` exceeds {args.latency_threshold_ms:g}ms for {window}")
+    else:
+        when_to_flip.append("Latency trigger NOT SET (pass --latency-threshold-ms)")
+    when_to_flip += [
         f"`{args.dependency}` is reporting a service-status incident or scheduled outage",
-        f"Customer support is seeing > 5 tickets in 1h tagged with the {args.feature_name} feature",
+        f"Customer support reports a cluster of tickets tagged with the {args.feature_name} feature",
         "An on-call decision to mitigate during a broader incident, when this dependency is implicated",
     ]
     if args.extra_when:
@@ -63,7 +81,7 @@ def build_runbook(args: argparse.Namespace) -> Runbook:
         f"Open the flag console: {args.flag_console_url}",
         f"Locate flag: `{args.flag_name}`",
         "Set the value to **OFF** (this disables the feature; the fallback path activates)",
-        f"Justification field: `Incident <INC-ID> — flipping per runbook for {args.feature_name}`",
+        f"Justification field: enter the real incident ticket ID and one line of reason (feature: {args.feature_name})",
         "Save the change. Confirm the change appears in the audit log.",
     ]
 
@@ -89,14 +107,14 @@ def build_runbook(args: argparse.Namespace) -> Runbook:
 
     validation = [
         f"Within 2 minutes: confirm `{args.dependency}` request rate drops to ~0 in your monitoring tool.",
-        f"Within 2 minutes: confirm fallback path is active (via specific metric/log query — fill in per environment).",
-        f"Confirm error rate on the parent feature returns to ≤ baseline within {args.error_window_min} minutes.",
+        f"Within 2 minutes: confirm the flag console shows `{args.flag_name}` evaluating OFF and the fallback path's request count is rising.",
+        f"Confirm error rate on the parent feature returns to baseline within {window.replace('+ minutes', ' minutes')}.",
         "If validation fails, escalate (see Escalation section).",
     ]
 
     when_to_flip_back = [
-        f"`{args.dependency}` reports healthy via its `/health` endpoint for 30+ minutes",
-        f"Error rate on `{args.dependency}` is at baseline for 30+ minutes",
+        f"`{args.dependency}` reports healthy on its health check for a sustained period (30 minutes is a heuristic starting point; set your own)",
+        f"Error rate on `{args.dependency}` is back at baseline for that same period",
         "Underlying root-cause is identified and remediated (e.g., vendor outage resolved, hotfix deployed)",
         "Manual sign-off by oncall lead — do not auto-unflip",
         "Customer-comms plan executed if customers were notified during the outage",
@@ -105,7 +123,7 @@ def build_runbook(args: argparse.Namespace) -> Runbook:
     post_flip = [
         "File an incident ticket (or update the existing one) with: flip time, flipped-by, justification.",
         f"Notify {args.owner_team} channel with summary.",
-        "Schedule blameless post-mortem within 5 business days for any flip lasting > 30 min.",
+        "Schedule a blameless post-mortem for any flip that lasted long enough to affect customers (suggested: > 30 min, heuristic).",
         "Update this runbook if the procedure differed from documented (PR to the runbook repo).",
         "Add a 'flag flip event' marker on relevant dashboards for future correlation.",
     ]
@@ -144,7 +162,7 @@ def build_runbook(args: argparse.Namespace) -> Runbook:
         escalation=escalation,
         metadata={
             "generated_at": datetime.now(timezone.utc).isoformat(),
-            "runbook_version": "1.0",
+            "runbook_version": "1.1",
         },
     )
 
@@ -215,7 +233,7 @@ def render_markdown(r: Runbook) -> str:
     out.append("")
     out.append("## Test schedule")
     out.append("")
-    out.append("This kill switch must be tested to remain trustworthy:")
+    out.append("This kill switch must be tested to remain trustworthy (suggested cadence, heuristic):")
     out.append("")
     out.append("| Cadence | Where | Action |")
     out.append("|---------|-------|--------|")
@@ -227,8 +245,16 @@ def render_markdown(r: Runbook) -> str:
     return "\n".join(out)
 
 
+class _OneLineParser(argparse.ArgumentParser):
+    """Argument errors print one line and exit 2 (no usage dump)."""
+
+    def error(self, message):
+        print(f"error: {message}", file=sys.stderr)
+        sys.exit(2)
+
+
 def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
+    p = _OneLineParser(
         description="Generate a kill-switch runbook for a feature flag",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
@@ -237,8 +263,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--feature", dest="feature_name", required=True, help="Human name of the feature, e.g. 'Recommendations'")
     p.add_argument("--description", help="One-paragraph description of what the feature does")
     p.add_argument("--dependency", required=True, help="External dependency being gated, e.g. recs-svc, payment-vendor")
-    p.add_argument("--owner-team", default="unknown-team", help="Team that owns the feature")
-    p.add_argument("--oncall", dest="oncall_rotation", default="platform-oncall", help="Oncall rotation name")
+    p.add_argument("--owner-team", required=True, help="Team that owns the feature")
+    p.add_argument("--oncall", dest="oncall_rotation", required=True, help="Oncall rotation name")
     p.add_argument(
         "--fail-mode",
         choices=["open", "closed"],
@@ -247,31 +273,66 @@ def parse_args() -> argparse.Namespace:
     )
     p.add_argument(
         "--flag-console-url",
-        default="https://<your-flag-console>/flags/<flag-key>",
-        help="URL to the flag in your flag console",
+        required=True,
+        help="http(s) URL of the flag in your flag console",
     )
-    p.add_argument("--error-threshold-pct", type=float, default=10.0, help="Error %% that triggers flip (default: 10)")
-    p.add_argument("--latency-threshold-ms", type=int, default=2000, help="p99 latency ms that triggers flip (default: 2000)")
-    p.add_argument("--error-window-min", type=int, default=5, help="Minutes of sustained breach before flipping (default: 5)")
+    p.add_argument("--error-threshold-pct", type=float, default=None, help="Error %% that triggers a flip (omit to leave unset)")
+    p.add_argument("--latency-threshold-ms", type=float, default=None, help="p99 latency ms that triggers a flip (omit to leave unset)")
+    p.add_argument("--error-window-min", type=float, default=None, help="Minutes of sustained breach before flipping (omit to leave unset)")
     p.add_argument("--dashboards", nargs="*", help="Override the related dashboards list")
     p.add_argument("--extra-when", nargs="*", help="Additional 'when to flip' conditions")
-    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text", help="Output format (default: text, which is markdown)")
+    p.add_argument("--json", action="store_true", help="Alias for --format json")
     p.add_argument("--output", help="Output file path")
     return p.parse_args()
 
 
+def check_args(args: argparse.Namespace) -> str | None:
+    """Return a one-line problem, or None when the arguments are usable."""
+    for name in ("flag_name", "feature_name", "dependency", "owner_team", "oncall_rotation"):
+        v = getattr(args, name)
+        if not v.strip():
+            return f"--{name.replace('_name', '').replace('_rotation', '').replace('_', '-')} must not be empty"
+    if re.search(r"\s", args.flag_name):
+        return f"--flag {args.flag_name!r} must not contain spaces"
+    url = args.flag_console_url.strip()
+    if not re.match(r"^https?://[^\s<>]+$", url):
+        return f"--flag-console-url {args.flag_console_url!r} must be a real http(s) URL without placeholders like <...>"
+    if args.error_threshold_pct is not None and not 0 < args.error_threshold_pct <= 100:
+        return "--error-threshold-pct must be above 0 and at most 100"
+    for name in ("latency_threshold_ms", "error_window_min"):
+        v = getattr(args, name)
+        if v is not None and v <= 0:
+            return f"--{name.replace('_', '-')} must be above 0"
+    return None
+
+
 def main() -> int:
     args = parse_args()
+    if args.json:
+        args.format = "json"
+    problem = check_args(args)
+    if problem:
+        print(f"error: {problem}", file=sys.stderr)
+        return 2
+    args.flag_console_url = args.flag_console_url.strip()
     runbook = build_runbook(args)
+    verdict = f"PASS: runbook generated for `{args.flag_name}` (fail-{args.fail_mode}, owner {args.owner_team}, oncall {args.oncall_rotation})"
+    unset = [n for n, v in (("error threshold", args.error_threshold_pct), ("latency threshold", args.latency_threshold_ms)) if v is None]
+    if unset:
+        verdict += f"; {' and '.join(unset)} unset, so the flip triggers are incomplete"
     if args.format == "json":
-        out = json.dumps(asdict(runbook), indent=2)
+        data = asdict(runbook)
+        data["verdict"] = verdict
+        out = json.dumps(data, indent=2)
     else:
         out = render_markdown(runbook)
     if args.output:
-        Path(args.output).write_text(out)
+        Path(args.output).write_text(out, encoding="utf-8")
         print(f"wrote {args.output}", file=sys.stderr)
+        print(verdict)
     else:
-        print(out)
+        print(out if args.format == "json" else out + "\n\n" + verdict)
     return 0
 
 

@@ -1,322 +1,187 @@
 #!/usr/bin/env python3
-"""
-Security Posture Scorer - Assess organizational security maturity.
+"""Security posture scorer: self-assessed NIST CSF 2.0 control maturity (0-4) and
+Zero Trust pillar checklists, read from a JSON file.
 
-Scores security posture across NIST CSF 2.0 functions (Govern, Identify, Protect,
-Detect, Respond, Recover) and CISA Zero Trust pillars. Produces board-ready
-security health report with prioritized remediation roadmap.
+Exit codes: 0 no control below maturity 2, 1 gaps found, 2 unusable input.
+Weights, the maturity-2 threshold and the stage cut-offs are internal heuristics.
 """
-
 import argparse
 import json
 import sys
-from datetime import datetime
 
+THRESHOLD = 2  # internal heuristic: below "Developing" is a gap
 
-NIST_CSF_FUNCTIONS = {
-    "govern": {
-        "weight": 0.15,
-        "controls": [
-            {"id": "GV-1", "name": "Security policy documented", "description": "Formal security policy exists, approved by leadership"},
-            {"id": "GV-2", "name": "Risk management strategy", "description": "Risk appetite defined and communicated"},
-            {"id": "GV-3", "name": "Roles and responsibilities", "description": "Security roles clearly defined with accountability"},
-            {"id": "GV-4", "name": "Supply chain risk policy", "description": "Vendor security requirements documented"},
-            {"id": "GV-5", "name": "Security reporting to leadership", "description": "Regular board/exec security reporting cadence"},
-        ]
-    },
-    "identify": {
-        "weight": 0.15,
-        "controls": [
-            {"id": "ID-1", "name": "Asset inventory", "description": "Complete inventory of hardware, software, data assets"},
-            {"id": "ID-2", "name": "Data classification", "description": "Data classified by sensitivity (public, internal, confidential, restricted)"},
-            {"id": "ID-3", "name": "Risk assessment", "description": "Annual risk assessment with quantified ALE"},
-            {"id": "ID-4", "name": "Vulnerability management", "description": "Regular vulnerability scanning with SLA-based patching"},
-            {"id": "ID-5", "name": "Threat modeling", "description": "Threat models for critical systems"},
-        ]
-    },
-    "protect": {
-        "weight": 0.25,
-        "controls": [
-            {"id": "PR-1", "name": "MFA enforcement", "description": "MFA required for all users on all systems"},
-            {"id": "PR-2", "name": "Endpoint protection (EDR)", "description": "EDR deployed on all endpoints"},
-            {"id": "PR-3", "name": "Encryption at rest", "description": "All sensitive data encrypted at rest (AES-256)"},
-            {"id": "PR-4", "name": "Encryption in transit", "description": "TLS 1.2+ for all data in transit"},
-            {"id": "PR-5", "name": "Access control (RBAC)", "description": "Role-based access with least privilege"},
-            {"id": "PR-6", "name": "Security awareness training", "description": "Annual training with phishing simulations"},
-            {"id": "PR-7", "name": "Backup and recovery", "description": "Regular backups tested for restoration"},
-            {"id": "PR-8", "name": "Network segmentation", "description": "Production isolated from corporate network"},
-        ]
-    },
-    "detect": {
-        "weight": 0.20,
-        "controls": [
-            {"id": "DE-1", "name": "Centralized logging", "description": "All critical systems send logs to SIEM"},
-            {"id": "DE-2", "name": "Alerting rules", "description": "Detection rules for common attack patterns"},
-            {"id": "DE-3", "name": "Anomaly detection", "description": "Behavioral analytics for user/network anomalies"},
-            {"id": "DE-4", "name": "Penetration testing", "description": "Annual pen test by qualified third party"},
-            {"id": "DE-5", "name": "Monitoring 24/7", "description": "Security monitoring with defined on-call rotation"},
-        ]
-    },
-    "respond": {
-        "weight": 0.15,
-        "controls": [
-            {"id": "RS-1", "name": "Incident response plan", "description": "Documented IR plan with severity classification"},
-            {"id": "RS-2", "name": "IR team defined", "description": "Named incident response team with contact info"},
-            {"id": "RS-3", "name": "Tabletop exercises", "description": "Annual IR tabletop exercise conducted"},
-            {"id": "RS-4", "name": "Communication plan", "description": "Stakeholder notification procedures defined"},
-            {"id": "RS-5", "name": "Forensic capability", "description": "Ability to preserve evidence and investigate"},
-        ]
-    },
-    "recover": {
-        "weight": 0.10,
-        "controls": [
-            {"id": "RC-1", "name": "Recovery plan", "description": "Documented recovery procedures for critical systems"},
-            {"id": "RC-2", "name": "RTO/RPO defined", "description": "Recovery objectives set and communicated"},
-            {"id": "RC-3", "name": "DR testing", "description": "Disaster recovery tested within last 12 months"},
-            {"id": "RC-4", "name": "Lessons learned", "description": "Post-incident reviews conducted and tracked"},
-        ]
-    },
+# id: (function, name, fix)
+CONTROLS = {
+    "GV-1": ("govern", "Security policy documented", "Write and have leadership sign a one-page security policy; record the approval date."),
+    "GV-2": ("govern", "Risk management strategy", "Set a written risk appetite as a dollar ALE threshold (see risk_register_manager.py)."),
+    "GV-3": ("govern", "Roles and responsibilities", "Name an accountable owner for each of identity, vulnerability, incident and vendor risk."),
+    "GV-4": ("govern", "Supply chain risk policy", "Adopt a vendor tiering policy with a minimum evidence bar per tier (SOC 2 Type II or ISO 27001 for Tier 1)."),
+    "GV-5": ("govern", "Security reporting to leadership", "Schedule a quarterly security report with posture, risk register and incident count."),
+    "ID-1": ("identify", "Asset inventory", "Export assets from cloud, MDM and identity provider into one register with an owner column."),
+    "ID-2": ("identify", "Data classification", "Define four classes (public, internal, confidential, restricted) and label the top 10 data stores."),
+    "ID-3": ("identify", "Risk assessment", "Run an ALE risk register with at least 10 risks and review it annually."),
+    "ID-4": ("identify", "Vulnerability management", "Scan weekly and set patch SLAs (critical 7 days, high 30, medium 90)."),
+    "ID-5": ("identify", "Threat modeling", "Threat-model the one system holding your most sensitive data first (STRIDE worksheet)."),
+    "PR-1": ("protect", "MFA enforcement", "Enforce MFA in the identity provider for 100% of users; phishing-resistant keys for admins."),
+    "PR-2": ("protect", "Endpoint protection (EDR)", "Deploy EDR through MDM to every laptop and server; report unmanaged devices weekly."),
+    "PR-3": ("protect", "Encryption at rest", "Turn on provider-managed encryption for every database, bucket and backup; verify with a config scan."),
+    "PR-4": ("protect", "Encryption in transit", "Require TLS 1.2+ at load balancers and redirect plain HTTP."),
+    "PR-5": ("protect", "Access control (RBAC)", "Run a quarterly access review of admin and production roles; remove standing admin."),
+    "PR-6": ("protect", "Security awareness training", "Assign annual training and run a quarterly phishing simulation; track completion."),
+    "PR-7": ("protect", "Backup and recovery", "Take daily backups to a separate account and do one full restore test this quarter."),
+    "PR-8": ("protect", "Network segmentation", "Separate production from corporate networks; allow access only through a bastion or ZTNA."),
+    "DE-1": ("detect", "Centralized logging", "Ship identity, cloud audit and endpoint logs to one store with 12 months retention."),
+    "DE-2": ("detect", "Alerting rules", "Add alerts for impossible travel, new admin, disabled MFA and mass download."),
+    "DE-3": ("detect", "Anomaly detection", "Enable the identity provider's risk-based sign-in detection and route it to on-call."),
+    "DE-4": ("detect", "Penetration testing", "Commission an annual third-party pen test and track findings to closure."),
+    "DE-5": ("detect", "Monitoring 24/7", "Define an on-call rotation for security alerts or contract an MDR provider."),
+    "RS-1": ("respond", "Incident response plan", "Write an IR plan with P0-P3 severities, owners and notification clocks."),
+    "RS-2": ("respond", "IR team defined", "Name the IR lead, deputy, legal and comms contacts with phone numbers."),
+    "RS-3": ("respond", "Tabletop exercises", "Run a 90-minute ransomware tabletop and file the actions."),
+    "RS-4": ("respond", "Communication plan", "Draft customer, regulator and board notification templates in advance."),
+    "RS-5": ("respond", "Forensic capability", "Agree an incident-response retainer and document how to snapshot disks and preserve logs."),
+    "RC-1": ("recover", "Recovery plan", "Document restore steps for the five most critical systems."),
+    "RC-2": ("recover", "RTO/RPO defined", "Record an RTO and RPO per critical system and get business sign-off."),
+    "RC-3": ("recover", "DR testing", "Run a DR failover test and record measured RTO."),
+    "RC-4": ("recover", "Lessons learned", "Hold a blameless review within 10 days of every incident; track actions to closure."),
 }
-
-ZERO_TRUST_PILLARS = {
-    "identity": {"controls": ["MFA enforcement", "SSO", "Privileged access management", "Identity governance"], "weight": 0.25},
-    "devices": {"controls": ["EDR", "Device compliance", "Patch management", "Mobile device management"], "weight": 0.20},
-    "networks": {"controls": ["Micro-segmentation", "ZTNA/SDP", "DNS filtering", "DDoS protection"], "weight": 0.15},
-    "applications": {"controls": ["SAST/DAST", "WAF", "API security", "Container security"], "weight": 0.20},
-    "data": {"controls": ["Classification", "DLP", "Encryption", "Rights management"], "weight": 0.20},
+WEIGHTS = {"govern": 0.15, "identify": 0.15, "protect": 0.25, "detect": 0.20, "respond": 0.15, "recover": 0.10}
+ZT = {
+    "identity": ["MFA enforcement", "SSO", "Privileged access management", "Identity governance"],
+    "devices": ["EDR", "Device compliance", "Patch management", "Mobile device management"],
+    "networks": ["Micro-segmentation", "ZTNA/SDP", "DNS filtering", "DDoS protection"],
+    "applications": ["SAST/DAST", "WAF", "API security", "Container security"],
+    "data": ["Classification", "DLP", "Encryption", "Rights management"],
 }
-
-MATURITY_LEVELS = {
-    0: {"label": "Ad Hoc", "description": "No formal processes"},
-    1: {"label": "Initial", "description": "Some processes defined but inconsistent"},
-    2: {"label": "Developing", "description": "Processes defined and partially implemented"},
-    3: {"label": "Managed", "description": "Processes implemented and measured"},
-    4: {"label": "Optimized", "description": "Continuous improvement, fully automated where possible"},
-}
+LABELS = ["Ad Hoc", "Initial", "Developing", "Managed", "Optimized"]
 
 
-def score_posture(data: dict) -> dict:
-    """Score security posture across all frameworks."""
-    control_scores = data.get("controls", {})
-    zt_scores = data.get("zero_trust", {})
+class Bad(Exception):
+    pass
 
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "company": data.get("company", "Company"),
-        "overall_score": 0,
-        "overall_maturity": 0,
-        "maturity_label": "",
-        "nist_csf_scores": {},
-        "zero_trust_scores": {},
-        "critical_gaps": [],
-        "quick_wins": [],
-        "remediation_roadmap": [],
-        "board_summary": {},
+
+def load(path):
+    try:
+        text = open(path, encoding="utf-8").read()
+    except (OSError, UnicodeDecodeError) as e:
+        raise Bad(f"cannot read {path}: {e}")
+    if not text.strip():
+        raise Bad(f"{path} is empty")
+    try:
+        data = json.loads(text)
+    except ValueError as e:
+        raise Bad(f"{path} is not valid JSON: {e}")
+    if not isinstance(data, dict) or not isinstance(data.get("controls"), dict) or not data["controls"]:
+        raise Bad('expected a JSON object with a non-empty "controls" object, e.g. {"controls": {"PR-1": 3}}')
+    return data
+
+
+def assess(data):
+    raw = data["controls"]
+    unknown = sorted(k for k in raw if k not in CONTROLS)
+    scores = {}
+    for k, v in raw.items():
+        if k in CONTROLS:
+            if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 4:
+                raise Bad(f'control {k}: maturity must be an integer 0-4, got {v!r}')
+            scores[k] = v
+    if not scores:
+        raise Bad("no recognised control IDs (expected " + ", ".join(list(CONTROLS)[:4]) + ", ...)")
+    funcs, findings, wsum, wtot = {}, [], 0.0, 0.0
+    for fn, w in WEIGHTS.items():
+        ids = [i for i, c in CONTROLS.items() if c[0] == fn]
+        got = [i for i in ids if i in scores]
+        missing = [i for i in ids if i not in scores]
+        avg = sum(scores[i] for i in got) / len(got) if got else None
+        funcs[fn] = {"assessed": len(got), "total": len(ids), "not_assessed": missing,
+                     "maturity": None if avg is None else round(avg, 2),
+                     "score_pct": None if avg is None else round(avg / 4 * 100, 1), "weight": w}
+        if avg is not None:
+            wsum += avg / 4 * 100 * w
+            wtot += w
+        for i in got:
+            if scores[i] < THRESHOLD:
+                sev = "critical" if fn in ("protect", "detect") and scores[i] == 0 else "high" if scores[i] == 0 else "medium"
+                findings.append({"control": i, "function": fn, "severity": sev,
+                                 "evidence": f'{i} "{CONTROLS[i][1]}" scored {scores[i]} (threshold {THRESHOLD}, internal heuristic)',
+                                 "fix": CONTROLS[i][2]})
+    findings.sort(key=lambda f: ({"critical": 0, "high": 1, "medium": 2}[f["severity"]], f["control"]))
+    zt, zt_pct, zt_w = {}, 0.0, 0.0
+    ztin = data.get("zero_trust") if isinstance(data.get("zero_trust"), dict) else {}
+    zw = {"identity": .25, "devices": .20, "networks": .15, "applications": .20, "data": .20}
+    for p, names in ZT.items():
+        pin = ztin.get(p)
+        if not isinstance(pin, dict) or not any(n in pin for n in names):
+            zt[p] = {"status": "not assessed"}
+            continue
+        done = [n for n in names if pin.get(n) is True]
+        pct = len(done) / len(names) * 100
+        zt[p] = {"implemented": len(done), "total": len(names), "pct": round(pct, 1),
+                 "missing": [n for n in names if pin.get(n) is not True]}
+        zt_pct += pct * zw[p]
+        zt_w += zw[p]
+    cov = len(scores)
+    return {
+        "company": data.get("company"),
+        "read": {"controls_scored": cov, "controls_total": len(CONTROLS), "unrecognised_ids": unknown,
+                 "zero_trust_pillars_assessed": sum(1 for z in zt.values() if "pct" in z)},
+        "overall_score": round(wsum / wtot, 1) if wtot else None,
+        "overall_maturity": LABELS[min(4, round(wsum / wtot / 25))] if wtot else None,
+        "coverage_note": None if cov == len(CONTROLS) else f"{len(CONTROLS) - cov} controls not assessed and excluded from the score; the score covers only what you reported.",
+        "functions": funcs, "zero_trust": zt,
+        "zero_trust_pct": round(zt_pct / zt_w, 1) if zt_w else None,
+        "findings": findings,
     }
 
-    # Score NIST CSF functions
-    total_weighted = 0
-    for func_name, func_config in NIST_CSF_FUNCTIONS.items():
-        func_total = 0
-        func_count = 0
-        gaps = []
-        for ctrl in func_config["controls"]:
-            score = control_scores.get(ctrl["id"], 0)  # 0-4 maturity
-            func_total += score
-            func_count += 1
-            if score < 2:
-                gaps.append({"control": ctrl["id"], "name": ctrl["name"], "current": score, "description": ctrl["description"]})
 
-        avg_maturity = func_total / func_count if func_count > 0 else 0
-        pct_score = avg_maturity / 4 * 100
-        weighted = pct_score * func_config["weight"]
-        total_weighted += weighted
-
-        results["nist_csf_scores"][func_name] = {
-            "maturity": round(avg_maturity, 1),
-            "score_pct": round(pct_score, 1),
-            "weight": func_config["weight"],
-            "weighted_score": round(weighted, 1),
-            "controls_assessed": func_count,
-            "gaps": gaps,
-        }
-
-        # Critical gaps (Protect and Detect are highest priority)
-        for gap in gaps:
-            severity = "critical" if func_name in ["protect", "detect"] and gap["current"] == 0 else "high" if gap["current"] == 0 else "medium"
-            results["critical_gaps"].append({
-                "function": func_name,
-                "control": gap["control"],
-                "name": gap["name"],
-                "current_maturity": gap["current"],
-                "severity": severity,
-            })
-
-    results["overall_score"] = round(total_weighted, 1)
-    overall_maturity = total_weighted / 25  # Convert to 0-4 scale
-    results["overall_maturity"] = round(overall_maturity, 1)
-    results["maturity_label"] = MATURITY_LEVELS.get(round(overall_maturity), {}).get("label", "Unknown")
-
-    # Zero Trust scoring
-    zt_total = 0
-    for pillar, config in ZERO_TRUST_PILLARS.items():
-        pillar_scores = zt_scores.get(pillar, {})
-        implemented = sum(1 for c in config["controls"] if pillar_scores.get(c, False))
-        total = len(config["controls"])
-        pct = (implemented / total * 100) if total > 0 else 0
-        stage = "Optimal" if pct >= 90 else "Advanced" if pct >= 65 else "Initial" if pct >= 30 else "Traditional"
-        zt_total += pct * config["weight"]
-        results["zero_trust_scores"][pillar] = {
-            "implemented": implemented,
-            "total": total,
-            "pct": round(pct, 1),
-            "stage": stage,
-        }
-    results["zero_trust_overall_pct"] = round(zt_total, 1)
-
-    # Quick wins (low effort, high impact)
-    for gap in results["critical_gaps"]:
-        if gap["current_maturity"] == 0 and gap["name"] in ["MFA enforcement", "Backup and recovery", "Security awareness training", "Incident response plan"]:
-            results["quick_wins"].append({
-                "control": gap["name"],
-                "effort": "Low-Medium",
-                "impact": "High",
-                "timeline": "2-4 weeks",
-            })
-
-    # Remediation roadmap
-    sorted_gaps = sorted(results["critical_gaps"], key=lambda x: {"critical": 0, "high": 1, "medium": 2}.get(x["severity"], 3))
-    phase = 1
-    for i, gap in enumerate(sorted_gaps[:12]):
-        if i < 4:
-            phase = 1
-            timeline = "Month 1-2"
-        elif i < 8:
-            phase = 2
-            timeline = "Month 3-4"
-        else:
-            phase = 3
-            timeline = "Month 5-6"
-        results["remediation_roadmap"].append({
-            "phase": phase,
-            "timeline": timeline,
-            "control": gap["name"],
-            "function": gap["function"],
-            "severity": gap["severity"],
-            "target_maturity": 3,
-        })
-
-    # Board summary
-    critical_count = sum(1 for g in results["critical_gaps"] if g["severity"] == "critical")
-    results["board_summary"] = {
-        "posture_score": f"{results['overall_score']:.0f}/100",
-        "maturity_level": f"{results['maturity_label']} ({results['overall_maturity']:.1f}/4.0)",
-        "critical_gaps": critical_count,
-        "zero_trust_progress": f"{results['zero_trust_overall_pct']:.0f}%",
-        "top_risk": sorted_gaps[0]["name"] if sorted_gaps else "None identified",
-        "recommendation": "Immediate action on critical gaps" if critical_count > 2 else "Continue maturity improvement" if results["overall_score"] < 70 else "Strong posture - maintain and optimize",
-    }
-
-    return results
-
-
-def format_text(results: dict) -> str:
-    """Format as human-readable report."""
-    lines = [
-        "=" * 68,
-        "SECURITY POSTURE ASSESSMENT",
-        "=" * 68,
-        f"Company: {results['company']}",
-        f"Date: {results['timestamp'][:10]}",
-        f"Overall Score: {results['overall_score']:.0f}/100  |  Maturity: {results['maturity_label']} ({results['overall_maturity']:.1f}/4.0)",
-        "",
-        "NIST CSF 2.0 FUNCTION SCORES:",
-        f"{'Function':<12} {'Maturity':>9} {'Score':>7} {'Weighted':>9} {'Gaps':>5}",
-        "-" * 50,
-    ]
-
-    for func, data in results["nist_csf_scores"].items():
-        gap_count = len(data["gaps"])
-        lines.append(
-            f"{func.title():<12} {data['maturity']:>7.1f}/4 {data['score_pct']:>6.0f}% {data['weighted_score']:>8.1f} {gap_count:>5}"
-        )
-
-    lines.extend(["", "ZERO TRUST MATURITY:"])
-    for pillar, data in results["zero_trust_scores"].items():
-        bar_len = int(data["pct"] / 5)
-        bar = "#" * bar_len + "." * (20 - bar_len)
-        lines.append(f"  {pillar.title():<15} [{bar}] {data['pct']:>5.0f}% ({data['stage']})")
-
-    if results["critical_gaps"]:
-        lines.extend(["", "CRITICAL GAPS (top 5):"])
-        for gap in results["critical_gaps"][:5]:
-            lines.append(f"  [{gap['severity'].upper():<8}] {gap['function'].title()}/{gap['name']} (maturity: {gap['current_maturity']}/4)")
-
-    if results["quick_wins"]:
-        lines.extend(["", "QUICK WINS:"])
-        for qw in results["quick_wins"]:
-            lines.append(f"  -> {qw['control']} ({qw['timeline']}, {qw['impact']} impact)")
-
-    if results["remediation_roadmap"]:
-        lines.extend(["", "REMEDIATION ROADMAP:"])
-        current_phase = 0
-        for item in results["remediation_roadmap"]:
-            if item["phase"] != current_phase:
-                current_phase = item["phase"]
-                lines.append(f"  Phase {current_phase} ({item['timeline']}):")
-            lines.append(f"    - {item['control']} [{item['severity']}]")
-
-    bs = results["board_summary"]
-    lines.extend([
-        "",
-        "BOARD SUMMARY:",
-        f"  Score: {bs['posture_score']}  |  Maturity: {bs['maturity_level']}",
-        f"  Critical Gaps: {bs['critical_gaps']}  |  Zero Trust: {bs['zero_trust_progress']}",
-        f"  Top Risk: {bs['top_risk']}",
-        f"  Recommendation: {bs['recommendation']}",
-        "",
-        "=" * 68,
-    ])
-
-    return "\n".join(lines)
-
-
-def main():
-    parser = argparse.ArgumentParser(description="Score organizational security posture")
-    parser.add_argument("--input", "-i", help="JSON file with control assessments")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    if args.input:
-        with open(args.input) as f:
-            data = json.load(f)
+def render(r):
+    f = r["findings"]
+    out = ["# Security posture", "", f"Company: {r['company'] or 'not given'}",
+           f"Read: {r['read']['controls_scored']}/{r['read']['controls_total']} controls scored; "
+           f"{r['read']['zero_trust_pillars_assessed']}/5 Zero Trust pillars"]
+    if r["read"]["unrecognised_ids"]:
+        out.append("Ignored unknown IDs: " + ", ".join(r["read"]["unrecognised_ids"]))
+    out.append(f"Self-assessed score: {r['overall_score']}/100 ({r['overall_maturity']}); weights are internal heuristics")
+    if r["coverage_note"]:
+        out.append("Note: " + r["coverage_note"])
+    out += ["", "| Function | Assessed | Maturity (0-4) | Score |", "|---|---|---|---|"]
+    for k, v in r["functions"].items():
+        out.append(f"| {k} | {v['assessed']}/{v['total']} | {v['maturity'] if v['maturity'] is not None else 'n/a'} | {str(v['score_pct']) + '%' if v['score_pct'] is not None else 'not assessed'} |")
+    out += ["", "Zero Trust: " + (f"{r['zero_trust_pct']}% of assessed checks" if r["zero_trust_pct"] is not None else "not assessed")]
+    for p, v in r["zero_trust"].items():
+        out.append(f"- {p}: " + (v["status"] if "status" in v else f"{v['implemented']}/{v['total']} (missing: {', '.join(v['missing']) or 'none'})"))
+    if f:
+        out += ["", "## Findings"]
+        for x in f:
+            out.append(f"- [{x['severity'].upper()}] {x['evidence']}. Fix: {x['fix']}")
+        out += ["", "## Next actions"]
+        for i, x in enumerate(f[:3], 1):
+            out.append(f"{i}. {x['fix']}")
+        out += ["", f"FIX {len(f)} control gap(s)"]
     else:
-        # Demo data - realistic Series B company
-        data = {
-            "company": "SaaSCo",
-            "controls": {
-                "GV-1": 3, "GV-2": 2, "GV-3": 2, "GV-4": 1, "GV-5": 2,
-                "ID-1": 2, "ID-2": 1, "ID-3": 2, "ID-4": 3, "ID-5": 1,
-                "PR-1": 4, "PR-2": 3, "PR-3": 3, "PR-4": 4, "PR-5": 2, "PR-6": 2, "PR-7": 3, "PR-8": 1,
-                "DE-1": 2, "DE-2": 2, "DE-3": 1, "DE-4": 3, "DE-5": 1,
-                "RS-1": 3, "RS-2": 3, "RS-3": 1, "RS-4": 2, "RS-5": 1,
-                "RC-1": 2, "RC-2": 2, "RC-3": 1, "RC-4": 1,
-            },
-            "zero_trust": {
-                "identity": {"MFA enforcement": True, "SSO": True, "Privileged access management": False, "Identity governance": False},
-                "devices": {"EDR": True, "Device compliance": True, "Patch management": True, "Mobile device management": False},
-                "networks": {"Micro-segmentation": False, "ZTNA/SDP": False, "DNS filtering": True, "DDoS protection": True},
-                "applications": {"SAST/DAST": True, "WAF": True, "API security": False, "Container security": False},
-                "data": {"Classification": False, "DLP": False, "Encryption": True, "Rights management": False},
-            },
-        }
+        out += ["", "PASS: every assessed control is at maturity 2 or above"]
+    return "\n".join(out)
 
-    results = score_posture(data)
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Score self-assessed security posture from a JSON file of control maturities (0-4).")
+    ap.add_argument("input_pos", nargs="?", help="JSON file (same as --input)")
+    ap.add_argument("--input", "-i", help="JSON file with {'controls': {'PR-1': 3, ...}, 'zero_trust': {...}}")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    a = ap.parse_args(argv)
+    path = a.input or a.input_pos
+    try:
+        if not path:
+            raise Bad("no input file given (use --input FILE)")
+        r = assess(load(path))
+    except Bad as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else render(r))
+    return 1 if r["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

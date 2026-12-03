@@ -12,7 +12,7 @@ Report the overall status and health of a workflow execution. Provides a compact
 ### Step 1: Load Session
 
 ```bash
-python scripts/session_manager.py status --session <session-id>
+python3 scripts/session_manager.py status --session <session-id>
 ```
 
 ### Step 2: Compute Metrics

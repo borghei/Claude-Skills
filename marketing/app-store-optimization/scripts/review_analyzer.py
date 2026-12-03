@@ -1,6 +1,18 @@
+#!/usr/bin/env python3
 """
-Review analysis module for App Store Optimization.
-Analyzes user reviews for sentiment, issues, and feature requests.
+Review analysis for App Store Optimization.
+Reads your exported reviews and reports sentiment, issue categories (crashes, bugs, performance),
+feature requests and the month-over-month trend, with reply templates for the top issue.
+
+Usage:
+    python3 review_analyzer.py reviews.csv
+    python3 review_analyzer.py reviews.json --format json --app-name TaskFlow
+
+Input: CSV with columns id, date (YYYY-MM-DD), rating (1-5), text; or a JSON list of objects with
+those keys (or {"app_name": "...", "reviews": [...]}). Keyword matching is an internal heuristic,
+not a language model: read the quoted reviews before acting.
+
+Exit codes: 0 no high-severity issue and sentiment not concerning, 1 findings, 2 unusable input.
 """
 
 from typing import Dict, List, Any, Optional, Tuple
@@ -442,10 +454,10 @@ class ReviewAnalyzer:
             return 'very_positive'
         elif positive > 50:
             return 'positive'
+        elif negative > 50:  # checked before > 30, otherwise 'critical' could never be returned
+            return 'critical'
         elif negative > 30:
             return 'concerning'
-        elif negative > 50:
-            return 'critical'
         else:
             return 'mixed'
 
@@ -712,3 +724,163 @@ def analyze_reviews(
         'issues_identified': analyzer.identify_issues(reviews),
         'feature_requests': analyzer.find_feature_requests(reviews)
     }
+
+
+# --------------------------------------------------------------------------- command line
+
+TEMPLATE_FOR = {'crashes': 'crash', 'bugs': 'bug', 'performance': 'negative_general',
+                'compatibility': 'negative_general'}
+NOUN_FOR = {'crashes': 'crash', 'bugs': 'bug', 'performance': 'slowdown', 'compatibility': 'problem'}
+
+
+def main() -> int:
+    from aso_cli import InputError, base_parser, build_report, clip, emit, finding, is_blank, load_input, number
+
+    parser = base_parser(
+        "Analyze exported app reviews: sentiment, issues, feature requests and trend.",
+        "reviews file: .csv (id,date,rating,text) or .json list",
+    )
+    parser.add_argument('--app-name', help='app name used in reply templates (default: from JSON or "your app")')
+    parser.add_argument('--rating-threshold', type=int, default=3,
+                        help='only reviews at or below this rating are scanned for issues (default 3)')
+    parser.add_argument('--min-mentions', type=int, default=3,
+                        help='mentions needed for a word or phrase to count as a theme (default 3)')
+    args = parser.parse_args()
+    if not 1 <= args.rating_threshold <= 5:
+        raise InputError('--rating-threshold must be 1-5')
+    if args.min_mentions < 1:
+        raise InputError('--min-mentions must be at least 1')
+
+    data = load_input(args.input, csv_ok=True)
+    app_name = args.app_name
+    if isinstance(data, dict) and '__csv_columns__' in data:
+        cols = data['__csv_columns__']
+        if 'rating' not in cols or 'text' not in cols:
+            raise InputError(f"CSV needs 'rating' and 'text' columns; found {', '.join(cols)}")
+        rows = data['rows']
+    elif isinstance(data, dict) and isinstance(data.get('reviews'), list):
+        rows = data['reviews']
+        app_name = app_name or data.get('app_name')
+    elif isinstance(data, list):
+        rows = data
+    else:
+        raise InputError('JSON input must be a list of reviews or {"reviews": [...]}')
+    app_name = str(app_name or 'your app')
+
+    reviews: List[Dict[str, Any]] = []
+    not_read: List[str] = []
+    for i, r in enumerate(rows, 1):
+        if not isinstance(r, dict):
+            not_read.append(f"review {i}: not an object")
+            continue
+        text = r.get('text')
+        try:
+            rating = number(r.get('rating'), 'rating', int, 1, 5)
+        except ValueError as exc:
+            not_read.append(f"review {r.get('id') or i}: {exc}")
+            continue
+        if is_blank(text):
+            not_read.append(f"review {r.get('id') or i}: text is missing")
+            continue
+        reviews.append({'id': str(r.get('id') or i), 'date': str(r.get('date') or ''),
+                        'rating': rating, 'text': str(text)})
+    if not reviews:
+        raise InputError(f"no review in {args.input} has both a 1-5 rating and text")
+
+    analyzer = ReviewAnalyzer(app_name)
+    sentiment = analyzer.analyze_sentiment(reviews)
+    themes = analyzer.extract_common_themes(reviews, args.min_mentions)
+    issues = analyzer.identify_issues(reviews, args.rating_threshold)
+    requests = analyzer.find_feature_requests(reviews)
+
+    by_month: Dict[str, List[Dict[str, Any]]] = {}
+    for r in reviews:
+        if re.match(r'^\d{4}-\d{2}', r['date']):
+            by_month.setdefault(r['date'][:7], []).append(r)
+    trend = analyzer.track_sentiment_trends(dict(sorted(by_month.items()))) if len(by_month) >= 2 else None
+
+    findings: List[Dict[str, Any]] = []
+    for item in issues['top_issues']:
+        if item['priority'] not in ('critical', 'high'):
+            continue
+        cat = item['category']
+        example = issues['categorized_issues'][cat][0]
+        ids = ', '.join(i['review_id'] for i in issues['categorized_issues'][cat][:5])
+        findings.append(finding(
+            f"issue-{cat}", f"reviews {ids}",
+            f"{item['count']} review(s), avg {item['average_rating']} stars, e.g. \"{clip(example['text'], 110)}\"",
+            f"severity {item['severity_score']} > 40 = {item['priority']} (severity = % of reviews x 10 + "
+            f"(5 - avg rating) x 10)",
+            f"Reproduce the {NOUN_FOR[cat]} in review {example['review_id']} (keywords: {', '.join(example['issue_keywords'])}), "
+            f"ship the fix, then reply to reviews {ids} with the '{TEMPLATE_FOR[cat]}' template below.",
+            impact=5 if item['priority'] == 'critical' else 4, heuristic=True))
+    if sentiment['sentiment_trend'] in ('concerning', 'critical'):
+        neg = [d for d in sentiment['detailed_sentiments'] if d['sentiment'] == 'negative']
+        findings.append(finding(
+            'negative-sentiment', 'all reviews',
+            f"{sentiment['sentiment_distribution']['negative']}% negative "
+            f"(e.g. \"{clip(neg[0]['text_preview'], 90) if neg else ''}\")",
+            'more than 30% negative is concerning, more than 50% critical',
+            'Fix the top issue above first, then reply to every 1-2 star review from the last 30 days.',
+            impact=3, heuristic=True))
+    if trend and trend['trend_direction'] == 'declining':
+        first, last = trend['trend_data'][0], trend['trend_data'][-1]
+        findings.append(finding(
+            'declining-trend', f"{first['period']} -> {last['period']}",
+            f"avg rating {first['average_rating']} -> {last['average_rating']}, positive "
+            f"{first['positive_percentage']}% -> {last['positive_percentage']}%",
+            'rating down > 0.2 and positive share down > 5 points',
+            f"Diff the release shipped before {last['period']} against the issues quoted above and roll back or "
+            f"hotfix the change that introduced them.", impact=4, heuristic=True))
+    if not_read:
+        findings.append(finding('unreadable-rows', args.input, f"{len(not_read)} review(s) skipped",
+                                'every row needs a 1-5 rating and text',
+                                'Fix or remove the rows listed under "Could not read" and re-run.', impact=1))
+
+    flagged = [i['category'] for i in issues['top_issues'] if i['priority'] in ('critical', 'high')]
+    kinds = list(dict.fromkeys(TEMPLATE_FOR[c] for c in flagged)) or ['positive']
+    templates = [t for k in kinds for t in analyzer.generate_response_templates(k)]
+    result = {
+        'average_rating': sentiment['average_rating'],
+        'sentiment_distribution': sentiment['sentiment_distribution'],
+        'sentiment_trend': sentiment['sentiment_trend'],
+        'issues': issues['top_issues'],
+        'themes': themes['identified_themes'],
+        'common_phrases': themes['common_phrases'][:10],
+        'feature_requests': [{'theme': c['feature_theme'], 'count': c['request_count'],
+                              'example': c['examples'][0]['request_text']}
+                             for c in requests['prioritized_requests'][:5]],
+        'monthly_trend': trend['trend_data'] if trend else None,
+        'reply_templates': [{'scenario': t['scenario'], 'template': t['template'].replace('[app_name]', app_name)}
+                            for t in templates],
+        'method_note': ('sentiment = 60% star rating + 40% keyword counts; issues and requests are keyword '
+                        'matches; with few reviews one report can saturate severity at 100. Internal heuristic.'),
+    }
+    report = build_report('review_analyzer', args.input,
+                          {'rows': len(rows), 'reviews analyzed': len(reviews), 'months': len(by_month)},
+                          not_read, findings, result)
+
+    def render(r: Dict[str, Any]) -> List[str]:
+        d = r['sentiment_distribution']
+        out = [f"Average rating {r['average_rating']}; sentiment {d['positive']}% positive, {d['neutral']}% neutral, "
+               f"{d['negative']}% negative ({r['sentiment_trend']})"]
+        if r['issues']:
+            out.append('Issues: ' + '; '.join(f"{i['category']} x{i['count']} ({i['priority']})" for i in r['issues']))
+        if r['feature_requests']:
+            out.append('Feature requests:')
+            out.extend(f"  - \"{clip(f['example'], 90)}\" ({f['count']})" for f in r['feature_requests'])
+        if r['monthly_trend']:
+            out.append('By month: ' + ', '.join(f"{t['period']} avg {t['average_rating']}" for t in r['monthly_trend']))
+        out.append('')
+        out.append('Reply templates (paste-ready; fill the [brackets]):')
+        for t in r['reply_templates']:
+            out.append(f"  {t['scenario']}: {t['template']}")
+        out.append(r['method_note'])
+        return out
+
+    return emit(report, args.format, render)
+
+
+if __name__ == '__main__':
+    from aso_cli import run
+    run(main)

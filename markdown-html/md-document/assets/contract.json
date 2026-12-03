@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/md_render.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/crossref_auditor.py",
+      "args": [
+        "--input",
+        "assets/sample_document.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/md_to_html.py",
+      "args": [
+        "--input",
+        "assets/sample_document.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/crossref_auditor.py",
+      "args": [
+        "--input",
+        "assets/flawed_document.md"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/md_to_html.py",
+      "args": [
+        "--input",
+        "assets/flawed_document.md"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/crossref_auditor.py",
+      "args": [
+        "--input",
+        "assets/malformed_document.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/md_to_html.py",
+      "args": [
+        "--input",
+        "assets/malformed_document.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/crossref_auditor.py",
+      "args": [
+        "--input",
+        "assets/flawed_document.md",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/md_to_html.py",
+      "args": [
+        "--input",
+        "assets/flawed_document.md",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/md_to_html.py",
+      "args": [
+        "--input",
+        "assets/sample_document.md",
+        "--out",
+        "build/report.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/print_profile.py",
+      "args": [
+        "--input",
+        "assets/sample_print_profile.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/print_profile.py",
+      "args": [
+        "--input",
+        "assets/minimal_print_profile.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/print_profile.py",
+      "args": [
+        "--input",
+        "assets/malformed_print_profile.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/print_profile.py",
+      "args": [
+        "--input",
+        "assets/sample_print_profile.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

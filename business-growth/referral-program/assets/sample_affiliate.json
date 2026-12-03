@@ -1,0 +1,6 @@
+{"business": {"avg_monthly_revenue_per_customer": 60, "avg_customer_lifetime_months": 24, "gross_margin_pct": 80},
+ "program": {"commission_type": "recurring", "cookie_window_days": 30, "tiers": [
+   {"name": "Standard", "min_conversions": 0, "commission_pct": 20},
+   {"name": "Silver", "min_conversions": 10, "commission_pct": 25},
+   {"name": "Gold", "min_conversions": 25, "commission_pct": 30}]},
+ "partners": [{"name": "Acme Reviews", "monthly_conversions": 6, "total_conversions": 14, "active_customers": 30}]}

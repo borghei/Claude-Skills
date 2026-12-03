@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Tech Contract Negotiation - Claude Skills</title>
-  <meta name="description" content="Negotiation frameworks for technology services agreements, B2B contracts, and professional services deals. Use when reviewing or negotiating tech contracts.">
+  <meta name="description" content="Classifies a technology contract draft clause by clause as provider-favorable, balanced or client-favorable (quoting each term with an opening ask) and scores deal complexity into a tier. Use when you">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/legal/tech-contract-negotiation.html">
   <meta property="og:title" content="Tech Contract Negotiation - Claude Skills">
-  <meta property="og:description" content="Negotiation frameworks for technology services agreements, B2B contracts, and professional services deals. Use when reviewing or negotiating tech contracts.">
+  <meta property="og:description" content="Classifies a technology contract draft clause by clause as provider-favorable, balanced or client-favorable (quoting each term with an opening ask) and scores deal complexity into a tier. Use when you">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/legal/tech-contract-negotiation.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Tech Contract Negotiation", "description": "Negotiation frameworks for technology services agreements, B2B contracts, and professional services deals. Use when reviewing or negotiating tech contracts.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/tech-contract-negotiation.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Tech Contract Negotiation", "description": "Classifies a technology contract draft clause by clause as provider-favorable, balanced or client-favorable (quoting each term with an opening ask) and scores deal complexity into a tier. Use when you receive a vendor or client draft for a SaaS, services or B2B technology deal and need to know what to push back on, or when sizing the effort and approvals for a deal.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/tech-contract-negotiation.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Tech Contract Negotiation</h1>
-    <p class="page-subtitle">Negotiation frameworks for technology services agreements, B2B contracts, and professional services deals. Use when reviewing or negotiating tech contracts.</p>
+    <p class="page-subtitle">Classifies a technology contract draft clause by clause as provider-favorable, balanced or client-favorable (quoting each term with an opening ask) and scores deal complexity into a tier. Use when you receive a vendor or client draft for a SaaS, services or B2B technology deal and need to know what to push back on, or when sizing the effort and approvals for a deal.</p>
     <div class="badge-bar"><span class="badge badge-domain">Legal</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">contract-negotiation</span><span class="tag">technology-agreements</span><span class="tag">b2b</span><span class="tag">sla</span><span class="tag">indemnification</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Tech Contract Negotiation (Legal domain).
 
-Negotiation frameworks for technology services agreements, B2B contracts, and professional services deals. Use when reviewing or negotiating tech contracts.
+Classifies a technology contract draft clause by clause as provider-favorable, balanced or client-favorable (quoting each term with an opening ask) and scores deal complexity into a tier. Use when you receive a vendor or client draft for a SaaS, services or B2B technology deal and need to know what to push back on, or when sizing the effort and approvals for a deal.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Production-ready negotiation toolkit for technolog
 
@@ -403,7 +405,6 @@ Negotiation frameworks for technology services agreements, B2B contracts, and pr
 - Pre-Negotiation Assessment
 - Active Negotiation
 - Deal Review and Approval
-- `scripts/negotiation_position_analyzer.py`
 
 ## How to Help
 When the user asks for help in this domain:
@@ -423,7 +424,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Tech Contract Negotiation (Legal domain).
 
-Negotiation frameworks for technology services agreements, B2B contracts, and professional services deals. Use when reviewing or negotiating tech contracts.
+Classifies a technology contract draft clause by clause as provider-favorable, balanced or client-favorable (quoting each term with an opening ask) and scores deal complexity into a tier. Use when you receive a vendor or client draft for a SaaS, services or B2B technology deal and need to know what to push back on, or when sizing the effort and approvals for a deal.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Production-ready negotiation toolkit for technolog
 
@@ -433,7 +434,6 @@ Negotiation frameworks for technology services agreements, B2B contracts, and pr
 - Pre-Negotiation Assessment
 - Active Negotiation
 - Deal Review and Approval
-- `scripts/negotiation_position_analyzer.py`
 
 ## How to Help
 When the user asks for help in this domain:
@@ -493,35 +493,50 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
+Both tools read your file, exit `0` / `1` / `2` (see Exit codes), and take `--format text|json` (`--json` is an alias).
+
 ### 1. Negotiation Position Analyzer (`scripts/negotiation_position_analyzer.py`)
 
-Analyzes contract text and classifies each provision as provider-favorable, balanced, or client-favorable based on keyword patterns and structural analysis. Generates a position map and recommended negotiation priorities.
+Reads contract text, finds terms in five provisions (liability, IP, payment, SLA, warranties) and flags every term that works against your side. Each finding quotes the sentence, names the rule, and gives an opening ask. Weights are an internal heuristic.
 
 ```bash
-# Analyze a contract draft
-python scripts/negotiation_position_analyzer.py contract_draft.txt
+python3 scripts/negotiation_position_analyzer.py assets/flawed_vendor_contract.txt
+python3 scripts/negotiation_position_analyzer.py contract.txt --perspective provider
+python3 scripts/negotiation_position_analyzer.py contract.txt --format json
+```
 
-# JSON output for integration
-python scripts/negotiation_position_analyzer.py contract_draft.txt --json
+Real output (excerpt, `assets/flawed_vendor_contract.txt`):
 
-# Analyze from a specific party&#x27;s perspective
-python scripts/negotiation_position_analyzer.py contract_draft.txt --perspective client
+```
+NEGOTIATION POSITION ANALYSIS (perspective: client)
+Read: 23 sentences, 17 recognised terms.
+  1. [HIGH] ip_ownership: Provider retains all IP favors provider
+     Quote: &quot;Provider shall retain all intellectual property in the services and any work product.&quot;
+     Fix: Ask that the client owns deliverables created for it (assignment on payment), ...
+FIX 14 issues
 ```
 
 ### 2. Deal Complexity Scorer (`scripts/deal_complexity_scorer.py`)
 
-Takes deal parameters and scores complexity across 7 dimensions. Recommends deal tier (1-5), expected timeline, number of rounds, and key focus areas.
+Scores 7 dimensions from a JSON file and reports tier, timeline, rounds and focus areas (planning heuristics, not market benchmarks). All eight required fields must be present; nothing is defaulted. Findings are dimensions scoring 4+ and contradictory inputs, each with a fix.
 
 ```bash
-# Score deal complexity from parameters file
-python scripts/deal_complexity_scorer.py deal_params.json
-
-# JSON output
-python scripts/deal_complexity_scorer.py deal_params.json --json
-
-# Override deal value for quick what-if
-python scripts/deal_complexity_scorer.py deal_params.json --deal-value 5000000
+python3 scripts/deal_complexity_scorer.py assets/sample_deal.json
+python3 scripts/deal_complexity_scorer.py assets/flawed_deal.json --format json
+python3 scripts/deal_complexity_scorer.py deal_params.json --deal-value 5000000
 ```
+
+Required fields: `deal_value`, `duration_months`, `parties`, `regulatory_requirements` (list), `multi_jurisdictional`, `technical_complexity` (low|moderate|high|very_high), `strategic_importance` (low|moderate|high|strategic), `ip_sensitivity` (low|moderate|high|critical). Optional booleans: `custom_development`, `data_processing`, `system_integration`.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Analyzer: no term works against your side. Scorer: no dimension at 4+ and no contradictions. |
+| 1 | Findings to act on (verdict line `FIX n issues`). |
+| 2 | Unusable input: missing or unreadable file, text under 50 characters, no contract terms found, invalid or incomplete JSON. One-line message on stderr. |
+
+Samples in `assets/` cover each outcome; `assets/contract.json` lists the runs the contract checker executes.
 
 ## Reference Guides
 
@@ -561,7 +576,7 @@ python scripts/deal_complexity_scorer.py deal_params.json --deal-value 5000000
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| Analyzer flags everything as &quot;provider-favorable&quot; | Input is a vendor&#x27;s first draft (expected behavior) | Use `--perspective provider` to flip the analysis; compare against balanced baseline |
+| Analyzer flags everything as provider-favorable | Input is a vendor&#x27;s first draft (expected) | That is the point: work the findings by severity. Use `--perspective provider` if you are the vendor |
 | Complexity scorer returns Tier 5 for a small deal | High regulatory or multi-jurisdictional flags triggered | Review the regulatory and jurisdiction inputs; lower if overestimated |
 | Position map shows no IP provisions detected | Contract uses non-standard terminology for IP clauses | Check for terms like &quot;work product,&quot; &quot;deliverables ownership,&quot; or &quot;background IP&quot; manually |
 | Deal timeline estimate seems too short | Scorer does not account for internal approval delays | Add internal review buffer (typically 1-2 weeks per approval level) to the estimated timeline |
@@ -570,7 +585,9 @@ python scripts/deal_complexity_scorer.py deal_params.json --deal-value 5000000
 
 ## Success Criteria
 
-- **Position Accuracy**: Analyzer correctly classifies 85%+ of provisions when validated against expert review
+Targets below are internal goals, not measured results.
+
+- **Position Accuracy**: Analyzer classifications agree with expert review (target; not yet measured)
 - **Deal Tier Alignment**: Complexity scorer tier matches actual negotiation effort within one tier for 90% of deals
 - **Negotiation Efficiency**: Average number of negotiation rounds reduced by 30% compared to ad-hoc approach
 - **Concession Tracking**: 100% of material concessions documented with rationale and trade-off analysis
@@ -606,45 +623,9 @@ python scripts/deal_complexity_scorer.py deal_params.json --deal-value 5000000
 
 ## Tool Reference
 
-### `scripts/negotiation_position_analyzer.py`
+Run either script with `--help` for the full option list. Options: `--format {text,json}`, `--json` (alias), analyzer `--perspective {provider,client}` (default client), scorer `--deal-value N` (override, must be positive).
 
-Analyze contract text and classify provisions by negotiation position.
-
-```
-usage: negotiation_position_analyzer.py [-h] [--json] [--perspective {provider,client}]
-                                         input_file
-
-positional arguments:
-  input_file            Path to contract text file (.txt or .md)
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output results as JSON
-  --perspective {provider,client}
-                        Analysis perspective (default: client)
-```
-
-**Outputs:** Provision-by-provision position classification (provider-favorable / balanced / client-favorable), overall position score, position distribution summary, and prioritized negotiation recommendations.
-
-### `scripts/deal_complexity_scorer.py`
-
-Score deal complexity across 7 dimensions and recommend negotiation parameters.
-
-```
-usage: deal_complexity_scorer.py [-h] [--json] [--deal-value DEAL_VALUE]
-                                  input_file
-
-positional arguments:
-  input_file            Path to JSON file with deal parameters
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output results as JSON
-  --deal-value DEAL_VALUE
-                        Override deal value in dollars
-```
-
-**Outputs:** 7-dimension complexity breakdown (value, regulatory, technical, multi-party, duration, strategic importance, IP sensitivity), composite score, deal tier (1-5), recommended timeline, expected negotiation rounds, and key focus areas.
+**Outputs:** analyzer gives what was read, position per provision, findings (quote, rule, fix), at most three next actions and a verdict. Scorer gives the 7 dimension scores, composite, tier, timeline, rounds, findings (quote, rule, fix), at most three next actions and a verdict.
 
 ---
 
@@ -672,7 +653,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Tech Contract Negotiation&quot;**
-   - Description: &quot;Negotiation frameworks for technology services agreements, B2B contracts, and professional services deals. Use when reviewing or negotiating tech contracts.&quot;
+   - Description: &quot;Classifies a technology contract draft clause by clause as provider-favorable, balanced or client-favorable (quoting each term with an opening ask) and scores deal complexity into a tier. Use when you receive a vendor or client draft for a SaaS, services or B2B technology deal and need to know what to push back on, or when sizing the effort and approvals for a deal.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -727,35 +708,50 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
+Both tools read your file, exit `0` / `1` / `2` (see Exit codes), and take `--format text|json` (`--json` is an alias).
+
 ### 1. Negotiation Position Analyzer (`scripts/negotiation_position_analyzer.py`)
 
-Analyzes contract text and classifies each provision as provider-favorable, balanced, or client-favorable based on keyword patterns and structural analysis. Generates a position map and recommended negotiation priorities.
+Reads contract text, finds terms in five provisions (liability, IP, payment, SLA, warranties) and flags every term that works against your side. Each finding quotes the sentence, names the rule, and gives an opening ask. Weights are an internal heuristic.
 
 ```bash
-# Analyze a contract draft
-python scripts/negotiation_position_analyzer.py contract_draft.txt
+python3 scripts/negotiation_position_analyzer.py assets/flawed_vendor_contract.txt
+python3 scripts/negotiation_position_analyzer.py contract.txt --perspective provider
+python3 scripts/negotiation_position_analyzer.py contract.txt --format json
+```
 
-# JSON output for integration
-python scripts/negotiation_position_analyzer.py contract_draft.txt --json
+Real output (excerpt, `assets/flawed_vendor_contract.txt`):
 
-# Analyze from a specific party&#x27;s perspective
-python scripts/negotiation_position_analyzer.py contract_draft.txt --perspective client
+```
+NEGOTIATION POSITION ANALYSIS (perspective: client)
+Read: 23 sentences, 17 recognised terms.
+  1. [HIGH] ip_ownership: Provider retains all IP favors provider
+     Quote: &quot;Provider shall retain all intellectual property in the services and any work product.&quot;
+     Fix: Ask that the client owns deliverables created for it (assignment on payment), ...
+FIX 14 issues
 ```
 
 ### 2. Deal Complexity Scorer (`scripts/deal_complexity_scorer.py`)
 
-Takes deal parameters and scores complexity across 7 dimensions. Recommends deal tier (1-5), expected timeline, number of rounds, and key focus areas.
+Scores 7 dimensions from a JSON file and reports tier, timeline, rounds and focus areas (planning heuristics, not market benchmarks). All eight required fields must be present; nothing is defaulted. Findings are dimensions scoring 4+ and contradictory inputs, each with a fix.
 
 ```bash
-# Score deal complexity from parameters file
-python scripts/deal_complexity_scorer.py deal_params.json
-
-# JSON output
-python scripts/deal_complexity_scorer.py deal_params.json --json
-
-# Override deal value for quick what-if
-python scripts/deal_complexity_scorer.py deal_params.json --deal-value 5000000
+python3 scripts/deal_complexity_scorer.py assets/sample_deal.json
+python3 scripts/deal_complexity_scorer.py assets/flawed_deal.json --format json
+python3 scripts/deal_complexity_scorer.py deal_params.json --deal-value 5000000
 ```
+
+Required fields: `deal_value`, `duration_months`, `parties`, `regulatory_requirements` (list), `multi_jurisdictional`, `technical_complexity` (low|moderate|high|very_high), `strategic_importance` (low|moderate|high|strategic), `ip_sensitivity` (low|moderate|high|critical). Optional booleans: `custom_development`, `data_processing`, `system_integration`.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Analyzer: no term works against your side. Scorer: no dimension at 4+ and no contradictions. |
+| 1 | Findings to act on (verdict line `FIX n issues`). |
+| 2 | Unusable input: missing or unreadable file, text under 50 characters, no contract terms found, invalid or incomplete JSON. One-line message on stderr. |
+
+Samples in `assets/` cover each outcome; `assets/contract.json` lists the runs the contract checker executes.
 
 ## Reference Guides
 
@@ -795,7 +791,7 @@ python scripts/deal_complexity_scorer.py deal_params.json --deal-value 5000000
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| Analyzer flags everything as &quot;provider-favorable&quot; | Input is a vendor&#x27;s first draft (expected behavior) | Use `--perspective provider` to flip the analysis; compare against balanced baseline |
+| Analyzer flags everything as provider-favorable | Input is a vendor&#x27;s first draft (expected) | That is the point: work the findings by severity. Use `--perspective provider` if you are the vendor |
 | Complexity scorer returns Tier 5 for a small deal | High regulatory or multi-jurisdictional flags triggered | Review the regulatory and jurisdiction inputs; lower if overestimated |
 | Position map shows no IP provisions detected | Contract uses non-standard terminology for IP clauses | Check for terms like &quot;work product,&quot; &quot;deliverables ownership,&quot; or &quot;background IP&quot; manually |
 | Deal timeline estimate seems too short | Scorer does not account for internal approval delays | Add internal review buffer (typically 1-2 weeks per approval level) to the estimated timeline |
@@ -804,7 +800,9 @@ python scripts/deal_complexity_scorer.py deal_params.json --deal-value 5000000
 
 ## Success Criteria
 
-- **Position Accuracy**: Analyzer correctly classifies 85%+ of provisions when validated against expert review
+Targets below are internal goals, not measured results.
+
+- **Position Accuracy**: Analyzer classifications agree with expert review (target; not yet measured)
 - **Deal Tier Alignment**: Complexity scorer tier matches actual negotiation effort within one tier for 90% of deals
 - **Negotiation Efficiency**: Average number of negotiation rounds reduced by 30% compared to ad-hoc approach
 - **Concession Tracking**: 100% of material concessions documented with rationale and trade-off analysis
@@ -840,45 +838,9 @@ python scripts/deal_complexity_scorer.py deal_params.json --deal-value 5000000
 
 ## Tool Reference
 
-### `scripts/negotiation_position_analyzer.py`
+Run either script with `--help` for the full option list. Options: `--format {text,json}`, `--json` (alias), analyzer `--perspective {provider,client}` (default client), scorer `--deal-value N` (override, must be positive).
 
-Analyze contract text and classify provisions by negotiation position.
-
-```
-usage: negotiation_position_analyzer.py [-h] [--json] [--perspective {provider,client}]
-                                         input_file
-
-positional arguments:
-  input_file            Path to contract text file (.txt or .md)
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output results as JSON
-  --perspective {provider,client}
-                        Analysis perspective (default: client)
-```
-
-**Outputs:** Provision-by-provision position classification (provider-favorable / balanced / client-favorable), overall position score, position distribution summary, and prioritized negotiation recommendations.
-
-### `scripts/deal_complexity_scorer.py`
-
-Score deal complexity across 7 dimensions and recommend negotiation parameters.
-
-```
-usage: deal_complexity_scorer.py [-h] [--json] [--deal-value DEAL_VALUE]
-                                  input_file
-
-positional arguments:
-  input_file            Path to JSON file with deal parameters
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output results as JSON
-  --deal-value DEAL_VALUE
-                        Override deal value in dollars
-```
-
-**Outputs:** 7-dimension complexity breakdown (value, regulatory, technical, multi-party, duration, strategic importance, IP sensitivity), composite score, deal tier (1-5), recommended timeline, expected negotiation rounds, and key focus areas.
+**Outputs:** analyzer gives what was read, position per provision, findings (quote, rule, fix), at most three next actions and a verdict. Scorer gives the 7 dimension scores, composite, tier, timeline, rounds, findings (quote, rule, fix), at most three next actions and a verdict.
 
 ---
 
@@ -906,7 +868,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Tech Contract Negotiation&quot;**
-   - Description: &quot;Negotiation frameworks for technology services agreements, B2B contracts, and professional services deals. Use when reviewing or negotiating tech contracts.&quot;
+   - Description: &quot;Classifies a technology contract draft clause by clause as provider-favorable, balanced or client-favorable (quoting each term with an opening ask) and scores deal complexity into a tier. Use when you receive a vendor or client draft for a SaaS, services or B2B technology deal and need to know what to push back on, or when sizing the effort and approvals for a deal.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -967,7 +929,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python legal/tech-contract-negotiation/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Contract review assistant analyzing agreements against playbooks. GREEN/YELLOW/RED severity. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Data breach incident response with ENISA severity scoring, notification timelines, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk registers, and EDPB...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Generate templated responses for common legal inquiries with escalation detection. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Prepare structured briefings for meetings with legal relevance and track action items. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Adversarial verification for AI-generated legal content. Use when fact-checking legal documents,...</p></a></div>
+  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Scans a contract text file for risky clauses (uncapped liability, one-sided indemnity, broad IP...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Scores a personal data breach with the ENISA severity formula, lists the notification duties for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 DPIA toolkit: screens a processing description against the Art. 35(3) triggers and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Builds a legal meeting briefing from a meeting file, lists every unfilled section as a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Pattern-screens AI-generated legal text for out-of-range article numbers, guidance stated as...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/legal/tech-contract-negotiation/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

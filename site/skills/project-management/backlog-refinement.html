@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Backlog Refinement - Claude Skills</title>
-  <meta name="description" content="Grade stories against INVEST, split them vertically or as tracer bullets, and enforce Definition of Ready and Done. Use when refining a backlog, splitting an oversized story, or checking sprint readin">
+  <meta name="description" content="Grades the stories in a JSON backlog against INVEST (each failure quotes the story and gives a fix), splits them vertically or as tracer bullets, and enforces Definition of Ready and Done. Use when re">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/project-management/backlog-refinement.html">
   <meta property="og:title" content="Backlog Refinement - Claude Skills">
-  <meta property="og:description" content="Grade stories against INVEST, split them vertically or as tracer bullets, and enforce Definition of Ready and Done. Use when refining a backlog, splitting an oversized story, or checking sprint readin">
+  <meta property="og:description" content="Grades the stories in a JSON backlog against INVEST (each failure quotes the story and gives a fix), splits them vertically or as tracer bullets, and enforces Definition of Ready and Done. Use when re">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/project-management/backlog-refinement.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Backlog Refinement", "description": "Grade stories against INVEST, split them vertically or as tracer bullets, and enforce Definition of Ready and Done. Use when refining a backlog, splitting an oversized story, or checking sprint readiness.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/backlog-refinement.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Backlog Refinement", "description": "Grades the stories in a JSON backlog against INVEST (each failure quotes the story and gives a fix), splits them vertically or as tracer bullets, and enforces Definition of Ready and Done. Use when refining a backlog, splitting an oversized story, or checking sprint readiness.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/backlog-refinement.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Backlog Refinement</h1>
-    <p class="page-subtitle">Grade stories against INVEST, split them vertically or as tracer bullets, and enforce Definition of Ready and Done. Use when refining a backlog, splitting an oversized story, or checking sprint readiness.</p>
+    <p class="page-subtitle">Grades the stories in a JSON backlog against INVEST (each failure quotes the story and gives a fix), splits them vertically or as tracer bullets, and enforces Definition of Ready and Done. Use when refining a backlog, splitting an oversized story, or checking sprint readiness.</p>
     <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">backlog</span><span class="tag">invest</span><span class="tag">story-splitting</span><span class="tag">tracer-bullet</span><span class="tag">definition-of-ready</span><span class="tag">definition-of-done</span></div>
   </div>
@@ -393,11 +395,12 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Backlog Refinement (Project Management domain).
 
-Grade stories against INVEST, split them vertically or as tracer bullets, and enforce Definition of Ready and Done. Use when refining a backlog, splitting an oversized story, or checking sprint readiness.
+Grades the stories in a JSON backlog against INVEST (each failure quotes the story and gives a fix), splits them vertically or as tracer bullets, and enforces Definition of Ready and Done. Use when refining a backlog, splitting an oversized story, or checking sprint readiness.
 
 Refinement is the most under-invested ritual in agile teams. Stories arrive at sprint planning oversized, ambiguous, or strategically disconnected, and the team spends planning meetings doing what should have happened the week before. This skill is the refinement playbook: grade stories against INVE
 
 ## Your Key Capabilities
+- Exit codes
 - Acceptance criteria written as implementation steps
 - Letting failing stories in at planning
 - Re-refining the same story every week
@@ -421,11 +424,12 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Backlog Refinement (Project Management domain).
 
-Grade stories against INVEST, split them vertically or as tracer bullets, and enforce Definition of Ready and Done. Use when refining a backlog, splitting an oversized story, or checking sprint readiness.
+Grades the stories in a JSON backlog against INVEST (each failure quotes the story and gives a fix), splits them vertically or as tracer bullets, and enforces Definition of Ready and Done. Use when refining a backlog, splitting an oversized story, or checking sprint readiness.
 
 Refinement is the most under-invested ritual in agile teams. Stories arrive at sprint planning oversized, ambiguous, or strategically disconnected, and the team spends planning meetings doing what should have happened the week before. This skill is the refinement playbook: grade stories against INVE
 
 ## Your Key Capabilities
+- Exit codes
 - Acceptance criteria written as implementation steps
 - Letting failing stories in at planning
 - Re-refining the same story every week
@@ -498,11 +502,34 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/refinement_scorer.py --input backlog.json --format markdown   # grade a backlog
-python scripts/refinement_scorer.py --demo --format markdown                 # inspect demo + output
+python3 scripts/refinement_scorer.py backlog.json                       # grade a backlog (text)
+python3 scripts/refinement_scorer.py backlog.json --format json         # machine-readable
+python3 scripts/refinement_scorer.py --demo                             # labelled DEMO DATA
 ```
 
-Triage by score: **5-6** promote to Refined, **3-4** discuss and fix the failing criteria, **0-2** send back to discovery.
+Input is `{&quot;stories&quot;: [{&quot;id&quot;, &quot;title&quot;, &quot;why&quot;, &quot;what&quot;, &quot;acceptance_criteria&quot;: [...], &quot;estimate_days&quot;, &quot;dependencies&quot;: []}]}`. Samples: `assets/sound_backlog.json`, `assets/flawed_backlog.json`, `assets/malformed_backlog.json`.
+
+Real output of `python3 scripts/refinement_scorer.py assets/flawed_backlog.json` (excerpt):
+
+```
+| S-1 | Export search results as CSV | 6/6 | READY |
+| S-3 | Implement the new dashboard | 2/6 | SEND_TO_DISCOVERY |
+## S-3 -- Implement the new dashboard (2/6, SEND_TO_DISCOVERY)
+- Small: 18 days exceeds the 5-day cap
+  Fix: Split &quot;Implement the new dashboard&quot; into vertical slices of &lt;= 5 days each (about 4 slices); ...
+- Testable: 0 observable acceptance criteria out of 2 (rule: &gt;= 4 that are not placeholders like &#x27;it works&#x27;); vague: &quot;It works&quot;, &quot;Users like it&quot;
+FIX 2 of 3 stories: 0 to refine, 2 back to discovery
+```
+
+Triage by score: **5-6** READY, **3-4** REFINE (fix the failing criteria), **0-2** back to discovery. The thresholds (&lt;= 5 days, &gt;= 4 observable acceptance criteria, WHY &gt;= 8 words with an outcome keyword; an acceptance criterion counts unless it is a placeholder such as &quot;it works&quot;) are internal heuristics; override with `--max-days`, `--min-acs`, `--threshold`. A story with no `estimate_days` is reported as missing, not scored as zero size.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | every story READY |
+| 1 | at least one story needs refinement or discovery |
+| 2 | unusable input: missing file, invalid JSON, no `stories` list, empty list |
 
 ## Tracer-Bullet Slicing [RECOMMENDED]
 
@@ -559,7 +586,8 @@ Load the reference that matches the task — keep this file lean and pull detail
 
 | File | Purpose |
 |------|---------|
-| `scripts/refinement_scorer.py` | INVEST scorer: 0-6 per story with a `READY` (5-6) / `REFINE` (3-4) / `SEND_TO_DISCOVERY` (0-2) verdict |
+| `scripts/refinement_scorer.py` | INVEST scorer: criteria passed (0-6) per story with fixes and a `READY` / `REFINE` / `SEND_TO_DISCOVERY` verdict |
+| `assets/*_backlog.json`, `assets/contract.json` | sound, flawed and malformed samples and the checker contract |
 | `references/refinement-playbook.md` | Session workflow, DoR/DoD templates, scorer reference |
 | `references/invest-and-splitting-guide.md` | INVEST, Lawrence patterns, SPIDR, tracer-bullet slicing |
 | `references/red-flags.md` | Refinement failures with bad and good examples |
@@ -612,7 +640,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Backlog Refinement&quot;**
-   - Description: &quot;Grade stories against INVEST, split them vertically or as tracer bullets, and enforce Definition of Ready and Done. Use when refining a backlog, splitting an oversized story, or checking sprint readiness.&quot;
+   - Description: &quot;Grades the stories in a JSON backlog against INVEST (each failure quotes the story and gives a fix), splits them vertically or as tracer bullets, and enforces Definition of Ready and Done. Use when refining a backlog, splitting an oversized story, or checking sprint readiness.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -676,11 +704,34 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/refinement_scorer.py --input backlog.json --format markdown   # grade a backlog
-python scripts/refinement_scorer.py --demo --format markdown                 # inspect demo + output
+python3 scripts/refinement_scorer.py backlog.json                       # grade a backlog (text)
+python3 scripts/refinement_scorer.py backlog.json --format json         # machine-readable
+python3 scripts/refinement_scorer.py --demo                             # labelled DEMO DATA
 ```
 
-Triage by score: **5-6** promote to Refined, **3-4** discuss and fix the failing criteria, **0-2** send back to discovery.
+Input is `{&quot;stories&quot;: [{&quot;id&quot;, &quot;title&quot;, &quot;why&quot;, &quot;what&quot;, &quot;acceptance_criteria&quot;: [...], &quot;estimate_days&quot;, &quot;dependencies&quot;: []}]}`. Samples: `assets/sound_backlog.json`, `assets/flawed_backlog.json`, `assets/malformed_backlog.json`.
+
+Real output of `python3 scripts/refinement_scorer.py assets/flawed_backlog.json` (excerpt):
+
+```
+| S-1 | Export search results as CSV | 6/6 | READY |
+| S-3 | Implement the new dashboard | 2/6 | SEND_TO_DISCOVERY |
+## S-3 -- Implement the new dashboard (2/6, SEND_TO_DISCOVERY)
+- Small: 18 days exceeds the 5-day cap
+  Fix: Split &quot;Implement the new dashboard&quot; into vertical slices of &lt;= 5 days each (about 4 slices); ...
+- Testable: 0 observable acceptance criteria out of 2 (rule: &gt;= 4 that are not placeholders like &#x27;it works&#x27;); vague: &quot;It works&quot;, &quot;Users like it&quot;
+FIX 2 of 3 stories: 0 to refine, 2 back to discovery
+```
+
+Triage by score: **5-6** READY, **3-4** REFINE (fix the failing criteria), **0-2** back to discovery. The thresholds (&lt;= 5 days, &gt;= 4 observable acceptance criteria, WHY &gt;= 8 words with an outcome keyword; an acceptance criterion counts unless it is a placeholder such as &quot;it works&quot;) are internal heuristics; override with `--max-days`, `--min-acs`, `--threshold`. A story with no `estimate_days` is reported as missing, not scored as zero size.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | every story READY |
+| 1 | at least one story needs refinement or discovery |
+| 2 | unusable input: missing file, invalid JSON, no `stories` list, empty list |
 
 ## Tracer-Bullet Slicing [RECOMMENDED]
 
@@ -737,7 +788,8 @@ Load the reference that matches the task — keep this file lean and pull detail
 
 | File | Purpose |
 |------|---------|
-| `scripts/refinement_scorer.py` | INVEST scorer: 0-6 per story with a `READY` (5-6) / `REFINE` (3-4) / `SEND_TO_DISCOVERY` (0-2) verdict |
+| `scripts/refinement_scorer.py` | INVEST scorer: criteria passed (0-6) per story with fixes and a `READY` / `REFINE` / `SEND_TO_DISCOVERY` verdict |
+| `assets/*_backlog.json`, `assets/contract.json` | sound, flawed and malformed samples and the checker contract |
 | `references/refinement-playbook.md` | Session workflow, DoR/DoD templates, scorer reference |
 | `references/invest-and-splitting-guide.md` | INVEST, Lawrence patterns, SPIDR, tracer-bullet slicing |
 | `references/red-flags.md` | Refinement failures with bad and good examples |
@@ -790,7 +842,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Backlog Refinement&quot;**
-   - Description: &quot;Grade stories against INVEST, split them vertically or as tracer bullets, and enforce Definition of Ready and Done. Use when refining a backlog, splitting an oversized story, or checking sprint readiness.&quot;
+   - Description: &quot;Grades the stories in a JSON backlog against INVEST (each failure quotes the story and gives a fix), splits them vertically or as tracer bullets, and enforces Definition of Ready and Done. Use when refining a backlog, splitting an oversized story, or checking sprint readiness.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -850,11 +902,18 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python project-management/execution/backlog-refinement/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code>python scripts/refinement_scorer.py --input backlog.json --format markdown   # grade a backlog
-python scripts/refinement_scorer.py --demo --format markdown                 # inspect demo + output
+  <h2>Quick Start</h2><pre><code>python3 scripts/refinement_scorer.py backlog.json                       # grade a backlog (text)
+python3 scripts/refinement_scorer.py backlog.json --format json         # machine-readable
+python3 scripts/refinement_scorer.py --demo                             # labelled DEMO DATA
 </code></pre>
 
-Triage by score: **5-6** promote to Refined, **3-4** discuss and fix the failing criteria, **0-2** send back to discovery.
+Input is `{"stories": [{"id", "title", "why", "what", "acceptance_criteria": [...], "estimate_days", "dependencies": []}]}`. Samples: `assets/sound_backlog.json`, `assets/flawed_backlog.json`, `assets/malformed_backlog.json`.
+
+Real output of `python3 scripts/refinement_scorer.py assets/flawed_backlog.json` (excerpt):
+
+```
+| S-1 | Export search results as CSV | 6/6 | READY |
+| S-3 | Implement the new dashboard | 2/6 | SEND_TO_DISCOVERY |
   <h2>Related Skills in Project Management</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/project-management/agile-coach.html" class="skill-card" style="text-decoration:none"><h3>Agile Coach</h3><p>Expert agile coaching: framework selection, maturity assessment, retrospective facilitation,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/atlassian-admin.html" class="skill-card" style="text-decoration:none"><h3>Atlassian Admin</h3><p>Plans and audits Atlassian Cloud or Data Center administration: users, SSO, permissions,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/atlassian-templates.html" class="skill-card" style="text-decoration:none"><h3>Atlassian Templates</h3><p>Builds, validates and retires reusable Jira issue and Confluence page templates. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-1on1s.html" class="skill-card" style="text-decoration:none"><h3>Pm 1on1s</h3><p>Builds 1:1 agendas and kickoff scripts for a PM&#x27;s manager, EM, designer, reports and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-career-ladder.html" class="skill-card" style="text-decoration:none"><h3>Pm Career Ladder</h3><p>Scores a PM against level rubrics from APM to VP/CPO, then builds a gap analysis, 6-month growth...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-interview-prep.html" class="skill-card" style="text-decoration:none"><h3>Pm Interview Prep</h3><p>Plans PM interview prep across product sense, execution, strategy, behavioral and technical...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/project-management/execution/backlog-refinement/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>

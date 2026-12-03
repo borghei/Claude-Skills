@@ -34,12 +34,52 @@ def load_spec(path: Path) -> Dict[str, Any]:
         raise ValueError("workflow spec must be a JSON object")
     if not str(data.get("name", "")).strip():
         raise ValueError("workflow spec has no 'name'")
+    for key in ("steps", "checkpoints", "inputs", "outputs", "done_definition", "open_questions"):
+        if key in data and data[key] is not None and not isinstance(data[key], (list, dict)):
+            raise ValueError(f"'{key}' must be a list, got {type(data[key]).__name__}")
+    for key in ("steps", "checkpoints", "inputs", "outputs"):
+        for pos, item in enumerate(data.get(key) or [], start=1):
+            if not isinstance(item, dict):
+                raise ValueError(f"{key}[{pos}] must be an object, got {type(item).__name__}")
+    for pos, step in enumerate(data.get("steps") or [], start=1):
+        if not isinstance(step.get("uses", []), list):
+            raise ValueError(f"steps[{pos}].uses must be a list")
     return data
 
 
+FIXES = [
+    ("no trigger", "add trigger: {\"type\": \"schedule\", \"detail\": \"every Monday 09:00\"}"),
+    ("trigger type", "set trigger.type to event, schedule or manual"),
+    ("trigger has no detail", "name the event or the schedule in trigger.detail"),
+    ("trigger detail is vague", "replace the vague words with the exact event or time"),
+    ("names no time", "add a time or cadence, e.g. 'every Friday 16:00'"),
+    ("no steps", "list the steps, each with id, action and actor"),
+    ("duplicate step id", "rename one step id"),
+    ("step has no action", "write the concrete operation the step performs"),
+    ("step actor", "set actor to agent, human or script"),
+    ("uses ", "declare the input under 'inputs' or move the producing step earlier"),
+    ("action wording is vague", "name the command, file or field the step touches"),
+    ("no human checkpoint", "add a checkpoint, or set \"autonomous\": true"),
+    ("checkpoint after unknown", "point after_step at an existing step id"),
+    ("states no decision", "state the yes/no or choice the human makes"),
+    ("presents no brief", "list what the human sees: the summary, the diff, the options"),
+    ("checkpoint sits early", "move the checkpoint to after the preparation steps"),
+    ("no outputs", "list each artifact with name and destination"),
+    ("has no destination", "add the path, channel or system the output goes to"),
+    ("no done-definition", "add observable criteria, e.g. 'report file exists in reports/'"),
+    ("not testable", "rewrite with a number, a count or a file/state that can be checked"),
+    ("no observable check", "add a number, a count or a file/state that can be checked"),
+    ("no inputs declared", "list what each run reads under 'inputs'"),
+    ("no failure_handling", "add failure_handling: what happens on a failed step"),
+    ("open question", "answer the question with the decision-maker and remove it from open_questions"),
+    ("must be", "correct the field type"),
+]
+
+
 def add(findings: List[Dict[str, str]], sev: str, area: str, msg: str) -> None:
-    """Append one finding."""
-    findings.append({"severity": sev, "area": area, "message": msg})
+    """Append one finding; the message quotes the offending value, the fix says what to change."""
+    fix = next((f for key, f in FIXES if key in msg), "correct the entry")
+    findings.append({"severity": sev, "area": area, "message": msg, "fix": fix})
 
 
 def check_trigger(spec: Dict[str, Any], findings: List[Dict[str, str]]) -> None:
@@ -159,11 +199,12 @@ def output(report: Dict[str, Any], fmt: str) -> None:
     if fmt == "json":
         print(json.dumps(report, indent=2))
         return
-    verdict = "IMPLEMENTABLE" if report["implementable"] else "NOT READY"
+    verdict = "IMPLEMENTABLE" if report["implementable"] else f"BLOCKED: {report['errors']} errors"
     print(f"{verdict}  {report['workflow']}  ({report['steps']} steps, {report['checkpoints']} checkpoints, "
           f"{report['errors']} errors, {report['warnings']} warnings)")
     for f in report["findings"]:
         print(f"  [{f['severity']:5}] {f['area']:<12} {f['message']}")
+        print(f"           fix: {f['fix']}")
     if not report["findings"]:
         print("  clean — an implementer could build this without asking a question")
 
@@ -176,8 +217,8 @@ def main() -> None:
     args = parser.parse_args()
     try:
         report = analyse(load_spec(Path(args.input)))
-    except FileNotFoundError:
-        print(f"error: file not found: {args.input}", file=sys.stderr)
+    except OSError as exc:
+        print(f"error: cannot read {args.input}: {exc.strerror or exc}", file=sys.stderr)
         sys.exit(2)
     except json.JSONDecodeError as exc:
         print(f"error: {args.input} is not valid JSON: {exc}", file=sys.stderr)

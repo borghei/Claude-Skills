@@ -10,5 +10,18 @@
   "schema_change": "none",
   "rollback_tolerance_minutes": 30,
   "can_double_capacity": false,
-  "health": {"port": 9000, "liveness_path": "/healthz", "readiness_path": "/ready", "startup_seconds": 10}
+  "health": {
+    "port": 9000,
+    "liveness_path": "/healthz",
+    "readiness_path": "/ready",
+    "startup_seconds": 10
+  },
+  "baseline": {
+    "error_rate_pct": 0.2,
+    "p99_latency_ms": 800
+  },
+  "slo": {
+    "error_rate_pct": 1.0,
+    "p99_latency_ms": 2000
+  }
 }

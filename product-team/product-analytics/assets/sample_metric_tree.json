@@ -1,0 +1,7 @@
+{"product_name":"Acme Chat","as_of":"2026-05-27",
+ "north_star":{"name":"Weekly active teams sending 10+ messages","definition":"Count of teams with >=10 message_sent events in a calendar week","owner":"VP Product","value_aligned":true,"single_number":true,"can_move_weekly":true,"hard_to_game":true,"is_revenue_or_count_metric":false},
+ "inputs":[
+  {"name":"7-day activation rate","definition":"% of new teams sending 10 messages within 7 days","owner":"Growth PM","drivers":[{"name":"Invite acceptance rate","owner":"Growth PM"},{"name":"Time to first message","owner":"Onboarding PM"},{"name":"Onboarding completion","owner":"Onboarding PM"}]},
+  {"name":"Weekly team retention","definition":"% of active teams last week active this week","owner":"Retention PM","drivers":[{"name":"Notification opt-in rate","owner":"Retention PM"},{"name":"Integrations connected per team","owner":"Platform PM"},{"name":"Channels per team","owner":"Retention PM"}]},
+  {"name":"New team acquisition","definition":"Teams created per week from paid and organic","owner":"Marketing","drivers":[{"name":"Paid conversion rate","owner":"Marketing"},{"name":"Organic referral rate","owner":"Growth PM"},{"name":"Trial start rate","owner":"Marketing"}]}],
+ "guardrails":[{"name":"Spam report rate","owner":"Trust"},{"name":"Support tickets per 1000 teams","owner":"Support"},{"name":"p95 message latency","owner":"Infra"}]}

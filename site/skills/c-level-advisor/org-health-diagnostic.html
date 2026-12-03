@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Org Health Diagnostic - Claude Skills</title>
-  <meta name="description" content="Cross-functional organizational health check scoring 8 dimensions on a traffic-light scale. Use when assessing company health, preparing for board reviews, identifying at-risk functions, or diagnosing">
+  <meta name="description" content="Weights 8 dimension scores (1-10, supplied by you) into a stage-adjusted traffic-light dashboard with cascade analysis, plus span-of-control and engagement-metric checks that quote your data. Use when">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/org-health-diagnostic.html">
   <meta property="og:title" content="Org Health Diagnostic - Claude Skills">
-  <meta property="og:description" content="Cross-functional organizational health check scoring 8 dimensions on a traffic-light scale. Use when assessing company health, preparing for board reviews, identifying at-risk functions, or diagnosing">
+  <meta property="og:description" content="Weights 8 dimension scores (1-10, supplied by you) into a stage-adjusted traffic-light dashboard with cascade analysis, plus span-of-control and engagement-metric checks that quote your data. Use when">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/org-health-diagnostic.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Org Health Diagnostic", "description": "Cross-functional organizational health check scoring 8 dimensions on a traffic-light scale. Use when assessing company health, preparing for board reviews, identifying at-risk functions, or diagnosing cross-functional problems.", "applicationCategory": "C-Level Advisory", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/c-level-advisor/org-health-diagnostic.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Org Health Diagnostic", "description": "Weights 8 dimension scores (1-10, supplied by you) into a stage-adjusted traffic-light dashboard with cascade analysis, plus span-of-control and engagement-metric checks that quote your data. Use when assessing company health, preparing a board review, finding at-risk functions, checking manager spans from an org CSV, or comparing eNPS/attrition/time-to-fill with bands.", "applicationCategory": "C-Level Advisory", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/c-level-advisor/org-health-diagnostic.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Org Health Diagnostic</h1>
-    <p class="page-subtitle">Cross-functional organizational health check scoring 8 dimensions on a traffic-light scale. Use when assessing company health, preparing for board reviews, identifying at-risk functions, or diagnosing cross-functional problems.</p>
+    <p class="page-subtitle">Weights 8 dimension scores (1-10, supplied by you) into a stage-adjusted traffic-light dashboard with cascade analysis, plus span-of-control and engagement-metric checks that quote your data. Use when assessing company health, preparing a board review, finding at-risk functions, checking manager spans from an org CSV, or comparing eNPS/attrition/time-to-fill with bands.</p>
     <div class="badge-bar"><span class="badge badge-domain">C-Level Advisory</span> <span class="badge badge-version">v2.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">org-health</span><span class="tag">diagnostics</span><span class="tag">traffic-light</span><span class="tag">board-review</span><span class="tag">risk</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Org Health Diagnostic (C-Level Advisory domain).
 
-Cross-functional organizational health check scoring 8 dimensions on a traffic-light scale. Use when assessing company health, preparing for board reviews, identifying at-risk functions, or diagnosing cross-functional problems.
+Weights 8 dimension scores (1-10, supplied by you) into a stage-adjusted traffic-light dashboard with cascade analysis, plus span-of-control and engagement-metric checks that quote your data. Use when assessing company health, preparing a board review, finding at-risk functions, checking manager spans from an org CSV, or comparing eNPS/attrition/time-to-fill with bands.
 
 Eight dimensions. Traffic lights. Real benchmarks. Surfaces the problems you do not know you have and shows how problems in one dimension cascade to others. org health, organizational health, health diagnostic, health dashboard, health check, company health, functional health, team health, startup h
 
@@ -423,7 +425,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Org Health Diagnostic (C-Level Advisory domain).
 
-Cross-functional organizational health check scoring 8 dimensions on a traffic-light scale. Use when assessing company health, preparing for board reviews, identifying at-risk functions, or diagnosing cross-functional problems.
+Weights 8 dimension scores (1-10, supplied by you) into a stage-adjusted traffic-light dashboard with cascade analysis, plus span-of-control and engagement-metric checks that quote your data. Use when assessing company health, preparing a board review, finding at-risk functions, checking manager spans from an org CSV, or comparing eNPS/attrition/time-to-fill with bands.
 
 Eight dimensions. Traffic lights. Real benchmarks. Surfaces the problems you do not know you have and shows how problems in one dimension cascade to others. org health, organizational health, health diagnostic, health dashboard, health check, company health, functional health, team health, startup h
 
@@ -785,7 +787,7 @@ Not all data is always available. The diagnostic handles partial data:
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
 | Scores consistently show all green but team sentiment is negative | Metrics being gamed or standards set too low; measurement doesn&#x27;t capture reality | Cross-reference quantitative scores with qualitative signals (exit interviews, Glassdoor, skip-level conversations); raise benchmarks to industry-standard levels |
-| Cascade analysis shows systemic issue but leadership disagrees | Red dimension owners resistant to acknowledging problems | Present cascade evidence with data: &quot;People Red for 2 months → Engineering Yellow → Product delays in pipeline&quot;; use McKinsey OHI principle of benchmarking against external data |
+| Cascade analysis shows systemic issue but leadership disagrees | Red dimension owners resistant to acknowledging problems | Present cascade evidence with data: &quot;People Red for 2 months → Engineering Yellow → Product delays in pipeline&quot;; benchmark against external data where you have it |
 | Data gaps persist across multiple diagnostic cycles | No measurement infrastructure; teams don&#x27;t prioritize data collection | Assign data collection to specific owners with deadlines; start with proxy metrics where direct measurement is unavailable |
 | Diagnostic takes too long to produce (&gt; 2 weeks) | Trying to measure everything perfectly instead of using available data | Apply graceful degradation: score what you have, flag gaps, iterate; a partial diagnostic now beats a perfect one in 6 weeks |
 | Different stakeholders interpret traffic light scores differently | No shared understanding of what Green/Yellow/Red means operationally | Document specific thresholds for each metric in each dimension; share calibration examples (&quot;Red runway = less than 9 months at current burn&quot;) |
@@ -811,7 +813,7 @@ Not all data is always available. The diagnostic handles partial data:
 - **In scope:** 8-dimension organizational health scoring, traffic light dashboards, cascade analysis, stage-adjusted benchmarks, graceful degradation for partial data, diagnostic cadence recommendations, board-ready reporting
 - **Out of scope:** Deep functional diagnostics within a single dimension (use the respective C-suite advisor skill); employee engagement survey design and administration (use CHRO Advisor); financial auditing (use external auditors); security penetration testing (use CISO Advisor)
 - **Limitation:** Diagnostic quality depends on data accuracy; garbage in, garbage out applies -- verify data sources
-- **Limitation:** McKinsey OHI benchmarks are based on large enterprise data; early-stage companies may need adjusted benchmarks
+- **Limitation:** published organizational-health benchmarks mostly come from large enterprises; early-stage companies may need adjusted bands
 - **Limitation:** The 8-dimension model is a simplification; some organizations may need additional dimensions (e.g., ESG, regulatory) depending on industry
 - **Limitation:** Cascade predictions are based on common patterns; specific organizations may have unique cascade paths
 
@@ -836,11 +838,42 @@ Not all data is always available. The diagnostic handles partial data:
 
 ## Python Tools
 
-| Tool | Purpose | Usage |
-|------|---------|-------|
-| `scripts/org_health_scorer.py` | Score all 8 dimensions with traffic lights, stage-adjusted weighting, and overall health calculation | `python scripts/org_health_scorer.py --stage series-a --financial 7.5 --revenue 5.8 --product 7.2 --engineering 5.0 --people 3.5 --operations 6.0 --security 7.8 --market 5.5 --json` |
-| `scripts/span_of_control_analyzer.py` | Analyze manager-to-IC ratios across the organization and flag unhealthy spans | `python scripts/span_of_control_analyzer.py --org-file org_structure.csv --json` |
-| `scripts/engagement_benchmarker.py` | Benchmark engagement metrics against industry standards and flag gaps | `python scripts/engagement_benchmarker.py --enps 15 --attrition 18 --time-to-fill 60 --promotion-rate 20 --industry saas --json` |
+All three tools are standard library only, read your input (flags, JSON or CSV), accept `--format text|json` (`--json` is an alias), and print a closing verdict line.
+
+| Tool | Input | Command |
+|------|-------|---------|
+| `scripts/org_health_scorer.py` | 1-10 score per dimension (flags or JSON). Omitted dimensions are excluded and weights renormalised; at least 3 required | `python3 scripts/org_health_scorer.py --input assets/flawed_scores.json` |
+| `scripts/span_of_control_analyzer.py` | CSV `employee_name,manager_name[,manager_role]` or inline `Manager:reports` pairs | `python3 scripts/span_of_control_analyzer.py --org-file assets/flawed_org.csv` |
+| `scripts/engagement_benchmarker.py` | Any of `--enps --attrition --time-to-fill --promotion-rate` (or JSON), `--industry saas\|fintech\|enterprise\|startup` | `python3 scripts/engagement_benchmarker.py --input assets/flawed_metrics.json` |
+
+Inline and flag forms work too, for example `python3 scripts/org_health_scorer.py --stage series-a --financial 7.5 --revenue 5.8 --people 3.5` and `python3 scripts/span_of_control_analyzer.py --managers &quot;VP Eng:8,Sales Manager:15&quot;`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no RED dimension (scorer), every metric GREEN (benchmarker), every span in range (analyzer) |
+| 1 | Findings to act on |
+| 2 | Unusable input: out-of-range or non-numeric value, fewer than 3 dimensions, missing file/columns, bad `Manager:reports` pair. One-line `BLOCKED:` message, no traceback |
+
+### Real output (excerpt)
+
+```
+$ python3 scripts/org_health_scorer.py --input assets/flawed_scores.json
+Stage: series-a   Dimensions read: 8/8   Overall: 6.1/10 [YELLOW]
+  [R] People Health          3.5  ###.......  (CHRO, weight 0.1)
+TOP PRIORITIES (max 3, lowest score first)
+  1. [RED] People Health -- Immediate (30 days)
+CASCADE WARNINGS
+  [SYSTEMIC] People Health (3.5) -&gt; Engineering Health, Revenue Health
+FIX 1 RED dimension(s), overall YELLOW
+```
+
+### What is and is not sourced
+
+- The dimension scores come from you; the metric tables above are working thresholds, not published industry statistics.
+- Stage weights, the 7/4 traffic-light cut-offs, the 5-8 span range (and per-role variants) and the engagement bands are internal heuristics. The tools say so in their output; replace them with your own benchmark data for board use.
+- A dimension with no input is reported under &quot;NOT SCORED&quot;, never defaulted to 5.
 
 ---
 
@@ -868,7 +901,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Org Health Diagnostic&quot;**
-   - Description: &quot;Cross-functional organizational health check scoring 8 dimensions on a traffic-light scale. Use when assessing company health, preparing for board reviews, identifying at-risk functions, or diagnosing cross-functional problems.&quot;
+   - Description: &quot;Weights 8 dimension scores (1-10, supplied by you) into a stage-adjusted traffic-light dashboard with cascade analysis, plus span-of-control and engagement-metric checks that quote your data. Use when assessing company health, preparing a board review, finding at-risk functions, checking manager spans from an org CSV, or comparing eNPS/attrition/time-to-fill with bands.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1215,7 +1248,7 @@ Not all data is always available. The diagnostic handles partial data:
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
 | Scores consistently show all green but team sentiment is negative | Metrics being gamed or standards set too low; measurement doesn&#x27;t capture reality | Cross-reference quantitative scores with qualitative signals (exit interviews, Glassdoor, skip-level conversations); raise benchmarks to industry-standard levels |
-| Cascade analysis shows systemic issue but leadership disagrees | Red dimension owners resistant to acknowledging problems | Present cascade evidence with data: &quot;People Red for 2 months → Engineering Yellow → Product delays in pipeline&quot;; use McKinsey OHI principle of benchmarking against external data |
+| Cascade analysis shows systemic issue but leadership disagrees | Red dimension owners resistant to acknowledging problems | Present cascade evidence with data: &quot;People Red for 2 months → Engineering Yellow → Product delays in pipeline&quot;; benchmark against external data where you have it |
 | Data gaps persist across multiple diagnostic cycles | No measurement infrastructure; teams don&#x27;t prioritize data collection | Assign data collection to specific owners with deadlines; start with proxy metrics where direct measurement is unavailable |
 | Diagnostic takes too long to produce (&gt; 2 weeks) | Trying to measure everything perfectly instead of using available data | Apply graceful degradation: score what you have, flag gaps, iterate; a partial diagnostic now beats a perfect one in 6 weeks |
 | Different stakeholders interpret traffic light scores differently | No shared understanding of what Green/Yellow/Red means operationally | Document specific thresholds for each metric in each dimension; share calibration examples (&quot;Red runway = less than 9 months at current burn&quot;) |
@@ -1241,7 +1274,7 @@ Not all data is always available. The diagnostic handles partial data:
 - **In scope:** 8-dimension organizational health scoring, traffic light dashboards, cascade analysis, stage-adjusted benchmarks, graceful degradation for partial data, diagnostic cadence recommendations, board-ready reporting
 - **Out of scope:** Deep functional diagnostics within a single dimension (use the respective C-suite advisor skill); employee engagement survey design and administration (use CHRO Advisor); financial auditing (use external auditors); security penetration testing (use CISO Advisor)
 - **Limitation:** Diagnostic quality depends on data accuracy; garbage in, garbage out applies -- verify data sources
-- **Limitation:** McKinsey OHI benchmarks are based on large enterprise data; early-stage companies may need adjusted benchmarks
+- **Limitation:** published organizational-health benchmarks mostly come from large enterprises; early-stage companies may need adjusted bands
 - **Limitation:** The 8-dimension model is a simplification; some organizations may need additional dimensions (e.g., ESG, regulatory) depending on industry
 - **Limitation:** Cascade predictions are based on common patterns; specific organizations may have unique cascade paths
 
@@ -1266,11 +1299,42 @@ Not all data is always available. The diagnostic handles partial data:
 
 ## Python Tools
 
-| Tool | Purpose | Usage |
-|------|---------|-------|
-| `scripts/org_health_scorer.py` | Score all 8 dimensions with traffic lights, stage-adjusted weighting, and overall health calculation | `python scripts/org_health_scorer.py --stage series-a --financial 7.5 --revenue 5.8 --product 7.2 --engineering 5.0 --people 3.5 --operations 6.0 --security 7.8 --market 5.5 --json` |
-| `scripts/span_of_control_analyzer.py` | Analyze manager-to-IC ratios across the organization and flag unhealthy spans | `python scripts/span_of_control_analyzer.py --org-file org_structure.csv --json` |
-| `scripts/engagement_benchmarker.py` | Benchmark engagement metrics against industry standards and flag gaps | `python scripts/engagement_benchmarker.py --enps 15 --attrition 18 --time-to-fill 60 --promotion-rate 20 --industry saas --json` |
+All three tools are standard library only, read your input (flags, JSON or CSV), accept `--format text|json` (`--json` is an alias), and print a closing verdict line.
+
+| Tool | Input | Command |
+|------|-------|---------|
+| `scripts/org_health_scorer.py` | 1-10 score per dimension (flags or JSON). Omitted dimensions are excluded and weights renormalised; at least 3 required | `python3 scripts/org_health_scorer.py --input assets/flawed_scores.json` |
+| `scripts/span_of_control_analyzer.py` | CSV `employee_name,manager_name[,manager_role]` or inline `Manager:reports` pairs | `python3 scripts/span_of_control_analyzer.py --org-file assets/flawed_org.csv` |
+| `scripts/engagement_benchmarker.py` | Any of `--enps --attrition --time-to-fill --promotion-rate` (or JSON), `--industry saas\|fintech\|enterprise\|startup` | `python3 scripts/engagement_benchmarker.py --input assets/flawed_metrics.json` |
+
+Inline and flag forms work too, for example `python3 scripts/org_health_scorer.py --stage series-a --financial 7.5 --revenue 5.8 --people 3.5` and `python3 scripts/span_of_control_analyzer.py --managers &quot;VP Eng:8,Sales Manager:15&quot;`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no RED dimension (scorer), every metric GREEN (benchmarker), every span in range (analyzer) |
+| 1 | Findings to act on |
+| 2 | Unusable input: out-of-range or non-numeric value, fewer than 3 dimensions, missing file/columns, bad `Manager:reports` pair. One-line `BLOCKED:` message, no traceback |
+
+### Real output (excerpt)
+
+```
+$ python3 scripts/org_health_scorer.py --input assets/flawed_scores.json
+Stage: series-a   Dimensions read: 8/8   Overall: 6.1/10 [YELLOW]
+  [R] People Health          3.5  ###.......  (CHRO, weight 0.1)
+TOP PRIORITIES (max 3, lowest score first)
+  1. [RED] People Health -- Immediate (30 days)
+CASCADE WARNINGS
+  [SYSTEMIC] People Health (3.5) -&gt; Engineering Health, Revenue Health
+FIX 1 RED dimension(s), overall YELLOW
+```
+
+### What is and is not sourced
+
+- The dimension scores come from you; the metric tables above are working thresholds, not published industry statistics.
+- Stage weights, the 7/4 traffic-light cut-offs, the 5-8 span range (and per-role variants) and the engagement bands are internal heuristics. The tools say so in their output; replace them with your own benchmark data for board use.
+- A dimension with no input is reported under &quot;NOT SCORED&quot;, never defaulted to 5.
 
 ---
 
@@ -1298,7 +1362,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Org Health Diagnostic&quot;**
-   - Description: &quot;Cross-functional organizational health check scoring 8 dimensions on a traffic-light scale. Use when assessing company health, preparing for board reviews, identifying at-risk functions, or diagnosing cross-functional problems.&quot;
+   - Description: &quot;Weights 8 dimension scores (1-10, supplied by you) into a stage-adjusted traffic-light dashboard with cascade analysis, plus span-of-control and engagement-metric checks that quote your data. Use when assessing company health, preparing a board review, finding at-risk functions, checking manager spans from an org CSV, or comparing eNPS/attrition/time-to-fill with bands.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1359,7 +1423,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python c-level-advisor/org-health-diagnostic/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in C-Level Advisory</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-deck-builder.html" class="skill-card" style="text-decoration:none"><h3>Board Deck Builder</h3><p>Assembles board and investor update decks by pulling perspectives from all C-suite roles. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-meeting.html" class="skill-card" style="text-decoration:none"><h3>Board Meeting</h3><p>Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/ceo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ceo Advisor</h3><p>Executive leadership guidance for strategic decisions, org development, and stakeholder...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/cfo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Cfo Advisor</h3><p>Financial leadership advisor on financial planning, fundraising, investor reporting, and unit...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/change-management.html" class="skill-card" style="text-decoration:none"><h3>Change Management</h3><p>Framework for rolling out organizational changes without chaos, using ADKAR adapted for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-ai-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Ai Officer Advisor</h3><p>AI leadership advisor on AI strategy, governance, risk, investment, and org design. Use when...</p></a></div>
+  <h2>Related Skills in C-Level Advisory</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-deck-builder.html" class="skill-card" style="text-decoration:none"><h3>Board Deck Builder</h3><p>Assembles board and investor update decks by pulling perspectives from all C-suite roles, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-meeting.html" class="skill-card" style="text-decoration:none"><h3>Board Meeting</h3><p>Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/ceo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ceo Advisor</h3><p>Executive leadership guidance for strategic decisions, org development, and stakeholder...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/cfo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Cfo Advisor</h3><p>Financial leadership advisor with three calculators: SaaS health scorecard, burn and runway...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/change-management.html" class="skill-card" style="text-decoration:none"><h3>Change Management</h3><p>Framework and three offline tools for rolling out organizational changes using ADKAR adapted for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-ai-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Ai Officer Advisor</h3><p>AI leadership advisor on AI strategy, governance, risk, investment, and org design, with three...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/c-level-advisor/org-health-diagnostic/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

@@ -1,0 +1,146 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/investment_screener.py",
+      "args": [
+        "assets/sample_opportunities.json",
+        "--min-roi",
+        "15"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/investment_screener.py",
+      "args": [
+        "assets/flawed_opportunities.json",
+        "--min-roi",
+        "15"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/investment_screener.py",
+      "args": [
+        "assets/malformed_opportunities.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/investment_screener.py",
+      "args": [
+        "assets/flawed_opportunities.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/portfolio_analyzer.py",
+      "args": [
+        "assets/sample_portfolio.json",
+        "--as-of",
+        "2026-12-01"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/portfolio_analyzer.py",
+      "args": [
+        "assets/flawed_portfolio.json",
+        "--as-of",
+        "2026-12-01"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/portfolio_analyzer.py",
+      "args": [
+        "assets/malformed_portfolio.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/portfolio_analyzer.py",
+      "args": [
+        "assets/flawed_portfolio.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/due_diligence_checklist.py",
+      "args": [
+        "--type",
+        "saas",
+        "--stage",
+        "series-a",
+        "--amount",
+        "500000",
+        "--score-file",
+        "assets/sample_scores.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/due_diligence_checklist.py",
+      "args": [
+        "--type",
+        "saas",
+        "--stage",
+        "series-a",
+        "--amount",
+        "500000",
+        "--score-file",
+        "assets/flawed_scores.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/due_diligence_checklist.py",
+      "args": [
+        "--type",
+        "saas",
+        "--stage",
+        "series-a",
+        "--amount",
+        "500000",
+        "--score-file",
+        "assets/malformed_scores.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/due_diligence_checklist.py",
+      "args": [
+        "--type",
+        "saas",
+        "--stage",
+        "series-a",
+        "--amount",
+        "500000",
+        "--score-file",
+        "assets/flawed_scores.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/due_diligence_checklist.py",
+      "args": [
+        "--type",
+        "hardware",
+        "--stage",
+        "seed",
+        "--amount",
+        "80000"
+      ],
+      "exit": 0
+    }
+  ]
+}

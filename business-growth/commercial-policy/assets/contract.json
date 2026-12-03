@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/policy_compliance_checker.py", "args": ["--deals", "assets/deals_sound.csv", "--policy", "assets/policy.yaml"], "exit": 0},
+    {"tool": "scripts/policy_compliance_checker.py", "args": ["--deals", "assets/deals_flawed.csv", "--policy", "assets/policy.yaml"], "exit": 1},
+    {"tool": "scripts/policy_compliance_checker.py", "args": ["--deals", "assets/deals_malformed.csv", "--policy", "assets/policy.yaml"], "exit": 2},
+    {"tool": "scripts/policy_compliance_checker.py", "args": ["--deals", "assets/deals_flawed.csv", "--policy", "assets/policy.yaml", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/terms_deviation_analyzer.py", "args": ["--deals", "assets/deals_sound.csv"], "exit": 0},
+    {"tool": "scripts/terms_deviation_analyzer.py", "args": ["--deals", "assets/deals_flawed.csv"], "exit": 1},
+    {"tool": "scripts/terms_deviation_analyzer.py", "args": ["--deals", "assets/deals_malformed.csv"], "exit": 2},
+    {"tool": "scripts/terms_deviation_analyzer.py", "args": ["--deals", "assets/deals_flawed.csv", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/commercial_policy_generator.py", "args": ["--org-spec", "assets/org_sound.yaml"], "exit": 0},
+    {"tool": "scripts/commercial_policy_generator.py", "args": ["--org-spec", "assets/org_sound.yaml", "--region", "UK", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/commercial_policy_generator.py", "args": ["--org-spec", "assets/org_malformed.yaml"], "exit": 2}
+  ],
+  "library": ["scripts/policy_common.py"]
+}

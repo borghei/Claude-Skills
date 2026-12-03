@@ -1,0 +1,17 @@
+{
+  "type": "regulatory",
+  "title": "FDA Pre-Submission Meeting",
+  "date": "2026-05-01",
+  "participants": [
+    {
+      "name": "Dr. Lee",
+      "org": "FDA"
+    }
+  ],
+  "agenda": [
+    "Study design"
+  ],
+  "sections": {
+    "Regulatory Body Context": "FDA CDRH, federal."
+  }
+}

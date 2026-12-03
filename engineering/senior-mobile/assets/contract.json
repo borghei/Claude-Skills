@@ -1,0 +1,120 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/app_performance_analyzer.py",
+      "args": [
+        "assets/sample_app"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/app_performance_analyzer.py",
+      "args": [
+        "assets/flawed_app"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/app_performance_analyzer.py",
+      "args": [
+        "assets/flawed_flutter_app"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/app_performance_analyzer.py",
+      "args": [
+        "assets/malformed_app"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/app_performance_analyzer.py",
+      "args": [
+        "assets/flawed_app",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/store_metadata_generator.py",
+      "args": [
+        "--app-name",
+        "FitTrack",
+        "--category",
+        "health",
+        "--features",
+        "workout,tracking"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/store_metadata_generator.py",
+      "args": [
+        "--app-name",
+        "FitTrack",
+        "--category",
+        "health",
+        "--features",
+        "workout,tracking",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/store_metadata_generator.py",
+      "args": [
+        "--app-name",
+        "FitTrack",
+        "--category",
+        "health",
+        "--features",
+        ","
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/mobile_scaffold.py",
+      "args": [
+        "fit_track",
+        "--platform",
+        "flutter",
+        "-o",
+        "out"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/mobile_scaffold.py",
+      "args": [
+        "fit-track",
+        "--platform",
+        "react-native",
+        "--state",
+        "zustand",
+        "-o",
+        "out",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/mobile_scaffold.py",
+      "args": [
+        "../evil",
+        "--platform",
+        "flutter",
+        "-o",
+        "out"
+      ],
+      "exit": 2
+    }
+  ]
+}

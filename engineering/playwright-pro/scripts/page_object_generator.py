@@ -8,7 +8,11 @@ best practices: semantic locators, user-intent methods, and proper typing.
 Usage:
     python page_object_generator.py --html page.html --name LoginPage
     python page_object_generator.py --selectors selectors.txt --name DashboardPage
-    python page_object_generator.py --html page.html --name LoginPage --json
+    python page_object_generator.py --html page.html --name LoginPage --format json
+
+Exit codes: 0 class generated, 2 unusable input (missing file, no interactive elements or
+selectors found, invalid class name or route). Elements without an accessible name fall back
+to CSS locators and are listed as warnings with the attribute to add.
 """
 
 import argparse
@@ -23,12 +27,13 @@ from pathlib import Path
 class ElementExtractor(HTMLParser):
     """Extract interactive elements from HTML for Page Object generation."""
 
-    INTERACTIVE_TAGS = {"input", "button", "a", "select", "textarea", "form"}
+    INTERACTIVE_TAGS = {"input", "button", "a", "select", "textarea", "form", "label"}
     LANDMARK_TAGS = {"h1", "h2", "h3", "h4", "h5", "h6", "nav", "main", "header", "footer"}
 
     def __init__(self):
         super().__init__()
         self.elements = []
+        self.labels = {}
         self._current_tag = None
         self._current_attrs = {}
         self._current_text = ""
@@ -61,6 +66,10 @@ class ElementExtractor(HTMLParser):
             self._current_tag = None
 
     def _record_element(self, tag, attrs, text):
+        if tag == "label":
+            if attrs.get("for") and text:
+                self.labels[attrs["for"]] = text
+            return
         element = {
             "tag": tag,
             "text": text,
@@ -154,7 +163,7 @@ def determine_locator(element):
         inferred_role = "checkbox"
     elif el_type == "radio":
         inferred_role = "radio"
-    elif tag == "input" and el_type in ("text", "email", "password", "search", "tel", "url", ""):
+    elif tag == "input" and el_type in ("text", "email", "search", "tel", "url", ""):  # password inputs have no ARIA role
         inferred_role = "textbox"
     elif tag == "input" and el_type == "submit":
         inferred_role = "button"
@@ -357,8 +366,11 @@ def format_human(class_name, code, properties, source):
     if css_count > 0:
         output.append("")
         pct = css_count / total * 100
-        output.append(f"  WARNING: {pct:.0f}% of locators use CSS fallback. Consider adding")
-        output.append(f"  aria-label, role, or data-testid attributes to improve resilience.")
+        output.append(f"  WARNING: {css_count} of {len(properties)} locators ({pct:.0f}%) use a CSS fallback:")
+        for prop in properties:
+            if "getBy" not in prop["locator"]:
+                output.append(f"    {prop['name']}: {prop['locator']}")
+                output.append(f"      Fix: add data-testid=\"{prop['name']}\" (then use page.getByTestId('{prop['name']}')) or an aria-label/visible label")
 
     return "\n".join(output)
 
@@ -373,21 +385,36 @@ def main():
     source_group.add_argument("--selectors", help="Path to selector list file (type:value:name per line)")
     parser.add_argument("--name", required=True, help="Name for the generated Page Object class (e.g., LoginPage)")
     parser.add_argument("--route", default="/", help="Page route for goto() method (default: /)")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output results as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", dest="json_output", help="Alias for --format json")
 
     args = parser.parse_args()
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", args.name):
+        print(f"Error: --name {args.name!r} is not a valid class name (e.g. LoginPage).", file=sys.stderr)
+        sys.exit(2)
+    if not args.route.startswith("/"):
+        print(f"Error: --route {args.route!r} must start with '/'.", file=sys.stderr)
+        sys.exit(2)
 
     if args.html:
         source_path = Path(args.html)
         if not source_path.exists():
             print(f"Error: HTML file '{args.html}' not found.", file=sys.stderr)
             sys.exit(2)
-        html_content = source_path.read_text(encoding="utf-8")
+        try:
+            html_content = source_path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"Error: cannot read '{args.html}': {exc}", file=sys.stderr)
+            sys.exit(2)
         extractor = ElementExtractor()
         extractor.feed(html_content)
         elements = extractor.elements
+        for el in elements:  # <label for="id"> gives an input its accessible name
+            if el["tag"] in ("input", "textarea", "select") and not el["aria_label"] and el["id"] in extractor.labels:
+                el["aria_label"] = extractor.labels[el["id"]]
         if not elements:
-            print("Warning: No interactive elements found in the HTML.", file=sys.stderr)
+            print(f"Error: no interactive elements (input, button, a, select, textarea, headings) found in '{args.html}'.", file=sys.stderr)
+            sys.exit(2)
         code, properties = generate_page_object(args.name, elements, args.route, source_type="html")
         source = str(source_path)
     else:
@@ -395,15 +422,21 @@ def main():
         if not source_path.exists():
             print(f"Error: Selector file '{args.selectors}' not found.", file=sys.stderr)
             sys.exit(2)
-        elements = parse_selector_file(source_path)
+        try:
+            elements = parse_selector_file(source_path)
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"Error: cannot read '{args.selectors}': {exc}", file=sys.stderr)
+            sys.exit(2)
         if not elements:
             print("Error: No valid selectors found in file.", file=sys.stderr)
             sys.exit(2)
         code, properties = generate_page_object(args.name, elements, args.route, source_type="selectors")
         source = str(source_path)
 
-    if args.json_output:
+    css_props = [p for p in properties if "getBy" not in p["locator"]]
+    if args.json_output or args.format == "json":
         result = {
+            "css_fallbacks": [{"property": p["name"], "locator": p["locator"]} for p in css_props],
             "class_name": args.name,
             "filename": _filename_from_class(args.name),
             "route": args.route,
@@ -415,6 +448,7 @@ def main():
         print(json.dumps(result, indent=2))
     else:
         print(format_human(args.name, code, properties, source))
+        print(f"PASS: generated {args.name} with {len(properties)} locators ({len(css_props)} CSS fallback)")
 
 
 if __name__ == "__main__":

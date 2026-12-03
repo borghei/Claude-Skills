@@ -1,0 +1,108 @@
+{
+ "total_cancel_attempts": 50,
+ "responses": [
+  {
+   "reason": "PRICE",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "LOW_USAGE",
+   "mrr": 49,
+   "saved": false
+  },
+  {
+   "reason": "LOW_USAGE",
+   "mrr": 49,
+   "saved": false
+  },
+  {
+   "reason": "LOW_USAGE",
+   "mrr": 49,
+   "saved": false
+  },
+  {
+   "reason": "LOW_USAGE",
+   "mrr": 49,
+   "saved": false
+  },
+  {
+   "reason": "LOW_USAGE",
+   "mrr": 49,
+   "saved": false
+  },
+  {
+   "reason": "COMPETITOR",
+   "mrr": 199,
+   "saved": false,
+   "competitor_name": "Acme Billing"
+  },
+  {
+   "reason": "COMPETITOR",
+   "mrr": 199,
+   "saved": false,
+   "competitor_name": "Acme Billing"
+  },
+  {
+   "reason": "MISSING_FEATURE",
+   "mrr": 99,
+   "saved": true,
+   "feature_name": "SSO"
+  },
+  {
+   "reason": "too expensive",
+   "mrr": 49,
+   "saved": false
+  }
+ ]
+}

@@ -1,0 +1,131 @@
+{
+  "status": "analyzed",
+  "source": "assets/flawed_change.diff",
+  "read": {
+    "files": 3,
+    "added_lines_scanned": 12
+  },
+  "summary": {
+    "files_changed": 3,
+    "total_additions": 12,
+    "total_deletions": 1,
+    "commits": null,
+    "complexity_score": 4,
+    "complexity_label": "Moderate",
+    "complexity_note": "heuristic review-effort estimate from file count, changed lines and critical/high findings; not a defect measure"
+  },
+  "risks": {
+    "critical": [
+      {
+        "rule": "hardcoded_secret",
+        "severity": "critical",
+        "file": "src/auth/login.py",
+        "line": 4,
+        "quote": "API_KEY = \"****\"",
+        "message": "Possible hardcoded credential",
+        "fix": "Read it from the environment or a secrets manager (e.g. os.environ[\"NAME\"] / process.env.NAME) and rotate the exposed value."
+      },
+      {
+        "rule": "sql_concatenation",
+        "severity": "critical",
+        "file": "src/auth/login.py",
+        "line": 7,
+        "quote": "cur.execute(\"SELECT * FROM users WHERE name = '\" + name + \"'\")",
+        "message": "SQL built by string concatenation or interpolation",
+        "fix": "Use a parameterized query: pass values as bound parameters (e.g. cursor.execute(\"... WHERE id = %s\", (user_id,)))."
+      }
+    ],
+    "high": [
+      {
+        "rule": "python_breakpoint",
+        "severity": "high",
+        "file": "src/auth/login.py",
+        "line": 2,
+        "quote": "import pdb",
+        "message": "Debugger left in Python code",
+        "fix": "Delete the breakpoint()/pdb call."
+      },
+      {
+        "rule": "debugger",
+        "severity": "high",
+        "file": "web/src/cart.ts",
+        "line": 4,
+        "quote": "debugger;",
+        "message": "debugger statement",
+        "fix": "Delete the debugger statement."
+      }
+    ],
+    "medium": [
+      {
+        "rule": "console_log",
+        "severity": "medium",
+        "file": "web/src/cart.ts",
+        "line": 2,
+        "quote": "console.log(\"items\", items);",
+        "message": "console statement",
+        "fix": "Remove it or route it through the project's logger."
+      },
+      {
+        "rule": "any_type",
+        "severity": "medium",
+        "file": "web/src/cart.ts",
+        "line": 3,
+        "quote": "const price: any = items[0].price;",
+        "message": "TypeScript 'any' used",
+        "fix": "Replace 'any' with a concrete type or 'unknown' plus a type guard."
+      }
+    ],
+    "low": [
+      {
+        "rule": "todo_fixme",
+        "severity": "low",
+        "file": "src/auth/login.py",
+        "line": 8,
+        "quote": "# TODO: add rate limiting",
+        "message": "TODO/FIXME marker in added code",
+        "fix": "Resolve it now or link a tracking issue in the comment."
+      }
+    ]
+  },
+  "files": [
+    {
+      "path": "src/auth/login.py",
+      "status": "modified",
+      "category": "critical",
+      "priority_weight": 5,
+      "additions": 6,
+      "deletions": 1,
+      "risks": 4
+    },
+    {
+      "path": "config/data.json",
+      "status": "added",
+      "category": "high",
+      "priority_weight": 4,
+      "additions": 3,
+      "deletions": 0,
+      "risks": 0
+    },
+    {
+      "path": "web/src/cart.ts",
+      "status": "modified",
+      "category": "other",
+      "priority_weight": 2,
+      "additions": 3,
+      "deletions": 0,
+      "risks": 3
+    }
+  ],
+  "commit_issues": [],
+  "review_order": [
+    "src/auth/login.py",
+    "config/data.json",
+    "web/src/cart.ts"
+  ],
+  "next_actions": [
+    "hardcoded_secret: Read it from the environment or a secrets manager (e.g. os.environ[\"NAME\"] / process.env.NAME) and rotate the exposed value. (src/auth/login.py:4)",
+    "sql_concatenation: Use a parameterized query: pass values as bound parameters (e.g. cursor.execute(\"... WHERE id = %s\", (user_id,))). (src/auth/login.py:7)",
+    "python_breakpoint: Delete the breakpoint()/pdb call. (src/auth/login.py:2)"
+  ],
+  "finding_count": 7
+}

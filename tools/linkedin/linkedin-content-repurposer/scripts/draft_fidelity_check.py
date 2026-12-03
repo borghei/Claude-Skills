@@ -16,8 +16,8 @@ Usage:
         --story-bank story_bank.json --max-copied 0.4 --fail-on blocker
 
 Exit codes:
-    0  check completed (and no finding reached the --fail-on level)
-    1  gate failed: a finding at or above --fail-on exists
+    0  no finding at or above --fail-on (default: rework)
+    1  a finding at or above --fail-on exists (use --fail-on none to always exit 0)
     2  bad input: a file is missing, unreadable, empty, or not a story bank
 """
 
@@ -30,8 +30,8 @@ from typing import Any, Dict, List, Optional, Set
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from repurpose_rules import (  # noqa: E402
-    OPENING_CHARS, SEVERITY_RANK, TARGET_MAX_CHARS, TARGET_MIN_CHARS, WORD_RE,
-    fail, figures, finding, load_text, scan_artefacts, sentences, stale_opening,
+    DEFAULT_FAIL_ON, FAIL_LEVELS, OPENING_CHARS, SEVERITY_RANK, TARGET_MAX_CHARS, TARGET_MIN_CHARS, WORD_RE,
+    fail, figures, finding, gate_exit, load_text, scan_artefacts, sentences, stale_opening,
     strip_markers)
 
 QUOTE_RE = re.compile(r'"([^"\n]{12,})"')
@@ -74,7 +74,11 @@ def check_figures(source: str, draft: str, extra: Set[str]) -> List[Dict[str, An
         return []
     lines = [n for n, line in enumerate(draft.split("\n"), start=1)
              if figures(line) & set(new)]
-    return [finding("FD-001", "not in source: " + ", ".join(new), lines)]
+    quoted = "; ".join(f'"{draft.split(chr(10))[n - 1].strip()[:80]}"' for n in lines[:2])
+    item = finding("FD-001", f"not in source: {', '.join(new)}; draft says {quoted}", lines)
+    item["action"] = (f"Replace {', '.join(new)} with the figure the source states "
+                      "(or delete the claim); a derived number needs the author's sign-off.")
+    return [item]
 
 
 def check_quotes(source: str, draft: str) -> List[Dict[str, Any]]:
@@ -116,6 +120,24 @@ def check_shape(draft: str, target_min: int, target_max: int,
     return out
 
 
+STOP = set("that this with from have they their there which would about were been what when will your "
+           "than then them into more some just also only over such very much like make made".split())
+
+
+def check_overlap(source: str, draft: str, minimum: float = 0.35) -> List[Dict[str, Any]]:
+    """Block a draft whose content words mostly do not occur in the source at all."""
+    known = set(squash(source).split())
+    words = [w for w in squash(draft).split() if len(w) >= 4 and w not in STOP]
+    if len(words) < 10:
+        return []
+    share = sum(1 for w in words if w in known) / len(words)
+    if share >= minimum:
+        return []
+    return [finding("FD-009", f"only {share:.0%} of the draft's content words appear in "
+                    f"the source (minimum {minimum:.0%}, internal heuristic); draft opens "
+                    f"'{draft.strip()[:60]}...'", [1])]
+
+
 def check_names(source: str, draft: str) -> List[Dict[str, Any]]:
     """Note capitalised names that occur mid-sentence in the draft but not in the source."""
     known = squash(source)
@@ -141,6 +163,7 @@ def check(source: str, draft: str, bank: Optional[Dict[str, Any]], target_min: i
     """Run every check and assemble the report."""
     findings = check_figures(source, draft, bank_figures(bank) if bank else set())
     findings += check_quotes(source, draft)
+    findings += check_overlap(source, draft)
     overlap = copied_share(source, draft)
     if overlap["eligible"] >= 4 and overlap["share"] > max_copied:
         findings.append(finding(
@@ -177,7 +200,10 @@ def output(report: Dict[str, Any], fmt: str) -> None:
         print(json.dumps(report, indent=2))
         return
     draft, overlap = report["draft"], report["copied_sentences"]
-    print(f"Draft fidelity check: {report['verdict']}")
+    c = report["counts"]
+    head = "PASS" if not (c["blocker"] or c["rework"]) else (
+        f"FIX {c['blocker'] + c['rework']} issue(s)")
+    print(f"{head}: {report['verdict']}")
     print(f"Draft: {draft['characters']} characters, {draft['words']} words, "
           f"{draft['paragraphs']} paragraphs   Source: "
           f"{report['source']['characters']} characters")
@@ -223,8 +249,11 @@ def main() -> None:
                              "verbatim from the source, 0 to 1 (default: 0.5).")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="Output format (default: text).")
-    parser.add_argument("--fail-on", choices=["blocker", "rework"], default=None,
-                        help="Exit 1 if any finding at or above this level exists.")
+    parser.add_argument("--json", dest="format", action="store_const", const="json",
+                        help="Alias for --format json.")
+    parser.add_argument("--fail-on", choices=FAIL_LEVELS, default=DEFAULT_FAIL_ON,
+                        help=f"Exit 1 if any finding at or above this level exists "
+                             f"(default: {DEFAULT_FAIL_ON}; 'none' always exits 0).")
     args = parser.parse_args()
     if not 0 < args.target_min < args.target_max:
         fail("--target-min must be above 0 and below --target-max.")
@@ -239,9 +268,7 @@ def main() -> None:
     except (AttributeError, KeyError, TypeError) as exc:
         fail(f"the story bank has a field of the wrong type ({exc}).")
     output(report, args.format)
-    if args.fail_on and any(SEVERITY_RANK[f["severity"]] <= SEVERITY_RANK[args.fail_on]
-                            for f in report["findings"]):
-        sys.exit(1)
+    sys.exit(gate_exit(report["findings"], args.fail_on))
 
 
 if __name__ == "__main__":

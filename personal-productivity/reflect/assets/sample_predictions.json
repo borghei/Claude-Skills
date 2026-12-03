@@ -1,34 +1,332 @@
 {
-  "predictions": [
-    {"id": "P1", "statement": "The migration ships before end of Q2", "domain": "delivery", "confidence": 0.90, "made_on": "2026-04-02", "outcome": false},
-    {"id": "P2", "statement": "Dana accepts the offer", "domain": "hiring", "confidence": 0.75, "made_on": "2026-04-05", "outcome": true},
-    {"id": "P3", "statement": "Churn stays below 3% in April", "domain": "metrics", "confidence": 0.60, "made_on": "2026-04-01", "outcome": true},
-    {"id": "P4", "statement": "The pricing change lifts conversion by 5%+", "domain": "metrics", "confidence": 0.55, "made_on": "2026-04-10", "outcome": false},
-    {"id": "P5", "statement": "We close the enterprise deal this quarter", "domain": "sales", "confidence": 0.80, "made_on": "2026-04-12", "outcome": false},
-    {"id": "P6", "statement": "The RFC gets approved without major revision", "domain": "delivery", "confidence": 0.70, "made_on": "2026-04-15", "outcome": true},
-    {"id": "P7", "statement": "Two engineers accept in this hiring round", "domain": "hiring", "confidence": 0.65, "made_on": "2026-04-18", "outcome": true},
-    {"id": "P8", "statement": "The vendor delivers the SOC 2 report on time", "domain": "delivery", "confidence": 0.85, "made_on": "2026-04-20", "outcome": false},
-    {"id": "P9", "statement": "Support volume drops after the docs rewrite", "domain": "metrics", "confidence": 0.70, "made_on": "2026-04-22", "outcome": true},
-    {"id": "P10", "statement": "The board approves the budget as submitted", "domain": "strategy", "confidence": 0.60, "made_on": "2026-04-25", "outcome": true},
-    {"id": "P11", "statement": "We hit 90% of the quarterly revenue target", "domain": "sales", "confidence": 0.75, "made_on": "2026-05-01", "outcome": false},
-    {"id": "P12", "statement": "The incident postmortem finds a config cause", "domain": "delivery", "confidence": 0.55, "made_on": "2026-05-03", "outcome": true},
-    {"id": "P13", "statement": "Priya takes the migration doc ownership", "domain": "hiring", "confidence": 0.85, "made_on": "2026-05-05", "outcome": true},
-    {"id": "P14", "statement": "Competitor launches their AI feature before us", "domain": "strategy", "confidence": 0.65, "made_on": "2026-05-08", "outcome": true},
-    {"id": "P15", "statement": "The onboarding flow ships in the May release", "domain": "delivery", "confidence": 0.90, "made_on": "2026-05-10", "outcome": false},
-    {"id": "P16", "statement": "NPS improves by 3 points this quarter", "domain": "metrics", "confidence": 0.55, "made_on": "2026-05-12", "outcome": false},
-    {"id": "P17", "statement": "We renew the largest account", "domain": "sales", "confidence": 0.95, "made_on": "2026-05-15", "outcome": true},
-    {"id": "P18", "statement": "The offsite produces three concrete decisions", "domain": "strategy", "confidence": 0.60, "made_on": "2026-05-18", "outcome": false},
-    {"id": "P19", "statement": "CI flakiness drops below 2% after the fix", "domain": "delivery", "confidence": 0.70, "made_on": "2026-05-20", "outcome": false},
-    {"id": "P20", "statement": "The security audit finds no critical findings", "domain": "delivery", "confidence": 0.80, "made_on": "2026-05-22", "outcome": true},
-    {"id": "P21", "statement": "We ship the API v2 beta by June 15", "domain": "delivery", "confidence": 0.85, "made_on": "2026-05-25", "outcome": false},
-    {"id": "P22", "statement": "Two more customers ask for SSO this month", "domain": "metrics", "confidence": 0.75, "made_on": "2026-06-01", "outcome": true},
-    {"id": "P23", "statement": "The new AE hits ramp targets in month two", "domain": "sales", "confidence": 0.55, "made_on": "2026-06-03", "outcome": false},
-    {"id": "P24", "statement": "Cloud spend stays under budget in June", "domain": "metrics", "confidence": 0.65, "made_on": "2026-06-05", "outcome": true},
-    {"id": "P25", "statement": "The partnership LOI is signed this quarter", "domain": "strategy", "confidence": 0.90, "made_on": "2026-06-08", "outcome": true},
-    {"id": "P26", "statement": "Q3 headcount plan gets approved unchanged", "domain": "strategy", "confidence": 0.70, "made_on": "2026-06-10", "outcome": false},
-    {"id": "P27", "statement": "The migration completes without a rollback", "domain": "delivery", "confidence": 0.60, "made_on": "2026-06-12", "outcome": true},
-    {"id": "P28", "statement": "We fill the staff engineer role by August", "domain": "hiring", "confidence": 0.50, "made_on": "2026-06-15", "outcome": null},
-    {"id": "P29", "statement": "Q3 revenue beats Q2 by 10%", "domain": "sales", "confidence": 0.65, "made_on": "2026-06-20", "outcome": "unresolved"},
-    {"id": "P30", "statement": "The pricing page rewrite ships in July", "domain": "delivery", "confidence": 0.75, "made_on": "2026-06-25", "outcome": null}
-  ]
+ "predictions": [
+  {
+   "id": "S1",
+   "statement": "The workstream-1 milestone ships on its planned date",
+   "domain": "delivery",
+   "confidence": 0.9,
+   "made_on": "2026-04-01",
+   "outcome": true
+  },
+  {
+   "id": "S2",
+   "statement": "The workstream-2 milestone ships on its planned date",
+   "domain": "delivery",
+   "confidence": 0.9,
+   "made_on": "2026-04-01",
+   "outcome": true
+  },
+  {
+   "id": "S3",
+   "statement": "Deal-3 closes this quarter",
+   "domain": "sales",
+   "confidence": 0.9,
+   "made_on": "2026-04-01",
+   "outcome": true
+  },
+  {
+   "id": "S4",
+   "statement": "Metric-4 stays inside its target range this month",
+   "domain": "metrics",
+   "confidence": 0.9,
+   "made_on": "2026-04-01",
+   "outcome": true
+  },
+  {
+   "id": "S5",
+   "statement": "The workstream-5 milestone ships on its planned date",
+   "domain": "delivery",
+   "confidence": 0.9,
+   "made_on": "2026-04-01",
+   "outcome": true
+  },
+  {
+   "id": "S6",
+   "statement": "Candidate-6 accepts the offer",
+   "domain": "hiring",
+   "confidence": 0.9,
+   "made_on": "2026-04-01",
+   "outcome": true
+  },
+  {
+   "id": "S7",
+   "statement": "The workstream-7 milestone ships on its planned date",
+   "domain": "delivery",
+   "confidence": 0.9,
+   "made_on": "2026-04-01",
+   "outcome": true
+  },
+  {
+   "id": "S8",
+   "statement": "Metric-8 stays inside its target range this month",
+   "domain": "metrics",
+   "confidence": 0.9,
+   "made_on": "2026-04-01",
+   "outcome": true
+  },
+  {
+   "id": "S9",
+   "statement": "Metric-9 stays inside its target range this month",
+   "domain": "metrics",
+   "confidence": 0.9,
+   "made_on": "2026-04-01",
+   "outcome": true
+  },
+  {
+   "id": "S10",
+   "statement": "Metric-10 stays inside its target range this month",
+   "domain": "metrics",
+   "confidence": 0.9,
+   "made_on": "2026-04-01",
+   "outcome": false
+  },
+  {
+   "id": "S11",
+   "statement": "Candidate-11 accepts the offer",
+   "domain": "hiring",
+   "confidence": 0.7,
+   "made_on": "2026-04-01",
+   "outcome": true
+  },
+  {
+   "id": "S12",
+   "statement": "The workstream-12 milestone ships on its planned date",
+   "domain": "delivery",
+   "confidence": 0.7,
+   "made_on": "2026-04-01",
+   "outcome": true
+  },
+  {
+   "id": "S13",
+   "statement": "Candidate-13 accepts the offer",
+   "domain": "hiring",
+   "confidence": 0.7,
+   "made_on": "2026-04-01",
+   "outcome": true
+  },
+  {
+   "id": "S14",
+   "statement": "Metric-14 stays inside its target range this month",
+   "domain": "metrics",
+   "confidence": 0.7,
+   "made_on": "2026-04-01",
+   "outcome": true
+  },
+  {
+   "id": "S15",
+   "statement": "Candidate-15 accepts the offer",
+   "domain": "hiring",
+   "confidence": 0.7,
+   "made_on": "2026-04-01",
+   "outcome": true
+  },
+  {
+   "id": "S16",
+   "statement": "Candidate-16 accepts the offer",
+   "domain": "hiring",
+   "confidence": 0.7,
+   "made_on": "2026-04-01",
+   "outcome": true
+  },
+  {
+   "id": "S17",
+   "statement": "Metric-17 stays inside its target range this month",
+   "domain": "metrics",
+   "confidence": 0.7,
+   "made_on": "2026-04-01",
+   "outcome": true
+  },
+  {
+   "id": "S18",
+   "statement": "Deal-18 closes this quarter",
+   "domain": "sales",
+   "confidence": 0.7,
+   "made_on": "2026-04-01",
+   "outcome": false
+  },
+  {
+   "id": "S19",
+   "statement": "Candidate-19 accepts the offer",
+   "domain": "hiring",
+   "confidence": 0.7,
+   "made_on": "2026-04-01",
+   "outcome": false
+  },
+  {
+   "id": "S20",
+   "statement": "Candidate-20 accepts the offer",
+   "domain": "hiring",
+   "confidence": 0.7,
+   "made_on": "2026-04-01",
+   "outcome": false
+  },
+  {
+   "id": "S21",
+   "statement": "Metric-21 stays inside its target range this month",
+   "domain": "metrics",
+   "confidence": 0.3,
+   "made_on": "2026-04-01",
+   "outcome": true
+  },
+  {
+   "id": "S22",
+   "statement": "Deal-22 closes this quarter",
+   "domain": "sales",
+   "confidence": 0.3,
+   "made_on": "2026-04-01",
+   "outcome": true
+  },
+  {
+   "id": "S23",
+   "statement": "Candidate-23 accepts the offer",
+   "domain": "hiring",
+   "confidence": 0.3,
+   "made_on": "2026-04-01",
+   "outcome": true
+  },
+  {
+   "id": "S24",
+   "statement": "The workstream-24 milestone ships on its planned date",
+   "domain": "delivery",
+   "confidence": 0.3,
+   "made_on": "2026-04-01",
+   "outcome": false
+  },
+  {
+   "id": "S25",
+   "statement": "Deal-25 closes this quarter",
+   "domain": "sales",
+   "confidence": 0.3,
+   "made_on": "2026-04-01",
+   "outcome": false
+  },
+  {
+   "id": "S26",
+   "statement": "Candidate-26 accepts the offer",
+   "domain": "hiring",
+   "confidence": 0.3,
+   "made_on": "2026-04-01",
+   "outcome": false
+  },
+  {
+   "id": "S27",
+   "statement": "Deal-27 closes this quarter",
+   "domain": "sales",
+   "confidence": 0.3,
+   "made_on": "2026-04-01",
+   "outcome": false
+  },
+  {
+   "id": "S28",
+   "statement": "Metric-28 stays inside its target range this month",
+   "domain": "metrics",
+   "confidence": 0.3,
+   "made_on": "2026-04-01",
+   "outcome": false
+  },
+  {
+   "id": "S29",
+   "statement": "The workstream-29 milestone ships on its planned date",
+   "domain": "delivery",
+   "confidence": 0.3,
+   "made_on": "2026-04-01",
+   "outcome": false
+  },
+  {
+   "id": "S30",
+   "statement": "Metric-30 stays inside its target range this month",
+   "domain": "metrics",
+   "confidence": 0.3,
+   "made_on": "2026-04-01",
+   "outcome": false
+  },
+  {
+   "id": "S31",
+   "statement": "Deal-31 closes this quarter",
+   "domain": "sales",
+   "confidence": 0.1,
+   "made_on": "2026-04-01",
+   "outcome": true
+  },
+  {
+   "id": "S32",
+   "statement": "The workstream-32 milestone ships on its planned date",
+   "domain": "delivery",
+   "confidence": 0.1,
+   "made_on": "2026-04-01",
+   "outcome": false
+  },
+  {
+   "id": "S33",
+   "statement": "Metric-33 stays inside its target range this month",
+   "domain": "metrics",
+   "confidence": 0.1,
+   "made_on": "2026-04-01",
+   "outcome": false
+  },
+  {
+   "id": "S34",
+   "statement": "Deal-34 closes this quarter",
+   "domain": "sales",
+   "confidence": 0.1,
+   "made_on": "2026-04-01",
+   "outcome": false
+  },
+  {
+   "id": "S35",
+   "statement": "The workstream-35 milestone ships on its planned date",
+   "domain": "delivery",
+   "confidence": 0.1,
+   "made_on": "2026-04-01",
+   "outcome": false
+  },
+  {
+   "id": "S36",
+   "statement": "Candidate-36 accepts the offer",
+   "domain": "hiring",
+   "confidence": 0.1,
+   "made_on": "2026-04-01",
+   "outcome": false
+  },
+  {
+   "id": "S37",
+   "statement": "Deal-37 closes this quarter",
+   "domain": "sales",
+   "confidence": 0.1,
+   "made_on": "2026-04-01",
+   "outcome": false
+  },
+  {
+   "id": "S38",
+   "statement": "The workstream-38 milestone ships on its planned date",
+   "domain": "delivery",
+   "confidence": 0.1,
+   "made_on": "2026-04-01",
+   "outcome": false
+  },
+  {
+   "id": "S39",
+   "statement": "Deal-39 closes this quarter",
+   "domain": "sales",
+   "confidence": 0.1,
+   "made_on": "2026-04-01",
+   "outcome": false
+  },
+  {
+   "id": "S40",
+   "statement": "Deal-40 closes this quarter",
+   "domain": "sales",
+   "confidence": 0.1,
+   "made_on": "2026-04-01",
+   "outcome": false
+  },
+  {
+   "id": "S41",
+   "statement": "The Q4 planning doc is approved on first pass",
+   "domain": "delivery",
+   "confidence": 0.6,
+   "made_on": "2026-06-20",
+   "outcome": "pending"
+  }
+ ]
 }

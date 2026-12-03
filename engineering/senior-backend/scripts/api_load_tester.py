@@ -17,6 +17,7 @@ import json
 import argparse
 import time
 import statistics
+import contextlib
 import threading
 import queue
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -337,6 +338,12 @@ def print_results(results: LoadTestResults, verbose: bool = False):
     # Recommendations
     print(f"\nRECOMMENDATIONS:")
 
+    # Thresholds below are rules of thumb (heuristics), not a standard: tune them to your SLO.
+    if results.successful_requests == 0 and results.total_requests:
+        first = max(results.errors_by_type, key=results.errors_by_type.get) if results.errors_by_type else 'unknown'
+        print(f"  FIX: no request succeeded; most common error: {first}")
+        print(f"    Check the URL, that the server is up, and --timeout")
+
     if results.latency_p99 > 500:
         print(f"  Warning: P99 latency ({results.latency_p99:.0f}ms) exceeds 500ms")
         print(f"    Consider: Connection pooling, query optimization, caching")
@@ -395,25 +402,30 @@ def compare_results(results1: LoadTestResults, results2: LoadTestResults):
     print(f"\nEndpoint 1: {results1.target_url}")
     print(f"Endpoint 2: {results2.target_url}")
 
-    # Determine winner
-    score1, score2 = 0, 0
-
-    if results1.requests_per_second > results2.requests_per_second:
-        score1 += 1
+    # Determine winner (no verdict when either side never succeeded, or on a tie)
+    if results1.successful_requests == 0 or results2.successful_requests == 0:
+        print("\nOverall: no comparison possible, an endpoint had zero successful requests")
     else:
-        score2 += 1
+        score1 = score2 = 0
 
-    if results1.latency_p95 < results2.latency_p95:
-        score1 += 1
-    else:
-        score2 += 1
+        def differs(a: float, b: float, tol: float = 0.05) -> bool:
+            # Differences under 5% are run-to-run noise, not a win
+            return abs(a - b) > tol * max(abs(a), abs(b), 1e-9)
 
-    if results1.success_rate() > results2.success_rate():
-        score1 += 1
-    else:
-        score2 += 1
-
-    print(f"\nOverall: {'Endpoint 1' if score1 > score2 else 'Endpoint 2'} performs better")
+        if differs(results1.requests_per_second, results2.requests_per_second):
+            score1 += results1.requests_per_second > results2.requests_per_second
+            score2 += results1.requests_per_second < results2.requests_per_second
+        if differs(results1.latency_p95, results2.latency_p95):
+            score1 += results1.latency_p95 < results2.latency_p95
+            score2 += results1.latency_p95 > results2.latency_p95
+        if differs(results1.success_rate(), results2.success_rate(), 0.005):
+            score1 += results1.success_rate() > results2.success_rate()
+            score2 += results1.success_rate() < results2.success_rate()
+        if score1 == score2:
+            print("\nOverall: no clear winner (throughput, P95 and success rate disagree or differ by under 5%)")
+        else:
+            print(f"\nOverall: {'Endpoint 1' if score1 > score2 else 'Endpoint 2'} performs better "
+                  f"(throughput, P95 latency, success rate)")
 
     print("=" * 60)
 
@@ -547,9 +559,15 @@ Examples:
         help='Enable verbose output'
     )
     parser.add_argument(
+        '--format',
+        choices=['text', 'json'],
+        default='text',
+        help='Output format (default: text)'
+    )
+    parser.add_argument(
         '--json',
         action='store_true',
-        help='Output results as JSON'
+        help='Alias for --format json'
     )
     parser.add_argument(
         '--output', '-o',
@@ -560,13 +578,24 @@ Examples:
                         help='Exit 1 if any URL\'s success rate (%%) is below this, e.g. 99 (CI gate)')
 
     args = parser.parse_args()
+    as_json = args.json or args.format == 'json'
 
     # Validate
-    if args.compare and len(args.urls) < 2:
-        print("Error: --compare requires two URLs", file=sys.stderr)
+    if args.compare and len(args.urls) != 2:
+        print("Error: --compare requires exactly two URLs", file=sys.stderr)
+        sys.exit(2)
+    for u in args.urls:
+        parsed = urlparse(u)
+        if parsed.scheme not in ('http', 'https') or not parsed.netloc:
+            print(f"Error: not an http(s) URL: {u!r}", file=sys.stderr)
+            sys.exit(2)
+    if args.concurrency < 1 or args.duration <= 0 or args.timeout <= 0:
+        print("Error: --concurrency must be >= 1 and --duration/--timeout > 0", file=sys.stderr)
+        sys.exit(2)
+    if args.min_success is not None and not 0 <= args.min_success <= 100:
+        print("Error: --min-success is a percentage between 0 and 100", file=sys.stderr)
         sys.exit(2)
 
-    # Parse headers
     headers = parse_headers(args.headers)
 
     try:
@@ -583,35 +612,46 @@ Examples:
             verify_ssl=not args.no_verify_ssl,
         )
 
-        results = tester.run()
-
-        if args.json:
+        if as_json:
+            with contextlib.redirect_stdout(sys.stderr):
+                results = tester.run()
             output = json.dumps(results, indent=2)
             if args.output:
                 with open(args.output, 'w') as f:
                     f.write(output)
-                print(f"\nResults written to: {args.output}")
+                print(f"Results written to: {args.output}", file=sys.stderr)
             else:
                 print(output)
-        elif args.output:
-            with open(args.output, 'w') as f:
-                json.dump(results, f, indent=2)
-            print(f"\nResults written to: {args.output}")
+        else:
+            results = tester.run()
+            if args.output:
+                with open(args.output, 'w') as f:
+                    json.dump(results, f, indent=2)
+                print(f"\nResults written to: {args.output}")
 
     except KeyboardInterrupt:
-        print("\nTest interrupted by user")
+        print("\nTest interrupted by user", file=sys.stderr)
         sys.exit(2)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(2)
 
-    # A run where every request failed must not exit 0
+    # Verdict: a run where nothing succeeded is never a pass; --min-success sets the bar.
+    rows = results.get('results', [])
     rates = [100.0 * r['successful_requests'] / r['total_requests'] if r.get('total_requests') else 0.0
-             for r in results.get('results', [])]
+             for r in rows]
     floor = args.min_success
-    if floor is not None and any(rate < floor for rate in rates):
-        print(f"FAIL: success rate {min(rates):.1f}% below --min-success {floor}%", file=sys.stderr)
+    dead = [r['target_url'] for r in rows if not r.get('successful_requests')]
+    bad = []
+    if floor is not None:
+        bad = [r['target_url'] for r, rate in zip(rows, rates) if rate < floor]
+    if dead or bad:
+        why = (f"no successful request to {dead[0]}" if dead
+               else f"success rate {min(rates):.1f}% below --min-success {floor}%")
+        print(f"FIX: {why}", file=sys.stderr if as_json else sys.stdout)
         sys.exit(1)
+    print("PASS" + (f": success rate >= {floor}%" if floor is not None else ""),
+          file=sys.stderr if as_json else sys.stdout)
 
 
 if __name__ == "__main__":

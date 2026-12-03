@@ -373,10 +373,20 @@ def main():
                         help="Don't include robots.txt checking")
     parser.add_argument("--max-pages", type=int, default=100,
                         help="Maximum pages to scrape (default: 100)")
-    parser.add_argument("--format", choices=["human", "json"], default="human",
-                        help="Output format for this tool (default: human)")
+    parser.add_argument("--format", choices=["text", "human", "json"], default="text",
+                        help="Output format for this tool (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
 
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
+    u = urlparse(args.url)
+    if u.scheme not in ("http", "https") or not u.netloc:
+        print(f"Error: --url must be an absolute http(s) URL, got {args.url!r}", file=sys.stderr)
+        sys.exit(2)
+    if args.max_pages < 1:
+        print("Error: --max-pages must be at least 1", file=sys.stderr)
+        sys.exit(2)
 
     config = ScrapingConfig(
         target_url=args.url,
@@ -398,6 +408,8 @@ def main():
         print(json.dumps(summary, indent=2))
     else:
         print(format_human_output(config, script))
+        print(f"\nPASS: scraper for {u.netloc} generated ({len(script.splitlines())} lines). "
+              "Edit the User-Agent name and contact and the selectors, then audit it with anti_detection_checker.py.")
 
 
 if __name__ == "__main__":

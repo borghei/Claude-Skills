@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import List, Dict, Optional, Tuple
 from html.parser import HTMLParser
 import textwrap
+from urllib.parse import urljoin
 
 
 @dataclass
@@ -130,6 +131,7 @@ class FormHTMLParser(HTMLParser):
         elif tag == "textarea" and self.current_form is not None:
             self.in_textarea = True
             self.current_textarea_name = attr_dict.get("name", "")
+            self.current_textarea_required = "required" in {k for k, _ in attrs}
 
         elif tag == "label":
             self.in_label = True
@@ -170,6 +172,7 @@ class FormHTMLParser(HTMLParser):
             self.current_form.fields.append(FormField(
                 name=self.current_textarea_name or "",
                 field_type="textarea",
+                required=getattr(self, "current_textarea_required", False),
             ))
             self.in_textarea = False
 
@@ -204,15 +207,14 @@ def generate_requests_script(form: FormInfo, base_url: str) -> str:
     lines.append('')
     lines.append('    # Configure headers')
     lines.append('    session.headers.update({')
-    lines.append('        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",')
-    lines.append('        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",')
-    lines.append('        "Accept-Language": "en-US,en;q=0.9",')
+    lines.append('        # Identify yourself: replace the bot name, URL and contact before running')
+    lines.append('        "User-Agent": "ExampleFormBot/1.0 (+https://example.com/bot; ops@example.com)",')
     lines.append('    })')
     lines.append('')
 
     if form.has_csrf:
         lines.append(f'    # Fetch CSRF token from form page')
-        action_url = form.action if form.action.startswith("http") else f"{base_url}{form.action}"
+        action_url = urljoin(base_url + "/", form.action) if not form.action.startswith("http") else form.action
         lines.append(f'    page = session.get("{action_url}")')
         lines.append(f'    # TODO: Extract CSRF token "{form.csrf_field_name}" from page.text')
         lines.append(f'    csrf_token = ""  # Extract from HTML')
@@ -252,11 +254,11 @@ def generate_requests_script(form: FormInfo, base_url: str) -> str:
         lines.append('    }')
         lines.append('')
 
-    action = form.action if form.action.startswith("http") else f"{base_url}{form.action}"
+    action = urljoin(base_url + "/", form.action) if not form.action.startswith("http") else form.action
     method = form.method.lower()
 
     lines.append(f'    # Submit form ({form.method} {form.action})')
-    lines.append(f'    time.sleep(random.uniform(1.0, 3.0))  # Human-like delay')
+    lines.append(f'    time.sleep(random.uniform(1.0, 3.0))  # polite pause before submitting')
 
     if file_fields:
         lines.append(f'    response = session.{method}("{action}", data=data, files=files)')
@@ -335,31 +337,33 @@ def main():
     parser = argparse.ArgumentParser(
         description="Form Automation Builder - Generate form automation scripts from HTML"
     )
-    group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--html-file", help="Path to HTML file containing forms")
-    group.add_argument("--url", help="Not supported: pages are not fetched. Save the page and use --html-file "
-                       "(with --base-url for relative actions)")
+    parser.add_argument("html_pos", nargs="?", metavar="HTML_FILE", help="Saved HTML file (same as --html-file)")
+    parser.add_argument("--html-file", "--input", dest="html_file",
+                        help="Path to a saved HTML file containing forms (pages are never fetched; "
+                             "add --base-url for relative actions)")
     parser.add_argument("--output", help="Write generated script to file")
     parser.add_argument("--form-index", type=int, default=0,
                         help="Index of form to generate script for (default: 0)")
-    parser.add_argument("--format", choices=["human", "json"], default="human",
+    parser.add_argument("--format", choices=["text", "human", "json"], default="text",
                         help="Output format (default: human)")
-    parser.add_argument("--base-url", default="https://example.com",
-                        help="Base URL for resolving relative form actions")
+    parser.add_argument("--base-url", default=None,
+                        help="Base URL for resolving relative form actions (required when the action is relative or empty)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
 
     args = parser.parse_args()
-
-    if args.html_file:
-        path = Path(args.html_file)
-        if not path.exists():
-            print(f"Error: File not found: {args.html_file}", file=sys.stderr)
-            sys.exit(2)
-        html_content = path.read_text(encoding="utf-8", errors="ignore")
-        base_url = args.base_url
-    else:
-        print("Error: --url requires fetching which is not supported. Use --html-file instead.", file=sys.stderr)
-        print("Save the HTML page locally first, then use --html-file.", file=sys.stderr)
+    if args.json:
+        args.format = "json"
+    args.html_file = args.html_file or args.html_pos
+    if not args.html_file:
+        print("Error: give a saved HTML file (HTML_FILE or --html-file)", file=sys.stderr)
         sys.exit(2)
+
+    path = Path(args.html_file)
+    if not path.is_file():
+        print(f"Error: File not found: {args.html_file}", file=sys.stderr)
+        sys.exit(2)
+    html_content = path.read_text(encoding="utf-8", errors="ignore")
+    base_url = args.base_url or ""
 
     forms = parse_html(html_content)
     if not forms:
@@ -371,6 +375,10 @@ def main():
     script = None
     if not 0 <= args.form_index < len(forms):
         print(f"Error: --form-index {args.form_index} out of range ({len(forms)} form(s) found)", file=sys.stderr)
+        sys.exit(2)
+    if not forms[args.form_index].action.startswith("http") and not base_url:
+        print(f"Error: form #{args.form_index} action {forms[args.form_index].action!r} is relative or empty; "
+              "pass --base-url https://your-site", file=sys.stderr)
         sys.exit(2)
     if args.form_index < len(forms):
         script = generate_requests_script(forms[args.form_index], base_url)
@@ -384,6 +392,15 @@ def main():
         output = format_human(analysis, script)
 
     print(output)
+    if args.format != "json":
+        f = forms[args.form_index]
+        notes = []
+        if f.has_captcha:
+            notes.append("CAPTCHA present: submit manually, the script does not bypass it")
+        if f.has_csrf:
+            notes.append(f"fill in the CSRF extraction for {f.csrf_field_name!r}")
+        print("\nPASS: script generated for form #%d (%s %s)%s" % (
+            args.form_index, f.method, f.action or "(same page)", "; " + "; ".join(notes) if notes else ""))
 
 
 if __name__ == "__main__":

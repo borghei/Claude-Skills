@@ -1,0 +1,69 @@
+{
+  "dpia_title": "",
+  "processing_activity": "",
+  "controller": "",
+  "created": "2026-12-03T02:15:53.027610",
+  "last_modified": "2026-12-03T02:15:53.194367",
+  "risks": [
+    {
+      "id": 1,
+      "description": "Biased scoring rejects loan applicants unfairly",
+      "rights_category": "non-discrimination",
+      "likelihood": 5,
+      "severity": 4,
+      "score": 20,
+      "level": "Very High",
+      "mitigations": [
+        {
+          "measure": "Quarterly bias testing",
+          "likelihood_reduction": 1,
+          "severity_reduction": 0,
+          "added": "2026-12-03T02:15:53.093870"
+        }
+      ],
+      "residual_likelihood": 4,
+      "residual_severity": 4,
+      "residual_score": 16,
+      "residual_level": "Very High",
+      "added": "2026-12-03T02:15:53.060335"
+    },
+    {
+      "id": 2,
+      "description": "Health data leaked to the credit bureau",
+      "rights_category": "right-to-privacy",
+      "likelihood": 3,
+      "severity": 4,
+      "score": 12,
+      "level": "High",
+      "mitigations": [],
+      "residual_likelihood": 3,
+      "residual_severity": 4,
+      "residual_score": 12,
+      "residual_level": "High",
+      "added": "2026-12-03T02:15:53.126551"
+    },
+    {
+      "id": 3,
+      "description": "Automated rejection with no human review",
+      "rights_category": "right-to-not-be-subject-to-automated-decisions",
+      "likelihood": 4,
+      "severity": 3,
+      "score": 12,
+      "level": "High",
+      "mitigations": [
+        {
+          "measure": "Human review queue for rejections",
+          "likelihood_reduction": 1,
+          "severity_reduction": 0,
+          "added": "2026-12-03T02:15:53.194357"
+        }
+      ],
+      "residual_likelihood": 3,
+      "residual_severity": 3,
+      "residual_score": 9,
+      "residual_level": "Medium",
+      "added": "2026-12-03T02:15:53.162216"
+    }
+  ],
+  "next_id": 4
+}

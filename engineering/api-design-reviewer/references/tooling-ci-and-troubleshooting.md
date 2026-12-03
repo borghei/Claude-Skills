@@ -51,7 +51,7 @@ Provides comprehensive scoring of API design quality.
 ### Pre-commit Hooks
 ```bash
 #!/bin/bash
-python engineering/api-design-reviewer/scripts/api_linter.py api/openapi.json
+python3 engineering/api-design-reviewer/scripts/api_linter.py api/openapi.json
 if [ $? -ne 0 ]; then
   echo "API linting failed. Please fix the issues before committing."
   exit 1
@@ -114,7 +114,7 @@ fi
 
 **Usage:**
 ```bash
-python api_linter.py [OPTIONS] INPUT_FILE
+python3 api_linter.py [OPTIONS] INPUT_FILE
 ```
 
 **Parameters:**
@@ -128,10 +128,10 @@ python api_linter.py [OPTIONS] INPUT_FILE
 
 **Example:**
 ```bash
-python api_linter.py openapi.json
-python api_linter.py --format json openapi.json > report.json
-python api_linter.py --raw-endpoints endpoints.json
-python api_linter.py --output lint-report.txt openapi.json
+python3 api_linter.py openapi.json
+python3 api_linter.py --format json openapi.json > report.json
+python3 api_linter.py --raw-endpoints endpoints.json
+python3 api_linter.py --output lint-report.txt openapi.json
 ```
 
 **Output Formats:**
@@ -146,7 +146,7 @@ python api_linter.py --output lint-report.txt openapi.json
 
 **Usage:**
 ```bash
-python breaking_change_detector.py [OPTIONS] OLD_SPEC NEW_SPEC
+python3 breaking_change_detector.py [OPTIONS] OLD_SPEC NEW_SPEC
 ```
 
 **Parameters:**
@@ -157,13 +157,13 @@ python breaking_change_detector.py [OPTIONS] OLD_SPEC NEW_SPEC
 | `new_spec` | positional | Yes | -- | Path to the new API specification JSON file |
 | `--format` | option | No | `text` | Output format: `text` or `json` |
 | `--output` | option | No | stdout | Write report to the specified file path |
-| `--exit-on-breaking` | flag | No | off | Exit with code 1 if any breaking changes are detected |
+| `--exit-on-breaking` | flag | No | off | No-op kept for compatibility: the tool already exits 1 whenever breaking changes are detected |
 
 **Example:**
 ```bash
-python breaking_change_detector.py v1.json v2.json
-python breaking_change_detector.py --format json v1.json v2.json > changes.json
-python breaking_change_detector.py --exit-on-breaking --output report.txt v1.json v2.json
+python3 breaking_change_detector.py v1.json v2.json
+python3 breaking_change_detector.py --format json v1.json v2.json > changes.json
+python3 breaking_change_detector.py --exit-on-breaking --output report.txt v1.json v2.json
 ```
 
 **Output Formats:**
@@ -178,7 +178,7 @@ python breaking_change_detector.py --exit-on-breaking --output report.txt v1.jso
 
 **Usage:**
 ```bash
-python api_scorecard.py [OPTIONS] SPEC_FILE
+python3 api_scorecard.py [OPTIONS] SPEC_FILE
 ```
 
 **Parameters:**
@@ -192,9 +192,9 @@ python api_scorecard.py [OPTIONS] SPEC_FILE
 
 **Example:**
 ```bash
-python api_scorecard.py openapi.json
-python api_scorecard.py --format json openapi.json > scorecard.json
-python api_scorecard.py --min-grade B --output scorecard.txt openapi.json
+python3 api_scorecard.py openapi.json
+python3 api_scorecard.py --format json openapi.json > scorecard.json
+python3 api_scorecard.py --min-grade B --output scorecard.txt openapi.json
 ```
 
 **Output Formats:**

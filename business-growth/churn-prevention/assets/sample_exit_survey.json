@@ -1,0 +1,323 @@
+{
+ "total_cancel_attempts": 66,
+ "responses": [
+  {
+   "reason": "PRICE",
+   "mrr": 49,
+   "saved": true
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 99,
+   "saved": true
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 199,
+   "saved": true
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 49,
+   "saved": true
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 199,
+   "saved": false
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 49,
+   "saved": false
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 199,
+   "saved": false
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 49,
+   "saved": false
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 199,
+   "saved": false
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 49,
+   "saved": false
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "PRICE",
+   "mrr": 199,
+   "saved": false
+  },
+  {
+   "reason": "LOW_USAGE",
+   "mrr": 49,
+   "saved": true
+  },
+  {
+   "reason": "LOW_USAGE",
+   "mrr": 99,
+   "saved": true
+  },
+  {
+   "reason": "LOW_USAGE",
+   "mrr": 199,
+   "saved": true
+  },
+  {
+   "reason": "LOW_USAGE",
+   "mrr": 49,
+   "saved": true
+  },
+  {
+   "reason": "LOW_USAGE",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "LOW_USAGE",
+   "mrr": 199,
+   "saved": false
+  },
+  {
+   "reason": "LOW_USAGE",
+   "mrr": 49,
+   "saved": false
+  },
+  {
+   "reason": "LOW_USAGE",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "LOW_USAGE",
+   "mrr": 199,
+   "saved": false
+  },
+  {
+   "reason": "LOW_USAGE",
+   "mrr": 49,
+   "saved": false
+  },
+  {
+   "reason": "LOW_USAGE",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "LOW_USAGE",
+   "mrr": 199,
+   "saved": false
+  },
+  {
+   "reason": "MISSING_FEATURE",
+   "mrr": 49,
+   "saved": true,
+   "feature_name": "SSO"
+  },
+  {
+   "reason": "MISSING_FEATURE",
+   "mrr": 99,
+   "saved": true,
+   "feature_name": "API webhooks"
+  },
+  {
+   "reason": "MISSING_FEATURE",
+   "mrr": 199,
+   "saved": false,
+   "feature_name": "CSV export"
+  },
+  {
+   "reason": "MISSING_FEATURE",
+   "mrr": 49,
+   "saved": false,
+   "feature_name": "SSO"
+  },
+  {
+   "reason": "MISSING_FEATURE",
+   "mrr": 99,
+   "saved": false,
+   "feature_name": "API webhooks"
+  },
+  {
+   "reason": "MISSING_FEATURE",
+   "mrr": 199,
+   "saved": false,
+   "feature_name": "CSV export"
+  },
+  {
+   "reason": "MISSING_FEATURE",
+   "mrr": 49,
+   "saved": false,
+   "feature_name": "SSO"
+  },
+  {
+   "reason": "MISSING_FEATURE",
+   "mrr": 99,
+   "saved": false,
+   "feature_name": "API webhooks"
+  },
+  {
+   "reason": "MISSING_FEATURE",
+   "mrr": 199,
+   "saved": false,
+   "feature_name": "CSV export"
+  },
+  {
+   "reason": "MISSING_FEATURE",
+   "mrr": 49,
+   "saved": false,
+   "feature_name": "SSO"
+  },
+  {
+   "reason": "COMPETITOR",
+   "mrr": 99,
+   "saved": true,
+   "competitor_name": "Northwind"
+  },
+  {
+   "reason": "COMPETITOR",
+   "mrr": 199,
+   "saved": true,
+   "competitor_name": "Acme Billing"
+  },
+  {
+   "reason": "COMPETITOR",
+   "mrr": 49,
+   "saved": false,
+   "competitor_name": "Northwind"
+  },
+  {
+   "reason": "COMPETITOR",
+   "mrr": 99,
+   "saved": false,
+   "competitor_name": "Acme Billing"
+  },
+  {
+   "reason": "COMPETITOR",
+   "mrr": 199,
+   "saved": false,
+   "competitor_name": "Northwind"
+  },
+  {
+   "reason": "COMPETITOR",
+   "mrr": 49,
+   "saved": false,
+   "competitor_name": "Acme Billing"
+  },
+  {
+   "reason": "COMPETITOR",
+   "mrr": 99,
+   "saved": false,
+   "competitor_name": "Northwind"
+  },
+  {
+   "reason": "COMPETITOR",
+   "mrr": 199,
+   "saved": false,
+   "competitor_name": "Acme Billing"
+  },
+  {
+   "reason": "PROJECT_END",
+   "mrr": 49,
+   "saved": true
+  },
+  {
+   "reason": "PROJECT_END",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "PROJECT_END",
+   "mrr": 199,
+   "saved": false
+  },
+  {
+   "reason": "PROJECT_END",
+   "mrr": 49,
+   "saved": false
+  },
+  {
+   "reason": "PROJECT_END",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "PROJECT_END",
+   "mrr": 199,
+   "saved": false
+  },
+  {
+   "reason": "COMPLEXITY",
+   "mrr": 49,
+   "saved": true
+  },
+  {
+   "reason": "COMPLEXITY",
+   "mrr": 99,
+   "saved": true
+  },
+  {
+   "reason": "COMPLEXITY",
+   "mrr": 199,
+   "saved": false
+  },
+  {
+   "reason": "COMPLEXITY",
+   "mrr": 49,
+   "saved": false
+  },
+  {
+   "reason": "COMPLEXITY",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "TESTING",
+   "mrr": 199,
+   "saved": false
+  },
+  {
+   "reason": "TESTING",
+   "mrr": 49,
+   "saved": false
+  },
+  {
+   "reason": "OTHER",
+   "mrr": 99,
+   "saved": false
+  },
+  {
+   "reason": "OTHER",
+   "mrr": 199,
+   "saved": false
+  }
+ ]
+}

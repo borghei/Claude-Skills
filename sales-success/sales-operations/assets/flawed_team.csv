@@ -1,0 +1,5 @@
+rep,team,quota,closed,commit,best_case,pipeline,ramping
+Ana,Enterprise,500000,330000,120000,200000,450000,false
+Ben,Enterprise,500000,120000,30000,60000,90000,false
+Cleo,Mid-Market,400000,90000,20000,40000,200000,true
+Dev,Mid-Market,,50000,,,,false

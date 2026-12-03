@@ -1,0 +1,3 @@
+name,total_users,concurrent_users,data_volume_gb,ha_required,uptime_target
+Hooli analytics,50000,,2000,false,99.99%
+Stark unsized,,,,,

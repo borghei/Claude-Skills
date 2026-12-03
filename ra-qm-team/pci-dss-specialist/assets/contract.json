@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/pci_compliance_checker.py",
+      "args": [
+        "assets/sample_controls.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/pci_compliance_checker.py",
+      "args": [
+        "assets/flawed_controls.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/pci_compliance_checker.py",
+      "args": [
+        "assets/malformed_controls.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/pci_compliance_checker.py",
+      "args": [
+        "assets/flawed_controls.json",
+        "--format",
+        "json",
+        "--requirements",
+        "1,3,8"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/pci_scope_analyzer.py",
+      "args": [
+        "assets/sample_business_model.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/pci_scope_analyzer.py",
+      "args": [
+        "assets/flawed_business_model.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/pci_scope_analyzer.py",
+      "args": [
+        "assets/malformed_business_model.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/pci_scope_analyzer.py",
+      "args": [
+        "assets/flawed_business_model.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

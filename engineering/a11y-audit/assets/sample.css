@@ -1,0 +1,4 @@
+/* palette */
+body { color: #1a1a1a; background-color: #ffffff; }
+.btn { color: #ffffff; background: #0b5394; }
+@media (min-width: 600px) { .note { color: #333; background-color: #f5f5f5; } }

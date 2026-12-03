@@ -1,0 +1,10 @@
+{
+  "application_type": "web_application",
+  "expected_users": 5000,
+  "requests_per_second": 20,
+  "budget_monthly_usd": 800,
+  "team_size": 3,
+  "aws_experience": "beginner",
+  "compliance": [],
+  "data_size_gb": 20
+}

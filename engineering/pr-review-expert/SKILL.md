@@ -55,11 +55,46 @@ Ask about the two or three inputs that matter most for this request. If the user
 
 ## Tools
 
-| Tool | Purpose | Command |
-|------|---------|---------|
-| `blast_radius_calculator.py` | Calculate PR blast radius from import chains / dependency trees of changed files | `git diff --name-only main...HEAD \| python scripts/blast_radius_calculator.py --root src` |
-| `diff_analyzer.py` | Analyze a diff for risk indicators (large files, sensitive paths, config/breaking/security patterns) | `gh pr diff $PR \| python scripts/diff_analyzer.py --json` |
-| `review_checklist_generator.py` | Generate a tailored review checklist from changed file types/patterns | `git diff --name-only main...HEAD \| python scripts/review_checklist_generator.py` |
+All three read your input, take `--format text|json` (legacy `--json` still works) and need only Python 3.
+
+| Tool | Input | Command |
+|------|-------|---------|
+| `diff_analyzer.py` | a unified diff (file or stdin) | `gh pr diff $PR \| python3 scripts/diff_analyzer.py` |
+| `blast_radius_calculator.py` | changed file paths and a source root | `git diff --name-only main...HEAD \| python3 scripts/blast_radius_calculator.py --root .` |
+| `review_checklist_generator.py` | changed file paths or a diff | `git diff --name-only main...HEAD \| python3 scripts/review_checklist_generator.py` |
+
+Paths given to `blast_radius_calculator.py` may be repo-relative even when `--root` is a subfolder. It resolves Python (absolute and relative), JS/TS relative and Go package imports; imports it cannot resolve (aliases, dynamic imports) are not counted, so a LOW result is a floor, not proof of safety.
+
+### Real run
+
+```
+$ python3 scripts/diff_analyzer.py assets/flawed_diff.patch
+Read 3 files, +5 / -5 lines. Highest severity: CRITICAL.
+
+[CRITICAL] #1 Hardcoded secret (src/auth/login.ts:1)
+  quote: const api_key = "sk_live_abcdef1234567890";
+  fix: Remove it, rotate the credential and read it from the environment or secret store.
+...
+FIX 9 blocking issues
+```
+
+```
+$ python3 scripts/blast_radius_calculator.py lib/auth.py --root assets/sample_project/src
+Read 8 source files, 8 resolved imports.
+Overall Severity:    MEDIUM
+...
+FIX 1 wide-impact files
+```
+
+### Exit codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `diff_analyzer.py` | no HIGH/CRITICAL finding | at least one HIGH/CRITICAL finding | missing, empty or non-diff input |
+| `blast_radius_calculator.py` | below MEDIUM (fewer than 3 dependent files) | MEDIUM or higher | no source files under `--root`, or no changed file found in it |
+| `review_checklist_generator.py` | checklist generated | not used | no valid file paths, unreadable diff |
+
+Severity levels and the 200 / 500 line size limits are internal heuristics (change them with `--large-file-threshold` / `--large-pr-threshold`), not published benchmarks. Samples for every tool are in `assets/`; `assets/contract.json` lists the runs.
 
 ## Workflow
 

@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/comment_linter.py",
+      "args": [
+        "--input",
+        "assets/sound_comment_drafts.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/comment_linter.py",
+      "args": [
+        "--input",
+        "assets/sound_comment_drafts.json",
+        "--story-bank",
+        "assets/sample_story_bank.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/comment_linter.py",
+      "args": [
+        "--input",
+        "assets/flawed_comment_drafts.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/comment_linter.py",
+      "args": [
+        "--input",
+        "assets/sample_comment_drafts.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/comment_linter.py",
+      "args": [
+        "--input",
+        "assets/sample_comment_drafts.json",
+        "--draft-id",
+        "B",
+        "--strict"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/comment_linter.py",
+      "args": [
+        "--input",
+        "assets/malformed_comment_drafts.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/comment_rules.py",
+      "args": [
+        "--list-rules"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/comment_rules.py",
+      "args": [
+        "--list-rules",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/comment_rules.py",
+      "args": [],
+      "exit": 2
+    }
+  ]
+}

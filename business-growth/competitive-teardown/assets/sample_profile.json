@@ -1,0 +1,52 @@
+{
+  "competitor": {
+    "name": "Rivalo",
+    "positioning": "The all-in-one workspace for fast-growing teams",
+    "strengths": [
+      "Broad integration catalogue (sample placeholder; count it yourself)",
+      "Strong brand with mid-market buyers (sample placeholder)"
+    ],
+    "weaknesses": [
+      {
+        "area": "audit logging",
+        "detail": "Sample placeholder: audit log not on their lower plan; cite their pricing page"
+      },
+      {
+        "area": "data export",
+        "detail": "Sample placeholder: export format limits; cite the review you read"
+      }
+    ],
+    "unique_features": [
+      {
+        "name": "Native iOS app",
+        "counter": "Our web app is installable and works offline; native app is on our Q1 roadmap"
+      }
+    ],
+    "market_share_growing": true,
+    "recent_funding": false,
+    "targeting_your_icp": true,
+    "price_advantage": true,
+    "feature_parity": false,
+    "market_leader": true
+  },
+  "your_product": {
+    "name": "Acme",
+    "positioning_vs": "Acme gives mid-market teams audit-ready workflows without the enterprise price tag",
+    "advantages": [
+      "Audit log on every plan",
+      "Self-serve SSO setup in under 10 minutes"
+    ],
+    "differentiators": [
+      "Audit log on every plan"
+    ],
+    "price_response": "Sample placeholder: compare per-seat price plus any plan upgrade the competitor needs for the feature; use your real totals.",
+    "market_response": "Sample placeholder: ask which of their integrations the buyer will use, then show your coverage of those.",
+    "switcher_quotes": [
+      {
+        "quote": "Fictional example: replace with a real switcher quote",
+        "attribution": "sample placeholder, not a real customer"
+      }
+    ]
+  },
+  "sample": true
+}

@@ -1,0 +1,85 @@
+{
+  "provider": "aws",
+  "account_id": "123456789012",
+  "environment": "production",
+  "account_settings": {
+    "audit_log_enabled": true,
+    "root_mfa": true,
+    "threat_detection_enabled": true,
+    "config_recorder_enabled": true,
+    "org_guardrails_enabled": true,
+    "log_archive_isolated": true
+  },
+  "resources": [
+    {
+      "id": "s3-ledger",
+      "name": "ledger-archive",
+      "type": "storage_bucket",
+      "public": false,
+      "encryption": {
+        "at_rest": true,
+        "customer_managed_key": true,
+        "in_transit_enforced": true
+      },
+      "logging": {
+        "access_logs": true
+      },
+      "tags": {
+        "env": "prod",
+        "owner": "finance",
+        "data_classification": "confidential"
+      }
+    },
+    {
+      "id": "rds-billing",
+      "name": "billing-primary",
+      "type": "database",
+      "public": false,
+      "encryption": {
+        "at_rest": true,
+        "customer_managed_key": true,
+        "in_transit_enforced": true
+      },
+      "logging": {
+        "access_logs": true
+      },
+      "backup": {
+        "enabled": true,
+        "retention_days": 35
+      },
+      "network": {
+        "ingress": [
+          {
+            "protocol": "tcp",
+            "ports": "5432",
+            "source": "10.20.0.0/16"
+          }
+        ]
+      },
+      "tags": {
+        "env": "prod",
+        "owner": "payments",
+        "data_classification": "pci"
+      }
+    },
+    {
+      "id": "alb-edge",
+      "name": "edge-alb",
+      "type": "load_balancer",
+      "public": true,
+      "network": {
+        "ingress": [
+          {
+            "protocol": "tcp",
+            "ports": "443",
+            "source": "0.0.0.0/0"
+          }
+        ]
+      },
+      "tags": {
+        "env": "prod",
+        "owner": "platform"
+      }
+    }
+  ]
+}

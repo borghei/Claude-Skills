@@ -18,33 +18,33 @@ This skill implements battle-tested practices from SRE and DevOps teams at scale
 
 ```bash
 # From JSON file
-python scripts/incident_classifier.py --input incident.json --format text
+python3 scripts/incident_classifier.py --input incident.json --format text
 
 # From stdin text
 echo "Database is down affecting all users" | python scripts/incident_classifier.py --format text
 
 # Interactive mode
-python scripts/incident_classifier.py --interactive
+python3 scripts/incident_classifier.py --interactive
 ```
 
 ### Reconstruct Timeline
 
 ```bash
 # Analyze event timeline
-python scripts/timeline_reconstructor.py --input events.json --format text
+python3 scripts/timeline_reconstructor.py --input events.json --format text
 
 # With gap analysis
-python scripts/timeline_reconstructor.py --input events.json --gap-analysis --format markdown
+python3 scripts/timeline_reconstructor.py --input events.json --gap-analysis --format markdown
 ```
 
 ### Generate PIR Document
 
 ```bash
 # Basic PIR
-python scripts/pir_generator.py --incident incident.json --format markdown
+python3 scripts/pir_generator.py --incident incident.json --format markdown
 
 # Comprehensive PIR with timeline
-python scripts/pir_generator.py --incident incident.json --timeline timeline.json --rca-method fishbone
+python3 scripts/pir_generator.py --incident incident.json --timeline timeline.json --rca-method fishbone
 ```
 
 ## Scripts
@@ -109,10 +109,9 @@ python scripts/pir_generator.py --incident incident.json --timeline timeline.jso
 
 **Key Features:**
 - Multiple RCA methods (5 Whys, Fishbone, Timeline, Bow Tie)
-- Automated action item generation
-- Lessons learned categorization
-- Follow-up planning
-- Completeness assessment
+- Organises the root cause, contributing factors, five_whys and action items you supply (nothing is guessed)
+- `--action-items` drafts an item for each stated cause no supplied item mentions
+- Findings for missing owners, deadlines, priorities and unanswered whys, each with a fix
 
 ## Sample Data
 
@@ -120,17 +119,18 @@ The `assets/` directory contains sample data files for testing:
 
 - `sample_incident_classification.json` - Database connection pool exhaustion incident
 - `sample_timeline_events.json` - Complete timeline with 21 events across phases
-- `sample_incident_pir_data.json` - Comprehensive incident data for PIR generation
+- `sample_incident_pir_data.json` - Incident data for PIR generation with gaps (exit 1)
+- `sound_*.json` / `malformed_*.json` - clean (exit 0) and unusable (exit 2) inputs for each tool; see `contract.json`
 - `simple_incident.json` - Minimal incident for basic testing
 - `simple_timeline_events.json` - Simple 4-event timeline
 
 ## Expected Outputs
 
-The `expected_outputs/` directory contains reference outputs showing what each script produces:
+The `expected_outputs/` directory contains reference outputs (regenerated; timestamps differ per run):
 
 - `incident_classification_text_output.txt` - Detailed classification report
 - `timeline_reconstruction_text_output.txt` - Complete timeline analysis
-- `pir_markdown_output.md` - Full PIR document
+- `pir_markdown_output.md` - Full PIR document (from `assets/sound_pir_data.json`)
 - `simple_incident_classification.txt` - Basic classification example
 
 ## Reference Documentation
@@ -166,12 +166,12 @@ Standardized communication templates:
 1. **Initial Classification**
 ```bash
 echo "Payment API returning 500 errors for 70% of requests" | \
-  python scripts/incident_classifier.py --format text
+  python3 scripts/incident_classifier.py --format text
 ```
 
 2. **Timeline Reconstruction** (after collecting events)
 ```bash
-python scripts/timeline_reconstructor.py \
+python3 scripts/timeline_reconstructor.py \
   --input events.json \
   --gap-analysis \
   --format markdown \
@@ -180,7 +180,7 @@ python scripts/timeline_reconstructor.py \
 
 3. **PIR Generation** (after incident resolution)
 ```bash
-python scripts/pir_generator.py \
+python3 scripts/pir_generator.py \
   --incident incident.json \
   --timeline timeline.md \
   --rca-method fishbone \
@@ -232,9 +232,9 @@ Use classification output to automatically select appropriate runbooks and escal
 
 Each script includes comprehensive help:
 ```bash
-python scripts/incident_classifier.py --help
-python scripts/timeline_reconstructor.py --help  
-python scripts/pir_generator.py --help
+python3 scripts/incident_classifier.py --help
+python3 scripts/timeline_reconstructor.py --help  
+python3 scripts/pir_generator.py --help
 ```
 
 For methodology questions, refer to the reference documentation in the `references/` directory.

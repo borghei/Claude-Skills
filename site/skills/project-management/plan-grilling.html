@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -399,11 +401,11 @@ A plan hides a tree of decisions, most of them made by accident. This skill make
 
 ## Your Key Capabilities
 - Exit code contract
+- Real output
 - Stop criteria
 - Asking the Whole Tree at Once
 - Making the User Your Search Engine
 - The Bare Question
-- The Silent Assumption
 
 ## How to Help
 When the user asks for help in this domain:
@@ -429,11 +431,11 @@ A plan hides a tree of decisions, most of them made by accident. This skill make
 
 ## Your Key Capabilities
 - Exit code contract
+- Real output
 - Stop criteria
 - Asking the Whole Tree at Once
 - Making the User Your Search Engine
 - The Bare Question
-- The Silent Assumption
 
 ## How to Help
 When the user asks for help in this domain:
@@ -519,7 +521,22 @@ python3 project-management/discovery/plan-grilling/scripts/workflow_spec_checker
 |------|---------|
 | 0 | No error findings (warnings allowed) |
 | 1 | Gate failed: at least one error finding |
-| 2 | Bad input: missing file, invalid JSON, wrong shape |
+| 2 | Bad input: missing file, invalid JSON, wrong shape (for example a question that is not an object); one-line message on stderr, never a traceback |
+
+Every finding quotes the offending question or value and carries a `fix` line. Text output
+starts with a verdict (`PASS`, `FIX 9 issues`, `IMPLEMENTABLE`, `BLOCKED: 6 errors`).
+Note: `--stage` defaults to `final`; a mid-grilling log must use `--stage round` or it fails on open questions.
+
+### Real output
+
+```text
+$ python3 project-management/discovery/plan-grilling/scripts/question_log_checker.py \
+    --input project-management/discovery/plan-grilling/assets/sample_question_log_flawed.json
+FIX 9 issues  Launch a self-serve team workspace plan  (stage: final, 7 questions, 9 errors, 3 warnings)
+...
+  [error] Q4    decision recorded as an assumption the user never confirmed (&#x27;Ship billing before the invite flow?&#x27;)
+           fix: ask the decision-maker to confirm, then set confirmed: true, or reset status to open
+```
 
 ## Workflow
 
@@ -574,6 +591,8 @@ python3 project-management/discovery/plan-grilling/scripts/workflow_spec_checker
 | `scripts/workflow_spec_checker.py` | Implementability gate for multi-session workflow specs |
 | `assets/question_log_template.md`, `assets/workflow_spec_template.md` | Human-readable log and workflow spec templates |
 | `assets/sample_question_log.json` / `_flawed.json` | Resolved grilling (exits 0) / out-of-order, assumed, cyclic log (exits 1) |
+| `assets/malformed_*.json`, `assets/nonsense_question_log.json` | Unusable inputs (exit 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/sample_question_log_midway.json` | The same log after round 1, with a non-empty next round (exits 0 at `--stage round`) |
 | `assets/sample_workflow_spec.json` / `_flawed.json` | Implementable spec (exits 0) / unready spec (exits 1) |
 
@@ -703,7 +722,22 @@ python3 project-management/discovery/plan-grilling/scripts/workflow_spec_checker
 |------|---------|
 | 0 | No error findings (warnings allowed) |
 | 1 | Gate failed: at least one error finding |
-| 2 | Bad input: missing file, invalid JSON, wrong shape |
+| 2 | Bad input: missing file, invalid JSON, wrong shape (for example a question that is not an object); one-line message on stderr, never a traceback |
+
+Every finding quotes the offending question or value and carries a `fix` line. Text output
+starts with a verdict (`PASS`, `FIX 9 issues`, `IMPLEMENTABLE`, `BLOCKED: 6 errors`).
+Note: `--stage` defaults to `final`; a mid-grilling log must use `--stage round` or it fails on open questions.
+
+### Real output
+
+```text
+$ python3 project-management/discovery/plan-grilling/scripts/question_log_checker.py \
+    --input project-management/discovery/plan-grilling/assets/sample_question_log_flawed.json
+FIX 9 issues  Launch a self-serve team workspace plan  (stage: final, 7 questions, 9 errors, 3 warnings)
+...
+  [error] Q4    decision recorded as an assumption the user never confirmed (&#x27;Ship billing before the invite flow?&#x27;)
+           fix: ask the decision-maker to confirm, then set confirmed: true, or reset status to open
+```
 
 ## Workflow
 
@@ -758,6 +792,8 @@ python3 project-management/discovery/plan-grilling/scripts/workflow_spec_checker
 | `scripts/workflow_spec_checker.py` | Implementability gate for multi-session workflow specs |
 | `assets/question_log_template.md`, `assets/workflow_spec_template.md` | Human-readable log and workflow spec templates |
 | `assets/sample_question_log.json` / `_flawed.json` | Resolved grilling (exits 0) / out-of-order, assumed, cyclic log (exits 1) |
+| `assets/malformed_*.json`, `assets/nonsense_question_log.json` | Unusable inputs (exit 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/sample_question_log_midway.json` | The same log after round 1, with a non-empty next round (exits 0 at `--stage round`) |
 | `assets/sample_workflow_spec.json` / `_flawed.json` | Implementable spec (exits 0) / unready spec (exits 1) |
 
@@ -865,7 +901,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 </div>
 <h3>Run Python Tools</h3>
 <pre><code>python project-management/discovery/plan-grilling/scripts/tool_name.py --help</code></pre>
-  <h2>Python Tools</h2><div class="tool-item"><h4>Exit code contract</h4><p>| Code | Meaning |</p></div>
+  <h2>Python Tools</h2><div class="tool-item"><h4>Exit code contract</h4><p>| Code | Meaning |</p></div><div class="tool-item"><h4>Real output</h4><p>$ python3 project-management/discovery/plan-grilling/scripts/question_log_checker.py \</p></div>
   <h2>Quick Start</h2><pre><code># Next round: the frontier, ordered by how many questions each unblocks
 python3 project-management/discovery/plan-grilling/scripts/question_log_checker.py \
   --input project-management/discovery/plan-grilling/assets/sample_question_log_midway.json --stage round

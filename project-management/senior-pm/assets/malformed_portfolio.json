@@ -1,0 +1,22 @@
+{
+  "portfolio_metadata": {
+    "organization": "Sample Co",
+    "generated_on": "2026-03-01"
+  },
+  "projects": [
+    {
+      "id": "P1"
+    }
+  ],
+  "resources": [
+    {
+      "id": "R1"
+    }
+  ],
+  "risks": [
+    {
+      "id": "R-1",
+      "title": "Unrated"
+    }
+  ]
+}

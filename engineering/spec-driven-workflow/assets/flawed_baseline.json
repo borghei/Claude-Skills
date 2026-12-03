@@ -1,0 +1,49 @@
+{
+  "spec": "sound_spec.md",
+  "summary": {
+    "total": 3,
+    "by_modality": {
+      "mandatory": 3
+    },
+    "without_acceptance_criteria": [],
+    "mandatory_without_acceptance_criteria": []
+  },
+  "requirements": [
+    {
+      "id": "REQ-REQUEST-01",
+      "section": "Request",
+      "line": 5,
+      "modality": "mandatory",
+      "keyword": "must",
+      "text": "The auth service must email a single-use reset link to the registered address within 30 seconds of a valid request.",
+      "fingerprint": "deadbeef",
+      "acceptance_criteria": [
+        "Given a registered email, when POST /reset is called, then a link is emailed within 30 seconds."
+      ]
+    },
+    {
+      "id": "REQ-REQUEST-02",
+      "section": "Request",
+      "line": 7,
+      "modality": "mandatory",
+      "keyword": "must",
+      "text": "The auth service must expire a reset link 60 minutes after issue.",
+      "fingerprint": "5cbce2ff",
+      "acceptance_criteria": [
+        "Given a link issued 61 minutes ago, when it is opened, then status 410 is returned."
+      ]
+    },
+    {
+      "id": "REQ-ABUSE-LIMITS-01",
+      "section": "Abuse limits",
+      "line": 12,
+      "modality": "mandatory",
+      "keyword": "must",
+      "text": "The auth service must reject a fourth reset request for one address within 1 hour with status 429.",
+      "fingerprint": "fb8789a6",
+      "acceptance_criteria": [
+        "Given 3 requests in the last hour, when a 4th arrives, then status 429 is returned."
+      ]
+    }
+  ]
+}

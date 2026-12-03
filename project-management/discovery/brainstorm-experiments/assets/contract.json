@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/experiment_designer.py", "args": ["assets/sample_hypotheses.json"], "exit": 0},
+    {"tool": "scripts/experiment_designer.py", "args": ["assets/sample_hypotheses_flawed.json"], "exit": 1},
+    {"tool": "scripts/experiment_designer.py", "args": ["assets/malformed_hypotheses.json"], "exit": 2},
+    {"tool": "scripts/experiment_designer.py", "args": ["assets/sample_hypotheses_flawed.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

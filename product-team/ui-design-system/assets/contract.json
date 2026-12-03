@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/design_token_generator.py",
+      "args": [
+        "#0066CC",
+        "modern",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/design_token_generator.py",
+      "args": [
+        "#8B4513",
+        "classic",
+        "css"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/design_token_generator.py",
+      "args": [
+        "#FF6B6B",
+        "playful",
+        "scss"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/design_token_generator.py",
+      "args": [
+        "#0066CC",
+        "--format",
+        "text"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/design_token_generator.py",
+      "args": [
+        "not-a-colour"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/token_contrast_checker.py",
+      "args": [
+        "--tokens",
+        "assets/sample_tokens.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/token_contrast_checker.py",
+      "args": [
+        "--tokens",
+        "assets/sample_tokens_flawed.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/token_contrast_checker.py",
+      "args": [
+        "--tokens",
+        "assets/sample_tokens_flawed.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/token_contrast_checker.py",
+      "args": [
+        "--tokens",
+        "assets/malformed_tokens.json"
+      ],
+      "exit": 2
+    }
+  ]
+}

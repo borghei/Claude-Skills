@@ -6,13 +6,9 @@ vocabularies, the provider-specific remediation catalog, and the account,
 subscription, or project guardrail checks. The resource-level checks, scoring,
 and CLI live in posture_auditor.py.
 
-Usage:
-    python3 posture_rules.py --list-rules
+Library module: no command line. `--list-rules` on the auditor prints these rules.
 """
 
-import argparse
-import json
-import sys
 from typing import Any, Dict, List
 
 SEVERITY_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3}
@@ -68,9 +64,17 @@ def finding(fid: str, severity: str, resource: str, title: str,
             "evidence": evidence, "remediation": remediation, "control": control}
 
 
+ACCOUNT_KEYS = ("audit_log_enabled", "root_mfa", "threat_detection_enabled",
+                "config_recorder_enabled", "org_guardrails_enabled",
+                "log_archive_isolated")
+
+
 def check_account(settings: Dict[str, Any], provider: str) -> List[Dict[str, Any]]:
-    """Run account / subscription / project level guardrail checks."""
+    """Run account-level guardrail checks. A key absent from the export is not
+    scored as false; the caller reports it as unassessed."""
     out: List[Dict[str, Any]] = []
+    settings = {k: v for k, v in settings.items() if k in ACCOUNT_KEYS}
+    settings = {**{k: True for k in ACCOUNT_KEYS if k not in settings}, **settings}
     scope = {"aws": "account", "azure": "subscription", "gcp": "project"}.get(provider, "account")
     if not settings.get("audit_log_enabled", False):
         out.append(finding(
@@ -123,47 +127,3 @@ def rule_catalog() -> Dict[str, Any]:
         "internet_sources": sorted(OPEN_CIDRS),
         "remediation": REMEDIATION,
     }
-
-
-def output(catalog: Dict[str, Any], fmt: str) -> None:
-    """Print the rule catalog as JSON or human-readable text."""
-    if fmt == "json":
-        print(json.dumps(catalog, indent=2))
-        return
-    print("Severity weights (deducted from the 100-point posture score)")
-    for severity, weight in catalog["severity_weight"].items():
-        print(f"  {severity:<10} -{weight}")
-    print("\nPorts treated as sensitive when open to the internet")
-    for port, name in catalog["sensitive_ports"].items():
-        print(f"  {port:<7} {name}")
-    print(f"\nResource types audited as data stores: "
-          f"{', '.join(catalog['data_store_types'])}")
-    print(f"Sources treated as the public internet: "
-          f"{', '.join(catalog['internet_sources'])}")
-    print("\nRemediation catalog")
-    for key, per_provider in catalog["remediation"].items():
-        print(f"  {key}")
-        for provider, text in per_provider.items():
-            print(f"    {provider:<6} {text}")
-
-
-def main() -> None:
-    """Parse arguments and print the rule catalog."""
-    parser = argparse.ArgumentParser(
-        description="Posture rule data for posture_auditor.py; run --list-rules "
-                    "to inspect the severity weights, port and data-store "
-                    "vocabularies, and the remediation catalog.")
-    parser.add_argument("--list-rules", action="store_true",
-                        help="Print every tunable rule input.")
-    parser.add_argument("--format", choices=["text", "json"], default="text",
-                        help="Output format (default: text).")
-    args = parser.parse_args()
-
-    if not args.list_rules:
-        parser.print_help()
-        sys.exit(0)
-    output(rule_catalog(), args.format)
-
-
-if __name__ == "__main__":
-    main()

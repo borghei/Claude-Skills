@@ -2,8 +2,9 @@
 name: information-security-manager-iso27001
 description: >
   ISO 27001:2022 ISMS implementation and cybersecurity governance for HealthTech
-  and MedTech. Use for ISMS design, risk assessment per Clause 6.1.2, Annex A
-  controls, ISO 27001 certification, security audits, and incident response.
+  and MedTech. Use when you need a Clause 6.1.2 risk register scored from your own
+  asset list, a control-status gap check against Annex A, a Statement of Applicability,
+  certification readiness, or an incident-response plan.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -42,15 +43,55 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Run a security risk assessment
-python scripts/risk_assessment.py --scope "patient-data-system" --output risk_register.json
+# Risk register from your asset CSV (columns: id,name,type,owner,classification
+# plus optional impact, likelihood, threats, control_effectiveness; see assets/sample_assets.csv)
+python3 scripts/risk_assessment.py --assets assets/flawed_assets.csv --template healthcare
 
-# Check ISO 27001 compliance status
-python scripts/compliance_checker.py --standard iso27001 --controls-file controls.csv
+# Same, as JSON or CSV
+python3 scripts/risk_assessment.py --assets assets/flawed_assets.csv --format json
 
-# Generate a gap analysis report
-python scripts/compliance_checker.py --standard iso27001 --gap-analysis --output gaps.md
+# Control status check (CSV: control_id,status with status implemented|partial|not_implemented)
+python3 scripts/compliance_checker.py --standard iso27001 --controls-file assets/flawed_controls.csv --gap-analysis
 ```
+
+Real output of the first command (excerpt):
+
+```text
+# Security Risk Assessment
+
+**Scope:** flawed_assets.csv  |  **Template:** healthcare  |  **Read:** 4 assets from assets/flawed_assets.csv
+**Method:** ISO 27001 Clause 6.1.2 (likelihood x impact, 1-5 scales; thresholds are an internal heuristic)
+
+## Summary
+
+| Level | Risks |
+|---|---|
+| Critical | 10 |
+| High | 9 |
+| Medium | 4 |
+...
+
+1. Patient database / Credential theft (score 25): enforce MFA and least privilege; review access quarterly (Annex A 5.15, 5.18, 8.5)
+2. assign an owner to 'EHR application' in the owner column (Annex A 5.9)
+3. Backup tapes / Ransomware attack (score 16): define RTO/RPO, test backups and failover (Annex A 8.13, 8.14)
+
+FIX 20 issues: 10 critical, 9 high risks, 1 data gaps
+```
+
+`--demo` runs built-in sample assets labelled DEMO DATA; never use it as your register.
+
+## Exit codes
+
+| Code | `risk_assessment.py` | `compliance_checker.py` |
+|---|---|---|
+| 0 | no critical/high risk, no data gaps | every control assessed, no critical/high gap |
+| 1 | critical/high risks or data gaps (no owner, unknown asset type) | gaps, or controls missing from your file (reported "not assessed", never counted compliant) |
+| 2 | no/empty/unreadable file, bad classification or number, no `--assets` | unreadable file, unknown status values, nothing assessed |
+
+Both accept `--format text|json` (`risk_assessment.py` also `csv`). Impact comes from the asset's
+classification (critical 5 ... minimal 1) or its `impact` column; likelihood from the `likelihood`
+column, else a template default that is an internal heuristic, not a statistic. Threats are
+selected per asset type, so different assets get different registers.
 
 ## References
 

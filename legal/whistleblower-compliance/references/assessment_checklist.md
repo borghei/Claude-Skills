@@ -164,7 +164,9 @@ Phase Score = (Checkpoints Passed / Total Checkpoints in Phase) x 100
 Overall Score = (Total Checkpoints Passed / Total Checkpoints) x 100
 ```
 
-### Score Interpretation
+### Score Interpretation (manual rubric only)
+
+This rubric is for a human assessor scoring the 60 checkpoints by hand. The scripts do not compute a percentage score; they report declared gaps only.
 
 | Overall Score | Rating | Interpretation |
 |--------------|--------|----------------|

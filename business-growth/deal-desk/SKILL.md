@@ -2,8 +2,10 @@
 name: deal-desk
 description: >
   Deal desk: reviews, approves, and structures non-standard sales deals. Use when
-  standing up a deal desk, building approval-threshold matrices, designing
-  deal-review packets, routing deals, or auditing deals for compliance.
+  you need the required approvers for a specific deal, a deal-review packet built
+  from a deal YAML, a velocity audit of a CRM export (time-to-decision, SLA
+  breaches, bottleneck approvers), or when standing up a deal desk and its
+  approval-threshold matrix.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -144,11 +146,11 @@ The matrix defines: for each deal characteristic (discount %, contract length, c
 | Discount 30-40% | | | | ✓ | | | |
 | Discount 40-50% | | | | | ✓ | | |
 | Discount > 50% | | | | | | | ✓ |
-| ACV > $250k | | ✓ | | | | | |
+| ACV > $250k (script default) | | ✓ | | | | | |
 | ACV > $1M | | | | ✓ | | | |
 | ACV > $5M | | | | | | | ✓ |
-| Multi-year > 12mo standard | | ✓ | | | | | |
-| Non-standard payment terms | | | | | | ✓ | |
+| Contract > 12 / 24 / 36 months (script default: Sales Manager / Director / VP Sales) | | ✓ | | | | | |
+| Payment terms beyond Net 30 (script default: >30 Sales Manager, >45 Director, >60 CFO) | | | | | | ✓ | |
 | Custom SLA / penalties | | | | (with CCO) | | | |
 | Custom legal language | | | | | | | (Legal must concur) |
 | MSA red-line on liability cap | | | | | | | (Legal must concur) |
@@ -163,7 +165,7 @@ Customize per company stage, ACV distribution, and authority preference (some or
 
 When multiple non-standard items apply, **the highest required approver applies.** A $1M deal at 25% discount with custom SLA needs VP Sales (ACV) AND Director (discount) AND VP Sales+CCO (custom SLA) → effectively requires VP Sales sign-off + CCO + Legal concurrence.
 
-Use `scripts/discount_authority_router.py --deal deal.yaml` to compute the required approvers for any deal.
+Use `python3 scripts/discount_authority_router.py deal.yaml` to compute the required approvers for any deal. The tier values in the script are a heuristic template, not an external benchmark; override them with `--matrix`.
 
 See [references/approval-thresholds-and-routing.md](references/approval-thresholds-and-routing.md) for the full matrix design guide, regional variants, escalation paths, and routing automation patterns.
 
@@ -235,7 +237,7 @@ Every non-standard deal gets a packet. Without it, approvers ask the same questi
 - Payment must close by <date>
 ```
 
-Use `scripts/deal_review_packet.py --deal deal.yaml` to generate this packet from a deal spec.
+Use `python3 scripts/deal_review_packet.py deal.yaml` to generate this packet from a deal spec.
 
 ---
 
@@ -255,7 +257,7 @@ A slow deal desk strangles sales. Measure and tune.
 | % approved (high approval rate may mean threshold too low) | 60-80% | > 95% or < 40% |
 | Discount-on-discount: deals where customer negotiated up after deal-desk approval | < 10% | > 30% |
 
-Run `scripts/deal_velocity_analyzer.py --deals deals.csv` to compute these from a CRM export.
+Run `python3 scripts/deal_velocity_analyzer.py deals.csv` to compute these from a CRM export. These thresholds are internal rules of thumb, not published benchmarks.
 
 ### Common bottlenecks
 
@@ -346,15 +348,43 @@ Thresholds drift. Quarterly:
 
 ---
 
-## Tooling outputs
+## Tooling
+
+Three stdlib-only commands (plus the shared library `scripts/deal_common.py`). All accept the input as a positional file or `--deal` / `--deals`, `--format text|json` (`--json` is an alias) and `--output FILE`.
 
 | Script | Input | Output |
 |--------|-------|--------|
-| `scripts/deal_review_packet.py` | Deal spec YAML | Markdown deal-review packet with summary, financials, strategic value, risk, approver list, recommendation template |
-| `scripts/discount_authority_router.py` | Deal spec YAML + approval matrix YAML | Required approver(s), routing order, escalation path, SLA-aware ordering |
-| `scripts/deal_velocity_analyzer.py` | CSV of deals from CRM export | Median / p90 time-to-decision, aging dashboard, approver bottleneck identification, discount-on-discount analysis |
+| `scripts/deal_review_packet.py` | deal YAML | Markdown packet: summary, standard vs requested, financials, approvers, findings (missing intake fields, conflicts) |
+| `scripts/discount_authority_router.py` | deal YAML, optional matrix YAML | Required approvers in routing order, each traced to the deal field that triggered it |
+| `scripts/deal_velocity_analyzer.py` | CRM CSV (`deal_id`, `submitted_at` required; `decision_at`, `approval_status`, `approver`, `discount_pct`, `acv`, `sla_target_business_days` optional) | Median/p90 time-to-decision, approval rate, SLA breaches, per-approver bottlenecks, aging, discount outliers |
 
-All scripts: stdlib only, argparse CLI, JSON or markdown output.
+### Deal YAML fields
+
+`deal_id`, `customer` (`name`, `industry`, `size_employees`, `region`), `standard_acv`, `requested_acv`, `discount_pct`, `contract_length_months`, `payment_terms` (e.g. `Net 45`), `close_by_date`, `gross_margin_pct` (fraction, 0.78), `expected_renewal_years`, `custom_legal_terms`, `custom_sla`, `mfn_requested`, `liability_cap_multiplier`, `custom_security_commitments`, `custom_integration_required`, `justification` (`customer_reason`, `our_reason`, `alternatives`), `strategic`, `risk`. See `assets/sample_deal.yaml`.
+
+Rules the tools follow: the discount is derived from `standard_acv` and `requested_acv` when both are present (a conflicting `discount_pct` is reported); a missing field is listed as missing and never defaulted or routed on; the packet and the router share one set of routing rules. Matrix files use `- above: <n>` / `approver: <role>` maps (see `assets/sample_matrix.yaml`). Business days are Monday to Friday and do not exclude public holidays.
+
+### Real run
+
+```bash
+python3 scripts/deal_review_packet.py assets/flawed_deal.yaml
+```
+
+```
+- Requested ACV: $700,000 (standard $1,200,000, 41.7% off standard)
+...
+- [discount conflicts with ACVs] `discount_pct: 15 but standard_acv 1,200,000 -> requested_acv 700,000 = 41.7%` -> fix: routing uses the ACV-derived 41.7%; correct discount_pct or the ACVs
+- [missing intake field] `payment_terms` -> fix: add 'payment_terms' to the deal YAML; approvers will ask for it otherwise
+FIX 5 issue(s)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: packet complete / deal routed with no data problems / no velocity findings |
+| 1 | Findings: missing or conflicting deal fields, or velocity thresholds breached (output is still produced) |
+| 2 | Unusable input: missing, unreadable, empty or wrong-shape file (one-line message) |
 
 ---
 
@@ -363,8 +393,8 @@ All scripts: stdlib only, argparse CLI, JSON or markdown output.
 **In Scope:**
 - A deal-desk charter template covering scope, SLAs, intake fields, decision inputs, outputs, team and metrics
 - An approval threshold matrix with a stacking rule, and required-approver routing from a deal YAML and optional matrix YAML via `scripts/discount_authority_router.py`
-- Deal-review packet generation from a deal spec via `scripts/deal_review_packet.py`
-- Velocity analysis from a CRM CSV export via `scripts/deal_velocity_analyzer.py`: median and p90 time-to-decision, approval rate, approver bottlenecks, aging deals and discount outliers
+- Deal-review packet generation from a deal spec via `scripts/deal_review_packet.py`, with missing-field and conflict findings
+- Velocity analysis from a CRM CSV export via `scripts/deal_velocity_analyzer.py`: median and p90 time-to-decision, approval rate, approver bottlenecks, aging deals and discount outliers (discount-on-discount is not computed; it needs approval-history data the CSV does not carry)
 - Workflows for per-deal review, standing up a desk, performance audits and quarterly threshold reviews
 
 **Out of Scope:**
@@ -376,7 +406,7 @@ All scripts: stdlib only, argparse CLI, JSON or markdown output.
 
 **Important Caveats:**
 - The scripts read YAML and CSV files you prepare. They do not connect to a CRM or CPQ tool and do not send approval requests to anyone. Their built-in YAML parser handles simple maps and lists only.
-- The default matrix bands, SLAs and velocity benchmarks are generic templates. Calibrate them to your company stage, ACV mix and authority structure.
+- The default matrix bands, SLAs and velocity thresholds are internal heuristics, not published benchmarks. Calibrate them to your company stage, ACV mix and authority structure.
 - The packet's recommendation section is a template. The decision stays with the approvers named in the matrix, and the financial figures are only as accurate as the deal inputs.
 
 ---

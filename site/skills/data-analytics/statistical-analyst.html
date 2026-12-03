@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -371,7 +373,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
   <div class="page-header">
     <h1 class="page-title">Statistical Analyst</h1>
     <p class="page-subtitle">Applied statistics for business and product questions — test selection, assumption checks, power planning, effect sizes with intervals, multiplicity correction. Use when interpreting an experiment, sizing a study, or vetting a claim.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Data Analytics</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
+    <div class="badge-bar"><span class="badge badge-domain">Data Analytics</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">statistics</span><span class="tag">hypothesis-testing</span><span class="tag">effect-size</span><span class="tag">power-analysis</span><span class="tag">experimentation</span></div>
   </div>
   <h2>How to Use</h2>
@@ -571,6 +573,32 @@ python3 data-analytics/statistical-analyst/scripts/run_test.py \
   --test welch_t --comparisons 4 --format json
 ```
 
+## Exit codes and output
+
+| Code | `test_selector.py` | `run_test.py` | `stats_core.py` / `test_impl.py --selftest` |
+|------|--------------------|---------------|---------------------------------------------|
+| 0 | design sized, no warning | test ran, no assumption warning | every check matches its reference value |
+| 1 | design warnings (underpowered, multiple comparisons, not randomized, peeked) | assumption warnings (small counts, small n, unequal variances): use the fallback test | a check failed: do not trust results |
+| 2 | file missing, not JSON, not an object | file missing, not JSON, unknown test, wrong shape | could not complete |
+
+Text output starts with one verdict line (`PASS: ...` or `FIX n ...`); errors print one `BLOCKED:`
+line on stderr. Every command takes `--format json`.
+
+```text
+$ python3 data-analytics/statistical-analyst/scripts/run_test.py --input data-analytics/statistical-analyst/assets/sample_experiment.json
+PASS: two-proportion z ran with no assumption warning
+Test: two-proportion z
+==================================================================
+  rate baseline          0.0824
+  rate variant           0.0942
+  ...
+  p-value                0.037577
+  Cohen&#x27;s h              0.0416 (negligible)
+  95% CI                 [0.000674, 0.02294] via Newcombe hybrid score
+------------------------------------------------------------------
+Verdict: Statistically significant but the effect is negligible. Decide on the effect size and its interval, not on the p-value — at this sample size trivial differences reach significance.
+```
+
 ## Decision frameworks
 
 ### Test selection
@@ -611,11 +639,14 @@ Per group, α = 0.05, power = 0.80:
 
 | Baseline rate | Relative effect to detect | n per group |
 |---------------|---------------------------|-------------|
-| 2% | +10% | ~78,000 |
-| 8% | +10% | ~28,500 |
-| 8% | +25% | ~4,900 |
-| 20% | +10% | ~9,000 |
-| 20% | +25% | ~1,600 |
+| 2% | +10% | ~80,700 |
+| 8% | +10% | ~18,900 |
+| 8% | +25% | ~3,200 |
+| 20% | +10% | ~6,500 |
+| 20% | +25% | ~1,100 |
+
+Computed with `test_selector.py` (two-sided, unpooled normal approximation). Reproduce any row by
+setting `baseline_rate` and `mde_relative` in a question file.
 
 Most product experiments are sized by &quot;how long can we wait,&quot; which is how
 underpowered studies get written up as &quot;no difference.&quot;
@@ -662,6 +693,10 @@ underpowered studies get written up as &quot;no difference.&quot;
 | `assets/sample_revenue.json` | Continuous order-value data for Welch&#x27;s t |
 | `assets/sample_contingency.json` | 3x4 contingency table for chi-square |
 | `assets/sample_session_times.json` | Right-skewed time-on-task data for Mann-Whitney |
+| `assets/sound_question.json` | A sized, single-comparison design: the selector exits 0 |
+| `assets/flawed_experiment.json` | Two-proportion data with fewer than 5 conversions in one arm: `run_test.py` exits 1 |
+| `assets/malformed_question.json`, `assets/malformed_experiment.json` | Broken JSON and a one-arm export: both exit 2 |
+| `assets/contract.json` | Every command run with its expected exit code |
 | `assets/experiment_design_template.md` | Pre-registration template: question, primary metric, decision threshold, sizing, stopping rule, deviations log |
 
 ## Scope &amp; Limitations
@@ -837,6 +872,32 @@ python3 data-analytics/statistical-analyst/scripts/run_test.py \
   --test welch_t --comparisons 4 --format json
 ```
 
+## Exit codes and output
+
+| Code | `test_selector.py` | `run_test.py` | `stats_core.py` / `test_impl.py --selftest` |
+|------|--------------------|---------------|---------------------------------------------|
+| 0 | design sized, no warning | test ran, no assumption warning | every check matches its reference value |
+| 1 | design warnings (underpowered, multiple comparisons, not randomized, peeked) | assumption warnings (small counts, small n, unequal variances): use the fallback test | a check failed: do not trust results |
+| 2 | file missing, not JSON, not an object | file missing, not JSON, unknown test, wrong shape | could not complete |
+
+Text output starts with one verdict line (`PASS: ...` or `FIX n ...`); errors print one `BLOCKED:`
+line on stderr. Every command takes `--format json`.
+
+```text
+$ python3 data-analytics/statistical-analyst/scripts/run_test.py --input data-analytics/statistical-analyst/assets/sample_experiment.json
+PASS: two-proportion z ran with no assumption warning
+Test: two-proportion z
+==================================================================
+  rate baseline          0.0824
+  rate variant           0.0942
+  ...
+  p-value                0.037577
+  Cohen&#x27;s h              0.0416 (negligible)
+  95% CI                 [0.000674, 0.02294] via Newcombe hybrid score
+------------------------------------------------------------------
+Verdict: Statistically significant but the effect is negligible. Decide on the effect size and its interval, not on the p-value — at this sample size trivial differences reach significance.
+```
+
 ## Decision frameworks
 
 ### Test selection
@@ -877,11 +938,14 @@ Per group, α = 0.05, power = 0.80:
 
 | Baseline rate | Relative effect to detect | n per group |
 |---------------|---------------------------|-------------|
-| 2% | +10% | ~78,000 |
-| 8% | +10% | ~28,500 |
-| 8% | +25% | ~4,900 |
-| 20% | +10% | ~9,000 |
-| 20% | +25% | ~1,600 |
+| 2% | +10% | ~80,700 |
+| 8% | +10% | ~18,900 |
+| 8% | +25% | ~3,200 |
+| 20% | +10% | ~6,500 |
+| 20% | +25% | ~1,100 |
+
+Computed with `test_selector.py` (two-sided, unpooled normal approximation). Reproduce any row by
+setting `baseline_rate` and `mde_relative` in a question file.
 
 Most product experiments are sized by &quot;how long can we wait,&quot; which is how
 underpowered studies get written up as &quot;no difference.&quot;
@@ -928,6 +992,10 @@ underpowered studies get written up as &quot;no difference.&quot;
 | `assets/sample_revenue.json` | Continuous order-value data for Welch&#x27;s t |
 | `assets/sample_contingency.json` | 3x4 contingency table for chi-square |
 | `assets/sample_session_times.json` | Right-skewed time-on-task data for Mann-Whitney |
+| `assets/sound_question.json` | A sized, single-comparison design: the selector exits 0 |
+| `assets/flawed_experiment.json` | Two-proportion data with fewer than 5 conversions in one arm: `run_test.py` exits 1 |
+| `assets/malformed_question.json`, `assets/malformed_experiment.json` | Broken JSON and a one-arm export: both exit 2 |
+| `assets/contract.json` | Every command run with its expected exit code |
 | `assets/experiment_design_template.md` | Pre-registration template: question, primary metric, decision threshold, sizing, stopping rule, deviations log |
 
 ## Scope &amp; Limitations
@@ -1039,7 +1107,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python data-analytics/statistical-analyst/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Data Analytics</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/analytics-engineer.html" class="skill-card" style="text-decoration:none"><h3>Analytics Engineer</h3><p>Analytics engineering across data modeling, dbt, transformation, and semantic layers. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/business-intelligence.html" class="skill-card" style="text-decoration:none"><h3>Business Intelligence</h3><p>Business intelligence across dashboard design, visualization, and reporting automation. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/data-analyst.html" class="skill-card" style="text-decoration:none"><h3>Data Analyst</h3><p>Data analysis across SQL, visualization, statistics, and reporting. Use when writing SQL...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/data-scientist.html" class="skill-card" style="text-decoration:none"><h3>Data Scientist</h3><p>Data science across machine learning, statistical modeling, and experimentation. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/ml-ops-engineer.html" class="skill-card" style="text-decoration:none"><h3>Ml Ops Engineer</h3><p>MLOps across model deployment, ML pipelines, monitoring, and feature stores. Use when deploying...</p></a></div>
+  <h2>Related Skills in Data Analytics</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/analytics-engineer.html" class="skill-card" style="text-decoration:none"><h3>Analytics Engineer</h3><p>Analytics engineering across data modeling, dbt, transformation, and semantic layers, with tools...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/business-intelligence.html" class="skill-card" style="text-decoration:none"><h3>Business Intelligence</h3><p>Compute KPIs from CSV/JSON against targets (RAG status), validate metric definitions, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/data-analyst.html" class="skill-card" style="text-decoration:none"><h3>Data Analyst</h3><p>Profiles CSV/JSON exports for data-quality problems (with the fix per column), checks SQL for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/data-scientist.html" class="skill-card" style="text-decoration:none"><h3>Data Scientist</h3><p>Experiment design and A/B readouts (sample size, sample-ratio and contamination checks, tests...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/ml-ops-engineer.html" class="skill-card" style="text-decoration:none"><h3>Ml Ops Engineer</h3><p>MLOps across model deployment, ML pipelines, monitoring, and feature stores, with three offline...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/data-analytics/statistical-analyst/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

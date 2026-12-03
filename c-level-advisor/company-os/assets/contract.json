@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/scorecard_builder.py", "args": ["--input", "assets/scorecard_sound.json"], "exit": 0},
+    {"tool": "scripts/scorecard_builder.py", "args": ["--input", "assets/scorecard_flawed.json"], "exit": 1},
+    {"tool": "scripts/scorecard_builder.py", "args": ["--input", "assets/scorecard_malformed.json"], "exit": 2},
+    {"tool": "scripts/scorecard_builder.py", "args": ["--input", "assets/scorecard_flawed.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/rocks_tracker.py", "args": ["--input", "assets/rocks_sound.json", "--as-of", "2027-01-15"], "exit": 0},
+    {"tool": "scripts/rocks_tracker.py", "args": ["--input", "assets/rocks_flawed.json", "--as-of", "2027-01-15"], "exit": 1},
+    {"tool": "scripts/rocks_tracker.py", "args": ["--input", "assets/rocks_malformed.json"], "exit": 2},
+    {"tool": "scripts/rocks_tracker.py", "args": ["--input", "assets/rocks_flawed.json", "--as-of", "2027-01-15", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/meeting_pulse_designer.py", "args": ["--input", "assets/meetings_sound.json"], "exit": 0},
+    {"tool": "scripts/meeting_pulse_designer.py", "args": ["--input", "assets/meetings_flawed.json"], "exit": 1},
+    {"tool": "scripts/meeting_pulse_designer.py", "args": ["--input", "assets/meetings_malformed.json"], "exit": 2},
+    {"tool": "scripts/meeting_pulse_designer.py", "args": ["--input", "assets/meetings_flawed.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/meeting_pulse_designer.py", "args": ["--template"], "exit": 0}
+  ]
+}

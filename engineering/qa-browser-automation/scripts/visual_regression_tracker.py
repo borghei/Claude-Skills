@@ -385,6 +385,7 @@ def format_human_readable(results: dict[str, Any]) -> str:
 
     overall = "PASS" if summary["failed"] == 0 and summary["total_compared"] else "FAIL"
     lines.append(f"  Result:       {overall}")
+    lines.append("  Method:       file hash plus raw byte difference (not decoded pixels); a heuristic")
     if not summary["total_compared"]:
         lines.append("  Nothing was compared: run --init and --register on the baseline directory first.")
     lines.append("")
@@ -402,7 +403,7 @@ def format_human_readable(results: dict[str, Any]) -> str:
             lines.append(f"  {page_name:<30} PASS{marker}")
         elif data["status"] == "fail":
             change = data.get("change_pct", 0)
-            lines.append(f"  {page_name:<30} FAIL  [{change}% change] !!!")
+            lines.append(f"  {page_name:<30} FAIL  [{change}% change vs {results['threshold']}% limit; baseline {data.get('baseline_size')} B, current {data.get('current_size')} B] !!!")
         elif data["status"] == "new":
             lines.append(f"  {page_name:<30} NEW   (not in baseline)")
         else:
@@ -415,7 +416,12 @@ def format_human_readable(results: dict[str, Any]) -> str:
     if summary["failed"] > 0:
         lines.append("")
         lines.append("  REGRESSIONS DETECTED — Review failed pages above.")
-        lines.append("  To accept changes: --update-baseline")
+        lines.append("  If the change is intended, accept it: python3 scripts/visual_regression_tracker.py --update-baseline --baseline <dir> --current <dir>")
+        lines.append(f"FIX {summary['failed']} regression(s)")
+    elif not summary["total_compared"]:
+        lines.append("FIX nothing compared: no current screenshot matches a registered baseline")
+    else:
+        lines.append(f"PASS {summary['passed']} page(s) within {results['threshold']}%")
         lines.append("")
 
     return "\n".join(lines)
@@ -482,10 +488,17 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"Change percentage threshold for regression (default: {DEFAULT_THRESHOLD}%%)",
     )
     parser.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        dest="output_format",
+        help="Output format (default: text)",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         dest="json_output",
-        help="Output results as JSON",
+        help="Alias for --format json",
     )
 
     return parser
@@ -495,6 +508,7 @@ def main() -> None:
     """Entry point."""
     parser = build_parser()
     args = parser.parse_args()
+    args.json_output = args.json_output or args.output_format == "json"
 
     # --- Init mode ---
     if args.init:
@@ -554,6 +568,15 @@ def main() -> None:
         sys.exit(2)
     if not current_dir.exists():
         print(f"Error: Current directory not found: {current_dir}", file=sys.stderr)
+        sys.exit(2)
+
+    try:
+        has_baselines = bool(load_manifest(baseline_dir).get("baselines"))
+    except (json.JSONDecodeError, OSError, AttributeError) as exc:
+        print(f"Error: cannot read {baseline_dir / MANIFEST_FILENAME}: {exc}", file=sys.stderr)
+        sys.exit(2)
+    if not has_baselines:
+        print(f"Error: no registered baselines in {baseline_dir}; run --init, copy reference screenshots in, then --register", file=sys.stderr)
         sys.exit(2)
 
     results = run_comparison(baseline_dir, current_dir, args.threshold)

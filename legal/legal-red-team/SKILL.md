@@ -1,9 +1,11 @@
 ---
 name: legal-red-team
 description: >
-  Adversarial verification for AI-generated legal content. Use when fact-checking
-  legal documents, validating citations, detecting hallucinations, scoring
-  document quality, or assessing distribution readiness.
+  Pattern-screens AI-generated legal text for out-of-range article numbers, guidance
+  stated as law, outdated instruments, speculation and missing disclaimers, and gates
+  distribution at 4/5. Use when fact-checking a legal memo or policy, validating
+  citations before distribution, or hunting hallucinated legal references. It does
+  not check sources itself; it produces the checklist for a human to do so.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -66,41 +68,60 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
+Both scripts are pattern screens. They never contact an official source: a clean result means
+"no red flags found", not "verified". Each reads a file (positional, `--input`, or `-` for stdin)
+or `--text`, supports `--format text|json` (`--json` is an alias) and `--output FILE` for a saved
+JSON copy.
+
 ### Legal Fact Checker
 
-Scans legal text for verifiable claims and flags potential hallucination patterns.
+Extracts citations, dates and speculation, checks EU article numbers against the instrument named in
+the same sentence (GDPR 99 articles, AI Act 113, NIS2 46, DORA 64), and flags guidance-as-law,
+outdated instruments, timelines that need a recount and missing disclaimers. Every finding quotes the
+input and gives a fix. It also prints a markdown verification checklist (citation, instrument, where
+to look it up).
 
 ```bash
-# Check a legal document
-python scripts/legal_fact_checker.py --input document.txt
+python3 scripts/legal_fact_checker.py assets/flawed_legal_memo.txt
+python3 scripts/legal_fact_checker.py --text "Under GDPR Article 83(5), fines can reach EUR 20 million."
+python3 scripts/legal_fact_checker.py memo.txt --format json --output report.json
+```
 
-# Check with JSON output
-python scripts/legal_fact_checker.py --input memo.txt --json
+Real output (excerpt, `assets/flawed_legal_memo.txt`):
 
-# Check inline text
-python scripts/legal_fact_checker.py --text "Under GDPR Article 83(5), fines can reach EUR 20 million..."
-
-# Save verification report
-python scripts/legal_fact_checker.py --input document.txt --output report.json
+```
+Read: 65 words, 4 sentences; 2 citations, 1 dates, statutes: GDPR
+[CRITICAL] article-out-of-range: "Article 120"
+  Article 120 does not exist: Regulation (EU) 2016/679 ends at Article 99.
+  Fix: Find the intended provision on EUR-Lex and correct the number. Known topics: Art. 5 Principles, ...
+[HIGH] H3: "ENISA requires"
+  Fix: Reword as 'X recommends ...' unless a binding article makes it mandatory, and cite that article.
+FIX 15 issues (CRITICAL 1, HIGH 5, MODERATE 9, LOW 0); citations still need manual source checks
 ```
 
 ### Legal Quality Scorer
 
-Scores legal document quality across all 6 verification categories.
+Scores six categories (factual accuracy, authority, arithmetic, sourcing, speculation, disclaimers).
+Categories with nothing to assess print `n/a` and are left out of the weighted score. Caps from the
+rubric below apply: any CRITICAL caps the score at 2, three or more HIGH at 3, any HIGH at 4. It does
+not validate article ranges; use the fact checker for that.
 
 ```bash
-# Score a document
-python scripts/legal_quality_scorer.py --input document.txt
-
-# Score with JSON output
-python scripts/legal_quality_scorer.py --input document.txt --json
-
-# Score with detailed breakdown
-python scripts/legal_quality_scorer.py --input document.txt --verbose
-
-# Save quality assessment
-python scripts/legal_quality_scorer.py --input document.txt --output assessment.json
+python3 scripts/legal_quality_scorer.py assets/sample_legal_memo.txt           # PASS, exit 0
+python3 scripts/legal_quality_scorer.py assets/flawed_legal_memo.txt --verbose # FIX, exit 1
+python3 scripts/legal_quality_scorer.py memo.txt --format json
 ```
+
+### Exit codes (both tools)
+
+| Code | Meaning |
+|------|---------|
+| 0 | Fact checker: no findings. Scorer: score 4/5 or higher and no CRITICAL finding |
+| 1 | Findings to act on (scorer: below the 4/5 gate) |
+| 2 | Unusable input: missing, empty, not UTF-8 text, or no legal content at all. One-line `BLOCKED:` message on stderr |
+
+Samples live in `assets/` (`sample_legal_memo.txt` exits 0, `flawed_legal_memo.txt` exits 1,
+`malformed_input.bin` and `nonsense.txt` exit 2); `assets/contract.json` lists the runs.
 
 ---
 

@@ -1,0 +1,9 @@
+{"items": [
+  {"name": "User authentication", "category": "must", "effort": 3},
+  {"name": "Payment processing", "category": "must", "effort": 5},
+  {"name": "Data export", "category": "should", "effort": 4},
+  {"name": "Email notifications", "category": "should", "effort": 4},
+  {"name": "Dark mode", "category": "could", "effort": 1},
+  {"name": "Social login", "category": "could", "effort": 2},
+  {"name": "Blockchain integration", "category": "wont", "effort": 8}
+]}

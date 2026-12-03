@@ -35,7 +35,32 @@ def load_spec(spec_path: str) -> dict:
     if not isinstance(spec, dict) or ("openapi" not in spec and "swagger" not in spec):
         print("Error: file does not appear to be an OpenAPI or Swagger spec", file=sys.stderr)
         sys.exit(2)
+    _check_structure(spec)
     return spec
+
+
+def _check_structure(spec: dict) -> None:
+    """Exit 2 with one line when paths/operations/responses are not objects."""
+    def bad(where):
+        print(f"Error: malformed spec: {where} must be an object", file=sys.stderr)
+        sys.exit(2)
+    paths = spec.get("paths", {})
+    if not isinstance(paths, dict):
+        bad("paths")
+    for p, item in paths.items():
+        if not isinstance(item, dict):
+            bad(f"paths[{p}]")
+        for m, op in item.items():
+            if m not in ("get", "post", "put", "patch", "delete", "head", "options"):
+                continue
+            if not isinstance(op, dict):
+                bad(f"paths[{p}].{m}")
+            resps = op.get("responses", {})
+            if not isinstance(resps, dict):
+                bad(f"paths[{p}].{m}.responses")
+            for s, r in resps.items():
+                if not isinstance(r, dict):
+                    bad(f"paths[{p}].{m}.responses[{s}]")
 
 
 def extract_spec_endpoints(spec: dict) -> list:
@@ -209,22 +234,23 @@ def main():
     parser.add_argument(
         "--threshold",
         type=float,
-        default=0.0,
+        default=100.0,
         help="Minimum %% of endpoints whose tests assert on the response body "
-             "(exit 1 if below; default 0 = no gate)",
+             "(exit 1 if below; default 100, i.e. every endpoint; 0 = report only)",
     )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="json_output",
-        help="Output results as JSON",
-    )
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", dest="json_output", help="Alias for --format json")
     parser.add_argument(
         "--show-covered",
         action="store_true",
         help="Also list covered endpoints (default: only show gaps)",
     )
     args = parser.parse_args()
+    if not 0 <= args.threshold <= 100:
+        print(f"Error: --threshold must be between 0 and 100, got {args.threshold}", file=sys.stderr)
+        sys.exit(2)
+    if args.format == "json":
+        args.json_output = True
 
     spec = load_spec(args.spec)
     spec_endpoints = extract_spec_endpoints(spec)
@@ -234,11 +260,17 @@ def main():
         sys.exit(2)
 
     test_files = scan_test_files(args.test_dir)
+    if not test_files:
+        print(f"Error: no test files (test_*.py, *.test.ts, *.spec.js ...) found under {args.test_dir}; "
+              "nothing to measure.", file=sys.stderr)
+        sys.exit(2)
     tested_endpoints = extract_tested_endpoints(test_files)
     report = compute_coverage(spec_endpoints, tested_endpoints)
 
     if args.json_output:
         output = {
+            "verdict": ("FIX" if (args.threshold > 0 and report["asserted_percent"] < args.threshold) else "PASS"),
+            "threshold": args.threshold,
             "coverage_percent": report["coverage_percent"],
             "asserted_percent": report["asserted_percent"],
             "status_only": [f'{e["method"]} {e["path"]}' for e in report["covered_endpoints"] if not e["asserted"]],
@@ -250,7 +282,8 @@ def main():
             "by_method": report["by_method"],
             "by_tag": report["by_tag"],
             "uncovered_endpoints": [
-                {"method": ep["method"], "path": ep["path"], "summary": ep["summary"]}
+                {"method": ep["method"], "path": ep["path"], "summary": ep["summary"],
+                 "fix": f"add a test calling {ep['method']} {ep['path']} that asserts on the response body"}
                 for ep in report["uncovered_endpoints"]
             ],
         }
@@ -312,11 +345,23 @@ def main():
             print()
 
     # Threshold check
-    if args.threshold > 0 and report["asserted_percent"] < args.threshold:
-        msg = f"Asserted coverage {report['asserted_percent']}% is below threshold {args.threshold}%"
-        if not args.json_output:
-            print(f"FAIL: {msg}")
-        sys.exit(1)
+    status_only = [e for e in report["covered_endpoints"] if not e["asserted"]]
+    failed = args.threshold > 0 and report["asserted_percent"] < args.threshold
+    if not args.json_output:
+        if status_only:
+            print("STATUS-ONLY endpoints (called, body never asserted):")
+            for e in status_only:
+                print(f"  {e['method']:7s} {e['path']}  fix: assert on the body, e.g. "
+                      f"`assert response.json()[\"<field>\"] == ...` for the fields the spec promises")
+            print()
+        for ep in report["uncovered_endpoints"]:
+            print(f"fix: add a test calling {ep['method']} {ep['path']} that asserts on the response body")
+        if failed:
+            print(f"FIX: asserted coverage {report['asserted_percent']}% is below threshold {args.threshold}% "
+                  f"(heuristic gate; set --threshold to your team's bar)")
+        else:
+            print(f"PASS: asserted coverage {report['asserted_percent']}% meets threshold {args.threshold}%")
+    sys.exit(1 if failed else 0)
 
 
 if __name__ == "__main__":

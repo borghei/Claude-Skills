@@ -1,9 +1,10 @@
 ---
 name: aims-audit
 description: >
-  ISO 42001 AI Management System (AIMS) audit-prep playbook. Use when an ISO 42001
-  certification audit is scheduled (Stage 1 or Stage 2), when a surveillance or
-  internal AIMS audit is due, or when preparing an AI Impact Assessment (AIIA).
+  ISO 42001 AI Management System (AIMS) audit-prep playbook with two checkers: a controls-YAML
+  readiness check and an AI Impact Assessment completeness check. Use when an ISO 42001
+  certification audit is scheduled (Stage 1 or Stage 2), when a surveillance or internal AIMS
+  audit is due, or when you need to check an AIIA is complete before an auditor sees it.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -181,10 +182,37 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick start
 
-1. **Run readiness score**: `python3 scripts/aims_readiness_score.py --config aims-controls.yaml`
-2. **Check AIIA per system**: `python3 scripts/ai_impact_assessment_checker.py --aiia system-aiia.yaml`
-3. **Pick sprint length** based on score
+1. **Check readiness**: `python3 scripts/aims_readiness_score.py assets/flawed_aims_controls.yaml` (use your own controls YAML; copy `assets/sample_aims_controls.yaml` as a template)
+2. **Check each system's AIIA**: `python3 scripts/ai_impact_assessment_checker.py assets/flawed_aiia.yaml` (template: `assets/sample_aiia.yaml`)
+3. **Pick sprint length** from the readiness output (heuristic, only given when all 12 areas are assessed)
 4. **Execute sprint** per [references/iso42001-aims-readiness-checklist.md](references/iso42001-aims-readiness-checklist.md)
+
+Real output (excerpt) of the first command:
+
+```
+# AIMS Readiness (ISO 42001)
+
+Read: 10/12 areas, 41 controls.
+
+Claimed-control score (assessed areas): 58/100 - Share of claimed controls (internal weights); measures claims, not effectiveness.
+Sprint: Not given: not all 12 areas assessed
+...
+- Clause_4_Context: `interested_parties_identified: False` (control must be true with evidence). Fix: List interested parties and their requirements in a register.
+...
+FIX 20 issues
+```
+
+Both tools accept the file positionally (or `--config` / `--aiia`), `--format text|json` (`--json` alias) and `--output FILE`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | PASS: all 12 areas assessed and every control true / AIIA complete with a future review date |
+| 1 | FIX n issues: open controls, absent areas, placeholder (TBD/N/A) AIIA items, or a past/invalid review date |
+| 2 | Unusable input: missing file, empty file, no `areas:` / `sections:` mapping, or none of the known names |
+
+Areas absent from the controls file are reported as "not assessed" (never scored as zero) and block the sprint recommendation.
 
 ---
 
@@ -205,8 +233,9 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 | Script | Purpose |
 |--------|---------|
-| `scripts/aims_readiness_score.py` | Score AIMS readiness per clause + Annex A area |
-| `scripts/ai_impact_assessment_checker.py` | Validate AI Impact Assessment completeness |
+| `scripts/aims_readiness_score.py` | Check claimed controls per clause + Annex A area, with evidence to produce per open control |
+| `scripts/ai_impact_assessment_checker.py` | Check AIIA completeness (placeholders count as open) and review date |
+| `scripts/miniyaml.py` | Helper: YAML-subset parser used by both tools |
 
 ---
 
@@ -225,7 +254,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 - Acting as the certification body or issuing a certificate
 
 **Important Caveats:**
-- The readiness score adds fixed weights for each control you mark as true in YAML. It measures what you claim, not whether the control works in practice.
+- The readiness score adds internal weights (a heuristic, not from ISO 42001) for each control you mark as true in YAML; the 4/8/12-week sprint lengths are likewise heuristics. It measures what you claim, not whether the control works in practice.
 - The AIIA checker tests whether sections are filled in, not whether the impact analysis is sound.
 - A high score does not predict the certification decision. Only an accredited certification body can recommend certification.
 

@@ -28,15 +28,15 @@ Date: 2026-05-22
 
 ```bash
 # Run any pipeline with built-in demo data
-python pipelines/feature-end-to-end.py --demo --output /tmp/feature-demo
-python pipelines/weekly-cadence.py --demo --output /tmp/weekly-demo
-python pipelines/customer-discovery.py --demo --output /tmp/discovery-demo
-python pipelines/post-mortem-flow.py --demo --output /tmp/postmortem-demo
-python pipelines/launch-coordination.py --demo --output /tmp/launch-demo
+python3 pipelines/feature-end-to-end.py --demo --output /tmp/feature-demo
+python3 pipelines/weekly-cadence.py --demo --output /tmp/weekly-demo
+python3 pipelines/customer-discovery.py --demo --output /tmp/discovery-demo
+python3 pipelines/post-mortem-flow.py --demo --output /tmp/postmortem-demo
+python3 pipelines/launch-coordination.py --demo --output /tmp/launch-demo
 
 # Or use your own JSON input
-python pipelines/weekly-cadence.py --input jira-export.json --source jira --output ./this-week
-python pipelines/customer-discovery.py --input interviews.json --output ./q2-discovery
+python3 pipelines/weekly-cadence.py --input jira-export.json --source jira --output ./this-week
+python3 pipelines/customer-discovery.py --input interviews.json --output ./q2-discovery
 ```
 
 ## Pipeline structure

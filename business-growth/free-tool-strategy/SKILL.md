@@ -1,9 +1,10 @@
 ---
 name: free-tool-strategy
 description: >
-  Free tool marketing strategy covering idea evaluation, tool design, lead
-  capture architecture, SEO landing pages, launch playbook, and ROI measurement
-  for calculators, generators, checkers, graders, and interactive tools.
+  Evaluates and plans free marketing tools (calculators, generators, checkers,
+  graders): scores and ranks tool ideas, models ROI and break-even from your
+  own numbers, and generates a dated launch checklist. Use when deciding which
+  free tool to build, whether it will pay back, or how to launch it.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -44,7 +45,7 @@ Production-grade framework for building free tools that generate traffic, leads,
 ## When to Build vs When Not To
 
 **Build a free tool when:**
-- Search volume exists for "[topic] calculator/generator/checker" (> 500/month)
+- Search volume exists for "[topic] calculator/generator/checker" (> 500/month, rule of thumb)
 - No excellent free alternative exists (or you can be 10x better)
 - The tool naturally connects to your paid product
 - You have engineering resources to build AND maintain it
@@ -209,7 +210,7 @@ H2: [Related Question 2]
 H2: [Related Question 3]
 
 H2: Frequently Asked Questions
-  (5-7 FAQs with FAQPage schema)
+  (5-7 FAQs, FAQPage markup optional)
 ```
 
 ### SEO Requirements
@@ -239,7 +240,7 @@ Add `SoftwareApplication` schema:
 }
 ```
 
-Also add FAQPage schema for the FAQ section.
+FAQPage markup is optional: Google retired FAQ rich results for most sites, so write the FAQ for readers, not for a snippet.
 
 ---
 
@@ -306,7 +307,7 @@ Also add FAQPage schema for the FAQ section.
 
 ### Key Metrics
 
-| Metric | What It Tells You | Target (90 days) |
+| Metric | What It Tells You | Target (90 days, rule of thumb, not a benchmark) |
 |--------|------------------|-----------------|
 | Tool usage (sessions) | Is anyone using it? | 500+ sessions/month |
 | Completion rate | Do users finish using it? | > 60% |
@@ -369,7 +370,7 @@ Target: Break-even within 6 months
 ## Related Skills
 
 - **seo-audit** -- Use for auditing existing pages and keyword opportunities. Not for tool-based content assets.
-- **schema-markup** -- Use for implementing SoftwareApplication and FAQPage schema on the tool landing page.
+- **schema-markup** -- Use for implementing SoftwareApplication schema (FAQPage optional) on the tool landing page.
 - **form-cro** -- Use for optimizing the lead capture form within the tool.
 - **page-cro** -- Use for optimizing the landing page conversion rate.
 - **content-creator** -- Use for writing the blog post and social content supporting the tool launch.
@@ -378,52 +379,70 @@ Target: Break-even within 6 months
 
 ## Tool Reference
 
+All three scripts use the Python standard library only, read your input (nothing is canned), print a verdict line (`PASS` or `FIX n issues`) and accept `--format text|json` (`--json` is a legacy alias).
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: ideas all score 20+ and are complete; ROI breaks even within the target; checklist generated |
+| 1 | Findings you must act on (weak or incomplete ideas; break-even later than target or never) |
+| 2 | Unusable input: missing, empty or invalid file, out-of-range number, unknown tool type or channel. One-line `ERROR:` on stderr, never a traceback |
+
 ### 1. tool_idea_scorer.py
 
-**Purpose:** Score free tool ideas against the 6-factor evaluation framework and rank candidates.
+Rates each idea on six factors (1-5 each, your ratings) and ranks them. Missing or out-of-range ratings are reported, never scored as 0. Optional `monthly_searches` is cross-checked against the 200/month rule of thumb. The 25/20/15 cut-offs are an internal heuristic.
 
 ```bash
-python scripts/tool_idea_scorer.py tool_ideas.json
-python scripts/tool_idea_scorer.py tool_ideas.json --json
+python3 scripts/tool_idea_scorer.py assets/flawed_ideas.json
+python3 scripts/tool_idea_scorer.py assets/sample_ideas.json --format json
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `tool_ideas.json` | Yes | JSON file with tool idea names and 6-factor scores |
-| `--json` | No | Output results as JSON |
+Input shape: `{"ideas": [{"name": "...", "type": "calculator", "monthly_searches": 1800, "scores": {"search_volume": 4, "competition": 3, "build_effort": 5, "lead_capture": 4, "seo_value": 4, "viral_potential": 3}}]}`
+
+Real output excerpt (`assets/flawed_ideas.json`, exit 1):
+
+```
+Read 2 ideas: 1 scored, 1 incomplete.
+
+Pixel unit converter (converter): 12/30 DO NOT BUILD
+  - monthly_searches: 90 | below 200/month (skill rule of thumb: do not build)
+    fix: Target a broader keyword or a different tool type; re-score search_volume to match.
+...
+Brand name generator (generator): UNSCORED
+  - lead_capture: missing | Lead Capture Potential needs a 1-5 rating
+    fix: Add "lead_capture": <1-5>. Missing is not scored as 0.
+...
+FIX 10 issues
+```
 
 ### 2. tool_roi_calculator.py
 
-**Purpose:** Calculate the ROI and break-even timeline for a free tool based on traffic, conversion, and cost assumptions.
+Break-even and 12-month projection from your assumptions. All five numbers are required (no default hosting cost). The only built-in assumption is the traffic ramp (30% / 60% / 100% in months 1 / 2 / 3+), a heuristic printed in every report. Backlink value is not modelled. Exit 1 if break-even is later than `--target-months` (default 6, the skill's internal target) or there are under 10 leads a month.
 
 ```bash
-python scripts/tool_roi_calculator.py --build-cost 5000 --monthly-traffic 2000 --conversion-rate 8 --lead-value 50
-python scripts/tool_roi_calculator.py --build-cost 5000 --monthly-traffic 2000 --conversion-rate 8 --lead-value 50 --json
+python3 scripts/tool_roi_calculator.py --build-cost 3000 --monthly-traffic 4000 --conversion-rate 6 --lead-value 40 --monthly-hosting 50
+python3 scripts/tool_roi_calculator.py --build-cost 12000 --monthly-traffic 300 --conversion-rate 2 --lead-value 20 --monthly-hosting 100 --format json
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--build-cost` | Yes | Total build cost in dollars (engineering time + design) |
-| `--monthly-traffic` | Yes | Expected monthly sessions after 90 days |
-| `--conversion-rate` | Yes | Expected lead conversion rate as percentage |
-| `--lead-value` | Yes | Dollar value per captured lead |
-| `--monthly-hosting` | No | Monthly hosting/maintenance cost (default: 50) |
-| `--json` | No | Output results as JSON |
+Real output excerpt (second command in text mode, exit 1):
+
+```
+- build=12000, traffic=300, conversion=2%, lead_value=20, hosting=100 | never breaks even within 120 months
+  fix: Raise steady traffic to about 5,250 sessions/month (all else equal) or cut build cost.
+FIX 2 issues
+```
 
 ### 3. launch_checklist_generator.py
 
-**Purpose:** Generate a phased launch checklist (pre-launch, launch week, post-launch) customized to the tool type and distribution channels.
+Phased checklist (pre-launch, launch week, post-launch) for a tool type and channels. `--launch-date YYYY-MM-DD` turns offsets into calendar dates. Task timing is a planning heuristic. Tool types: calculator, generator, checker, grader, converter, template, visualization. Channels: seo, producthunt, social, email, reddit, hackernews, outreach, newsletters. Unknown values exit 2.
 
 ```bash
-python scripts/launch_checklist_generator.py --tool-type calculator --channels seo,producthunt,social
-python scripts/launch_checklist_generator.py --tool-type checker --channels seo,email --json
+python3 scripts/launch_checklist_generator.py --tool-type calculator --channels seo,producthunt,social --launch-date 2027-02-02
+python3 scripts/launch_checklist_generator.py --tool-type checker --channels seo,email --format json
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--tool-type` | Yes | Tool type: calculator, generator, checker, grader, converter, template, visualization |
-| `--channels` | No | Comma-separated launch channels (default: seo,social,email) |
-| `--json` | No | Output results as JSON |
+Samples and the checked runs are in `assets/` (`assets/contract.json`); verify with `python3 scripts/skill_contract_check.py --skill business-growth/free-tool-strategy` from the repository root.
 
 ---
 
@@ -434,7 +453,7 @@ python scripts/launch_checklist_generator.py --tool-type checker --channels seo,
 | High traffic to tool but low lead capture | Gate is too aggressive or positioned before value delivery | Show core results first, then gate the detailed report or export; use email-only capture form |
 | Tool built but no organic traffic after 3 months | SEO landing page is thin or keywords are too competitive | Add 1500+ words of supporting content (how it works, use cases, FAQ); target long-tail keywords |
 | Tool is used once but users do not return | No recurring value or no save/bookmark mechanism | Add saved results, email reports, or periodic re-run reminders; consider a "monitor" mode |
-| Build cost exceeded estimate | Scope creep during development | Use tool_roi_calculator.py upfront to set budget ceiling; define MVP scope and ship in 2 weeks max |
+| Build cost exceeded estimate | Scope creep during development | Use tool_roi_calculator.py upfront with your own numbers to set budget ceiling; define MVP scope and ship in 2 weeks max |
 | Product Hunt launch got minimal traction | Poor timing or weak positioning | Launch Tuesday-Thursday; lead with the user benefit, not the technology; get 5+ early upvotes from network |
 | Tool generates leads but low conversion to paid | Tool attracts wrong audience or no connection to paid product | Ensure the tool solves a problem your paid product also addresses; add contextual upgrade prompts |
 
@@ -442,11 +461,11 @@ python scripts/launch_checklist_generator.py --tool-type checker --channels seo,
 
 ## Success Criteria
 
-- Tool scores 20+ on the 6-factor evaluation framework before committing to build
+- Tool scores 20+ (internal heuristic) on the 6-factor evaluation framework before committing to build
 - Tool achieves 500+ monthly sessions within 90 days of launch
 - Lead conversion rate of 5-15% of tool completions
 - Tool earns 10+ organic backlinks within 6 months
-- Break-even achieved within 6 months (verified by tool_roi_calculator.py)
+- Break-even achieved within 6 months (modelled with tool_roi_calculator.py)
 - Completion rate above 60% (users who start using the tool finish the workflow)
 - At least 1 supporting blog post and social launch content published at launch
 
@@ -468,4 +487,4 @@ python scripts/launch_checklist_generator.py --tool-type checker --channels seo,
 - **page-cro** -- Use for optimizing the SEO landing page that hosts the tool for conversion
 - **seo-audit** -- Use for validating the tool landing page meets technical SEO requirements
 - **content-creator** -- Use for writing the launch blog post, social content, and outreach emails
-- **schema-markup** -- Use for implementing SoftwareApplication and FAQPage schema on the tool page
+- **schema-markup** -- Use for implementing SoftwareApplication schema (FAQPage optional) on the tool page

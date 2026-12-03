@@ -1,0 +1,16 @@
+{
+  "study": "Bad study",
+  "insights": [
+    {
+      "id": "I1",
+      "claim": "x",
+      "evidence": [
+        {
+          "participant": "P1",
+          "source": "interview",
+          "note": "no kind field"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "question": "Did pricing page B convert better?",
+  "outcome_type": "binary",
+  "groups": 2,

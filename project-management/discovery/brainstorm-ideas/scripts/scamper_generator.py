@@ -12,7 +12,12 @@ Usage:
 
 import argparse
 import json
+import re
 import sys
+
+
+class InputError(Exception):
+    pass
 
 
 SCAMPER_DIMENSIONS = {
@@ -123,31 +128,46 @@ def print_report(result: dict) -> None:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Generate SCAMPER ideation prompts.")
+    parser = argparse.ArgumentParser(
+        description="Generate SCAMPER ideation prompts for a named feature. A checklist: the ideas come from you. "
+                    "Exit 0 on success, 2 on unusable input.")
     parser.add_argument("--feature", type=str, help="Feature or product to apply SCAMPER to")
-    parser.add_argument("--input", type=str, help="Path to JSON with feature description")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
+    parser.add_argument("--input", type=str, help='Path to JSON {"feature": "..."}')
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="output format")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
 
     feature = args.feature
     if args.input:
-        with open(args.input, "r") as f:
-            data = json.load(f)
-            feature = data.get("feature", feature)
-
-    if not feature:
-        parser.error("--feature or --input is required")
+        try:
+            with open(args.input, "r", encoding="utf-8-sig") as f:
+                data = json.load(f)
+        except OSError as exc:
+            raise InputError(f"cannot read {args.input}: {exc.strerror or exc}")
+        except ValueError as exc:
+            raise InputError(f"{args.input} is not valid JSON: {exc}")
+        if not isinstance(data, dict):
+            raise InputError(f'{args.input} must be an object like {{"feature": "team calendar"}}')
+        feature = data.get("feature", feature)
+    feature = feature.strip() if isinstance(feature, str) else ""
+    if len(re.findall(r"[^\W\d_]", feature)) < 3:
+        raise InputError('give a feature name of at least 3 letters (--feature "team calendar" or --input file with "feature")')
 
     result = generate_scamper(feature)
-    if args.json:
+    if args.json or args.format == "json":
         print(json.dumps(result, indent=2))
     else:
         print_report(result)
+        print(f"PASS: {result['total_prompts']} prompts for \"{feature}\"; write 1-2 concrete ideas per prompt.")
+    return 0
 
 
 if __name__ == "__main__":
     try:
-        main()
+        sys.exit(main())
+    except InputError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        sys.exit(2)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
         print(f"error: bad input ({type(exc).__name__}): {exc}", file=sys.stderr)
         sys.exit(2)

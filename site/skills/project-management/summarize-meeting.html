@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -371,7 +373,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
   <div class="page-header">
     <h1 class="page-title">Summarize Meeting</h1>
     <p class="page-subtitle">Turns meeting notes or transcripts into a summary of decisions, owned and dated action items, and open questions. Use when writing up a meeting, a recap email or a decision log; for patterns across a series use meeting-analyzer.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v1.0.1</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
+    <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">meeting-summary</span><span class="tag">action-items</span><span class="tag">decisions</span><span class="tag">meetings</span></div>
   </div>
   <h2>How to Use</h2>
@@ -490,26 +492,33 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
-Once summaries are captured as JSON (one object per meeting under `meetings`), three tools check them. All read `--meetings FILE`, print text or `--format json` (`--json` is the same), and `--example` prints a valid input.
+Once summaries are captured as JSON (one object per meeting under `meetings`), three tools check them. Each takes the file as a positional argument (or `--meetings FILE`), prints text or `--format json` (`--json` is the same), and `--example` prints the input format. Every finding quotes the input and gives a fix; text output ends with a verdict line.
 
 | Tool | Checks |
 |------|--------|
-| `action_item_tracker.py` | Completion rate, overdue items, owners with the most open work, items with no owner or date. `--as-of YYYY-MM-DD` sets the date for overdue checks; it defaults to the latest meeting date so old notes give a stable result. |
-| `decision_log_builder.py` | Numbered decision log (`DEC-YYYYMMDD-NNN`), rationale coverage, high-impact decisions marked reversible. `--search TEXT` filters by keyword. |
-| `meeting_effectiveness_scorer.py` | 0-100 per meeting from decisions, owned/dated actions, time per output, agenda coverage and attendee count. |
+| `action_item_tracker.py` | Overdue open items, items with no owner, no date or an invalid date; per-person counts; a paste-ready open-items table. `--as-of YYYY-MM-DD` sets the overdue date; default is the latest meeting date so old notes give a stable result. |
+| `decision_log_builder.py` | Numbered log (`DEC-YYYYMMDD-NNN`), missing rationale or decider, High-impact &quot;reversible&quot; decisions with no `rollback`. `--search TEXT` is a plain-text, case-insensitive filter. |
+| `meeting_effectiveness_scorer.py` | Per-meeting findings (no decision, incomplete actions, no agenda, over 60 min, over 8 attendees) and a heuristic 0-100 score. Thresholds are internal rules of thumb, not published benchmarks; fields a meeting does not provide are listed as &quot;not provided&quot;, never scored as zero. |
 
 ```bash
-python3 project-management/execution/summarize-meeting/scripts/action_item_tracker.py \
-  --meetings project-management/execution/summarize-meeting/assets/sample_meetings.json
-python3 project-management/execution/summarize-meeting/scripts/decision_log_builder.py \
-  --meetings project-management/execution/summarize-meeting/assets/sample_meetings.json --search postgres
-python3 project-management/execution/summarize-meeting/scripts/meeting_effectiveness_scorer.py \
-  --meetings project-management/execution/summarize-meeting/assets/sample_meetings.json --format json
+python3 scripts/action_item_tracker.py assets/sample_meetings.json
+python3 scripts/decision_log_builder.py assets/sample_meetings.json --search postgres
+python3 scripts/meeting_effectiveness_scorer.py assets/sample_meetings.json --format json
 ```
 
-On the sample: 5 actions, 2 done, 1 overdue (Carol, 4 days as of 2026-03-14), 1 with no owner or date; 3 decisions with 67% rationale coverage; the status sync with eight people, no agenda and no decision scores lowest.
+Real output (`action_item_tracker.py assets/sample_meetings.json`, excerpt):
 
-**Exit codes:** `0` report produced · `2` missing or unreadable file, invalid JSON, or the wrong shape (top level not an object, `meetings` not a list). The tools report findings; they do not gate.
+```text
+Action Item Tracker - as of 2026-03-14 (latest meeting date)
+Read: 3 meeting(s), 5 action item(s), 0 unreadable skipped
+[overdue] &quot;Prepare Q1 metrics report (owner: Carol, due 2026-03-10)&quot; (Architecture Review)
+    4 day(s) past due as of 2026-03-14
+    Fix: Ask Carol for done / new date: &quot;Prepare Q1 metrics report - new due [date?]&quot; or mark it dropped.
+```
+
+Samples: `assets/sound_meetings.json` (exit 0), `assets/sample_meetings.json` (flawed, exit 1), `assets/malformed_meetings.json` (exit 2). The runs are declared in `assets/contract.json`.
+
+**Exit codes:** `0` no findings (PASS) · `1` findings to act on (`FIX n issue(s)`) · `2` unusable input: unreadable file, invalid JSON, `meetings` missing or empty, no action items/decisions/scoreable fields, or a bad `--as-of`.
 
 ## Anti-Patterns
 
@@ -647,26 +656,33 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
-Once summaries are captured as JSON (one object per meeting under `meetings`), three tools check them. All read `--meetings FILE`, print text or `--format json` (`--json` is the same), and `--example` prints a valid input.
+Once summaries are captured as JSON (one object per meeting under `meetings`), three tools check them. Each takes the file as a positional argument (or `--meetings FILE`), prints text or `--format json` (`--json` is the same), and `--example` prints the input format. Every finding quotes the input and gives a fix; text output ends with a verdict line.
 
 | Tool | Checks |
 |------|--------|
-| `action_item_tracker.py` | Completion rate, overdue items, owners with the most open work, items with no owner or date. `--as-of YYYY-MM-DD` sets the date for overdue checks; it defaults to the latest meeting date so old notes give a stable result. |
-| `decision_log_builder.py` | Numbered decision log (`DEC-YYYYMMDD-NNN`), rationale coverage, high-impact decisions marked reversible. `--search TEXT` filters by keyword. |
-| `meeting_effectiveness_scorer.py` | 0-100 per meeting from decisions, owned/dated actions, time per output, agenda coverage and attendee count. |
+| `action_item_tracker.py` | Overdue open items, items with no owner, no date or an invalid date; per-person counts; a paste-ready open-items table. `--as-of YYYY-MM-DD` sets the overdue date; default is the latest meeting date so old notes give a stable result. |
+| `decision_log_builder.py` | Numbered log (`DEC-YYYYMMDD-NNN`), missing rationale or decider, High-impact &quot;reversible&quot; decisions with no `rollback`. `--search TEXT` is a plain-text, case-insensitive filter. |
+| `meeting_effectiveness_scorer.py` | Per-meeting findings (no decision, incomplete actions, no agenda, over 60 min, over 8 attendees) and a heuristic 0-100 score. Thresholds are internal rules of thumb, not published benchmarks; fields a meeting does not provide are listed as &quot;not provided&quot;, never scored as zero. |
 
 ```bash
-python3 project-management/execution/summarize-meeting/scripts/action_item_tracker.py \
-  --meetings project-management/execution/summarize-meeting/assets/sample_meetings.json
-python3 project-management/execution/summarize-meeting/scripts/decision_log_builder.py \
-  --meetings project-management/execution/summarize-meeting/assets/sample_meetings.json --search postgres
-python3 project-management/execution/summarize-meeting/scripts/meeting_effectiveness_scorer.py \
-  --meetings project-management/execution/summarize-meeting/assets/sample_meetings.json --format json
+python3 scripts/action_item_tracker.py assets/sample_meetings.json
+python3 scripts/decision_log_builder.py assets/sample_meetings.json --search postgres
+python3 scripts/meeting_effectiveness_scorer.py assets/sample_meetings.json --format json
 ```
 
-On the sample: 5 actions, 2 done, 1 overdue (Carol, 4 days as of 2026-03-14), 1 with no owner or date; 3 decisions with 67% rationale coverage; the status sync with eight people, no agenda and no decision scores lowest.
+Real output (`action_item_tracker.py assets/sample_meetings.json`, excerpt):
 
-**Exit codes:** `0` report produced · `2` missing or unreadable file, invalid JSON, or the wrong shape (top level not an object, `meetings` not a list). The tools report findings; they do not gate.
+```text
+Action Item Tracker - as of 2026-03-14 (latest meeting date)
+Read: 3 meeting(s), 5 action item(s), 0 unreadable skipped
+[overdue] &quot;Prepare Q1 metrics report (owner: Carol, due 2026-03-10)&quot; (Architecture Review)
+    4 day(s) past due as of 2026-03-14
+    Fix: Ask Carol for done / new date: &quot;Prepare Q1 metrics report - new due [date?]&quot; or mark it dropped.
+```
+
+Samples: `assets/sound_meetings.json` (exit 0), `assets/sample_meetings.json` (flawed, exit 1), `assets/malformed_meetings.json` (exit 2). The runs are declared in `assets/contract.json`.
+
+**Exit codes:** `0` no findings (PASS) · `1` findings to act on (`FIX n issue(s)`) · `2` unusable input: unreadable file, invalid JSON, `meetings` missing or empty, no action items/decisions/scoreable fields, or a bad `--as-of`.
 
 ## Anti-Patterns
 

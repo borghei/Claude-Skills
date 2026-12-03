@@ -1,0 +1,5 @@
+# clean URLs
+https://example.com/
+https://example.com/features/analytics
+https://example.com/blog/seo-audit-guide
+https://example.com/pricing

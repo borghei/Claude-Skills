@@ -5,7 +5,7 @@ subject type + purpose.
 
 Stdlib only. JSON or markdown output.
 
-Usage:
+Usage (exit 0 on success; bad arguments exit 2):
     python3 dossier_outline_generator.py --subject-type company --purpose deal-prep
     python3 dossier_outline_generator.py --subject-type person --purpose briefing --format markdown
     python3 dossier_outline_generator.py --subject-type market --purpose market-entry --format markdown
@@ -188,7 +188,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--purpose",
                   choices=["briefing", "deal-prep", "due-diligence", "market-entry", "investment"],
                   required=True)
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
+    p.add_argument("--format", choices=["json", "markdown", "text"], default="json")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     p.add_argument("--output", help="Write to file instead of stdout")
     return p.parse_args()
 
@@ -196,7 +197,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     args = parse_args()
     plan = generate(args.subject_type, args.purpose)
-    out = render_markdown(plan) if args.format == "markdown" else json.dumps(plan, indent=2)
+    out = render_markdown(plan) if args.format in ("markdown", "text") and not args.json else json.dumps(plan, indent=2)
 
     if args.output:
         Path(args.output).write_text(out, encoding="utf-8")

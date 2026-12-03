@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/agile_maturity_scorer.py",
+      "args": [
+        "assets/sample_assessment.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/agile_maturity_scorer.py",
+      "args": [
+        "assets/flawed_assessment.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/agile_maturity_scorer.py",
+      "args": [
+        "assets/malformed_assessment.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/agile_maturity_scorer.py",
+      "args": [
+        "assets/flawed_assessment.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/agile_maturity_scorer.py",
+      "args": [
+        "--help"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/team_health_checker.py",
+      "args": [
+        "assets/sample_survey.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/team_health_checker.py",
+      "args": [
+        "assets/flawed_survey.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/team_health_checker.py",
+      "args": [
+        "assets/malformed_survey.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/team_health_checker.py",
+      "args": [
+        "assets/flawed_survey.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/team_health_checker.py",
+      "args": [
+        "--help"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/velocity_analyzer.py",
+      "args": [
+        "assets/sample_sprints.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/velocity_analyzer.py",
+      "args": [
+        "assets/flawed_sprints.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/velocity_analyzer.py",
+      "args": [
+        "assets/malformed_sprints.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/velocity_analyzer.py",
+      "args": [
+        "assets/flawed_sprints.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/velocity_analyzer.py",
+      "args": [
+        "--help"
+      ],
+      "exit": 0
+    }
+  ]
+}

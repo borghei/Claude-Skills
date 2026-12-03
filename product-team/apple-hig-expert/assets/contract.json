@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/hig_compliance_checker.py",
+      "args": [
+        "--input",
+        "assets/sample_screens.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/hig_compliance_checker.py",
+      "args": [
+        "--input",
+        "assets/flawed_screens.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/hig_compliance_checker.py",
+      "args": [
+        "--input",
+        "assets/malformed_screens.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/hig_compliance_checker.py",
+      "args": [
+        "--input",
+        "assets/flawed_screens.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/accessibility_auditor.py",
+      "args": [
+        "--input",
+        "assets/sample_a11y.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/accessibility_auditor.py",
+      "args": [
+        "--input",
+        "assets/flawed_a11y.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/accessibility_auditor.py",
+      "args": [
+        "--input",
+        "assets/malformed_a11y.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/accessibility_auditor.py",
+      "args": [
+        "--input",
+        "assets/flawed_a11y.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/component_pattern_lookup.py",
+      "args": [
+        "--platform",
+        "ios",
+        "--goal",
+        "show options without leaving context"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/component_pattern_lookup.py",
+      "args": [
+        "--platform",
+        "macos",
+        "--goal",
+        "persistent properties inspector"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/component_pattern_lookup.py",
+      "args": [
+        "--platform",
+        "watchos",
+        "--goal",
+        "sidebar"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/component_pattern_lookup.py",
+      "args": [
+        "--platform",
+        "ios",
+        "--goal",
+        "qwertyuiop"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/component_pattern_lookup.py",
+      "args": [
+        "--platform",
+        "visionos",
+        "--goal",
+        "3d model viewer",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/component_pattern_lookup.py",
+      "args": [
+        "--platform",
+        "watchos",
+        "--goal",
+        "tab navigation"
+      ],
+      "exit": 0
+    }
+  ]
+}

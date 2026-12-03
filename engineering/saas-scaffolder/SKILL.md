@@ -3,7 +3,8 @@ name: saas-scaffolder
 description: >
   Lays down a Next.js SaaS skeleton (provider-specific deps, env, Drizzle tenancy schema,
   middleware) and guides auth, billing and tenant isolation. Use when starting a SaaS,
-  subscription app or multi-tenant platform.
+  subscription app or multi-tenant platform, or to audit an existing multi-tenant app's
+  tenant config and source for cross-tenant query leaks.
 license: MIT + Commons Clause
 metadata:
   version: 1.2.0
@@ -64,9 +65,23 @@ python3 scripts/saas_scaffolder.py --name acme --dry-run --format json      # pl
 
 ```bash
 python3 scripts/tenant_config_validator.py --config assets/sample_tenant_config.json                      # exit 0
-python3 scripts/tenant_config_validator.py --config assets/flawed_tenant_config.json --src assets/flawed_src  # exit 1, 5 critical
+python3 scripts/tenant_config_validator.py --config assets/flawed_tenant_config.json --src assets/flawed_src  # exit 1, 5 critical, 2 warnings
 python3 scripts/feature_flag_manager.py --store "$OUT/flags.json" create --key sso --enabled --allowed-plans pro enterprise
 python3 scripts/feature_flag_manager.py --store "$OUT/flags.json" evaluate --key sso --plan free           # INACTIVE
+```
+
+Real output of the flawed-config run (first findings; each quotes the offending value and gives a fix):
+
+```
+  Total findings: 7
+  Critical: 5  |  Warnings: 2  |  Info: 0
+
+  [CRITICAL] tenants[1]: Duplicate tenant slug 'acme'.
+          Fix:  Ensure every tenant has a unique 'slug'.
+  [CRITICAL] projects-route.ts:7: Database query without tenant scoping (missing workspaceId/tenantId filter).
+          Code: const rows = await db.select().from(projects)
+  ...
+  Verdict: FIX 7 issues (5 critical)
 ```
 
 ## Tools Overview
@@ -74,10 +89,16 @@ python3 scripts/feature_flag_manager.py --store "$OUT/flags.json" evaluate --key
 | Tool | Purpose | Key flags | Exit codes |
 |------|---------|-----------|------------|
 | `scripts/saas_scaffolder.py` | Tree, provider-specific `package.json`, `.env.example`, schema, configs, `proxy.ts` (or `middleware.ts`); stubs for the rest | `--name`, `--auth nextauth\|clerk\|supabase`, `--db neondb\|supabase\|postgres`, `--payments stripe\|lemonsqueezy\|none`, `--tenancy workspace\|organization\|none`, `--features a,b`, `--next-major 16`, `--output`, `--dry-run`, `--format json` | 0 done; 2 invalid name or non-empty output |
-| `scripts/tenant_config_validator.py` | Tenant config (duplicate ids, slugs, domains; isolation settings; plans) and source scan (unscoped `db.*` queries, global tenant state, route handlers without `auth()`) | `--config FILE`, `--src DIR` (repeatable), `--severity`, `--json` | 0 no critical; 1 critical findings; 2 unreadable config, bad JSON or missing `--src` |
-| `scripts/feature_flag_manager.py` | Create, update, list and evaluate plan- and environment-gated flags in a JSON store | `--store FILE`, `create\|get\|update\|delete\|list\|evaluate` | 0 ok; 2 unreadable or malformed store |
+| `scripts/tenant_config_validator.py` | Tenant config (duplicate ids, slugs, domains; isolation settings; plans) and source scan (unscoped `db.*` queries, global tenant state, route handlers without `auth()`) | `--config FILE`, `--src DIR` (repeatable), `--severity`, `--format text\|json` | 0 no findings; 1 findings (any severity shown); 2 unreadable config, bad JSON, no non-empty `tenants` array, or missing `--src` |
+| `scripts/feature_flag_manager.py` | Create, update, list and evaluate plan- and environment-gated flags in a JSON store | `--store FILE`, `--format text\|json`, `create\|get\|update\|delete\|list\|evaluate` | 0 ok; 2 unreadable or malformed store, or `get`/`evaluate` on an unknown flag |
 
 The source scan is line-based regex: it catches the common leaks, not every one. A clean result is not proof of isolation; review data access in code review too.
+
+## Exit Codes
+
+- `0`: clean or done (scaffold written, validator found nothing, flag operation succeeded).
+- `1`: findings to act on (`tenant_config_validator.py` only; `--severity` limits which count).
+- `2`: unusable input, one-line message on stderr (bad JSON, config without tenants, missing `--src`, invalid package name, non-empty output directory, malformed flag store, unknown flag).
 
 ## Anti-Patterns
 
@@ -109,6 +130,10 @@ The source scan is line-based regex: it catches the common leaks, not every one.
 | `assets/sample_tenant_config.json` | Sound three-tenant config; validator exits 0 |
 | `assets/flawed_tenant_config.json` | Duplicate slug and domain, missing dedicated DB, unknown plan; exits 1 |
 | `assets/flawed_src/projects-route.ts` | Unscoped query and global tenant state; critical findings |
+| `assets/malformed_tenant_config.json` | `{}`: not a tenant config; exits 2 |
+| `assets/sample_flags.json` | Sound flag store for `feature_flag_manager.py` |
+| `assets/malformed_flags.json` | Not a flag store; exits 2 |
+| `assets/contract.json` | Declared sample runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope & Limitations
 

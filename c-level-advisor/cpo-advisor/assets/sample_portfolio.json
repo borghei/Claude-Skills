@@ -1,0 +1,5 @@
+{"company": "Acme", "products": [
+ {"name": "Core", "growth_rate_pct": 35, "relative_market_share": 1.5, "revenue": 6000000, "engineering_investment_pct": 50, "retention_trend": "improving", "d30_retention_pct": 70},
+ {"name": "Legacy Suite", "growth_rate_pct": 4, "relative_market_share": 1.8, "revenue": 3000000, "engineering_investment_pct": 20, "retention_trend": "stable", "d30_retention_pct": 66},
+ {"name": "Insights", "growth_rate_pct": 40, "relative_market_share": 0.4, "revenue": 500000, "engineering_investment_pct": 30, "retention_trend": "improving", "d30_retention_pct": 55}
+]}

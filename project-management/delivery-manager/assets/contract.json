@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/delivery_metrics_tracker.py",
+      "args": [
+        "assets/sample_delivery.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/delivery_metrics_tracker.py",
+      "args": [
+        "assets/flawed_delivery.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/delivery_metrics_tracker.py",
+      "args": [
+        "assets/malformed_delivery.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/delivery_metrics_tracker.py",
+      "args": [
+        "assets/flawed_delivery.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/dependency_mapper.py",
+      "args": [
+        "assets/sample_dependencies.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dependency_mapper.py",
+      "args": [
+        "assets/flawed_dependencies.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/dependency_mapper.py",
+      "args": [
+        "assets/malformed_dependencies.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dependency_mapper.py",
+      "args": [
+        "assets/flawed_dependencies.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/risk_register.py",
+      "args": [
+        "assets/sample_risks.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/risk_register.py",
+      "args": [
+        "assets/flawed_risks.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/risk_register.py",
+      "args": [
+        "assets/malformed_risks.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/risk_register.py",
+      "args": [
+        "assets/flawed_risks.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

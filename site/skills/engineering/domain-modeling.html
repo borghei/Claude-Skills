@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Domain Modeling - Claude Skills</title>
-  <meta name="description" content="Keep a project glossary of domain terms and lightweight decision records, and catch banned synonyms in docs and code. Use when terms are used inconsistently, writing a GLOSSARY.md, or recording a desi">
+  <meta name="description" content="Lint a GLOSSARY.md, scan docs and code for banned synonyms, extract candidate domain terms from transcripts, and lint numbered decision records (ADRs). Use when the same concept has several names, whe">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/domain-modeling.html">
   <meta property="og:title" content="Domain Modeling - Claude Skills">
-  <meta property="og:description" content="Keep a project glossary of domain terms and lightweight decision records, and catch banned synonyms in docs and code. Use when terms are used inconsistently, writing a GLOSSARY.md, or recording a desi">
+  <meta property="og:description" content="Lint a GLOSSARY.md, scan docs and code for banned synonyms, extract candidate domain terms from transcripts, and lint numbered decision records (ADRs). Use when the same concept has several names, whe">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/domain-modeling.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Domain Modeling", "description": "Keep a project glossary of domain terms and lightweight decision records, and catch banned synonyms in docs and code. Use when terms are used inconsistently, writing a GLOSSARY.md, or recording a design decision.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/domain-modeling.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Domain Modeling", "description": "Lint a GLOSSARY.md, scan docs and code for banned synonyms, extract candidate domain terms from transcripts, and lint numbered decision records (ADRs). Use when the same concept has several names, when starting or auditing a GLOSSARY.md, or when recording a design decision.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/domain-modeling.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Domain Modeling</h1>
-    <p class="page-subtitle">Keep a project glossary of domain terms and lightweight decision records, and catch banned synonyms in docs and code. Use when terms are used inconsistently, writing a GLOSSARY.md, or recording a design decision.</p>
+    <p class="page-subtitle">Lint a GLOSSARY.md, scan docs and code for banned synonyms, extract candidate domain terms from transcripts, and lint numbered decision records (ADRs). Use when the same concept has several names, when starting or auditing a GLOSSARY.md, or when recording a design decision.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">domain-modeling</span><span class="tag">glossary</span><span class="tag">ubiquitous-language</span><span class="tag">adr</span><span class="tag">decision-records</span><span class="tag">naming</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Domain Modeling (Engineering domain).
 
-Keep a project glossary of domain terms and lightweight decision records, and catch banned synonyms in docs and code. Use when terms are used inconsistently, writing a GLOSSARY.md, or recording a design decision.
+Lint a GLOSSARY.md, scan docs and code for banned synonyms, extract candidate domain terms from transcripts, and lint numbered decision records (ADRs). Use when the same concept has several names, when starting or auditing a GLOSSARY.md, or when recording a design decision.
 
 Shared language is the cheapest defect prevention there is. This skill keeps two small artefacts: a `GLOSSARY.md` where every domain term has one name, one definition in business language, the synonyms to avoid and an owner who settles
 
@@ -426,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Domain Modeling (Engineering domain).
 
-Keep a project glossary of domain terms and lightweight decision records, and catch banned synonyms in docs and code. Use when terms are used inconsistently, writing a GLOSSARY.md, or recording a design decision.
+Lint a GLOSSARY.md, scan docs and code for banned synonyms, extract candidate domain terms from transcripts, and lint numbered decision records (ADRs). Use when the same concept has several names, when starting or auditing a GLOSSARY.md, or when recording a design decision.
 
 Shared language is the cheapest defect prevention there is. This skill keeps two small artefacts: a `GLOSSARY.md` where every domain term has one name, one definition in business language, the synonyms to avoid and an owner who settles
 
@@ -518,6 +520,29 @@ python3 engineering/domain-modeling/scripts/adr_lint.py \
   --next-title &quot;Publish events for billing&quot;
 ```
 
+Real output of the first command (excerpt; exits 1):
+
+```
+Glossary: engineering/domain-modeling/assets/sample_GLOSSARY.md  (11 terms)
+  [ERROR] line 75   Plan: duplicate term (first defined on line 31)
+          fix: Merge the two entries into one, or rename one if they are different concepts.
+  [ERROR] line 9    Customer: avoided alias &#x27;Account&#x27; is itself a canonical term; the two meanings collide
+          fix: Remove the alias from Avoid, or split the concepts and cross-reference both definitions.
+...
+Banned aliases in scanned files: 14
+Verdict: FAIL  (4 error(s), 5 warning(s))
+```
+
+Every finding carries a `fix:` line (and a `fix` key under `--format json`).
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no errors and no banned aliases (`glossary_lint`, `adr_lint`); no new candidate terms (`term_extract`). Warnings do not change the code. |
+| 1 | Findings to act on: lint errors or banned-alias uses; new candidate terms needing a decision (`term_extract` prints `Verdict: REVIEW n new candidate(s)`). |
+| 2 | Unusable input, one-line message on stderr: missing or unreadable file, binary or non-UTF-8 text, glossary with no `### Term` entries, empty ADR folder, JSON of the wrong shape, no content words to count, no term reaching `--min-count`, empty `--scan` file, `--min-count` or `--top` below 1. |
+
 ## Workflows
 
 ### Workflow 1 — Extract terms from conversations and code [RECOMMENDED]
@@ -646,7 +671,7 @@ Split into per-context glossaries when a term keeps two definitions that both su
 | `scripts/term_extract.py` | Count content words and two-word phrases in transcripts, docs and code; classify as defined, avoided alias or new; list glossary terms never used | 0 no new candidates, 1 candidates need a decision, 2 input error |
 | `scripts/adr_lint.py` | Check numbering, title/file match, status values, two-way supersession links, required sections, decisive wording, recorded alternatives; `--next-title` prints the next file name | 0 clean, 1 errors, 2 input error |
 
-All take `--format text|json`. `adr_lint.py` reads `--dir docs/adr` or a JSON bundle via `--input`.
+All take `--format text|json` (`--json` is a legacy alias). `adr_lint.py` reads `--dir docs/adr` or a JSON bundle via `--input`.
 
 ### Reference Documentation
 
@@ -660,6 +685,9 @@ All take `--format text|json`. `adr_lint.py` reads `--dir docs/adr` or a JSON bu
 | `assets/sample_feature_notes.md` | Feature note and code using banned aliases — `--scan` reports 14 uses |
 | `assets/sample_conversation.txt` | Design-session transcript for term extraction |
 | `assets/sample_adr_set.json` | Five decision records with numbering and supersession defects — linter exits 1 |
+| `assets/sound_GLOSSARY.md`, `sound_feature_notes.md`, `sound_adr_set.json`, `sound_notes.txt` | Clean inputs: every tool exits 0 |
+| `assets/malformed_GLOSSARY.md`, `malformed_adr_set.json`, `malformed_notes.txt` | Unusable inputs: every tool exits 2 |
+| `assets/contract.json` | The runs `scripts/skill_contract_check.py` verifies |
 
 ## Scope &amp; Limitations
 
@@ -675,6 +703,7 @@ All take `--format text|json`. `adr_lint.py` reads `--dir docs/adr` or a JSON bu
 - Full domain-driven design facilitation such as event-storming workshops.
 
 **Important Caveats:**
+- Words occurring fewer than `--min-count` times (default 2) are not reported, so a short note can pass with unlisted terms.
 - Extraction is frequency-based with stop-word lists; it surfaces candidates, it does not understand meaning. Person names and everyday verbs can slip through — triage is a human decision.
 - The alias scan matches whole words after splitting identifiers; a banned word inside an unrelated compound (e.g. &quot;billboard&quot; is safe, &quot;billFor&quot; is not) is handled, but quoted text that mentions a banned word on purpose will still be reported.
 - The linters check structure and consistency, not whether a definition is correct.
@@ -705,7 +734,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Domain Modeling&quot;**
-   - Description: &quot;Keep a project glossary of domain terms and lightweight decision records, and catch banned synonyms in docs and code. Use when terms are used inconsistently, writing a GLOSSARY.md, or recording a design decision.&quot;
+   - Description: &quot;Lint a GLOSSARY.md, scan docs and code for banned synonyms, extract candidate domain terms from transcripts, and lint numbered decision records (ADRs). Use when the same concept has several names, when starting or auditing a GLOSSARY.md, or when recording a design decision.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -779,6 +808,29 @@ python3 engineering/domain-modeling/scripts/adr_lint.py \
   --next-title &quot;Publish events for billing&quot;
 ```
 
+Real output of the first command (excerpt; exits 1):
+
+```
+Glossary: engineering/domain-modeling/assets/sample_GLOSSARY.md  (11 terms)
+  [ERROR] line 75   Plan: duplicate term (first defined on line 31)
+          fix: Merge the two entries into one, or rename one if they are different concepts.
+  [ERROR] line 9    Customer: avoided alias &#x27;Account&#x27; is itself a canonical term; the two meanings collide
+          fix: Remove the alias from Avoid, or split the concepts and cross-reference both definitions.
+...
+Banned aliases in scanned files: 14
+Verdict: FAIL  (4 error(s), 5 warning(s))
+```
+
+Every finding carries a `fix:` line (and a `fix` key under `--format json`).
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no errors and no banned aliases (`glossary_lint`, `adr_lint`); no new candidate terms (`term_extract`). Warnings do not change the code. |
+| 1 | Findings to act on: lint errors or banned-alias uses; new candidate terms needing a decision (`term_extract` prints `Verdict: REVIEW n new candidate(s)`). |
+| 2 | Unusable input, one-line message on stderr: missing or unreadable file, binary or non-UTF-8 text, glossary with no `### Term` entries, empty ADR folder, JSON of the wrong shape, no content words to count, no term reaching `--min-count`, empty `--scan` file, `--min-count` or `--top` below 1. |
+
 ## Workflows
 
 ### Workflow 1 — Extract terms from conversations and code [RECOMMENDED]
@@ -907,7 +959,7 @@ Split into per-context glossaries when a term keeps two definitions that both su
 | `scripts/term_extract.py` | Count content words and two-word phrases in transcripts, docs and code; classify as defined, avoided alias or new; list glossary terms never used | 0 no new candidates, 1 candidates need a decision, 2 input error |
 | `scripts/adr_lint.py` | Check numbering, title/file match, status values, two-way supersession links, required sections, decisive wording, recorded alternatives; `--next-title` prints the next file name | 0 clean, 1 errors, 2 input error |
 
-All take `--format text|json`. `adr_lint.py` reads `--dir docs/adr` or a JSON bundle via `--input`.
+All take `--format text|json` (`--json` is a legacy alias). `adr_lint.py` reads `--dir docs/adr` or a JSON bundle via `--input`.
 
 ### Reference Documentation
 
@@ -921,6 +973,9 @@ All take `--format text|json`. `adr_lint.py` reads `--dir docs/adr` or a JSON bu
 | `assets/sample_feature_notes.md` | Feature note and code using banned aliases — `--scan` reports 14 uses |
 | `assets/sample_conversation.txt` | Design-session transcript for term extraction |
 | `assets/sample_adr_set.json` | Five decision records with numbering and supersession defects — linter exits 1 |
+| `assets/sound_GLOSSARY.md`, `sound_feature_notes.md`, `sound_adr_set.json`, `sound_notes.txt` | Clean inputs: every tool exits 0 |
+| `assets/malformed_GLOSSARY.md`, `malformed_adr_set.json`, `malformed_notes.txt` | Unusable inputs: every tool exits 2 |
+| `assets/contract.json` | The runs `scripts/skill_contract_check.py` verifies |
 
 ## Scope &amp; Limitations
 
@@ -936,6 +991,7 @@ All take `--format text|json`. `adr_lint.py` reads `--dir docs/adr` or a JSON bu
 - Full domain-driven design facilitation such as event-storming workshops.
 
 **Important Caveats:**
+- Words occurring fewer than `--min-count` times (default 2) are not reported, so a short note can pass with unlisted terms.
 - Extraction is frequency-based with stop-word lists; it surfaces candidates, it does not understand meaning. Person names and everyday verbs can slip through — triage is a human decision.
 - The alias scan matches whole words after splitting identifiers; a banned word inside an unrelated compound (e.g. &quot;billboard&quot; is safe, &quot;billFor&quot; is not) is handled, but quoted text that mentions a banned word on purpose will still be reported.
 - The linters check structure and consistency, not whether a definition is correct.
@@ -966,7 +1022,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Domain Modeling&quot;**
-   - Description: &quot;Keep a project glossary of domain terms and lightweight decision records, and catch banned synonyms in docs and code. Use when terms are used inconsistently, writing a GLOSSARY.md, or recording a design decision.&quot;
+   - Description: &quot;Lint a GLOSSARY.md, scan docs and code for banned synonyms, extract candidate domain terms from transcripts, and lint numbered decision records (ADRs). Use when the same concept has several names, when starting or auditing a GLOSSARY.md, or when recording a design decision.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1036,7 +1092,21 @@ python3 engineering/domain-modeling/scripts/adr_lint.py \
   --input engineering/domain-modeling/assets/sample_adr_set.json \
   --next-title &quot;Publish events for billing&quot;
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+
+Real output of the first command (excerpt; exits 1):
+
+<pre><code>Glossary: engineering/domain-modeling/assets/sample_GLOSSARY.md  (11 terms)
+  [ERROR] line 75   Plan: duplicate term (first defined on line 31)
+          fix: Merge the two entries into one, or rename one if they are different concepts.
+  [ERROR] line 9    Customer: avoided alias &#x27;Account&#x27; is itself a canonical term; the two meanings collide
+          fix: Remove the alias from Avoid, or split the concepts and cross-reference both definitions.
+...
+Banned aliases in scanned files: 14
+Verdict: FAIL  (4 error(s), 5 warning(s))
+</code></pre>
+
+Every finding carries a `fix:` line (and a `fix` key under `--format json`).
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/domain-modeling/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

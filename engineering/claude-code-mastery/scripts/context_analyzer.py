@@ -9,7 +9,10 @@ Helps users understand and manage their token budget.
 Usage:
     python context_analyzer.py /path/to/project
     python context_analyzer.py . --max-depth 3
-    python context_analyzer.py /project --context-window 200000 --json
+    python context_analyzer.py /project --context-window 200000 --format json
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input (missing path, no files,
+bad numbers). Token counts are a heuristic (4 bytes per token), not a tokenizer.
 """
 
 import argparse
@@ -141,6 +144,10 @@ def scan_project(
         return {"success": False, "error": f"Path does not exist: {project_path}"}
     if not root.is_dir():
         return {"success": False, "error": f"Not a directory: {project_path}"}
+    if context_window <= 0:
+        return {"success": False, "error": "--context-window must be a positive number"}
+    if max_depth < 0:
+        return {"success": False, "error": "--max-depth must be 0 or more"}
 
     # Collect files by category
     category_files: Dict[str, List[Dict]] = {
@@ -198,6 +205,9 @@ def scan_project(
                 "token_estimate": token_estimate,
             })
 
+    if total_files == 0:
+        return {"success": False, "error": f"No readable files found under {project_path} (depth {max_depth})"}
+
     # Compute category totals
     category_summaries = {}
     total_tokens = 0
@@ -223,74 +233,69 @@ def scan_project(
     # Compute auto-loaded tokens (CLAUDE.md files load automatically)
     auto_loaded_tokens = category_summaries.get("claude_config", {}).get("total_tokens", 0)
 
-    # Compute the recommended budget breakdown
+    skill_tokens = category_summaries.get("skill_files", {}).get("total_tokens", 0)
     budget = {
-        "system_prompt": {"tokens": 3000, "label": "System Prompt (fixed)"},
-        "claude_config": {"tokens": auto_loaded_tokens, "label": "CLAUDE.md Configuration (auto-loaded)"},
-        "active_skills": {"tokens": category_summaries.get("skill_files", {}).get("total_tokens", 0), "label": "Skill Definitions (on trigger)"},
-        "available_for_work": {
-            "tokens": context_window - 3000 - auto_loaded_tokens,
-            "label": "Available for Source Code + Conversation + Reasoning",
+        "claude_config": {"tokens": auto_loaded_tokens, "label": "CLAUDE.md configuration (auto-loaded)"},
+        "active_skills": {"tokens": skill_tokens, "label": "Skill definitions (on trigger)"},
+        "remaining_window": {
+            "tokens": context_window - auto_loaded_tokens,
+            "label": "Window left after CLAUDE.md, before the system prompt, code and conversation",
         },
     }
 
-    # Find top 20 largest files across all categories
     all_files = []
     for files in category_files.values():
         all_files.extend(files)
     largest_files = sorted(all_files, key=lambda f: f["token_estimate"], reverse=True)[:20]
 
-    # Generate recommendations
-    recommendations = []
+    # Findings: thresholds are internal heuristics, not published limits.
+    findings = []
+    pct = lambda n: round(n / context_window * 100, 1)
+    cfg_files = category_summaries["claude_config"]["largest_files"]
+    cfg_quote = "; ".join(f"{f['path']} (~{f['token_estimate']})" for f in cfg_files[:3])
 
     if auto_loaded_tokens > context_window * 0.1:
-        recommendations.append({
-            "priority": "high",
-            "message": f"CLAUDE.md configuration uses {auto_loaded_tokens} tokens "
-                       f"({round(auto_loaded_tokens / context_window * 100, 1)}% of context window). "
-                       f"Target under 10%. Use hierarchical loading.",
+        findings.append({
+            "rule": "auto-loaded-share", "severity": "high",
+            "quote": f"{auto_loaded_tokens} tokens = {pct(auto_loaded_tokens)}% of a {context_window}-token window: {cfg_quote}",
+            "fix": f"cut CLAUDE.md config below {int(context_window * 0.1)} tokens (10% heuristic) by moving "
+                   f"domain notes into subdirectory CLAUDE.md files; start with {cfg_files[0]['path']}",
+        })
+    elif auto_loaded_tokens > 8000:
+        findings.append({
+            "rule": "auto-loaded-size", "severity": "medium",
+            "quote": f"{auto_loaded_tokens} tokens of CLAUDE.md config: {cfg_quote}",
+            "fix": "move domain-specific instructions into subdirectory CLAUDE.md files (8K-token heuristic)",
         })
 
-    if auto_loaded_tokens > 8000:
-        recommendations.append({
-            "priority": "high",
-            "message": "Root CLAUDE.md files exceed 8K tokens total. "
-                       "Move domain-specific instructions to subdirectory CLAUDE.md files.",
-        })
-
-    skill_tokens = category_summaries.get("skill_files", {}).get("total_tokens", 0)
     if skill_tokens > context_window * 0.15:
-        recommendations.append({
-            "priority": "medium",
-            "message": f"Skill definitions total {skill_tokens} tokens. "
-                       f"Consider splitting large skills or using progressive disclosure.",
+        top = category_summaries["skill_files"]["largest_files"][0]
+        findings.append({
+            "rule": "skill-share", "severity": "medium",
+            "quote": f"{skill_tokens} tokens of SKILL.md files = {pct(skill_tokens)}% of the window",
+            "fix": f"split {top['path']} (~{top['token_estimate']} tokens) and move detail into references/ (15% heuristic)",
         })
 
-    large_source_files = [
-        f for f in category_files.get("source_code", [])
-        if f["token_estimate"] > 5000
-    ]
-    if large_source_files:
-        recommendations.append({
-            "priority": "medium",
-            "message": f"{len(large_source_files)} source files exceed 5K tokens. "
-                       f"When reading these files, use line ranges instead of full reads.",
+    large_source = [f for f in category_files["source_code"] if f["token_estimate"] > 5000]
+    if large_source:
+        large_source.sort(key=lambda f: f["token_estimate"], reverse=True)
+        findings.append({
+            "rule": "large-source-files", "severity": "medium",
+            "quote": "; ".join(f"{f['path']} (~{f['token_estimate']})" for f in large_source[:3])
+                     + f" ({len(large_source)} files over 5K tokens)",
+            "fix": "read these with line ranges instead of whole-file reads, or split them (5K-token heuristic)",
         })
 
-    available = budget["available_for_work"]["tokens"]
-    if available < context_window * 0.5:
-        recommendations.append({
-            "priority": "high",
-            "message": f"Only {available} tokens ({round(available / context_window * 100, 1)}%) "
-                       f"available for actual work. Reduce configuration overhead.",
+    if category_summaries["claude_config"]["file_count"] == 0:
+        findings.append({
+            "rule": "no-claude-md", "severity": "medium",
+            "quote": "no CLAUDE.md or .claude/ file found",
+            "fix": "create CLAUDE.md with build/test commands and conventions the code does not show",
         })
 
-    claude_config_count = category_summaries.get("claude_config", {}).get("file_count", 0)
-    if claude_config_count == 0:
-        recommendations.append({
-            "priority": "medium",
-            "message": "No CLAUDE.md found. Create one to give Claude project-specific context.",
-        })
+    order = {"high": 0, "medium": 1, "low": 2}
+    findings.sort(key=lambda f: order[f["severity"]])
+    verdict = "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
 
     return {
         "success": True,
@@ -306,7 +311,10 @@ def scan_project(
         "categories": category_summaries,
         "budget": budget,
         "largest_files": largest_files,
-        "recommendations": recommendations,
+        "findings": findings,
+        "next_actions": [f["fix"] for f in findings[:3]],
+        "verdict": verdict,
+        "token_estimate_basis": f"heuristic, {CHARS_PER_TOKEN} bytes per token",
     }
 
 
@@ -334,6 +342,7 @@ def print_human_readable(result: Dict) -> None:
     print(f"  Files scanned:     {s['total_files_scanned']} ({s['files_skipped']} skipped)")
     print(f"  Total project:     ~{format_tokens(s['total_project_tokens'])} tokens ({s['project_as_percentage_of_window']}% of window)")
     print(f"  Auto-loaded:       ~{format_tokens(s['auto_loaded_tokens'])} tokens (CLAUDE.md config)")
+    print(f"  Basis:             {result['token_estimate_basis']}")
     print()
 
     # Budget breakdown
@@ -367,14 +376,17 @@ def print_human_readable(result: Dict) -> None:
         print(f"  {i:>2}. {f['path']}  (~{format_tokens(f['token_estimate'])} tokens)")
     print()
 
-    # Recommendations
-    if result["recommendations"]:
-        print("--- Recommendations ---")
-        priority_order = {"high": 0, "medium": 1, "low": 2}
-        sorted_recs = sorted(result["recommendations"], key=lambda r: priority_order.get(r["priority"], 3))
-        for rec in sorted_recs:
-            print(f"  [{rec['priority'].upper()}] {rec['message']}")
+    if result["findings"]:
+        print("--- Findings ---")
+        for f in result["findings"]:
+            print(f"  [{f['severity'].upper()}] {f['rule']}: {f['quote']}")
+            print(f"      fix: {f['fix']}")
         print()
+        print("Next actions:")
+        for n, a in enumerate(result["next_actions"], 1):
+            print(f"  {n}. {a}")
+        print()
+    print(result["verdict"])
 
 
 def main():
@@ -385,7 +397,7 @@ def main():
 Examples:
     python context_analyzer.py /path/to/project
     python context_analyzer.py . --max-depth 3
-    python context_analyzer.py /project --context-window 200000 --json
+    python context_analyzer.py /project --context-window 200000 --format json
         """),
     )
     parser.add_argument(
@@ -404,13 +416,11 @@ Examples:
         default=200_000,
         help="Context window of the model you run, in tokens (default: 200000, a conservative floor; pass your model's real window)",
     )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        help="Output results in JSON format",
-    )
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
 
     args = parser.parse_args()
+    as_json = args.json or args.format == "json"
 
     result = scan_project(
         project_path=args.project_path,
@@ -418,13 +428,17 @@ Examples:
         context_window=args.context_window,
     )
 
-    if args.json:
+    if not result["success"]:
+        if as_json:
+            print(json.dumps(result, indent=2))
+        else:
+            print(f"ERROR: {result['error']}", file=sys.stderr)
+        sys.exit(2)
+    if as_json:
         print(json.dumps(result, indent=2))
     else:
         print_human_readable(result)
-
-    if not result["success"]:
-        sys.exit(2)
+    sys.exit(1 if result["findings"] else 0)
 
 
 if __name__ == "__main__":

@@ -8,7 +8,11 @@ and test isolation following the 10 golden rules.
 Usage:
     python test_generator.py --story "User can log in with email and password" --page LoginPage --route /login
     python test_generator.py --stories stories.json --output ./tests/e2e/generated/
-    python test_generator.py --story "User can add item to cart" --page CartPage --route /cart --json
+    python test_generator.py --story "User can add item to cart" --page CartPage --route /cart --format json
+
+Exit codes: 0 specs generated, 2 unusable input (empty or non-sentence story, invalid page
+class name, missing/invalid stories file). The output is a skeleton with TODO steps, not a
+finished test: assertions that need real locators are left as comments.
 """
 
 import argparse
@@ -166,6 +170,19 @@ def generate_spec_code(story, page_name, route, scenarios):
     return "\n".join(lines)
 
 
+def validate_story(story, page_name, route):
+    """Return an error string when the story/page/route cannot produce a spec, else None."""
+    if not isinstance(story, str) or not isinstance(page_name, str):
+        return "story and page must be strings"
+    if len(re.findall(r"[A-Za-z]{2,}", story)) < 3:
+        return f"story {story!r} is not a sentence (needs at least 3 words, e.g. 'User can log in')"
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", page_name):
+        return f"page {page_name!r} is not a valid class name (e.g. LoginPage)"
+    if not isinstance(route, str) or not route.startswith("/"):
+        return f"route {route!r} must start with '/'"
+    return None
+
+
 def process_story(story, page_name, route):
     """Process a single user story into test scenarios and code."""
     action_key, pattern = detect_action(story)
@@ -175,6 +192,7 @@ def process_story(story, page_name, route):
 
     return {
         "story": story,
+        "note": "" if action_key != "interact" else "no known action verb in the story; generic click/visibility skeleton",
         "detected_action": action_key,
         "page_name": page_name,
         "route": route,
@@ -196,9 +214,15 @@ def load_stories_file(path):
     """
     try:
         with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
+            stories = json.load(f)
     except (OSError, json.JSONDecodeError) as exc:
         sys.exit(print(f"Error: cannot read stories file '{path}': {exc}", file=sys.stderr) or 2)
+    if not isinstance(stories, list) or not stories:
+        sys.exit(print("Error: stories file must be a non-empty JSON array of {story, page, route?}", file=sys.stderr) or 2)
+    for i, s in enumerate(stories):
+        if not isinstance(s, dict) or not s.get("story") or not s.get("page"):
+            sys.exit(print(f"Error: stories[{i}] needs 'story' and 'page'", file=sys.stderr) or 2)
+    return stories
 
 
 def format_human(results):
@@ -212,6 +236,8 @@ def format_human(results):
         output.append("")
         output.append(f"Story: {result['story']}")
         output.append(f"Action: {result['detected_action']}")
+        if result.get("note"):
+            output.append(f"Note: {result['note']}")
         output.append(f"Page: {result['page_name']} ({result['route']})")
         output.append(f"Scenarios: {result['scenario_count']}")
         output.append("")
@@ -244,15 +270,20 @@ def main():
     parser.add_argument("--page", help="Page Object class name (required with --story)")
     parser.add_argument("--route", default="/", help="Page route (default: /)")
     parser.add_argument("--output", help="Output directory for generated spec files")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", dest="json_output", help="Alias for --format json")
 
     args = parser.parse_args()
 
     results = []
 
-    if args.story:
+    if args.story is not None:
         if not args.page:
             print("Error: --page is required when using --story", file=sys.stderr)
+            sys.exit(2)
+        err = validate_story(args.story, args.page, args.route)
+        if err:
+            print(f"Error: {err}", file=sys.stderr)
             sys.exit(2)
         results.append(process_story(args.story, args.page, args.route))
     else:
@@ -262,6 +293,10 @@ def main():
             sys.exit(2)
         stories = load_stories_file(stories_path)
         for s in stories:
+            err = validate_story(s["story"], s["page"], s.get("route", "/"))
+            if err:
+                print(f"Error: {err}", file=sys.stderr)
+                sys.exit(2)
             results.append(process_story(s["story"], s["page"], s.get("route", "/")))
 
     # Write output files if --output specified
@@ -274,10 +309,11 @@ def main():
             filepath.write_text(result["code"], encoding="utf-8")
             print(f"Written: {filepath}", file=sys.stderr)
 
-    if args.json_output:
+    if args.json_output or args.format == "json":
         print(json.dumps(results, indent=2))
     else:
         print(format_human(results))
+        print(f"PASS: generated {len(results)} spec skeleton(s) with {sum(r['scenario_count'] for r in results)} scenarios (fill in the TODO steps)")
 
 
 if __name__ == "__main__":

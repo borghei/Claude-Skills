@@ -38,7 +38,7 @@ Transform raw technical changes -- tickets, changelogs, git logs, PRDs -- into c
 - **5-category classification** — New Features, Improvements, Bug Fixes, Breaking Changes, Deprecations with explicit assignment rules
 - **User-benefit rewriting** — lead with the outcome, plain language, 1-3 sentences; detects developer-perspective phrasing
 - **Audience tone guidance** — B2B/enterprise, consumer, developer/API, internal
-- **Automated generation** — `release_notes_generator.py` groups entries, formats markdown/JSON, and flags technical language for rewrite
+- **Automated generation** — `release_notes_generator.py` groups entries, formats markdown/JSON, and flags jargon, hype and incomplete breaking changes, with a fix per entry
 
 ## Clarify First
 
@@ -57,16 +57,35 @@ Ask about the two or three inputs that matter most for this request, not the who
 3. **Generate** the grouped notes (categories with no entries are left out):
 
 ```bash
-python3 project-management/execution/release-notes/scripts/release_notes_generator.py \
-  --input project-management/execution/release-notes/assets/sample_release_entries.json \
-  --product-name "Acme App" --version "2.5.0" --date 2026-11-08
+python3 scripts/release_notes_generator.py assets/flawed_release_entries.json \
+  --product-name "Acme" --version "2.0.0" --date 2026-12-01
 ```
 
-4. **Verify**: rewrite every entry listed under "Rewriting Suggestions" (the tool flags developer jargon such as "refactor", "endpoint", CamelCase or snake_case identifiers) or confirm it is right for the audience, and check customer copy for internal details before sending.
+Real output (excerpt):
 
-Input: `{"entries": [{title, description, type, ticket_id}]}` with `type` one of feature, improvement, bugfix, breaking, deprecation. Flags: `--input F` or `--demo`, `--product-name`, `--version` (both required), `--date` (default today; pass it for reproducible output), `--format text|json`.
+```
+## Findings before you publish
 
-**Exit codes:** 0 notes written; 2 missing file, invalid JSON, wrong shape, invalid entries or a bad `--date`.
+- **API change**
+  - breaking entry without an action: "The /v1/users endpoint was replaced" -> fix: add what the user must do, e.g. 'Switch to <replacement> before <date>.'
+  - breaking entry without a date or version: "The /v1/users endpoint was replaced" -> fix: add when it takes effect, e.g. 'before 30 June 2026' or 'in v4.0'
+- **Fix**
+  - description under 5 words: "Fixed crash" -> fix: say what changed for the user and why it matters
+
+FIX 9 findings in 4 entries
+```
+
+4. **Verify**: fix every entry under "Findings before you publish" and rerun until the last line reads `PASS: no findings`. Checks (internal heuristics, not an external benchmark): developer jargon (engineering verbs, CamelCase/snake_case identifiers, acronyms, internal terms), marketing hype words, descriptions under 5 words, and breaking or deprecation entries with no action or no date/version. Also check customer copy for internal details before sending.
+
+Input: `{"entries": [{title, description, type, ticket_id}]}` with `type` one of feature, improvement, bugfix, breaking, deprecation. Pass the file positionally or with `--input`. Flags: `--product-name`, `--version` (both required), `--date` (default today; pass it for reproducible output), `--format text|json`, `--demo` (built-in sample entries, output labelled `DEMO DATA`). The notes are always printed; the exit code reports whether findings remain.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Notes written, no findings |
+| 1 | Notes written, entries have findings (jargon, hype, too short, breaking change without action or date) |
+| 2 | Unusable input: missing file, invalid JSON, wrong shape, empty `entries`, invalid type, non-text field, bad `--date` |
 
 ## Anti-Patterns
 
@@ -100,7 +119,10 @@ Load the reference that matches the task — keep this file lean and pull detail
 | File | Purpose |
 |---|---|
 | `scripts/release_notes_generator.py` | Groups entries, flags jargon, renders markdown or JSON |
-| `assets/sample_release_entries.json` | Sample entries incl. a breaking change and a deprecation |
+| `assets/sample_release_entries.json` | Sound sample (exit 0), incl. a breaking change and a deprecation |
+| `assets/flawed_release_entries.json` | Flawed sample (exit 1) |
+| `assets/malformed_release_entries.json` | Malformed sample (exit 2) |
+| `assets/contract.json` | Contract runs checked by `scripts/skill_contract_check.py` |
 | `assets/release_notes_template.md` | Release notes document template |
 | `examples/wayfinder-v2-1-release-notes.md` | Worked release |
 

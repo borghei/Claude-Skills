@@ -1,141 +1,179 @@
 #!/usr/bin/env python3
-"""Estimate realtime vs. batch LLM cost and recommend a path.
+"""Estimate realtime vs. batch LLM cost and decide whether to batch.
 
-Standard library only. No network, no LLM calls. Prices are USER-SUPPLIED
-flags with neutral placeholder defaults — they are NOT real vendor prices.
+Standard library only, no network. Every price and the batch discount are
+supplied by the user (flags or --input JSON); nothing is defaulted, because a
+made-up price gives a made-up answer.
 
-Per-token prices are expressed per 1,000,000 tokens (the common unit), so a
-flag value of 3.0 means $3.00 per 1M tokens.
+Exit codes: 0 batch is appropriate and saves money, 1 findings (do not batch,
+or no saving), 2 unusable input.
 """
 
 import argparse
 import json
+import math
 import sys
 
-TOKENS_PER_UNIT = 1_000_000
+PER = 1_000_000
+INTERACTIVE = {"realtime"}
+BATCHABLE = {"minutes", "hours", "days"}
+FIELDS = {
+    "requests": int, "avg_input_tokens": int, "avg_output_tokens": int,
+    "realtime_input_price": float, "realtime_output_price": float,
+    "batch_discount": float, "latency_tolerance": str,
+}
 
-# Latency tolerance -> whether a human/interactive flow is blocked on the result.
-INTERACTIVE_TOLERANCES = {"realtime"}
-BATCHABLE_TOLERANCES = {"minutes", "hours", "days"}
+
+class InputError(Exception):
+    pass
 
 
-def estimate(args):
-    total_input_tokens = args.requests * args.avg_input_tokens
-    total_output_tokens = args.requests * args.avg_output_tokens
+def load_inputs(args):
+    vals = {}
+    if args.input:
+        try:
+            with open(args.input, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, ValueError) as exc:
+            raise InputError("cannot read {}: {}".format(args.input, exc))
+        if not isinstance(data, dict):
+            raise InputError("{} must hold a JSON object".format(args.input))
+        vals.update({k: v for k, v in data.items() if k in FIELDS})
+    for k in FIELDS:
+        v = getattr(args, k)
+        if v is not None:
+            vals[k] = v
+    missing = [k for k in FIELDS if k not in vals]
+    if missing:
+        raise InputError("missing input(s): {} (give flags or --input JSON)".format(
+            ", ".join(missing)))
+    out = {}
+    for k, typ in FIELDS.items():
+        try:
+            if typ is int and isinstance(vals[k], float) and vals[k] != int(vals[k]):
+                raise ValueError
+            out[k] = typ(vals[k]) if not isinstance(vals[k], bool) else None
+            if out[k] is None:
+                raise ValueError
+        except (TypeError, ValueError, OverflowError):
+            raise InputError("{} has an invalid value: {!r}".format(k, vals[k]))
+    for k, v in out.items():
+        if isinstance(v, float) and not math.isfinite(v):
+            raise InputError("{} must be a finite number, got {!r}".format(k, v))
+    if out["latency_tolerance"] not in INTERACTIVE | BATCHABLE:
+        raise InputError("latency_tolerance must be one of {}".format(
+            ", ".join(sorted(INTERACTIVE | BATCHABLE))))
+    if out["requests"] <= 0:
+        raise InputError("requests must be positive")
+    if out["avg_input_tokens"] < 0 or out["avg_output_tokens"] < 0 or \
+            out["avg_input_tokens"] + out["avg_output_tokens"] == 0:
+        raise InputError("token counts must be non-negative and not both zero")
+    if out["realtime_input_price"] < 0 or out["realtime_output_price"] < 0 or \
+            out["realtime_input_price"] + out["realtime_output_price"] == 0:
+        raise InputError("prices (per 1M tokens) must be non-negative and not both zero")
+    if not 0.0 <= out["batch_discount"] < 1.0:
+        raise InputError("batch_discount must be in [0, 1), e.g. 0.5 for half price")
+    return out
 
-    realtime_input_cost = (total_input_tokens / TOKENS_PER_UNIT) * args.realtime_input_price
-    realtime_output_cost = (total_output_tokens / TOKENS_PER_UNIT) * args.realtime_output_price
-    realtime_total = realtime_input_cost + realtime_output_cost
 
-    batch_factor = 1.0 - args.batch_discount
-    batch_total = realtime_total * batch_factor
-
-    savings = realtime_total - batch_total
-    savings_pct = (savings / realtime_total * 100.0) if realtime_total else 0.0
-
-    tol = args.latency_tolerance
-    if tol in INTERACTIVE_TOLERANCES:
-        recommendation = "realtime"
-        rationale = (
-            "Latency tolerance is interactive (realtime): a user is waiting, so the "
-            "batch discount cannot be claimed without harming UX. Use realtime/streaming."
-        )
+def estimate(i):
+    tin = i["requests"] * i["avg_input_tokens"]
+    tout = i["requests"] * i["avg_output_tokens"]
+    rin = tin / PER * i["realtime_input_price"]
+    rout = tout / PER * i["realtime_output_price"]
+    rt = rin + rout
+    bt = rt * (1.0 - i["batch_discount"])
+    sav = rt - bt
+    pct = sav / rt * 100.0
+    findings = []
+    tol = i["latency_tolerance"]
+    if tol in INTERACTIVE:
+        verdict = "realtime"
+        findings.append({
+            "rule": "latency tolerance is 'realtime'",
+            "input": "latency_tolerance={}".format(tol),
+            "threshold": "batch results arrive in minutes to hours, not milliseconds",
+            "fix": "Keep this workload on realtime/streaming. Re-run with "
+                   "--latency-tolerance minutes|hours only if no person waits on each answer.",
+        })
+    elif i["batch_discount"] == 0.0:
+        verdict = "realtime"
+        findings.append({
+            "rule": "no batch discount supplied",
+            "input": "batch_discount=0",
+            "threshold": "batch only pays if the discount is above 0",
+            "fix": "Confirm your provider's batch discount and re-run with --batch-discount <fraction>.",
+        })
     else:
-        recommendation = "batch"
-        rationale = (
-            "No interactive deadline (latency tolerance '{}'): the work can absorb "
-            "batch latency, so capture the {:.0f}% discount via the batch API."
-        ).format(tol, savings_pct)
-
+        verdict = "batch"
     return {
-        "inputs": {
-            "requests": args.requests,
-            "avg_input_tokens": args.avg_input_tokens,
-            "avg_output_tokens": args.avg_output_tokens,
-            "realtime_input_price_per_1m": args.realtime_input_price,
-            "realtime_output_price_per_1m": args.realtime_output_price,
-            "batch_discount": args.batch_discount,
-            "latency_tolerance": tol,
-        },
-        "totals": {
-            "total_input_tokens": total_input_tokens,
-            "total_output_tokens": total_output_tokens,
-        },
-        "realtime_cost": {
-            "input": round(realtime_input_cost, 4),
-            "output": round(realtime_output_cost, 4),
-            "total": round(realtime_total, 4),
-        },
-        "batch_cost": {
-            "total": round(batch_total, 4),
-            "discount_applied": args.batch_discount,
-        },
-        "savings": {
-            "absolute": round(savings, 4),
-            "percent": round(savings_pct, 2),
-        },
-        "recommendation": recommendation,
-        "rationale": rationale,
+        "verdict": verdict,
+        "read": dict(i),
+        "totals": {"input_tokens": tin, "output_tokens": tout},
+        "realtime_cost": {"input": round(rin, 4), "output": round(rout, 4), "total": round(rt, 4)},
+        "batch_cost": {"total": round(bt, 4), "discount": i["batch_discount"]},
+        "savings": {"absolute": round(sav, 4), "percent": round(pct, 2)},
+        "findings": findings,
+        "next_actions": (
+            ["Pilot a few hundred items, then plan chunks with scripts/batch_job_planner.py."]
+            if verdict == "batch" else
+            ["Stay on realtime for this workload.",
+             "Batch only the non-interactive parts (evals, backfills) and cost them separately."]),
     }
 
 
-def human(result):
-    i = result["inputs"]
-    lines = []
-    lines.append("Batch vs. Realtime Cost Estimate")
-    lines.append("=" * 40)
-    lines.append("Requests:           {:,}".format(i["requests"]))
-    lines.append("Avg input tokens:   {:,}".format(i["avg_input_tokens"]))
-    lines.append("Avg output tokens:  {:,}".format(i["avg_output_tokens"]))
-    lines.append("Latency tolerance:  {}".format(i["latency_tolerance"]))
-    lines.append("")
-    lines.append("Realtime cost:      ${:,.2f}".format(result["realtime_cost"]["total"]))
-    lines.append("  input  ${:,.2f}   output ${:,.2f}".format(
-        result["realtime_cost"]["input"], result["realtime_cost"]["output"]))
-    lines.append("Batch cost:         ${:,.2f}  (discount {:.0%})".format(
-        result["batch_cost"]["total"], result["batch_cost"]["discount_applied"]))
-    lines.append("Savings:            ${:,.2f}  ({:.1f}%)".format(
-        result["savings"]["absolute"], result["savings"]["percent"]))
-    lines.append("")
-    lines.append("RECOMMENDATION: {}".format(result["recommendation"].upper()))
-    lines.append(result["rationale"])
-    lines.append("")
-    lines.append("Note: prices are user-supplied; defaults are neutral placeholders.")
-    return "\n".join(lines)
+def text(r):
+    i = r["read"]
+    L = ["Batch vs. Realtime Cost Estimate",
+         "Read: {:,} requests, {:,} in / {:,} out tokens each, ${} / ${} per 1M, discount {:.0%}, tolerance {}".format(
+             i["requests"], i["avg_input_tokens"], i["avg_output_tokens"],
+             i["realtime_input_price"], i["realtime_output_price"],
+             i["batch_discount"], i["latency_tolerance"]),
+         "Realtime: ${:,.2f}  (input ${:,.2f}, output ${:,.2f})".format(
+             r["realtime_cost"]["total"], r["realtime_cost"]["input"], r["realtime_cost"]["output"]),
+         "Batch:    ${:,.2f}".format(r["batch_cost"]["total"]),
+         "Saving if batched: ${:,.2f} ({:.1f}%)".format(
+             r["savings"]["absolute"], r["savings"]["percent"])]
+    for f in r["findings"]:
+        L.append("FINDING: {} [{}] threshold: {}".format(f["rule"], f["input"], f["threshold"]))
+        L.append("  fix: " + f["fix"])
+    L.append("Next: " + " ".join(r["next_actions"]))
+    if r["verdict"] == "batch":
+        L.append("PASS: batch recommended, saves ${:,.2f}".format(r["savings"]["absolute"]))
+    else:
+        L.append("FIX {} issue(s): realtime recommended".format(len(r["findings"])))
+    return "\n".join(L)
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(
-        description="Estimate realtime vs. batch LLM cost and recommend a path.")
-    p.add_argument("--requests", type=int, required=True,
-                   help="Number of LLM requests in the job.")
-    p.add_argument("--avg-input-tokens", type=int, required=True,
-                   help="Average input (prompt) tokens per request.")
-    p.add_argument("--avg-output-tokens", type=int, required=True,
-                   help="Average output (completion) tokens per request.")
-    p.add_argument("--realtime-input-price", type=float, default=1.0,
-                   help="Realtime input price per 1M tokens (placeholder default 1.0; supply your vendor's).")
-    p.add_argument("--realtime-output-price", type=float, default=1.0,
-                   help="Realtime output price per 1M tokens (placeholder default 1.0; supply your vendor's).")
-    p.add_argument("--batch-discount", type=float, default=0.5,
-                   help="Fractional batch discount vs realtime, 0..1 (default 0.5 = half price).")
-    p.add_argument("--latency-tolerance", default="hours",
-                   choices=sorted(INTERACTIVE_TOLERANCES | BATCHABLE_TOLERANCES),
-                   help="How long results can take. 'realtime' => interactive => recommend realtime.")
-    p.add_argument("--json", action="store_true", help="Emit JSON instead of text.")
+        description="Estimate realtime vs. batch LLM cost. Prices are per 1M tokens and must be "
+                    "supplied by you. Exit 0 batch, 1 realtime/findings, 2 bad input.")
+    p.add_argument("--input", help="JSON file with the same keys as the flags (snake_case).")
+    p.add_argument("--requests", type=int)
+    p.add_argument("--avg-input-tokens", dest="avg_input_tokens", type=int)
+    p.add_argument("--avg-output-tokens", dest="avg_output_tokens", type=int)
+    p.add_argument("--realtime-input-price", dest="realtime_input_price", type=float,
+                   help="Your realtime input price per 1M tokens.")
+    p.add_argument("--realtime-output-price", dest="realtime_output_price", type=float,
+                   help="Your realtime output price per 1M tokens.")
+    p.add_argument("--batch-discount", dest="batch_discount", type=float,
+                   help="Fractional batch discount, 0 <= d < 1 (0.5 = half price).")
+    p.add_argument("--latency-tolerance", dest="latency_tolerance",
+                   choices=sorted(INTERACTIVE | BATCHABLE))
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="Alias for --format json.")
     args = p.parse_args(argv)
-
-    if not 0.0 <= args.batch_discount < 1.0:
-        p.error("--batch-discount must be in [0, 1).")
-    if args.requests < 0 or args.avg_input_tokens < 0 or args.avg_output_tokens < 0:
-        p.error("counts and token sizes must be non-negative.")
-
-    result = estimate(args)
-    if args.json:
-        print(json.dumps(result, indent=2))
+    try:
+        r = estimate(load_inputs(args))
+    except InputError as exc:
+        print("error: {}".format(exc), file=sys.stderr)
+        return 2
+    if args.json or args.format == "json":
+        print(json.dumps(r, indent=2))
     else:
-        print(human(result))
-    return 0
+        print(text(r))
+    return 0 if r["verdict"] == "batch" else 1
 
 
 if __name__ == "__main__":

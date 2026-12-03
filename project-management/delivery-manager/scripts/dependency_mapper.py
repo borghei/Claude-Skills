@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Dependency Mapper - Map and analyze cross-team/cross-service dependencies.
 
-Reads dependency data and produces a dependency matrix, critical path analysis,
-and risk assessment for delivery coordination.
+Reads dependency edges ({"from": dependent, "to": dependency}) and reports the delivery
+order, circular dependencies, bottlenecks and high-risk or unowned dependencies. Every
+finding quotes the edge from the input and gives a concrete fix.
+
+Exit codes: 0 clean, 1 findings, 2 unusable input.
 
 Usage:
-    python dependency_mapper.py --deps dependencies.json
-    python dependency_mapper.py --deps dependencies.json --json
+    python dependency_mapper.py deps.json
+    python dependency_mapper.py --deps deps.json --format json
     python dependency_mapper.py --example
 """
 
@@ -15,11 +18,34 @@ import json
 import sys
 from collections import defaultdict
 
+RISKS = ("High", "Medium", "Low")
+UNOWNED = ("", "unassigned", "tbd", "none", "unknown")
+
+
+class InputError(Exception):
+    """Unusable input: reported as one line, exit code 2."""
+
 
 def load_data(path: str) -> dict:
-    """Load dependency data from JSON file."""
-    with open(path, "r") as f:
-        return json.load(f)
+    """Load dependency data from a JSON file ('-' reads stdin)."""
+    try:
+        if path == "-":
+            data = json.load(sys.stdin)
+        else:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+    except OSError as exc:
+        raise InputError(f"cannot read {path}: {exc.strerror or exc}")
+    except ValueError as exc:
+        raise InputError(f"{path} is not valid JSON: {exc}")
+    if not isinstance(data, dict):
+        raise InputError("top level must be a JSON object with a 'dependencies' list")
+    deps = data.get("dependencies")
+    if not isinstance(deps, list) or not deps:
+        raise InputError("no 'dependencies' list in the file; nothing to map (run with --example to see the shape)")
+    if not all(isinstance(x, dict) for x in deps):
+        raise InputError("'dependencies' must be a list of objects with 'from' and 'to'")
+    return data
 
 
 def build_graph(dependencies: list) -> tuple:
@@ -31,13 +57,13 @@ def build_graph(dependencies: list) -> tuple:
     for dep in dependencies:
         source = dep.get("from")
         target = dep.get("to")
-        if source and target:
+        if isinstance(source, str) and isinstance(target, str) and source.strip() and target.strip():
             graph[source].append({
                 "target": target,
                 "type": dep.get("type", "depends_on"),
-                "risk": dep.get("risk", "Medium"),
+                "risk": dep.get("risk"),
                 "description": dep.get("description", ""),
-                "owner": dep.get("owner", "Unassigned"),
+                "owner": dep.get("owner"),
             })
             reverse_graph[target].append(source)
             all_nodes.add(source)
@@ -106,133 +132,159 @@ def topological_sort(graph: dict, all_nodes: set) -> list:
     return result[::-1] if len(result) == len(all_nodes) else []
 
 
-def analyze_dependencies(data: dict) -> dict:
-    """Analyze dependencies and produce report."""
-    project = data.get("project", "Unknown")
-    dependencies = data.get("dependencies", [])
+def is_unowned(owner) -> bool:
+    return not isinstance(owner, str) or owner.strip().lower() in UNOWNED
 
-    if not dependencies:
-        return {"project": project, "error": "No dependencies provided"}
+
+def analyze_dependencies(data: dict, bottleneck_fan_in: int = 3) -> dict:
+    """Analyze dependencies and produce the report."""
+    project = data.get("project") or "(unnamed project)"
+    dependencies = data["dependencies"]
 
     graph, reverse_graph, all_nodes = build_graph(dependencies)
+    skipped = [i for i, dep in enumerate(dependencies, 1)
+               if not (isinstance(dep.get("from"), str) and isinstance(dep.get("to"), str)
+                       and dep["from"].strip() and dep["to"].strip())]
+    if not all_nodes:
+        raise InputError("no dependency has both a 'from' and a 'to' name")
 
-    # Dependency matrix
-    matrix = {}
-    for source in sorted(all_nodes):
-        row = {}
-        for edge in graph.get(source, []):
-            row[edge["target"]] = edge["type"]
-        matrix[source] = row
+    findings = []
+    for i in skipped:
+        findings.append({
+            "rule": "edge needs both 'from' and 'to'",
+            "input": f"dependencies[{i}] = {json.dumps(dependencies[i - 1])}",
+            "fix": 'Rewrite it as {"from": "<dependent>", "to": "<what it needs first>"}.',
+        })
 
-    # Fan-in / fan-out analysis
     node_metrics = {}
     for node in sorted(all_nodes):
         fan_out = len(graph.get(node, []))
-        fan_in = len(reverse_graph.get(node, []))
+        fan_in = len(set(reverse_graph.get(node, [])))
         node_metrics[node] = {
             "fan_out": fan_out,
             "fan_in": fan_in,
-            "total_connections": fan_out + fan_in,
-            "is_bottleneck": fan_in >= 3,
-            "is_hub": fan_out >= 3,
+            "is_bottleneck": fan_in >= bottleneck_fan_in,
+            "is_hub": fan_out >= bottleneck_fan_in,
         }
 
-    # Cycle detection
-    cycles = find_cycles(graph, all_nodes)
+    # Cycles (self-dependencies included)
+    cycles = []
+    seen_cycles = set()
+    for c in find_cycles(graph, all_nodes):
+        key = frozenset(c)
+        if key not in seen_cycles:
+            seen_cycles.add(key)
+            cycles.append(c)
+    for c in cycles:
+        findings.append({
+            "rule": "circular dependency: none of these can be delivered first",
+            "input": " -> ".join(c),
+            "fix": (f"'{c[0]}' depends on itself: delete that edge or correct the name of the component it really needs." if len(c) == 2 else f"Cut the edge '{c[-2]} -> {c[-1]}': extract what '{c[-1]}' gives '{c[-2]}' into a shared contract or interface that ships first, or merge the two into one delivery."),
+        })
+    execution_order = [] if cycles else topological_sort(graph, all_nodes)
 
-    # Execution order
-    execution_order = topological_sort(graph, all_nodes)
+    # Duplicate edges
+    seen = {}
+    for i, dep in enumerate(dependencies, 1):
+        if i in skipped:
+            continue
+        k = (dep["from"], dep["to"])
+        if k in seen:
+            findings.append({
+                "rule": "duplicate edge",
+                "input": f"dependencies[{i}] repeats dependencies[{seen[k]}]: {dep['from']} -> {dep['to']}",
+                "fix": f"Delete dependencies[{i}] or merge its description into dependencies[{seen[k]}].",
+            })
+        else:
+            seen[k] = i
 
-    # Risk analysis
-    risk_counts = {"High": 0, "Medium": 0, "Low": 0}
+    # Risk rating and ownership, per edge
+    risk_counts = {"High": 0, "Medium": 0, "Low": 0, "Not rated": 0}
     high_risk_deps = []
-    for dep in dependencies:
-        risk = dep.get("risk", "Medium")
-        risk_counts[risk] = risk_counts.get(risk, 0) + 1
+    for i, dep in enumerate(dependencies, 1):
+        if i in skipped:
+            continue
+        edge = f"{dep['from']} -> {dep['to']}"
+        risk = dep.get("risk")
+        if risk in RISKS:
+            risk_counts[risk] += 1
+        else:
+            risk_counts["Not rated"] += 1
+            findings.append({
+                "rule": "every dependency needs a risk of High, Medium or Low (no default is assumed)",
+                "input": f"{edge}: risk = {json.dumps(risk)}",
+                "fix": f'Set "risk" on this edge to High, Medium or Low.',
+            })
         if risk == "High":
-            high_risk_deps.append({
-                "from": dep["from"],
-                "to": dep["to"],
-                "description": dep.get("description", ""),
-                "owner": dep.get("owner", "Unassigned"),
+            high_risk_deps.append({"from": dep["from"], "to": dep["to"],
+                                   "description": dep.get("description", ""), "owner": dep.get("owner")})
+        if risk == "High" and is_unowned(dep.get("owner")):
+            findings.append({
+                "rule": "a High-risk dependency needs a named owner",
+                "input": f"{edge}: risk High, owner = {json.dumps(dep.get('owner'))}",
+                "fix": f'Set "owner" on {edge} to the person who answers for it, before the first delivery date.',
             })
 
-    # Bottlenecks
-    bottlenecks = [
-        {"node": node, "fan_in": metrics["fan_in"], "fan_out": metrics["fan_out"]}
-        for node, metrics in node_metrics.items()
-        if metrics["is_bottleneck"]
-    ]
+    # Bottlenecks (internal heuristic: fan-in of 3 or more)
+    bottlenecks = []
+    for node, m in node_metrics.items():
+        if m["is_bottleneck"]:
+            dependents = sorted(set(reverse_graph[node]))
+            bottlenecks.append({"node": node, "fan_in": m["fan_in"], "fan_out": m["fan_out"], "dependents": dependents})
+            findings.append({
+                "rule": f"bottleneck (internal heuristic): {m['fan_in']} components wait on it, threshold {bottleneck_fan_in}",
+                "input": f"{node} is needed by {', '.join(dependents)}",
+                "fix": f"Deliver '{node}' first, give it one dated exit criterion, and let {dependents[0]} and the others start against a stub until it lands.",
+            })
 
-    # Recommendations
-    recs = []
-    if cycles:
-        recs.append(f"Circular dependencies detected ({len(cycles)} cycle(s)). Break cycles by introducing interfaces or shared contracts.")
-    if bottlenecks:
-        for b in bottlenecks:
-            recs.append(f"'{b['node']}' is a bottleneck ({b['fan_in']} inbound dependencies). Consider decoupling or adding redundancy.")
-    if high_risk_deps:
-        unowned = [d for d in high_risk_deps if d["owner"] == "Unassigned"]
-        if unowned:
-            recs.append(f"{len(unowned)} high-risk dependency(ies) without an owner. Assign owners immediately.")
-    if not recs:
-        recs.append("Dependency structure looks manageable. Continue monitoring during execution.")
-
+    next_actions = [f["fix"] for f in findings[:3]]
+    if findings:
+        verdict = f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
+    else:
+        verdict = "PASS: no cycles, no bottlenecks, every dependency rated, every High-risk dependency owned"
     return {
+        "verdict": verdict,
         "project": project,
-        "total_nodes": len(all_nodes),
-        "total_dependencies": len(dependencies),
+        "read": {"edges": len(dependencies), "edges_used": len(dependencies) - len(skipped),
+                 "edges_skipped": len(skipped), "components": len(all_nodes)},
         "risk_distribution": risk_counts,
         "execution_order": execution_order,
-        "has_cycles": len(cycles) > 0,
+        "execution_order_note": ("unavailable: circular dependencies" if cycles else "each dependency before what needs it"),
         "cycles": [" -> ".join(c) for c in cycles],
         "bottlenecks": bottlenecks,
         "high_risk_dependencies": high_risk_deps,
         "node_metrics": node_metrics,
-        "recommendations": recs,
+        "findings": findings,
+        "next_actions": next_actions,
     }
 
 
 def print_report(result: dict) -> None:
     """Print human-readable dependency report."""
-    if "error" in result:
-        print(f"Error: {result['error']}")
-        return
-
-    print(f"\nDependency Map: {result['project']}")
-    print(f"Components: {result['total_nodes']}  |  Dependencies: {result['total_dependencies']}")
+    r = result["read"]
+    print(f"Dependency Map: {result['project']}")
+    print(f"Read: {r['edges_used']} of {r['edges']} edges, {r['components']} components")
     print("=" * 60)
-
     rd = result["risk_distribution"]
-    print(f"Risk: High={rd.get('High',0)}, Medium={rd.get('Medium',0)}, Low={rd.get('Low',0)}")
-
-    if result["has_cycles"]:
-        print(f"\n!! CIRCULAR DEPENDENCIES DETECTED:")
-        for c in result["cycles"]:
-            print(f"  {c}")
-
+    print(f"Risk: High={rd['High']}, Medium={rd['Medium']}, Low={rd['Low']}, Not rated={rd['Not rated']}")
     if result["execution_order"]:
-        print(f"\nRecommended Execution Order:")
+        print("\nDelivery order (each dependency before what needs it):")
         for i, node in enumerate(result["execution_order"], 1):
-            metrics = result["node_metrics"].get(node, {})
-            flags = []
-            if metrics.get("is_bottleneck"):
-                flags.append("BOTTLENECK")
-            if metrics.get("is_hub"):
-                flags.append("HUB")
-            flag_str = f"  [{', '.join(flags)}]" if flags else ""
-            print(f"  {i}. {node}  (in:{metrics.get('fan_in',0)} out:{metrics.get('fan_out',0)}){flag_str}")
-
-    if result["high_risk_dependencies"]:
-        print(f"\nHigh-Risk Dependencies:")
-        for d in result["high_risk_dependencies"]:
-            print(f"  {d['from']} -> {d['to']}: {d['description']} (Owner: {d['owner']})")
-
-    if result["recommendations"]:
-        print(f"\nRecommendations:")
-        for i, r in enumerate(result["recommendations"], 1):
-            print(f"  {i}. {r}")
-    print()
+            m = result["node_metrics"][node]
+            flag = "  [BOTTLENECK]" if m["is_bottleneck"] else ""
+            print(f"  {i}. {node}  (needed by {m['fan_in']}, needs {m['fan_out']}){flag}")
+    else:
+        print(f"\nDelivery order: {result['execution_order_note']}")
+    if result["findings"]:
+        print("\nFindings:")
+        for i, f in enumerate(result["findings"], 1):
+            print(f"  {i}. {f['input']}")
+            print(f"     Rule: {f['rule']}")
+            print(f"     Fix:  {f['fix']}")
+        print("\nNext actions (ranked):")
+        for i, a in enumerate(result["next_actions"], 1):
+            print(f"  {i}. {a}")
+    print(f"\n{result['verdict']}")
 
 
 def print_example() -> None:
@@ -251,34 +303,45 @@ def print_example() -> None:
     print(json.dumps(example, indent=2))
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Map and analyze cross-team/cross-service dependencies."
+        description="Map and analyze cross-team/cross-service dependencies. "
+                    "Exit 0 clean, 1 findings, 2 unusable input."
     )
-    parser.add_argument("--deps", type=str, help="Path to dependencies JSON file")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    parser.add_argument("--example", action="store_true", help="Print example dependencies JSON and exit")
+    parser.add_argument("input", nargs="?", help="Dependencies JSON file ('-' for stdin); same as --deps")
+    parser.add_argument("--deps", "--input", dest="deps", help="Dependencies JSON file")
+    parser.add_argument("--bottleneck-fan-in", type=int, default=3,
+                        help="Components waiting on one node before it is flagged (internal heuristic, default 3)")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
+    parser.add_argument("--example", action="store_true", help="Print the input shape (not analysed) and exit")
     args = parser.parse_args()
 
     if args.example:
         print_example()
-        return
+        return 0
+    path = args.deps or args.input
+    if not path:
+        print("error: give a dependencies JSON file (use --example to see the shape)", file=sys.stderr)
+        return 2
+    if args.bottleneck_fan_in < 2:
+        print("error: --bottleneck-fan-in must be at least 2", file=sys.stderr)
+        return 2
 
-    if not args.deps:
-        parser.error("--deps is required (use --example to see the expected format)")
-
-    data = load_data(args.deps)
-    result = analyze_dependencies(data)
-
-    if args.json:
+    result = analyze_dependencies(load_data(path), args.bottleneck_fan_in)
+    if args.json or args.format == "json":
         print(json.dumps(result, indent=2))
     else:
         print_report(result)
+    return 1 if result["findings"] else 0
 
 
 if __name__ == "__main__":
     try:
-        main()
+        sys.exit(main())
+    except InputError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        sys.exit(2)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
         print(f"error: bad input ({type(exc).__name__}): {exc}", file=sys.stderr)
         sys.exit(2)

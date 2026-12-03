@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/brand_audit_scorer.py",
+      "args": [
+        "assets/sample_audit.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/brand_audit_scorer.py",
+      "args": [
+        "assets/flawed_audit.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/brand_audit_scorer.py",
+      "args": [
+        "assets/malformed_audit.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/brand_audit_scorer.py",
+      "args": [
+        "assets/flawed_audit.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/color_accessibility_checker.py",
+      "args": [
+        "assets/sample_palette.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/color_accessibility_checker.py",
+      "args": [
+        "assets/flawed_palette.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/color_accessibility_checker.py",
+      "args": [
+        "assets/malformed_palette.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/color_accessibility_checker.py",
+      "args": [
+        "assets/flawed_palette.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/messaging_consistency_checker.py",
+      "args": [
+        "assets/sample_copy.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/messaging_consistency_checker.py",
+      "args": [
+        "assets/flawed_copy.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/messaging_consistency_checker.py",
+      "args": [
+        "assets/malformed_copy.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/messaging_consistency_checker.py",
+      "args": [
+        "assets/flawed_copy.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/color_accessibility_checker.py",
+      "args": [
+        "--fg",
+        "#2563EB",
+        "--bg",
+        "#FFFFFF"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/color_accessibility_checker.py",
+      "args": [
+        "--fg",
+        "#F4B942",
+        "--bg",
+        "#FFFFFF"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/messaging_consistency_checker.py",
+      "args": [
+        "--text",
+        "We leverage synergy to help you grow every single day."
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/messaging_consistency_checker.py",
+      "args": [
+        "assets/flawed_copy.json",
+        "--config",
+        "assets/voice_config.json"
+      ],
+      "exit": 1
+    }
+  ]
+}

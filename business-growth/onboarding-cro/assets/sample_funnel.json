@@ -1,0 +1,7 @@
+{"steps": [
+  {"name": "Signup", "users": 1000},
+  {"name": "First login", "users": 900},
+  {"name": "Workspace setup", "users": 760},
+  {"name": "First project created", "users": 600},
+  {"name": "Activation (3 tasks done)", "users": 470}
+]}

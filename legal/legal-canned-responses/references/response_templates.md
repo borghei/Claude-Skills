@@ -33,7 +33,7 @@ Complete template library for 7 legal response categories with sub-types, variab
 |-------|-------|
 | Use case | New data subject request received |
 | Required variables | requestor_name, request_date, request_type, ref_number |
-| Follow-up | Verify identity within 5 business days; set 30-day deadline |
+| Follow-up | Verify identity if needed; set the statutory deadline for the applicable regime (GDPR Art. 12(3): one month; CCPA: 45 days) |
 | Escalation triggers | Minor, litigation hold conflict, special category data |
 
 **Template:**
@@ -42,7 +42,7 @@ Complete template library for 7 legal response categories with sub-types, variab
 >
 > We acknowledge receipt of your data subject request submitted on {request_date}. Your request for {request_type} has been logged and assigned reference number {ref_number}.
 >
-> We will respond within the timeframe required by applicable data protection law (generally 30 days from receipt). If we require additional time, we will notify you of any extension and the reasons for it.
+> We will respond within the timeframe required by applicable data protection law (for example, one month under GDPR Art. 12(3) or 45 days under CCPA, Cal. Civ. Code 1798.130). If we require additional time, we will notify you of any extension and the reasons for it.
 >
 > Before processing, we may need to verify your identity. If so, we will contact you with further instructions.
 >

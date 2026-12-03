@@ -2,8 +2,9 @@
 name: site-architecture
 description: >
   Information architecture, URL hierarchy, internal linking strategy, navigation
-  design, and silo structure for websites. Covers architectural audits, new site
-  planning, crawl equity optimization, and topic cluster mapping.
+  design, and silo structure for websites. Use when auditing a sitemap or URL list
+  for depth, hygiene, duplicates and missing hub pages, planning a new site tree,
+  mapping hub-and-spoke linking, or preparing a URL migration and redirect map.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -271,10 +272,19 @@ The homepage is your highest-equity page. Use it wisely.
 | Utility pages (contact, about) | Low -- footer links only |
 | Blog index | Medium -- primary or secondary nav |
 
-### Crawl Budget Allocation
+### Crawl Priority by Page Category
 
-| Page Category | % of Crawl Budget | Optimization |
+Google publishes no split of crawl budget by page type. The table below is an internal heuristic for deciding where to spend internal links, not a measured allocation.
+
+| Page Category | Priority (heuristic) | Optimization |
 |--------------|-------------------|--------------|
+| Money pages (product, pricing, features) | Highest | Internal link from homepage + nav |
+| Pillar content (hub pages) | Highest | Extensive internal linking |
+| Spoke content (blog, guides) | High | Linked from hubs + contextual |
+| Utility pages (about, contact, legal) | Low | Footer links only, minimal crawl |
+| Tag/archive/pagination | Lowest | Noindex if thin, limit crawling |
+
+--------------|-------------------|--------------|
 | Money pages (product, pricing, features) | 20-30% | Internal link from homepage + nav |
 | Pillar content (hub pages) | 20-30% | Extensive internal linking |
 | Spoke content (blog, guides) | 30-40% | Linked from hubs + contextual |
@@ -286,6 +296,8 @@ The homepage is your highest-equity page. Use it wisely.
 ## Architecture Audit Framework
 
 ### Audit Scorecard
+
+Weights are internal heuristics for prioritising fixes, not published or measured values; adjust them to your site.
 
 | Dimension | Weight | Check |
 |-----------|--------|-------|
@@ -480,13 +492,54 @@ The homepage is your highest-equity page. Use it wisely.
 
 ## Scripts
 
+Three standard-library tools, no network by default. Each reads your file, quotes the offending URLs, and gives a concrete fix per finding.
+
 ```bash
-# Analyze sitemap for depth and structure issues
-python scripts/sitemap_analyzer.py --file sitemap.xml --json
+# URL depth, hygiene (case, underscores, params, trailing slash, hosts, scheme) and duplicates
+python3 scripts/sitemap_analyzer.py sitemap.xml [--format json] [--depth-report]
 
-# Check URLs for redirect chains and patterns
-python scripts/redirect_checker.py --file urls.txt --json
+# Sections, hub pages and the hub -> spoke linking plan (flags sections with no hub)
+python3 scripts/link_mapper.py sitemap.xml [--hub-analysis] [--min-section 3] [--format json]
 
-# Map internal link structure from a sitemap
-python scripts/link_mapper.py --sitemap sitemap.xml --json
+# Per-URL hygiene for a migration list (offline); --live also follows redirects (network)
+python3 scripts/redirect_checker.py urls.txt [--live] [--format json]
 ```
+
+Input is an XML sitemap or a text file with one URL per line (`#` comments allowed). `--json` is kept as an alias for `--format json`. Samples: `assets/sample_sitemap.xml`, `assets/flawed_sitemap.xml`, `assets/sample_urls.txt`, `assets/flawed_urls.txt`.
+
+Real output (`python3 scripts/sitemap_analyzer.py assets/flawed_sitemap.xml`, trimmed):
+
+```
+Read 12 URLs from assets/flawed_sitemap.xml
+URL depth (path segments; approximates, not click depth):
+  depth 0: 1 (8.3%)
+  depth 1: 4 (33.3%)
+  depth 2: 5 (41.7%)
+  depth 5: 1 (8.3%)
+  depth 6: 1 (8.3%)
+
+[High] deep-url: 2 of 12 URLs (16.7%) are 4+ path levels deep (SKILL.md heuristic: 3 max)
+    https://example.com/blog/a/b/c/d/deep-page
+  Fix: Flatten, e.g. /blog/a/b/c/d/deep-page -> /blog/deep-page (301 the old URL); keep a middle directory only if it is a real ranking page
+[Medium] uppercase: 1 URLs contain uppercase path characters
+    https://example.com/Blog/Post_One
+  Fix: Lowercase and 301: https://example.com/Blog/Post_One -> https://example.com/blog/post-one
+
+FIX 8 issues
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to act on (`FIX n issues`) |
+| 2 | Unusable input: missing, empty, unreadable, malformed XML, a sitemap index, or no valid URLs (`BLOCKED: <reason>`) |
+
+### Limits
+
+- Crawl-priority tiers and scorecard weights are internal heuristics, not Google figures.
+- A sitemap lists pages, not links. These tools cannot detect orphan pages or measure link equity; compare a crawl export of internal link targets to the sitemap for that.
+- URL depth is path segments, an approximation of click depth.
+- Thresholds (4+ levels, one trailing-slash convention, 3-page minimum for a hub, 2 redirect hops) are internal heuristics, not measured search-engine limits.
+- A sitemap index is rejected; run the tool on each child sitemap.

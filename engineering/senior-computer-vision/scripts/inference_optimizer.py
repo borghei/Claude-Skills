@@ -385,7 +385,7 @@ class InferenceOptimizer:
                     'step': 'pruning',
                     'description': f'Model has {params/1e6:.1f}M parameters. '
                                  'Consider structured pruning to reduce size.',
-                    'expected_speedup': '1.5-2x',
+                    'expected_speedup': '1.5-2x (heuristic range, measure on target)',
                 })
 
             file_size = self.model_info.get('file_size_mb', 0)
@@ -393,8 +393,8 @@ class InferenceOptimizer:
                 recommendations.append({
                     'step': 'quantization',
                     'description': f'Model size is {file_size:.1f}MB. '
-                                 'INT8 quantization can reduce by 75%.',
-                    'expected_speedup': '2-4x',
+                                 'INT8 quantization stores weights in 1 byte instead of 4 (about 75% smaller than FP32).',
+                    'expected_speedup': '2-4x (heuristic range, measure on target)',
                 })
 
         return recommendations
@@ -423,7 +423,8 @@ class InferenceOptimizer:
             'coreml': '2-5x (on Apple Silicon)',
             'tflite': '1-2x',
         }
-        return speedups.get(step, 'varies')
+        # Heuristic ranges, not measurements: confirm with --benchmark on the target hardware.
+        return speedups.get(step, 'varies') + ' (heuristic range, measure on target)'
 
     def _get_step_command(self, step: str) -> str:
         """Get command for optimization step."""
@@ -475,6 +476,19 @@ class InferenceOptimizer:
         print("=" * 70 + "\n")
 
 
+def _check_model_bytes(path: Path) -> str:
+    """Heuristic sanity check of file content; returns a problem description or ''."""
+    head = path.read_bytes()[:8]
+    if not head:
+        return "file is empty (0 bytes), not a model"
+    ext = path.suffix.lower()
+    if ext == '.onnx' and head[0] not in (0x08, 0x12, 0x1a):
+        return "does not start with an ONNX protobuf header (ir_version/producer field); not an ONNX model"
+    if ext in ('.pt', '.pth') and not (head[:2] == b'PK' or head[0] == 0x80):
+        return "not a PyTorch checkpoint (expected zip or pickle header)"
+    return ''
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Analyze and optimize vision model inference"
@@ -497,13 +511,21 @@ def main():
     parser.add_argument('--recommend', action='store_true',
                        help='Show optimization recommendations')
     parser.add_argument('--json', action='store_true',
-                       help='Output as JSON')
+                       help='Alias for --format json')
+    parser.add_argument('--format', dest='out_format', choices=['text', 'json'],
+                       default='text', help='Output format (default text)')
     parser.add_argument('--output', '-o', help='Output file path')
 
     args = parser.parse_args()
+    if args.json:
+        args.out_format = 'json'
 
-    if not Path(args.model_path).exists():
+    if not Path(args.model_path).is_file():
         print(f"error: model not found: {args.model_path}", file=sys.stderr)
+        sys.exit(2)
+    bad = _check_model_bytes(Path(args.model_path))
+    if bad:
+        print(f"error: {args.model_path}: {bad}", file=sys.stderr)
         sys.exit(2)
 
     try:
@@ -534,7 +556,10 @@ def main():
         results['recommendations'] = optimizer.get_optimization_recommendations(args.target)
 
     # Output
-    if args.json:
+    bench_error = results.get('benchmark', {}).get('error')
+    if bench_error:
+        pass  # failure: one stderr line below, nothing result-shaped on stdout
+    elif args.out_format == 'json':
         print(json.dumps(results, indent=2, default=str))
     else:
         optimizer.print_summary()
@@ -542,6 +567,9 @@ def main():
         if args.recommend and 'recommendations' in results:
             print("OPTIMIZATION RECOMMENDATIONS")
             print("-" * 70)
+            if not results['recommendations']:
+                print(f"No format-specific path for {optimizer.model_format} -> {args.target} "
+                      "(already in a deployable format); benchmark before changing anything.")
             for i, rec in enumerate(results['recommendations'], 1):
                 print(f"\n{i}. {rec['step'].upper()}")
                 print(f"   {rec['description']}")
@@ -549,6 +577,8 @@ def main():
                 if rec.get('command'):
                     print(f"   Command: {rec['command']}")
             print()
+        if True:
+            print(f"PASS: {optimizer.model_format} model read ({optimizer.model_path.stat().st_size} bytes)")
 
     # Save to file
     if args.output:
@@ -556,7 +586,6 @@ def main():
             json.dump(results, f, indent=2, default=str)
         logger.info(f"Results saved to {args.output}")
 
-    bench_error = results.get('benchmark', {}).get('error')
     if bench_error:
         print(f"error: benchmark did not run: {bench_error}", file=sys.stderr)
         sys.exit(2)

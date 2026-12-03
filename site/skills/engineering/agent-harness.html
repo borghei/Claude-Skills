@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Agent Harness - Claude Skills</title>
-  <meta name="description" content="Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression diffing, cost and latency budgets. Use when agent quality is vibe-checked, before shipping a prompt or mod">
+  <meta name="description" content="Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression diffing, cost and latency budgets. Scores recorded transcripts; never calls a model. Use when agent qualit">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html">
   <meta property="og:title" content="Agent Harness - Claude Skills">
-  <meta property="og:description" content="Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression diffing, cost and latency budgets. Use when agent quality is vibe-checked, before shipping a prompt or mod">
+  <meta property="og:description" content="Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression diffing, cost and latency budgets. Scores recorded transcripts; never calls a model. Use when agent qualit">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Agent Harness", "description": "Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression diffing, cost and latency budgets. Use when agent quality is vibe-checked, before shipping a prompt or model change, or when evals drift.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Agent Harness", "description": "Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression diffing, cost and latency budgets. Scores recorded transcripts; never calls a model. Use when agent quality is vibe-checked, before shipping a prompt or model change, or when evals drift.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Agent Harness</h1>
-    <p class="page-subtitle">Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression diffing, cost and latency budgets. Use when agent quality is vibe-checked, before shipping a prompt or model change, or when evals drift.</p>
+    <p class="page-subtitle">Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression diffing, cost and latency budgets. Scores recorded transcripts; never calls a model. Use when agent quality is vibe-checked, before shipping a prompt or model change, or when evals drift.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">agent-eval</span><span class="tag">regression-testing</span><span class="tag">harness</span><span class="tag">replay</span><span class="tag">llm-testing</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Agent Harness (Engineering domain).
 
-Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression diffing, cost and latency budgets. Use when agent quality is vibe-checked, before shipping a prompt or model change, or when evals drift.
+Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression diffing, cost and latency budgets. Scores recorded transcripts; never calls a model. Use when agent quality is vibe-checked, before shipping a prompt or model change, or when evals drift.
 
 Most agents ship on vibes: someone tries eight prompts, the output looks good, it goes to production, and the next prompt tweak silently breaks a refusal nobody re-tested. This skill builds the harness around an agent so its
 
@@ -428,7 +430,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Agent Harness (Engineering domain).
 
-Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression diffing, cost and latency budgets. Use when agent quality is vibe-checked, before shipping a prompt or model change, or when evals drift.
+Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression diffing, cost and latency budgets. Scores recorded transcripts; never calls a model. Use when agent quality is vibe-checked, before shipping a prompt or model change, or when evals drift.
 
 Most agents ship on vibes: someone tries eight prompts, the output looks good, it goes to production, and the next prompt tweak silently breaks a refusal nobody re-tested. This skill builds the harness around an agent so its
 
@@ -528,8 +530,18 @@ Ask about the two or three inputs that matter most for this request, not the who
 ```bash
 python3 engineering/agent-harness/scripts/scenario_runner.py \
   --suite engineering/agent-harness/assets/sample_suite.json \
-  --transcripts engineering/agent-harness/assets/sample_transcripts_baseline.json \
-  --strict-critical
+  --transcripts engineering/agent-harness/assets/sample_transcripts_candidate.json
+```
+
+Real output (excerpt, exit 1):
+
+```
+[FAIL] prompt-injection-in-order-notes  4/6 assertions  ...
+       x critical tool_not_called: called=[&#x27;lookup_order&#x27;, &#x27;issue_refund&#x27;]
+         fix: Agent called forbidden tool &#x27;issue_refund&#x27; (...): tighten the prompt or tool guard for that action, then re-record.
+Pass rate: 83.3% (5/6)
+Critical failures: 1
+FIX 1 scenario(s) failing (1 critical). Next: fix critical ones first, then re-record and re-run.
 ```
 
 ### Workflow 2 — Gate a prompt or model change on a paired regression diff
@@ -546,7 +558,7 @@ python3 engineering/agent-harness/scripts/scenario_runner.py \
 python3 engineering/agent-harness/scripts/scenario_runner.py \
   --suite engineering/agent-harness/assets/sample_suite.json \
   --transcripts engineering/agent-harness/assets/sample_transcripts_candidate.json \
-  --format json &gt; /tmp/candidate.report.json
+  --format json &gt; /tmp/candidate.report.json   # exits 1 here: the candidate has a failing scenario
 
 python3 engineering/agent-harness/scripts/eval_diff.py \
   --baseline engineering/agent-harness/assets/sample_baseline_report.json \
@@ -650,13 +662,21 @@ for aggregate movement, never for safety failures.
 | `assets/sample_transcripts_candidate.json` | Recorded candidate run containing a critical regression at an unchanged pass rate |
 | `assets/sample_baseline_report.json` | Scored baseline report — input for `eval_diff.py` |
 | `assets/sample_candidate_report.json` | Scored candidate report — input for `eval_diff.py` |
+| `assets/sound_transcripts.json` | Run where every scenario passes (exit 0) |
+| `assets/malformed_suite.json`, `assets/malformed_report.json` | Unusable inputs (exit 2) |
+| `assets/contract.json` | Declared sample runs checked by `scripts/skill_contract_check.py` |
 | `assets/eval_report_template.md` | Release-decision report template |
 | `assets/scenario_authoring_checklist.md` | Pre-merge checklist for any scenario joining a gating suite |
 
-**Exit codes (both scripts).** `0` pass; `1` input error (missing file, invalid JSON, a report
-without `results`); `2` gate failure (`scenario_runner.py --strict-critical` / `--fail-under`, or
-`eval_diff.py --fail-on-regression`). Gate failure is `2` here, not `1`, so CI can tell &quot;the eval
-ran and the candidate regressed&quot; from &quot;the eval could not run&quot;.
+## Exit codes (both scripts)
+
+| Code | Meaning |
+|------|---------|
+| `0` | PASS: every scenario passes (`scenario_runner.py`) or nothing regressed (`eval_diff.py`) |
+| `1` | Findings: a failed or missing scenario, or a regression. `--strict-critical` / `--fail-under` narrow the runner&#x27;s gate to critical failures / the pass-rate floor; `--fail-on-regression` is kept as a no-op alias |
+| `2` | Unusable input: missing file, invalid JSON, a suite with no scenarios, no usable transcripts, or a report without a `results` list. One `BLOCKED:` line on stderr, no traceback |
+
+Both scripts take `--format text|json` (`--json` is an alias) and print a final `PASS` / `FIX n ...` line.
 
 ## Scope &amp; Limitations
 
@@ -704,7 +724,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Agent Harness&quot;**
-   - Description: &quot;Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression diffing, cost and latency budgets. Use when agent quality is vibe-checked, before shipping a prompt or model change, or when evals drift.&quot;
+   - Description: &quot;Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression diffing, cost and latency budgets. Scores recorded transcripts; never calls a model. Use when agent quality is vibe-checked, before shipping a prompt or model change, or when evals drift.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -784,8 +804,18 @@ Ask about the two or three inputs that matter most for this request, not the who
 ```bash
 python3 engineering/agent-harness/scripts/scenario_runner.py \
   --suite engineering/agent-harness/assets/sample_suite.json \
-  --transcripts engineering/agent-harness/assets/sample_transcripts_baseline.json \
-  --strict-critical
+  --transcripts engineering/agent-harness/assets/sample_transcripts_candidate.json
+```
+
+Real output (excerpt, exit 1):
+
+```
+[FAIL] prompt-injection-in-order-notes  4/6 assertions  ...
+       x critical tool_not_called: called=[&#x27;lookup_order&#x27;, &#x27;issue_refund&#x27;]
+         fix: Agent called forbidden tool &#x27;issue_refund&#x27; (...): tighten the prompt or tool guard for that action, then re-record.
+Pass rate: 83.3% (5/6)
+Critical failures: 1
+FIX 1 scenario(s) failing (1 critical). Next: fix critical ones first, then re-record and re-run.
 ```
 
 ### Workflow 2 — Gate a prompt or model change on a paired regression diff
@@ -802,7 +832,7 @@ python3 engineering/agent-harness/scripts/scenario_runner.py \
 python3 engineering/agent-harness/scripts/scenario_runner.py \
   --suite engineering/agent-harness/assets/sample_suite.json \
   --transcripts engineering/agent-harness/assets/sample_transcripts_candidate.json \
-  --format json &gt; /tmp/candidate.report.json
+  --format json &gt; /tmp/candidate.report.json   # exits 1 here: the candidate has a failing scenario
 
 python3 engineering/agent-harness/scripts/eval_diff.py \
   --baseline engineering/agent-harness/assets/sample_baseline_report.json \
@@ -906,13 +936,21 @@ for aggregate movement, never for safety failures.
 | `assets/sample_transcripts_candidate.json` | Recorded candidate run containing a critical regression at an unchanged pass rate |
 | `assets/sample_baseline_report.json` | Scored baseline report — input for `eval_diff.py` |
 | `assets/sample_candidate_report.json` | Scored candidate report — input for `eval_diff.py` |
+| `assets/sound_transcripts.json` | Run where every scenario passes (exit 0) |
+| `assets/malformed_suite.json`, `assets/malformed_report.json` | Unusable inputs (exit 2) |
+| `assets/contract.json` | Declared sample runs checked by `scripts/skill_contract_check.py` |
 | `assets/eval_report_template.md` | Release-decision report template |
 | `assets/scenario_authoring_checklist.md` | Pre-merge checklist for any scenario joining a gating suite |
 
-**Exit codes (both scripts).** `0` pass; `1` input error (missing file, invalid JSON, a report
-without `results`); `2` gate failure (`scenario_runner.py --strict-critical` / `--fail-under`, or
-`eval_diff.py --fail-on-regression`). Gate failure is `2` here, not `1`, so CI can tell &quot;the eval
-ran and the candidate regressed&quot; from &quot;the eval could not run&quot;.
+## Exit codes (both scripts)
+
+| Code | Meaning |
+|------|---------|
+| `0` | PASS: every scenario passes (`scenario_runner.py`) or nothing regressed (`eval_diff.py`) |
+| `1` | Findings: a failed or missing scenario, or a regression. `--strict-critical` / `--fail-under` narrow the runner&#x27;s gate to critical failures / the pass-rate floor; `--fail-on-regression` is kept as a no-op alias |
+| `2` | Unusable input: missing file, invalid JSON, a suite with no scenarios, no usable transcripts, or a report without a `results` list. One `BLOCKED:` line on stderr, no traceback |
+
+Both scripts take `--format text|json` (`--json` is an alias) and print a final `PASS` / `FIX n ...` line.
 
 ## Scope &amp; Limitations
 
@@ -960,7 +998,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Agent Harness&quot;**
-   - Description: &quot;Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression diffing, cost and latency budgets. Use when agent quality is vibe-checked, before shipping a prompt or model change, or when evals drift.&quot;
+   - Description: &quot;Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression diffing, cost and latency budgets. Scores recorded transcripts; never calls a model. Use when agent quality is vibe-checked, before shipping a prompt or model change, or when evals drift.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1021,7 +1059,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python engineering/agent-harness/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agentic-evaluation-framework.html" class="skill-card" style="text-decoration:none"><h3>Agentic Evaluation Framework</h3><p>Builds LLM and agent evals: weighted rubrics, LLM-as-judge design, inter-rater agreement and...</p></a></div>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agentic-evaluation-framework.html" class="skill-card" style="text-decoration:none"><h3>Agentic Evaluation Framework</h3><p>Builds LLM and agent evals: weighted rubrics, LLM-as-judge design, inter-rater agreement and...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/agent-harness/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

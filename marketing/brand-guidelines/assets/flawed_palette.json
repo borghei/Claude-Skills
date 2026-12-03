@@ -1,0 +1,6 @@
+{"colors": [
+ {"name": "Ink", "hex": "#111827", "role": "text"},
+ {"name": "Accent", "hex": "#F4B942", "role": "text"},
+ {"name": "Mint", "hex": "#9AE6B4", "role": "text"},
+ {"name": "Paper", "hex": "#FFFFFF", "role": "background"}
+]}

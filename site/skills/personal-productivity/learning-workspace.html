@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -510,7 +512,7 @@ python3 personal-productivity/learning-workspace/scripts/workspace_scaffolder.py
 ```bash
 # Before each session: due reviews, resume brief, honesty gate
 python3 personal-productivity/learning-workspace/scripts/review_scheduler.py \
-  --input personal-productivity/learning-workspace/assets/sample_learning_record_clean.json \
+  --input personal-productivity/learning-workspace/assets/sample_learning_record.json \
   --today 2026-11-08
 ```
 
@@ -521,7 +523,7 @@ python3 personal-productivity/learning-workspace/scripts/review_scheduler.py \
 | `workspace_scaffolder.py` | Spec JSON | Gate findings, then the workspace files and lesson 0001 |
 | `review_scheduler.py` | learning-record.json | Next review per item, due list, resume brief, gate findings |
 
-Both take `--format text|json`; the scheduler&#x27;s `--today` keeps runs reproducible.
+Both take `--format text|json` (`--json` is an alias); the scheduler&#x27;s `--today` keeps runs reproducible.
 
 ### Exit code contract
 
@@ -529,15 +531,23 @@ Both take `--format text|json`; the scheduler&#x27;s `--today` keeps runs reprod
 |---|---|---|
 | 0 | Spec valid (files written if `--output-dir`) | Record passes the gate |
 | 1 | Vague why, unobservable criteria, broken modules | Unearned `secure`, missing evidence, future review, unrechecked misconception |
-| 2 | Unreadable input, or files exist without `--force` | Unreadable or malformed record |
+| 2 | Unreadable or non-spec input (`{}`, wrong types), or files exist without `--force` | Unreadable, empty (no modules and no items) or malformed record |
+
+Real output of the flawed sample (exit 1; trimmed):
+
+```
+Learning record: Statistics for product A/B testing  (today 2026-11-08)  [FAIL]
+Findings (6):
+  [error] items.C1: marked secure with streak 1 and widest gap 1d; needs 3 spaced recalls incl. one 5+ days apart (fluency is not storage)
+  [error] items.C2: no evidence recorded — coverage is not learning
+  [error] misconceptions.X2: open with no recheck date — it will resurface in a later lesson
+```
 
 ```bash
 # Flawed record: exits 1 by design
 python3 personal-productivity/learning-workspace/scripts/review_scheduler.py \
-  --input personal-productivity/learning-workspace/assets/sample_learning_record.json --today 2026-11-08
+  --input personal-productivity/learning-workspace/assets/flawed_learning_record.json --today 2026-11-08
 ```
-
-## Workflow
 
 ### Session zero — set up the workspace [RECOMMENDED]
 
@@ -609,7 +619,8 @@ the record after every session with the lesson template&#x27;s checklist.
 | `scripts/` | The scaffolder and the review scheduler |
 | `assets/lesson-template.md` | Lesson plan with timings and the after-lesson checklist |
 | `assets/learning-record-entry-template.md` | JSON snippets for items, reviews, misconceptions, sessions |
-| `assets/sample_*.json` | Clean (exit 0) and flawed (exit 1) specs and records |
+| `assets/sample_*.json`, `flawed_*.json`, `malformed_*.json` | Sound (exit 0), flawed (exit 1) and unusable (exit 2) specs and records |
+| `assets/contract.json` | Runs verified by `scripts/skill_contract_check.py` |
 
 ## Reference Documentation
 
@@ -725,7 +736,7 @@ python3 personal-productivity/learning-workspace/scripts/workspace_scaffolder.py
 ```bash
 # Before each session: due reviews, resume brief, honesty gate
 python3 personal-productivity/learning-workspace/scripts/review_scheduler.py \
-  --input personal-productivity/learning-workspace/assets/sample_learning_record_clean.json \
+  --input personal-productivity/learning-workspace/assets/sample_learning_record.json \
   --today 2026-11-08
 ```
 
@@ -736,7 +747,7 @@ python3 personal-productivity/learning-workspace/scripts/review_scheduler.py \
 | `workspace_scaffolder.py` | Spec JSON | Gate findings, then the workspace files and lesson 0001 |
 | `review_scheduler.py` | learning-record.json | Next review per item, due list, resume brief, gate findings |
 
-Both take `--format text|json`; the scheduler&#x27;s `--today` keeps runs reproducible.
+Both take `--format text|json` (`--json` is an alias); the scheduler&#x27;s `--today` keeps runs reproducible.
 
 ### Exit code contract
 
@@ -744,15 +755,23 @@ Both take `--format text|json`; the scheduler&#x27;s `--today` keeps runs reprod
 |---|---|---|
 | 0 | Spec valid (files written if `--output-dir`) | Record passes the gate |
 | 1 | Vague why, unobservable criteria, broken modules | Unearned `secure`, missing evidence, future review, unrechecked misconception |
-| 2 | Unreadable input, or files exist without `--force` | Unreadable or malformed record |
+| 2 | Unreadable or non-spec input (`{}`, wrong types), or files exist without `--force` | Unreadable, empty (no modules and no items) or malformed record |
+
+Real output of the flawed sample (exit 1; trimmed):
+
+```
+Learning record: Statistics for product A/B testing  (today 2026-11-08)  [FAIL]
+Findings (6):
+  [error] items.C1: marked secure with streak 1 and widest gap 1d; needs 3 spaced recalls incl. one 5+ days apart (fluency is not storage)
+  [error] items.C2: no evidence recorded — coverage is not learning
+  [error] misconceptions.X2: open with no recheck date — it will resurface in a later lesson
+```
 
 ```bash
 # Flawed record: exits 1 by design
 python3 personal-productivity/learning-workspace/scripts/review_scheduler.py \
-  --input personal-productivity/learning-workspace/assets/sample_learning_record.json --today 2026-11-08
+  --input personal-productivity/learning-workspace/assets/flawed_learning_record.json --today 2026-11-08
 ```
-
-## Workflow
 
 ### Session zero — set up the workspace [RECOMMENDED]
 
@@ -824,7 +843,8 @@ the record after every session with the lesson template&#x27;s checklist.
 | `scripts/` | The scaffolder and the review scheduler |
 | `assets/lesson-template.md` | Lesson plan with timings and the after-lesson checklist |
 | `assets/learning-record-entry-template.md` | JSON snippets for items, reviews, misconceptions, sessions |
-| `assets/sample_*.json` | Clean (exit 0) and flawed (exit 1) specs and records |
+| `assets/sample_*.json`, `flawed_*.json`, `malformed_*.json` | Sound (exit 0), flawed (exit 1) and unusable (exit 2) specs and records |
+| `assets/contract.json` | Runs verified by `scripts/skill_contract_check.py` |
 
 ## Reference Documentation
 
@@ -933,7 +953,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 </div>
 <h3>Run Python Tools</h3>
 <pre><code>python personal-productivity/learning-workspace/scripts/tool_name.py --help</code></pre>
-  <h2>Python Tools</h2><div class="tool-item"><h4>Exit code contract</h4><p>| Code | Scaffolder | Scheduler |</p></div>
+  <h2>Python Tools</h2><div class="tool-item"><h4>Exit code contract</h4><p>| Code | Scaffolder | Scheduler |</p></div><div class="tool-item"><h4>Session zero — set up the workspace [RECOMMENDED]</h4><p>1. Interview for the mission until the answer is an outcome, not a topic.</p></div><div class="tool-item"><h4>Run a lesson [PROVEN]</h4><p>1. Run the scheduler; read the resume brief and warm-up list.</p></div><div class="tool-item"><h4>Check understanding [PROVEN]</h4><p>Use two or more check types per lesson; any single one can be passed on fluency alone.</p></div><div class="tool-item"><h4>Resume after a gap [RECOMMENDED]</h4><p>1. Run the scheduler. `restart_mode: rebuild` (21+ days) means no new material: retrieve</p></div>
   <h2>Quick Start</h2><pre><code># Gate a spec, then scaffold the workspace (refuses to overwrite without --force)
 python3 personal-productivity/learning-workspace/scripts/workspace_scaffolder.py \
   --input personal-productivity/learning-workspace/assets/sample_workspace_spec.json \
@@ -942,10 +962,10 @@ python3 personal-productivity/learning-workspace/scripts/workspace_scaffolder.py
 
 <pre><code># Before each session: due reviews, resume brief, honesty gate
 python3 personal-productivity/learning-workspace/scripts/review_scheduler.py \
-  --input personal-productivity/learning-workspace/assets/sample_learning_record_clean.json \
+  --input personal-productivity/learning-workspace/assets/sample_learning_record.json \
   --today 2026-11-08
 </code></pre>
-  <h2>Related Skills in Personal Productivity</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/calendar-prep.html" class="skill-card" style="text-decoration:none"><h3>Calendar Prep</h3><p>Generate one-page meeting briefings from structured input (attendees, prior context, decisions...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/capture.html" class="skill-card" style="text-decoration:none"><h3>Capture</h3><p>Build a trusted capture-and-triage front door so no commitment lives in your head. Use when open...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/deep-work.html" class="skill-card" style="text-decoration:none"><h3>Deep Work</h3><p>Protect, design, and measure focused work — block defence, session structure, interruption...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/domain-name-brainstormer.html" class="skill-card" style="text-decoration:none"><h3>Domain Name Brainstormer</h3><p>Generate and score candidate brand, product, and domain names for memorability and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/email-triage.html" class="skill-card" style="text-decoration:none"><h3>Email Triage</h3><p>Classify a batch of emails into action categories (reply now, reply later, archive, delete,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/investor-update-generator.html" class="skill-card" style="text-decoration:none"><h3>Investor Update Generator</h3><p>Validate a monthly investor update against a rubric of strong-update sections (transparency,...</p></a></div>
+  <h2>Related Skills in Personal Productivity</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/calendar-prep.html" class="skill-card" style="text-decoration:none"><h3>Calendar Prep</h3><p>Render a one-page meeting briefing from structured JSON (attendees, prior context, decisions...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/capture.html" class="skill-card" style="text-decoration:none"><h3>Capture</h3><p>Triage a capture log (JSON or markdown bullets) into action / project / reference / someday /...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/deep-work.html" class="skill-card" style="text-decoration:none"><h3>Deep Work</h3><p>Measures calendar fragmentation (longest free block, deep-work ratio, one proposed meeting move)...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/domain-name-brainstormer.html" class="skill-card" style="text-decoration:none"><h3>Domain Name Brainstormer</h3><p>Generate and score candidate brand, product, and domain names for memorability and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/email-triage.html" class="skill-card" style="text-decoration:none"><h3>Email Triage</h3><p>Classify a batch of emails into action categories (reply now, reply later, archive, delete,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/investor-update-generator.html" class="skill-card" style="text-decoration:none"><h3>Investor Update Generator</h3><p>Check a draft monthly investor update for missing sections, thin metrics, no runway figure,...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/personal-productivity/learning-workspace/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

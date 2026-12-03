@@ -1,241 +1,151 @@
 #!/usr/bin/env python3
-"""
-Copy Editing Readability Scorer
+"""Readability checks for marketing copy.
 
-Scores content for editorial readability including Flesch Reading Ease,
-sentence complexity, paragraph structure, passive voice rate, filler
-word density, and web-optimized formatting checks.
+Reports Flesch Reading Ease and grade level as metrics, then findings that quote the
+offending sentence or paragraph with a concrete fix: sentences over 30 words, passive
+voice, filler words, weak verbs, paragraphs over 5 sentences, long stretches without
+a heading. No composite score: a weighted score cannot be validated, so findings only.
 
 Usage:
-    python readability_scorer.py article.md
-    python readability_scorer.py article.md --json
-    python readability_scorer.py article.md --verbose
-"""
+    python3 scripts/readability_scorer.py article.md
+    python3 scripts/readability_scorer.py article.md --format json
+    cat article.md | python3 scripts/readability_scorer.py -
 
+Exit codes: 0 clean, 1 findings, 2 unusable input (missing, binary, under 30 words, not prose).
+"""
 import argparse
 import json
-import math
 import re
 import sys
-from pathlib import Path
+
+from copy_common import (InputError, add_format_args, context, count_syllables, load_text, quote,
+                         split_sentences, strip_markdown, want_json)
+
+FILLER = ["very", "really", "extremely", "incredibly", "quite", "rather", "somewhat", "just",
+          "actually", "basically", "essentially", "literally", "simply", "totally",
+          "absolutely", "definitely"]
+WEAK = {"utilize": "use", "utilise": "use", "implement": "set up", "leverage": "use",
+        "facilitate": "help", "optimize": "improve", "streamline": "simplify",
+        "enhance": "improve", "maximize": "increase", "synergize": "work together"}
+PASSIVE = re.compile(r"\b(is|are|was|were|been|being|be)\s+(\w+ed|\w+en|built|made|done|run|sent|set|shown|given|written)\b", re.I)
+IRREGULAR_NOT_PASSIVE = {"been", "open", "even", "often", "seven", "eleven", "green", "then", "listen", "happen"}
+
+# Thresholds are editorial heuristics (web copy), not published benchmarks, except Flesch bands
+# which follow the standard Flesch Reading Ease table (Flesch, 1948).
+LONG_SENTENCE = 30
+LONG_PARAGRAPH = 5
+WORDS_PER_HEADING = 400
+FLESCH_FLOOR = 40
 
 
-def strip_formatting(text):
-    """Remove markdown formatting."""
-    t = re.sub(r'^#{1,6}\s+', '', text, flags=re.MULTILINE)
-    t = re.sub(r'\*\*([^*]+)\*\*', r'\1', t)
-    t = re.sub(r'\*([^*]+)\*', r'\1', t)
-    t = re.sub(r'```.*?```', '', t, flags=re.DOTALL)
-    t = re.sub(r'`[^`]+`', '', t)
-    t = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', t)
-    t = re.sub(r'^\|.*\|$', '', t, flags=re.MULTILINE)
-    return t.strip()
+def split_long(sentence):
+    m = re.search(r",\s+(and|but|so|which|because|while)\s+", sentence)
+    if m:
+        a, b = sentence[: m.start()], sentence[m.end():]
+        return f'{quote(a + ".", 400)} + {quote(b[0].upper() + b[1:], 400)}'
+    m = re.search(r";\s+", sentence)
+    if m:
+        return f'{quote(sentence[: m.start()] + ".", 400)} + {quote(sentence[m.end():][:1].upper() + sentence[m.end():][1:], 400)}'
+    return "split at the second clause; one idea per sentence"
 
 
-def count_syllables(word):
-    """Estimate syllables."""
-    w = word.lower().strip('.,!?;:()[]"\'-')
-    if len(w) <= 3:
-        return 1
-    count = 0
-    prev = False
-    for c in w:
-        v = c in 'aeiouy'
-        if v and not prev:
-            count += 1
-        prev = v
-    if w.endswith('e') and count > 1:
-        count -= 1
-    return max(count, 1)
-
-
-def sentences(text):
-    """Get sentences."""
-    return [s.strip() for s in re.split(r'(?<=[.!?])\s+', text) if s.strip() and len(s.split()) >= 3]
-
-
-def flesch(words, sents, syls):
-    """Flesch Reading Ease."""
-    if words == 0 or sents == 0:
-        return 0
-    return round(206.835 - 1.015 * (words / sents) - 84.6 * (syls / words), 1)
-
-
-FILLER_WORDS = [
-    'very', 'really', 'extremely', 'incredibly', 'quite', 'rather',
-    'somewhat', 'just', 'actually', 'basically', 'essentially',
-    'literally', 'simply', 'totally', 'absolutely', 'definitely',
-]
-
-WEAK_VERBS = [
-    'utilize', 'implement', 'leverage', 'facilitate', 'optimize',
-    'streamline', 'enhance', 'maximize', 'synergize',
-]
-
-
-def analyze(text):
-    """Full readability analysis."""
-    clean = strip_formatting(text)
+def analyze(raw):
+    clean = strip_markdown(raw)
     words = clean.split()
-    wc = len(words)
-    sents = sentences(clean)
-    sc = len(sents)
+    sents = split_sentences(clean)
+    findings = []
+    wc, sc = len(words), len(sents)
+    if sc == 0:
+        raise InputError("no sentences found (need punctuation-terminated prose)")
     syls = sum(count_syllables(w) for w in words)
+    fre = round(206.835 - 1.015 * (wc / sc) - 84.6 * (syls / wc), 1)
+    fkg = round(0.39 * (wc / sc) + 11.8 * (syls / wc) - 15.59, 1)
+    avg = round(wc / sc, 1)
 
-    fre = flesch(wc, sc, syls)
-    fkg = round(0.39 * (wc / max(sc, 1)) + 11.8 * (syls / max(wc, 1)) - 15.59, 1) if wc > 0 else 0
+    if fre < FLESCH_FLOOR:
+        findings.append({"rule": "flesch", "severity": "medium",
+                         "quote": f"Flesch Reading Ease {fre}",
+                         "threshold": f"below {FLESCH_FLOOR} reads as difficult (Flesch table); web copy usually targets 50+ (heuristic)",
+                         "fix": "shorten the longest sentences and swap multi-syllable words for plain ones"})
 
-    # Sentence analysis
-    lengths = [len(s.split()) for s in sents] if sents else [0]
-    avg_sent = round(sum(lengths) / max(len(lengths), 1), 1)
-    std_sent = round(math.sqrt(sum((l - avg_sent) ** 2 for l in lengths) / max(len(lengths), 1)), 1) if len(lengths) > 1 else 0
-    long_sents = sum(1 for l in lengths if l > 30)
+    for s in sents:
+        n = len(s.split())
+        if n > LONG_SENTENCE:
+            findings.append({"rule": "long_sentence", "severity": "high", "quote": quote(s),
+                             "threshold": f"{n} words, limit {LONG_SENTENCE} (heuristic)",
+                             "fix": "split: " + split_long(s)})
+        for m in PASSIVE.finditer(s):
+            if m.group(2).lower() in IRREGULAR_NOT_PASSIVE:
+                continue
+            findings.append({"rule": "passive_voice", "severity": "medium", "quote": quote(s),
+                             "threshold": f'passive construction "{m.group(0)}" (heuristic detector)',
+                             "fix": "name the actor and use an active verb, e.g. 'The system generates reports' instead of 'Reports are generated'"})
+            break
 
-    # Passive voice
-    passive = sum(1 for s in sents if re.search(r'\b(is|are|was|were|been|being)\s+\w+(ed|en)\b', s, re.I))
-    passive_rate = round(passive / max(sc, 1) * 100, 1)
+    for w in FILLER:
+        for m in re.finditer(r"\b" + w + r"\b", clean, re.I):
+            findings.append({"rule": "filler_word", "severity": "low",
+                             "quote": quote(context(clean, m.start(), m.end(), 40), 140),
+                             "threshold": f'filler word "{w}"',
+                             "fix": f'delete "{w}"; if the sentence loses meaning, replace it with a number or fact'})
+    for w, rep in WEAK.items():
+        for m in re.finditer(r"\b" + w + r"(s|d)?\b", clean, re.I):
+            findings.append({"rule": "weak_verb", "severity": "low",
+                             "quote": quote(context(clean, m.start(), m.end(), 40), 140),
+                             "threshold": f'weak verb "{m.group(0)}"',
+                             "fix": f'replace with "{rep}"'})
 
-    # Filler words
-    filler_count = sum(len(re.findall(r'\b' + w + r'\b', clean, re.I)) for w in FILLER_WORDS)
-    filler_per_1000 = round(filler_count / max(wc, 1) * 1000, 1)
+    paras = [p.strip() for p in re.split(r"\n\s*\n", clean) if p.strip()]
+    for p in paras:
+        k = len(split_sentences(p))
+        if k > LONG_PARAGRAPH:
+            first = split_sentences(p)[0]
+            findings.append({"rule": "long_paragraph", "severity": "medium", "quote": quote(first),
+                             "threshold": f"{k} sentences, limit {LONG_PARAGRAPH} (web-copy heuristic)",
+                             "fix": f"break after sentence {k // 2} into a second paragraph"})
 
-    # Weak verbs
-    weak_count = sum(len(re.findall(r'\b' + w + r'\b', clean, re.I)) for w in WEAK_VERBS)
+    headings = len(re.findall(r"^#{1,6}\s+", raw, re.M))
+    wph = round(wc / max(headings, 1))
+    if wc > WORDS_PER_HEADING and wph > WORDS_PER_HEADING:
+        findings.append({"rule": "heading_frequency", "severity": "low",
+                         "quote": f"{wc} words, {headings} headings",
+                         "threshold": f"one heading per {wph} words, limit {WORDS_PER_HEADING} (heuristic)",
+                         "fix": f"add a subheading about every {WORDS_PER_HEADING} words"})
 
-    # Paragraphs
-    paras = [p.strip() for p in re.split(r'\n\s*\n', clean) if p.strip()]
-    para_sents = [len(sentences(p)) for p in paras]
-    long_paras = sum(1 for c in para_sents if c > 5)
-
-    # Subheading frequency
-    headings = len(re.findall(r'^#{1,6}\s+', text, re.MULTILINE))
-    words_per_heading = round(wc / max(headings, 1))
-
-    # Score
-    score = 0
-    checks = {}
-
-    # Flesch (25 pts)
-    if 55 <= fre <= 75:
-        score += 25
-        checks["flesch"] = ("PASS", f"Flesch: {fre} (web-friendly range)")
-    elif 45 <= fre <= 80:
-        score += 15
-        checks["flesch"] = ("PASS", f"Flesch: {fre} (acceptable)")
-    else:
-        score += 5
-        checks["flesch"] = ("FAIL", f"Flesch: {fre} (target 60-70)")
-
-    # Sentence length (20 pts)
-    if 12 <= avg_sent <= 22:
-        score += 20
-        checks["sentence_length"] = ("PASS", f"Avg {avg_sent} words/sentence")
-    else:
-        score += 8
-        checks["sentence_length"] = ("FAIL", f"Avg {avg_sent} words/sentence (target 15-20)")
-
-    # Sentence variety (15 pts)
-    if std_sent >= 5:
-        score += 15
-        checks["sentence_variety"] = ("PASS", f"Good variety (std dev {std_sent})")
-    elif std_sent >= 3:
-        score += 10
-        checks["sentence_variety"] = ("PASS", f"Moderate variety (std dev {std_sent})")
-    else:
-        score += 3
-        checks["sentence_variety"] = ("FAIL", f"Low variety (std dev {std_sent}, target >5)")
-
-    # Passive voice (15 pts)
-    if passive_rate < 10:
-        score += 15
-        checks["passive_voice"] = ("PASS", f"Passive: {passive_rate}%")
-    elif passive_rate < 20:
-        score += 8
-        checks["passive_voice"] = ("FAIL", f"Passive: {passive_rate}% (target <10%)")
-    else:
-        score += 3
-        checks["passive_voice"] = ("FAIL", f"Passive: {passive_rate}% (excessive)")
-
-    # Filler words (10 pts)
-    if filler_per_1000 < 5:
-        score += 10
-        checks["filler_words"] = ("PASS", f"{filler_count} filler words ({filler_per_1000}/1000)")
-    else:
-        score += 3
-        checks["filler_words"] = ("FAIL", f"{filler_count} filler words ({filler_per_1000}/1000)")
-
-    # Paragraph length (10 pts)
-    if long_paras == 0:
-        score += 10
-        checks["paragraph_length"] = ("PASS", "All paragraphs under 5 sentences")
-    else:
-        score += 3
-        checks["paragraph_length"] = ("FAIL", f"{long_paras} paragraphs exceed 5 sentences")
-
-    # Formatting (5 pts)
-    if words_per_heading <= 350:
-        score += 5
-        checks["heading_frequency"] = ("PASS", f"Heading every ~{words_per_heading} words")
-    else:
-        checks["heading_frequency"] = ("FAIL", f"Heading every ~{words_per_heading} words (target <350)")
-
-    return {
-        "word_count": wc,
-        "sentence_count": sc,
-        "score": min(score, 100),
-        "flesch_reading_ease": fre,
-        "flesch_kincaid_grade": fkg,
-        "avg_sentence_length": avg_sent,
-        "sentence_std_dev": std_sent,
-        "long_sentences": long_sents,
-        "passive_voice_rate": passive_rate,
-        "filler_word_count": filler_count,
-        "weak_verb_count": weak_count,
-        "long_paragraphs": long_paras,
-        "words_per_heading": words_per_heading,
-        "checks": checks,
-    }
+    return {"words": wc, "sentences": sc, "paragraphs": len(paras), "headings": headings,
+            "flesch_reading_ease": fre, "flesch_kincaid_grade": fkg,
+            "avg_sentence_length": avg, "findings": findings}
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Score readability for copy editing")
-    parser.add_argument("file", help="Content file")
-    parser.add_argument("--json", action="store_true")
-    parser.add_argument("--verbose", action="store_true")
-    args = parser.parse_args()
-
-    fp = Path(args.file)
-    if not fp.exists():
-        print(f"Error: {fp} not found", file=sys.stderr)
-        sys.exit(1)
-
-    text = fp.read_text(encoding="utf-8", errors="replace")
-    result = analyze(text)
-    result["file"] = str(fp)
-
-    grade = "A" if result["score"] >= 80 else "B" if result["score"] >= 65 else "C" if result["score"] >= 50 else "D"
-
-    if args.json:
-        # Convert checks tuples to dicts for JSON
-        result["checks"] = {k: {"status": v[0], "detail": v[1]} for k, v in result["checks"].items()}
-        print(json.dumps(result, indent=2))
+    ap = argparse.ArgumentParser(description="Readability findings for marketing copy.")
+    ap.add_argument("file", nargs="?", help="text/markdown file, or - for stdin")
+    ap.add_argument("--input", help="same as the positional file")
+    add_format_args(ap)
+    args = ap.parse_args()
+    path = args.input or args.file
+    try:
+        if not path:
+            raise InputError("no input: pass a file path or - for stdin")
+        raw, label = load_text(path)
+        res = analyze(raw)
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        sys.exit(2)
+    res["file"] = label
+    n = len(res["findings"])
+    res["verdict"] = "PASS" if n == 0 else f"FIX {n} issues"
+    if want_json(args):
+        print(json.dumps(res, indent=2))
     else:
-        print(f"\n{'='*55}")
-        print(f"  READABILITY: {result['score']}/100 (Grade: {grade})")
-        print(f"{'='*55}")
-        print(f"  Words: {result['word_count']} | Sentences: {result['sentence_count']}")
-        print(f"  Flesch: {result['flesch_reading_ease']} | Grade: {result['flesch_kincaid_grade']}")
-
-        for key, (status, detail) in result["checks"].items():
-            print(f"  [{status}] {detail}")
-
-        if args.verbose:
-            print(f"\n  Details:")
-            print(f"    Long sentences (>30 words): {result['long_sentences']}")
-            print(f"    Weak verbs: {result['weak_verb_count']}")
-            print(f"    Filler words: {result['filler_word_count']}")
-
-        print()
+        print(f"Read {label}: {res['words']} words, {res['sentences']} sentences, "
+              f"{res['paragraphs']} paragraphs, {res['headings']} headings")
+        print(f"Flesch Reading Ease {res['flesch_reading_ease']} | grade {res['flesch_kincaid_grade']} | "
+              f"avg {res['avg_sentence_length']} words/sentence")
+        for f in res["findings"]:
+            print(f"\n[{f['severity']}] {f['rule']}: {f['quote']}\n  Rule: {f['threshold']}\n  Fix: {f['fix']}")
+        print(f"\n{res['verdict']}")
+    sys.exit(1 if n else 0)
 
 
 if __name__ == "__main__":

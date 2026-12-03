@@ -1,13 +1,21 @@
 #!/usr/bin/env python3
-"""Event Schema Checker - Validate analytics event names and parameters against a taxonomy.
+"""Event Schema Checker - validate analytics events against a taxonomy.
 
-Checks event names follow naming conventions (snake_case, noun_verb),
-validates required parameters per event type, and detects PII leaks.
+Input: JSON file with a list of events, or {"events": [...]}. Each event is
+{"event": "name", "params": {...}} (also accepts "name"/"parameters").
+Checks: snake_case noun_verb names, required parameters per event, value without
+currency, PII in parameter names and values (emails, phone numbers, SSNs, card
+numbers that pass the Luhn check, IPv4 addresses). The built-in SaaS schema is a
+starting taxonomy (internal convention); override it with --schema, print it with
+--generate-schema.
+
+Exit codes: 0 no errors or warnings (info notes allowed), 1 findings,
+2 unusable input (missing/invalid file, no events, wrong shape).
 
 Usage:
-    python event_schema_checker.py events.json
-    python event_schema_checker.py events.json --json
-    python event_schema_checker.py --generate-schema > schema.json
+    python3 scripts/event_schema_checker.py assets/flawed_events.json
+    python3 scripts/event_schema_checker.py events.json --schema my_schema.json --format json
+    python3 scripts/event_schema_checker.py --generate-schema > schema.json
 """
 
 import argparse
@@ -15,8 +23,6 @@ import json
 import re
 import sys
 
-
-# Default SaaS event schema
 DEFAULT_SCHEMA = {
     "naming_rules": {
         "case": "snake_case",
@@ -53,14 +59,14 @@ DEFAULT_SCHEMA = {
     },
 }
 
-# PII detection patterns
 PII_PATTERNS = {
-    "email": re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"),
-    "phone": re.compile(r"(\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}"),
-    "ssn": re.compile(r"\b\d{3}-\d{2}-\d{4}\b"),
-    "credit_card": re.compile(r"\b\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}\b"),
-    "ip_address": re.compile(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b"),
+    "email": re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
+    # needs separators or a leading + so plain ids/timestamps are not flagged
+    "phone": re.compile(r"(?<![\w.])(?:\+\d{1,3}[ .-]?)?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}(?!\w)"),
+    "ssn": re.compile(r"(?<!\d)\d{3}-\d{2}-\d{4}(?!\d)"),
+    "ipv4": re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])"),
 }
+CARD = re.compile(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)")
 
 PII_PARAM_NAMES = {
     "email", "mail", "e_mail", "user_email", "customer_email",
@@ -73,320 +79,187 @@ PII_PARAM_NAMES = {
 }
 
 
-def check_naming_convention(event_name):
-    """Check if event name follows snake_case noun_verb convention."""
+class InputError(Exception):
+    pass
+
+
+def luhn(digits):
+    total, alt = 0, False
+    for ch in reversed(digits):
+        d = int(ch)
+        if alt:
+            d = d * 2 - 9 if d * 2 > 9 else d * 2
+        total += d
+        alt = not alt
+    return total % 10 == 0
+
+
+def mask(s):
+    s = str(s)
+    return s[:2] + "***" + s[-2:] if len(s) > 6 else "***"
+
+
+def normalize_name(name):
+    n = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name.strip())
+    n = re.sub(r"[\s\-]+", "_", n).lower()
+    return re.sub(r"_+", "_", n)
+
+
+def check_naming(name, schema):
     issues = []
-
-    # Check snake_case
-    if event_name != event_name.lower():
-        issues.append({
-            "type": "naming",
-            "severity": "error",
-            "message": f"Event '{event_name}' is not lowercase snake_case",
-            "suggestion": event_name.lower(),
-        })
-
-    if "-" in event_name:
-        issues.append({
-            "type": "naming",
-            "severity": "error",
-            "message": f"Event '{event_name}' uses hyphens instead of underscores",
-            "suggestion": event_name.replace("-", "_"),
-        })
-
-    if " " in event_name:
-        issues.append({
-            "type": "naming",
-            "severity": "error",
-            "message": f"Event '{event_name}' contains spaces",
-            "suggestion": event_name.replace(" ", "_").lower(),
-        })
-
-    # Check camelCase
-    if re.match(r"^[a-z]+[A-Z]", event_name):
-        issues.append({
-            "type": "naming",
-            "severity": "error",
-            "message": f"Event '{event_name}' appears to be camelCase",
-            "suggestion": re.sub(r"([A-Z])", r"_\1", event_name).lower(),
-        })
-
-    # Check noun_verb pattern (last segment should be a verb)
-    parts = event_name.lower().split("_")
+    if not re.fullmatch(r"[a-z][a-z0-9]*(_[a-z0-9]+)*", name):
+        fixed = normalize_name(name)
+        issues.append(("error", "naming", f"'{name}' is not lowercase snake_case", f"rename to '{fixed}'", name))
+        name = fixed
+    parts = name.split("_")
+    verbs = set(schema.get("naming_rules", {}).get("allowed_verbs", []))
     if len(parts) < 2:
-        issues.append({
-            "type": "naming",
-            "severity": "warning",
-            "message": f"Event '{event_name}' should follow noun_verb pattern (e.g., 'form_submitted')",
-        })
-
+        issues.append(("warning", "naming", f"'{name}' is a single word; use noun_verb (e.g. 'form_submitted')",
+                       f"rename to '{name}_<verb>' with a verb from the allowed list", name))
+    elif verbs and parts[-1] not in verbs:
+        issues.append(("warning", "naming",
+                       f"'{name}' does not end in an allowed past-tense verb (schema allowed_verbs)",
+                       f"end with one of: {', '.join(sorted(verbs)[:8])}, ...", name))
     return issues
 
 
 def check_pii(params):
-    """Check event parameters for potential PII."""
     issues = []
-
     for key, value in params.items():
-        # Check param name
-        if key.lower() in PII_PARAM_NAMES:
-            issues.append({
-                "type": "pii",
-                "severity": "error",
-                "message": f"Parameter name '{key}' likely contains PII. Remove or hash before sending.",
-                "param": key,
-            })
-
-        # Check param value for PII patterns
-        if isinstance(value, str):
-            for pii_type, pattern in PII_PATTERNS.items():
-                if pattern.search(value):
-                    issues.append({
-                        "type": "pii",
-                        "severity": "error",
-                        "message": f"Parameter '{key}' value appears to contain {pii_type}: '{value[:20]}...'",
-                        "param": key,
-                        "pii_type": pii_type,
-                    })
-
+        if str(key).lower() in PII_PARAM_NAMES:
+            issues.append(("error", "pii", f"parameter name '{key}' is a PII field",
+                           f"remove '{key}' or send a hashed/internal id (e.g. user_id)", key))
+        if isinstance(value, (str, int)) and not isinstance(value, bool):
+            s = str(value)
+            found = set()
+            for kind, pat in PII_PATTERNS.items():
+                for m in pat.finditer(s):
+                    if kind == "ipv4" and any(int(x) > 255 for x in m.group().split(".")):
+                        continue
+                    found.add((kind, m.group()))
+            for m in CARD.finditer(s):
+                digits = re.sub(r"\D", "", m.group())
+                if 13 <= len(digits) <= 19 and luhn(digits):
+                    found.add(("card number", m.group()))
+            for kind, hit in sorted(found):
+                issues.append(("error", "pii", f"parameter '{key}' holds a {kind}: {mask(hit)}",
+                               f"drop '{key}' or hash it before sending; never send raw {kind}s to analytics", key))
     return issues
 
 
-def check_schema_compliance(event_name, params, schema):
-    """Check if event parameters match the expected schema."""
+def check_schema(name, params, schema):
     issues = []
     events = schema.get("events", {})
-
-    if event_name not in events:
-        issues.append({
-            "type": "schema",
-            "severity": "info",
-            "message": f"Event '{event_name}' is not in the defined schema. This may be intentional.",
-        })
-        return issues
-
-    event_def = events[event_name]
-
-    # Check required params
-    for req_param in event_def.get("required_params", []):
-        if req_param not in params:
-            issues.append({
-                "type": "schema",
-                "severity": "error",
-                "message": f"Event '{event_name}' missing required parameter: '{req_param}'",
-                "param": req_param,
-            })
-
-    # Check for unknown params
-    known_params = set(event_def.get("required_params", []) + event_def.get("optional_params", []))
-    known_params.update(schema.get("global_params", {}).get("required_when_authenticated", []))
-    known_params.update(["currency", "value"])  # Common global params
-
-    for key in params:
-        if key not in known_params:
-            issues.append({
-                "type": "schema",
-                "severity": "info",
-                "message": f"Event '{event_name}' has undocumented parameter: '{key}'",
-                "param": key,
-            })
-
-    # Check value/currency pairing
-    global_params = schema.get("global_params", {})
-    if "value" in params and "currency" not in params:
-        if "currency" in global_params.get("required_with_value", []):
-            issues.append({
-                "type": "schema",
-                "severity": "error",
-                "message": f"Event '{event_name}' has 'value' without 'currency'",
-            })
-
+    gp = schema.get("global_params", {})
+    if name in events:
+        d = events[name]
+        for rp in d.get("required_params", []):
+            if rp not in params:
+                issues.append(("error", "schema", f"'{name}' is missing required parameter '{rp}'",
+                               f"add \"{rp}\" to params", rp))
+        known = set(d.get("required_params", []) + d.get("optional_params", []))
+        known.update(gp.get("required_when_authenticated", []))
+        known.update(["currency", "value"])
+        for k in params:
+            if k not in known:
+                issues.append(("info", "schema", f"'{name}' sends undocumented parameter '{k}'",
+                               f"add '{k}' to the schema's optional_params or remove it", k))
+    else:
+        issues.append(("info", "schema", f"'{name}' is not in the schema",
+                       "add it to the schema (--schema) if intentional", name))
+    if "value" in params and "currency" not in params and "currency" in gp.get("required_with_value", []):
+        issues.append(("error", "schema", f"'{name}' has value={params['value']!r} without currency",
+                       "add \"currency\": \"USD\" (ISO 4217 code) to params", "currency"))
     return issues
 
 
-def validate_events(events_data, schema=None):
-    """Validate a list of events against naming conventions and schema."""
-    if schema is None:
-        schema = DEFAULT_SCHEMA
-
-    all_issues = []
-    event_counts = {}
-
-    for i, event in enumerate(events_data):
-        event_name = event.get("event", event.get("name", ""))
-        params = event.get("params", event.get("parameters", {}))
-
-        if not event_name:
-            all_issues.append({
-                "type": "structure",
-                "severity": "error",
-                "message": f"Event at index {i} has no event name",
-                "event_index": i,
-            })
+def validate(events, schema):
+    out, counts = [], {}
+    for i, ev in enumerate(events):
+        if not isinstance(ev, dict):
+            raise InputError(f"event {i} is not an object: {ev!r}")
+        name = ev.get("event", ev.get("name"))
+        params = ev.get("params", ev.get("parameters", {}))
+        if params is None:
+            params = {}
+        if not isinstance(params, dict):
+            raise InputError(f"event {i} ('{name}'): params must be an object, got {type(params).__name__}")
+        if not isinstance(name, str) or not name.strip():
+            out.append({"severity": "error", "type": "structure", "event": None, "event_index": i,
+                        "found": None, "rule": "event has no name", "fix": 'add "event": "<noun_verb>"'})
             continue
-
-        # Track event counts for duplicate detection
-        event_counts[event_name] = event_counts.get(event_name, 0) + 1
-
-        # Naming convention checks
-        naming_issues = check_naming_convention(event_name)
-        for issue in naming_issues:
-            issue["event"] = event_name
-            issue["event_index"] = i
-        all_issues.extend(naming_issues)
-
-        # PII checks
-        pii_issues = check_pii(params)
-        for issue in pii_issues:
-            issue["event"] = event_name
-            issue["event_index"] = i
-        all_issues.extend(pii_issues)
-
-        # Schema compliance checks
-        schema_issues = check_schema_compliance(event_name, params, schema)
-        for issue in schema_issues:
-            issue["event"] = event_name
-            issue["event_index"] = i
-        all_issues.extend(schema_issues)
-
-    return all_issues, event_counts
+        counts[name] = counts.get(name, 0) + 1
+        for sev, typ, rule, fix, found in (check_naming(name, schema) + check_pii(params) + check_schema(name, params, schema)):
+            out.append({"severity": sev, "type": typ, "event": name, "event_index": i,
+                        "found": found, "rule": rule, "fix": fix})
+    return out, counts
 
 
-def format_report(all_issues, event_counts, total_events):
-    """Format human-readable report."""
-    errors = [i for i in all_issues if i["severity"] == "error"]
-    warnings = [i for i in all_issues if i["severity"] == "warning"]
-    infos = [i for i in all_issues if i["severity"] == "info"]
-
-    lines = []
-    lines.append("=" * 60)
-    lines.append("EVENT SCHEMA VALIDATION REPORT")
-    lines.append("=" * 60)
-    lines.append(f"Events checked:  {total_events}")
-    lines.append(f"Unique events:   {len(event_counts)}")
-    lines.append(f"Errors:          {len(errors)}")
-    lines.append(f"Warnings:        {len(warnings)}")
-    lines.append(f"Info:            {len(infos)}")
-    lines.append("")
-
-    if errors:
-        lines.append("--- ERRORS ---")
-        for issue in errors:
-            event_label = issue.get("event", "unknown")
-            lines.append(f"  [{event_label}] {issue['message']}")
-            if "suggestion" in issue:
-                lines.append(f"    Suggestion: {issue['suggestion']}")
-        lines.append("")
-
-    if warnings:
-        lines.append("--- WARNINGS ---")
-        for issue in warnings:
-            event_label = issue.get("event", "unknown")
-            lines.append(f"  [{event_label}] {issue['message']}")
-        lines.append("")
-
-    if infos:
-        lines.append("--- INFO ---")
-        for issue in infos:
-            event_label = issue.get("event", "unknown")
-            lines.append(f"  [{event_label}] {issue['message']}")
-        lines.append("")
-
-    pii_count = len([i for i in all_issues if i.get("type") == "pii"])
-    if pii_count > 0:
-        lines.append(f"PII ALERT: {pii_count} potential PII violations detected!")
-        lines.append("")
-
-    score = max(0, 100 - (len(errors) * 10) - (len(warnings) * 3) - (len(infos) * 1))
-    lines.append(f"Schema Compliance Score: {score}/100")
-
+def render_text(res):
+    lines = [f"Read: {res['total_events']} events, {res['unique_events']} unique"]
+    for sev in ("error", "warning", "info"):
+        group = [i for i in res["issues"] if i["severity"] == sev]
+        if not group:
+            continue
+        lines.append(f"\n{sev.upper()} ({len(group)})")
+        for i in group:
+            lines.append(f"  [{i['event']} #{i['event_index']}] {i['rule']}")
+            lines.append(f"      fix: {i['fix']}")
+    lines += ["", res["verdict"]]
     return "\n".join(lines)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Validate analytics event names and parameters against a taxonomy"
-    )
-    parser.add_argument(
-        "input",
-        nargs="?",
-        help="JSON file containing events array",
-    )
-    parser.add_argument(
-        "--schema",
-        help="Custom schema JSON file (default: built-in SaaS schema)",
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="json_output",
-        help="Output results in JSON format",
-    )
-    parser.add_argument(
-        "--generate-schema",
-        action="store_true",
-        help="Print the default schema as JSON for customization",
-    )
-    args = parser.parse_args()
-
+    ap = argparse.ArgumentParser(description="Validate analytics events against a taxonomy")
+    ap.add_argument("input", nargs="?", help="JSON file with an events array")
+    ap.add_argument("--schema", help="custom schema JSON (default: built-in SaaS schema)")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", dest="json_alias", help="alias for --format json")
+    ap.add_argument("--generate-schema", action="store_true", help="print the default schema as JSON")
+    args = ap.parse_args()
+    fmt = "json" if args.json_alias else args.format
     if args.generate_schema:
         print(json.dumps(DEFAULT_SCHEMA, indent=2))
-        sys.exit(0)
-
-    if not args.input:
-        parser.print_help()
-        sys.exit(1)
-
-    # Load events
+        return 0
     try:
-        with open(args.input, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON: {e}", file=sys.stderr)
-        sys.exit(1)
+        if not args.input:
+            raise InputError("give an events JSON file")
 
-    events = data if isinstance(data, list) else data.get("events", [])
-
-    # Load custom schema
-    schema = DEFAULT_SCHEMA
-    if args.schema:
-        try:
-            with open(args.schema, "r", encoding="utf-8") as f:
-                schema = json.load(f)
-        except Exception as e:
-            print(f"Error loading schema: {e}", file=sys.stderr)
-            sys.exit(1)
-
-    all_issues, event_counts = validate_events(events, schema)
-
-    if args.json_output:
-        result = {
-            "total_events": len(events),
-            "unique_events": len(event_counts),
-            "event_counts": event_counts,
-            "total_issues": len(all_issues),
-            "errors": len([i for i in all_issues if i["severity"] == "error"]),
-            "warnings": len([i for i in all_issues if i["severity"] == "warning"]),
-            "info": len([i for i in all_issues if i["severity"] == "info"]),
-            "pii_violations": len([i for i in all_issues if i.get("type") == "pii"]),
-            "score": max(
-                0,
-                100
-                - len([i for i in all_issues if i["severity"] == "error"]) * 10
-                - len([i for i in all_issues if i["severity"] == "warning"]) * 3
-                - len([i for i in all_issues if i["severity"] == "info"]) * 1,
-            ),
-            "issues": all_issues,
-        }
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_report(all_issues, event_counts, len(events)))
-
-    sys.exit(1 if any(i["severity"] == "error" for i in all_issues) else 0)
+        def load(p, what):
+            try:
+                with open(p, "r", encoding="utf-8") as f:
+                    return json.load(f)
+            except FileNotFoundError:
+                raise InputError(f"{what} not found: {p}")
+            except (json.JSONDecodeError, UnicodeDecodeError, OSError) as e:
+                raise InputError(f"cannot read {what} {p} as JSON: {e}")
+        data = load(args.input, "file")
+        events = data.get("events") if isinstance(data, dict) else data
+        if not isinstance(events, list):
+            raise InputError('expected a list of events or {"events": [...]}')
+        if not events:
+            raise InputError("no events in input")
+        schema = DEFAULT_SCHEMA
+        if args.schema:
+            schema = load(args.schema, "schema")
+            if not isinstance(schema, dict):
+                raise InputError("schema must be a JSON object")
+        issues, counts = validate(events, schema)
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 2
+    errs = sum(1 for i in issues if i["severity"] == "error")
+    warns = sum(1 for i in issues if i["severity"] == "warning")
+    infos = sum(1 for i in issues if i["severity"] == "info")
+    pii = sum(1 for i in issues if i["type"] == "pii")
+    verdict = (f"FIX {errs + warns} issue(s) ({errs} errors, {warns} warnings, {pii} PII)"
+               if errs or warns else "PASS" + (f" ({infos} info note(s))" if infos else ""))
+    res = {"verdict": verdict, "total_events": len(events), "unique_events": len(counts),
+           "event_counts": counts, "errors": errs, "warnings": warns, "info": infos,
+           "pii_violations": pii, "issues": issues}
+    print(json.dumps(res, indent=2) if fmt == "json" else render_text(res))
+    return 1 if (errs or warns) else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

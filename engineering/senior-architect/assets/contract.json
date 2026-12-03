@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/project_architect.py",
+      "args": [
+        "assets/sound_layered_app"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/project_architect.py",
+      "args": [
+        "assets/sample_layered_app"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/project_architect.py",
+      "args": [
+        "assets/malformed_project"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/project_architect.py",
+      "args": [
+        "assets/sample_layered_app",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/dependency_analyzer.py",
+      "args": [
+        "assets/sound_layered_app"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dependency_analyzer.py",
+      "args": [
+        "assets/sample_layered_app"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/dependency_analyzer.py",
+      "args": [
+        "assets/malformed_project"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dependency_analyzer.py",
+      "args": [
+        "assets/sample_layered_app",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/dependency_analyzer.py",
+      "args": [
+        "assets/sample_layered_app",
+        "--check",
+        "circular",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/project_architect.py",
+      "args": [
+        "assets/sample_layered_app",
+        "--check",
+        "layers"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/architecture_diagram_generator.py",
+      "args": [
+        "assets/sound_layered_app"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/architecture_diagram_generator.py",
+      "args": [
+        "assets/sample_layered_app",
+        "--format",
+        "plantuml",
+        "--type",
+        "layer"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/architecture_diagram_generator.py",
+      "args": [
+        "assets/sample_layered_app",
+        "--format",
+        "ascii",
+        "--type",
+        "deployment"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/architecture_diagram_generator.py",
+      "args": [
+        "assets/sample_layered_app",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/architecture_diagram_generator.py",
+      "args": [
+        "assets/malformed_project"
+      ],
+      "exit": 2
+    }
+  ]
+}

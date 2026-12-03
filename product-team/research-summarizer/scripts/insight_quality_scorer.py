@@ -1,39 +1,33 @@
 #!/usr/bin/env python3
 """
-insight_quality_scorer.py — Score insights on confidence, specificity,
-bias risk, and decision impact; classify as keep / refine / demote.
+insight_quality_scorer.py - grade proposed research insights as keep / refine / demote.
 
-Reads a JSON of proposed insights with their evidence count + segment
-coverage + statement metadata; rates each insight 0-100; recommends
-keep / refine / demote.
-
-Stdlib only. JSON or markdown output.
+Reads a JSON file of insights with the evidence behind each one. Every score is an
+internal heuristic (the weights and the 3 / 5 source cut-offs are rules of thumb, not a
+published standard). Every finding quotes the insight and gives a concrete fix.
 
 Usage:
     python3 insight_quality_scorer.py --input insights.json
-    python3 insight_quality_scorer.py --input insights.json --format markdown
+    python3 insight_quality_scorer.py --input insights.json --format json
+    python3 insight_quality_scorer.py --demo
+
+Exit codes: 0 every insight is "keep", 1 at least one needs work, 2 unusable input.
 
 Input schema:
 {
-  "as_of": "2026-05-27",
-  "study_name": "Onboarding interviews Q2",
-  "insights": [
-      {
-          "id": "INS-001",
-          "statement": "Users abandon onboarding when import options are hidden.",
-          "actor": "trial users on web",          # who/what
-          "behavior_or_need": "abandon onboarding",
-          "explanation": "options not visible at first step",
-          "evidence_source_count": 6,
-          "evidence_segment_count": 2,
-          "evidence_recent": true,
-          "disconfirming_evidence_checked": true,
-          "second_coder_used": false,
-          "decision_change": "could change onboarding flow",   # high|medium|low free text
-          "decision_impact_high": true|false
-      }
-  ]
+  "as_of": "2026-05-27", "study_name": "Onboarding interviews Q2",
+  "insights": [{
+      "id": "INS-001",
+      "statement": "Trial users abandon onboarding when import options are hidden.",
+      "actor": "trial users on web", "behavior_or_need": "abandon onboarding",
+      "explanation": "import is two clicks deep and not visible on the first step",
+      "evidence_source_count": 6, "evidence_segment_count": 2,
+      "evidence_recent": true, "disconfirming_evidence_checked": true,
+      "second_coder_used": false,
+      "decision_change": "move import to step one", "decision_impact_high": true
+  }]
 }
+Missing booleans are reported as "not recorded", never silently treated as a pass.
 """
 
 from __future__ import annotations
@@ -41,185 +35,184 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+DEMO = {
+    "as_of": "DEMO DATA", "study_name": "DEMO DATA onboarding study",
+    "insights": [{
+        "id": "DEMO-1", "statement": "Trial users abandon onboarding when import options are hidden.",
+        "actor": "trial users", "behavior_or_need": "abandon onboarding",
+        "explanation": "import sits two clicks deep and is invisible on step one",
+        "evidence_source_count": 6, "evidence_segment_count": 2, "evidence_recent": True,
+        "disconfirming_evidence_checked": True, "second_coder_used": True,
+        "decision_change": "move import to step one", "decision_impact_high": True}],
+}
 
-def score_confidence(insight: dict[str, Any]) -> tuple[int, list[str]]:
-    notes: list[str] = []
-    src = int(insight.get("evidence_source_count", 0) or 0)
-    seg = int(insight.get("evidence_segment_count", 0) or 0)
-    score = 0
-    if src >= 5:
-        score += 25
-        notes.append(f"{src} sources (strong)")
-    elif src >= 3:
-        score += 15
-        notes.append(f"{src} sources (acceptable)")
-    elif src >= 1:
-        score += 5
-        notes.append(f"only {src} source(s) — thin")
-    if seg >= 2:
-        score += 5
-    if insight.get("evidence_recent"):
-        score += 5
+
+class InputError(Exception):
+    pass
+
+
+def words(v: Any) -> int:
+    return len(str(v).split()) if isinstance(v, str) else 0
+
+
+def count(ins: dict, key: str) -> int | None:
+    v = ins.get(key)
+    if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+        return None
+    return v
+
+
+def flag(rule: str, ins: dict, fix: str) -> dict:
+    return {"rule": rule, "quote": ins.get("statement", ""), "fix": fix}
+
+
+def assess(ins: dict[str, Any]) -> dict[str, Any]:
+    f: list[dict] = []
+    src, seg = count(ins, "evidence_source_count"), count(ins, "evidence_segment_count")
+    st = ins.get("statement", "")
+    # confidence (35): source count, segments, recency
+    conf: int | None = None
+    if src is None:
+        f.append(flag("evidence count missing", ins,
+                      "add evidence_source_count (number of distinct participants or tickets backing this)"))
     else:
-        notes.append("evidence not recent — verify still applicable")
-    return min(35, score), notes
-
-
-def score_specificity(insight: dict[str, Any]) -> tuple[int, list[str]]:
-    notes: list[str] = []
-    score = 0
-    if insight.get("actor"):
-        score += 8
+        conf = 25 if src >= 5 else 15 if src >= 3 else 5 if src >= 1 else 0
+        if src < 3:
+            f.append(flag("thin evidence (heuristic: fewer than 3 sources)", ins,
+                          f"only {src} source(s): run {3 - src} more sessions or move this to open questions"))
+        if seg is not None and seg > src:
+            f.append(flag("impossible counts", ins,
+                          f"{seg} segments from {src} sources: correct one of the two counts"))
+        if seg is not None and seg >= 2:
+            conf += 5
+        if ins.get("evidence_recent") is True:
+            conf += 5
+        elif ins.get("evidence_recent") is None:
+            f.append(flag("recency not recorded", ins, "set evidence_recent true/false"))
+        else:
+            f.append(flag("evidence not recent", ins, "re-check the claim against the latest sessions"))
+    # specificity (25)
+    spec = 0
+    for key, pts, fix in (("actor", 8, "name who this applies to (segment, plan, role)"),
+                          ("behavior_or_need", 8, "state the behavior or need in a verb phrase"),
+                          ("explanation", 9, "add the 'because': the mechanism behind the behavior")):
+        if words(ins.get(key)) >= 1:
+            spec += pts
+        else:
+            f.append(flag(f"no {key}", ins, fix))
+    expl = ins.get("explanation")
+    if isinstance(expl, str) and expl.strip().lower() == str(st).strip().lower():
+        spec -= 9
+        f.append(flag("explanation repeats the statement", ins, "give a cause, not the claim again"))
+    # bias-risk reduction (25)
+    bias = 0
+    for key, pts, rule, fix in (
+            ("disconfirming_evidence_checked", 12, "disconfirming evidence not checked",
+             "search the data for sessions that contradict this and report the count"),
+            ("second_coder_used", 8, "no second coder",
+             "have a second person code 2-3 sessions and compare"),):
+        if ins.get(key) is True:
+            bias += pts
+        else:
+            f.append(flag(rule if key in ins else rule + " (not recorded)", ins, fix))
+    if seg is not None and seg >= 2:
+        bias += 5
+    elif seg is not None:
+        f.append(flag("single segment (selection-bias risk)", ins, "add at least one session from a second segment"))
+    # decision impact (15)
+    imp = 0
+    if ins.get("decision_impact_high") is True:
+        imp += 10
     else:
-        notes.append("no actor specified — to whom does it apply?")
-    if insight.get("behavior_or_need"):
-        score += 8
+        f.append(flag("decision impact not marked high", ins, "state which decision changes, or demote this"))
+    if words(ins.get("decision_change")) >= 1:
+        imp += 5
     else:
-        notes.append("no behavior/need specified")
-    if insight.get("explanation"):
-        score += 9
+        f.append(flag("no decision_change", ins, "write the concrete change this insight triggers"))
+    spec = max(spec, 0)
+    if conf is None:
+        verdict, total = "cannot grade", None
     else:
-        notes.append("no explanation — observation, not insight")
-    return min(25, score), notes
+        total = conf + spec + bias + imp
+        verdict = "keep" if total >= 75 else "refine" if total >= 50 else "demote to open question"
+        if words(st) < 5 and verdict == "keep":
+            verdict = "refine"
+            f.append(flag("statement too short to act on (under 5 words)", ins,
+                          "rewrite as: <actor> <behavior> because <cause>"))
+    return {"id": ins.get("id", ""), "statement": st, "confidence_score": conf,
+            "specificity_score": spec, "bias_risk_reduction_score": bias,
+            "decision_impact_score": imp, "total_score": total, "verdict": verdict, "findings": f}
 
 
-def score_bias_risk_reduction(insight: dict[str, Any]) -> tuple[int, list[str]]:
-    notes: list[str] = []
-    score = 0
-    if insight.get("disconfirming_evidence_checked"):
-        score += 12
-    else:
-        notes.append("disconfirming evidence not checked")
-    if insight.get("second_coder_used"):
-        score += 8
-    else:
-        notes.append("no second coder — single-interpreter risk")
-    if int(insight.get("evidence_segment_count", 0) or 0) >= 2:
-        score += 5
-    else:
-        notes.append("single-segment — selection bias risk")
-    return min(25, score), notes
-
-
-def score_decision_impact(insight: dict[str, Any]) -> tuple[int, list[str]]:
-    notes: list[str] = []
-    score = 0
-    if insight.get("decision_impact_high"):
-        score += 10
-    else:
-        notes.append("decision impact not marked high — verify it changes anything")
-    if (insight.get("decision_change") or "").strip():
-        score += 5
-    return min(15, score), notes
-
-
-def assess(insight: dict[str, Any]) -> dict[str, Any]:
-    c_score, c_notes = score_confidence(insight)
-    s_score, s_notes = score_specificity(insight)
-    b_score, b_notes = score_bias_risk_reduction(insight)
-    i_score, i_notes = score_decision_impact(insight)
-    total = c_score + s_score + b_score + i_score
-    if total >= 75:
-        verdict = "keep"
-    elif total >= 50:
-        verdict = "refine"
-    else:
-        verdict = "demote to open question"
-    return {
-        "id": insight.get("id", ""),
-        "statement": insight.get("statement", ""),
-        "confidence_score": c_score,
-        "specificity_score": s_score,
-        "bias_risk_reduction_score": b_score,
-        "decision_impact_score": i_score,
-        "total_score": total,
-        "verdict": verdict,
-        "findings": c_notes + s_notes + b_notes + i_notes,
-    }
-
-
-def grade(state: dict[str, Any]) -> dict[str, Any]:
-    insights = state.get("insights", []) or []
-    results = [assess(i) for i in insights]
-    results.sort(key=lambda r: r["total_score"], reverse=True)
-    verdict_counts = {"keep": 0, "refine": 0, "demote to open question": 0}
-    for r in results:
-        verdict_counts[r["verdict"]] = verdict_counts.get(r["verdict"], 0) + 1
-    return {
-        "as_of": state.get("as_of", ""),
-        "study_name": state.get("study_name", ""),
-        "insight_count": len(results),
-        "verdict_counts": verdict_counts,
-        "insights": results,
-    }
-
-
-def render_markdown(report: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# Insight Quality Scores — {report.get('study_name','(unnamed)')}")
-    lines.append(f"_as of {report['as_of']}_\n")
-    vc = report["verdict_counts"]
-    lines.append(f"## Summary: {report['insight_count']} insights | "
-                f"keep: {vc['keep']} | refine: {vc['refine']} | "
-                f"demote: {vc['demote to open question']}\n")
-    lines.append("| ID | Score | Verdict | Statement |")
-    lines.append("|----|-------|---------|-----------|")
-    for i in report["insights"]:
-        statement = (i["statement"][:80] + "…") if len(i["statement"]) > 80 else i["statement"]
-        lines.append(f"| {i['id']} | {i['total_score']}/100 | {i['verdict']} | {statement} |")
-    lines.append("")
-    lines.append("## Detail")
-    for i in report["insights"]:
-        lines.append(f"### {i['id']} — {i['verdict']} ({i['total_score']}/100)")
-        lines.append(f"_{i['statement']}_\n")
-        lines.append(f"- Confidence: {i['confidence_score']}/35")
-        lines.append(f"- Specificity: {i['specificity_score']}/25")
-        lines.append(f"- Bias-risk reduction: {i['bias_risk_reduction_score']}/25")
-        lines.append(f"- Decision impact: {i['decision_impact_score']}/15")
-        if i["findings"]:
-            lines.append("\n**Notes:**")
-            for n in i["findings"]:
-                lines.append(f"- {n}")
-        lines.append("")
-    return "\n".join(lines)
-
-
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Score insights on confidence, specificity, bias, impact",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--input", required=True, help="JSON of insights")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
-
-
-def main() -> int:
-    args = parse_args()
+def load(args: argparse.Namespace) -> dict:
+    if args.demo:
+        return DEMO
+    if not args.input:
+        raise InputError("give --input FILE (or --demo)")
     try:
         state = json.loads(Path(args.input).read_text(encoding="utf-8"))
     except OSError as e:
-        print(f"error: cannot read input: {e}", file=sys.stderr)
-        return 2
-    except json.JSONDecodeError as e:
-        print(f"error: invalid JSON: {e}", file=sys.stderr)
-        return 2
+        raise InputError(f"cannot read {args.input}: {e.strerror or e}")
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise InputError(f"{args.input} is not valid JSON: {e}")
+    if not isinstance(state, dict) or not isinstance(state.get("insights"), list) or not state["insights"]:
+        raise InputError("expected an object with a non-empty 'insights' list")
+    for n, i in enumerate(state["insights"], 1):
+        if not isinstance(i, dict) or not isinstance(i.get("statement"), str) or not i["statement"].strip():
+            raise InputError(f"insight #{n} has no 'statement' text")
+    return state
 
-    report = grade(state)
-    out = render_markdown(report) if args.format == "markdown" else json.dumps(report, indent=2)
 
+def render_text(r: dict) -> str:
+    out = [f"Insight quality - {r['study_name'] or '(unnamed)'} ({r['as_of'] or 'no date'})",
+           f"Read {r['insight_count']} insights. keep {r['verdict_counts'].get('keep', 0)}, "
+           f"refine {r['verdict_counts'].get('refine', 0)}, "
+           f"demote {r['verdict_counts'].get('demote to open question', 0)}, "
+           f"cannot grade {r['verdict_counts'].get('cannot grade', 0)}. Scores are heuristics.", ""]
+    for i in r["insights"]:
+        tot = "n/a" if i["total_score"] is None else f"{i['total_score']}/100"
+        out.append(f"{i['id'] or '(no id)'}  {i['verdict']}  {tot}")
+        out.append(f"  \"{i['statement']}\"")
+        for x in i["findings"]:
+            out.append(f"  - {x['rule']}. Fix: {x['fix']}")
+    out.append("")
+    out.append(r["verdict_line"])
+    return "\n".join(out)
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(description="Grade research insights as keep / refine / demote.",
+                                epilog="Exit codes: 0 all keep, 1 needs work, 2 unusable input.")
+    p.add_argument("--input", help="JSON file of insights")
+    p.add_argument("--demo", action="store_true", help="run on built-in DEMO DATA")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output", help="write the report to this file")
+    args = p.parse_args()
+    try:
+        state = load(args)
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    results = sorted((assess(i) for i in state["insights"]),
+                     key=lambda r: -1 if r["total_score"] is None else r["total_score"], reverse=True)
+    vc: dict[str, int] = {}
+    for r in results:
+        vc[r["verdict"]] = vc.get(r["verdict"], 0) + 1
+    bad = len(results) - vc.get("keep", 0)
+    report = {"as_of": state.get("as_of", ""), "study_name": state.get("study_name", ""),
+              "insight_count": len(results), "verdict_counts": vc, "insights": results,
+              "verdict_line": "PASS: every insight is keep" if not bad else f"FIX {bad} of {len(results)} insights need work"}
+    out = json.dumps(report, indent=2) if (args.json or args.format == "json") else render_text(report)
     if args.output:
         Path(args.output).write_text(out, encoding="utf-8")
         print(f"wrote {args.output}", file=sys.stderr)
     else:
         print(out)
-    return 0
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":

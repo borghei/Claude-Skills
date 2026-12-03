@@ -1,0 +1,91 @@
+{
+  "outcome": "Reduce time-to-value from 14 days to 3 days",
+  "opportunities": [
+    {
+      "name": "Users don't know what to do after signup",
+      "evidence": [
+        "Interview #3: 'I signed up but had no idea what to do next'",
+        "Analytics: 60% drop-off before first action"
+      ],
+      "solutions": [
+        {
+          "name": "Guided onboarding wizard",
+          "effort": "M",
+          "confidence": "High",
+          "status": "Testing"
+        },
+        {
+          "name": "Contextual tooltips",
+          "effort": "S",
+          "confidence": "Medium",
+          "status": "Proposed"
+        },
+        {
+          "name": "Welcome video series",
+          "effort": "S",
+          "confidence": "Low",
+          "status": "Proposed"
+        }
+      ]
+    },
+    {
+      "name": "Initial configuration is too complex",
+      "evidence": [
+        "Support tickets: 40% about setup",
+        "Interview #7: 'Too many settings before I can do anything'"
+      ],
+      "solutions": [
+        {
+          "name": "Smart defaults based on industry",
+          "effort": "L",
+          "confidence": "Medium",
+          "status": "Proposed"
+        },
+        {
+          "name": "Setup template library",
+          "effort": "M",
+          "confidence": "High",
+          "status": "Proposed"
+        },
+        {
+          "name": "Guided import from spreadsheet",
+          "effort": "M",
+          "confidence": "Medium",
+          "status": "Proposed"
+        },
+        {
+          "name": "Skip-setup fast path",
+          "effort": "S",
+          "confidence": "Low",
+          "status": "Proposed"
+        }
+      ]
+    },
+    {
+      "name": "Value not visible until data accumulates",
+      "evidence": [
+        "Analytics: 70% of accounts with under 10 records churn in 30 days"
+      ],
+      "solutions": [
+        {
+          "name": "Sample data on first login",
+          "effort": "S",
+          "confidence": "Medium",
+          "status": "Proposed"
+        },
+        {
+          "name": "Progress dashboard with projected value",
+          "effort": "M",
+          "confidence": "Low",
+          "status": "Proposed"
+        },
+        {
+          "name": "Concierge import of existing data",
+          "effort": "L",
+          "confidence": "High",
+          "status": "Proposed"
+        }
+      ]
+    }
+  ]
+}

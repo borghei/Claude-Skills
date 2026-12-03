@@ -10,7 +10,7 @@ metadata:
   author: borghei
   category: c-level
   domain: cto-leadership
-  updated: 2025-10-20
+  updated: 2026-12-03
   python-tools: tech_debt_analyzer.py, team_scaling_calculator.py
   tech-stack: engineering-management, team-organization
   frameworks: DORA-metrics, architecture-decision-records, engineering-metrics
@@ -43,15 +43,15 @@ If `~/.claude/company-context.md` exists (written by `cs-onboard`), start from i
 
 ### For Technical Debt Assessment
 ```bash
-python scripts/tech_debt_analyzer.py
+python3 scripts/tech_debt_analyzer.py assets/sample_system.json
 ```
-Analyzes system architecture and provides prioritized debt reduction plan.
+Turns your team's 0-100 debt ratings for one system into a ranked debt register with a fix per item, a capacity share and a risk level. Copy `assets/sample_system.json` and replace the values with your own.
 
 ### For Team Scaling Planning
 ```bash
-python scripts/team_scaling_calculator.py
+python3 scripts/team_scaling_calculator.py assets/sample_team.json
 ```
-Calculates optimal hiring plan and team structure for growth.
+Checks your hiring plan against onboarding capacity, manager span, senior mix, attrition and budget, quarter by quarter. Copy `assets/sample_team.json` and replace the values with your own. Input schemas and exit codes are under [Tool Reference](#tool-reference).
 
 ### For Architecture Decisions
 Review `references/architecture_decision_records.md` for ADR templates and examples.
@@ -81,28 +81,28 @@ Implement KPIs from `references/engineering_metrics.md` for team performance tra
 #### Technical Debt Strategy
 ```bash
 # Assess current debt
-python scripts/tech_debt_analyzer.py
-
-# Allocate capacity
-- Critical debt: 40% capacity
-- High debt: 25% capacity  
-- Medium debt: 15% capacity
-- Low debt: Ongoing maintenance
+python3 scripts/tech_debt_analyzer.py assets/sample_system.json
 ```
+
+Capacity for debt work by overall debt score (heuristic, the analyzer applies it):
+- Critical (80+): 40% capacity
+- Medium-High (60-79): 30% capacity
+- Medium (40-59): 20% capacity
+- Below 40: 15% ongoing maintenance
 
 ### 2. Team Leadership
 
 #### Scaling Engineering
 ```bash
 # Calculate scaling needs
-python scripts/team_scaling_calculator.py
-
-# Key ratios to maintain:
-- Manager:Engineer = 1:8
-- Senior:Mid:Junior = 3:4:2
-- Product:Engineering = 1:10
-- QA:Engineering = 1.5:10
+python3 scripts/team_scaling_calculator.py assets/sample_team.json
 ```
+
+Ratios the calculator checks (heuristics, override under `policy` in the input):
+- Engineers per engineering manager: 4 to 8
+- Senior ICs (tech lead, senior, staff, principal): at least 25% of ICs
+- Gross hires per quarter: at most 25% of current headcount
+- Yearly attrition: at most 15%
 
 #### Performance Management
 - Set clear OKRs quarterly
@@ -435,33 +435,92 @@ Detailed metrics attached.
 
 ## Tool Reference
 
+Both tools read a JSON file (positional path, `--input FILE`, or `-` for stdin), print text by default or JSON with `--format json` (`--json` is a legacy alias), and run on built-in example data only with `--demo`, which is labelled `DEMO DATA`. Neither tool fills a missing value with a default: what was read and what was missing are listed at the top of every report. Standard library only, no network.
+
+| Exit code | Meaning |
+|---|---|
+| `0` | `PASS`: no findings |
+| `1` | `FIX n issues`: findings to act on, each with the input value, the rule, and a fix |
+| `2` | `BLOCKED: <reason>`: missing, empty, non-JSON or wrong-shape input (one line, no traceback) |
+
+All thresholds are internal heuristics, not external benchmarks, and are labelled that way in the output.
+
 ### 1. tech_debt_analyzer.py
 
-Analyzes system architecture for technical debt across 5 categories (architecture, code quality, infrastructure, security, performance). Calculates weighted debt scores, prioritizes reduction actions, estimates effort, and assesses risk levels.
+Rates one system's debt across five weighted categories (architecture 25%, code quality 20%, infrastructure 20%, security 20%, performance 15%) from the team's 0-100 indicator ratings (0 = no debt, 100 = severe). Produces a paste-ready debt register ranked by rating x category weight x business-context boost, a capacity share for debt work, and a risk level that combines the debt score with system criticality.
 
 ```bash
-python scripts/tech_debt_analyzer.py --input system_config.json --json
-python scripts/tech_debt_analyzer.py --input system_config.json
+python3 scripts/tech_debt_analyzer.py assets/sample_system.json              # exit 0
+python3 scripts/tech_debt_analyzer.py assets/flawed_system.json              # exit 1
+python3 scripts/tech_debt_analyzer.py assets/flawed_system.json --format json
+python3 scripts/tech_debt_analyzer.py assets/malformed_system.json           # exit 2
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | optional | Path to JSON file with system configuration (category indicators scored 0-100, team size, criticality, business context). Uses built-in example if omitted |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+**Input schema** (full version in `--help`):
+
+| Key | Type | Notes |
+|---|---|---|
+| `system` | text | optional |
+| `system_criticality` | `low` / `medium` / `high`, optional | raises the risk level |
+| `team_size` | number, optional | turns the capacity share into engineers |
+| `business_context` | object, optional | `growth_phase: "rapid"` boosts performance and architecture, `compliance_required: true` security, `cost_pressure: true` infrastructure |
+| `architecture` | object | `tight_coupling`, `legacy_patterns`, `shared_database`, `no_api_contracts`, `monolith_scaling_limits`, `synchronous_only` |
+| `code_quality` | object | `low_test_coverage`, `high_complexity`, `code_duplication`, `no_documentation`, `inconsistent_standards`, `legacy_language` |
+| `infrastructure` | object | `manual_deployments`, `no_ci_cd`, `single_points_failure`, `no_monitoring`, `no_auto_scaling`, `outdated_servers` |
+| `security` | object | `outdated_dependencies`, `no_security_scans`, `plain_text_secrets`, `no_encryption`, `missing_auth`, `no_audit_logs` |
+| `performance` | object | `slow_response_times`, `no_caching`, `inefficient_queries`, `memory_leaks`, `no_load_testing`, `blocking_operations` |
+
+**Findings** (heuristics): an indicator rated 60 or more (critical at 80); `plain_text_secrets`, `missing_auth` or `no_encryption` rated 40 or more (direct exposure); a category with no rated indicator. The overall score needs three of five categories rated. Unknown indicator keys are listed as ignored, not scored.
+
+Excerpt from `assets/flawed_system.json`:
+
+```text
+FIX 11 issues: Brightline Order Platform technical debt
+Read: 12 of 30 indicators in 4 of 5 categories; business context: growth_phase="rapid", compliance_required=true
+Capacity for debt work: 30% of engineering time = 2.4 of 8 engineers (heuristic)
+| 1 | security.outdated_dependencies | 88 | critical | 52.8 | Turn on automated dependency-update pull requests, fail CI on known critical vulnerabilities, and clear the current critical and high backlog. | below 40 |
+| 3 | security.plain_text_secrets | 50 | critical | 30.0 | Move every secret to a secrets manager, rotate each one that was ever in code or config, and add a pre-commit secret scanner. | below 40 |
+```
 
 ### 2. team_scaling_calculator.py
 
-Calculates optimal engineering team scaling plans including hiring timeline, role distribution, team structure design, budget projections, and risk assessment. Applies Brooks' Law and Conway's Law factors.
+Simulates the hiring plan quarter by quarter (gross hires including attrition backfills, capped by onboarding capacity), builds the target role mix (yours, or today's mix scaled to the target), checks manager span and senior share today and in the plan, and prices the plan when salary bands are given. Salary figures come only from your input; the tool ships no salary data.
 
 ```bash
-python scripts/team_scaling_calculator.py --input team_data.json --json
-python scripts/team_scaling_calculator.py --input team_data.json
+python3 scripts/team_scaling_calculator.py assets/sample_team.json              # exit 0
+python3 scripts/team_scaling_calculator.py assets/flawed_team.json              # exit 1
+python3 scripts/team_scaling_calculator.py assets/flawed_team.json --format json
+python3 scripts/team_scaling_calculator.py assets/malformed_team.json           # exit 2
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | optional | Path to JSON file with current state (headcount, roles, velocity) and growth targets (target headcount, timeline). Uses built-in example if omitted |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+**Input schema** (full version in `--help`):
+
+| Key | Type | Notes |
+|---|---|---|
+| `current.roles` | object | `{role: count}`; `engineering_manager` counts as a manager; `tech_lead`, `senior_engineer`, `staff_engineer`, `principal_engineer` as senior |
+| `current.headcount` | number, optional | checked against the sum of roles |
+| `current.annual_attrition_pct` | number, optional | absent = no backfills planned (reported as missing) |
+| `target.headcount` | number | required unless `target.roles` is given |
+| `target.timeline_quarters` | number | 1-20 |
+| `target.roles` | object, optional | planned mix; absent = today's mix scaled |
+| `policy` | object, optional | `max_quarterly_growth_pct` (25), `max_span` (8), `min_span` (4), `min_senior_share_pct` (25), `max_attrition_pct` (15) |
+| `budget` | object, optional | `salary_bands` `{role: annual}`, optional `loaded_cost_multiplier`, `recruiting_fee_pct`, `annual_limit` |
+
+**Findings** (heuristics): target unreachable at 25% gross hires per quarter (fix: the number of quarters that works, or the reachable target); more than 8 or fewer than 4 engineers per manager (fix: managers to add or merge); senior ICs below 25% of the plan (fix: how many planned hires to make senior); attrition above 15% (fix: gross hires to budget); plan cost above `annual_limit` (fix: the hires the limit funds); roles not summing to the stated headcount.
+
+Excerpt from `assets/flawed_team.json`:
+
+```text
+FIX 7 issues: Brightline Robotics Engineering scaling plan
+Headcount 25 -> target 70, reachable 51 (32 gross hires, 6 expected leavers)
+| Q1 | 6 | 1 | 6 | 30 |
+...
+1. [onboarding-capacity] 25 -> 70 in 4 quarters; capped at 25% gross hires per quarter you reach 51
+   Rule: gross hires above 25% of headcount per quarter (heuristic)
+   Fix: Extend the timeline to 6 quarters, or set target.headcount to 51 for Q4.
+```
+
+`assets/contract.json` declares every sample run and its expected exit code; check it with `python3 scripts/skill_contract_check.py --skill c-level-advisor/cto-advisor` from the repository root.
 
 ---
 
@@ -471,7 +530,8 @@ python scripts/team_scaling_calculator.py --input team_data.json
 |---------|-------------|------------|
 | Tech debt score increasing despite dedicated sprints | Debt reduction not keeping pace with new debt creation | Implement debt prevention gates (code review, architecture review); track debt creation rate alongside reduction rate |
 | DORA metrics improving but customer satisfaction declining | Shipping faster but not shipping the right things | Add customer-impact metrics alongside DORA; review feature adoption rates; reconnect with product team on priorities |
-| Team scaling plan keeps missing hiring targets | Unrealistic timeline, insufficient recruiting capacity, or poor employer brand | Adjust timeline using 25% max quarterly growth rate; add recruiting resources (1 per 50 annual hires); invest in employer brand |
+| Team scaling plan keeps missing hiring targets | Unrealistic timeline, insufficient recruiting capacity, or poor employer brand | Run the calculator: its onboarding-capacity finding gives the number of quarters that works at 25% gross hires per quarter; add recruiting resources (1 per 50 annual hires, heuristic) |
+| A tool prints `BLOCKED:` and exits 2 | Input is missing, not JSON, or a field has the wrong type or range | Fix the field named in the message; compare with the matching `assets/sample_*.json` |
 | Architecture decisions not documented or followed | No ADR process or ADRs created but not referenced | Implement lightweight ADR template; make ADR review part of design review; link ADRs to relevant code |
 | Engineering team morale declining during rapid growth | Culture dilution, unclear expectations, or insufficient onboarding | Implement structured onboarding; maintain 1:8 manager ratio; run quarterly team health surveys |
 | Vendor lock-in creating strategic risk | No evaluation framework or over-reliance on single vendor | Run technology evaluation for critical vendors; implement abstraction layers; maintain exit strategies |
@@ -482,7 +542,7 @@ python scripts/team_scaling_calculator.py --input team_data.json
 
 - Tech debt score below 40 (Medium-Low) across all categories
 - DORA metrics at "High" or "Elite" performance tier (deployment frequency > weekly, lead time < 1 week, MTTR < 1 day, change failure rate < 15%)
-- Team balance score above 70/100 with appropriate role ratios maintained
+- Team scaling calculator passes: 4-8 engineers per manager and senior ICs at 25%+ of the plan
 - Architecture decisions documented via ADRs for all significant technical choices
 - System uptime exceeds 99.9% for production systems
 - Engineering team satisfaction above 8/10 with attrition below 10%
@@ -496,7 +556,7 @@ python scripts/team_scaling_calculator.py --input team_data.json
 
 **Out of scope:** Hands-on coding or code review (use engineering/ skills), product feature prioritization (use cpo-advisor), security architecture and compliance (use ciso-advisor or ra-qm-team/), HR policy and compensation design (use chro-advisor or hr-operations/), and financial planning for engineering budget (use cfo-advisor). Tools analyze engineering data snapshots; continuous metrics tracking requires integration with DevOps platforms.
 
-**Limitations:** Tech debt scoring depends on self-reported indicator data; automated code analysis tools provide more objective measures. Team scaling budget projections use average salary bands that vary significantly by location, seniority mix, and market conditions. DORA benchmarks assume standard software delivery practices; hardware or embedded systems teams may need different targets.
+**Limitations:** Tech debt scoring depends on self-reported indicator data; automated code analysis tools provide more objective measures. Team scaling budget projections are only as good as the salary bands you supply, and price the target run-rate rather than a month-by-month ramp. DORA benchmarks assume standard software delivery practices; hardware or embedded systems teams may need different targets.
 
 ---
 

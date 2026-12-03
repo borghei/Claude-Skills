@@ -1,0 +1,8 @@
+Interviewer: Thanks for joining. We are building a new reporting dashboard that pulls data from all your tools automatically and keeps it in sync, with alerts, sharing, and a board-ready export. Don't you think having everything in one place would save your team a lot of time every month?
+Sam: Sure, probably.
+Interviewer: How frustrating is the current reporting process for you and your team?
+Sam: It's fine most of the time.
+Interviewer: Would you use a dashboard that did all of this for you automatically?
+Sam: Maybe, yes.
+Interviewer: And how much would you pay for it per month, roughly, if it worked well for your whole team and saved you the time?
+Sam: I don't know, it depends.

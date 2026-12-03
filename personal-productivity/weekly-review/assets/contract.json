@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/weekly_review_synthesizer.py", "args": ["assets/sound_weekly_review.json"], "exit": 0},
+    {"tool": "scripts/weekly_review_synthesizer.py", "args": ["assets/flawed_weekly_review.json"], "exit": 1},
+    {"tool": "scripts/weekly_review_synthesizer.py", "args": ["assets/malformed_weekly_review.json"], "exit": 2},
+    {"tool": "scripts/weekly_review_synthesizer.py", "args": ["assets/flawed_weekly_review.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

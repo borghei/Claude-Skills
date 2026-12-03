@@ -1,9 +1,11 @@
 ---
 name: eu-ai-act-specialist
 description: >
-  EU AI Act (Regulation EU 2024/1689) compliance specialist. Use for AI system
-  risk classification, provider/deployer obligations, GPAI model compliance,
-  conformity assessments, bias and fairness testing, and AI governance programs.
+  EU AI Act (Regulation EU 2024/1689) compliance specialist with three offline
+  tools: risk classifier, provider/deployer gap checker, and dataset bias
+  detector. Use when classifying an AI system (prohibited, high-risk, Art. 50
+  transparency, GPAI), checking which Chapter III obligations are still open,
+  or testing dataset statistics for bias under Art. 10.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -243,12 +245,14 @@ The agent performs bias detection per Art. 10 data governance requirements.
 
 ```bash
 # Analyze dataset statistics for bias indicators
-python scripts/ai_bias_detector.py --input dataset_stats.json \
+python3 scripts/ai_bias_detector.py --input dataset_stats.json \
   --protected-attributes gender,age_group,ethnicity
 
 # Output as JSON for integration with compliance documentation
-python scripts/ai_bias_detector.py --input dataset_stats.json --json
+python3 scripts/ai_bias_detector.py --input dataset_stats.json --format json
 ```
+
+The tool computes representation ratio, class imbalance, demographic parity (four-fifths) and proxy correlation from the counts you supply. Equalized odds, predictive parity and calibration need per-group TPR/FPR/PPV that this tool does not read; compute them in your evaluation stack and record them in the technical documentation.
 
 ---
 
@@ -355,50 +359,60 @@ Date:
 
 ## Tools
 
+All three tools take a JSON file (positional or `--input`), print a verdict line first and last, support `--format text|json` (`--json` is an alias) and `--output <file>`. Standard library only, no network.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no trigger / no failed check / no gap in the sections supplied |
+| 1 | Findings: obligations, prohibition, failed checks or gaps to act on |
+| 2 | Unusable input: missing file, invalid JSON, wrong shape, empty `{}`, wrong value types (one-line error on stderr) |
+
 ### AI Risk Classifier
 
 ```bash
-# Classify AI system from JSON description
-python scripts/ai_risk_classifier.py --input system_description.json
+python3 ra-qm-team/eu-ai-act-specialist/scripts/ai_risk_classifier.py \
+  ra-qm-team/eu-ai-act-specialist/assets/flawed_system.json
+```
 
-# Classify from inline JSON
-python scripts/ai_risk_classifier.py --inline '{
-  "name": "Resume Screener",
-  "description": "AI system that screens job applications and ranks candidates",
-  "domain": "employment",
-  "uses_biometrics": false,
-  "decision_type": "automated_with_review",
-  "affected_persons": "job applicants",
-  "eu_deployment": true
-}'
+Real output (excerpt, exit 1):
 
-# JSON output for programmatic use
-python scripts/ai_risk_classifier.py --input system.json --json
+```
+FIX: classified HIGH; obligations apply (see below)
+...
+System:              Resume Screener
+Risk Level:          HIGH
+HIGH-RISK CATEGORIES (Annex III)
+  [4] Employment, workers management, and access to self-employment
+      Match reasons: Domain 'employment' matches category, Keyword 'hiring' found in description/sub_domain
+...
+Fields read: interacts_with_persons, description, domain
+```
+
+Needs at least one classification field (`description`, `domain`, or a flag such as `social_scoring`); `{}` exits 2. Keywords match whole words only. A MINIMAL result lists the fields you did not supply, because it only covers what was given. It does not decide the Art. 6(3) exception; do that analysis by hand.
+
+```bash
+python3 scripts/ai_risk_classifier.py --inline '{"name": "Resume Screener", "domain": "employment", "description": "screens job applications"}' --format json
 ```
 
 ### AI Compliance Checker
 
 ```bash
-# Full compliance check with gap analysis
-python scripts/ai_compliance_checker.py --input compliance_status.json
-
-# Check deployer obligations only
-python scripts/ai_compliance_checker.py --input compliance_status.json --role deployer
-
-# JSON output with remediation steps
-python scripts/ai_compliance_checker.py --input compliance_status.json --json
+python3 scripts/ai_compliance_checker.py assets/flawed_compliance_status.json
+python3 scripts/ai_compliance_checker.py --input compliance_status.json --role deployer
 ```
+
+`risk_level` (MINIMAL|LIMITED|HIGH|UNACCEPTABLE) and `role` (provider|deployer) are required; nothing is assumed. Sections absent from the input are listed as "not provided" and excluded from the percentage; unknown fields or non-boolean answers exit 2. The readiness bands (90/70/50/25) and section weights are internal heuristics, not thresholds from the Regulation. Each gap quotes the input (`field = false` or "not stated") and gives the remediation.
 
 ### AI Bias Detector
 
 ```bash
-# Analyze dataset for bias indicators mapped to Art. 10
-python scripts/ai_bias_detector.py --input dataset_stats.json
-
-# Specify protected attributes explicitly
-python scripts/ai_bias_detector.py --input dataset_stats.json \
-  --protected-attributes gender,age_group,ethnicity --json
+python3 scripts/ai_bias_detector.py assets/flawed_dataset_stats.json
+python3 scripts/ai_bias_detector.py --input dataset_stats.json --protected-attributes gender,age_group
 ```
+
+Input: `demographics` (attribute -> group -> `count`, optional `positive_outcomes`), optional `population_distribution` and `feature_correlations`. Groups without `positive_outcomes` are skipped for outcome fairness (never treated as 0%). Thresholds: four-fifths rule 0.8 (US EEOC Uniform Guidelines, 1978; a screening heuristic, not an EU legal limit); representation 0.8-1.25, class imbalance 0.5, proxy correlation 0.5 and minimum group size 30 are internal heuristics. Each failed check quotes the groups and rates and gives a fix.
 
 ---
 
@@ -479,44 +493,13 @@ python scripts/ai_bias_detector.py --input dataset_stats.json \
 
 ## Tool Reference
 
-### ai_risk_classifier.py
+| Tool | Input | Flags |
+|------|-------|-------|
+| `ai_risk_classifier.py` | JSON system description (`name`, `description`, `domain`, `sub_domain`, `uses_biometrics`, `biometric_type`, `biometric_context`, `interacts_with_persons`, `generates_content`, `content_type`, `decision_type`, `affected_persons`, `is_safety_component`, `product_legislation`, `eu_deployment`, `social_scoring`, `manipulates_behavior`, `targets_vulnerable_groups`, `predictive_policing_individual`, `untargeted_scraping`, `is_gpai`, `training_compute_flops`, `critical_infrastructure`, `infrastructure_type`) | `INPUT` or `--input`, `--inline '<json>'`, `--format`, `--output` |
+| `ai_compliance_checker.py` | JSON status: `risk_level`, `role`, optional `is_gpai`, `is_systemic_risk`, and one object of true/false answers per section (`risk_management`, `data_governance`, ... `post_market_monitoring`, `deployer`, `gpai`, `gpai_systemic`) | `INPUT` or `--input`, `--role`, `--format`, `--output` |
+| `ai_bias_detector.py` | JSON dataset statistics (see above) | `INPUT` or `--input`, `--protected-attributes`, `--format`, `--output` |
 
-Classifies AI systems into EU AI Act risk categories based on a JSON system description.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--input <file>` | Yes (unless `--inline`) | Path to JSON file containing AI system description |
-| `--inline '<json>'` | No | Inline JSON system description for quick classification |
-| `--json` | No | Output results in JSON format for programmatic use |
-| `--output <file>` | No | Export classification report to specified file path |
-
-**Input Fields:** `name`, `description`, `domain`, `sub_domain`, `uses_biometrics`, `biometric_type`, `biometric_context`, `interacts_with_persons`, `generates_content`, `content_type`, `decision_type`, `affected_persons`, `is_safety_component`, `product_legislation`, `eu_deployment`, `social_scoring`, `manipulates_behavior`, `targets_vulnerable_groups`, `predictive_policing_individual`, `untargeted_scraping`, `is_gpai`, `training_compute_flops`, `critical_infrastructure`, `infrastructure_type`.
-
-### ai_compliance_checker.py
-
-Validates AI system compliance against all provider and deployer obligations with gap analysis.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--input <file>` | Yes | Path to JSON compliance status file |
-| `--role <role>` | No | Check obligations for specific role: `provider` (default) or `deployer` |
-| `--json` | No | Output results in JSON format with remediation steps |
-| `--output <file>` | No | Export compliance report to specified file path |
-
-**Output:** Overall compliance score (0-100), per-obligation status, gap analysis with Art. references, and prioritized remediation recommendations.
-
-### ai_bias_detector.py
-
-Analyzes dataset statistics for bias indicators mapped to Art. 10 data governance requirements.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--input <file>` | Yes | Path to JSON file with dataset statistics (demographics, outcomes, correlations) |
-| `--protected-attributes <attrs>` | No | Comma-separated list of protected attributes to analyze (e.g., `gender,age_group,ethnicity`) |
-| `--json` | No | Output results in JSON format |
-| `--output <file>` | No | Export bias assessment report to specified file path |
-
-**Thresholds:** Representation ratio 0.8-1.25 (within 20% of population), class imbalance >0.5, four-fifths rule (0.8) for disparate impact, proxy correlation >0.5 for proxy variable detection.
+Samples in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2) show the input shapes; `assets/contract.json` lists the runs checked by `scripts/skill_contract_check.py`.
 
 ---
 

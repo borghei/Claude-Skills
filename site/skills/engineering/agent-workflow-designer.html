@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Agent Workflow Designer - Claude Skills</title>
-  <meta name="description" content="Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs them before build. Use when planning a pipeline of specialised agents, fan-out/fan-in, or a lead with sub">
+  <meta name="description" content="Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and prices them before build. Use when planning a pipeline of specialised agents, fan-out/fan-in or a lead w">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html">
   <meta property="og:title" content="Agent Workflow Designer - Claude Skills">
-  <meta property="og:description" content="Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs them before build. Use when planning a pipeline of specialised agents, fan-out/fan-in, or a lead with sub">
+  <meta property="og:description" content="Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and prices them before build. Use when planning a pipeline of specialised agents, fan-out/fan-in or a lead w">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Agent Workflow Designer", "description": "Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs them before build. Use when planning a pipeline of specialised agents, fan-out/fan-in, or a lead with subagents.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Agent Workflow Designer", "description": "Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and prices them before build. Use when planning a pipeline of specialised agents, fan-out/fan-in or a lead with subagents, when you have a steps/depends_on JSON file to check for cycles and missing dependencies, or when deciding whether splitting into subagents is cheaper than one agent.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Agent Workflow Designer</h1>
-    <p class="page-subtitle">Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs them before build. Use when planning a pipeline of specialised agents, fan-out/fan-in, or a lead with subagents.</p>
+    <p class="page-subtitle">Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and prices them before build. Use when planning a pipeline of specialised agents, fan-out/fan-in or a lead with subagents, when you have a steps/depends_on JSON file to check for cycles and missing dependencies, or when deciding whether splitting into subagents is cheaper than one agent.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.2.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">multi-agent</span><span class="tag">orchestration</span><span class="tag">workflow-dag</span><span class="tag">routing</span><span class="tag">handoffs</span><span class="tag">state-management</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Agent Workflow Designer (Engineering domain).
 
-Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs them before build. Use when planning a pipeline of specialised agents, fan-out/fan-in, or a lead with subagents.
+Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and prices them before build. Use when planning a pipeline of specialised agents, fan-out/fan-in or a lead with subagents, when you have a steps/depends_on JSON file to check for cycles and missing dependencies, or when deciding whether splitting into subagents is cheaper than one agent.
 
 The agent designs multi-agent orchestration systems using five core patterns: sequential pipeline, parallel fan-out/fan-in, hierarchical delegation, event-driven reactor, and consensus validation. It implements agent routing strategies, circuit breaker reliability patterns, context window budgeting,
 
@@ -420,7 +422,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Agent Workflow Designer (Engineering domain).
 
-Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs them before build. Use when planning a pipeline of specialised agents, fan-out/fan-in, or a lead with subagents.
+Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and prices them before build. Use when planning a pipeline of specialised agents, fan-out/fan-in or a lead with subagents, when you have a steps/depends_on JSON file to check for cycles and missing dependencies, or when deciding whether splitting into subagents is cheaper than one agent.
 
 The agent designs multi-agent orchestration systems using five core patterns: sequential pipeline, parallel fan-out/fan-in, hierarchical delegation, event-driven reactor, and consensus validation. It implements agent routing strategies, circuit breaker reliability patterns, context window budgeting,
 
@@ -529,6 +531,7 @@ reads its own `agents`/`dependencies` format rather than the `steps`/`depends_on
 # 1. Validate the DAG: cycles, missing dependencies, unreachable steps, dead ends, duplicate ids
 python3 scripts/workflow_validator.py assets/sample_workflow.json            # exit 0, VALID
 python3 scripts/workflow_validator.py assets/sample_workflow_flawed.json     # exit 1, 4 errors
+python3 scripts/workflow_validator.py assets/sample_workflow_flawed.json --format json
 
 # 2. Draw it (Mermaid) with detected patterns; --annotate-models / --annotate-cost add labels
 python3 scripts/workflow_visualizer.py assets/sample_workflow.json --annotate-models
@@ -539,6 +542,22 @@ python3 scripts/cost_estimator.py assets/sample_workflow.json --override-model c
 
 # 3b. Or compare a lead + scoped subagents topology against one strong agent
 python3 scripts/multi_agent_cost_estimator.py --file assets/sample_multi_agent_design.json
+```
+
+**Real output** (`workflow_validator.py assets/sample_workflow_flawed.json`, exit 1):
+
+```
+Workflow: broken-pipeline
+Status:   INVALID
+Steps:    4 read
+
+ERRORS (4):
+  [missing_dependency] Step &#x27;publish&#x27; depends on &#x27;approve&#x27; which does not exist
+      fix: Add a step with id &#x27;approve&#x27;, or remove &#x27;approve&#x27; from &#x27;publish&#x27;.depends_on.
+  [cycle_detected] Circular dependency among steps: [&#x27;plan&#x27;, &#x27;review&#x27;, &#x27;write&#x27;]
+      fix: Break the loop: remove one depends_on edge among these steps ...
+  ...
+FIX 4 errors
 ```
 
 **Tools overview: which estimator.** Use `cost_estimator.py` when you have the step DAG and per-step token
@@ -553,9 +572,16 @@ otherwise at a placeholder rate for the tier its name suggests, and says so in t
 `multi_agent_cost_estimator.py` takes `--price tier=input/output`. Copy current rates from the
 provider&#x27;s pricing page before quoting a dollar figure.
 
-**Exit codes.** `workflow_validator.py`: `0` valid, `1` structural errors, `2` unreadable or
-malformed input. The other three: `0` report printed, `2` unreadable or malformed input. All
-accept `--json` and `--stdin`.
+**Exit codes.** All four tools take `--format text|json` (`--json` is an alias) and `--stdin`.
+
+| Tool | 0 | 1 | 2 |
+|---|---|---|---|
+| `workflow_validator.py` | valid DAG (warnings allowed) | structural errors (cycle, missing dependency, unreachable, duplicate id, no entry) | unreadable, not JSON, no steps, a step that is not an object |
+| `workflow_visualizer.py` | diagram printed | not used | same unusable-input cases |
+| `cost_estimator.py` | every step priced | a step lacks `estimated_input_tokens`, `estimated_output_tokens` or `model` (listed, left out of totals; nothing is defaulted) | unusable input, or no step can be priced |
+| `multi_agent_cost_estimator.py` | split is cheaper than one strong agent | split is not cheaper (keep the single loop) | missing role fields (`tier`, `calls`, `input_tokens`, `output_tokens`), unknown price tier, all-zero tokens |
+
+Text output ends with a verdict line (`PASS` or `FIX n ...`); each validator error carries a `fix:` line.
 
 **Done when** this checklist holds:
 1. `workflow_validator.py` exits 0 on the final workflow file.
@@ -583,7 +609,7 @@ accept `--json` and `--stdin`.
 ## Files
 
 - `scripts/workflow_validator.py`, `scripts/workflow_visualizer.py`, `scripts/cost_estimator.py`, `scripts/multi_agent_cost_estimator.py` — the four CLIs above.
-- `assets/sample_workflow.json` (valid), `assets/sample_workflow_flawed.json` (cycle + missing dependency), `assets/sample_multi_agent_design.json`, `assets/sample_prices.json`.
+- `assets/sample_workflow.json` (valid), `assets/sample_workflow_flawed.json` (cycle + missing dependency), `assets/flawed_unpriced_workflow.json` (steps without token estimates), `assets/malformed_workflow.json` (exit 2), `assets/sample_multi_agent_design.json`, `assets/flawed_multi_agent_design.json` (split costs more), `assets/malformed_multi_agent_design.json` (exit 2), `assets/sample_prices.json`, `assets/contract.json`.
 - `references/` — pattern implementations, routing and cost, reliability, subagent scoping.
 
 ## Common Patterns
@@ -639,7 +665,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Agent Workflow Designer&quot;**
-   - Description: &quot;Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs them before build. Use when planning a pipeline of specialised agents, fan-out/fan-in, or a lead with subagents.&quot;
+   - Description: &quot;Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and prices them before build. Use when planning a pipeline of specialised agents, fan-out/fan-in or a lead with subagents, when you have a steps/depends_on JSON file to check for cycles and missing dependencies, or when deciding whether splitting into subagents is cheaper than one agent.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -736,6 +762,7 @@ reads its own `agents`/`dependencies` format rather than the `steps`/`depends_on
 # 1. Validate the DAG: cycles, missing dependencies, unreachable steps, dead ends, duplicate ids
 python3 scripts/workflow_validator.py assets/sample_workflow.json            # exit 0, VALID
 python3 scripts/workflow_validator.py assets/sample_workflow_flawed.json     # exit 1, 4 errors
+python3 scripts/workflow_validator.py assets/sample_workflow_flawed.json --format json
 
 # 2. Draw it (Mermaid) with detected patterns; --annotate-models / --annotate-cost add labels
 python3 scripts/workflow_visualizer.py assets/sample_workflow.json --annotate-models
@@ -746,6 +773,22 @@ python3 scripts/cost_estimator.py assets/sample_workflow.json --override-model c
 
 # 3b. Or compare a lead + scoped subagents topology against one strong agent
 python3 scripts/multi_agent_cost_estimator.py --file assets/sample_multi_agent_design.json
+```
+
+**Real output** (`workflow_validator.py assets/sample_workflow_flawed.json`, exit 1):
+
+```
+Workflow: broken-pipeline
+Status:   INVALID
+Steps:    4 read
+
+ERRORS (4):
+  [missing_dependency] Step &#x27;publish&#x27; depends on &#x27;approve&#x27; which does not exist
+      fix: Add a step with id &#x27;approve&#x27;, or remove &#x27;approve&#x27; from &#x27;publish&#x27;.depends_on.
+  [cycle_detected] Circular dependency among steps: [&#x27;plan&#x27;, &#x27;review&#x27;, &#x27;write&#x27;]
+      fix: Break the loop: remove one depends_on edge among these steps ...
+  ...
+FIX 4 errors
 ```
 
 **Tools overview: which estimator.** Use `cost_estimator.py` when you have the step DAG and per-step token
@@ -760,9 +803,16 @@ otherwise at a placeholder rate for the tier its name suggests, and says so in t
 `multi_agent_cost_estimator.py` takes `--price tier=input/output`. Copy current rates from the
 provider&#x27;s pricing page before quoting a dollar figure.
 
-**Exit codes.** `workflow_validator.py`: `0` valid, `1` structural errors, `2` unreadable or
-malformed input. The other three: `0` report printed, `2` unreadable or malformed input. All
-accept `--json` and `--stdin`.
+**Exit codes.** All four tools take `--format text|json` (`--json` is an alias) and `--stdin`.
+
+| Tool | 0 | 1 | 2 |
+|---|---|---|---|
+| `workflow_validator.py` | valid DAG (warnings allowed) | structural errors (cycle, missing dependency, unreachable, duplicate id, no entry) | unreadable, not JSON, no steps, a step that is not an object |
+| `workflow_visualizer.py` | diagram printed | not used | same unusable-input cases |
+| `cost_estimator.py` | every step priced | a step lacks `estimated_input_tokens`, `estimated_output_tokens` or `model` (listed, left out of totals; nothing is defaulted) | unusable input, or no step can be priced |
+| `multi_agent_cost_estimator.py` | split is cheaper than one strong agent | split is not cheaper (keep the single loop) | missing role fields (`tier`, `calls`, `input_tokens`, `output_tokens`), unknown price tier, all-zero tokens |
+
+Text output ends with a verdict line (`PASS` or `FIX n ...`); each validator error carries a `fix:` line.
 
 **Done when** this checklist holds:
 1. `workflow_validator.py` exits 0 on the final workflow file.
@@ -790,7 +840,7 @@ accept `--json` and `--stdin`.
 ## Files
 
 - `scripts/workflow_validator.py`, `scripts/workflow_visualizer.py`, `scripts/cost_estimator.py`, `scripts/multi_agent_cost_estimator.py` — the four CLIs above.
-- `assets/sample_workflow.json` (valid), `assets/sample_workflow_flawed.json` (cycle + missing dependency), `assets/sample_multi_agent_design.json`, `assets/sample_prices.json`.
+- `assets/sample_workflow.json` (valid), `assets/sample_workflow_flawed.json` (cycle + missing dependency), `assets/flawed_unpriced_workflow.json` (steps without token estimates), `assets/malformed_workflow.json` (exit 2), `assets/sample_multi_agent_design.json`, `assets/flawed_multi_agent_design.json` (split costs more), `assets/malformed_multi_agent_design.json` (exit 2), `assets/sample_prices.json`, `assets/contract.json`.
 - `references/` — pattern implementations, routing and cost, reliability, subagent scoping.
 
 ## Common Patterns
@@ -846,7 +896,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Agent Workflow Designer&quot;**
-   - Description: &quot;Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs them before build. Use when planning a pipeline of specialised agents, fan-out/fan-in, or a lead with subagents.&quot;
+   - Description: &quot;Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and prices them before build. Use when planning a pipeline of specialised agents, fan-out/fan-in or a lead with subagents, when you have a steps/depends_on JSON file to check for cycles and missing dependencies, or when deciding whether splitting into subagents is cheaper than one agent.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -913,6 +963,7 @@ reads its own `agents`/`dependencies` format rather than the `steps`/`depends_on
 <pre><code># 1. Validate the DAG: cycles, missing dependencies, unreachable steps, dead ends, duplicate ids
 python3 scripts/workflow_validator.py assets/sample_workflow.json            # exit 0, VALID
 python3 scripts/workflow_validator.py assets/sample_workflow_flawed.json     # exit 1, 4 errors
+python3 scripts/workflow_validator.py assets/sample_workflow_flawed.json --format json
 
 # 2. Draw it (Mermaid) with detected patterns; --annotate-models / --annotate-cost add labels
 python3 scripts/workflow_visualizer.py assets/sample_workflow.json --annotate-models
@@ -923,6 +974,21 @@ python3 scripts/cost_estimator.py assets/sample_workflow.json --override-model c
 
 # 3b. Or compare a lead + scoped subagents topology against one strong agent
 python3 scripts/multi_agent_cost_estimator.py --file assets/sample_multi_agent_design.json
+</code></pre>
+
+**Real output** (`workflow_validator.py assets/sample_workflow_flawed.json`, exit 1):
+
+<pre><code>Workflow: broken-pipeline
+Status:   INVALID
+Steps:    4 read
+
+ERRORS (4):
+  [missing_dependency] Step &#x27;publish&#x27; depends on &#x27;approve&#x27; which does not exist
+      fix: Add a step with id &#x27;approve&#x27;, or remove &#x27;approve&#x27; from &#x27;publish&#x27;.depends_on.
+  [cycle_detected] Circular dependency among steps: [&#x27;plan&#x27;, &#x27;review&#x27;, &#x27;write&#x27;]
+      fix: Break the loop: remove one depends_on edge among these steps ...
+  ...
+FIX 4 errors
 </code></pre>
 
 **Tools overview: which estimator.** Use `cost_estimator.py` when you have the step DAG and per-step token
@@ -937,9 +1003,16 @@ otherwise at a placeholder rate for the tier its name suggests, and says so in t
 `multi_agent_cost_estimator.py` takes `--price tier=input/output`. Copy current rates from the
 provider's pricing page before quoting a dollar figure.
 
-**Exit codes.** `workflow_validator.py`: `0` valid, `1` structural errors, `2` unreadable or
-malformed input. The other three: `0` report printed, `2` unreadable or malformed input. All
-accept `--json` and `--stdin`.
+**Exit codes.** All four tools take `--format text|json` (`--json` is an alias) and `--stdin`.
+
+| Tool | 0 | 1 | 2 |
+|---|---|---|---|
+| `workflow_validator.py` | valid DAG (warnings allowed) | structural errors (cycle, missing dependency, unreachable, duplicate id, no entry) | unreadable, not JSON, no steps, a step that is not an object |
+| `workflow_visualizer.py` | diagram printed | not used | same unusable-input cases |
+| `cost_estimator.py` | every step priced | a step lacks `estimated_input_tokens`, `estimated_output_tokens` or `model` (listed, left out of totals; nothing is defaulted) | unusable input, or no step can be priced |
+| `multi_agent_cost_estimator.py` | split is cheaper than one strong agent | split is not cheaper (keep the single loop) | missing role fields (`tier`, `calls`, `input_tokens`, `output_tokens`), unknown price tier, all-zero tokens |
+
+Text output ends with a verdict line (`PASS` or `FIX n ...`); each validator error carries a `fix:` line.
 
 **Done when** this checklist holds:
 1. `workflow_validator.py` exits 0 on the final workflow file.

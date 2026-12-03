@@ -1,0 +1,17 @@
+{
+  "team": "Brightline Robotics Engineering",
+  "currency": "USD",
+  "current": {
+    "headcount": 27,
+    "roles": {"engineering_manager": 2, "tech_lead": 2, "senior_engineer": 3, "mid_engineer": 11, "junior_engineer": 7},
+    "annual_attrition_pct": 19
+  },
+  "target": {"headcount": 70, "timeline_quarters": 4},
+  "budget": {
+    "salary_bands": {"engineering_manager": 210000, "tech_lead": 190000, "senior_engineer": 170000,
+                     "mid_engineer": 130000, "junior_engineer": 95000},
+    "loaded_cost_multiplier": 1.25,
+    "recruiting_fee_pct": 20,
+    "annual_limit": 4000000
+  }
+}

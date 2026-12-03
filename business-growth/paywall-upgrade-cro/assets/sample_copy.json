@@ -1,0 +1,13 @@
+{
+  "feature": "Advanced Reports",
+  "plan": "Pro",
+  "headline": "Unlock Advanced Reports to save 5 hours a week",
+  "benefits": ["Save 5 hours a week on weekly reporting", "Export unlimited dashboards to PDF", "Share live reports with 20 teammates"],
+  "cta": "Start Pro Plan",
+  "social_proof": "Used by 5,200 teams",
+  "escape_hatch": "Not now",
+  "price_display": "$12 per month, billed monthly",
+  "close_button_visible": true,
+  "has_countdown_timer": false,
+  "pre_selected_most_expensive": false
+}

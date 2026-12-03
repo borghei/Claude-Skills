@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
 """
-port_allocator.py - Manage port allocation across git worktrees.
+port_allocator.py - Give every git worktree its own block of ports.
 
-Assigns deterministic port blocks to worktrees, detects conflicts with
-running processes, and maintains a central port registry to prevent collisions.
+A block is `base + index * stride` per service. Allocations live in
+`.worktree-ports-registry.json` at the repository root (created by `assign`); each worktree
+directory also gets a `.worktree-ports.json` that the validator reads.
 
 Usage:
-    python port_allocator.py status
-    python port_allocator.py assign wt-auth --index 1
-    python port_allocator.py release wt-auth
-    python port_allocator.py check --port 3010
-    python port_allocator.py status --json
+    python3 scripts/port_allocator.py status [--repo PATH]
+    python3 scripts/port_allocator.py assign wt-auth --branch feat/auth [--index 1]
+    python3 scripts/port_allocator.py release wt-auth
+    python3 scripts/port_allocator.py check --port 3010,5442
+    python3 scripts/port_allocator.py sync [--dry-run]
+
+Exit codes:
+    0  clean / operation done
+    1  findings: orphaned or duplicate allocations, busy or taken ports, name already allocated
+    2  unusable input (not a git repository, no subcommand, bad port or index, unreadable registry)
 """
 
 import argparse
@@ -22,428 +28,329 @@ import sys
 import time
 from pathlib import Path
 
-
-DEFAULT_BASE_PORTS = {
-    "app": 3000,
-    "database": 5432,
-    "redis": 6379,
-    "api": 8000,
-}
+# Conventional dev-server defaults, used only when a registry does not exist yet.
+# Override them on the first `assign` with --base-port NAME=PORT (repeatable) and --stride.
+DEFAULT_BASE_PORTS = {"app": 3000, "database": 5432, "redis": 6379, "api": 8000}
 DEFAULT_STRIDE = 10
 REGISTRY_FILE = ".worktree-ports-registry.json"
+SCRIPT = "python3 scripts/port_allocator.py"
+
+
+def die(msg, code=2):
+    print(f"BLOCKED: {msg}", file=sys.stderr)
+    sys.exit(code)
 
 
 def run_git(args, cwd=None):
-    """Run a git command and return stdout, or None on failure."""
     try:
-        result = subprocess.run(
-            ["git"] + args,
-            capture_output=True, text=True, cwd=cwd, timeout=30
-        )
-        return result.stdout.strip() if result.returncode == 0 else None
-    except (subprocess.TimeoutExpired, FileNotFoundError):
+        r = subprocess.run(["git"] + args, capture_output=True, text=True, cwd=cwd, timeout=30)
+        return r.stdout.strip() if r.returncode == 0 else None
+    except (subprocess.TimeoutExpired, FileNotFoundError, NotADirectoryError):
         return None
 
 
-def get_repo_root():
-    """Get the main repository root."""
-    root = run_git(["rev-parse", "--show-toplevel"])
-    if not root:
-        print("Error: not inside a git repository.", file=sys.stderr)
-        sys.exit(2)
-    return root
+def worktree_paths(cwd):
+    raw = run_git(["worktree", "list", "--porcelain"], cwd=cwd) or ""
+    return [l[len("worktree "):] for l in raw.splitlines() if l.startswith("worktree ")]
+
+
+def get_repo_root(repo):
+    if not os.path.isdir(repo):
+        die(f"--repo '{repo}' is not a directory")
+    top = run_git(["rev-parse", "--show-toplevel"], cwd=repo)
+    if not top:
+        die(f"'{repo}' is not inside a git repository (use --repo PATH)")
+    paths = worktree_paths(top)
+    return paths[0] if paths else top
+
+
+def get_active_worktrees(repo_root):
+    return {os.path.basename(p) for p in worktree_paths(repo_root)}
 
 
 def registry_path(repo_root):
-    """Path to the central port registry file."""
     return os.path.join(repo_root, REGISTRY_FILE)
 
 
+def fresh_registry():
+    return {"version": 1, "stride": DEFAULT_STRIDE, "base_ports": dict(DEFAULT_BASE_PORTS), "allocations": {}}
+
+
 def load_registry(repo_root):
-    """Load the port registry from disk."""
+    """The registry, or a fresh default when none exists. A corrupt registry is an error, not a reset."""
     path = registry_path(repo_root)
     if not os.path.isfile(path):
-        return {"version": 1, "stride": DEFAULT_STRIDE, "base_ports": DEFAULT_BASE_PORTS, "allocations": {}}
+        return fresh_registry(), False
     try:
-        with open(path, "r") as f:
+        with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
-        # Ensure required keys
-        data.setdefault("version", 1)
-        data.setdefault("stride", DEFAULT_STRIDE)
-        data.setdefault("base_ports", DEFAULT_BASE_PORTS)
-        data.setdefault("allocations", {})
-        return data
-    except (json.JSONDecodeError, OSError) as e:
-        print(f"Warning: could not read registry ({e}), starting fresh.", file=sys.stderr)
-        return {"version": 1, "stride": DEFAULT_STRIDE, "base_ports": DEFAULT_BASE_PORTS, "allocations": {}}
+        if not isinstance(data, dict) or not isinstance(data.get("allocations", {}), dict):
+            raise ValueError("expected an object with an 'allocations' object")
+        for k, v in data.get("allocations", {}).items():
+            if not isinstance(v, dict) or not isinstance(v.get("ports", {}), dict) \
+                    or not all(isinstance(p, int) and not isinstance(p, bool) for p in v.get("ports", {}).values()) \
+                    or not isinstance(v.get("index", 0), int):
+                raise ValueError(f"allocation '{k}' must be an object with an integer 'index' and a 'ports' object of integers")
+        if "stride" in data and (not isinstance(data["stride"], int) or data["stride"] < 1):
+            raise ValueError("'stride' must be an integer of 1 or more")
+        if "base_ports" in data and (not isinstance(data["base_ports"], dict)
+                                     or not all(isinstance(p, int) for p in data["base_ports"].values())):
+            raise ValueError("'base_ports' must be an object of integer ports")
+    except (json.JSONDecodeError, OSError, ValueError) as e:
+        die(f"cannot read {path}: {e}. Fix or delete the file, then re-run.")
+    data.setdefault("version", 1)
+    data.setdefault("stride", DEFAULT_STRIDE)
+    data.setdefault("base_ports", dict(DEFAULT_BASE_PORTS))
+    data.setdefault("allocations", {})
+    return data, True
 
 
 def save_registry(repo_root, registry):
-    """Persist the port registry to disk."""
-    path = registry_path(repo_root)
     try:
-        with open(path, "w") as f:
+        with open(registry_path(repo_root), "w", encoding="utf-8") as f:
             json.dump(registry, f, indent=2)
             f.write("\n")
     except OSError as e:
-        print(f"Error: could not write registry: {e}", file=sys.stderr)
-        sys.exit(1)
+        die(f"could not write registry: {e}", 1)
 
 
 def is_port_in_use(port):
-    """Check if a TCP port is currently in use by attempting to bind."""
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             s.settimeout(1)
-            result = s.connect_ex(("127.0.0.1", port))
-            return result == 0
+            return s.connect_ex(("127.0.0.1", port)) == 0
     except OSError:
         return False
 
 
 def compute_ports(index, base_ports, stride):
-    """Compute the port block for a given worktree index."""
-    return {
-        service: base + (index * stride)
-        for service, base in base_ports.items()
-    }
+    return {svc: base + index * stride for svc, base in base_ports.items()}
 
 
 def find_next_index(registry):
-    """Find the lowest available index not in use."""
-    used_indices = set()
-    for alloc in registry["allocations"].values():
-        used_indices.add(alloc.get("index", 0))
-    idx = 0
-    while idx in used_indices:
-        idx += 1
-    return idx
+    used = {a.get("index", 0) for a in registry["allocations"].values()}
+    i = 0
+    while i in used:
+        i += 1
+    return i
 
 
-def get_active_worktrees(repo_root):
-    """Get set of worktree directory names from git."""
-    raw = run_git(["worktree", "list", "--porcelain"], cwd=repo_root)
-    if not raw:
-        return set()
-    names = set()
-    for line in raw.splitlines():
-        if line.startswith("worktree "):
-            path = line[len("worktree "):]
-            names.add(os.path.basename(path))
-    return names
+def emit(args, payload, lines, code):
+    if args.fmt == "json":
+        payload["exit"] = code
+        print(json.dumps(payload, indent=2))
+    else:
+        print("\n".join(lines))
+    sys.exit(code)
+
+
+def parse_ports(text):
+    out = []
+    for p in text.split(","):
+        p = p.strip()
+        if not p.isdigit() or not (1 <= int(p) <= 65535):
+            die(f"'{p}' is not a port number (1-65535)")
+        out.append(int(p))
+    if not out:
+        die("--port needs at least one port")
+    return out
 
 
 def cmd_status(args):
-    """Show current port allocations and their status."""
-    repo_root = get_repo_root()
-    registry = load_registry(repo_root)
-    allocations = registry["allocations"]
-    active_wts = get_active_worktrees(repo_root)
-
-    entries = []
-    for name, alloc in sorted(allocations.items()):
-        ports = alloc.get("ports", {})
-        port_status = {}
-        for service, port in ports.items():
-            port_status[service] = {
-                "port": port,
-                "in_use": is_port_in_use(port),
-            }
-        entries.append({
-            "worktree": name,
-            "index": alloc.get("index", "?"),
-            "branch": alloc.get("branch", "?"),
-            "ports": port_status,
-            "active": name in active_wts or os.path.basename(repo_root) == name,
-            "created": alloc.get("created", "?"),
-        })
-
-    if args.json:
-        output = {
-            "repo_root": repo_root,
-            "stride": registry["stride"],
-            "base_ports": registry["base_ports"],
-            "allocation_count": len(entries),
-            "allocations": entries,
-        }
-        print(json.dumps(output, indent=2))
-        return
-
-    print(f"Port Allocation Status")
-    print(f"Repository: {repo_root}")
-    print(f"Stride: {registry['stride']}  |  Base ports: {', '.join(f'{s}={p}' for s, p in registry['base_ports'].items())}")
-    print("=" * 90)
-
-    if not entries:
-        print("\nNo port allocations registered.")
-        print("Use 'assign <worktree-name>' to allocate ports.")
-        return
-
-    print(f"\n{'Worktree':<25} {'Idx':<5} {'Branch':<25} {'Ports':<30} {'Status'}")
-    print("-" * 90)
-
+    repo_root = get_repo_root(args.repo)
+    registry, found = load_registry(repo_root)
+    active = get_active_worktrees(repo_root)
+    owners, findings, entries = {}, [], []
+    for name, alloc in sorted(registry["allocations"].items()):
+        ports = alloc.get("ports", {}) if isinstance(alloc.get("ports", {}), dict) else {}
+        status = {s: {"port": p, "in_use": is_port_in_use(p) if isinstance(p, int) else False} for s, p in ports.items()}
+        is_active = name in active
+        entries.append({"worktree": name, "index": alloc.get("index"), "branch": alloc.get("branch", ""),
+                        "ports": status, "active": is_active})
+        if not is_active:
+            findings.append({"worktree": name, "issue": f"allocation for '{name}' has no matching worktree (orphaned)",
+                             "fix": f"{SCRIPT} release {name}   (or: {SCRIPT} sync)"})
+        for s, p in ports.items():
+            if p in owners and owners[p][0] != name:
+                findings.append({"worktree": name, "issue": f"port {p} ({s}) is also allocated to {owners[p][0]} ({owners[p][1]})",
+                                 "fix": f"{SCRIPT} release {name} && {SCRIPT} assign {name} --index {find_next_index(registry)}"})
+            owners.setdefault(p, (name, s))
+    verdict = "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
+    payload = {"verdict": verdict, "repo": repo_root, "registry_found": found, "stride": registry["stride"],
+               "base_ports": registry["base_ports"], "read": {"allocations": len(entries)},
+               "allocations": entries, "findings": findings}
+    lines = [f"Repository: {repo_root}", f"Registry: {REGISTRY_FILE} {'read' if found else 'not found (no allocations yet)'}; "
+             f"stride {registry['stride']}, base ports {', '.join(f'{s}={p}' for s, p in registry['base_ports'].items())}"]
     for e in entries:
-        ports_str = ", ".join(
-            f"{s}:{p['port']}" for s, p in e["ports"].items()
-        )
-        busy = [s for s, p in e["ports"].items() if p["in_use"]]
-        if not e["active"]:
-            status = "ORPHANED"
-        elif busy:
-            status = f"BUSY({','.join(busy)})"
-        else:
-            status = "free"
-
-        wt_display = e["worktree"] if len(e["worktree"]) <= 24 else e["worktree"][:21] + "..."
-        br_display = e["branch"] if len(e["branch"]) <= 24 else e["branch"][:21] + "..."
-        print(f"{wt_display:<25} {e['index']:<5} {br_display:<25} {ports_str:<30} {status}")
-
-    total_ports = sum(len(e["ports"]) for e in entries)
-    busy_total = sum(1 for e in entries for p in e["ports"].values() if p["in_use"])
-    orphaned = sum(1 for e in entries if not e["active"])
-    print(f"\nTotal: {len(entries)} allocation(s), {total_ports} port(s), {busy_total} in use, {orphaned} orphaned")
+        ports = ", ".join(f"{s}:{p['port']}{'*' if p['in_use'] else ''}" for s, p in e["ports"].items())
+        lines.append(f"  {e['worktree']:<22} idx {e['index']!s:<3} {e['branch'] or '-':<22} {ports}")
+    if entries:
+        lines.append("  (* = a process is listening on that port now)")
+    for f in findings:
+        lines.append(f"  - {f['issue']}\n    fix: {f['fix']}")
+    if not entries:
+        lines.append(f"No allocations. Create one: {SCRIPT} assign <worktree-name>")
+    lines.append(verdict)
+    emit(args, payload, lines, 0 if not findings else 1)
 
 
 def cmd_assign(args):
-    """Assign a port block to a worktree."""
-    repo_root = get_repo_root()
-    registry = load_registry(repo_root)
+    repo_root = get_repo_root(args.repo)
+    registry, found = load_registry(repo_root)
     name = args.name
-
+    if not name.strip() or "/" in name:
+        die("worktree name must be a directory name such as wt-auth")
+    if args.index is not None and args.index < 0:
+        die("--index must be 0 or more")
+    if (args.base_port or args.stride is not None) and found:
+        die("--base-port/--stride only apply when creating the registry; edit "
+            f"{REGISTRY_FILE} or release all allocations first")
+    if not found:
+        if args.stride is not None:
+            if args.stride < 1:
+                die("--stride must be 1 or more")
+            registry["stride"] = args.stride
+        if args.base_port:
+            bases = {}
+            for item in args.base_port:
+                svc, _, port = item.partition("=")
+                if not svc or not port.isdigit():
+                    die(f"--base-port expects NAME=PORT, got '{item}'")
+                if not 1 <= int(port) <= 65535:
+                    die(f"--base-port port must be 1-65535, got '{item}'")
+                bases[svc] = int(port)
+            registry["base_ports"] = bases
     if name in registry["allocations"]:
-        existing = registry["allocations"][name]
-        if args.json:
-            print(json.dumps({"error": f"'{name}' already allocated", "existing": existing}))
-        else:
-            print(f"Error: '{name}' already has an allocation (index {existing.get('index')}).", file=sys.stderr)
-            print("Use 'release' first, then re-assign.", file=sys.stderr)
-        sys.exit(1)
-
+        ex = registry["allocations"][name]
+        emit(args, {"verdict": "BLOCKED: already allocated", "existing": ex},
+             [f"BLOCKED: '{name}' already has index {ex.get('index')}.", f"fix: {SCRIPT} release {name}, then assign again"], 1)
     index = args.index if args.index is not None else find_next_index(registry)
-    base_ports = registry["base_ports"]
-    stride = registry["stride"]
-    ports = compute_ports(index, base_ports, stride)
-
-    # Check for index collision
-    for existing_name, alloc in registry["allocations"].items():
+    for other, alloc in registry["allocations"].items():
         if alloc.get("index") == index:
-            msg = f"Index {index} is already assigned to '{existing_name}'."
-            if args.json:
-                print(json.dumps({"error": msg}))
-            else:
-                print(f"Error: {msg}", file=sys.stderr)
-            sys.exit(1)
-
-    # Check for port conflicts with running processes
-    conflicts = []
-    for service, port in ports.items():
-        if is_port_in_use(port):
-            conflicts.append({"service": service, "port": port})
-
-    allocation = {
-        "index": index,
-        "branch": args.branch or "",
-        "ports": ports,
-        "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-    }
-
-    registry["allocations"][name] = allocation
+            emit(args, {"verdict": "BLOCKED: index taken", "index": index, "held_by": other},
+                 [f"BLOCKED: index {index} is held by '{other}'.", f"fix: {SCRIPT} assign {name} --index {find_next_index(registry)}"], 1)
+    ports = compute_ports(index, registry["base_ports"], registry["stride"])
+    busy = [{"service": s, "port": p} for s, p in ports.items() if is_port_in_use(p)]
+    if busy:
+        nxt = index + 1
+        while nxt in {a.get("index") for a in registry["allocations"].values()} or any(
+                is_port_in_use(p) for p in compute_ports(nxt, registry["base_ports"], registry["stride"]).values()):
+            nxt += 1
+        emit(args, {"verdict": "BLOCKED: ports busy", "index": index, "busy": busy, "suggested_index": nxt},
+             [f"BLOCKED: index {index} maps to ports already in use: " + ", ".join(f"{b['service']}={b['port']}" for b in busy),
+              f"fix: {SCRIPT} assign {name} --index {nxt}   (first index whose ports are all free)"], 1)
+    created = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    registry["allocations"][name] = {"index": index, "branch": args.branch, "ports": ports, "created": created}
     save_registry(repo_root, registry)
-
-    # Also write per-worktree port file if worktree exists
-    parent_dir = Path(repo_root).parent
-    wt_path = parent_dir / name
-    if wt_path.is_dir():
-        wt_port_file = wt_path / ".worktree-ports.json"
+    wt_file = Path(repo_root).parent / name / ".worktree-ports.json"
+    wrote_wt = False
+    if wt_file.parent.is_dir():
         try:
-            with open(wt_port_file, "w") as f:
-                json.dump({
-                    "worktree": name,
-                    "branch": args.branch or "",
-                    "index": index,
-                    "ports": ports,
-                    "created": allocation["created"],
-                }, f, indent=2)
-                f.write("\n")
+            wt_file.write_text(json.dumps({"worktree": name, "branch": args.branch, "index": index,
+                                           "ports": ports, "created": created}, indent=2) + "\n", encoding="utf-8")
+            wrote_wt = True
         except OSError:
-            pass  # Non-fatal: registry is the source of truth
-
-    if args.json:
-        output = {
-            "action": "assigned",
-            "worktree": name,
-            "index": index,
-            "ports": ports,
-            "conflicts": conflicts,
-        }
-        print(json.dumps(output, indent=2))
-        return
-
-    print(f"Port block assigned to '{name}' (index {index}):\n")
-    for service, port in sorted(ports.items()):
-        busy = " (IN USE)" if any(c["port"] == port for c in conflicts) else ""
-        print(f"  {service:<12} {port}{busy}")
-
-    if conflicts:
-        print(f"\nWarning: {len(conflicts)} port(s) currently in use by other processes.")
-
-    print(f"\nRegistry saved to {registry_path(repo_root)}")
+            pass
+    payload = {"verdict": "PASS", "action": "assigned", "worktree": name, "index": index, "ports": ports,
+               "worktree_port_file_written": wrote_wt}
+    lines = [f"Port block for '{name}' (index {index}):"] + [f"  {s:<12} {p}" for s, p in sorted(ports.items())]
+    lines.append(f"Registry saved to {registry_path(repo_root)}" + ("" if wrote_wt else f"  (no directory ../{name}: .worktree-ports.json not written)"))
+    lines.append("PASS")
+    emit(args, payload, lines, 0)
 
 
 def cmd_release(args):
-    """Release a port allocation for a worktree."""
-    repo_root = get_repo_root()
-    registry = load_registry(repo_root)
-    name = args.name
-
-    if name not in registry["allocations"]:
-        msg = f"No allocation found for '{name}'."
-        if args.json:
-            print(json.dumps({"error": msg}))
-        else:
-            print(f"Error: {msg}", file=sys.stderr)
-        sys.exit(1)
-
-    released = registry["allocations"].pop(name)
+    repo_root = get_repo_root(args.repo)
+    registry, _ = load_registry(repo_root)
+    if args.name not in registry["allocations"]:
+        known = ", ".join(sorted(registry["allocations"])) or "none"
+        emit(args, {"verdict": "BLOCKED: unknown name", "known": sorted(registry["allocations"])},
+             [f"BLOCKED: no allocation for '{args.name}'. Known: {known}.", f"fix: {SCRIPT} status"], 1)
+    released = registry["allocations"].pop(args.name)
     save_registry(repo_root, registry)
-
-    if args.json:
-        print(json.dumps({"action": "released", "worktree": name, "released": released}))
-    else:
-        print(f"Released port allocation for '{name}' (index {released.get('index')}).")
-        print(f"Freed ports: {', '.join(f'{s}={p}' for s, p in released.get('ports', {}).items())}")
+    emit(args, {"verdict": "PASS", "action": "released", "worktree": args.name, "released": released},
+         [f"Released '{args.name}' (index {released.get('index')}); freed "
+          + ", ".join(f"{s}={p}" for s, p in released.get("ports", {}).items()), "PASS"], 0)
 
 
 def cmd_check(args):
-    """Check if specific ports are available."""
-    ports_to_check = [int(p.strip()) for p in args.port.split(",")]
-    repo_root = get_repo_root()
-    registry = load_registry(repo_root)
-
-    # Build reverse map: port -> (worktree, service)
-    port_owners = {}
+    ports = parse_ports(args.port)
+    repo_root = get_repo_root(args.repo)
+    registry, _ = load_registry(repo_root)
+    owners = {}
     for name, alloc in registry["allocations"].items():
-        for service, port in alloc.get("ports", {}).items():
-            port_owners[port] = {"worktree": name, "service": service}
-
+        for s, p in alloc.get("ports", {}).items():
+            owners[p] = {"worktree": name, "service": s}
     results = []
-    for port in ports_to_check:
-        in_use = is_port_in_use(port)
-        owner = port_owners.get(port)
-        results.append({
-            "port": port,
-            "in_use": in_use,
-            "allocated_to": owner,
-            "available": not in_use and owner is None,
-        })
-
-    if args.json:
-        print(json.dumps({"ports": results}, indent=2))
-        return
-
-    print(f"{'Port':<8} {'Process':<12} {'Allocated To':<30} {'Available'}")
-    print("-" * 60)
+    for p in ports:
+        in_use, owner = is_port_in_use(p), owners.get(p)
+        results.append({"port": p, "in_use": in_use, "allocated_to": owner, "available": not in_use and owner is None})
+    bad = [r for r in results if not r["available"]]
+    verdict = "PASS" if not bad else f"FIX {len(bad)} port{'s' if len(bad) != 1 else ''} unavailable"
+    lines = [f"{'Port':<7} {'Listening':<10} {'Allocated to':<28} Available"]
     for r in results:
-        proc = "BUSY" if r["in_use"] else "free"
-        owner = ""
-        if r["allocated_to"]:
-            owner = f"{r['allocated_to']['worktree']} ({r['allocated_to']['service']})"
-        avail = "yes" if r["available"] else "NO"
-        print(f"{r['port']:<8} {proc:<12} {owner:<30} {avail}")
+        o = f"{r['allocated_to']['worktree']} ({r['allocated_to']['service']})" if r["allocated_to"] else "-"
+        lines.append(f"{r['port']:<7} {'yes' if r['in_use'] else 'no':<10} {o:<28} {'yes' if r['available'] else 'NO'}")
+    for r in bad:
+        why = "a process is listening on it" if r["in_use"] else f"it is allocated to {r['allocated_to']['worktree']}"
+        lines.append(f"  - port {r['port']}: {why}\n    fix: pick another port, or {SCRIPT} assign <name> (auto-picks a free block)")
+    lines.append(verdict)
+    emit(args, {"verdict": verdict, "read": {"ports": len(ports), "allocations": len(registry["allocations"])},
+                "ports": results}, lines, 0 if not bad else 1)
 
 
 def cmd_sync(args):
-    """Sync registry with actual git worktrees, removing orphaned entries."""
-    repo_root = get_repo_root()
-    registry = load_registry(repo_root)
-    active_wts = get_active_worktrees(repo_root)
-
-    orphaned = []
-    for name in list(registry["allocations"].keys()):
-        if name not in active_wts and os.path.basename(repo_root) != name:
-            orphaned.append(name)
-
+    repo_root = get_repo_root(args.repo)
+    registry, _ = load_registry(repo_root)
+    active = get_active_worktrees(repo_root)
+    orphaned = sorted(n for n in registry["allocations"] if n not in active)
     if not orphaned:
-        if args.json:
-            print(json.dumps({"action": "sync", "removed": [], "message": "Registry is in sync."}))
-        else:
-            print("Registry is in sync with active worktrees. Nothing to clean.")
-        return
-
+        emit(args, {"verdict": "PASS", "action": "sync", "removed": []}, ["Registry matches the worktrees. PASS"], 0)
     if args.dry_run:
-        if args.json:
-            print(json.dumps({"action": "sync_preview", "orphaned": orphaned}))
-        else:
-            print(f"Orphaned allocations ({len(orphaned)}):")
-            for name in orphaned:
-                idx = registry["allocations"][name].get("index", "?")
-                print(f"  {name} (index {idx})")
-            print("\nRe-run without --dry-run to remove these entries.")
-        return
-
-    removed = []
-    for name in orphaned:
-        registry["allocations"].pop(name)
-        removed.append(name)
-
+        verdict = f"FIX {len(orphaned)} orphaned allocation{'s' if len(orphaned) != 1 else ''}"
+        emit(args, {"verdict": verdict, "action": "sync_preview", "orphaned": orphaned},
+             [f"Orphaned: {', '.join(orphaned)}", f"fix: {SCRIPT} sync   (without --dry-run)", verdict], 1)
+    for n in orphaned:
+        registry["allocations"].pop(n)
     save_registry(repo_root, registry)
+    emit(args, {"verdict": "PASS", "action": "sync", "removed": orphaned},
+         [f"Removed {len(orphaned)} orphaned allocation(s): {', '.join(orphaned)}", "PASS"], 0)
 
-    if args.json:
-        print(json.dumps({"action": "sync", "removed": removed}))
-    else:
-        print(f"Removed {len(removed)} orphaned allocation(s):")
-        for name in removed:
-            print(f"  {name}")
-        print(f"\nRegistry saved to {registry_path(repo_root)}")
+
+def build_parser():
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--repo", default=argparse.SUPPRESS, help="repository to read (default: current directory)")
+    common.add_argument("--format", dest="fmt", choices=["text", "json"], default=argparse.SUPPRESS,
+                        help="output format (default: text)")
+    common.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="alias for --format json")
+    parser = argparse.ArgumentParser(description="Manage port allocation across git worktrees to prevent conflicts.", parents=[common])
+    parser.set_defaults(repo=".", fmt="text", json=False)
+    sub = parser.add_subparsers(dest="command", help="Available commands")
+    sub.add_parser("status", parents=[common], help="Show all port allocations and flag orphaned or duplicate ones")
+    sp = sub.add_parser("assign", parents=[common], help="Assign a port block to a worktree")
+    sp.add_argument("name", help="Worktree directory name (e.g. wt-auth)")
+    sp.add_argument("--index", type=int, default=None, help="Worktree index (lowest free one if omitted)")
+    sp.add_argument("--branch", default="", help="Branch name recorded with the allocation")
+    sp.add_argument("--base-port", action="append", metavar="NAME=PORT", help="first assign only: service base port (repeatable)")
+    sp.add_argument("--stride", type=int, default=None, help="first assign only: ports between blocks (default 10)")
+    sp = sub.add_parser("release", parents=[common], help="Release a port allocation")
+    sp.add_argument("name", help="Worktree name to release")
+    sp = sub.add_parser("check", parents=[common], help="Check if ports are listening or allocated")
+    sp.add_argument("--port", required=True, help="Comma-separated port(s)")
+    sp = sub.add_parser("sync", parents=[common], help="Drop allocations whose worktree no longer exists")
+    sp.add_argument("--dry-run", action="store_true", help="Preview without removing")
+    return parser
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Manage port allocation across git worktrees to prevent conflicts."
-    )
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-    subparsers = parser.add_subparsers(dest="command", help="Available commands")
-
-    # status
-    sp_status = subparsers.add_parser("status", help="Show all port allocations and their status")
-    sp_status.add_argument("--json", action="store_true", help="Output in JSON format")
-
-    # assign
-    sp_assign = subparsers.add_parser("assign", help="Assign a port block to a worktree")
-    sp_assign.add_argument("name", help="Worktree name (e.g., wt-auth)")
-    sp_assign.add_argument("--index", type=int, default=None, help="Worktree index (auto-assigned if omitted)")
-    sp_assign.add_argument("--branch", type=str, default="", help="Branch name for metadata")
-    sp_assign.add_argument("--json", action="store_true", help="Output in JSON format")
-
-    # release
-    sp_release = subparsers.add_parser("release", help="Release a port allocation")
-    sp_release.add_argument("name", help="Worktree name to release")
-    sp_release.add_argument("--json", action="store_true", help="Output in JSON format")
-
-    # check
-    sp_check = subparsers.add_parser("check", help="Check if ports are available")
-    sp_check.add_argument("--port", required=True, help="Comma-separated port(s) to check")
-    sp_check.add_argument("--json", action="store_true", help="Output in JSON format")
-
-    # sync
-    sp_sync = subparsers.add_parser("sync", help="Sync registry with active worktrees")
-    sp_sync.add_argument("--dry-run", action="store_true", help="Preview without removing")
-    sp_sync.add_argument("--json", action="store_true", help="Output in JSON format")
-
+    parser = build_parser()
     args = parser.parse_args()
-
+    if args.json:
+        args.fmt = "json"
     if not args.command:
-        parser.print_help()
+        parser.print_help(sys.stderr)
         sys.exit(2)
-
-    commands = {
-        "status": cmd_status,
-        "assign": cmd_assign,
-        "release": cmd_release,
-        "check": cmd_check,
-        "sync": cmd_sync,
-    }
-    commands[args.command](args)
+    {"status": cmd_status, "assign": cmd_assign, "release": cmd_release, "check": cmd_check, "sync": cmd_sync}[args.command](args)
 
 
 if __name__ == "__main__":

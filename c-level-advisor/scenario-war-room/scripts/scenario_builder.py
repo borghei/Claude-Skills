@@ -1,255 +1,229 @@
 #!/usr/bin/env python3
-"""Scenario Builder - Build structured scenarios with variables, probabilities, and severity levels.
+"""Scenario Builder - a war-room scenario from up to 3 variables you supply.
 
-Creates war room scenarios following the 6-step cascade model with variables,
-detection signals, severity matrix, and hedge recommendations.
+Variable format: 'description:probability:impact:timeline_days[:early_warning_signal]'.
+Probability is a fraction from 0 to 1 or a percentage with a % sign ('20%'); a bare number above 1 is rejected as ambiguous. Impact is dollars
+('500000', '500k', '1.2m') or a share of ARR ('25%', or a bare number between 0 and 1 such
+as 0.25). Every field except the signal is required: nothing is defaulted. For one-variable
+use, --probability/--impact/--timeline fill fields a variable omits (same formats).
+
+Severity: base = first variable, stress = first two, severe = all. Runway effect = cash
+impact / --monthly-burn (impact treated as a one-time cash hit). Existential = runway below
+--runway-floor months (default 6, an internal heuristic).
+
+Exit codes: 0 = no findings; 1 = findings (existential runway, no early-warning signal, a
+variable above 25% probability); 2 = unusable input.
 
 Usage:
-    python scenario_builder.py --name "Customer Concentration Risk" --variable "Top customer churns" --probability 20 --impact 500000 --timeline 90
-    python scenario_builder.py --name "Fundraise Risk" --variable "Series A delayed 6 months:0.3:0:180" --variable "Key engineer leaves:0.15:100000:60" --variable "Competitor raises $50M:0.25:0:90" --arr 2000000 --runway-months 14 --json
+    python3 scenario_builder.py --name "Concentration" --variable "Top customer churns:20%:25%:90:Renewal call slips past day 60" --arr 2000000 --runway-months 14 --monthly-burn 150000
 """
-
 import argparse
 import json
+import re
 import sys
-from datetime import datetime
+from datetime import date, timedelta
 
-CASCADE_PATTERNS = {
-    "revenue_death_spiral": {
-        "name": "Revenue-to-Runway Death Spiral",
-        "pattern": "Customer churn -> lower runway -> hiring freeze -> slower product -> more churn",
-        "interruption": "Emergency revenue diversification or bridge financing"
-    },
-    "key_person_cascade": {
-        "name": "Key Person Cascade",
-        "pattern": "Star leaves -> team morale drops -> followers leave -> velocity collapses",
-        "interruption": "Retention bonuses before departure, succession planning"
-    },
-    "market_squeeze": {
-        "name": "Market Squeeze",
-        "pattern": "Competitor raises -> price war -> margins compress -> can't invest in product",
-        "interruption": "Differentiation (not price matching), niche down"
-    },
-    "trust_cascade": {
-        "name": "Trust Cascade",
-        "pattern": "Incident -> customer concern -> churn -> press -> more churn",
-        "interruption": "Swift, transparent communication"
-    },
-    "fundraise_burn_spiral": {
-        "name": "Fundraise-Burn Spiral",
-        "pattern": "Miss target -> raise delayed -> bridge at bad terms -> burn cuts -> team loss",
-        "interruption": "Parallel fundraise tracks, pre-negotiated bridge terms"
-    }
+CASCADES = [
+    (("churn", "customer", "cancel", "terminate", "renewal"), "Revenue-to-Runway Death Spiral",
+     "Customer churn -> lower runway -> hiring freeze -> slower product -> more churn",
+     "Emergency revenue diversification or bridge financing"),
+    (("leave", "depart", "quit", "engineer", "key person", "resign"), "Key Person Cascade",
+     "Star leaves -> team morale drops -> followers leave -> velocity collapses",
+     "Retention agreements before departure, succession planning"),
+    (("competitor", "market", "price"), "Market Squeeze",
+     "Competitor raises -> price war -> margins compress -> can't invest in product",
+     "Differentiation (not price matching), niche down"),
+    (("incident", "breach", "security", "trust", "outage"), "Trust Cascade",
+     "Incident -> customer concern -> churn -> press -> more churn",
+     "Swift, transparent communication"),
+    (("fundraise", "series", "round", "investor", "raise", "funding"), "Fundraise-Burn Spiral",
+     "Miss target -> raise delayed -> bridge at bad terms -> burn cuts -> team loss",
+     "Parallel fundraise tracks, pre-negotiated bridge terms"),
+]
+HEDGES = {
+    "Revenue-to-Runway Death Spiral": ("Cap any single customer's share of ARR", "CRO"),
+    "Key Person Cascade": ("Retention agreements and a named successor for the critical role", "CHRO"),
+    "Market Squeeze": ("Decide in advance which segment you defend and which you concede", "CEO"),
+    "Trust Cascade": ("Pre-write the incident communication and name the spokesperson", "COO"),
+    "Fundraise-Burn Spiral": ("Pre-negotiate bridge terms with existing investors", "CEO"),
 }
 
 
-def parse_variable(var_str, default_probability=0.2, default_impact=0, default_timeline=90):
-    """Parse variable string in format 'description:probability:impact:timeline_days' or just 'description'."""
-    parts = var_str.split(":")
+class InputError(Exception):
+    pass
+
+
+class OneLineParser(argparse.ArgumentParser):
+    def error(self, message):
+        print(f"error: {message}", file=sys.stderr)
+        sys.exit(2)
+
+
+def parse_prob(t, label):
+    t = t.strip()
+    try:
+        v = float(t[:-1]) / 100 if t.endswith("%") else float(t)
+        if not t.endswith("%") and v > 1:
+            raise InputError(f"{label}: probability '{t}' is ambiguous; a bare number is a fraction from 0 to 1, so write {v:g}% for percent")
+    except ValueError:
+        raise InputError(f"{label}: cannot read probability '{t}' (use 0.2 or 20%)")
+    if not 0 <= v <= 1:
+        raise InputError(f"{label}: probability '{t}' is outside 0-100%")
+    return v
+
+
+def parse_impact(t, arr, label):
+    s = t.strip().lower().replace(",", "").replace("$", "")
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)(%|k|m)?", s)
+    if not m:
+        raise InputError(f"{label}: cannot read impact '{t}' (use 500000, 500k, 25% or 0.25)")
+    v, suf = float(m.group(1)), m.group(2)
+    if suf == "%" or (suf is None and 0 < v < 1):
+        frac = v / 100 if suf == "%" else v
+        if frac > 1:
+            raise InputError(f"{label}: impact '{t}' is more than 100% of ARR")
+        return frac * arr, f"{frac*100:g}% of ARR"
+    return v * {None: 1, "k": 1e3, "m": 1e6}[suf], "dollars"
+
+
+def parse_variable(s, arr, d_prob, d_impact, d_time):
+    parts = s.split(":")
+    if len(parts) > 5:
+        raise InputError(f"variable '{s}' has {len(parts)} fields; the format is 'description:probability:impact:timeline_days[:signal]' (no colons inside the signal)")
     desc = parts[0].strip()
-    prob = float(parts[1]) if len(parts) > 1 else default_probability
-    impact = float(parts[2]) if len(parts) > 2 else default_impact
-    timeline = int(parts[3]) if len(parts) > 3 else default_timeline
-    return {"description": desc, "probability": prob, "impact": impact, "timeline_days": timeline}
+    if not desc:
+        raise InputError(f"variable '{s}' has no description")
+    label = f"variable '{desc}'"
+    prob = parts[1] if len(parts) > 1 and parts[1].strip() else d_prob
+    imp = parts[2] if len(parts) > 2 and parts[2].strip() else d_impact
+    tl = parts[3] if len(parts) > 3 and parts[3].strip() else d_time
+    signal = parts[4].strip() if len(parts) > 4 else ""
+    for nm, val in (("probability", prob), ("impact", imp), ("timeline_days", tl)):
+        if val is None:
+            raise InputError(f"{label}: {nm} missing; use 'description:probability:impact:timeline_days'")
+    try:
+        days = int(tl)
+    except ValueError:
+        raise InputError(f"{label}: timeline_days '{tl}' is not a whole number of days")
+    if days <= 0:
+        raise InputError(f"{label}: timeline_days must be above 0")
+    dollars, basis = parse_impact(str(imp), arr, label)
+    return {"description": desc, "probability": parse_prob(str(prob), label), "impact": dollars,
+            "impact_basis": basis, "timeline_days": days, "signal": signal, "raw": s}
 
 
-def identify_cascade_patterns(variables):
-    """Identify likely cascade patterns based on variable descriptions."""
-    patterns = []
-    descriptions = " ".join(v["description"].lower() for v in variables)
-
-    if any(word in descriptions for word in ["churn", "customer", "cancel", "terminate"]):
-        patterns.append(CASCADE_PATTERNS["revenue_death_spiral"])
-    if any(word in descriptions for word in ["leave", "depart", "quit", "engineer", "key person"]):
-        patterns.append(CASCADE_PATTERNS["key_person_cascade"])
-    if any(word in descriptions for word in ["competitor", "raise", "funding", "market"]):
-        patterns.append(CASCADE_PATTERNS["market_squeeze"])
-    if any(word in descriptions for word in ["incident", "breach", "security", "trust"]):
-        patterns.append(CASCADE_PATTERNS["trust_cascade"])
-    if any(word in descriptions for word in ["fundraise", "series", "round", "investor"]):
-        patterns.append(CASCADE_PATTERNS["fundraise_burn_spiral"])
-
-    return patterns if patterns else [CASCADE_PATTERNS["revenue_death_spiral"]]
+def severity(name, vs, arr, burn, runway, floor, recovery):
+    total = sum(v["impact"] for v in vs)
+    new = runway - total / burn
+    return {"name": name, "variables_hit": len(vs), "impact": round(total),
+            "arr_impact_pct": round(total / arr * 100, 1), "runway_change_months": round(-total / burn, 1),
+            "new_runway_months": round(new, 1), "existential": new < floor, "recovery": recovery}
 
 
-def build_scenario(name, variables, arr, runway_months):
-    if len(variables) > 3:
-        print("Warning: Maximum 3 variables recommended. Using first 3.", file=sys.stderr)
-        variables = variables[:3]
-
-    # Calculate severity levels
-    total_impact = sum(v["impact"] for v in variables)
-    monthly_burn = arr / 12 * 1.5 if arr > 0 else 50000  # Estimate burn from ARR
-
-    # Base scenario (1 variable hits)
-    base = {
-        "name": "Base (single shock)",
-        "variables_hit": 1,
-        "arr_impact": variables[0]["impact"] if variables else 0,
-        "arr_impact_pct": round(variables[0]["impact"] / arr * 100, 1) if arr > 0 and variables else 0,
-        "runway_impact_months": round(variables[0]["impact"] / monthly_burn, 1) if monthly_burn > 0 and variables else 0,
-        "new_runway": round(runway_months - (variables[0]["impact"] / monthly_burn), 1) if monthly_burn > 0 and variables else runway_months,
-        "recovery": "Manageable with prepared response"
-    }
-
-    # Stress scenario (2 variables)
-    stress_impact = sum(v["impact"] for v in variables[:2])
-    stress = {
-        "name": "Stress (compound shock)",
-        "variables_hit": min(2, len(variables)),
-        "arr_impact": stress_impact,
-        "arr_impact_pct": round(stress_impact / arr * 100, 1) if arr > 0 else 0,
-        "runway_impact_months": round(stress_impact / monthly_burn, 1) if monthly_burn > 0 else 0,
-        "new_runway": round(runway_months - (stress_impact / monthly_burn), 1) if monthly_burn > 0 else runway_months,
-        "recovery": "Requires significant pivot, board involvement"
-    }
-
-    # Severe scenario (all variables)
-    severe = {
-        "name": "Severe (full cascade)",
-        "variables_hit": len(variables),
-        "arr_impact": total_impact,
-        "arr_impact_pct": round(total_impact / arr * 100, 1) if arr > 0 else 0,
-        "runway_impact_months": round(total_impact / monthly_burn, 1) if monthly_burn > 0 else 0,
-        "new_runway": round(runway_months - (total_impact / monthly_burn), 1) if monthly_burn > 0 else runway_months,
-        "existential": severe_new_runway < 6 if (severe_new_runway := round(runway_months - (total_impact / monthly_burn), 1) if monthly_burn > 0 else runway_months) else False,
-        "recovery": "Emergency action required, board intervention"
-    }
-
-    # Cascade patterns
-    cascade_patterns = identify_cascade_patterns(variables)
-
-    # Early warning signals
+def build(name, vs, arr, runway, burn, floor):
+    sev = {"base": severity("Base (first variable)", vs[:1], arr, burn, runway, floor, "Manageable if the response is prepared"),
+           "stress": severity("Stress (first two)", vs[:2], arr, burn, runway, floor, "Needs a plan change and board involvement"),
+           "severe": severity("Severe (all variables)", vs, arr, burn, runway, floor, "Emergency action and board intervention")}
+    text = " ".join(v["description"].lower() for v in vs)
+    cascades = [c for c in CASCADES if any(k in text for k in c[0])]
+    findings = []
+    for k, s in sev.items():
+        if s["existential"]:
+            findings.append({"rule": f"{k} scenario leaves runway below {floor:g} months (internal heuristic)",
+                             "quote": f"{s['name']}: ${s['impact']:,} against {runway:g} months at ${burn:,.0f}/mo burn = {s['new_runway_months']} months",
+                             "fix": f"Arrange ${round(burn * (floor - s['new_runway_months'])):,} of contingent funding or cut burn to about ${round(max(0, runway*burn - s['impact'])/floor):,}/mo before this hits."})
+            break
     signals = []
-    for v in variables:
-        signals.append({
-            "variable": v["description"],
-            "signal": f"Monitor for early indicators of: {v['description']}",
-            "threshold": f"Probability rises above {int(v['probability'] * 100 + 10)}%",
-            "response_window": f"{max(7, v['timeline_days'] // 4)} days to respond"
-        })
-
-    # Hedges
+    for v in vs:
+        if v["probability"] > 0.25:
+            findings.append({"rule": "probability above 25% (internal heuristic)", "quote": v["raw"],
+                             "fix": f"Plan for '{v['description']}' as expected: budget ${round(v['impact']*v['probability']):,} (probability x impact) and name an owner."})
+        if v["probability"] == 0:
+            findings.append({"rule": "probability of 0 means the variable cannot happen", "quote": v["raw"],
+                             "fix": f"Give '{v['description']}' a real probability (for example 5%) or remove it from the scenario."})
+        if v["impact"] == 0:
+            findings.append({"rule": "impact of 0 adds nothing to the dollar math", "quote": v["raw"],
+                             "fix": f"Put a dollar or %-of-ARR effect for '{v['description']}' in the impact field (for example 10%)."})
+        if not v["signal"]:
+            findings.append({"rule": "no early-warning signal supplied", "quote": v["raw"],
+                             "fix": f"Append a measurable leading indicator, e.g. '{v['raw']}:<metric crossing a number>'."})
+        signals.append({"variable": v["description"], "signal": v["signal"] or None,
+                        "act_by_days": max(7, v["timeline_days"] // 4)})
     hedges = []
-    if any(v["impact"] > 0 for v in variables):
-        hedges.append({"hedge": "Establish credit line or bridge financing option", "cost": "$5K-15K/year", "protects_against": "Runway shortfall", "owner": "CFO", "deadline": "60 days"})
-    if any("key" in v["description"].lower() or "leave" in v["description"].lower() or "engineer" in v["description"].lower() for v in variables):
-        hedges.append({"hedge": "Retention bonuses for critical team members", "cost": "$50K-150K", "protects_against": "Key person departure", "owner": "CHRO", "deadline": "30 days"})
-    if any("customer" in v["description"].lower() or "churn" in v["description"].lower() for v in variables):
-        hedges.append({"hedge": "Diversify revenue concentration below 20% per customer", "cost": "Sales effort", "protects_against": "Customer concentration risk", "owner": "CRO", "deadline": "2 quarters"})
-    if any("fundraise" in v["description"].lower() or "series" in v["description"].lower() for v in variables):
-        hedges.append({"hedge": "Pre-negotiate bridge terms with existing investors", "cost": "CEO time", "protects_against": "Fundraise delay", "owner": "CEO", "deadline": "45 days"})
-    if not hedges:
-        hedges.append({"hedge": "Document contingency response plan", "cost": "Leadership time", "protects_against": "General preparedness", "owner": "COO", "deadline": "30 days"})
-
-    return {
-        "scenario_date": datetime.now().strftime("%Y-%m-%d"),
-        "scenario_name": name,
-        "review_date": (datetime.now().replace(month=datetime.now().month % 12 + 1) if datetime.now().month < 12
-                        else datetime.now().replace(year=datetime.now().year + 1, month=1)).strftime("%Y-%m-%d"),
-        "company_context": {
-            "arr": arr,
-            "runway_months": runway_months,
-            "estimated_monthly_burn": round(monthly_burn)
-        },
-        "variables": [
-            {
-                "id": chr(65 + i),
-                "description": v["description"],
-                "probability": f"{int(v['probability'] * 100)}%",
-                "probability_raw": v["probability"],
-                "impact": v["impact"],
-                "timeline_days": v["timeline_days"]
-            }
-            for i, v in enumerate(variables)
-        ],
-        "severity_matrix": {
-            "base": base,
-            "stress": stress,
-            "severe": severe
-        },
-        "cascade_patterns": [{"name": p["name"], "pattern": p["pattern"], "interruption_point": p["interruption"]} for p in cascade_patterns],
-        "early_warning_signals": signals,
-        "hedges": hedges,
-        "ground_rules": [
-            "Maximum 3 variables per scenario",
-            "Quantify everything: dollar amounts, percentages, timelines",
-            "Don't stop at first-order effects -- trace the cascade",
-            "Every scenario must have a recovery path",
-            "Review every 90 days or after any variable shifts"
-        ]
-    }
+    for _, cname, _, _ in cascades:
+        h, owner = HEDGES[cname]
+        hedges.append({"hedge": h, "protects_against": cname, "owner": owner})
+    return {"scenario_name": name, "review_by": (date.today() + timedelta(days=90)).isoformat(),
+            "context": {"arr": arr, "runway_months": runway, "monthly_burn": burn, "existential_floor_months": floor},
+            "variables_read": len(vs),
+            "variables": [{"id": chr(65 + i), **{k: v[k] for k in ("description", "probability", "impact", "impact_basis", "timeline_days")}} for i, v in enumerate(vs)],
+            "severity_matrix": sev,
+            "cascade_patterns": [{"name": c[1], "pattern": c[2], "interruption_point": c[3]} for c in cascades],
+            "cascade_note": None if cascades else "no cascade pattern matched the descriptions; trace the second-order effects by hand",
+            "early_warning_signals": signals, "hedges": hedges, "findings": findings,
+            "verdict": f"FIX {len(findings)} issue(s)" if findings else "PASS"}
 
 
-def print_human(result):
-    print(f"\n{'='*70}")
-    print(f"SCENARIO: {result['scenario_name']}")
-    print(f"Date: {result['scenario_date']}  |  Review by: {result['review_date']}")
-    print(f"{'='*70}\n")
-
-    ctx = result["company_context"]
-    print(f"Context: ARR ${ctx['arr']:,}  |  Runway: {ctx['runway_months']} months  |  Burn: ${ctx['estimated_monthly_burn']:,}/mo\n")
-
-    print("VARIABLES:")
-    print("-" * 60)
-    for v in result["variables"]:
-        print(f"  [{v['id']}] {v['description']}")
-        print(f"      Probability: {v['probability']}  |  Impact: ${v['impact']:,}  |  Timeline: {v['timeline_days']} days")
-
-    print(f"\nSEVERITY MATRIX:")
-    print("-" * 60)
-    for level in ["base", "stress", "severe"]:
-        s = result["severity_matrix"][level]
-        existential = " [EXISTENTIAL]" if s.get("existential") else ""
-        print(f"  {s['name'].upper()}: ARR impact -${s['arr_impact']:,} ({s['arr_impact_pct']}%), Runway: {s['new_runway']} months{existential}")
-        print(f"    Recovery: {s['recovery']}")
-
-    print(f"\nCASCADE PATTERNS:")
-    for cp in result["cascade_patterns"]:
-        print(f"  {cp['name']}: {cp['pattern']}")
-        print(f"    Interruption: {cp['interruption_point']}")
-
-    print(f"\nEARLY WARNING SIGNALS:")
-    for s in result["early_warning_signals"]:
-        print(f"  -> {s['variable']}: {s['threshold']} (respond within {s['response_window']})")
-
-    print(f"\nHEDGES (implement now):")
-    for h in result["hedges"]:
-        print(f"  [{h['deadline']:<10s}] {h['hedge']} (cost: {h['cost']}, owner: {h['owner']})")
-    print()
+def render(r):
+    c = r["context"]
+    o = [f"SCENARIO: {r['scenario_name']}  (review by {r['review_by']}, {r['variables_read']} variables read)",
+         f"ARR ${c['arr']:,.0f}  runway {c['runway_months']:g} mo  burn ${c['monthly_burn']:,.0f}/mo", ""]
+    for v in r["variables"]:
+        o.append(f"[{v['id']}] {v['description']}: P {v['probability']*100:g}%  impact ${v['impact']:,.0f} ({v['impact_basis']})  within {v['timeline_days']} days")
+    o.append("")
+    for k in ("base", "stress", "severe"):
+        s = r["severity_matrix"][k]
+        o.append(f"{s['name']}: -${s['impact']:,} ({s['arr_impact_pct']}% of ARR), runway {s['new_runway_months']} mo{'  EXISTENTIAL' if s['existential'] else ''}")
+    o.append("")
+    for p in r["cascade_patterns"]:
+        o.append(f"Cascade: {p['name']}: {p['pattern']}\n  break it at: {p['interruption_point']}")
+    if r["cascade_note"]:
+        o.append(f"Cascade: {r['cascade_note']}")
+    for s in r["early_warning_signals"]:
+        o.append(f"Signal [{s['variable']}]: {s['signal'] or 'MISSING'} (act within {s['act_by_days']} days)")
+    for h in r["hedges"]:
+        o.append(f"Hedge ({h['owner']}): {h['hedge']}")
+    for f in r["findings"]:
+        o += ["", f"FINDING: {f['rule']}", f"  input: {f['quote']}", f"  fix: {f['fix']}"]
+    o += ["", r["verdict"]]
+    return "\n".join(o)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build structured war room scenarios")
-    parser.add_argument("--name", required=True, help="Scenario name")
-    parser.add_argument("--variable", action="append", required=True,
-                        help="Variable in format 'description:probability:impact:timeline_days' (multiple allowed)")
-    parser.add_argument("--arr", type=float, default=2000000, help="Current ARR ($)")
-    parser.add_argument("--runway-months", type=float, default=14, help="Current runway in months")
-    # Legacy single-variable args
-    parser.add_argument("--probability", type=float, help="Probability (0-1) for single variable mode")
-    parser.add_argument("--impact", type=float, help="Impact ($) for single variable mode")
-    parser.add_argument("--timeline", type=int, help="Timeline (days) for single variable mode")
-    parser.add_argument("--json", action="store_true")
-    args = parser.parse_args()
-
-    variables = []
-    for var_str in args.variable:
-        v = parse_variable(
-            var_str,
-            default_probability=args.probability or 0.2,
-            default_impact=args.impact or 0,
-            default_timeline=args.timeline or 90
-        )
-        variables.append(v)
-
-    result = build_scenario(args.name, variables, args.arr, args.runway_months)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
-    else:
-        print_human(result)
+    ap = OneLineParser(description="Build a war-room scenario from up to 3 variables.")
+    ap.add_argument("--name", required=True)
+    ap.add_argument("--variable", action="append", required=True,
+                    help="'description:probability:impact:timeline_days[:signal]' (1-3)")
+    ap.add_argument("--arr", type=float, required=True, help="current ARR in dollars")
+    ap.add_argument("--runway-months", type=float, required=True)
+    ap.add_argument("--monthly-burn", type=float, required=True, help="net monthly cash burn in dollars")
+    ap.add_argument("--runway-floor", type=float, default=6, help="existential threshold in months (heuristic, default 6)")
+    ap.add_argument("--probability", help="fills probability for variables that omit it")
+    ap.add_argument("--impact", help="fills impact for variables that omit it")
+    ap.add_argument("--timeline", help="fills timeline_days for variables that omit it")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    a = ap.parse_args()
+    try:
+        for n, v in (("--arr", a.arr), ("--monthly-burn", a.monthly_burn)):
+            if v <= 0:
+                raise InputError(f"{n} must be above 0")
+        if not a.name.strip():
+            raise InputError("--name must not be empty")
+        if a.runway_floor < 0:
+            raise InputError("--runway-floor must not be negative")
+        if a.runway_months < 0:
+            raise InputError("--runway-months must not be negative")
+        if not 1 <= len(a.variable) <= 3:
+            raise InputError(f"give 1-3 --variable values, got {len(a.variable)}")
+        vs = [parse_variable(s, a.arr, a.probability, a.impact, a.timeline) for s in a.variable]
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    r = build(a.name, vs, a.arr, a.runway_months, a.monthly_burn, a.runway_floor)
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else render(r))
+    return 1 if r["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -1,0 +1,213 @@
+{
+  "file": "flawed_vendor_agreement.txt",
+  "read": {
+    "words": 174,
+    "lines": 28,
+    "clauses_recognised": 8
+  },
+  "verdict": "FIX 12 issues",
+  "clauses_found": [
+    {
+      "type": "limitation_of_liability",
+      "description": "Limitation of Liability",
+      "line": 14,
+      "text_snippet": "4. Limitation of Liability\nCustomer's liability shall not be limited in any way. Vendor excludes all liability, including consequential damages shall apply to Customer.\n\n5. Warranties\nThe services are provided as-is, without any warranty of any kind. Vendor disclaims all warranties.",
+      "severity": "RED",
+      "risk_flags": [
+        "uncapped_liability",
+        "no_consequential_damages_exclusion"
+      ],
+      "findings": [
+        {
+          "flag": "uncapped_liability",
+          "severity": "RED",
+          "rule": "Uncapped liability exposure",
+          "line": 15,
+          "quote": "Customer's liability shall not be limited in any way. Vendor excludes all liability, including consequential damages shall apply to Customer.",
+          "fix": "Add a cap: \"aggregate liability of either party shall not exceed the fees paid or payable in the 12 months preceding the claim.\""
+        },
+        {
+          "flag": "no_consequential_damages_exclusion",
+          "severity": "YELLOW",
+          "rule": "Consequential damages not excluded",
+          "line": 15,
+          "quote": "Customer's liability shall not be limited in any way. Vendor excludes all liability, including consequential damages shall apply to Customer.",
+          "fix": "Add a mutual exclusion: \"Neither party is liable for indirect, incidental, special, consequential or punitive damages.\""
+        }
+      ],
+      "notes": "Uncapped liability exposure; Consequential damages not excluded"
+    },
+    {
+      "type": "indemnification",
+      "description": "Indemnification",
+      "line": 11,
+      "text_snippet": "3. Indemnification\nCustomer shall indemnify Vendor against all claims arising from use of the services. This is the sole indemnification obligation under this Agreement.\n\n4. Limitation of Liability\nCustomer's liability shall not be limited in any way. Vendor excludes all liability, including consequ",
+      "severity": "YELLOW",
+      "risk_flags": [
+        "unilateral_indemnification"
+      ],
+      "findings": [
+        {
+          "flag": "unilateral_indemnification",
+          "severity": "YELLOW",
+          "rule": "One-sided indemnification obligation",
+          "line": 12,
+          "quote": "Customer shall indemnify Vendor against all claims arising from use of the services. This is the sole indemnification obligation under this Agreement.",
+          "fix": "Make it mutual: \"Each party shall indemnify the other against third-party claims arising from its breach or negligence.\""
+        }
+      ],
+      "notes": "One-sided indemnification obligation"
+    },
+    {
+      "type": "intellectual_property",
+      "description": "Intellectual Property",
+      "line": 8,
+      "text_snippet": "2. Intellectual Property\nCustomer hereby assigns all right, title and interest in any materials, tools and know-how used in the services to Vendor.\n\n3. Indemnification\nCustomer shall indemnify Vendor against all claims arising from use of the services. This is the sole indemnification obligation und",
+      "severity": "RED",
+      "risk_flags": [
+        "broad_ip_assignment"
+      ],
+      "findings": [
+        {
+          "flag": "broad_ip_assignment",
+          "severity": "RED",
+          "rule": "Broad IP assignment or transfer",
+          "line": 9,
+          "quote": "Customer hereby assigns all right, title and interest in any materials, tools and know-how used in the services to Vendor.",
+          "fix": "Limit the assignment to deliverables paid for; state that pre-existing IP and general know-how stay with their owner."
+        }
+      ],
+      "notes": "Broad IP assignment or transfer"
+    },
+    {
+      "type": "audit_rights",
+      "description": "Audit Rights",
+      "line": 23,
+      "text_snippet": "7. Audit\nVendor may audit Customer systems at any time.\n\n8. Governing Law\nEach party waives the right to a jury trial in any dispute.",
+      "severity": "YELLOW",
+      "risk_flags": [
+        "unlimited_audit_rights"
+      ],
+      "findings": [
+        {
+          "flag": "unlimited_audit_rights",
+          "severity": "YELLOW",
+          "rule": "Unlimited or unrestricted audit rights",
+          "line": 24,
+          "quote": "Vendor may audit Customer systems at any time.",
+          "fix": "Limit audits: \"once per 12 months, 30 days written notice, business hours, paid by the auditing party.\""
+        }
+      ],
+      "notes": "Unlimited or unrestricted audit rights"
+    },
+    {
+      "type": "term_and_termination",
+      "description": "Term & Termination",
+      "line": 20,
+      "text_snippet": "6. Term and Termination\nThis Agreement shall continue indefinitely and automatically renews for successive terms unless Vendor decides otherwise. Vendor may effect immediate termination at any time.\n\n7. Audit\nVendor may audit Customer systems at any time.",
+      "severity": "RED",
+      "risk_flags": [
+        "perpetual_term",
+        "auto_renewal_no_opt_out",
+        "no_cure_period"
+      ],
+      "findings": [
+        {
+          "flag": "perpetual_term",
+          "severity": "RED",
+          "rule": "Perpetual term with no termination path",
+          "line": 21,
+          "quote": "This Agreement shall continue indefinitely and automatically renews for successive terms unless Vendor decides otherwise. Vendor may effect immediate termination at any time.",
+          "fix": "Replace with a fixed initial term and a termination right, e.g. \"initial term of [24] months; either party may terminate on [60] days written notice.\""
+        },
+        {
+          "flag": "auto_renewal_no_opt_out",
+          "severity": "YELLOW",
+          "rule": "Automatic renewal clause detected",
+          "line": 21,
+          "quote": "This Agreement shall continue indefinitely and automatically renews for successive terms unless Vendor decides otherwise. Vendor may effect immediate termination at any time.",
+          "fix": "State the opt-out window: \"renews for [12]-month periods unless either party gives written notice [60] days before the term ends.\""
+        },
+        {
+          "flag": "no_cure_period",
+          "severity": "YELLOW",
+          "rule": "Termination without cure period",
+          "line": 21,
+          "quote": "This Agreement shall continue indefinitely and automatically renews for successive terms unless Vendor decides otherwise. Vendor may effect immediate termination at any time.",
+          "fix": "Add: \"the breaching party has [30] days after written notice to cure before termination takes effect.\""
+        }
+      ],
+      "notes": "Perpetual term with no termination path; Automatic renewal clause detected; Termination without cure period"
+    },
+    {
+      "type": "governing_law",
+      "description": "Governing Law",
+      "line": 26,
+      "text_snippet": "8. Governing Law\nEach party waives the right to a jury trial in any dispute.",
+      "severity": "YELLOW",
+      "risk_flags": [
+        "jury_waiver"
+      ],
+      "findings": [
+        {
+          "flag": "jury_waiver",
+          "severity": "YELLOW",
+          "rule": "Jury trial waiver present",
+          "line": 27,
+          "quote": "Each party waives the right to a jury trial in any dispute.",
+          "fix": "Delete the waiver, or accept it only together with binding arbitration under agreed rules."
+        }
+      ],
+      "notes": "Jury trial waiver present"
+    },
+    {
+      "type": "representations_warranties",
+      "description": "Representations & Warranties",
+      "line": 17,
+      "text_snippet": "5. Warranties\nThe services are provided as-is, without any warranty of any kind. Vendor disclaims all warranties.\n\n6. Term and Termination\nThis Agreement shall continue indefinitely and automatically renews for successive terms unless Vendor decides otherwise. Vendor may effect immediate termination",
+      "severity": "YELLOW",
+      "risk_flags": [
+        "as_is_no_warranty"
+      ],
+      "findings": [
+        {
+          "flag": "as_is_no_warranty",
+          "severity": "YELLOW",
+          "rule": "Full warranty disclaimer (as-is)",
+          "line": 18,
+          "quote": "The services are provided as-is, without any warranty of any kind. Vendor disclaims all warranties.",
+          "fix": "Add minimum warranties: services conform to documentation, are performed in a professional manner, and the provider has authority to contract."
+        }
+      ],
+      "notes": "Full warranty disclaimer (as-is)"
+    },
+    {
+      "type": "payment_terms",
+      "description": "Payment Terms",
+      "line": 5,
+      "text_snippet": "1. Fees and Payment\nCustomer shall pay all invoices within fifteen (15) days.\n\n2. Intellectual Property\nCustomer hereby assigns all right, title and interest in any materials, tools and know-how used in the services to Vendor.",
+      "severity": "GREEN",
+      "risk_flags": [],
+      "findings": [],
+      "notes": ""
+    }
+  ],
+  "missing_clauses": [
+    "data_protection",
+    "confidentiality"
+  ],
+  "risk_summary": {
+    "RED": 3,
+    "YELLOW": 4,
+    "GREEN": 1,
+    "missing": 2,
+    "overall": "RED"
+  },
+  "overall_risk": "RED",
+  "next_actions": [
+    "RED Limitation of Liability: Add a cap: \"aggregate liability of either party shall not exceed the fees paid or payable in the 12 months preceding the claim.\"",
+    "RED Intellectual Property: Limit the assignment to deliverables paid for; state that pre-existing IP and general know-how stay with their owner.",
+    "RED Term & Termination: Replace with a fixed initial term and a termination right, e.g. \"initial term of [24] months; either party may terminate on [60] days written notice.\""
+  ],
+  "limits": "Keyword and pattern matching on English text; not legal advice."
+}

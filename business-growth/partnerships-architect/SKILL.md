@@ -1,9 +1,11 @@
 ---
 name: partnerships-architect
 description: >
-  Design strategic partnerships — technology, channel, co-marketing — and the
-  programs that scale them. Use when evaluating a partner, picking a partnership
-  type, designing a partner program, structuring a deal, or modeling ROI.
+  Design strategic partnerships (technology, channel, co-marketing) and the
+  programs that scale them. Use when evaluating a partner from a filled-in
+  spec (scores 6 dimensions, lists term-sheet conditions), modeling 3-year
+  partnership ROI from your revenue and cost estimates, or designing a partner
+  program from stage, ICP and target partner count.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -102,7 +104,7 @@ Not every potential partner is worth the investment. Use this framework before c
 **Total 18-24**: yellow; structure carefully; small pilot first
 **Total < 18**: red; decline or substantially restructure
 
-Use `scripts/partner_evaluation_scorer.py --partner partner.yaml` to score a specific potential partner.
+Use `python3 scripts/partner_evaluation_scorer.py assets/sample_partner.yaml` to score a specific potential partner.
 
 ### Killer questions to ask
 
@@ -192,7 +194,7 @@ When you scale beyond a few partners, you need a program.
 
 See [references/partner-program-design.md](references/partner-program-design.md) for the full program template including tier definitions, benefit / requirement matrices, and the "Year 1 / Year 2 / Year 3" maturity model.
 
-Use `scripts/partner_program_designer.py --org-spec org.yaml` to generate a baseline program design based on company stage + ICP + target partner volume.
+Use `python3 scripts/partner_program_designer.py assets/sample_org.yaml` to generate a baseline program design based on company stage + ICP + target partner volume.
 
 ---
 
@@ -241,7 +243,7 @@ If 3-year cumulative net is negative, the partnership doesn't pay back. Common r
 - Partner under-performs on commitments
 - Market shift makes the partnership less relevant
 
-Use `scripts/partnership_roi_modeler.py --partnership partnership.yaml` for the full model.
+Use `python3 scripts/partnership_roi_modeler.py assets/sample_partnership.yaml` for the full model.
 
 ---
 
@@ -318,15 +320,46 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ---
 
-## Tooling outputs
+## Tooling
 
-| Script | Input | Output |
-|--------|-------|--------|
-| `scripts/partner_evaluation_scorer.py` | Partner spec YAML | 6-dimension score (1-5 each), total, recommendation (green-light / yellow / red) |
-| `scripts/partnership_roi_modeler.py` | Partnership spec YAML | 3-year P&L, payback period, sensitivity analysis |
-| `scripts/partner_program_designer.py` | Org spec YAML | Recommended program structure: tiers, benefits, requirements, headcount needed |
+Run from the skill folder. Input is a file (YAML subset or JSON), positional or `--input`; legacy flags `--partner`, `--partnership`, `--org-spec` and `--json` still work. `--format text|json` (text default). Samples are in `assets/`: `sample_*` (exit 0), `flawed_*` (exit 1), `malformed_*` (exit 2).
 
-All scripts: stdlib only, argparse CLI, JSON or markdown output.
+| Script | Input fields | Output |
+|--------|--------------|--------|
+| `scripts/partner_evaluation_scorer.py partner.yaml` | 22 yes/no and numeric fields across 6 dimensions (see `assets/sample_partner.yaml`) | 6 scores (1-5), total, GREEN-LIGHT / YELLOW / RED, a finding with fix per weak dimension, paste-ready term-sheet conditions |
+| `scripts/partnership_roi_modeler.py partnership.yaml` | `revenue_year1..3` plus 18 `costs` lines (see `assets/sample_partnership.yaml`) | 3-year P&L, payback, break-even revenue multiple, sensitivity table, findings |
+| `scripts/partner_program_designer.py org.yaml` | `name`, `stage`, `icp_segment`, `target_active_partners`; optional `year1_budget`, `cost_assumptions` | Partner types, tier table, channel-manager count, year-1 estimate, 3-year maturity model |
+
+Behaviour worth knowing:
+- A missing field is reported as missing. The scorer leaves that dimension "not assessed" and returns INCOMPLETE (exit 1); it never scores it as zero or defaults it.
+- The ROI modeler refuses missing cost lines unless you pass `--assume-template-costs`, which fills them from the template above and labels them ASSUMED.
+- Score bands, tier thresholds, discounts, MDF percentages and the 1-channel-manager-per-12-partners ratio are the skill's internal heuristics, not external benchmarks. Year-1 program costs are generic placeholders until you supply `cost_assumptions`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: GREEN-LIGHT with no weak dimension; ROI pays back and survives the 75% revenue case; program design consistent with your inputs |
+| 1 | Findings to act on: YELLOW/RED or a dimension at 2 or less or INCOMPLETE; no payback, fragile payback or falling revenue; budget below the year-1 estimate |
+| 2 | Unusable input: missing, empty, unreadable, wrong shape, non-numeric value. One `BLOCKED:` line on stderr, no traceback |
+
+### Example
+
+```bash
+python3 scripts/partner_evaluation_scorer.py assets/flawed_partner.yaml
+```
+
+```
+Read: 6/6 dimensions assessed
+| Economic potential | 1/5 | 24-month pipeline 40,000 |
+| Exit-ability | 1/5 | 0/4 exit protections in place |
+Total: 8/30 (bands are an internal heuristic)
+## Findings
+3. **Partner credibility**: `partner_age_years: 1; partner_revenue_annual: 300000; ...`. Rule: score 1/5 ... Fix: Ask for audited or bank-verified financials; ...
+FIX 7 issues: RED (8/30)
+```
+
+`assets/sample_partner.yaml` ends `PASS: GREEN-LIGHT (29/30)`.
 
 ---
 
@@ -347,7 +380,7 @@ All scripts: stdlib only, argparse CLI, JSON or markdown output.
 - Finding or researching candidate partners; the skill evaluates partners you already have data on
 
 **Important Caveats:**
-- The scorer applies fixed rules to yes/no and numeric fields in the partner YAML. Some operational-fit fields count as met when they are left out, so a sparse spec can score higher than it should.
+- The scorer applies fixed rules to yes/no and numeric fields in the partner file. Every field is required; there are no silent defaults, so a sparse file yields INCOMPLETE rather than a flattering score.
 - ROI output is a model built on your revenue and cost estimates, not a forecast. The sensitivity analysis shows how much it moves when those estimates change.
 - The score bands (25 and above, 18 to 24, below 18) structure the decision; they do not make it.
 - Deal structures and terms such as exclusivity or source-code escrow are business guidance, not legal advice. The partner contract needs legal review.
@@ -368,5 +401,5 @@ All scripts: stdlib only, argparse CLI, JSON or markdown output.
 - `business-growth/deal-desk` — per-deal approval mechanics for partner-mediated deals
 - `business-growth/pricing-strategy` — pricing flexibility / floor for partner deals
 - `business-growth/contract-and-proposal-writer` — partner contracts (MSA, partner agreement, OEM agreement)
-- `c-level-advisor/cs-cro-advisor` — strategic-level partnership decisions
+- `business-growth/agents/cs-revenue-lead` — partner pipeline and revenue decisions
 - `c-level-advisor/cs-ceo-advisor` — board-level alliance decisions

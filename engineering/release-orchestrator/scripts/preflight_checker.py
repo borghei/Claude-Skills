@@ -102,6 +102,18 @@ SENSITIVE_FILES = [
 # Data classes
 # ---------------------------------------------------------------------------
 
+FIXES: Dict[str, str] = {
+    "Git Repository": "run from inside a git work tree, or pass --repo <path>",
+    "Uncommitted Changes": "commit, stash or discard the listed files (git status --porcelain)",
+    "Branch Sync": "git pull --rebase origin <base>, then re-run",
+    "Merge Conflicts": "rebase onto origin/<base> and resolve the listed CONFLICT files",
+    "Secret Scanning": "rotate the credential, delete it from the file and history, load it from the environment",
+    "Gitignore Validation": "add the listed patterns to .gitignore and `git rm --cached` any tracked file",
+    "Conventional Commits": "reword with `git rebase -i` to `type(scope): summary`, e.g. `fix(api): handle empty body`",
+    "Dependency Locks": "generate and commit the missing lock file, pin the listed requirements with ==",
+}
+
+
 @dataclass
 class CheckResult:
     """Result of a single pre-flight check."""
@@ -110,6 +122,10 @@ class CheckResult:
     message: str
     details: List[str] = field(default_factory=list)
     severity: str = "error"  # error, warning, info
+
+    @property
+    def fix(self) -> str:
+        return FIXES.get(self.name, "") if not self.passed else ""
 
 
 @dataclass
@@ -152,6 +168,7 @@ class PreFlightReport:
                     "message": c.message,
                     "severity": c.severity,
                     "details": c.details,
+                    "fix": c.fix,
                 }
                 for c in self.checks
             ],
@@ -630,14 +647,16 @@ def render_text_report(report: PreFlightReport, verbose: bool = False) -> str:
         marker = f"[{icon}]"
         lines.append(f"  {marker:8s} {check.name}")
         lines.append(f"           {check.message}")
-        if verbose and check.details:
+        if check.fix:
+            lines.append(f"           fix: {check.fix}")
+        if (verbose or not check.passed) and check.details:
             for detail in check.details:
                 lines.append(f"             - {detail}")
         lines.append("")
 
     lines.append("-" * 60)
-    status = "ALL CHECKS PASSED" if report.all_passed else "CHECKS FAILED"
-    lines.append(f"  Result: {status}")
+    status = "PASS: all checks passed" if report.all_passed else f"FIX {report.failed_count} failing check(s)"
+    lines.append(f"  {status}")
     lines.append(f"  Passed: {report.passed_count}  Failed: {report.failed_count}  Warnings: {report.warning_count}")
     lines.append("=" * 60)
 
@@ -648,8 +667,8 @@ def render_text_report(report: PreFlightReport, verbose: bool = False) -> str:
 # Main
 # ---------------------------------------------------------------------------
 
-def run_preflight(repo: str, base: str) -> PreFlightReport:
-    """Run all pre-flight checks and return a report."""
+def run_preflight(repo: str, base: str, commits: int = 20) -> PreFlightReport:
+    """Run all pre-flight checks and return a report; `commits` recent commits are format-checked."""
     report = PreFlightReport(
         repo_path=os.path.abspath(repo),
         base_branch=base,
@@ -678,7 +697,7 @@ def run_preflight(repo: str, base: str) -> PreFlightReport:
     report.checks.append(check_merge_conflicts(repo, base))
     report.checks.append(check_secrets(repo))
     report.checks.append(check_gitignore(repo))
-    report.checks.append(check_conventional_commits(repo))
+    report.checks.append(check_conventional_commits(repo, commits))
     report.checks.append(check_dependency_locks(repo))
 
     return report
@@ -714,7 +733,14 @@ Examples:
         "--json",
         action="store_true",
         dest="json_output",
-        help="Output results as JSON",
+        help="Alias for --format json",
+    )
+    parser.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        dest="fmt",
+        help="Output format (default: text)",
     )
     parser.add_argument(
         "--commits",
@@ -724,6 +750,9 @@ Examples:
     )
 
     args = parser.parse_args()
+    if args.commits < 1:
+        print(f"Error: --commits must be at least 1 (got {args.commits})", file=sys.stderr)
+        sys.exit(2)
 
     repo = os.path.abspath(args.repo)
     if not os.path.isdir(repo):
@@ -740,13 +769,13 @@ Examples:
         print("Error: git command timed out", file=sys.stderr)
         sys.exit(2)
 
-    if not os.path.isdir(os.path.join(repo, ".git")):
+    if run_git(["rev-parse", "--is-inside-work-tree"], cwd=repo).returncode != 0:
         print(f"Error: {repo} is not a git repository", file=sys.stderr)
         sys.exit(2)
 
-    report = run_preflight(repo, args.base)
+    report = run_preflight(repo, args.base, commits=args.commits)
 
-    if args.json_output:
+    if args.json_output or args.fmt == "json":
         print(json.dumps(report.to_dict(), indent=2))
     else:
         print(render_text_report(report, verbose=args.verbose))

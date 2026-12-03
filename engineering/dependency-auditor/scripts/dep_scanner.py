@@ -196,8 +196,12 @@ class DependencyScanner:
             ]
         }
     
-    def scan_project(self, project_path: str) -> Dict[str, Any]:
-        """Scan a project directory for dependencies and vulnerabilities."""
+    def scan_project(self, project_path: str, direct_only: bool = False) -> Dict[str, Any]:
+        """Scan a project directory for dependencies and vulnerabilities.
+
+        direct_only keeps only dependencies a manifest declares directly and drops the
+        transitive entries that lockfiles (package-lock, yarn.lock, Cargo.lock, ...) add.
+        """
         project_path = Path(project_path)
         
         if not project_path.exists():
@@ -216,6 +220,9 @@ class DependencyScanner:
             'recommendations': [],
             'vulnerability_source': OFFLINE_DB_NOTE,
         }
+        if direct_only:
+            scan_results['scope'] = 'direct dependencies only (--quick-scan); transitive dependencies skipped'
+            scan_results['transitive_skipped'] = 0
         
         # Find and parse dependency files. A single file is matched by suffix,
         # so assets/sample_package.json is parsed as a package.json.
@@ -228,6 +235,10 @@ class DependencyScanner:
             for dep_file in matching_files:
                 try:
                     dependencies = parser(dep_file)
+                    if direct_only:
+                        kept = [d for d in dependencies if d.direct]
+                        scan_results['transitive_skipped'] += len(dependencies) - len(kept)
+                        dependencies = kept
                     scan_results['dependencies'].extend(dependencies)
                     
                     for dep in dependencies:
@@ -713,6 +724,8 @@ class DependencyScanner:
         report.append(f"Scan Date: {scan_results['timestamp']}")
         report.append(f"Project: {scan_results['project_path']}")
         report.append(f"Note: {OFFLINE_DB_NOTE}")
+        if 'scope' in scan_results:
+            report.append(f"Scope: {scan_results['scope']} ({scan_results['transitive_skipped']} skipped)")
         report.append("")
         
         # Summary
@@ -773,9 +786,10 @@ Examples:
     parser.add_argument('--output', '-o',
                        help='Output file path (default: stdout)')
     parser.add_argument('--fail-on-high', action='store_true',
-                       help='Exit with error code if high-severity vulnerabilities found')
+                       help='Only HIGH/CRITICAL matches set exit code 1 (default: any matched advisory does)')
     parser.add_argument('--quick-scan', action='store_true',
-                       help='Perform quick scan (skip transitive dependencies)')
+                       help='Perform quick scan: report only direct dependencies declared in manifests, '
+                            'skipping the transitive entries lockfiles add')
     
     args = parser.parse_args()
     
@@ -784,9 +798,13 @@ Examples:
         sys.exit(2)
     try:
         scanner = DependencyScanner()
-        results = scanner.scan_project(args.project_path)
+        results = scanner.scan_project(args.project_path, direct_only=args.quick_scan)
         if not results['dependencies']:
-            print(f"error: no supported manifest or lockfile found under {args.project_path}", file=sys.stderr)
+            if args.quick_scan and results.get('transitive_skipped'):
+                print(f"error: only transitive dependencies (lockfiles) found under {args.project_path}; "
+                      "run without --quick-scan", file=sys.stderr)
+            else:
+                print(f"error: no supported manifest or lockfile found under {args.project_path}", file=sys.stderr)
             sys.exit(2)
         report = scanner.generate_report(results, args.format)
         
@@ -798,7 +816,18 @@ Examples:
             print(report)
         
         # Exit with error if high-severity vulnerabilities found and --fail-on-high is set
-        if args.fail_on_high and results['high_severity_count'] > 0:
+        total = results['vulnerabilities_found']
+        high = results['high_severity_count']
+        gate = high if args.fail_on_high else total
+        scope = 'HIGH/CRITICAL ' if args.fail_on_high else ''
+        if gate > 0:
+            verdict = (f"FIX {gate} {scope}advisories matched (offline sample table only; "
+                       "confirm with npm audit / pip-audit / osv-scanner)")
+        else:
+            verdict = (f"PASS: no {scope}advisories matched the offline sample table "
+                       "(this is not proof of safety; run osv-scanner for live data)")
+        print(verdict, file=sys.stderr if args.format == 'json' or args.output else sys.stdout)
+        if gate > 0:
             sys.exit(1)
     
     except Exception as e:

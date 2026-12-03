@@ -1,235 +1,105 @@
 #!/usr/bin/env python3
-"""
-Persuasion Auditor
+"""Persuasion auditor: checks copy against Cialdini's principles.
 
-Audits marketing copy for the application of Cialdini's 7
-principles of persuasion plus key behavioral economics principles.
+Reports claims that are unverifiable (proof with no source, scarcity with no date)
+and core principles with no evidence in the copy, each with a paste-ready fix.
 
 Usage:
-    python persuasion_auditor.py page.txt
-    python persuasion_auditor.py page.html --json
-"""
+    python3 persuasion_auditor.py page.html
+    python3 persuasion_auditor.py page.txt --format json
 
+Exit codes: 0 no findings, 1 findings, 2 unusable input (missing/unreadable/under 15 words).
+"""
 import argparse
-import json
 import re
 import sys
-from pathlib import Path
 
-HTML_TAG = re.compile(r"<[^>]+>")
+sys.path.insert(0, __import__("os").path.dirname(__file__))
+from psy_common import DATE_RE, add_format_args, emit, finding, load_copy, render_findings, scan  # noqa: E402
 
+I = re.IGNORECASE
 PRINCIPLES = {
-    "reciprocity": {
-        "patterns": [
-            re.compile(r"(free guide|free tool|free audit|free template|free trial|free ebook|free download|complimentary|bonus)", re.IGNORECASE),
-            re.compile(r"(here's|we've created|download|get your free|take this)", re.IGNORECASE),
-        ],
-        "description": "Give value before asking for anything in return",
-        "example": "Free tool, guide, or audit offered before the ask",
-    },
-    "commitment_consistency": {
-        "patterns": [
-            re.compile(r"(step 1|get started|start with|begin by|first step|quiz|assessment)", re.IGNORECASE),
-            re.compile(r"(you've already|you started|continue|pick up where|your progress)", re.IGNORECASE),
-        ],
-        "description": "Small commitments leading to larger ones",
-        "example": "Quiz > Email > Trial > Paid progression",
-    },
-    "social_proof": {
-        "patterns": [
-            re.compile(r"(trusted by|used by|loved by|join)\s+\d+", re.IGNORECASE),
-            re.compile(r"\d+\s*(teams|companies|customers|users|businesses|people)", re.IGNORECASE),
-            re.compile(r"(testimonial|review|rating|\d\.\d\s*/\s*5|stars)", re.IGNORECASE),
-            re.compile(r'".+"\s*[-—]\s*\w+', re.IGNORECASE),
-            re.compile(r"(most popular|best.?seller|trending|top rated)", re.IGNORECASE),
-        ],
-        "description": "Show others like them are choosing this",
-        "example": "'Trusted by 2,847 teams' or named testimonials",
-    },
-    "authority": {
-        "patterns": [
-            re.compile(r"(expert|certified|award|featured in|as seen|published|recognized|accredited)", re.IGNORECASE),
-            re.compile(r"(phd|md|professor|researcher|author of|years of experience|\d+ years)", re.IGNORECASE),
-            re.compile(r"(forbes|techcrunch|wall street|nyt|bloomberg|y combinator)", re.IGNORECASE),
-        ],
-        "description": "Credible expertise signals",
-        "example": "Featured in Forbes, 15 years experience, certified expert",
-    },
-    "liking": {
-        "patterns": [
-            re.compile(r"(our team|our story|meet the|about us|behind the scenes|we believe|our mission)", re.IGNORECASE),
-            re.compile(r"(built by|created by|founded by|designed for|made for)", re.IGNORECASE),
-        ],
-        "description": "Build rapport and shared identity",
-        "example": "'Built by marketers, for marketers' or team stories",
-    },
-    "scarcity": {
-        "patterns": [
-            re.compile(r"(limited|only \d|last chance|ending soon|expires|deadline|sold out|waitlist|few remaining)", re.IGNORECASE),
-            re.compile(r"(\d+ (spots|seats|slots) (left|remaining|available))", re.IGNORECASE),
-        ],
-        "description": "Limited availability increases perceived value",
-        "example": "'Only 5 spots remaining' or deadline-based pricing",
-    },
-    "unity": {
-        "patterns": [
-            re.compile(r"(community|together|us|tribe|family|insider|member|exclusive group)", re.IGNORECASE),
-            re.compile(r"(fellow|like you|people like you|others in your|your peers)", re.IGNORECASE),
-        ],
-        "description": "Shared identity and belonging",
-        "example": "'Join the community' or 'fellow founders'",
-    },
+    "reciprocity": [re.compile(r"\b(free (?:[\w-]+ ){0,3}(guide|tool|audit|template|ebook|download|trial|checklist)|complimentary|bonus)\b", I)],
+    "commitment_consistency": [re.compile(r"\b(step 1|get started|first step|quiz|assessment|your progress|pick up where)\b", I)],
+    "social_proof": [
+        re.compile(r"\b\d[\d,]*\+?\s+(?:\w+\s+){0,2}(teams|companies|customers|users|businesses|people|clients)\b", I),
+        re.compile(r"\b(testimonial|\d(\.\d)?\s*/\s*5|\d(\.\d)?\s+stars|most popular|best.?seller|top rated)\b", I),
+        re.compile(r"[\"“][^\"”]{15,}[\"”]\s*[-—–]\s*[A-Z]\w+"),
+    ],
+    "authority": [
+        re.compile(r"\b(certified|award[- ]winning|featured in|as seen (in|on)|accredited|published in|author of)\b", I),
+        re.compile(r"\b\d+\+?\s+years\b", I),
+        re.compile(r"\b(forbes|techcrunch|bloomberg|y combinator|gartner|g2)\b", I),
+    ],
+    "liking": [re.compile(r"\b(our story|meet the team|built by|founded by|made for|we believe)\b", I)],
+    "scarcity": [
+        re.compile(r"\b(limited|only \d+|last chance|ends? (soon|today|tonight)|expires|deadline|sold out|few (left|remaining))\b", I),
+        re.compile(r"\b\d+\s+(spots|seats|slots)\s+(left|remaining|available)\b", I),
+    ],
+    "unity": [re.compile(r"\b(community|fellow \w+|people like you|your peers|members?)\b", I)],
 }
-
-BEHAVIORAL_ECONOMICS = {
-    "loss_aversion": {
-        "patterns": [
-            re.compile(r"(don't miss|losing|miss out|without|stop losing|left behind|fall behind|cost of)", re.IGNORECASE),
-        ],
-        "description": "Frame as what they lose, not just what they gain",
-    },
-    "anchoring": {
-        "patterns": [
-            re.compile(r"(was \$|originally \$|compare|usually \$|valued at|worth \$|\$\d+.*\$\d+)", re.IGNORECASE),
-        ],
-        "description": "First number sets expectations for subsequent prices",
-    },
-    "endowment_effect": {
-        "patterns": [
-            re.compile(r"(your (dashboard|account|data|workspace|profile)|personalized|customized for you)", re.IGNORECASE),
-        ],
-        "description": "Ownership feeling increases perceived value",
-    },
-    "zero_price_effect": {
-        "patterns": [
-            re.compile(r"(free tier|free plan|free forever|no cost|\$0|completely free)", re.IGNORECASE),
-        ],
-        "description": "'Free' is disproportionately attractive vs. cheap",
-    },
+CORE_FIXES = {
+    "social_proof": ("No social proof found.",
+                     'Add one specific, sourced line near the CTA, e.g. "Used by 1,240 finance teams (customer count, <month year>) - “<named customer quote>”, <Name>, <Role>, <Company>".'),
+    "authority": ("No authority signal found.",
+                  'Add one verifiable credential, e.g. "Certified <standard>, audited <year>" or "Featured in <publication>, <month year>" with a link.'),
+    "reciprocity": ("Nothing is offered before the ask.",
+                    'Offer a no-signup asset next to the CTA, e.g. "Free <asset> - no card needed" and link it.'),
 }
+BASIS_CIALDINI = "Cialdini, Influence (1984; 2021 ed. adds Unity)"
 
 
-def audit_persuasion(text: str) -> dict:
-    plain = HTML_TAG.sub(" ", text)
-    plain = re.sub(r"\s+", " ", plain).strip()
-
-    found_principles = {}
-    missing_principles = {}
-
-    for name, config in PRINCIPLES.items():
-        matches = []
-        for pattern in config["patterns"]:
-            for m in pattern.finditer(plain):
-                matches.append(m.group().strip())
-
-        if matches:
-            found_principles[name] = {
-                "found": True,
-                "matches": list(set(matches))[:5],
-                "description": config["description"],
-            }
-        else:
-            missing_principles[name] = {
-                "found": False,
-                "description": config["description"],
-                "example": config["example"],
-            }
-
-    found_behavioral = {}
-    for name, config in BEHAVIORAL_ECONOMICS.items():
-        matches = []
-        for pattern in config["patterns"]:
-            for m in pattern.finditer(plain):
-                matches.append(m.group().strip())
-        if matches:
-            found_behavioral[name] = {
-                "found": True,
-                "matches": list(set(matches))[:3],
-                "description": config["description"],
-            }
-
-    total_principles = len(PRINCIPLES)
-    found_count = len(found_principles)
-    coverage = round(found_count / total_principles * 100)
-
-    # Score
-    score = found_count * 12 + len(found_behavioral) * 5
-    score = min(100, score)
-
-    recs = []
-    if "social_proof" not in found_principles:
-        recs.append("Add social proof: customer counts, testimonials with names and metrics, or review scores.")
-    if "reciprocity" not in found_principles:
-        recs.append("Add reciprocity: offer something valuable (free tool, guide, audit) before the ask.")
-    if "scarcity" not in found_principles:
-        recs.append("Consider genuine scarcity: limited spots, deadline pricing, or waitlist. Only if real.")
-    if "authority" not in found_principles:
-        recs.append("Add authority signals: media mentions, certifications, expert endorsements.")
-    if "loss_aversion" not in found_behavioral:
-        recs.append("Frame benefits as loss avoidance: 'Stop losing X' is stronger than 'Gain X'.")
-
-    if found_count >= 5:
-        recs.insert(0, "Strong persuasion coverage. A/B test to see which principles drive the most conversions.")
-
+def audit(plain, words):
+    found, findings = {}, []
+    for name, pats in PRINCIPLES.items():
+        hits = scan(plain, pats)
+        if hits:
+            found[name] = [h[0] for h in hits][:5]
+    for name, (issue, fix) in CORE_FIXES.items():
+        if name not in found:
+            findings.append(finding(f"missing-{name.replace('_', '-')}", f"(absent in {words} words read)", issue, fix, BASIS_CIALDINI + "; internal heuristic that conversion copy needs it"))
+    # social proof claims with no source/date
+    for text, sent in scan(plain, PRINCIPLES["social_proof"]):
+        if re.search(r"\b\d[\d,]*\+?\s+(?:\w+\s+){0,2}(teams|companies|customers|users|businesses|people|clients)\b", text, I):
+            if not re.search(r"\b(20\d\d|as of|source|according|survey|g2|capterra|trustpilot)\b", sent, I):
+                findings.append(finding("unsourced-proof", sent,
+                                        f'"{text}" has no date or source.',
+                                        f'Rewrite as "{text} (<source>, <month year>)", or remove it if the number cannot be verified.',
+                                        "Advertising-substantiation principle (FTC Guides, 16 CFR 255); internal check"))
+    # scarcity without a date
+    seen = set()
+    for text, sent in scan(plain, PRINCIPLES["scarcity"]):
+        if sent in seen:
+            continue
+        seen.add(sent)
+        if not DATE_RE.search(sent):
+            findings.append(finding("unverifiable-scarcity", sent,
+                                    f'"{text}" gives no concrete date or cause, so a reader cannot tell it is real.',
+                                    f'State the real constraint: "Cohort closes <date>; <n> seats because <reason>". If it is not real, delete the line.',
+                                    "Fake urgency is a dark pattern (FTC 'Bringing Dark Patterns to Light', 2022)"))
     return {
-        "cialdini_coverage": f"{found_count}/{total_principles}",
-        "coverage_pct": coverage,
-        "score": score,
-        "grade": "A" if score >= 85 else "B" if score >= 70 else "C" if score >= 55 else "D" if score >= 40 else "F",
-        "principles_found": found_principles,
-        "principles_missing": missing_principles,
-        "behavioral_economics_found": found_behavioral,
-        "recommendations": recs,
+        "read": f"{words} words",
+        "principles_found": found,
+        "principles_not_found": [n for n in PRINCIPLES if n not in found],
+        "findings": findings,
+        "next_actions": [f["fix"] for f in findings[:3]],
     }
 
 
-def format_human(result: dict) -> str:
-    lines = ["\n" + "=" * 60, "  PERSUASION AUDITOR (Cialdini + Behavioral Economics)", "=" * 60]
-    lines.append(f"\n  Score: {result['score']}/100 ({result['grade']})")
-    lines.append(f"  Cialdini Coverage: {result['cialdini_coverage']} principles ({result['coverage_pct']}%)")
-
-    lines.append(f"\n  Principles Found:")
-    for name, info in result["principles_found"].items():
-        matches = ", ".join(info["matches"][:3])
-        lines.append(f"    [+] {name.replace('_', ' ').title()}: {info['description']}")
-        lines.append(f"        Evidence: {matches}")
-
-    if result["principles_missing"]:
-        lines.append(f"\n  Principles Missing:")
-        for name, info in result["principles_missing"].items():
-            lines.append(f"    [-] {name.replace('_', ' ').title()}: {info['description']}")
-            lines.append(f"        Add: {info['example']}")
-
-    if result["behavioral_economics_found"]:
-        lines.append(f"\n  Behavioral Economics Applied:")
-        for name, info in result["behavioral_economics_found"].items():
-            lines.append(f"    [+] {name.replace('_', ' ').title()}: {info['description']}")
-
-    lines.append(f"\n  Recommendations:")
-    for r in result["recommendations"]:
-        lines.append(f"    > {r}")
-
-    lines.append("")
-    return "\n".join(lines)
+def text_out(r):
+    lines = ["Persuasion audit (Cialdini)"]
+    lines.append("Found: " + (", ".join(f"{k} ({v[0]!r})" for k, v in r["principles_found"].items()) or "none"))
+    lines.append("Not found: " + (", ".join(r["principles_not_found"]) or "none"))
+    return render_findings(r, lines[0], lines[1:])
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Audit marketing copy for persuasion principles.")
-    parser.add_argument("file", help="Text or HTML file to audit")
-    parser.add_argument("--json", action="store_true", dest="json_output")
-    args = parser.parse_args()
-
-    try:
-        text = Path(args.file).read_text()
-    except FileNotFoundError:
-        print(f"Error: {args.file} not found", file=sys.stderr)
-        sys.exit(1)
-
-    result = audit_persuasion(text)
-    if args.json_output:
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_human(result))
+    ap = argparse.ArgumentParser(description="Audit marketing copy for persuasion principles. Exit 0 clean, 1 findings, 2 unusable input.")
+    ap.add_argument("file", help="text or HTML file with at least 15 words of copy")
+    add_format_args(ap)
+    a = ap.parse_args()
+    plain, words = load_copy(a.file)
+    emit(audit(plain, words), a.format, text_out)
 
 
 if __name__ == "__main__":

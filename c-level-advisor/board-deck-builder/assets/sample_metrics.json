@@ -1,0 +1,43 @@
+[
+  {
+    "name": "ARR",
+    "actual": 2400000,
+    "target": 2300000,
+    "previous": 1970000,
+    "format": "currency",
+    "owner": "CRO"
+  },
+  {
+    "name": "NRR",
+    "actual": 112,
+    "target": 110,
+    "previous": 108,
+    "format": "percent",
+    "owner": "CRO"
+  },
+  {
+    "name": "Burn Multiple",
+    "actual": 1.8,
+    "target": 2.0,
+    "previous": 2.1,
+    "direction": "lower_is_better",
+    "format": "ratio",
+    "owner": "CFO"
+  },
+  {
+    "name": "Headcount",
+    "actual": 24,
+    "target": 25,
+    "previous": 21,
+    "format": "integer",
+    "owner": "CHRO"
+  },
+  {
+    "name": "Runway",
+    "actual": 16,
+    "target": 18,
+    "previous": 19,
+    "format": "months",
+    "owner": "CFO"
+  }
+]

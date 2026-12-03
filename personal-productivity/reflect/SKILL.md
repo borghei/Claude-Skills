@@ -1,9 +1,11 @@
 ---
 name: reflect
 description: >
-  Turn reflection into decisions by scoring predictions against outcomes and
-  tracking whether commitments held. Use when running a quarterly review, scoring
-  forecast calibration, or reflection keeps producing notes instead of change.
+  Scores a prediction log for calibration (Brier score, per-bucket and per-domain
+  gaps with corrected confidences) and turns a commitment log into cadence-specific
+  reflection prompts with chronic-carry decisions. Use when running a weekly or
+  quarterly review, checking whether your confidence can be trusted, or when
+  reflection keeps producing notes instead of change.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -74,7 +76,7 @@ Quarterly. The step that converts reflection from storytelling into measurement.
 
 ```bash
 python3 personal-productivity/reflect/scripts/calibration_scorer.py \
-  --input personal-productivity/reflect/assets/sample_predictions.json \
+  --input personal-productivity/reflect/assets/flawed_predictions.json \
   --buckets 5
 ```
 
@@ -90,7 +92,7 @@ Isolate a single domain once you know where the bias lives:
 
 ```bash
 python3 personal-productivity/reflect/scripts/calibration_scorer.py \
-  --input personal-productivity/reflect/assets/sample_predictions.json \
+  --input personal-productivity/reflect/assets/flawed_predictions.json \
   --domain delivery --buckets 5 --format json
 ```
 
@@ -108,7 +110,7 @@ Weekly, or at whichever cadence you are running.
 
 ```bash
 python3 personal-productivity/reflect/scripts/reflection_prompt_generator.py \
-  --input personal-productivity/reflect/assets/sample_commitments.json \
+  --input personal-productivity/reflect/assets/flawed_commitments.json \
   --cadence weekly --as-of 2026-07-21
 ```
 
@@ -117,7 +119,7 @@ Quarterly, where structural change is allowed — note the quarterly log carries
 
 ```bash
 python3 personal-productivity/reflect/scripts/reflection_prompt_generator.py \
-  --input personal-productivity/reflect/assets/sample_commitments_quarterly.json \
+  --input personal-productivity/reflect/assets/flawed_commitments_quarterly.json \
   --cadence quarterly --as-of 2026-07-21 --format json
 ```
 
@@ -136,8 +138,44 @@ are on the table.
 
 ```bash
 python3 personal-productivity/reflect/scripts/reflection_prompt_generator.py \
-  --input personal-productivity/reflect/assets/sample_commitments_quarterly.json \
+  --input personal-productivity/reflect/assets/flawed_commitments_quarterly.json \
   --cadence quarterly --as-of 2026-07-21
+```
+
+## Exit codes
+
+Both scripts: `0` no findings, `1` findings to act on, `2` unusable input (missing file, invalid
+JSON, empty log, unknown status, non-numeric confidence, outcome that is not true/false/pending (so no "yes"/"no"), confidence between 1 and 2, bad
+date). Errors are one line on stderr, never a traceback. `--format text|json` (`--json` is an alias).
+
+- Scorer findings: fewer than 20 resolved, a bucket or domain off by more than 10 points with 5+
+  predictions, skill score at or below zero. Each quotes the log and gives the corrected confidence.
+  These cut-offs are this skill's heuristics.
+- Generator findings: any missed, partial, overdue or chronic commitment, or keep rate under 60%.
+  Pending predictions and open commitments are reported as such, never scored.
+- `assets/` holds a sound, a flawed and a malformed log for each tool (`sample_*`, `flawed_*`,
+  `malformed_*`), exercised by `assets/contract.json`.
+
+Real output, excerpt (`python3 scripts/calibration_scorer.py --input assets/flawed_predictions.json --buckets 5`, exit 1; `...` marks omitted lines):
+
+```
+Read 30 predictions: 27 resolved, 3 pending (pending are not scored)
+Brier 0.294 (lower is better; 0.25 = always saying 50%) | skill vs base rate -0.19
+stated         n    said   actual     gap  verdict
+40%-60%        4     55%      25%    +30%  too-few
+60%-80%       14     67%      71%     -4%  calibrated
+80%-100%       9     87%      44%    +42%  overconfident
+
+...
+Findings:
+  1. [bucket-overconfident] stated 80%-100% (mean 87%, n=9) but 44% came true (gap +42%, threshold +/-10% with n>=5)
+     Fix: Next time you would write 87% in this range, write 44%.
+  2. [domain-overconfident] domain 'delivery': n=9, Brier 0.450, gap +32%
+     Fix: Shift every 'delivery' confidence by -32% (toward the observed hit rate) for one quarter, then re-score.
+  3. [no-skill] skill score -0.19 (at or below the always-say-the-base-rate baseline); worst call [P1] 90% -> no: 'The migration ships before end of Q2'
+     Fix: Log predictions you could be wrong about, with a concrete date; if it stays at or below zero next quarter, drop the confidence numbers toward the base rate.
+...
+FIX 3 issues
 ```
 
 ## Decision frameworks
@@ -150,17 +188,19 @@ python3 personal-productivity/reflect/scripts/reflection_prompt_generator.py \
 | **Weekly** | 20 min | Did my commitments hold, and what pattern explains the misses? | **Never — this is the load-bearing cadence** |
 | Quarterly | 90 min | Is my judgement calibrated, and what structural thing must change? | Never; it is the only place structural change happens |
 
-**[PROVEN] Start with weekly only.** The most common failure is starting daily
+**Start with weekly only (heuristic).** The most common failure is starting daily
 because it looks smallest, missing three days, and abandoning everything. Weekly
 carries most of the value and survives a missed week without collapsing.
 
 ### Reading a Brier score
 
+The bands below are this skill's rules of thumb, not published standards. Only the 0.25 line is exact: it is the score of always saying 50%.
+
 | Brier | Reading |
 |---|---|
 | < 0.10 | Excellent — or the predictions were too easy; check the skill score |
 | 0.10-0.15 | Strong |
-| 0.15-0.20 | Good; typical for a practised forecaster on genuinely uncertain questions |
+| 0.15-0.20 | Good (heuristic) |
 | 0.20-0.25 | Weak — approaching a coin flip |
 | > 0.25 | Worse than always saying 50%. Your confidence is actively misleading you |
 
@@ -173,6 +213,8 @@ directional judgement is not.
 
 ### Commitment keep rate
 
+The 60% and 85% bands are heuristics, not benchmarks.
+
 | Keep rate | Reading | Action |
 |---|---|---|
 | > 85% | Under-committing; commitments are safe rather than execution strong | Commit to something that might fail |
@@ -183,7 +225,7 @@ The instinct at a low keep rate is to try harder, which reliably fails — the
 cause is volume, not effort. Halve the commitments and the rate usually recovers
 on its own.
 
-### The three-cycle rule `[PROVEN]`
+### The three-cycle rule (heuristic)
 
 A commitment carried three cycles without progress is not waiting for time; it
 is waiting for a decision you keep declining to make. Carrying it a fourth time
@@ -192,9 +234,11 @@ delegate it, or kill it.
 
 ### Where overconfidence concentrates
 
+General patterns reported in the forecasting literature, not measured here and not tied to one source; your own log decides.
+
 | Domain | Typical bias |
 |---|---|
-| **Your own delivery dates** | **Strongly overconfident — the most reliable bias in professional forecasting** |
+| **Your own delivery dates** | **Commonly overconfident (planning fallacy)** |
 | Sales / deal closing | Overconfident; role-required optimism leaks in |
 | Competitor timing | Overconfident on when, decent on what |
 | Other teams' delivery | Better calibrated — no inside view to be optimistic with |
@@ -230,16 +274,20 @@ resolution cycle, most immediate payoff in planning.
 
 | File | Purpose |
 |---|---|
-| `scripts/calibration_scorer.py` | CLI entry point: assembles the report (Brier, Murphy decomposition, calibration table, per-domain breakdown, skill score vs base rate, worst-calls list), renders text/JSON, and runs `--selftest` asserting 12 scoring invariants |
+| `scripts/calibration_scorer.py` | CLI entry point: assembles the report (Brier, Murphy decomposition, calibration table, per-domain breakdown, skill score vs base rate, worst-calls list), renders text/JSON, and runs `--selftest` asserting 12 scoring invariants (against `assets/flawed_predictions.json`) |
 | `scripts/calibration_core.py` | Scoring internals imported by `calibration_scorer.py`: log loading, record normalisation, Murphy decomposition (exact — grouped on distinct forecast values, independent of `--buckets`), bucketing, per-domain stats, and the significance thresholds |
 | `scripts/reflection_prompt_generator.py` | Cadence-specific prompt sets with per-commitment accountability prompts, keep-rate interpretation, and a closing requirement |
 | `references/calibration-and-forecasting.md` | Writing scoreable predictions, Brier and skill-score interpretation, Murphy decomposition, domain-specific bias table, correction protocols |
 | `references/reflection-cadences.md` | Daily/weekly/quarterly prompt sets, the boundary with the weekly operating review, three-cycle rule, keep-rate bands, what makes reflection fail |
 | `assets/prediction-log-template.md` | Prediction-log format, confidence conventions, weekly resolution ritual, quarterly scoring table |
 | `assets/quarterly-reflection-template.md` | Timed 90-minute quarterly agenda with the kill list, chronic-commitment decisions, and next-quarter predictions |
-| `assets/sample_predictions.json` | 30 predictions (27 resolved, 3 pending) showing realistic delivery-date overconfidence, so scoring runs out of the box |
-| `assets/sample_commitments.json` | One week of commitments — 10 items spanning kept/missed/partial/open with two chronic carries, for the weekly cadence |
-| `assets/sample_commitments_quarterly.json` | One quarter of commitments — 18 items with four chronic carries and three overdue, for the quarterly cadence |
+| `assets/sample_predictions.json` | Sound log: 40 resolved, 1 pending, calibrated (exit 0) |
+| `assets/flawed_predictions.json` | 30 predictions (27 resolved, 3 pending) with delivery-date overconfidence (exit 1) |
+| `assets/malformed_predictions.json` | Non-numeric confidence (exit 2) |
+| `assets/sample_commitments.json` | Sound week: 3 kept, 2 open and not yet due (exit 0) |
+| `assets/flawed_commitments.json` | One week, 10 items with two chronic carries (exit 1) |
+| `assets/malformed_commitments.json` | Unknown status (exit 2) |
+| `assets/flawed_commitments_quarterly.json` | One quarter, 18 items, four chronic carries, three overdue (exit 1) |
 
 ## Scope & Limitations
 

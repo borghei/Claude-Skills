@@ -1,0 +1,9 @@
+{
+  "change": {"name": "Acquisition of Northwind", "type": "acquisition", "reversible": false,
+             "embargoed": true},
+  "audiences": [
+    {"name": "Executive team", "impact": "high", "headcount": 8, "role": "exec"},
+    {"name": "Engineering managers", "impact": "high", "headcount": 30, "role": "manager"},
+    {"name": "All other staff", "impact": "medium", "headcount": 400, "role": "ic"}
+  ]
+}

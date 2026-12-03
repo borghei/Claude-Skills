@@ -1,0 +1,47 @@
+{
+  "as_of": "2026-07-01",
+  "items": [
+    {
+      "id": "I-001",
+      "name": "Real-time editing",
+      "spec_complete": true,
+      "design_complete": true,
+      "prototype_built": true,
+      "dependency_risk": "low",
+      "estimated_eng_weeks": 6,
+      "team_capacity_eng_weeks_per_qtr": 24,
+      "history_team_estimate_accuracy": "good",
+      "scope_changes_last_month": 0,
+      "ship_target_date": "2026-08-15",
+      "declared_confidence": "commit"
+    },
+    {
+      "id": "I-002",
+      "name": "Comment threads",
+      "spec_complete": true,
+      "design_complete": false,
+      "prototype_built": false,
+      "dependency_risk": "medium",
+      "estimated_eng_weeks": 8,
+      "team_capacity_eng_weeks_per_qtr": 24,
+      "history_team_estimate_accuracy": "fair",
+      "scope_changes_last_month": 1,
+      "declared_confidence": "aspire"
+    },
+    {
+      "id": "I-003",
+      "name": "Template gallery",
+      "spec_complete": false,
+      "design_complete": false,
+      "prototype_built": false,
+      "dependency_risk": "high",
+      "external_dependencies": [
+        "design vendor",
+        "legal review"
+      ],
+      "history_team_estimate_accuracy": "poor",
+      "scope_changes_last_month": 3,
+      "declared_confidence": "strategic intent"
+    }
+  ]
+}

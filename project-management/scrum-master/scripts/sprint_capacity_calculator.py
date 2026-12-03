@@ -11,11 +11,22 @@ Usage:
     python sprint_capacity_calculator.py team_data.json --format json
     python sprint_capacity_calculator.py --demo
     python sprint_capacity_calculator.py --demo --format json
+
+Input keys: sprint_length_days (required), team_members[] (each: name, available_days,
+hours_per_day, allocation_percent, planned_pto_days), and optionally
+historical_velocity + historical_net_hours (the net hours that velocity was produced with),
+proposed_commitment_points, ceremony_hours_per_member.
+
+Exit codes: 0 no findings, 1 findings to act on, 2 unusable input.
 """
 
 import argparse
 import json
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sprint_io import InputError, finding, load_object, number, render_findings, verdict  # noqa: E402
 from typing import Any, Dict, List, Optional
 
 
@@ -23,10 +34,9 @@ from typing import Any, Dict, List, Optional
 # Constants and Configuration
 # ---------------------------------------------------------------------------
 
-DEFAULT_HOURS_PER_DAY: float = 6.0  # Productive hours per day
-DEFAULT_ALLOCATION_PERCENT: float = 100.0
-DEFAULT_SPRINT_LENGTH_DAYS: int = 10  # 2-week sprint
-
+# Focus factors and ceremony lengths below are planning heuristics (typical Scrum Guide
+# time-boxes for a two-week sprint), not measured data. Override ceremonies with
+# "ceremony_hours_per_member" in the input.
 FOCUS_FACTOR_RANGE: Dict[str, float] = {
     "optimistic": 0.85,
     "realistic": 0.80,
@@ -44,6 +54,7 @@ CEREMONY_DEFAULTS: Dict[str, Any] = {
 DEMO_DATA: Dict[str, Any] = {
     "sprint_length_days": 10,
     "historical_velocity": 42,
+    "historical_net_hours": 190,
     "team_members": [
         {
             "name": "Alice Chen",
@@ -94,16 +105,28 @@ DEMO_DATA: Dict[str, Any] = {
 # ---------------------------------------------------------------------------
 
 class TeamMember:
-    """Represents a single team member's capacity data."""
+    """One team member. All numeric fields are required; nothing is defaulted."""
 
-    def __init__(self, data: Dict[str, Any]):
-        self.name: str = data.get("name", "Unknown")
-        self.role: str = data.get("role", "Developer")
-        self.available_days: int = data.get("available_days", DEFAULT_SPRINT_LENGTH_DAYS)
-        self.hours_per_day: float = data.get("hours_per_day", DEFAULT_HOURS_PER_DAY)
-        self.allocation_percent: float = data.get("allocation_percent", DEFAULT_ALLOCATION_PERCENT)
-        self.planned_pto_days: int = data.get("planned_pto_days", 0)
-        self.ceremonies_hours_override: Optional[float] = data.get("ceremonies_hours", None)
+    FIELDS = ("available_days", "hours_per_day", "allocation_percent", "planned_pto_days")
+
+    def __init__(self, data: Dict[str, Any], index: int):
+        if not isinstance(data, dict):
+            raise InputError(f"team_members[{index}] is not an object")
+        self.name: str = str(data.get("name") or f"member {index}")
+        missing = [k for k in self.FIELDS if number(data.get(k)) is None]
+        if missing:
+            raise InputError(f"team_members[{index}] ({self.name}) missing or non-numeric: {', '.join(missing)}")
+        self.role: str = str(data.get("role") or "")
+        self.available_days = float(data["available_days"])
+        self.hours_per_day = float(data["hours_per_day"])
+        self.allocation_percent = float(data["allocation_percent"])
+        self.planned_pto_days = float(data["planned_pto_days"])
+        if min(self.available_days, self.hours_per_day, self.allocation_percent, self.planned_pto_days) < 0 \
+                or self.hours_per_day > 24 or self.allocation_percent > 100:
+            raise InputError(f"team_members[{index}] ({self.name}) has a value out of range "
+                             "(negative, hours_per_day > 24 or allocation_percent > 100)")
+        override = number(data.get("ceremonies_hours"))
+        self.ceremonies_hours_override: Optional[float] = override
 
 
 class CapacityResult:
@@ -111,7 +134,9 @@ class CapacityResult:
 
     def __init__(self):
         self.team_size: int = 0
-        self.sprint_length_days: int = DEFAULT_SPRINT_LENGTH_DAYS
+        self.sprint_length_days: float = 0
+        self.findings: List[Dict[str, str]] = []
+        self.demo: bool = False
         self.member_breakdown: List[Dict[str, Any]] = []
         self.ceremony_overhead: Dict[str, Any] = {}
         self.total_gross_hours: float = 0.0
@@ -126,8 +151,11 @@ class CapacityResult:
 # Core Calculation Functions
 # ---------------------------------------------------------------------------
 
-def calculate_ceremony_overhead(sprint_length_days: int) -> Dict[str, Any]:
-    """Calculate total ceremony overhead for the sprint."""
+def calculate_ceremony_overhead(sprint_length_days: float, override: Optional[float] = None) -> Dict[str, Any]:
+    """Calculate total ceremony overhead for the sprint (heuristic time-boxes unless overridden)."""
+    if override is not None:
+        return {"sprint_planning": None, "daily_standups": None, "sprint_review": None, "sprint_retro": None,
+                "backlog_refinement": None, "total_per_member": round(override, 2), "source": "input ceremony_hours_per_member"}
     daily_standup_total = (
         CEREMONY_DEFAULTS["daily_standup_minutes"] * sprint_length_days / 60.0
     )
@@ -145,6 +173,7 @@ def calculate_ceremony_overhead(sprint_length_days: int) -> Dict[str, Any]:
         "sprint_retro": retro,
         "backlog_refinement": refinement,
         "total_per_member": round(total, 2),
+        "source": "heuristic default time-boxes",
     }
 
 
@@ -186,23 +215,19 @@ def calculate_capacity(data: Dict[str, Any]) -> CapacityResult:
     """Perform full sprint capacity calculation."""
     result = CapacityResult()
 
-    sprint_length_days = data.get("sprint_length_days", DEFAULT_SPRINT_LENGTH_DAYS)
+    sprint_length_days = number(data.get("sprint_length_days"))
+    if sprint_length_days is None or sprint_length_days <= 0:
+        raise InputError("'sprint_length_days' is required and must be a positive number (see assets/sample_team_data.json)")
     result.sprint_length_days = sprint_length_days
-    historical_velocity = data.get("historical_velocity", None)
-
-    team_members_data = data.get("team_members", [])
+    team_members_data = data.get("team_members")
     if not isinstance(team_members_data, list) or not team_members_data:
-        raise ValueError("input needs a non-empty 'team_members' list (see assets/sample_team_data.json); "
+        raise InputError("input needs a non-empty 'team_members' list (see assets/sample_team_data.json); "
                          "sprint history files belong to velocity_analyzer.py")
-    if not team_members_data:
-        result.warnings.append("No team members provided.")
-        return result
 
-    members = [TeamMember(m) for m in team_members_data]
+    members = [TeamMember(m, i) for i, m in enumerate(team_members_data, 1)]
     result.team_size = len(members)
-
-    # Calculate ceremony overhead
-    ceremony_info = calculate_ceremony_overhead(sprint_length_days)
+    override = number(data.get("ceremony_hours_per_member"))
+    ceremony_info = calculate_ceremony_overhead(sprint_length_days, override)
     result.ceremony_overhead = ceremony_info
     ceremony_hours_per_member = ceremony_info["total_per_member"]
 
@@ -228,36 +253,61 @@ def calculate_capacity(data: Dict[str, Any]) -> CapacityResult:
         "realistic_80pct": round(total_net * FOCUS_FACTOR_RANGE["realistic"], 2),
     }
 
-    # Estimate story points if historical velocity is provided
-    if historical_velocity is not None and historical_velocity > 0:
-        # Historical velocity is points per sprint at some capacity level
-        # We use the realistic focus-adjusted hours as the baseline
-        realistic_hours = result.focus_adjusted_hours["realistic_80pct"]
-        optimistic_hours = result.focus_adjusted_hours["optimistic_85pct"]
-
+    # Story points only when the input says which net hours the historical velocity came from.
+    velocity = number(data.get("historical_velocity"))
+    hist_hours = number(data.get("historical_net_hours"))
+    realistic_hours = result.focus_adjusted_hours["realistic_80pct"]
+    if velocity and velocity > 0 and hist_hours and hist_hours > 0:
+        points_per_hour = velocity / hist_hours
         result.estimated_story_points = {
-            "historical_velocity": historical_velocity,
-            "note": "Story point estimates based on historical velocity ratio",
-            "realistic_estimate": historical_velocity,
-            "optimistic_estimate": round(
-                historical_velocity * (optimistic_hours / max(realistic_hours, 1)), 1
-            ),
-            "conservative_estimate": round(historical_velocity * 0.85, 1),
+            "historical_velocity": velocity,
+            "historical_net_hours": hist_hours,
+            "points_per_net_hour": points_per_hour,
+            "basis": "velocity scaled by this sprint's net hours versus the sprint that produced the velocity",
+            "estimate_from_net_hours": round(points_per_hour * total_net, 1),
+            "realistic_estimate": round(points_per_hour * realistic_hours, 1),
+            "optimistic_estimate": round(points_per_hour * result.focus_adjusted_hours["optimistic_85pct"], 1),
         }
+    elif velocity is not None:
+        result.warnings.append(f"historical_velocity {velocity:g} given without historical_net_hours: "
+                               "points are not derived because velocity cannot be scaled to this team's hours.")
+    proposed = number(data.get("proposed_commitment_points"))
+    if proposed is not None and result.estimated_story_points:
+        limit = result.estimated_story_points["realistic_estimate"]
+        if proposed > limit:
+            result.findings.append(finding(
+                "commitment-over-capacity", f"proposed commitment {proposed:g} points vs realistic estimate {limit:g} points "
+                f"({realistic_hours:.0f} focus-adjusted hours at {result.estimated_story_points['points_per_net_hour']:.2f} points/hour)",
+                "commitment above the realistic estimate (heuristic 80% focus factor)",
+                f"Lower the commitment to {limit:.0f} points or move {proposed - limit:.0f} points to the next sprint."))
+    elif proposed is not None:
+        result.warnings.append("proposed_commitment_points ignored: needs historical_velocity and historical_net_hours.")
 
-    # Generate warnings
-    for breakdown in result.member_breakdown:
-        if breakdown["pto_days"] > breakdown["available_days"] * 0.5:
-            result.warnings.append(
-                f"{breakdown['name']} has PTO for >{50}% of the sprint "
-                f"({breakdown['pto_days']}/{breakdown['available_days']} days)."
-            )
-        if breakdown["allocation_percent"] < 50:
-            result.warnings.append(
-                f"{breakdown['name']} is allocated at only "
-                f"{breakdown['allocation_percent']}%. Consider team focus."
-            )
-
+    for b in result.member_breakdown:
+        if b["pto_days"] > b["available_days"]:
+            result.findings.append(finding(
+                "pto-exceeds-days", f"{b['name']}: planned_pto_days {b['pto_days']:g} > available_days {b['available_days']:g}",
+                "PTO cannot exceed available days", f"Correct {b['name']}'s days: capacity is counted as 0 hours until you do."))
+        elif b["pto_days"] > b["available_days"] * 0.5:
+            result.findings.append(finding(
+                "pto-over-half", f"{b['name']}: {b['pto_days']:g} of {b['available_days']:g} days on PTO",
+                "more than 50% of the sprint on PTO (heuristic)",
+                f"Do not give {b['name']} sprint-critical stories; plan their items as stretch or pair them."))
+        if b["allocation_percent"] < 50:
+            result.findings.append(finding(
+                "low-allocation", f"{b['name']}: allocation_percent {b['allocation_percent']:g}",
+                "below 50% allocation (heuristic)",
+                f"Count {b['name']} as a contributor, not an owner of committed stories, or raise the allocation."))
+        if b["net_hours"] == 0:
+            result.findings.append(finding(
+                "no-net-hours", f"{b['name']}: gross {b['gross_hours']:g}h, ceremonies {b['ceremony_hours']:g}h, net 0h",
+                "net hours must be above 0", f"Remove {b['name']} from the roster for this sprint or fix their inputs."))
+    ceremony_share = result.total_ceremony_hours / result.total_gross_hours if result.total_gross_hours else 0
+    if result.total_gross_hours and ceremony_share > 0.15:
+        result.findings.append(finding(
+            "ceremony-load", f"ceremonies take {result.total_ceremony_hours:.0f}h of {result.total_gross_hours:.0f}h gross ({ceremony_share:.0%})",
+            "above 15% of gross hours (heuristic)",
+            "Shorten stand-ups to 15 minutes or merge refinement into planning; or set ceremony_hours_per_member to the real figure."))
     return result
 
 
@@ -266,167 +316,80 @@ def calculate_capacity(data: Dict[str, Any]) -> CapacityResult:
 # ---------------------------------------------------------------------------
 
 def format_text_output(result: CapacityResult) -> str:
-    """Format capacity results as readable text report."""
-    lines = []
-    lines.append("=" * 60)
-    lines.append("SPRINT CAPACITY CALCULATION REPORT")
-    lines.append("=" * 60)
-    lines.append("")
-
-    if not result.member_breakdown:
-        lines.append("No team data available.")
-        return "\n".join(lines)
-
-    # Sprint info
-    lines.append("SPRINT CONFIGURATION")
-    lines.append("-" * 30)
-    lines.append(f"Sprint Length: {result.sprint_length_days} days")
-    lines.append(f"Team Size: {result.team_size} members")
-    lines.append("")
-
-    # Ceremony overhead
-    lines.append("CEREMONY OVERHEAD (per member)")
-    lines.append("-" * 30)
-    ceremony = result.ceremony_overhead
-    lines.append(f"Sprint Planning:      {ceremony['sprint_planning']:.1f}h")
-    lines.append(f"Daily Standups:       {ceremony['daily_standups']:.1f}h")
-    lines.append(f"Sprint Review:        {ceremony['sprint_review']:.1f}h")
-    lines.append(f"Sprint Retrospective: {ceremony['sprint_retro']:.1f}h")
-    lines.append(f"Backlog Refinement:   {ceremony['backlog_refinement']:.1f}h")
-    lines.append(f"Total Per Member:     {ceremony['total_per_member']:.1f}h")
-    lines.append("")
-
-    # Team member breakdown
-    lines.append("TEAM MEMBER CAPACITY")
-    lines.append("-" * 30)
-    header = f"{'Name':<20} {'Role':<18} {'Days':<6} {'PTO':<5} {'Alloc%':<7} {'Gross':<7} {'Cere.':<7} {'Net':<7}"
-    lines.append(header)
-    lines.append("-" * len(header))
-
+    lines = ["=" * 60, "SPRINT CAPACITY CALCULATION REPORT", "=" * 60, ""]
+    if result.demo:
+        lines += ["DEMO DATA: built-in roster, not your team.", ""]
+    lines += [f"Read {result.team_size} team members, sprint length {result.sprint_length_days:g} days.", ""]
+    c = result.ceremony_overhead
+    lines += ["CEREMONY OVERHEAD (per member, " + c["source"] + ")", "-" * 30]
+    if c["sprint_planning"] is not None:
+        lines += [f"Planning {c['sprint_planning']:.1f}h, standups {c['daily_standups']:.1f}h, review {c['sprint_review']:.1f}h, "
+                  f"retro {c['sprint_retro']:.1f}h, refinement {c['backlog_refinement']:.1f}h"]
+    lines += [f"Total per member: {c['total_per_member']:.1f}h", "", "TEAM MEMBER CAPACITY", "-" * 30]
+    header = f"{'Name':<20} {'Days':<6} {'PTO':<5} {'Alloc%':<7} {'Gross':<7} {'Cere.':<7} {'Net':<7}"
+    lines += [header, "-" * len(header)]
     for m in result.member_breakdown:
-        lines.append(
-            f"{m['name']:<20} {m['role']:<18} {m['working_days']:<6} "
-            f"{m['pto_days']:<5} {m['allocation_percent']:<7.0f} "
-            f"{m['gross_hours']:<7.1f} {m['ceremony_hours']:<7.1f} {m['net_hours']:<7.1f}"
-        )
-
-    lines.append("")
-
-    # Totals
-    lines.append("CAPACITY SUMMARY")
-    lines.append("-" * 30)
-    lines.append(f"Total Gross Hours:         {result.total_gross_hours:.1f}h")
-    lines.append(f"Total Ceremony Overhead:   {result.total_ceremony_hours:.1f}h")
-    lines.append(f"Total Net Hours:           {result.total_net_hours:.1f}h")
-    lines.append("")
-    lines.append("Focus-Adjusted Capacity:")
-    lines.append(f"  Optimistic (85%):        {result.focus_adjusted_hours['optimistic_85pct']:.1f}h")
-    lines.append(f"  Realistic  (80%):        {result.focus_adjusted_hours['realistic_80pct']:.1f}h")
-    lines.append("")
-
-    # Story point estimates
-    if result.estimated_story_points:
-        sp = result.estimated_story_points
-        lines.append("STORY POINT ESTIMATE")
-        lines.append("-" * 30)
-        lines.append(f"Historical Velocity:       {sp['historical_velocity']} points/sprint")
-        lines.append(f"Conservative Estimate:     {sp['conservative_estimate']:.0f} points")
-        lines.append(f"Realistic Estimate:        {sp['realistic_estimate']} points")
-        lines.append(f"Optimistic Estimate:       {sp['optimistic_estimate']:.0f} points")
-        lines.append("")
-
-    # Warnings
+        lines.append(f"{m['name']:<20} {m['working_days']:<6g} {m['pto_days']:<5g} {m['allocation_percent']:<7.0f} "
+                     f"{m['gross_hours']:<7.1f} {m['ceremony_hours']:<7.1f} {m['net_hours']:<7.1f}")
+    f = result.focus_adjusted_hours
+    lines += ["", "CAPACITY SUMMARY", "-" * 30,
+              f"Gross {result.total_gross_hours:.1f}h, ceremonies {result.total_ceremony_hours:.1f}h, net {result.total_net_hours:.1f}h",
+              f"Focus-adjusted (heuristic): realistic 80% = {f['realistic_80pct']:.1f}h, optimistic 85% = {f['optimistic_85pct']:.1f}h", ""]
+    sp = result.estimated_story_points
+    if sp:
+        lines += ["STORY POINT ESTIMATE", "-" * 30,
+                  f"Velocity {sp['historical_velocity']:g} on {sp['historical_net_hours']:g} net hours = {sp['points_per_net_hour']:.3f} points/hour",
+                  f"Realistic: {sp['realistic_estimate']:g} points; optimistic: {sp['optimistic_estimate']:g} points", "",
+                  "PASTE-READY COMMITMENT", f"- Sprint capacity: {sp['realistic_estimate']:.0f} points ({f['realistic_80pct']:.0f} focus-adjusted hours).", ""]
     if result.warnings:
-        lines.append("WARNINGS")
-        lines.append("-" * 30)
-        for i, warning in enumerate(result.warnings, 1):
-            lines.append(f"{i}. {warning}")
-        lines.append("")
-
+        lines += ["NOTES", "-" * 30] + [f"- {w}" for w in result.warnings] + [""]
+    lines += render_findings(result.findings)
+    lines += ["", verdict(result.findings)]
     return "\n".join(lines)
 
 
 def format_json_output(result: CapacityResult) -> Dict[str, Any]:
-    """Format capacity results as JSON."""
-    output = {
-        "sprint_configuration": {
-            "sprint_length_days": result.sprint_length_days,
-            "team_size": result.team_size,
-        },
+    return {
+        "verdict": verdict(result.findings),
+        "demo": result.demo,
+        "data_read": {"team_members": result.team_size, "sprint_length_days": result.sprint_length_days},
         "ceremony_overhead": result.ceremony_overhead,
         "member_breakdown": result.member_breakdown,
-        "capacity_summary": {
-            "total_gross_hours": result.total_gross_hours,
-            "total_ceremony_hours": result.total_ceremony_hours,
-            "total_net_hours": result.total_net_hours,
-            "focus_adjusted_hours": result.focus_adjusted_hours,
-        },
+        "capacity_summary": {"total_gross_hours": result.total_gross_hours,
+                             "total_ceremony_hours": result.total_ceremony_hours,
+                             "total_net_hours": result.total_net_hours,
+                             "focus_adjusted_hours": result.focus_adjusted_hours},
         "estimated_story_points": result.estimated_story_points,
-        "warnings": result.warnings,
+        "notes": result.warnings,
+        "findings": result.findings,
+        "next_actions": [x["fix"] for x in result.findings[:3]],
     }
-    return output
 
-
-# ---------------------------------------------------------------------------
-# CLI Interface
-# ---------------------------------------------------------------------------
 
 def main() -> int:
-    """Main CLI entry point."""
     parser = argparse.ArgumentParser(
-        description="Calculate sprint capacity from team data with ceremony overhead and focus factor"
-    )
-    parser.add_argument(
-        "data_file",
-        nargs="?",
-        help="JSON file containing team capacity data",
-    )
-    parser.add_argument(
-        "--format",
-        choices=["text", "json"],
-        default="text",
-        help="Output format (default: text)",
-    )
-    parser.add_argument(
-        "--demo",
-        action="store_true",
-        help="Run with sample demo data",
-    )
-
+        description="Calculate sprint capacity from team data with ceremony overhead and focus factor. "
+                    "Exit 0 no findings, 1 findings, 2 unusable input.")
+    parser.add_argument("data_file", nargs="?", help="JSON file with sprint_length_days and team_members (see assets/sample_team_data.json)")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", dest="format", action="store_const", const="json", help="Alias for --format json")
+    parser.add_argument("--demo", action="store_true", help="Run the built-in roster (output is labelled DEMO DATA)")
     args = parser.parse_args()
-
     if not args.demo and not args.data_file:
-        parser.error("Either provide a data_file or use --demo")
-
+        print("Error: provide a data_file or use --demo", file=sys.stderr)
+        return 2
     try:
-        if args.demo:
-            data = DEMO_DATA
-        else:
-            with open(args.data_file, "r") as f:
-                data = json.load(f)
-
-        # Perform calculation
+        data = DEMO_DATA if args.demo else load_object(args.data_file, "sample_team_data.json")
         result = calculate_capacity(data)
-
-        # Output results
-        if args.format == "json":
-            output = format_json_output(result)
-            print(json.dumps(output, indent=2))
-        else:
-            output = format_text_output(result)
-            print(output)
-
-        return 0
-
-    except FileNotFoundError:
-        print(f"Error: File '{args.data_file}' not found", file=sys.stderr)
+        result.demo = args.demo
+    except InputError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
         return 2
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in '{args.data_file}': {e}", file=sys.stderr)
-        return 2
-    except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        return 2
+    if args.format == "json":
+        print(json.dumps(format_json_output(result), indent=2, default=str))
+    else:
+        print(format_text_output(result))
+    return 1 if result.findings else 0
 
 
 if __name__ == "__main__":

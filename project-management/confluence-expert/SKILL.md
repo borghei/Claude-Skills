@@ -3,7 +3,7 @@ name: confluence-expert
 description: >
   Designs and audits Confluence spaces: page trees, labels, permissions, page ownership
   and stale content. Use when setting up or restructuring a space, a wiki has gone stale
-  or duplicated, or labels are a mess.
+  or duplicated, or labels are a mess. Runs three audit scripts on a JSON page export.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.1
@@ -53,21 +53,46 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
-Each tool reads one JSON export and prints a text report (`--json` for machine output).
-`--example` prints the input shape; samples ship in `assets/`. Exit 0 on success, 2 on bad
-input (missing file, invalid JSON, wrong shape) with a one-line error.
+Each tool reads one JSON page export (a path, or `-` for stdin) and prints findings, each quoting the
+input with a fix, at most three ranked next actions, and a verdict line (`PASS` or `FIX n issues`).
+`--format json` gives the same as JSON (`--json` is an alias); `--example` prints the input shape
+(labelled DEMO DATA). Thresholds are internal heuristics, not Confluence limits. Fields missing from
+the export are reported as "not provided" and never counted against a page.
 
 ```bash
-python3 project-management/confluence-expert/scripts/space_structure_analyzer.py --space project-management/confluence-expert/assets/sample_space.json
-python3 project-management/confluence-expert/scripts/content_health_auditor.py --pages project-management/confluence-expert/assets/sample_pages.json
-python3 project-management/confluence-expert/scripts/label_taxonomy_analyzer.py --labels project-management/confluence-expert/assets/sample_labels.json
+python3 project-management/confluence-expert/scripts/space_structure_analyzer.py project-management/confluence-expert/assets/flawed_space.json
+python3 project-management/confluence-expert/scripts/content_health_auditor.py project-management/confluence-expert/assets/flawed_pages.json
+python3 project-management/confluence-expert/scripts/label_taxonomy_analyzer.py project-management/confluence-expert/assets/flawed_labels.json --format json
 ```
 
-| Tool | What it does |
-|------|--------------|
-| `space_structure_analyzer.py` | Depth distribution, root-page count, short and duplicate titles; structure score |
-| `content_health_auditor.py` | Per-page score for stale (>12 months) or aging (>6 months), orphaned, ownerless and unlabelled pages. Age is measured from the export's `as_of`, else its newest `last_updated` |
-| `label_taxonomy_analyzer.py` | Label coverage, top and single-use labels, case conflicts (`Engineering` vs `engineering`), labels with spaces or underscores |
+Real output of the second command (excerpt):
+
+```text
+Content health: Engineering Team  |  pages read: 4  |  pages with findings: 2
+Reference date: 2026-06-01 (from as_of)
+
+  1. stale: not touched in over a year [>365 days, heuristic]
+     input: "Old Architecture Doc" last updated 2024-06-15 (716 days before 2026-06-01)
+     fix:   Review "Old Architecture Doc" now; archive it or update it and stamp a review date
+...
+FIX 6 issues
+```
+
+| Tool | Input | What it checks |
+|------|-------|----------------|
+| `space_structure_analyzer.py` | `{space, pages:[{id,title,parent_id}]}` | Depth over 4, more than 10 root pages, more than 15 children, placeholder/short/long/duplicate titles, dangling or cyclic parents |
+| `content_health_auditor.py` | `{space, as_of, pages:[{title,owner,last_updated,labels,has_parent,views_30d,word_count,has_links}]}` | Stale (>365 days) and aging (>180) pages, no owner, no labels, orphaned, thin, unlinked, zero views. Age is measured from `as_of`, else the newest `last_updated` |
+| `label_taxonomy_analyzer.py` | `{space, pages:[{title,labels}]}` | Coverage under 90%, case/separator variants of one label, labels with spaces or capitals, mostly single-use labels |
+
+`scripts/cx_common.py` is a shared helper (loading, verdict, output), not a command.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings |
+| 1 | Findings to act on |
+| 2 | Unusable input: missing, unreadable, empty, invalid JSON, no `pages`, a page without `title`/`id`, no `labels` key anywhere. One-line message on stderr |
 
 Template design and template governance belong to `atlassian-templates`; this skill decides where pages and templates live in a space.
 
@@ -110,6 +135,6 @@ Load the reference that matches the task — keep this file lean and pull detail
 
 | File | Purpose |
 |------|---------|
-| `scripts/space_structure_analyzer.py`, `scripts/content_health_auditor.py`, `scripts/label_taxonomy_analyzer.py` | See Tools |
-| `assets/sample_space.json`, `assets/sample_pages.json`, `assets/sample_labels.json` | Runnable inputs for each tool |
+| `scripts/space_structure_analyzer.py`, `scripts/content_health_auditor.py`, `scripts/label_taxonomy_analyzer.py`, `scripts/cx_common.py` | See Tools |
+| `assets/sample_*.json`, `assets/flawed_*.json`, `assets/malformed_*.json`, `assets/contract.json` | Sound (exit 0), flawed (exit 1) and malformed (exit 2) inputs per tool, and the run contract |
 | `references/*.md` | See References |

@@ -1,230 +1,117 @@
 #!/usr/bin/env python3
-"""Content Health Auditor - Audit Confluence content for quality and freshness.
+"""Content Health Auditor - find stale, ownerless, orphaned and unlabelled Confluence pages.
 
-Reads page metadata and produces a health report identifying stale content,
-orphaned pages, missing owners, and content quality gaps.
+Input: JSON export {"space": "...", "as_of": "YYYY-MM-DD", "pages": [{"title", "owner", "last_updated",
+"labels", "has_parent", "views_30d", "word_count", "has_links"}, ...]}.
+A field absent from the export is reported as not provided and never counted against a page;
+an empty value (owner "", labels []) is a finding.
 
 Usage:
-    python content_health_auditor.py --pages pages.json
-    python content_health_auditor.py --pages pages.json --json
-    python content_health_auditor.py --example
+    python3 content_health_auditor.py assets/sample_pages.json
+    python3 content_health_auditor.py pages.json --format json
+    python3 content_health_auditor.py --example     # input shape, DEMO DATA
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
+Age is measured from "as_of", else the newest last_updated in the export (never today's date).
+Thresholds (365 / 180 days, 50 words) are internal heuristics.
 """
 
 import argparse
-import json
 import sys
 from datetime import datetime
 
+from cx_common import InputError, finding, print_findings, run
 
-def load_data(path: str) -> dict:
-    with open(path, "r") as f:
-        return json.load(f)
+STALE, AGING, SHORT = 365, 180, 50
+FIELDS = ["owner", "last_updated", "labels", "has_parent", "views_30d", "word_count", "has_links"]
 
 
-def analyze_content(data: dict) -> dict:
-    space = data.get("space", "Unknown")
-    pages = data.get("pages", [])
-    # Reference date: the export's "as_of", else its newest last_updated (no calendar drift)
-    stamps = sorted(str(pg.get("last_updated")) for pg in pages if str(pg.get("last_updated", ""))[:2] in ("19", "20"))
-    today = datetime.strptime(data.get("as_of") or (stamps[-1] if stamps else datetime.now().strftime("%Y-%m-%d")), "%Y-%m-%d")
+def parse(s):
+    try:
+        return datetime.strptime(str(s), "%Y-%m-%d")
+    except ValueError:
+        return None
 
-    stale = []
-    orphaned = []
-    no_owner = []
-    no_labels = []
-    low_quality = []
-    healthy = []
 
-    for page in pages:
-        title = page.get("title", "Untitled")
-        owner = page.get("owner", "")
-        last_updated = page.get("last_updated", "")
-        labels = page.get("labels", [])
-        has_parent = page.get("has_parent", True)
-        views_30d = page.get("views_30d", 0)
-        word_count = page.get("word_count", 0)
-        has_links = page.get("has_links", False)
-
-        issues = []
-        score = 100
-
-        # Freshness
-        if last_updated:
-            try:
-                updated_dt = datetime.strptime(last_updated, "%Y-%m-%d")
-                days = (today - updated_dt).days
-                if days > 365:
-                    issues.append("Stale (>12 months)")
-                    stale.append(title)
-                    score -= 30
-                elif days > 180:
-                    issues.append("Aging (>6 months)")
-                    score -= 15
-            except ValueError:
-                pass
-        else:
-            issues.append("No update date")
-            score -= 10
-
-        # Orphaned
-        if not has_parent:
-            issues.append("Orphaned (no parent page)")
-            orphaned.append(title)
-            score -= 20
-
-        # Owner
-        if not owner:
-            issues.append("No owner assigned")
-            no_owner.append(title)
-            score -= 15
-
-        # Labels
-        if not labels:
-            issues.append("No labels")
-            no_labels.append(title)
-            score -= 10
-
-        # Content quality
-        if word_count < 50:
-            issues.append("Very short content (<50 words)")
-            score -= 15
-        if not has_links and word_count > 100:
-            issues.append("No links to related content")
-            score -= 5
-
-        # Low engagement
-        if views_30d == 0 and word_count > 0:
-            issues.append("Zero views in 30 days")
-            score -= 10
-
-        score = max(0, score)
-        if score >= 80:
-            rating = "Healthy"
-            healthy.append(title)
-        elif score >= 50:
-            rating = "Needs Attention"
-        else:
-            rating = "Poor"
-            low_quality.append(title)
-
-        page["health_score"] = score
-        page["health_rating"] = rating
-        page["issues"] = issues
-
-    # Aggregate metrics
-    total = len(pages)
-    avg_score = round(sum(p["health_score"] for p in pages) / total, 1) if total > 0 else 0
-
-    if avg_score >= 75:
-        overall = "Healthy"
-    elif avg_score >= 50:
-        overall = "Needs Improvement"
+def analyze(data, pages):
+    findings, not_provided = [], []
+    stamps = [d for d in (parse(p.get("last_updated")) for p in pages) if d]
+    if data.get("as_of"):
+        ref = parse(data["as_of"])
+        if ref is None:
+            raise InputError(f'"as_of" must be YYYY-MM-DD, got {data["as_of"]!r}')
+        ref_src = "as_of"
+    elif stamps:
+        ref, ref_src = max(stamps), "newest last_updated"
     else:
-        overall = "Poor"
+        ref, ref_src = None, None
+    for f in FIELDS:
+        if not any(f in p for p in pages):
+            not_provided.append(f)
+    for p in pages:
+        t = p["title"]
+        if "last_updated" in p and ref:
+            d = parse(p["last_updated"])
+            if d is None:
+                findings.append(finding("bad-date", f'"{t}": last_updated={p["last_updated"]!r}', "not a YYYY-MM-DD date",
+                                        f'Set last_updated for "{t}" in YYYY-MM-DD form'))
+            else:
+                age = (ref - d).days
+                if age > STALE:
+                    findings.append(finding("stale", f'"{t}" last updated {p["last_updated"]} ({age} days before {ref:%Y-%m-%d})',
+                                            "not touched in over a year", f'Review "{t}" now; archive it or update it and stamp a review date',
+                                            f">{STALE} days, heuristic"))
+                elif age > AGING:
+                    findings.append(finding("aging", f'"{t}" last updated {p["last_updated"]} ({age} days before {ref:%Y-%m-%d})',
+                                            "not touched in over six months", f'Schedule a review of "{t}" within the next quarter',
+                                            f">{AGING} days, heuristic"))
+        if "owner" in p and not str(p["owner"] or "").strip():
+            findings.append(finding("no-owner", f'"{t}": owner={p["owner"]!r}', "nobody maintains this page",
+                                    f'Assign a named owner to "{t}" (page properties or a contact line)'))
+        if "labels" in p and not p["labels"]:
+            findings.append(finding("no-labels", f'"{t}": labels=[]', "page cannot be found by label",
+                                    f'Add 2-3 labels to "{t}" from your taxonomy (run label_taxonomy_analyzer.py)'))
+        if p.get("has_parent") is False:
+            findings.append(finding("orphaned", f'"{t}": has_parent=false', "page sits outside the tree",
+                                    f'Move "{t}" under a parent page or archive it'))
+        wc = p.get("word_count")
+        if isinstance(wc, (int, float)) and not isinstance(wc, bool):
+            if wc < SHORT:
+                findings.append(finding("thin-content", f'"{t}": word_count={wc}', "too short to be useful",
+                                        f'Expand "{t}" or merge it into its parent', f"<{SHORT} words, heuristic"))
+            elif p.get("has_links") is False:
+                findings.append(finding("no-links", f'"{t}": {wc} words, has_links=false', "isolated page",
+                                        f'Link "{t}" to its parent topic and two related pages'))
+        if p.get("views_30d") == 0 and not (isinstance(wc, (int, float)) and wc < SHORT):
+            findings.append(finding("no-views", f'"{t}": views_30d=0', "nobody opened it in 30 days",
+                                    f'Check whether "{t}" is still needed; archive it if not'))
+    flagged = {f["input"].split('"')[1] for f in findings if f["input"].startswith('"')}
+    return {"space": data.get("space", "(unnamed)"), "reference_date": ref.strftime("%Y-%m-%d") if ref else None,
+            "reference_source": ref_src, "pages_read": len(pages), "pages_with_findings": len(flagged),
+            "fields_not_provided": not_provided, "findings": findings}
 
-    recs = []
-    if stale:
-        recs.append(f"{len(stale)} stale page(s) (>12 months old). Review for archiving or updating.")
-    if orphaned:
-        recs.append(f"{len(orphaned)} orphaned page(s). Move under appropriate parent pages or archive.")
-    if no_owner:
-        recs.append(f"{len(no_owner)} page(s) without owners. Assign owners for maintenance accountability.")
-    if no_labels:
-        recs.append(f"{len(no_labels)} page(s) without labels. Add labels to improve discoverability.")
 
-    page_results = sorted(pages, key=lambda x: x["health_score"])
-
-    return {
-        "space": space,
-        "audit_date": today.strftime("%Y-%m-%d"),
-        "total_pages": total,
-        "overall_health": overall,
-        "avg_health_score": avg_score,
-        "summary": {
-            "healthy": len(healthy),
-            "stale": len(stale),
-            "orphaned": len(orphaned),
-            "no_owner": len(no_owner),
-            "no_labels": len(no_labels),
-            "low_quality": len(low_quality),
-        },
-        "pages": [
-            {
-                "title": p.get("title"),
-                "owner": p.get("owner", "None"),
-                "health_score": p["health_score"],
-                "health_rating": p["health_rating"],
-                "issues": p["issues"],
-                "last_updated": p.get("last_updated", "Unknown"),
-                "views_30d": p.get("views_30d", 0),
-            }
-            for p in page_results
-        ],
-        "recommendations": recs,
-    }
-
-
-def print_report(result: dict) -> None:
-    print(f"\nContent Health Audit: {result['space']}")
-    print(f"Date: {result['audit_date']}  |  Pages: {result['total_pages']}")
-    print("=" * 65)
-    print(f"Overall Health: {result['overall_health']} (avg score: {result['avg_health_score']:.0f}/100)")
-
-    s = result["summary"]
-    print(f"  Healthy: {s['healthy']}  |  Stale: {s['stale']}  |  Orphaned: {s['orphaned']}  |  No Owner: {s['no_owner']}")
-
-    print(f"\nPage Details (sorted by score):")
-    print(f"  {'Title':<30} {'Score':>6} {'Rating':<16} {'Issues'}")
-    print(f"  {'-'*30} {'-'*6} {'-'*16} {'-'*30}")
-    for p in result["pages"]:
-        title = p["title"][:28] + ".." if len(p["title"]) > 30 else p["title"]
-        issues = "; ".join(p["issues"][:2]) if p["issues"] else "None"
-        print(f"  {title:<30} {p['health_score']:>5}% {p['health_rating']:<16} {issues}")
-
-    if result["recommendations"]:
-        print(f"\nRecommendations:")
-        for i, r in enumerate(result["recommendations"], 1):
-            print(f"  {i}. {r}")
+def render(r):
+    print(f"Content health: {r['space']}  |  pages read: {r['pages_read']}  |  pages with findings: {r['pages_with_findings']}")
+    print(f"Reference date: {r['reference_date'] or 'none (no as_of and no valid dates; age checks skipped)'}"
+          + (f" (from {r['reference_source']})" if r["reference_source"] else ""))
+    if r["fields_not_provided"]:
+        print("Not in export (checks skipped): " + ", ".join(r["fields_not_provided"]))
     print()
+    print_findings(r)
 
 
-def print_example() -> None:
-    example = {
-        "space": "Engineering Team",
-        "pages": [
-            {"title": "Onboarding Guide", "owner": "Alice", "last_updated": "2026-03-01", "labels": ["onboarding", "guide"], "has_parent": True, "views_30d": 45, "word_count": 500, "has_links": True},
-            {"title": "Old Architecture Doc", "owner": "", "last_updated": "2024-06-15", "labels": [], "has_parent": True, "views_30d": 2, "word_count": 1200, "has_links": True},
-            {"title": "Untitled Draft", "owner": "Bob", "last_updated": "2026-01-10", "labels": [], "has_parent": False, "views_30d": 0, "word_count": 30, "has_links": False},
-            {"title": "API Reference", "owner": "Carol", "last_updated": "2026-02-20", "labels": ["api", "reference"], "has_parent": True, "views_30d": 120, "word_count": 2000, "has_links": True},
-        ],
-    }
-    print(json.dumps(example, indent=2))
-
-
-def main():
-    parser = argparse.ArgumentParser(description="Audit Confluence content health.")
-    parser.add_argument("--pages", type=str, help="Path to pages JSON file")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    parser.add_argument("--example", action="store_true", help="Print example and exit")
-    args = parser.parse_args()
-
-    if args.example:
-        print_example()
-        return
-    if not args.pages:
-        parser.error("--pages is required")
-
-    data = load_data(args.pages)
-    result = analyze_content(data)
-    if args.json:
-        print(json.dumps(result, indent=2))
-    else:
-        print_report(result)
-
+EXAMPLE = {"_note": "DEMO DATA: input shape only", "space": "Engineering Team", "as_of": "2026-06-01", "pages": [
+    {"title": "Onboarding Guide", "owner": "Alice", "last_updated": "2026-03-01", "labels": ["onboarding"],
+     "has_parent": True, "views_30d": 45, "word_count": 500, "has_links": True}]}
 
 if __name__ == "__main__":
-    try:
-        main()
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
-        print(f"error: bad input ({type(exc).__name__}): {exc}", file=sys.stderr)
-        sys.exit(2)
+    ap = argparse.ArgumentParser(description="Audit Confluence content health.")
+    ap.add_argument("input", nargs="?", help="path to the JSON export, or - for stdin")
+    ap.add_argument("--pages", dest="legacy", metavar="PATH", help="same as the positional input")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    ap.add_argument("--example", action="store_true", help="print the input shape (DEMO DATA) and exit")
+    args = ap.parse_args()
+    as_json = args.json or args.format == "json"
+    sys.exit(run(args.input or args.legacy, as_json, args.example, "--pages", EXAMPLE, analyze, render))

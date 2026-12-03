@@ -2,8 +2,10 @@
 name: general-counsel-advisor
 description: >
   Legal leadership advisor on legal strategy, risk, contract governance, and
-  regulatory tracking. Use when defining a legal strategy, scoring legal risk,
-  auditing the contract portfolio, or building a regulatory calendar.
+  regulatory tracking, with three scripts that check your own risk, contract and
+  deadline data. Use when defining a legal strategy, scoring legal risk,
+  auditing the contract portfolio for uncapped liability, concentration or
+  missed renewals, or building a regulatory calendar with owners and overdue items.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -58,6 +60,46 @@ What most shapes general counsel advice is where the company operates, what lega
 
 If `~/.claude/company-context.md` exists (written by `cs-onboard`), start from it and ask only about what it doesn't cover or what may have changed since it was written. Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants an answer straight away, give it and state your assumptions at the top.
 
+## Running the tools
+
+All three tools take a JSON file (positional or `--input`), print text by default and
+`--format json` for machine output (`--json` and `--format markdown` still work). Each reads
+only what you supply: missing fields are reported as findings, never defaulted. Run from this
+skill folder. Samples live in `assets/` (`sample_*` pass, `flawed_*` fail, `malformed_*` are unusable).
+
+```bash
+python3 scripts/legal_risk_register.py assets/flawed_risks.json
+```
+
+Real output (excerpt):
+
+```text
+Legal risk register - Northwind Health (as of 2026-12-03)
+Read: 3 of 4 risks scored; 1 could not be parsed
+Bands: critical 1 | high 1 | medium 1 | low 0
+VERDICT: FIX 5 issue(s)
+
+1. [critical] LR-001 critical risk
+   input: LR-001 "EU customer data residency": severity 5 x likelihood 5, adjusted 36.0, mitigation 0
+   rule: adjusted exposure >= 12 is high, >= 18 critical (internal heuristic)
+   fix: mitigation alone cannot bring LR-001 below 12; reduce likelihood or severity ...
+```
+
+Every finding quotes your input, states the rule and threshold, and gives a fix; at most three
+ranked next actions follow, then the paste-ready register, contract or calendar table.
+
+| Tool | Flags |
+|------|-------|
+| `legal_risk_register.py` | critical/high risks (with the mitigation level that gets them under the line), mitigation claimed without a named control, unknown category, unscorable entries. Option: `--top-n` |
+| `contract_portfolio_analyzer.py` | uncapped liability, capped exposure above `--exposure-threshold` (default $1M, heuristic), counterparty above 25% of ACV (heuristic), expired contracts still live, renewals inside `--renewal-window-days` (default 120) with no action, auto-renewals within 60 days, missing cap or date. Uncapped contracts are reported as unbounded, never given a dollar figure |
+| `regulatory_calendar_generator.py` | overdue items, imminent deadlines, missing owner or action, bad dates. Option: `--horizon-days` (default 365). Knows no regime itself: only your dates |
+
+### Exit codes
+
+- `0` no findings
+- `1` findings to act on (verdict line `FIX n issue(s)`)
+- `2` unusable input: missing, empty or invalid JSON, wrong shape, or nothing scorable (one-line `error:` on stderr)
+
 ## Workflows
 
 ### Workflow 1 — Score legal risk across 7 categories
@@ -68,8 +110,7 @@ If `~/.claude/company-context.md` exists (written by `cs-onboard`), start from i
 3. Translate top entries into the legal section of board / audit committee reporting.
 
 ```bash
-python3 general-counsel-advisor/scripts/legal_risk_register.py \
-  --input legal_risk_inputs.json --format markdown
+python3 scripts/legal_risk_register.py assets/sample_risks.json
 ```
 
 ### Workflow 2 — Audit the contract portfolio
@@ -81,8 +122,7 @@ python3 general-counsel-advisor/scripts/legal_risk_register.py \
 3. Use output to prioritize commercial renegotiations and process changes.
 
 ```bash
-python3 general-counsel-advisor/scripts/contract_portfolio_analyzer.py \
-  --input contracts.json --format markdown
+python3 scripts/contract_portfolio_analyzer.py assets/sample_contracts.json
 ```
 
 ### Workflow 3 — Build the regulatory calendar
@@ -94,8 +134,7 @@ python3 general-counsel-advisor/scripts/contract_portfolio_analyzer.py \
 3. Distribute to GC team, security, privacy, and operations.
 
 ```bash
-python3 general-counsel-advisor/scripts/regulatory_calendar_generator.py \
-  --input regulatory_inputs.json --format markdown
+python3 scripts/regulatory_calendar_generator.py assets/sample_regulatory.json
 ```
 
 ## Decision frameworks
@@ -169,7 +208,7 @@ specialist firms for litigation, IP, employment escalations, M&A, securities.
 
 **In Scope:**
 - Legal strategy, the in-house versus outside counsel mix and the legal operating model (central, embedded, hub-and-spoke, product-aligned)
-- A prioritized legal risk register (exposure as severity times likelihood, adjusted for mitigation) with owners and review cadence from `legal_risk_register.py`
+- A prioritized legal risk register (exposure as severity times likelihood, adjusted for mitigation; weights are an internal heuristic) with owners and review cadence from `legal_risk_register.py`
 - Contract portfolio analysis of concentration, liability exposure, deviation rate and upcoming renewals with `contract_portfolio_analyzer.py`
 - A date-ordered regulatory calendar with owner, action and urgency from `regulatory_calendar_generator.py`
 - Legal tech build-vs-buy thresholds and the legal section of a board deck

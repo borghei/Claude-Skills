@@ -2,14 +2,19 @@
 """
 multi_framework_scorer.py — Score compliance readiness across multiple frameworks.
 
-Reads controls YAML; emits per-framework score + cross-framework efficiency analysis
-+ recommendations for sequencing or shared evidence opportunities.
+Reads a controls YAML (control name -> true/false that you mark yourself) and scores
+each requested framework over the controls you answered. Controls you did not answer
+are reported as "not stated", never scored as failed. Weights are an internal
+heuristic of this skill, not taken from any standard.
 
-Stdlib only. Markdown or JSON.
+Stdlib only. Text or JSON.
 
 Usage:
-    python3 multi_framework_scorer.py --config controls.yaml
-    python3 multi_framework_scorer.py --config controls.yaml --frameworks SOC2,ISO27001,GDPR
+    python3 multi_framework_scorer.py --config controls.yaml --frameworks SOC2,ISO27001
+    python3 multi_framework_scorer.py --config controls.yaml --frameworks SOC2,GDPR --format json
+
+Exit codes: 0 every answered control passes and nothing is unanswered, 1 gaps found,
+2 unusable input (missing/empty file, no controls map, unknown framework, non-boolean value).
 """
 
 from __future__ import annotations
@@ -208,162 +213,197 @@ FRAMEWORK_REQUIREMENTS = {
 }
 
 
+FIXES = {
+    "info_security_policy": "Write and approve a signed information security policy; store the signed PDF and review date.",
+    "access_controls": "Run and sign off a user-access review for production systems; keep the review export.",
+    "encryption_at_rest": "Enable encryption at rest on every datastore holding in-scope data; export the per-system config as evidence.",
+    "encryption_in_transit": "Enforce TLS on all external and internal endpoints; keep a scan or config export per endpoint.",
+    "logging_monitoring": "Centralise logs for production, set alert rules, and keep one reviewed-alert record per month.",
+    "incident_response": "Write an incident response runbook with roles and notification steps; run and record one tabletop exercise.",
+    "vulnerability_management": "Schedule recurring scans and track every finding to closure in a ticket queue; keep the reports.",
+    "change_management": "Require pull-request review and a recorded approval before production deploys; export the PR records.",
+    "vendor_management": "Keep a vendor register with due-diligence records (SOC 2 report, DPA or BAA) per vendor.",
+    "backup_dr_tested": "Run a restore test from backup and a DR exercise; file the dated test report.",
+    "risk_assessment_annual": "Complete a risk assessment with a risk register, owners and treatment decisions; date and sign it.",
+    "isms_internal_audit": "Plan and perform an internal audit of the ISMS; file the report and finding closures.",
+    "ropa_current": "Complete the record of processing activities (Art. 30) covering every processing purpose; assign an owner.",
+    "privacy_notice_current": "Update the privacy notice to match actual processing and publish it with a version date.",
+    "dpia_for_high_risk": "Run a DPIA for each high-risk processing activity and keep the signed assessments.",
+    "dpa_with_processors": "Sign a data processing agreement with every processor on the vendor register.",
+    "data_subject_rights_process": "Document how access, erasure and other requests are received, verified and answered; log each request.",
+    "breach_notification_capability": "Write a breach-notification procedure naming who decides and who notifies the regulator; test it once.",
+    "international_transfers_mechanism": "Record the transfer mechanism (adequacy decision, SCCs) for every non-EEA recipient.",
+    "physical_security": "Document physical access controls for in-scope facilities and keep visitor and badge records.",
+    "training": "Deliver security awareness training to all staff and keep completion records.",
+    "annual_audit": "Schedule the annual assessment with a qualified assessor and keep the engagement letter.",
+}
+
+
 @dataclass
 class FrameworkScore:
     framework: str
-    score: int
-    missing_controls: list[str]
+    score: int | None          # weighted % over answered controls; None if nothing answered
+    answered: int
+    total: int
+    failed_controls: list[str]
+    not_stated_controls: list[str]
 
 
-@dataclass
-class Report:
-    frameworks: list[FrameworkScore]
-    shared_controls_count: int
-    framework_specific_controls: dict[str, list[str]]
-    cross_framework_efficiency_pct: int
-    recommendations: list[str]
+def known_frameworks() -> list[str]:
+    return sorted(FRAMEWORK_REQUIREMENTS)
 
 
-def score_framework(framework: str, controls: dict[str, Any]) -> FrameworkScore:
-    reqs = FRAMEWORK_REQUIREMENTS.get(framework, {})
-    if not reqs:
-        return FrameworkScore(framework=framework, score=0, missing_controls=[f"Unknown framework: {framework}"])
-    earned = 0
-    missing = []
+def score_framework(framework: str, controls: dict[str, bool]) -> FrameworkScore:
+    reqs = FRAMEWORK_REQUIREMENTS[framework]
+    earned = answered_w = 0
+    failed, unstated = [], []
     for control, weight in reqs.items():
-        if controls.get(control, False):
+        if control not in controls:
+            unstated.append(control)
+            continue
+        answered_w += weight
+        if controls[control]:
             earned += weight
         else:
-            missing.append(control)
-    return FrameworkScore(framework=framework, score=earned, missing_controls=missing)
+            failed.append(control)
+    score = round(100 * earned / answered_w) if answered_w else None
+    return FrameworkScore(framework, score, len(reqs) - len(unstated), len(reqs), failed, unstated)
 
 
-def analyze(controls: dict[str, Any], frameworks: list[str]) -> Report:
+def analyze(controls: dict[str, bool], frameworks: list[str]) -> dict[str, Any]:
     scores = [score_framework(fw, controls) for fw in frameworks]
-
-    # Shared controls
-    all_required = set()
-    per_framework_reqs = {}
-    for fw in frameworks:
-        reqs = set(FRAMEWORK_REQUIREMENTS.get(fw, {}).keys())
-        per_framework_reqs[fw] = reqs
-        all_required |= reqs
-
-    # Controls shared across >= 2 frameworks
+    per_fw = {fw: set(FRAMEWORK_REQUIREMENTS[fw]) for fw in frameworks}
     counts: dict[str, int] = {}
-    for fw, reqs in per_framework_reqs.items():
+    for reqs in per_fw.values():
         for c in reqs:
             counts[c] = counts.get(c, 0) + 1
-    shared_count = sum(1 for c, n in counts.items() if n >= 2)
+    all_required = set(counts)
+    shared = sorted(c for c, n in counts.items() if n >= 2)
+    fw_specific = {fw: sorted(c for c in reqs if counts[c] == 1) for fw, reqs in per_fw.items()}
+    fw_specific = {k: v for k, v in fw_specific.items() if v}
+    overlap_pct = round(100 * len(shared) / len(all_required)) if all_required else 0
 
-    # Framework-specific (only in one framework)
-    fw_specific: dict[str, list[str]] = {}
-    for fw, reqs in per_framework_reqs.items():
-        unique = [c for c in reqs if counts.get(c, 0) == 1]
-        if unique:
-            fw_specific[fw] = unique
+    findings = []
+    for s in scores:
+        for c in s.failed_controls:
+            findings.append({"framework": s.framework, "control": c, "status": "marked false",
+                             "rule": "control marked false in your input",
+                             "fix": FIXES.get(c, "Implement the control and keep dated evidence."),
+                             "frameworks_helped": [fw for fw in frameworks if c in per_fw[fw]]})
+        for c in s.not_stated_controls:
+            findings.append({"framework": s.framework, "control": c, "status": "not stated",
+                             "rule": "control absent from your input, so it was not scored",
+                             "fix": f"Add `{c}: true` or `{c}: false` under controls:. If true: {FIXES.get(c, 'keep dated evidence').lower()}",
+                             "frameworks_helped": [fw for fw in frameworks if c in per_fw[fw]]})
+    # Next actions: marked-false controls first, then the ones that help the most frameworks
+    seen, ranked = set(), []
+    for f in sorted(findings, key=lambda f: (f["status"] != "marked false", -len(f["frameworks_helped"]))):
+        if f["control"] in seen:
+            continue
+        seen.add(f["control"])
+        ranked.append(f)
+    next_actions = [f"{f['control']} ({', '.join(f['frameworks_helped'])}): {f['fix']}" for f in ranked[:3]]
 
-    efficiency = int(100 * shared_count / len(all_required)) if all_required else 0
-
-    recommendations = []
-    if efficiency >= 60:
-        recommendations.append(f"High framework overlap ({efficiency}%) — shared-evidence strategy highly valuable")
-    if any(s.score < 60 for s in scores):
-        low_fw = [s.framework for s in scores if s.score < 60]
-        recommendations.append(f"Low readiness in: {', '.join(low_fw)}. Address before parallel pursuit.")
-    if "SOC2" in [s.framework for s in scores] and "ISO27001" in [s.framework for s in scores]:
-        s2 = next((s for s in scores if s.framework == "SOC2"), None)
-        i2 = next((s for s in scores if s.framework == "ISO27001"), None)
-        if s2 and i2 and s2.score > 75 and i2.score > 75:
-            recommendations.append("SOC 2 + ISO 27001 both >75 — pursue in parallel for cost efficiency")
-    if "GDPR" in [s.framework for s in scores]:
-        recommendations.append("GDPR is ongoing not certification; integrate with continuous compliance program")
-    if not recommendations:
-        recommendations.append("Solid baseline; continue framework-by-framework remediation")
-
-    return Report(
-        frameworks=scores,
-        shared_controls_count=shared_count,
-        framework_specific_controls=fw_specific,
-        cross_framework_efficiency_pct=efficiency,
-        recommendations=recommendations,
-    )
+    notes = []
+    low = [s.framework for s in scores if s.score is not None and s.score < 60]
+    if low:
+        notes.append(f"Below 60 (internal heuristic): {', '.join(low)}. Fix these before pursuing in parallel.")
+    names = {s.framework: s for s in scores}
+    if "SOC2" in names and "ISO27001" in names and all(
+            names[k].score is not None and names[k].score > 75 for k in ("SOC2", "ISO27001")):
+        notes.append("SOC 2 and ISO 27001 both above 75 (internal heuristic): consider pursuing them in parallel.")
+    if "GDPR" in names:
+        notes.append("GDPR is a continuing obligation, not a certificate; fold it into the ongoing compliance program.")
+    return {"frameworks": [asdict(s) for s in scores], "shared_controls": shared,
+            "shared_controls_count": len(shared), "overlap_pct_of_requirements": overlap_pct,
+            "framework_specific_controls": fw_specific, "findings": findings,
+            "next_actions": next_actions, "notes": notes}
 
 
-def render_markdown(r: Report) -> str:
-    out = ["# Multi-Framework Compliance Readiness", ""]
-    out.append("## Per-Framework Scores")
-    out.append("")
-    out.append("| Framework | Score | Missing Controls |")
-    out.append("|-----------|-------|------------------|")
-    for s in r.frameworks:
-        out.append(f"| {s.framework} | {s.score}/100 | {len(s.missing_controls)} items |")
-    out.append("")
-    out.append(f"## Shared Controls Analysis")
-    out.append("")
-    out.append(f"- **Shared controls (>=2 frameworks)**: {r.shared_controls_count}")
-    out.append(f"- **Cross-framework efficiency**: {r.cross_framework_efficiency_pct}% (higher = more overlap)")
-    out.append("")
-    if r.framework_specific_controls:
-        out.append("## Framework-Specific Controls (single-framework requirements)")
+def render_text(r: dict[str, Any], read_info: str) -> str:
+    n = len({f["control"] for f in r["findings"]})
+    verdict = ("PASS: every requirement of the selected frameworks is answered and true" if n == 0
+               else f"FIX {n} gaps ({len(r['findings'])} framework-level findings)")
+    out = [verdict, "", f"Read: {read_info}", "", "## Scores (weighted over answered controls; weights are an internal heuristic)", "",
+           "| Framework | Score | Answered | Failed | Not stated |", "|---|---|---|---|---|"]
+    for s in r["frameworks"]:
+        sc = "n/a" if s["score"] is None else f"{s['score']}/100"
+        out.append(f"| {s['framework']} | {sc} | {s['answered']}/{s['total']} | {len(s['failed_controls'])} | {len(s['not_stated_controls'])} |")
+    out += ["", f"Shared requirements across the selected frameworks: {r['shared_controls_count']} "
+            f"({r['overlap_pct_of_requirements']}% of distinct requirements; internal tables)", ""]
+    if r["findings"]:
+        out += ["## Gaps", ""]
+        for f in r["findings"]:
+            out.append(f"- [{f['framework']}] `{f['control']}` {f['status']} ({f['rule']}). Fix: {f['fix']}")
         out.append("")
-        for fw, controls in r.framework_specific_controls.items():
-            out.append(f"### {fw}-only")
-            for c in controls:
-                out.append(f"- {c}")
-            out.append("")
-    out.append("## Per-Framework Gaps")
-    out.append("")
-    for s in r.frameworks:
-        if s.missing_controls:
-            out.append(f"### {s.framework}")
-            for m in s.missing_controls:
-                out.append(f"- [ ] {m}")
-            out.append("")
-    out.append("## Recommendations")
-    out.append("")
-    for rec in r.recommendations:
-        out.append(f"- {rec}")
+        out += ["## Next actions", ""] + [f"{i}. {a}" for i, a in enumerate(r["next_actions"], 1)] + [""]
+    if r["notes"]:
+        out += ["## Notes", ""] + [f"- {x}" for x in r["notes"]]
     return "\n".join(out)
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Score multi-framework compliance readiness",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--config", required=True, help="Controls YAML")
-    p.add_argument(
-        "--frameworks",
-        default="SOC2,ISO27001",
-        help="Comma-separated frameworks (SOC2, ISO27001, NIST_CSF, GDPR, HIPAA, PCI_DSS)",
-    )
-    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
-    p.add_argument("--output", help="Output file path")
-    return p.parse_args()
+def fail(msg: str) -> int:
+    print(f"error: {msg}", file=sys.stderr)
+    return 2
 
 
 def main() -> int:
-    args = parse_args()
+    ap = argparse.ArgumentParser(description="Score multi-framework compliance readiness from a controls YAML",
+                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
+    ap.add_argument("config", nargs="?", help="Controls YAML (or use --config)")
+    ap.add_argument("--config", dest="config_opt", help="Controls YAML")
+    ap.add_argument("--frameworks", required=True, help="Comma-separated: " + ", ".join(known_frameworks()))
+    ap.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    ap.add_argument("--output", help="Write output to this file")
+    args = ap.parse_args()
+    path = args.config_opt or args.config
+    if not path:
+        return fail("no controls file given (positional or --config)")
+    frameworks = [f.strip() for f in args.frameworks.split(",") if f.strip()]
+    dups = sorted({f for f in frameworks if frameworks.count(f) > 1})
+    if dups:
+        return fail(f"duplicate framework {', '.join(dups)}")
+    unknown = [f for f in frameworks if f not in FRAMEWORK_REQUIREMENTS]
+    if not frameworks or unknown:
+        return fail(f"unknown framework {', '.join(unknown) or '(none given)'}; known: {', '.join(known_frameworks())}")
     try:
-        doc = parse_yaml(Path(args.config).read_text())
-    except OSError as e:
-        print(f"error: {e}", file=sys.stderr)
-        return 2
-    frameworks = [f.strip() for f in args.frameworks.split(",")]
-    controls = doc.get("controls", {}) or {}
+        text = Path(path).read_text()
+    except (OSError, UnicodeDecodeError) as e:
+        return fail(f"cannot read {path}: {e}")
+    if not text.strip():
+        return fail(f"{path} is empty")
+    doc = parse_yaml(text)
+    controls = doc.get("controls")
+    if not isinstance(controls, dict) or not controls:
+        return fail(f"{path} has no non-empty `controls:` mapping")
+    bad = [k for k, v in controls.items() if not isinstance(v, bool)]
+    if bad:
+        return fail("controls must be true/false; not boolean: " + ", ".join(f"{k}={controls[k]!r}" for k in bad))
+    wanted = set().union(*(FRAMEWORK_REQUIREMENTS[f] for f in frameworks))
+    if not (set(controls) & wanted):
+        return fail("none of your control names match the selected frameworks; expected names such as: "
+                    + ", ".join(sorted(wanted)[:6]))
+    ignored = sorted(set(controls) - wanted)
     r = analyze(controls, frameworks)
-    if args.format == "json":
-        out = json.dumps(asdict(r), indent=2, default=str)
+    read_info = f"{len(controls)} controls from {path}; frameworks {', '.join(frameworks)}"
+    if ignored:
+        read_info += f"; ignored (not required by the selected frameworks): {', '.join(ignored)}"
+        r["ignored_controls"] = ignored
+    if args.format == "json" or args.json:
+        out = json.dumps({"verdict": "PASS" if not r["findings"] else f"FIX {len({f['control'] for f in r['findings']})} gaps", "read": read_info, **r}, indent=2)
     else:
-        out = render_markdown(r)
+        out = render_text(r, read_info)
     if args.output:
-        Path(args.output).write_text(out)
+        try:
+            Path(args.output).write_text(out)
+        except OSError as e:
+            print(f"error: cannot write {args.output}: {e}", file=sys.stderr)
+            return 2
         print(f"wrote {args.output}", file=sys.stderr)
     else:
         print(out)
-    return 0
+    return 1 if r["findings"] else 0
 
 
 if __name__ == "__main__":

@@ -1,0 +1,50 @@
+{
+  "study_name": "Onboarding interviews Q2",
+  "items": [
+    {
+      "id": "I-1",
+      "source": "interview-1",
+      "segment": "smb",
+      "tags": [
+        "import-hidden"
+      ],
+      "quote": "I looked everywhere for Import.",
+      "sentiment": "negative"
+    },
+    {
+      "id": "I-2",
+      "source": "interview-2",
+      "segment": "smb",
+      "tags": [
+        "import-hidden"
+      ],
+      "quote": "Where is the Import button?",
+      "sentiment": "negative"
+    },
+    {
+      "id": "I-3",
+      "source": "interview-3",
+      "segment": "smb",
+      "tags": [
+        "import-hidden",
+        "dark-mode"
+      ],
+      "quote": "I want dark mode.",
+      "sentiment": "negative"
+    },
+    {
+      "id": "I-4",
+      "segment": "smb",
+      "tags": [
+        "import-hidden"
+      ],
+      "quote": "Nobody told me where Import is."
+    },
+    {
+      "id": "I-5",
+      "source": "interview-4",
+      "segment": "smb",
+      "quote": "Not sure what this is."
+    }
+  ]
+}

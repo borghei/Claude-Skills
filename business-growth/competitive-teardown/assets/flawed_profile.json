@@ -1,0 +1,19 @@
+{
+  "competitor": {
+    "name": "Rivalo",
+    "price_advantage": true,
+    "unique_features": [
+      {
+        "name": "Native iOS app"
+      }
+    ],
+    "weaknesses": [
+      {
+        "area": "audit logging"
+      }
+    ]
+  },
+  "your_product": {
+    "name": "Acme"
+  }
+}

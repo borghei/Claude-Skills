@@ -1,7 +1,6 @@
 Interview Loop Design for Senior Software Engineer (Senior Level)
 ============================================================
-Team: platform
-Generated: 2026-02-16T13:27:37.925680
+Generated: 2026-12-03T02:23:50.199635
 Total Duration: 300 minutes (5h 0m)
 Total Rounds: 5
 
@@ -149,3 +148,5 @@ Common Pitfalls:
   • Avoid comparing candidates to each other rather than to the role standard
   • Don't let one strong/weak area overshadow overall assessment
   • Ensure consistent application of evaluation criteria
+
+OK: 5 rounds, 300 minutes (template: software_engineer, level: senior)

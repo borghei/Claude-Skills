@@ -88,7 +88,7 @@ python3 scripts/migration_planner.py [OPTIONS]
 Options:
   --input, -i     Input migration specification file (JSON) [required]
   --output, -o    Output file for migration plan (JSON)
-  --format, -f    Output format: json, text, both (default: both)
+  --format, -f    Output format: json, text, both (default: text)
   --validate      Validate migration specification only
 ```
 
@@ -126,13 +126,13 @@ Options:
   --after         After schema file (JSON) [required]
   --type          Schema type: database, api (default: database)
   --output, -o    Output file for compatibility report (JSON)
-  --format, -f    Output format: json, text, both (default: both)
+  --format, -f    Output format: json, text, both (default: text)
 ```
 
 **Exit Codes:**
 - `0`: No compatibility issues
-- `1`: Potentially breaking changes found
-- `2`: Breaking changes found
+- `1`: Breaking or potentially breaking changes found
+- `2`: Unusable input
 
 ### Rollback Generator (`rollback_generator.py`)
 
@@ -151,7 +151,7 @@ python3 scripts/rollback_generator.py [OPTIONS]
 Options:
   --input, -i     Input migration plan file (JSON) [required]
   --output, -o    Output file for rollback runbook (JSON)
-  --format, -f    Output format: json, text, both (default: both)
+  --format, -f    Output format: json, text, both (default: text)
 ```
 
 ## Migration Patterns Supported

@@ -45,7 +45,9 @@ Required: `id`, `channel`, `customer_id`, `raw_text`, `received_at`. Optional fi
 
 Routing: bug-like clusters (including slowness and timeouts) go to the bug tracker and get a `bug-acknowledged` reply (logged as a defect, no roadmap promise); Basic and Performance clusters go to prioritization even below the threshold; only low-scoring Delight, Indifferent or Reverse asks are archived.
 
-**Exit codes:** 0 report written; 2 missing file, invalid JSON, wrong shape, empty queue or missing required fields.
+- `kano` — optional override: `basic|performance|delight|indifferent|reverse`. Without it the keyword guess applies; no match gives `unclassified` (weight 0, routed to `to_review`).
+
+**Exit codes:** 0 no findings; 1 findings (unlabeled prioritized cluster, unclassified Kano, one-account shouting: distinct/total under 0.3, internal heuristic); 2 unusable input (missing file, invalid JSON, wrong shape, empty queue, missing required fields, bad `kano` or `--segment-weights`). `--format text` aliases `markdown`; `--json` aliases `--format json`. JSON output adds `data.verdict`, `data.read` and `data.findings`.
 
 ## Output schemas
 

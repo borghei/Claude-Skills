@@ -1,0 +1,27 @@
+{
+  "study": {
+    "title": "Onboarding discovery"
+  },
+  "interviews": [
+    {
+      "participant": "P1",
+      "role": "Ops lead",
+      "segment": "smb",
+      "qa": [
+        {
+          "question": "Walk me through the last time.",
+          "answer": "Last Tuesday I imported the contacts and spent two hours fixing them by hand. I do not trust the import."
+        }
+      ]
+    },
+    {
+      "role": "Founder",
+      "qa": [
+        {
+          "question": "q",
+          "answer": "Setup was fine overall."
+        }
+      ]
+    }
+  ]
+}

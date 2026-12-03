@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/coverage_analyzer.py",
+      "args": [
+        "assets/sound_lcov.info"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/coverage_analyzer.py",
+      "args": [
+        "assets/sample_lcov.info"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/coverage_analyzer.py",
+      "args": [
+        "assets/malformed_lcov.info"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/coverage_analyzer.py",
+      "args": [
+        "assets/malformed_coverage.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/coverage_analyzer.py",
+      "args": [
+        "assets/sample_lcov.info",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/coverage_analyzer.py",
+      "args": [
+        "assets/sound_lcov.info",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/test_suite_generator.py",
+      "args": [
+        "assets/sample_components",
+        "--output",
+        "out/tests"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/test_suite_generator.py",
+      "args": [
+        "assets/sample_components",
+        "--scan-only",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/test_suite_generator.py",
+      "args": [
+        "assets/empty_components"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/e2e_test_scaffolder.py",
+      "args": [
+        "assets/sample_app/app",
+        "--output",
+        "out/e2e"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/e2e_test_scaffolder.py",
+      "args": [
+        "assets/sample_app/app",
+        "--output",
+        "out/e2e",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/e2e_test_scaffolder.py",
+      "args": [
+        "assets/empty_app",
+        "--output",
+        "out/e2e"
+      ],
+      "exit": 2
+    }
+  ]
+}

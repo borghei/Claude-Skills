@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/resume_matcher.py",
+      "args": [
+        "assets/sample_resume.txt",
+        "assets/sample_jd.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/resume_matcher.py",
+      "args": [
+        "assets/flawed_resume.txt",
+        "assets/sample_jd.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/resume_matcher.py",
+      "args": [
+        "assets/malformed_resume.txt",
+        "assets/sample_jd.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/resume_matcher.py",
+      "args": [
+        "assets/missing.txt",
+        "assets/sample_jd.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/resume_matcher.py",
+      "args": [
+        "assets/flawed_resume.txt",
+        "assets/sample_jd.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

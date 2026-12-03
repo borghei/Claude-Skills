@@ -28,7 +28,7 @@ from typing import Any, Dict, List, Set, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tell_rules import (  # noqa: E402
-    CATALOGUE, STOCK_RE, TIERS, fail, normalise, paragraphs, read_text, sentences, words)
+    MIN_DRAFT_WORDS, CATALOGUE, STOCK_RE, TIERS, fail, normalise, paragraphs, read_text, sentences, words)
 
 DASH_RE = re.compile(r"[—–]|(?<=\s)--(?=\s)")
 CONTRACTION_RE = re.compile(r"\b\w+'(?:t|s|re|ve|ll|d|m)\b", re.IGNORECASE)
@@ -223,7 +223,7 @@ def main() -> None:
     if args.max_load < 0:
         fail("--max-load must be zero or a positive whole number.")
 
-    raw = read_text(args.input)
+    raw = read_text(args.input, MIN_DRAFT_WORDS)
     protected = load_protected(args.voice) if args.voice else set()
     report = audit(raw, args.max_load, protected)
     output(report, args.format, args.tier, args.why,

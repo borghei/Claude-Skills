@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/notice_compliance_checker.py", "args": ["assets/sample_notice.md", "--jurisdiction", "UK", "--notice-type", "website"], "exit": 0},
+    {"tool": "scripts/notice_compliance_checker.py", "args": ["assets/flawed_notice.md", "--jurisdiction", "UK", "--notice-type", "website"], "exit": 1},
+    {"tool": "scripts/notice_compliance_checker.py", "args": ["assets/malformed_notice.md"], "exit": 2},
+    {"tool": "scripts/notice_compliance_checker.py", "args": ["assets/flawed_notice.md", "--jurisdiction", "UK", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/privacy_notice_scaffolder.py", "args": ["--notice-type", "website", "--jurisdiction", "DE", "--data-categories", "personal,contact,usage", "--legal-bases", "consent,contract"], "exit": 0},
+    {"tool": "scripts/privacy_notice_scaffolder.py", "args": ["--notice-type", "employee", "--jurisdiction", "FR", "--data-categories", "personal,employment,health", "--legal-bases", "contract,legal_obligation", "--has-ai", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/privacy_notice_scaffolder.py", "args": ["--notice-type", "website", "--jurisdiction", "DE", "--data-categories", "foo", "--legal-bases", "bar"], "exit": 2}
+  ]
+}

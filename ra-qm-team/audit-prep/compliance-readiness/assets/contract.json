@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/multi_framework_scorer.py", "args": ["assets/sample_controls.yaml", "--frameworks", "SOC2,ISO27001"], "exit": 0},
+    {"tool": "scripts/multi_framework_scorer.py", "args": ["assets/flawed_controls.yaml", "--frameworks", "SOC2,ISO27001"], "exit": 1},
+    {"tool": "scripts/multi_framework_scorer.py", "args": ["assets/malformed_controls.yaml", "--frameworks", "SOC2,ISO27001"], "exit": 2},
+    {"tool": "scripts/multi_framework_scorer.py", "args": ["assets/flawed_controls.yaml", "--frameworks", "SOC2,ISO27001", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/shared_evidence_finder.py", "args": ["--frameworks", "SOC2,ISO27001,NIST_CSF"], "exit": 0},
+    {"tool": "scripts/shared_evidence_finder.py", "args": ["--frameworks", "DORA,ISO42001"], "exit": 1},
+    {"tool": "scripts/shared_evidence_finder.py", "args": ["--frameworks", "SOC2,NOTAFRAMEWORK"], "exit": 2},
+    {"tool": "scripts/shared_evidence_finder.py", "args": ["--frameworks", "SOC2,GDPR", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/readiness_roadmap_generator.py", "args": ["--target-frameworks", "SOC2_TYPE_I,ISO27001,GDPR", "--current-scores", "assets/sample_scores.json", "--start-date", "2027-01-11"], "exit": 0},
+    {"tool": "scripts/readiness_roadmap_generator.py", "args": ["--target-frameworks", "SOC2_TYPE_I,ISO27001,GDPR", "--current-scores", "assets/malformed_scores.json", "--start-date", "2027-01-11"], "exit": 2},
+    {"tool": "scripts/readiness_roadmap_generator.py", "args": ["--target-frameworks", "FOO", "--current-scores", "{\"FOO\":10}"], "exit": 2},
+    {"tool": "scripts/readiness_roadmap_generator.py", "args": ["--target-frameworks", "SOC2_TYPE_I,ISO27001,GDPR", "--current-scores", "assets/sample_scores.json", "--start-date", "2027-01-11", "--format", "json"], "exit": 0, "json": true}
+  ]
+}

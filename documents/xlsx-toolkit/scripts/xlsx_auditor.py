@@ -5,7 +5,9 @@ library only. Reads OOXML directly via zipfile + xml.etree.
 
 Usage:
     python xlsx_auditor.py model.xlsx
-    python xlsx_auditor.py model.xlsx --json
+    python xlsx_auditor.py model.xlsx --format json
+
+Exit codes: 0 no handoff issues, 1 findings, 2 unusable input.
 """
 
 import argparse
@@ -57,11 +59,22 @@ def list_sheets_from_workbook(workbook_xml, rels_xml):
 def audit_sheet(sheet_xml):
     doc = parse_xml(sheet_xml)
     if doc is None:
-        return {"cell_count": 0, "formula_count": 0}
+        return {"cell_count": 0, "formula_count": 0, "errors": [], "ref_formulas": [], "unparsed": True}
     cells = doc.findall(f".//{X_NS}c")
     cell_count = len(cells)
     formula_count = sum(1 for c in cells if c.find(f"{X_NS}f") is not None)
-    return {"cell_count": cell_count, "formula_count": formula_count}
+    errors = []
+    ref_formulas = []
+    for c in cells:
+        ref = c.attrib.get("r", "?")
+        v = c.find(f"{X_NS}v")
+        if c.attrib.get("t") == "e":
+            errors.append((ref, (v.text or "").strip() if v is not None else "#ERROR"))
+        f = c.find(f"{X_NS}f")
+        if f is not None and f.text and "#REF!" in f.text:
+            ref_formulas.append((ref, f.text))
+    return {"cell_count": cell_count, "formula_count": formula_count,
+            "errors": errors, "ref_formulas": ref_formulas}
 
 
 def named_ranges(workbook_xml):
@@ -69,7 +82,8 @@ def named_ranges(workbook_xml):
     if wb is None:
         return []
     return [
-        {"name": dn.attrib.get("name", ""), "scope": dn.attrib.get("localSheetId", "global")}
+        {"name": dn.attrib.get("name", ""), "scope": dn.attrib.get("localSheetId", "global"),
+         "refers_to": (dn.text or "").strip()}
         for dn in wb.findall(f"{X_NS}definedNames/{X_NS}definedName")
     ]
 
@@ -97,16 +111,20 @@ def data_validation_count(sheet_xml):
 
 def audit(path):
     if not zipfile.is_zipfile(path):
-        raise ValueError(f"Not a valid .xlsx file: {path}")
+        raise ValueError(f"not a valid .xlsx (zip) file: {path}")
     with zipfile.ZipFile(path) as zf:
         files = {name: zf.read(name) for name in zf.namelist()}
 
     workbook_xml = files.get("xl/workbook.xml")
     if not workbook_xml:
-        raise ValueError("Missing xl/workbook.xml — file may be corrupt")
+        raise ValueError("missing xl/workbook.xml, file may be corrupt")
 
     rels_xml = files.get("xl/_rels/workbook.xml.rels")
+    if parse_xml(workbook_xml) is None:
+        raise ValueError("xl/workbook.xml is not valid XML")
     sheets = list_sheets_from_workbook(workbook_xml, rels_xml)
+    if not sheets:
+        raise ValueError("workbook lists no sheets")
 
     total_cells = 0
     total_formulas = 0
@@ -114,8 +132,9 @@ def audit(path):
 
     for sheet in sheets:
         target = sheet["target"]
+        sheet.update({"cell_count": 0, "formula_count": 0, "formula_density_pct": 0,
+                      "validations": 0, "errors": [], "ref_formulas": [], "unread": True})
         if not target:
-            sheet.update({"cell_count": 0, "formula_count": 0, "formula_density_pct": 0, "validations": 0})
             continue
         target_norm = target.replace("../", "").replace("./", "")
         if target_norm.startswith("xl/"):
@@ -123,7 +142,6 @@ def audit(path):
         else:
             blob = files.get(f"xl/{target_norm}")
         if not blob:
-            sheet.update({"cell_count": 0, "formula_count": 0, "formula_density_pct": 0, "validations": 0})
             continue
         sheet_stats = audit_sheet(blob)
         cell_count = sheet_stats["cell_count"]
@@ -135,12 +153,15 @@ def audit(path):
             "formula_count": formula_count,
             "formula_density_pct": density,
             "validations": validations,
+            "errors": sheet_stats["errors"],
+            "ref_formulas": sheet_stats["ref_formulas"],
+            "unread": bool(sheet_stats.get("unparsed")),
         })
         total_cells += cell_count
         total_formulas += formula_count
         total_validations += validations
 
-    return {
+    result = {
         "file": str(path),
         "size_kb": round(Path(path).stat().st_size / 1024, 1),
         "sheet_count": len(sheets),
@@ -152,6 +173,41 @@ def audit(path):
         "external_links": external_links(files),
         "sheets": sheets,
     }
+    result["findings"] = build_findings(result)
+    return result
+
+
+LOCAL_MARKERS = ["c:\\", "c:/", "users\\", "/users/", "/home/", ".local", "file:///"]
+
+
+def build_findings(r):
+    """Each finding: rule, quote (from the input), fix. Rules are internal handoff heuristics."""
+    out = []
+    for s in r["sheets"]:
+        if s["hidden"]:
+            out.append({"rule": "hidden-sheet", "quote": f"sheet '{s['name']}' is hidden",
+                        "fix": f"Unhide '{s['name']}' and confirm it is meant to ship, or delete it before sending."})
+        if s.get("unread"):
+            out.append({"rule": "sheet-unread", "quote": f"sheet '{s['name']}' could not be read (target '{s['target']}')",
+                        "fix": "Open the file in Excel and re-save it; the sheet part is missing or malformed."})
+        for ref, val in s["errors"][:5]:
+            out.append({"rule": "error-value", "quote": f"{s['name']}!{ref} holds {val}",
+                        "fix": f"Fix the formula in {s['name']}!{ref} or remove the cell."})
+        for ref, f in s["ref_formulas"][:5]:
+            out.append({"rule": "broken-reference", "quote": f"{s['name']}!{ref}: ={f}",
+                        "fix": f"Re-point the deleted reference in {s['name']}!{ref}."})
+    for link in r["external_links"]:
+        local = any(m in link.lower() for m in LOCAL_MARKERS)
+        out.append({"rule": "external-link-local" if local else "external-link",
+                    "quote": f"external link: {link}",
+                    "fix": "Data > Edit Links > Break Link (paste values), or re-point to a shared location."
+                           if not local else
+                           "Local path will not exist on the recipient's machine. Data > Edit Links > Break Link, then paste values."})
+    for nr in r["named_ranges"]:
+        if "#REF!" in nr.get("refers_to", ""):
+            out.append({"rule": "broken-named-range", "quote": f"name '{nr['name']}' = {nr['refers_to']}",
+                        "fix": f"Formulas > Name Manager: delete or re-point '{nr['name']}'."})
+    return out
 
 
 def render_human(result):
@@ -184,46 +240,43 @@ def render_human(result):
         for nr in result["named_ranges"][:10]:
             lines.append(f"  • {nr['name']} (scope: {nr['scope']})")
     lines.append("")
-    issues = []
-    if result["hidden_sheet_count"] > 0:
-        issues.append(f"{result['hidden_sheet_count']} hidden sheet(s)")
-    if result["external_links"]:
-        issues.append(f"{len(result['external_links'])} external link(s)")
-    for link in result["external_links"]:
-        if any(p in link.lower() for p in ["c:\\", "users\\", "/users/", ".local"]):
-            issues.append("external link references a local path")
-            break
-    if issues:
-        lines.append("Pre-handoff issues:")
-        for i in issues:
-            lines.append(f"  • {i}")
+    f = result["findings"]
+    if f:
+        lines.append("Pre-handoff findings:")
+        for x in f:
+            lines.append(f"  [{x['rule']}] {x['quote']}")
+            lines.append(f"      fix: {x['fix']}")
+        lines.append("")
+        lines.append(f"FIX {len(f)} issue(s)")
     else:
-        lines.append("Pre-handoff issues: none detected.")
+        lines.append("PASS: no hidden sheets, error cells, broken references or external links found.")
     return "\n".join(lines)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Audit a .xlsx file (stdlib only).")
+    parser = argparse.ArgumentParser(
+        description="Audit a .xlsx file (stdlib only). Exit 0 clean, 1 findings, 2 unusable input.")
     parser.add_argument("xlsx", help="Path to .xlsx file")
-    parser.add_argument("--json", action="store_true", help="JSON output")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
 
     path = Path(args.xlsx)
-    if not path.exists():
-        print(f"Error: file not found: {path}", file=sys.stderr)
-        return 1
+    if not path.is_file():
+        print(f"BLOCKED: file not found: {path}", file=sys.stderr)
+        return 2
 
     try:
         result = audit(path)
-    except (ValueError, zipfile.BadZipFile) as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 1
+    except (ValueError, zipfile.BadZipFile, OSError) as exc:
+        print(f"BLOCKED: {exc}", file=sys.stderr)
+        return 2
 
-    if args.json:
+    if args.json or args.format == "json":
         print(json.dumps(result, indent=2))
     else:
         print(render_human(result))
-    return 0
+    return 1 if result["findings"] else 0
 
 
 if __name__ == "__main__":

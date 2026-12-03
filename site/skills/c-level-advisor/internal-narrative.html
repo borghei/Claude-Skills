@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -400,6 +402,8 @@ Build and maintain one coherent company story across employees, investors, custo
 ## Your Key Capabilities
 - The ADKAR Model for Change
 - Communication Sequence for Major Changes
+- Exit codes
+- Real run
 
 ## Frameworks &amp; Templates You Know
 - Framework
@@ -433,6 +437,8 @@ Build and maintain one coherent company story across employees, investors, custo
 ## Your Key Capabilities
 - The ADKAR Model for Change
 - Communication Sequence for Major Changes
+- Exit codes
+- Real run
 
 ## Frameworks &amp; Templates You Know
 - Framework
@@ -830,11 +836,61 @@ Watch for these signs that narrative is fracturing:
 
 ## Python Tools
 
-| Tool | Purpose | Usage |
-|------|---------|-------|
-| `scripts/narrative_consistency_checker.py` | Check two or more communication texts for factual contradictions and tone mismatches | `python scripts/narrative_consistency_checker.py --texts investor_update.txt allhands_deck.txt --json` |
-| `scripts/messaging_framework_generator.py` | Generate an audience translation matrix from a core narrative statement | `python scripts/messaging_framework_generator.py --narrative &quot;We are shifting from product A to product B&quot; --audiences employees,investors,customers --json` |
-| `scripts/stakeholder_mapper.py` | Map stakeholders by influence, interest, and communication needs | `python scripts/stakeholder_mapper.py add --name &quot;Board of Directors&quot; --influence high --interest high --frequency quarterly --json` |
+All three tools are standard-library only, read your input (files, arguments, or a store), and
+never invent data. Files are written only by `stakeholder_mapper.py` (its `--store`, default
+`./stakeholder_data.json` in the current directory).
+
+| Tool | Use it to | Command |
+|------|-----------|---------|
+| `scripts/narrative_consistency_checker.py` | Find contradictions, conflicting metrics and tone gaps across two or more texts | `python3 scripts/narrative_consistency_checker.py investor_update.txt allhands.txt` |
+| `scripts/messaging_framework_generator.py` | Turn one core narrative into per-audience drafts plus a send order | `python3 scripts/messaging_framework_generator.py --narrative &quot;We missed Q2 targets by 15%&quot; --audiences employees,investors` |
+| `scripts/stakeholder_mapper.py` | Keep an influence/interest map and report communication gaps | `python3 scripts/stakeholder_mapper.py report --store stakeholders.json` |
+
+Every tool takes `--format text|json` (`--json` still works) and `--help`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean (checker, mapper report) or drafts written (generator) |
+| 1 | Findings to act on (checker contradictions; mapper report gaps) |
+| 2 | Unusable input: unreadable or too-short text, unclassifiable narrative, unknown audience, corrupt or empty store, duplicate or unknown stakeholder, bad date. One-line message, no traceback |
+
+### Real run
+
+```bash
+python3 scripts/narrative_consistency_checker.py assets/flawed_investor_update.txt assets/flawed_allhands_deck.txt
+```
+
+```
+3. [HIGH] metric-conflict: runway
+   rule: same metric name, different value (check both refer to the same period)
+   flawed_allhands_deck.txt: &quot;Our runway is 9 months, so we need to raise soon and cash is tight.&quot;
+   flawed_investor_update.txt: &quot;We have a strong runway of 24 months and we are a market leader with a strong pipeline.&quot;
+   fix: Use one runway figure: 9 months in flawed_allhands_deck.txt vs 24 months in flawed_investor_update.txt. ...
+...
+FIX 5 issues
+```
+
+What the checker knows: a fixed list of positive/negative signal phrases per topic (growth strategy,
+revenue, team, market, financial health, product), a handful of named metrics (runway, ARR, MRR,
+revenue, headcount, burn, churn, NRR, customers, employees, cash), and tone words. These are internal
+heuristics. `PASS` means none of those were contradicted, not that the texts are consistent; a text
+pair with no known phrases or metrics exits 2 instead of passing. Metric conflicts need a human check
+that both figures describe the same period.
+
+The generator classifies the narrative from the words in it (missed, shifting, evaluating, launched, ...)
+and exits 2 if none match; pass `--type negative_change|strategic_shift|uncertainty|positive_change` to
+override. Its send order (employees, investors, partners, customers, candidates) is a heuristic.
+
+The mapper treats `medium` as high when placing the quadrant. Record contacts with
+`stakeholder_mapper.py contact --name &quot;Board&quot; --date 2026-11-20`; `report --today YYYY-MM-DD` makes a
+report reproducible. Its cadence rule (high/high at least monthly, high influence at least quarterly)
+is an internal heuristic.
+
+Samples and the run contract live in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2;
+`assets/contract.json`). Check with `python3 scripts/skill_contract_check.py --skill c-level-advisor/internal-narrative`
+from the repository root.
 
 ---
 
@@ -1248,11 +1304,61 @@ Watch for these signs that narrative is fracturing:
 
 ## Python Tools
 
-| Tool | Purpose | Usage |
-|------|---------|-------|
-| `scripts/narrative_consistency_checker.py` | Check two or more communication texts for factual contradictions and tone mismatches | `python scripts/narrative_consistency_checker.py --texts investor_update.txt allhands_deck.txt --json` |
-| `scripts/messaging_framework_generator.py` | Generate an audience translation matrix from a core narrative statement | `python scripts/messaging_framework_generator.py --narrative &quot;We are shifting from product A to product B&quot; --audiences employees,investors,customers --json` |
-| `scripts/stakeholder_mapper.py` | Map stakeholders by influence, interest, and communication needs | `python scripts/stakeholder_mapper.py add --name &quot;Board of Directors&quot; --influence high --interest high --frequency quarterly --json` |
+All three tools are standard-library only, read your input (files, arguments, or a store), and
+never invent data. Files are written only by `stakeholder_mapper.py` (its `--store`, default
+`./stakeholder_data.json` in the current directory).
+
+| Tool | Use it to | Command |
+|------|-----------|---------|
+| `scripts/narrative_consistency_checker.py` | Find contradictions, conflicting metrics and tone gaps across two or more texts | `python3 scripts/narrative_consistency_checker.py investor_update.txt allhands.txt` |
+| `scripts/messaging_framework_generator.py` | Turn one core narrative into per-audience drafts plus a send order | `python3 scripts/messaging_framework_generator.py --narrative &quot;We missed Q2 targets by 15%&quot; --audiences employees,investors` |
+| `scripts/stakeholder_mapper.py` | Keep an influence/interest map and report communication gaps | `python3 scripts/stakeholder_mapper.py report --store stakeholders.json` |
+
+Every tool takes `--format text|json` (`--json` still works) and `--help`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean (checker, mapper report) or drafts written (generator) |
+| 1 | Findings to act on (checker contradictions; mapper report gaps) |
+| 2 | Unusable input: unreadable or too-short text, unclassifiable narrative, unknown audience, corrupt or empty store, duplicate or unknown stakeholder, bad date. One-line message, no traceback |
+
+### Real run
+
+```bash
+python3 scripts/narrative_consistency_checker.py assets/flawed_investor_update.txt assets/flawed_allhands_deck.txt
+```
+
+```
+3. [HIGH] metric-conflict: runway
+   rule: same metric name, different value (check both refer to the same period)
+   flawed_allhands_deck.txt: &quot;Our runway is 9 months, so we need to raise soon and cash is tight.&quot;
+   flawed_investor_update.txt: &quot;We have a strong runway of 24 months and we are a market leader with a strong pipeline.&quot;
+   fix: Use one runway figure: 9 months in flawed_allhands_deck.txt vs 24 months in flawed_investor_update.txt. ...
+...
+FIX 5 issues
+```
+
+What the checker knows: a fixed list of positive/negative signal phrases per topic (growth strategy,
+revenue, team, market, financial health, product), a handful of named metrics (runway, ARR, MRR,
+revenue, headcount, burn, churn, NRR, customers, employees, cash), and tone words. These are internal
+heuristics. `PASS` means none of those were contradicted, not that the texts are consistent; a text
+pair with no known phrases or metrics exits 2 instead of passing. Metric conflicts need a human check
+that both figures describe the same period.
+
+The generator classifies the narrative from the words in it (missed, shifting, evaluating, launched, ...)
+and exits 2 if none match; pass `--type negative_change|strategic_shift|uncertainty|positive_change` to
+override. Its send order (employees, investors, partners, customers, candidates) is a heuristic.
+
+The mapper treats `medium` as high when placing the quadrant. Record contacts with
+`stakeholder_mapper.py contact --name &quot;Board&quot; --date 2026-11-20`; `report --today YYYY-MM-DD` makes a
+report reproducible. Its cadence rule (high/high at least monthly, high influence at least quarterly)
+is an internal heuristic.
+
+Samples and the run contract live in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2;
+`assets/contract.json`). Check with `python3 scripts/skill_contract_check.py --skill c-level-advisor/internal-narrative`
+from the repository root.
 
 ---
 
@@ -1341,7 +1447,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python c-level-advisor/internal-narrative/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in C-Level Advisory</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-deck-builder.html" class="skill-card" style="text-decoration:none"><h3>Board Deck Builder</h3><p>Assembles board and investor update decks by pulling perspectives from all C-suite roles. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-meeting.html" class="skill-card" style="text-decoration:none"><h3>Board Meeting</h3><p>Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/ceo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ceo Advisor</h3><p>Executive leadership guidance for strategic decisions, org development, and stakeholder...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/cfo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Cfo Advisor</h3><p>Financial leadership advisor on financial planning, fundraising, investor reporting, and unit...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/change-management.html" class="skill-card" style="text-decoration:none"><h3>Change Management</h3><p>Framework for rolling out organizational changes without chaos, using ADKAR adapted for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-ai-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Ai Officer Advisor</h3><p>AI leadership advisor on AI strategy, governance, risk, investment, and org design. Use when...</p></a></div>
+  <h2>Related Skills in C-Level Advisory</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-deck-builder.html" class="skill-card" style="text-decoration:none"><h3>Board Deck Builder</h3><p>Assembles board and investor update decks by pulling perspectives from all C-suite roles, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-meeting.html" class="skill-card" style="text-decoration:none"><h3>Board Meeting</h3><p>Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/ceo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ceo Advisor</h3><p>Executive leadership guidance for strategic decisions, org development, and stakeholder...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/cfo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Cfo Advisor</h3><p>Financial leadership advisor with three calculators: SaaS health scorecard, burn and runway...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/change-management.html" class="skill-card" style="text-decoration:none"><h3>Change Management</h3><p>Framework and three offline tools for rolling out organizational changes using ADKAR adapted for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-ai-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Ai Officer Advisor</h3><p>AI leadership advisor on AI strategy, governance, risk, investment, and org design, with three...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/c-level-advisor/internal-narrative/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

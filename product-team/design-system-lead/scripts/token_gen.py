@@ -22,6 +22,20 @@ import sys
 from typing import Dict, List, Tuple
 
 
+class ColorError(ValueError):
+    pass
+
+
+def normalize_hex(value: str) -> str:
+    """Return '#rrggbb' for #rgb / #rrggbb input, or raise ColorError."""
+    h = (value or "").strip().strip("'\"").lstrip("#")
+    if len(h) == 3 and all(c in "0123456789abcdefABCDEF" for c in h):
+        h = "".join(c * 2 for c in h)
+    if len(h) != 6 or not all(c in "0123456789abcdefABCDEF" for c in h):
+        raise ColorError(f"{value!r} is not a hex color (use #rgb or #rrggbb, e.g. #0066CC)")
+    return "#" + h.lower()
+
+
 def hex_to_rgb(hex_color: str) -> Tuple[int, int, int]:
     """Convert hex color to RGB tuple."""
     h = hex_color.lstrip("#")
@@ -65,6 +79,7 @@ def generate_color_scale(hex_color: str) -> Dict[str, str]:
         nr, ng, nb = colorsys.hsv_to_rgb(h, new_s, new_v)
         scale[str(step)] = rgb_to_hex(int(nr * 255), int(ng * 255), int(nb * 255))
 
+    scale["500"] = rgb_to_hex(r, g, b)  # the brand color is exactly step 500
     return scale
 
 
@@ -126,13 +141,27 @@ def generate_primitive_tokens(brand_color: str) -> Dict:
     }
 
 
-def generate_semantic_tokens(primitives: Dict) -> Dict:
+SCALE_STEPS = ["50", "100", "200", "300", "400", "500", "600", "700", "800", "900"]
+
+
+def pick_primary_step(scale: Dict[str, str]) -> str:
+    """Lightest step from 500 up that gives >= 4.5:1 against white (WCAG 2.x AA, normal text)."""
+    for step in SCALE_STEPS[5:]:
+        if contrast_ratio(scale[step], "#ffffff") >= 4.5:
+            return step
+    return "900"
+
+
+def generate_semantic_tokens(primitives: Dict, primary_step: str = "500") -> Dict:
     """Generate semantic (purpose-based alias) tokens."""
+    i = SCALE_STEPS.index(primary_step)
+    hover = SCALE_STEPS[min(i + 1, 9)]
+    active = SCALE_STEPS[min(i + 2, 9)]
     return {
         "color": {
-            "primary": "{color.blue.500}",
-            "primary-hover": "{color.blue.600}",
-            "primary-active": "{color.blue.700}",
+            "primary": "{color.blue.%s}" % primary_step,
+            "primary-hover": "{color.blue.%s}" % hover,
+            "primary-active": "{color.blue.%s}" % active,
             "secondary": "{color.secondary.500}",
             "secondary-hover": "{color.secondary.600}",
             "background": "{color.white}",
@@ -233,31 +262,46 @@ def generate_component_tokens(semantics: Dict) -> Dict:
     }
 
 
-def resolve_references(tokens: Dict, primitives: Dict) -> Dict:
-    """Resolve {reference} tokens to actual values for export."""
-    flat_primitives = {}
+def flatten_tokens(*tiers: Dict) -> Dict[str, str]:
+    """Flatten tiers into {'color.blue.500': '#...'}; later tiers win on a clash."""
+    flat: Dict[str, str] = {}
 
-    def flatten(obj, prefix=""):
+    def walk(obj, prefix=""):
         for k, v in obj.items():
             key = f"{prefix}.{k}" if prefix else k
             if isinstance(v, dict):
-                flatten(v, key)
+                walk(v, key)
             else:
-                flat_primitives[key] = v
+                flat[key] = v
 
-    flatten(primitives)
+    for t in tiers:
+        walk(t)
+    return flat
+
+
+def resolve_references(tokens: Dict, lookup: Dict) -> Dict:
+    """Resolve {a.b.c} references (following chains) to literal values."""
+    flat = flatten_tokens(lookup)
+
+    def resolve_str(val: str, depth=0):
+        if depth < 10 and val.startswith("{") and val.endswith("}"):
+            ref = flat.get(val[1:-1])
+            return resolve_str(ref, depth + 1) if isinstance(ref, str) else val
+        return val
 
     def resolve(obj):
         if isinstance(obj, str):
-            if obj.startswith("{") and obj.endswith("}"):
-                ref = obj[1:-1]
-                return flat_primitives.get(ref, obj)
-            return obj
-        elif isinstance(obj, dict):
+            return resolve_str(obj)
+        if isinstance(obj, dict):
             return {k: resolve(v) for k, v in obj.items()}
         return obj
 
     return resolve(tokens)
+
+
+def unresolved_refs(tokens: Dict) -> List[str]:
+    return sorted({v for v in flatten_tokens(tokens).values()
+                   if isinstance(v, str) and v.startswith("{") and v.endswith("}")})
 
 
 def export_css(tokens: Dict, tier_name: str) -> str:
@@ -293,39 +337,6 @@ def export_scss(tokens: Dict, tier_name: str) -> str:
     return "\n".join(lines)
 
 
-def format_human_output(all_tokens: Dict, brand_color: str) -> str:
-    """Format token summary for human-readable output."""
-    lines = []
-    lines.append("=" * 60)
-    lines.append("DESIGN TOKEN SYSTEM")
-    lines.append("=" * 60)
-    lines.append(f"\n  Brand Color:  {brand_color}")
-    lines.append(f"  Architecture: Three-tier (primitive -> semantic -> component)")
-
-    for tier_name, tier_data in all_tokens.items():
-        count = sum(1 for _ in _count_leaves(tier_data))
-        lines.append(f"\n  {tier_name.upper()} TOKENS ({count} values)")
-        lines.append("  " + "-" * 40)
-        for category in tier_data:
-            if isinstance(tier_data[category], dict):
-                sub_count = sum(1 for _ in _count_leaves(tier_data[category]))
-                lines.append(f"    {category}: {sub_count} tokens")
-            else:
-                lines.append(f"    {category}: {tier_data[category]}")
-
-    # Contrast check
-    primitives = all_tokens.get("primitive", {})
-    blue_scale = primitives.get("color", {}).get("blue", {})
-    if "500" in blue_scale and "900" in blue_scale:
-        cr_white = contrast_ratio(blue_scale["500"], "#ffffff")
-        cr_black = contrast_ratio(blue_scale["500"], "#000000")
-        lines.append(f"\n  WCAG CONTRAST CHECK (primary-500)")
-        lines.append(f"    vs white: {cr_white}:1 {'PASS AA' if cr_white >= 4.5 else 'FAIL AA'}")
-        lines.append(f"    vs black: {cr_black}:1 {'PASS AA' if cr_black >= 4.5 else 'FAIL AA'}")
-
-    return "\n".join(lines)
-
-
 def _count_leaves(obj):
     """Yield leaf values from nested dict."""
     if isinstance(obj, dict):
@@ -335,76 +346,114 @@ def _count_leaves(obj):
         yield obj
 
 
-def main():
+def contrast_findings(brand: str, scale: Dict[str, str], step: str) -> List[Dict]:
+    """Checks on the generated primary colour. Pass = AA 4.5:1 for normal text (WCAG 2.x)."""
+    out = []
+    cr_brand = contrast_ratio(scale["500"], "#ffffff")
+    if step != "500":
+        out.append({
+            "rule": "brand-contrast", "where": f"--color {brand}",
+            "quote": f"white text on {scale['500']} (blue.500) = {cr_brand}:1",
+            "threshold": ">= 4.5:1 (WCAG 2.x AA, normal text)",
+            "fix": f"primary is mapped to blue.{step} ({scale[step]}, {contrast_ratio(scale[step], '#ffffff')}:1) "
+                   f"instead of blue.500; use a darker brand color if blue.500 must be the button fill"})
+    return out
+
+
+def build_summary(all_tokens: Dict, brand: str, step: str, findings: List[Dict]) -> str:
+    lines = ["DESIGN TOKEN SYSTEM", f"Read: --color {brand}", "Architecture: primitive -> semantic -> component"]
+    for tier_name, tier_data in all_tokens.items():
+        count = sum(1 for _ in _count_leaves(tier_data))
+        lines.append(f"\n{tier_name.upper()} ({count} values)")
+        for category, val in tier_data.items():
+            n = sum(1 for _ in _count_leaves(val)) if isinstance(val, dict) else 1
+            lines.append(f"  {category}: {n}")
+    sc = all_tokens.get("primitive", {}).get("color", {}).get("blue")
+    if sc:
+        lines.append("\nCONTRAST (white text on fill, WCAG 2.x AA needs 4.5:1)")
+        for st in dict.fromkeys(("500", step)):
+            cr = contrast_ratio(sc[st], "#ffffff")
+            lines.append(f"  blue.{st} {sc[st]}: {cr}:1 {'PASS' if cr >= 4.5 else 'FAIL'}")
+    if findings:
+        lines.append("\nFindings")
+        for f in findings:
+            lines.append(f"- [{f['rule']}] {f['where']}: {f['quote']} (need {f['threshold']})")
+            lines.append(f"  fix: {f['fix']}")
+    lines.append("")
+    lines.append("PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}")
+    return "\n".join(lines)
+
+
+def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Generate three-tier design token system from brand color",
+        description="Generate three-tier design token system from a brand color",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  python token_gen.py --color "#0066CC"
-  python token_gen.py --color "#0066CC" --format css --output dist/
-  python token_gen.py --color "#8B4513" --tiers primitive --json
-  python token_gen.py --color "#FF6B6B" --format scss
+  python3 token_gen.py --color "#0066CC"
+  python3 token_gen.py --color "#0066CC" --format css --output dist/
+  python3 token_gen.py --color "#8B4513" --tiers primitive --format json
+  python3 token_gen.py --color "#FF6B6B" --format scss
+
+Exit codes: 0 done and contrast passes, 1 brand color fails AA with white text (primary is remapped
+and the fix is printed), 2 unusable input (bad color).
         """,
     )
-
-    parser.add_argument("--color", "-c", default="#0066CC", help="Brand color in hex (default: #0066CC)")
-    parser.add_argument("--format", "-f", choices=["json", "css", "scss", "summary"], default="summary", help="Output format (default: summary)")
-    parser.add_argument("--tiers", "-t", choices=["all", "primitive", "semantic", "component"], default="all", help="Token tiers to generate (default: all)")
-    parser.add_argument("--output", "-o", help="Output directory for generated files")
-    parser.add_argument("--json", action="store_true", help="Shortcut for --format json")
-
+    parser.add_argument("--color", "-c", required=True, help="brand color in hex, #rgb or #rrggbb")
+    parser.add_argument("--format", "-f", choices=["text", "summary", "json", "css", "scss"], default="text",
+                        help="text (summary, default), json, css or scss")
+    parser.add_argument("--tiers", "-t", choices=["all", "primitive", "semantic", "component"], default="all")
+    parser.add_argument("--output", "-o", help="directory to write tokens.css / tokens.scss into")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
-
     if args.json:
         args.format = "json"
+    if args.format == "summary":
+        args.format = "text"
 
-    brand_color = args.color.strip("'\"")
+    try:
+        brand = normalize_hex(args.color)
+    except ColorError as exc:
+        print(f"BLOCKED: {exc}", file=sys.stderr)
+        return 2
 
-    # Generate tokens
-    primitives = generate_primitive_tokens(brand_color)
-    semantics = generate_semantic_tokens(primitives)
+    primitives = generate_primitive_tokens(brand)
+    step = pick_primary_step(primitives["color"]["blue"])
+    semantics = generate_semantic_tokens(primitives, step)
     components = generate_component_tokens(semantics)
+    findings = contrast_findings(brand, primitives["color"]["blue"], step)
 
-    all_tokens = {}
-    if args.tiers in ("all", "primitive"):
-        all_tokens["primitive"] = primitives
-    if args.tiers in ("all", "semantic"):
-        all_tokens["semantic"] = semantics
-    if args.tiers in ("all", "component"):
-        all_tokens["component"] = components
+    tiers = {"primitive": primitives, "semantic": semantics, "component": components}
+    all_tokens = {k: v for k, v in tiers.items() if args.tiers in ("all", k)}
 
-    # Output
+    flat = flatten_tokens(primitives, semantics)
     if args.format == "json":
-        print(json.dumps(all_tokens, indent=2))
-    elif args.format == "summary":
-        print(format_human_output(all_tokens, brand_color))
-    elif args.format in ("css", "scss"):
+        print(json.dumps({"verdict": "PASS" if not findings else f"FIX {len(findings)} issue(s)",
+                          "brand_color": brand, "primary_step": step, "findings": findings,
+                          "tokens": all_tokens}, indent=2))
+    elif args.format == "text":
+        print(build_summary(all_tokens, brand, step, findings))
+    else:
         export_fn = export_css if args.format == "css" else export_scss
-        resolved_primitives = primitives
-        resolved_semantics = resolve_references(semantics, primitives)
-        resolved_components = resolve_references(components, {**primitives, **semantics})
-
-        output_parts = []
-        if args.tiers in ("all", "primitive"):
-            output_parts.append(export_fn(resolved_primitives, "primitive"))
-        if args.tiers in ("all", "semantic"):
-            output_parts.append(export_fn(resolved_semantics, "semantic"))
-        if args.tiers in ("all", "component"):
-            output_parts.append(export_fn(resolved_components, "component"))
-
-        result = "\n\n".join(output_parts)
-
+        parts = [export_fn(resolve_references(t, flat) if k != "primitive" else t, k)
+                 for k, t in all_tokens.items()]
+        bad = unresolved_refs({k: resolve_references(t, flat) for k, t in all_tokens.items() if k != "primitive"})
+        if bad and args.tiers == "all":
+            print(f"BLOCKED: unresolved token references: {', '.join(bad)}", file=sys.stderr)
+            return 2
+        result = "\n\n".join(parts)
         if args.output:
             os.makedirs(args.output, exist_ok=True)
-            ext = "css" if args.format == "css" else "scss"
-            filepath = os.path.join(args.output, f"tokens.{ext}")
+            filepath = os.path.join(args.output, f"tokens.{args.format}")
             with open(filepath, "w") as f:
-                f.write(result)
+                f.write(result + "\n")
             print(f"Tokens written to {filepath}")
         else:
             print(result)
+        for f in findings:
+            print(f"- [{f['rule']}] {f['where']}: {f['quote']} (need {f['threshold']})\n  fix: {f['fix']}", file=sys.stderr)
+    return 0 if not findings else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

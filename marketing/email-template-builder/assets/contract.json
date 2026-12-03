@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/emailkit.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/spam_score_checker.py",
+      "args": [
+        "assets/sample_email.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/spam_score_checker.py",
+      "args": [
+        "assets/flawed_email.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/spam_score_checker.py",
+      "args": [
+        "assets/malformed_email.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/spam_score_checker.py",
+      "args": [
+        "assets/flawed_email.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/template_validator.py",
+      "args": [
+        "assets/sample_email.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/template_validator.py",
+      "args": [
+        "assets/flawed_email.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/template_validator.py",
+      "args": [
+        "assets/malformed_email.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/template_validator.py",
+      "args": [
+        "assets/flawed_email.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/render_size_analyzer.py",
+      "args": [
+        "assets/sample_email.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/render_size_analyzer.py",
+      "args": [
+        "assets/flawed_email.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/render_size_analyzer.py",
+      "args": [
+        "assets/malformed_email.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/render_size_analyzer.py",
+      "args": [
+        "assets/flawed_email.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/render_size_analyzer.py",
+      "args": [
+        "--dir",
+        "assets"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/render_size_analyzer.py",
+      "args": [
+        "--dir",
+        "assets/size_demo"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/render_size_analyzer.py",
+      "args": [
+        "assets/size_demo/heavy_email.html"
+      ],
+      "exit": 1
+    }
+  ]
+}

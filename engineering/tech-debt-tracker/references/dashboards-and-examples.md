@@ -33,9 +33,9 @@ SPRINT REVIEW:
 
 ```bash
 # Run debt scanner
-python scripts/debt_scanner.py --repo ./payment-service --output debt_inventory.json
+python3 scripts/debt_scanner.py ./payment-service --format json --output debt_inventory
 
-# Output summary:
+# Illustrative output (numbers are an example, not a measurement). Exit code 1 means debt was found:
 #   Total items found: 47
 #   Critical: 3  |  High: 8  |  Medium: 21  |  Low: 15
 #
@@ -45,10 +45,10 @@ python scripts/debt_scanner.py --repo ./payment-service --output debt_inventory.
 #     3. DEBT-003: tests/ - 62% coverage on payment flow (CoD: 280)
 
 # Prioritize items
-python scripts/debt_prioritizer.py --inventory debt_inventory.json --sprint-capacity 40
+python3 scripts/debt_prioritizer.py debt_inventory.json --sprint-capacity 40
 
 # Generate executive report
-python scripts/debt_dashboard.py --inventory debt_inventory.json --baseline previous_scan.json
+python3 scripts/debt_dashboard.py previous_scan.json debt_inventory.json
 ```
 
 ## Success Criteria

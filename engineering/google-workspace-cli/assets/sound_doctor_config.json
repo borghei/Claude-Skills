@@ -1,0 +1,29 @@
+{
+  "dns": {
+    "mx_records": [
+      "ASPMX.L.GOOGLE.COM",
+      "ALT1.ASPMX.L.GOOGLE.COM"
+    ],
+    "spf_record": "v=spf1 include:_spf.google.com ~all",
+    "dkim_record": "v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC",
+    "dmarc_record": "v=DMARC1; p=reject; rua=mailto:dmarc@example.com"
+  },
+  "email": {
+    "routing": "direct",
+    "spam_filtering": true
+  },
+  "security": {
+    "2fa_enforcement": true,
+    "session_duration_hours": 12
+  },
+  "drive": {
+    "external_sharing": "restricted"
+  },
+  "devices": {
+    "mobile_management": "advanced"
+  },
+  "integrations": {
+    "sso_enabled": true,
+    "directory_sync": true
+  }
+}

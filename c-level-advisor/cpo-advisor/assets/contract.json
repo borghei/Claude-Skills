@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "library": ["scripts/cpo_common.py"],
+  "runs": [
+    {"tool": "scripts/feature_prioritizer.py", "args": ["assets/sample_features.json"], "exit": 0},
+    {"tool": "scripts/feature_prioritizer.py", "args": ["assets/flawed_features.json"], "exit": 1},
+    {"tool": "scripts/feature_prioritizer.py", "args": ["assets/malformed_features.json"], "exit": 2},
+    {"tool": "scripts/feature_prioritizer.py", "args": ["assets/flawed_features.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/product_health_scorer.py", "args": ["assets/sample_product.json"], "exit": 0},
+    {"tool": "scripts/product_health_scorer.py", "args": ["assets/flawed_product.json"], "exit": 1},
+    {"tool": "scripts/product_health_scorer.py", "args": ["assets/malformed_product.json"], "exit": 2},
+    {"tool": "scripts/product_health_scorer.py", "args": ["assets/flawed_product.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/product_portfolio_analyzer.py", "args": ["assets/sample_portfolio.json"], "exit": 0},
+    {"tool": "scripts/product_portfolio_analyzer.py", "args": ["assets/flawed_portfolio.json"], "exit": 1},
+    {"tool": "scripts/product_portfolio_analyzer.py", "args": ["assets/malformed_portfolio.json"], "exit": 2},
+    {"tool": "scripts/product_portfolio_analyzer.py", "args": ["assets/flawed_portfolio.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

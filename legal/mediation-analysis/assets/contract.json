@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/dispute_analyzer.py",
+      "args": [
+        "assets/sample_dispute.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dispute_analyzer.py",
+      "args": [
+        "assets/flawed_dispute.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/dispute_analyzer.py",
+      "args": [
+        "assets/malformed_dispute.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dispute_analyzer.py",
+      "args": [
+        "assets/flawed_dispute.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/settlement_calculator.py",
+      "args": [
+        "assets/sample_params.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/settlement_calculator.py",
+      "args": [
+        "assets/flawed_params.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/settlement_calculator.py",
+      "args": [
+        "assets/malformed_params.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/settlement_calculator.py",
+      "args": [
+        "assets/flawed_params.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

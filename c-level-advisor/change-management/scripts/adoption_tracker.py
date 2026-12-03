@@ -1,217 +1,129 @@
 #!/usr/bin/env python3
-"""
-Adoption Tracker - Measure and track change adoption vs compliance.
+"""Adoption Tracker - separate real adoption from compliance using weekly metrics.
 
-Tracks usage rates, reversion rates, satisfaction, and support requests
-to distinguish real adoption from surface compliance.
-"""
+Reads a JSON file with weekly_data (usage, reversion, satisfaction, support tickets), optional
+targets and optional group_data. Default targets (80% usage by week 8, <10% reversion, 60%
+satisfaction) are heuristics from SKILL.md and are labelled as defaults in the output.
 
+Exit codes: 0 true adoption on track, 1 findings, 2 unusable input.
+"""
 import argparse
 import json
-import sys
-from datetime import datetime
+
+from _common import InputError, load_json, number, run
+
+DEFAULTS = {"usage_rate_pct": 80, "reversion_rate_pct": 10, "satisfaction_pct": 60, "target_week": 8}
+METRICS = ("usage_rate_pct", "reversion_rate_pct", "satisfaction_pct", "support_requests")
 
 
-def track_adoption(data: dict) -> dict:
-    """Track adoption metrics and generate report."""
-    change_name = data.get("change_name", "Change Initiative")
-    go_live_date = data.get("go_live_date", "")
-    weekly_data = data.get("weekly_data", [])
-    targets = data.get("targets", {})
-
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "change_name": change_name,
-        "go_live_date": go_live_date,
-        "current_week": len(weekly_data),
-        "metrics": {},
-        "trend_analysis": [],
-        "adoption_vs_compliance": {},
-        "at_risk_groups": [],
-        "recommendations": [],
-    }
-
-    # Default targets
-    usage_target = targets.get("usage_rate_pct", 80)
-    reversion_target = targets.get("reversion_rate_pct", 10)
-    satisfaction_target = targets.get("satisfaction_pct", 60)
-    target_week = targets.get("target_week", 8)
-
-    # Current state (latest week)
-    if weekly_data:
-        latest = weekly_data[-1]
-        results["metrics"] = {
-            "usage_rate_pct": latest.get("usage_rate_pct", 0),
-            "usage_target": usage_target,
-            "usage_on_track": latest.get("usage_rate_pct", 0) >= usage_target * (len(weekly_data) / target_week),
-            "reversion_rate_pct": latest.get("reversion_rate_pct", 0),
-            "reversion_target": reversion_target,
-            "reversion_ok": latest.get("reversion_rate_pct", 0) <= reversion_target,
-            "satisfaction_pct": latest.get("satisfaction_pct", 0),
-            "satisfaction_target": satisfaction_target,
-            "satisfaction_met": latest.get("satisfaction_pct", 0) >= satisfaction_target,
-            "support_requests": latest.get("support_requests", 0),
-            "support_trend": "Declining" if len(weekly_data) > 1 and latest.get("support_requests", 0) < weekly_data[-2].get("support_requests", 0) else "Increasing" if len(weekly_data) > 1 and latest.get("support_requests", 0) > weekly_data[-2].get("support_requests", 0) else "Flat",
-            "active_users": latest.get("active_users", 0),
-            "total_users": latest.get("total_users", 0),
-        }
-
-    # Trend analysis
-    for i, week in enumerate(weekly_data):
-        week_num = i + 1
-        results["trend_analysis"].append({
-            "week": week_num,
-            "usage_rate_pct": week.get("usage_rate_pct", 0),
-            "reversion_rate_pct": week.get("reversion_rate_pct", 0),
-            "satisfaction_pct": week.get("satisfaction_pct", 0),
-            "support_requests": week.get("support_requests", 0),
-        })
-
-    # Adoption vs compliance assessment
-    m = results["metrics"]
-    if m:
-        high_usage = m.get("usage_rate_pct", 0) >= 70
-        high_satisfaction = m.get("satisfaction_pct", 0) >= 60
-        low_reversion = m.get("reversion_rate_pct", 0) <= 15
-        declining_support = m.get("support_trend") == "Declining"
-
-        if high_usage and high_satisfaction and low_reversion:
-            adoption_type = "True Adoption"
-            description = "People use it because it is better. Sustained without enforcement."
-        elif high_usage and not high_satisfaction:
-            adoption_type = "Compliance Only"
-            description = "High usage but low satisfaction. Will revert when enforcement relaxes."
-        elif not high_usage and high_satisfaction:
-            adoption_type = "Partial Adoption"
-            description = "Those using it like it, but many haven't switched. Training/ability gap."
+def track(data):
+    weeks = data.get("weekly_data")
+    if not isinstance(weeks, list) or not weeks:
+        raise InputError("weekly_data is required: a non-empty list of weekly objects")
+    supplied = data.get("targets", {})
+    if not isinstance(supplied, dict):
+        raise InputError("targets must be an object")
+    targets = {k: supplied.get(k, v) for k, v in DEFAULTS.items()}
+    defaulted = [k for k in DEFAULTS if k not in supplied]
+    for k, v in targets.items():
+        number(v, f"targets.{k}", 1 if k == "target_week" else 0, 1000 if k == "target_week" else 100)
+    trend = []
+    for i, w in enumerate(weeks, 1):
+        if not isinstance(w, dict):
+            raise InputError(f"weekly_data[{i}] must be an object")
+        row = {"week": i}
+        for m in METRICS:
+            row[m] = number(w[m], f"weekly_data[{i}].{m}", 0, 1e9 if m == "support_requests" else 100) if m in w else None
+        trend.append(row)
+    cur, prev = trend[-1], trend[-2] if len(trend) > 1 else None
+    n, tw = len(trend), targets["target_week"]
+    expected = round(targets["usage_rate_pct"] * min(1, n / tw), 1)  # linear ramp: heuristic
+    missing = [m for m in ("usage_rate_pct", "satisfaction_pct", "reversion_rate_pct") if cur[m] is None]
+    findings = []
+    adoption = "Undetermined"
+    if not missing:
+        hu, hs = cur["usage_rate_pct"] >= expected, cur["satisfaction_pct"] >= targets["satisfaction_pct"]
+        lr = cur["reversion_rate_pct"] <= targets["reversion_rate_pct"]
+        if hu and hs and lr:
+            adoption = "True Adoption"
+        elif hu and not hs:
+            adoption = "Compliance Only"
+        elif hs and not hu:
+            adoption = "Partial Adoption"
         else:
-            adoption_type = "Failed Adoption"
-            description = "Low usage and low satisfaction. Reassess the change itself."
+            adoption = "Failed Adoption" if not hu and not hs else "Reverting"
+        if not hu:
+            findings.append({"rule": "usage-behind-ramp", "quote": f"week {n} usage {cur['usage_rate_pct']}%",
+                             "threshold": f"expected >= {expected}% (linear ramp to {targets['usage_rate_pct']}% by week {tw}, heuristic)",
+                             "fix": "Segment non-users and run a 1:1 ADKAR diagnosis with each group; add practice time before more training"})
+        if not lr:
+            findings.append({"rule": "reversion-high", "quote": f"week {n} reversion {cur['reversion_rate_pct']}%",
+                             "threshold": f"<= {targets['reversion_rate_pct']}%", "fix": "Remove old-system access for the users who reverted, after asking each why they went back"})
+        if not hs:
+            findings.append({"rule": "satisfaction-low", "quote": f"week {n} satisfaction {cur['satisfaction_pct']}%",
+                             "threshold": f">= {targets['satisfaction_pct']}%", "fix": "Ask 'is the new way better?' with a free-text reason; fix the top two reasons before enforcing further"})
+    else:
+        findings.append({"rule": "metrics-missing", "quote": f"week {n} lacks {', '.join(missing)}", "threshold": "usage, reversion and satisfaction are needed to classify",
+                         "fix": "Add the missing fields to the latest weekly_data entry"})
+    support_trend = None
+    if prev and cur["support_requests"] is not None and prev["support_requests"] is not None:
+        support_trend = "Declining" if cur["support_requests"] < prev["support_requests"] else "Increasing" if cur["support_requests"] > prev["support_requests"] else "Flat"
+        if support_trend == "Increasing":
+            findings.append({"rule": "support-rising", "quote": f"support tickets {prev['support_requests']} -> {cur['support_requests']}",
+                             "threshold": "week-over-week increase", "fix": "Read the last week's tickets, rank by count, and publish a fix or guide for the top three"})
+    at_risk = []
+    for g in data.get("group_data", []):
+        if not isinstance(g, dict) or "usage_rate_pct" not in g:
+            raise InputError("each group_data entry needs name and usage_rate_pct")
+        u = number(g["usage_rate_pct"], "group_data.usage_rate_pct")
+        if u < 50:
+            at_risk.append({"group": g.get("name", "unnamed"), "usage_rate_pct": u, "concern": g.get("primary_concern")})
+            findings.append({"rule": "group-at-risk", "quote": f"{g.get('name', 'unnamed')} usage {u}%" + (f", concern '{g['primary_concern']}'" if g.get("primary_concern") else ""),
+                             "threshold": "group usage < 50% (heuristic)", "fix": f"Hold a 1:1 with the {g.get('name', 'group')} lead this week to find which ADKAR phase is broken"})
+    if n >= tw and cur["usage_rate_pct"] is not None and cur["usage_rate_pct"] >= targets["usage_rate_pct"] and not findings:
+        decision = "Target met: set a date to retire the old system"
+    else:
+        decision = None
+    return {"change_name": data.get("change_name", ""), "go_live_date": data.get("go_live_date", ""),
+            "read": {"weeks": n, "groups": len(data.get("group_data", [])), "missing_in_latest_week": missing},
+            "targets": targets, "targets_defaulted": defaulted, "expected_usage_pct": expected,
+            "current": cur, "support_trend": support_trend, "adoption_type": adoption, "trend": trend,
+            "at_risk_groups": at_risk, "decision": decision, "findings": findings,
+            "next_actions": [f["fix"] for f in findings[:3]],
+            "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"}
 
-        results["adoption_vs_compliance"] = {
-            "type": adoption_type,
-            "description": description,
-            "high_usage": high_usage,
-            "high_satisfaction": high_satisfaction,
-            "low_reversion": low_reversion,
-            "declining_support": declining_support,
-        }
 
-    # At-risk groups
-    groups = data.get("group_data", [])
-    for group in groups:
-        if group.get("usage_rate_pct", 100) < 50:
-            results["at_risk_groups"].append({
-                "group": group.get("name", "Unknown"),
-                "usage_rate_pct": group.get("usage_rate_pct", 0),
-                "primary_concern": group.get("primary_concern", "Unknown"),
-                "recommended_action": "1:1 with group lead to diagnose ADKAR gap",
-            })
-
-    # Recommendations
-    if results.get("adoption_vs_compliance", {}).get("type") == "Compliance Only":
-        results["recommendations"].append("Compliance without adoption detected. Investigate satisfaction drivers. Don't rely on enforcement alone.")
-    if results.get("adoption_vs_compliance", {}).get("type") == "Failed Adoption":
-        results["recommendations"].append("Consider rolling back or fundamentally redesigning the change.")
-    if m and not m.get("usage_on_track"):
-        gap = usage_target - m.get("usage_rate_pct", 0)
-        results["recommendations"].append(f"Usage {gap:.0f}pp below target trajectory. Increase training and support.")
-    if m and m.get("support_trend") == "Increasing":
-        results["recommendations"].append("Support requests increasing. Review training materials and common issues.")
-    if results["at_risk_groups"]:
-        results["recommendations"].append(f"{len(results['at_risk_groups'])} group(s) at risk of non-adoption. Targeted intervention needed.")
-    if len(weekly_data) >= target_week and m and m.get("usage_rate_pct", 0) >= usage_target:
-        results["recommendations"].append("Adoption target met. Consider deprecating the old system.")
-
-    return results
-
-
-def format_text(results: dict) -> str:
-    """Format as human-readable report."""
-    m = results["metrics"]
-    avc = results.get("adoption_vs_compliance", {})
-    lines = [
-        "=" * 60,
-        "ADOPTION TRACKER",
-        "=" * 60,
-        f"Change: {results['change_name']}",
-        f"Go-Live: {results['go_live_date']}  |  Current Week: {results['current_week']}",
-        "",
-    ]
-
-    if m:
-        lines.extend([
-            "CURRENT METRICS:",
-            f"  Usage Rate:      {m.get('usage_rate_pct', 0):>5.0f}% (target: {m.get('usage_target', 0)}%) {'[OK]' if m.get('usage_on_track') else '[BEHIND]'}",
-            f"  Reversion Rate:  {m.get('reversion_rate_pct', 0):>5.0f}% (target: <{m.get('reversion_target', 0)}%) {'[OK]' if m.get('reversion_ok') else '[HIGH]'}",
-            f"  Satisfaction:    {m.get('satisfaction_pct', 0):>5.0f}% (target: {m.get('satisfaction_target', 0)}%) {'[OK]' if m.get('satisfaction_met') else '[LOW]'}",
-            f"  Support Tickets: {m.get('support_requests', 0):>5} ({m.get('support_trend', 'N/A')})",
-            f"  Active Users:    {m.get('active_users', 0)}/{m.get('total_users', 0)}",
-            "",
-        ])
-
-    if avc:
-        lines.extend([
-            f"ADOPTION TYPE: {avc.get('type', 'N/A')}",
-            f"  {avc.get('description', '')}",
-            "",
-        ])
-
-    if results["trend_analysis"]:
-        lines.extend(["WEEKLY TREND:", f"{'Week':>5} {'Usage':>7} {'Revert':>8} {'Satis':>7} {'Support':>8}"])
-        for t in results["trend_analysis"]:
-            lines.append(f"  W{t['week']:>2}  {t['usage_rate_pct']:>6.0f}% {t['reversion_rate_pct']:>7.0f}% {t['satisfaction_pct']:>6.0f}% {t['support_requests']:>8}")
-        lines.append("")
-
-    if results["at_risk_groups"]:
-        lines.append("AT-RISK GROUPS:")
-        for g in results["at_risk_groups"]:
-            lines.append(f"  [!] {g['group']}: {g['usage_rate_pct']}% usage - {g['primary_concern']}")
-        lines.append("")
-
-    if results["recommendations"]:
-        lines.append("RECOMMENDATIONS:")
-        for r in results["recommendations"]:
-            lines.append(f"  -> {r}")
-
-    lines.extend(["", "=" * 60])
-    return "\n".join(lines)
+def to_text(r):
+    c = r["current"]
+    f = lambda v: "n/a" if v is None else f"{v:g}"
+    L = [f"ADOPTION: {r['change_name'] or 'unnamed change'} (go-live {r['go_live_date'] or 'not given'})",
+         f"Read: {r['read']['weeks']} weeks, {r['read']['groups']} groups"
+         + (f"; latest week missing {', '.join(r['read']['missing_in_latest_week'])}" if r["read"]["missing_in_latest_week"] else ""),
+         "Targets: " + ", ".join(f"{k}={v}" for k, v in r["targets"].items()) + (f" (defaults used for: {', '.join(r['targets_defaulted'])})" if r["targets_defaulted"] else ""),
+         f"Latest week {c['week']}: usage {f(c['usage_rate_pct'])}% (ramp expects {r['expected_usage_pct']}%), reversion {f(c['reversion_rate_pct'])}%, "
+         f"satisfaction {f(c['satisfaction_pct'])}%, tickets {f(c['support_requests'])} ({r['support_trend'] or 'no trend'})",
+         f"Adoption type: {r['adoption_type']}", "", "Week  usage  revert  satis  tickets"]
+    for t in r["trend"]:
+        L.append(f"W{t['week']:<4}{f(t['usage_rate_pct']):>6}{f(t['reversion_rate_pct']):>8}{f(t['satisfaction_pct']):>7}{f(t['support_requests']):>9}")
+    if r["findings"]:
+        L += ["", "FINDINGS:"] + [f"  - [{x['rule']}] {x['quote']} ({x['threshold']})\n      fix: {x['fix']}" for x in r["findings"]]
+        L += ["", "NEXT ACTIONS:"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    if r["decision"]:
+        L += ["", r["decision"]]
+    L += ["", r["verdict"]]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Track change adoption metrics")
-    parser.add_argument("--input", "-i", help="JSON file with adoption data")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    if args.input:
-        with open(args.input) as f:
-            data = json.load(f)
-    else:
-        data = {
-            "change_name": "New CRM System",
-            "go_live_date": "2025-11-01",
-            "targets": {"usage_rate_pct": 80, "reversion_rate_pct": 10, "satisfaction_pct": 60, "target_week": 8},
-            "weekly_data": [
-                {"usage_rate_pct": 25, "reversion_rate_pct": 30, "satisfaction_pct": 40, "support_requests": 45, "active_users": 12, "total_users": 48},
-                {"usage_rate_pct": 40, "reversion_rate_pct": 22, "satisfaction_pct": 48, "support_requests": 38, "active_users": 19, "total_users": 48},
-                {"usage_rate_pct": 55, "reversion_rate_pct": 18, "satisfaction_pct": 52, "support_requests": 28, "active_users": 26, "total_users": 48},
-                {"usage_rate_pct": 62, "reversion_rate_pct": 14, "satisfaction_pct": 55, "support_requests": 20, "active_users": 30, "total_users": 48},
-                {"usage_rate_pct": 68, "reversion_rate_pct": 12, "satisfaction_pct": 58, "support_requests": 15, "active_users": 33, "total_users": 48},
-            ],
-            "group_data": [
-                {"name": "Sales Team", "usage_rate_pct": 82, "primary_concern": "None"},
-                {"name": "Marketing", "usage_rate_pct": 65, "primary_concern": "Missing integrations"},
-                {"name": "Finance", "usage_rate_pct": 35, "primary_concern": "Reporting limitations"},
-            ],
-        }
-
-    results = track_adoption(data)
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+    ap = argparse.ArgumentParser(description="Track change adoption from weekly metrics in a JSON file")
+    ap.add_argument("--input", "-i", help="JSON file ('-' for stdin)")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    a = ap.parse_args()
+    r = track(load_json(a.input))
+    print(json.dumps(r, indent=2) if a.json or a.format == "json" else to_text(r))
+    return 0 if not r["findings"] else 1
 
 
 if __name__ == "__main__":
-    main()
+    run(main)

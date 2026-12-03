@@ -1,297 +1,182 @@
 #!/usr/bin/env python3
-"""Analyze win/loss patterns from closed deal data.
+"""Find where win rate differs inside your closed deals (size, cycle, competitor, industry, source).
 
-Reads closed deal data from CSV or JSON and identifies patterns in wins vs.
-losses across dimensions: deal size, sales cycle, competitor, industry,
-lead source, and qualification score.
+Needs an outcome (or stage/status) column with won/lost values. Rows with any other outcome are
+listed and excluded, never counted as losses. Missing amount/cycle/category values are left out of
+that dimension and counted. The 15-point spread rule is a heuristic, not a statistical test; groups
+smaller than --min-deals are hidden.
 
 Usage:
-    python win_loss_analyzer.py --data closed_deals.csv
-    python win_loss_analyzer.py --data deals.json --json
-    python win_loss_analyzer.py --data deals.csv --min-deals 5
+    python3 win_loss_analyzer.py closed_deals.csv
+    python3 win_loss_analyzer.py --data deals.json --min-deals 5 --format json
+
+Exit codes: 0 no large win-rate gaps, 1 at least one gap to act on, 2 unusable input.
 """
 
 import argparse
-import csv
 import json
-import math
-import os
 import sys
 from collections import defaultdict
-from datetime import datetime
+
+from deal_io import InputError, first, load_rows, parse_amount
+
+WON = {"won", "closed_won", "closed won", "win", "1", "true", "yes"}
+LOST = {"lost", "closed_lost", "closed lost", "loss", "0", "false", "no"}
+SPREAD_POINTS = 15  # heuristic: gap between best and worst group worth investigating
+
+LOSS_FIXES = [
+    (("price", "pricing", "cost", "budget", "expensive"), "present ROI before price, and agree budget in discovery (qualify Budget >= 3/5 before proposal)"),
+    (("compet", "incumbent", "chose"), "ask about alternatives in the first call and build a head-to-head on the buyer's criteria"),
+    (("no decision", "status quo", "stalled", "ghost"), "quantify the cost of inaction with the buyer and set a dated next step before each stage exit"),
+    (("timing", "delay", "postpone"), "tie the deal to a dated trigger event in discovery; disqualify when none exists"),
+    (("feature", "product", "gap", "integration"), "log the gap for product and screen for must-have criteria before the demo"),
+]
 
 
-def load_data(filepath):
-    """Load closed deal data from CSV or JSON file."""
-    ext = os.path.splitext(filepath)[1].lower()
-    if ext == ".json":
-        with open(filepath, "r") as f:
-            data = json.load(f)
-            return data if isinstance(data, list) else [data]
-    elif ext == ".csv":
-        with open(filepath, "r") as f:
-            return list(csv.DictReader(f))
-    else:
-        print(f"Error: Unsupported file format '{ext}'. Use .csv or .json.", file=sys.stderr)
-        sys.exit(1)
+def outcome(row):
+    v = str(first(row, "outcome", "status", "stage") or "").lower().strip()
+    return True if v in WON else False if v in LOST else None
 
 
-def parse_amount(value):
-    """Parse monetary amount from string."""
-    if not value:
-        return 0.0
-    cleaned = str(value).replace("$", "").replace(",", "").strip()
+def size_bucket(a):
+    return "SMB (<$25K)" if a < 25000 else "Mid-market ($25K-$100K)" if a < 100000 else \
+        "Enterprise ($100K-$500K)" if a < 500000 else "Strategic ($500K+)"  # heuristic bands
+
+
+def cycle_bucket(d):
+    return "0-30d" if d <= 30 else "31-60d" if d <= 60 else "61-90d" if d <= 90 else "90d+"
+
+
+def num(v):
     try:
-        return float(cleaned)
+        return float(str(v).strip()) if v is not None else None
     except ValueError:
-        return 0.0
+        return None
 
 
-def parse_days(value):
-    """Parse numeric days value."""
-    try:
-        return int(float(str(value).strip()))
-    except (ValueError, TypeError):
-        return 0
-
-
-def is_won(deal):
-    """Determine if a deal was won."""
-    outcome = str(deal.get("outcome", deal.get("stage", deal.get("status", "")))).lower().strip()
-    return outcome in ("won", "closed_won", "closed won", "win", "1", "true")
-
-
-def bucket_amount(amount):
-    """Categorize deal amount into size buckets."""
-    if amount < 25000:
-        return "SMB (<$25K)"
-    elif amount < 100000:
-        return "Mid-Market ($25K-$100K)"
-    elif amount < 500000:
-        return "Enterprise ($100K-$500K)"
-    else:
-        return "Strategic ($500K+)"
-
-
-def bucket_cycle(days):
-    """Categorize sales cycle length into buckets."""
-    if days <= 0:
-        return "Unknown"
-    elif days <= 30:
-        return "Fast (0-30d)"
-    elif days <= 60:
-        return "Normal (31-60d)"
-    elif days <= 90:
-        return "Extended (61-90d)"
-    else:
-        return "Long (90d+)"
-
-
-def analyze_dimension(deals, get_key, min_deals=3):
-    """Analyze win/loss rates by a given dimension."""
-    groups = defaultdict(lambda: {"won": 0, "lost": 0, "won_value": 0, "lost_value": 0})
-    for deal in deals:
-        key = get_key(deal)
-        if not key or key == "Unknown" or key == "":
-            key = "Unspecified"
-        amount = parse_amount(deal.get("amount", deal.get("acv", deal.get("value", 0))))
-        if is_won(deal):
-            groups[key]["won"] += 1
-            groups[key]["won_value"] += amount
+def by_dim(deals, key, min_deals):
+    groups, missing = defaultdict(lambda: [0, 0]), 0
+    for d in deals:
+        k = key(d)
+        if not k:
+            missing += 1
+            continue
+        groups[k][0 if d["won"] else 1] += 1
+    shown, hidden = {}, 0
+    for k, (w, l) in groups.items():
+        if w + l >= min_deals:
+            shown[k] = {"won": w, "lost": l, "total": w + l, "win_rate": round(w / (w + l) * 100, 1)}
         else:
-            groups[key]["lost"] += 1
-            groups[key]["lost_value"] += amount
-
-    results = {}
-    for key, data in groups.items():
-        total = data["won"] + data["lost"]
-        if total >= min_deals:
-            results[key] = {
-                "won": data["won"],
-                "lost": data["lost"],
-                "total": total,
-                "win_rate": round(data["won"] / total * 100, 1),
-                "won_value": round(data["won_value"], 2),
-                "lost_value": round(data["lost_value"], 2),
-                "avg_won_value": round(data["won_value"] / data["won"], 2) if data["won"] > 0 else 0,
-            }
-    return dict(sorted(results.items(), key=lambda x: x[1]["win_rate"], reverse=True))
-
-
-def find_patterns(analysis_results):
-    """Identify key patterns and actionable insights."""
-    patterns = []
-
-    for dimension, data in analysis_results.items():
-        if not data:
-            continue
-
-        rates = [(k, v["win_rate"], v["total"]) for k, v in data.items()]
-        if len(rates) < 2:
-            continue
-
-        best = max(rates, key=lambda x: x[1])
-        worst = min(rates, key=lambda x: x[1])
-
-        if best[1] - worst[1] > 15:
-            patterns.append({
-                "dimension": dimension,
-                "finding": f"Win rate varies significantly: {best[0]} ({best[1]}%) vs {worst[0]} ({worst[1]}%)",
-                "spread": round(best[1] - worst[1], 1),
-                "recommendation": f"Investigate what drives success in '{best[0]}' and apply lessons to '{worst[0]}'",
-                "priority": "high" if best[1] - worst[1] > 30 else "medium",
-            })
-
-    return sorted(patterns, key=lambda p: p["spread"], reverse=True)
-
-
-def analyze_loss_reasons(deals):
-    """Analyze primary loss reasons if provided."""
-    reasons = defaultdict(lambda: {"count": 0, "total_value": 0})
-    for deal in deals:
-        if is_won(deal):
-            continue
-        reason = deal.get("loss_reason", deal.get("close_reason", deal.get("reason", "")))
-        if reason:
-            reason = str(reason).strip()
-            amount = parse_amount(deal.get("amount", deal.get("acv", 0)))
-            reasons[reason]["count"] += 1
-            reasons[reason]["total_value"] += amount
-
-    return dict(sorted(reasons.items(), key=lambda x: x[1]["count"], reverse=True))
-
-
-def format_human(results, patterns, loss_reasons):
-    """Format results for human-readable output."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("WIN/LOSS ANALYSIS REPORT")
-    lines.append(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
-    lines.append("=" * 70)
-
-    summary = results.get("summary", {})
-    lines.append(f"\n  Total Deals Analyzed: {summary.get('total_deals', 0)}")
-    lines.append(f"  Won: {summary.get('total_won', 0)}  |  Lost: {summary.get('total_lost', 0)}")
-    lines.append(f"  Overall Win Rate: {summary.get('overall_win_rate', 0)}%")
-    lines.append(f"  Total Won Revenue: ${summary.get('total_won_value', 0):,.2f}")
-    lines.append(f"  Total Lost Revenue: ${summary.get('total_lost_value', 0):,.2f}")
-
-    for dimension, data in results.items():
-        if dimension == "summary":
-            continue
-        if not data:
-            continue
-
-        title = dimension.replace("_", " ").upper()
-        lines.append(f"\n{'WIN RATE BY ' + title:^70}")
-        lines.append("-" * 70)
-        lines.append(f"  {'Category':<30} {'Won':>5} {'Lost':>5} {'Total':>6} {'Win Rate':>9}")
-        lines.append("  " + "-" * 57)
-
-        for category, stats in data.items():
-            wr = stats["win_rate"]
-            indicator = " ***" if wr >= 40 else " !" if wr < 15 else ""
-            lines.append(
-                f"  {category:<30} {stats['won']:>5} {stats['lost']:>5} "
-                f"{stats['total']:>6} {wr:>8.1f}%{indicator}"
-            )
-
-    if loss_reasons:
-        lines.append(f"\n{'LOSS REASONS':^70}")
-        lines.append("-" * 70)
-        lines.append(f"  {'Reason':<40} {'Count':>6} {'Lost Value':>14}")
-        lines.append("  " + "-" * 62)
-        for reason, data in loss_reasons.items():
-            lines.append(f"  {reason:<40} {data['count']:>6} ${data['total_value']:>12,.2f}")
-
-    if patterns:
-        lines.append(f"\n{'KEY PATTERNS & RECOMMENDATIONS':^70}")
-        lines.append("-" * 70)
-        for i, p in enumerate(patterns, 1):
-            lines.append(f"\n  {i}. [{p['priority'].upper()}] {p['dimension'].replace('_', ' ').title()}")
-            lines.append(f"     Finding: {p['finding']}")
-            lines.append(f"     Action:  {p['recommendation']}")
-
-    return "\n".join(lines)
+            hidden += 1
+    return {"groups": dict(sorted(shown.items(), key=lambda kv: -kv[1]["win_rate"])), "missing": missing, "hidden_small_groups": hidden}
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Analyze win/loss patterns from closed deal data."
-    )
-    parser.add_argument("--data", required=True, help="Path to closed deals CSV or JSON file")
-    parser.add_argument(
-        "--min-deals",
-        type=int,
-        default=3,
-        help="Minimum deals per category to include in analysis (default: 3)",
-    )
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
+    ap = argparse.ArgumentParser(description="Win/loss pattern analysis from closed deals.")
+    ap.add_argument("data_pos", nargs="?", metavar="FILE", help="closed deals .csv or .json")
+    ap.add_argument("--data", "--input", dest="data", help="closed deals .csv or .json (same as FILE)")
+    ap.add_argument("--min-deals", type=int, default=3, help="hide groups with fewer deals (default 3)")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    args = ap.parse_args()
+    fmt = "json" if args.json else args.format
+    try:
+        if args.min_deals < 1:
+            raise InputError("--min-deals must be at least 1")
+        rows = load_rows(args.data or args.data_pos)
+        if not any(k in r for r in rows for k in ("outcome", "status", "stage")):
+            raise InputError("no outcome/status/stage column; columns seen: "
+                             + (", ".join(sorted({k for r in rows for k in r})) or "none"))
+    except InputError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
 
-    args = parser.parse_args()
-
-    if not os.path.exists(args.data):
-        print(f"Error: File not found: {args.data}", file=sys.stderr)
-        sys.exit(1)
-
-    deals = load_data(args.data)
+    deals, skipped = [], []
+    for i, r in enumerate(rows, 1):
+        o = outcome(r)
+        name = str(first(r, "name", "deal_name", "opportunity", "account") or f"row {i}")
+        if o is None:
+            skipped.append({"deal": name, "outcome": str(first(r, "outcome", "status", "stage") or "")})
+            continue
+        deals.append({"name": name, "won": o, "amount": parse_amount(first(r, "amount", "acv", "value")),
+                      "cycle": num(first(r, "cycle_days", "sales_cycle")),
+                      "competitor": first(r, "competitor", "primary_competitor"), "industry": first(r, "industry"),
+                      "source": first(r, "lead_source", "source"), "reason": first(r, "loss_reason", "close_reason", "reason")})
     if not deals:
-        print("Error: No deals found in input file.", file=sys.stderr)
-        sys.exit(1)
+        print(f"ERROR: no row has a won/lost outcome ({len(skipped)} rows had other values, e.g. \"{skipped[0]['outcome']}\")", file=sys.stderr)
+        return 2
 
-    total_won = sum(1 for d in deals if is_won(d))
-    total_lost = len(deals) - total_won
-    won_value = sum(parse_amount(d.get("amount", d.get("acv", 0))) for d in deals if is_won(d))
-    lost_value = sum(parse_amount(d.get("amount", d.get("acv", 0))) for d in deals if not is_won(d))
-
-    results = {
-        "summary": {
-            "total_deals": len(deals),
-            "total_won": total_won,
-            "total_lost": total_lost,
-            "overall_win_rate": round(total_won / len(deals) * 100, 1) if deals else 0,
-            "total_won_value": round(won_value, 2),
-            "total_lost_value": round(lost_value, 2),
-        },
-        "deal_size": analyze_dimension(
-            deals,
-            lambda d: bucket_amount(parse_amount(d.get("amount", d.get("acv", 0)))),
-            args.min_deals,
-        ),
-        "sales_cycle": analyze_dimension(
-            deals,
-            lambda d: bucket_cycle(parse_days(d.get("cycle_days", d.get("sales_cycle", 0)))),
-            args.min_deals,
-        ),
-        "competitor": analyze_dimension(
-            deals,
-            lambda d: d.get("competitor", d.get("primary_competitor", "")),
-            args.min_deals,
-        ),
-        "industry": analyze_dimension(
-            deals, lambda d: d.get("industry", ""), args.min_deals
-        ),
-        "lead_source": analyze_dimension(
-            deals, lambda d: d.get("lead_source", d.get("source", "")), args.min_deals
-        ),
+    won = [d for d in deals if d["won"]]
+    lost = [d for d in deals if not d["won"]]
+    md = args.min_deals
+    dims = {
+        "deal_size": by_dim(deals, lambda d: size_bucket(d["amount"]) if d["amount"] is not None else None, md),
+        "sales_cycle": by_dim(deals, lambda d: cycle_bucket(d["cycle"]) if d["cycle"] and d["cycle"] > 0 else None, md),
+        "competitor": by_dim(deals, lambda d: str(d["competitor"]).strip() if d["competitor"] else None, md),
+        "industry": by_dim(deals, lambda d: str(d["industry"]).strip() if d["industry"] else None, md),
+        "lead_source": by_dim(deals, lambda d: str(d["source"]).strip() if d["source"] else None, md),
     }
-
-    all_dimension_data = {k: v for k, v in results.items() if k != "summary"}
-    patterns = find_patterns(all_dimension_data)
-    loss_reasons = analyze_loss_reasons(deals)
-
-    if args.json:
-        output = {
-            **results,
-            "patterns": patterns,
-            "loss_reasons": loss_reasons,
-        }
-        print(json.dumps(output, indent=2))
-    else:
-        print(format_human(results, patterns, loss_reasons))
-
-    sys.exit(0)
+    findings = []
+    for name, dd in dims.items():
+        g = dd["groups"]
+        if len(g) < 2:
+            continue
+        (bk, b), (wk, w) = next(iter(g.items())), list(g.items())[-1]
+        spread = round(b["win_rate"] - w["win_rate"], 1)
+        if spread > SPREAD_POINTS:
+            findings.append({
+                "dimension": name, "spread": spread,
+                "finding": f"{bk}: {b['won']}/{b['total']} won ({b['win_rate']}%) vs {wk}: {w['won']}/{w['total']} won ({w['win_rate']}%)",
+                "fix": f"pull the {w['lost']} lost {wk} deals, list the shared cause, and either add that check to qualification or stop pursuing {wk} deals that fail it; "
+                       f"copy what the {b['won']} {bk} wins had in common"})
+    findings.sort(key=lambda f: -f["spread"])
+    reasons = defaultdict(lambda: [0, 0.0])
+    for d in lost:
+        if d["reason"]:
+            reasons[str(d["reason"]).strip()][0] += 1
+            reasons[str(d["reason"]).strip()][1] += d["amount"] or 0
+    loss_reasons = [{"reason": k, "count": c, "value": round(v, 2),
+                     "fix": next((f for keys, f in LOSS_FIXES if any(x in k.lower() for x in keys)), "review these deals and add the cause to your stage-exit checks")}
+                    for k, (c, v) in sorted(reasons.items(), key=lambda kv: -kv[1][0])]
+    summary = {"rows_read": len(rows), "analysed": len(deals), "excluded_unknown_outcome": len(skipped),
+               "won": len(won), "lost": len(lost), "win_rate": round(len(won) / len(deals) * 100, 1),
+               "won_value": round(sum(d["amount"] or 0 for d in won), 2), "lost_value": round(sum(d["amount"] or 0 for d in lost), 2),
+               "deals_without_amount": sum(1 for d in deals if d["amount"] is None),
+               "lost_without_reason": sum(1 for d in lost if not d["reason"])}
+    actions = [f["fix"] for f in findings[:2]]
+    if loss_reasons and len(actions) < 3:
+        lr = loss_reasons[0]
+        actions.append(f"top loss reason \"{lr['reason']}\" ({lr['count']} of {len(lost)} losses): {lr['fix']}")
+    verdict = f"FIX {len(findings)} win-rate gap(s) above {SPREAD_POINTS} points" if findings else "PASS: no group differs by more than 15 win-rate points"
+    if fmt == "json":
+        print(json.dumps({"verdict": verdict, "summary": summary, "dimensions": dims, "findings": findings,
+                          "loss_reasons": loss_reasons, "excluded": skipped, "next_actions": actions[:3]}, indent=2))
+        return 1 if findings else 0
+    s = summary
+    print(f"Read {s['rows_read']} rows: {s['analysed']} analysed ({s['won']} won, {s['lost']} lost), {s['excluded_unknown_outcome']} excluded for an unknown outcome.")
+    for k in skipped:
+        print(f"  excluded {k['deal']}: outcome \"{k['outcome']}\"")
+    print(f"Overall win rate {s['win_rate']}%  won ${s['won_value']:,.0f}  lost ${s['lost_value']:,.0f}  "
+          f"({s['deals_without_amount']} deals had no amount; the {SPREAD_POINTS}-point gap rule is a heuristic)")
+    for name, dd in dims.items():
+        if dd["groups"]:
+            print(f"\nBy {name.replace('_', ' ')} (missing {dd['missing']}, hidden small groups {dd['hidden_small_groups']}):")
+            for k, v in dd["groups"].items():
+                print(f"  {k:<28} {v['won']:>3}W {v['lost']:>3}L  {v['win_rate']:>5.1f}%")
+    if loss_reasons:
+        print("\nLoss reasons:")
+        for lr in loss_reasons:
+            print(f"  {lr['reason']:<30} {lr['count']:>3}  ${lr['value']:>12,.0f}")
+    if findings:
+        print("\nFindings:")
+        for f in findings:
+            print(f"  - {f['dimension']}: {f['finding']}\n      fix: {f['fix']}")
+        print("\nNext actions:")
+        for i, a in enumerate(actions[:3], 1):
+            print(f"  {i}. {a}")
+    print(f"\n{verdict}")
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/icp_scorer.py", "args": ["assets/sample_icp.json"], "exit": 0},
+    {"tool": "scripts/icp_scorer.py", "args": ["assets/flawed_icp.json"], "exit": 1},
+    {"tool": "scripts/icp_scorer.py", "args": ["assets/malformed_icp.json"], "exit": 2},
+    {"tool": "scripts/icp_scorer.py", "args": ["assets/flawed_icp.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/icp_scorer.py", "args": ["assets/sample_accounts.json"], "exit": 0},
+    {"tool": "scripts/icp_scorer.py", "args": ["assets/flawed_accounts.json"], "exit": 1},
+    {"tool": "scripts/icp_scorer.py", "args": ["assets/flawed_accounts.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

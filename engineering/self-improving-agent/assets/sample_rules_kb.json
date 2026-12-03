@@ -1,0 +1,56 @@
+{
+  "rules": [
+    {
+      "id": "r0000001",
+      "rule": "Use pnpm, not npm",
+      "source": "user-stated",
+      "category": "tool-preference",
+      "status": "promoted",
+      "recurrence": 4,
+      "consistency_factor": 1.0,
+      "created": "2025-01-10T09:00:00",
+      "updated": "2025-01-10T09:00:00",
+      "notes": ""
+    },
+    {
+      "id": "r0000002",
+      "rule": "Show the migration diff before applying",
+      "source": "observed",
+      "category": "git-workflow",
+      "status": "candidate",
+      "recurrence": 2,
+      "consistency_factor": 1.0,
+      "created": "2025-02-01T09:00:00",
+      "updated": "2025-02-01T09:00:00",
+      "notes": ""
+    },
+    {
+      "id": "r0000003",
+      "rule": "Prefer snapshot tests for exporters",
+      "source": "inferred",
+      "category": "testing",
+      "status": "candidate",
+      "recurrence": 1,
+      "consistency_factor": 1.0,
+      "created": "2025-03-01T09:00:00",
+      "updated": "2025-03-01T09:00:00",
+      "notes": ""
+    },
+    {
+      "id": "r0000004",
+      "rule": "Always bump the footer version",
+      "source": "guessed",
+      "category": "other",
+      "status": "retired",
+      "recurrence": 1,
+      "consistency_factor": 1.0,
+      "created": "2025-03-05T09:00:00",
+      "updated": "2025-03-05T09:00:00",
+      "notes": ""
+    }
+  ],
+  "metadata": {
+    "created": "2025-01-10T09:00:00",
+    "version": "1.0.0"
+  }
+}

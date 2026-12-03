@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/document_discovery.py",
+      "args": [
+        "assets/sample_docs"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/document_discovery.py",
+      "args": [
+        "assets/flawed_docs"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/document_discovery.py",
+      "args": [
+        "assets/nope"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/document_discovery.py",
+      "args": [
+        "assets/flawed_docs",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/extraction_aggregator.py",
+      "args": [
+        "--results-dir",
+        "assets/sample_results"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/extraction_aggregator.py",
+      "args": [
+        "--results-dir",
+        "assets/flawed_results"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/extraction_aggregator.py",
+      "args": [
+        "--results-dir",
+        "assets/malformed_results"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/extraction_aggregator.py",
+      "args": [
+        "--results-dir",
+        "assets/flawed_results",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/extraction_aggregator.py",
+      "args": [
+        "--results-dir",
+        "assets/sample_results",
+        "--format",
+        "markdown"
+      ],
+      "exit": 0
+    }
+  ]
+}

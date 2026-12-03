@@ -368,12 +368,7 @@ class SecurityAssessor:
         }
 
         # Common vulnerability types
-        common_types = self.vulnerabilities.get('common_vulnerability_types', [
-            'SQL Injection',
-            'XSS',
-            'CSRF',
-            'Authentication Issues'
-        ])
+        common_types = self.vulnerabilities.get('common_vulnerability_types', [])
 
         return {
             'current_vulnerabilities': current,

@@ -3,7 +3,7 @@ name: ci-cd-pipeline-builder
 description: >
   Generates GitHub Actions or GitLab CI pipelines from a repo's stack, lints pipelines for
   security and reliability gaps, and finds missing caches. Use when bootstrapping CI, reviewing a
-  workflow, adding deploy gates, or speeding up builds.
+  workflow file, adding deploy gates, or speeding up slow builds.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -55,29 +55,52 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 # 1. See what the generator detects (lockfile first, then package.json / pyproject.toml / Cargo.toml ...)
-python scripts/pipeline_generator.py assets/sample_node_project --detect-only
+python3 scripts/pipeline_generator.py assets/sample_node_project --detect-only
 
 # 2. Generate a workflow; triggers default to the repo's default branch (read from .git), else main
-python scripts/pipeline_generator.py assets/sample_node_project --branches main > /tmp/ci.yml
-python scripts/pipeline_generator.py . --platform gitlab --deploy
+python3 scripts/pipeline_generator.py assets/sample_node_project --branches main > ci.yml
+python3 scripts/pipeline_generator.py assets/sample_node_project --platform gitlab --deploy
 
 # 3. Lint and check caching on any pipeline file or directory
-python scripts/pipeline_linter.py assets/sample_workflows/flawed-ci.yml    # 5 errors, exit 1
-python scripts/pipeline_linter.py /tmp/ci.yml                              # clean, exit 0
-python scripts/cache_optimizer.py assets/sample_workflows/flawed-ci.yml    # missing npm cache, exit 1
+python3 scripts/pipeline_linter.py assets/sample_workflows/flawed-ci.yml   # 5 errors, exit 1
+python3 scripts/pipeline_linter.py assets/sample_workflows/sound-ci.yml    # PASS, exit 0
+python3 scripts/cache_optimizer.py assets/sample_workflows/flawed-ci.yml   # missing npm cache, exit 1
+```
+
+Real output of the linter on the flawed sample (excerpt):
+
+```
+--- assets/sample_workflows/flawed-ci.yml (platform: github-actions, 25 lines read) ---
+  [W] L   5  require-timeout: Job 'build' has no timeout-minutes (GitHub default is 360 minutes, GitHub Actions docs)
+            fix: Add `timeout-minutes: 15` (raise to your slowest healthy run plus margin) under `build:`
+  [E] L  24  no-hardcoded-secrets: Possible hardcoded API token: API_TOKEN: "ghp_...[redacted]"
+  [E] L  25  gate-production-deploy: Job 'deploy' deploys to production without an environment gate or branch condition: - run: ./deploy.sh production
+            fix: Add `environment: production` (with required reviewers in repo settings) or `if: github.ref == 'refs/heads/main'` to the job
+
+FIX 5 error(s), 6 warning(s)
 ```
 
 ## Tools Overview
 
 | Tool | Purpose | Key flags |
 |------|---------|-----------|
-| `pipeline_generator.py` | Lint, test, build (and with `--deploy` staging/production) jobs for Node, Python and Go; generic fallback otherwise | `--platform github\|gitlab`, `--branches a,b`, `--deploy`, `--detect-only`, `--json` |
-| `pipeline_linter.py` | Hardcoded secrets, actions on a retired Node runtime (checkout/setup-node < v5, setup-python/upload-artifact < v6, download-artifact < v7, cache < v5, setup-go < v6, setup-java < v5), actions on `@main`, missing timeouts, concurrency, permissions, retention, ungated production deploys | `--dir`, `--severity`, `--json` |
-| `cache_optimizer.py` | Missing or weak dependency caches per package manager, with time savings | `--dir`, `--severity`, `--json` |
+| `pipeline_generator.py` | Lint, test, build (and with `--deploy` staging/production) jobs for Node, Python and Go (GitHub), Node and Python (GitLab); generic GitHub template for other detected stacks | `--platform github\|gitlab`, `--branches a,b`, `--deploy`, `--detect-only`, `--format text\|json` |
+| `pipeline_linter.py` | Hardcoded secrets (redacted in output), actions on a retired Node runtime (checkout/setup-node < v5, setup-python/upload-artifact < v6, download-artifact < v7, cache < v5, setup-go < v6, setup-java < v5), actions on `@main`, missing timeouts (named per job), concurrency, permissions, retention, ungated production deploys. Every finding has a `fix`. | `--dir`, `--severity`, `--format text\|json` |
+| `cache_optimizer.py` | Missing or weak dependency caches per package manager, quoting the line that revealed the tool. Savings are qualitative heuristics, not measurements. | `--dir`, `--severity`, `--format text\|json` |
+
+`--json` remains as an alias of `--format json` on all three.
 
 Generated jobs use the latest majors as of 2026-11 (checkout v7, setup-node v7, setup-python v7, upload-artifact v7, download-artifact v8, cache v6, setup-go v7) and Node 24; GitHub removed the Node 20 action runtime from hosted runners on 2026-09-23, so older majors fail. For supply-chain hardening, pin third-party actions to a full commit SHA with the tag in a comment; the linter flags only mutable branch refs.
 
-**Exit codes.** `pipeline_linter.py`: `0` no errors, `1` at least one error-level finding. `cache_optimizer.py`: `0` no high-severity suggestion, `1` at least one. Both exit `2` when no file is given or found. `pipeline_generator.py`: `0` generated, `2` the project directory does not exist.
+## Exit Codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `pipeline_linter.py` | no error-level findings (warnings may remain) | at least one error | file missing, empty, unreadable, or not a GitHub Actions/GitLab CI pipeline |
+| `cache_optimizer.py` | no high-severity suggestion | at least one | same as the linter |
+| `pipeline_generator.py` | pipeline or detection printed | n/a | directory missing, no stack signals found, or no template for that platform and language |
+
+Text output ends with a verdict line (`PASS ...` or `FIX n ...`); `--format json` carries a `verdict` field. Errors go to stderr as `BLOCKED: <reason>`.
 
 **Done when:**
 1. The linter reports no errors on the final pipeline, and the cache optimizer no high items.
@@ -105,7 +128,7 @@ Generated jobs use the latest majors as of 2026-11 (checkout v7, setup-node v7, 
 ## Files
 
 - `scripts/pipeline_generator.py`, `scripts/pipeline_linter.py`, `scripts/cache_optimizer.py` — the three CLIs above.
-- `assets/sample_node_project/` — package.json-only project (no lockfile) for the generator; `assets/sample_workflows/flawed-ci.yml` — workflow with five lint errors.
+- `assets/sample_node_project/` — package.json-only project (no lockfile) for the generator; `assets/sample_workflows/` — `sound-ci.yml` (exit 0), `flawed-ci.yml` (five lint errors, exit 1), `malformed-ci.yml` (exit 2); `assets/malformed_project/` — no stack signals (generator exit 2); `assets/contract.json` — the checked runs.
 - `references/` — pipeline templates per stack and platform, quality and operations checklist.
 
 ## Reference Documentation

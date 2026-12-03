@@ -1,0 +1,8 @@
+step_id,step_name,owner,duration_min,wait_time_min,type,value_add,error_rate_pct,automation
+1,Receive request,Intake,10,5,process,yes,2,manual
+2,Validate request,Analyst,20,240,decision,no,8,manual
+3,Manager approval,Manager,15,720,decision,no,1,manual
+4,Execute work,Specialist,180,60,process,yes,4,manual
+5,Rework defects,Specialist,60,30,rework,no,12,manual
+6,Legal review,Legal,25,480,inspection,no,3,manual
+7,Notify requester,Intake,5,10,handoff,yes,0,automated

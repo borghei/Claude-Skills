@@ -1,0 +1,40 @@
+{
+  "organization": {
+    "name": "Brightleaf Apps (flawed sample)"
+  },
+  "data_systems": [
+    {
+      "system_name": "Analytics Lake",
+      "pi_categories": [
+        "identifiers",
+        "internet_activity",
+        "browsing_history"
+      ],
+      "spi_categories": [
+        "precise_geolocation",
+        "health_data"
+      ],
+      "collection_sources": [
+        "mobile app"
+      ],
+      "business_purposes": [],
+      "sold_to": [
+        "Data Broker Q"
+      ],
+      "retention_period": "",
+      "cross_border_transfer": true,
+      "transfer_destinations": [],
+      "encryption_at_rest": false,
+      "access_controls": false,
+      "consumer_count_estimate": 900000
+    },
+    {
+      "pi_categories": [],
+      "collection_sources": [],
+      "business_purposes": [
+        "support"
+      ],
+      "retention_period": "12 months"
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/interview_synthesizer.py",
+      "args": [
+        "assets/sound_interviews.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/interview_synthesizer.py",
+      "args": [
+        "assets/flawed_interviews.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/interview_synthesizer.py",
+      "args": [
+        "assets/nonsense_interviews.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/interview_synthesizer.py",
+      "args": [
+        "assets/malformed_interviews.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/interview_synthesizer.py",
+      "args": [
+        "assets/sound_interviews.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/interview_synthesizer.py",
+      "args": [
+        "assets/flawed_interviews.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/interview_synthesizer.py",
+      "args": [
+        "assets/sound_interviews.json",
+        "--format",
+        "mermaid"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/interview_synthesizer.py",
+      "args": [
+        "assets/sound_interviews.json",
+        "--format",
+        "linear",
+        "--min-strength",
+        "2"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/interview_synthesizer.py",
+      "args": [
+        "assets/sound_interviews.json",
+        "--format",
+        "confluence"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/interview_synthesizer.py",
+      "args": [
+        "assets/sound_interviews.json",
+        "--format",
+        "notion"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/interview_synthesizer.py",
+      "args": [
+        "--demo"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/interview_synthesizer.py",
+      "args": [
+        "assets/interview_input_template.json"
+      ],
+      "exit": 1
+    }
+  ]
+}

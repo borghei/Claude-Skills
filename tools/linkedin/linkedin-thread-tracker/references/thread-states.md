@@ -105,10 +105,10 @@ it for the daily check; use the full report for the weekly review.
 
 ### The gate
 
-`--fail-on-overdue` exits `1` when any thread is `overdue`. It is meant for a
-morning routine or a scheduled check on the user's own machine — a nudge that
-a person is waiting. It does not fire on `lapsed`; by then the question is
-judgement, not urgency.
+The tracker exits `1` when any thread is `overdue` or `lapsed`, and `0` otherwise, with a
+`PASS` or `FIX n thread(s)` verdict line. It is meant for a morning routine or a scheduled
+check on the user's own machine. `lapsed` counts because a reply left unanswered for days is
+a missed exchange the user must decide on (message or close).
 
 ## 5. Reading the metrics
 

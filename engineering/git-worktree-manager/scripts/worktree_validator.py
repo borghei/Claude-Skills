@@ -6,10 +6,14 @@ Checks for stale worktrees, missing directories, orphaned branches,
 environment file parity, port map integrity, and lockfile consistency.
 
 Usage:
-    python worktree_validator.py
-    python worktree_validator.py --json
-    python worktree_validator.py --checks stale,env,ports
-    python worktree_validator.py --stale-days 7
+    python3 scripts/worktree_validator.py [--repo PATH]
+    python3 scripts/worktree_validator.py --format json
+    python3 scripts/worktree_validator.py --checks stale,env,ports --stale-days 7
+
+Exit codes:
+    0  no errors or warnings (info notes allowed)
+    1  at least one error or warning; every finding carries a fix
+    2  unusable input (not a git repository, unknown check name, bad --stale-days)
 """
 
 import argparse
@@ -46,13 +50,28 @@ def run_git(args, cwd=None):
         return None
 
 
-def get_repo_root():
-    """Get the main repository root."""
-    root = run_git(["rev-parse", "--show-toplevel"])
-    if not root:
-        print("Error: not inside a git repository.", file=sys.stderr)
+def get_repo_root(repo):
+    """Path of the main worktree of the repository containing `repo`."""
+    if not os.path.isdir(repo):
+        print(f"BLOCKED: --repo '{repo}' is not a directory", file=sys.stderr)
         sys.exit(2)
-    return root
+    top = run_git(["rev-parse", "--show-toplevel"], cwd=repo)
+    if not top:
+        print(f"BLOCKED: '{repo}' is not inside a git repository (use --repo PATH)", file=sys.stderr)
+        sys.exit(2)
+    first = parse_worktrees(top)
+    return first[0]["path"] if first else top
+
+
+def default_branch(repo_root):
+    """origin/HEAD, else main, else master, else None."""
+    head = run_git(["symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"], cwd=repo_root)
+    if head:
+        return head.split("/", 1)[-1]
+    for cand in ("main", "master"):
+        if run_git(["rev-parse", "--verify", "-q", cand], cwd=repo_root):
+            return cand
+    return None
 
 
 def parse_worktrees(repo_root):
@@ -148,6 +167,7 @@ def check_branch(worktrees, repo_root):
     # Get list of remote branches
     remote_raw = run_git(["branch", "-r", "--format=%(refname:short)"], cwd=repo_root)
     remote_branches = set()
+    target = default_branch(repo_root)
     if remote_raw:
         remote_branches = {b.strip() for b in remote_raw.splitlines()}
 
@@ -182,17 +202,17 @@ def check_branch(worktrees, repo_root):
                 "message": f"Upstream '{tracking}' no longer exists on remote.",
             })
 
-        # Check if the branch is merged into main
-        merged_raw = run_git(["branch", "--merged", "main"], cwd=repo_root)
-        if merged_raw:
-            merged_list = [b.strip().lstrip("* ") for b in merged_raw.splitlines()]
-            if branch in merged_list and branch != "main":
+        # Merged = the target contains every commit of the branch and has moved past it.
+        # A fresh branch sitting on the target tip is new, not merged.
+        if target and branch != target:
+            c = run_git(["rev-list", "--left-right", "--count", f"{branch}...{target}"], cwd=repo_root)
+            if c and len(c.split()) == 2 and c.split()[0] == "0" and int(c.split()[1]) > 0:
                 findings.append({
                     "check": "branch",
                     "severity": SEVERITY_INFO,
                     "path": wt["path"],
                     "branch": branch,
-                    "message": "Branch is already merged into main. Consider removing this worktree.",
+                    "message": f"Branch '{branch}' is already merged into {target}. Consider removing this worktree.",
                 })
 
     return findings
@@ -329,7 +349,7 @@ def check_ports(worktrees, repo_root):
         # Validate branch matches
         recorded_branch = data.get("branch", "")
         actual_branch = wt.get("branch", "")
-        if recorded_branch and actual_branch and recorded_branch != actual_branch:
+        if recorded_branch and actual_branch and not wt.get("detached") and recorded_branch != actual_branch:
             findings.append({
                 "check": "ports",
                 "severity": SEVERITY_WARNING,
@@ -383,10 +403,51 @@ def check_lockfile(worktrees, repo_root):
                     "severity": SEVERITY_WARNING,
                     "path": wt["path"],
                     "file": lf,
-                    "message": f"{lf} is older than main repo copy. Dependencies may be out of sync.",
+                    "message": f"{lf} has an older modification time than the main repo copy (heuristic: mtime, not content). Dependencies may be out of sync.",
                 })
 
     return findings
+
+
+def add_fix(f, repo_root):
+    """Attach the concrete command or edit that resolves a finding."""
+    path, fl = f.get("path", ""), f.get("file", "")
+    msg, check = f["message"], f["check"]
+    if check == "stale":
+        f["fix"] = f"python3 scripts/worktree_manager.py remove {path}   (or keep it and re-run with a larger --stale-days)"
+    elif check == "missing":
+        f["fix"] = "git worktree prune"
+    elif check == "branch":
+        if "detached" in msg:
+            f["fix"] = f"git -C {path} switch -c <new-branch>   (or remove the worktree)"
+        elif "merged" in msg:
+            f["fix"] = f"python3 scripts/worktree_manager.py remove {path}"
+        else:
+            f["fix"] = f"git -C {path} branch --unset-upstream   (or git push -u origin {f.get('branch', '<branch>')})"
+    elif check == "env":
+        if f["severity"] == SEVERITY_INFO and "extra_keys" not in f:
+            f["fix"] = "none needed unless worktrees should share env files; create a .env in the main repo"
+        elif "missing_keys" in f:
+            f["fix"] = "add " + ", ".join(f["missing_keys"]) + f" to {os.path.join(path, fl)}"
+        elif "extra_keys" in f:
+            f["fix"] = f"if unintended, remove {', '.join(f['extra_keys'])} from {os.path.join(path, fl)}"
+        else:
+            f["fix"] = f"cp {os.path.join(repo_root, fl)} {os.path.join(path, fl)}"
+    elif check == "ports":
+        if "Missing" in msg:
+            f["fix"] = f"python3 scripts/port_allocator.py assign {os.path.basename(path)}"
+        elif "conflicts" in msg:
+            f["fix"] = f"python3 scripts/port_allocator.py release {os.path.basename(path)} && python3 scripts/port_allocator.py assign {os.path.basename(path)}"
+        elif "Branch mismatch" in msg:
+            f["fix"] = f"edit \"branch\" in {os.path.join(path, '.worktree-ports.json')} to the real branch"
+        else:
+            f["fix"] = f"delete {os.path.join(path, '.worktree-ports.json')} and run python3 scripts/port_allocator.py assign {os.path.basename(path)}"
+    elif check == "lockfile":
+        if "not found" in msg:
+            f["fix"] = f"cp {os.path.join(repo_root, fl)} {os.path.join(path, fl)}   (then reinstall dependencies)"
+        else:
+            f["fix"] = f"git -C {path} merge {default_branch(repo_root) or 'main'}   (then reinstall dependencies)"
+    return f
 
 
 def run_checks(checks, worktrees, repo_root, stale_days):
@@ -403,86 +464,63 @@ def run_checks(checks, worktrees, repo_root, stale_days):
     for check in checks:
         if check in dispatch:
             findings.extend(dispatch[check]())
-    return findings
+    return [add_fix(f, repo_root) for f in findings]
 
 
 def main():
     parser = argparse.ArgumentParser(
         description="Validate worktree health: stale trees, missing branches, env parity, port conflicts."
     )
-    parser.add_argument(
-        "--json", action="store_true", help="Output in JSON format"
-    )
-    parser.add_argument(
-        "--checks", type=str, default=",".join(ALL_CHECKS),
-        help=f"Comma-separated checks to run (default: {','.join(ALL_CHECKS)})"
-    )
-    parser.add_argument(
-        "--stale-days", type=int, default=14,
-        help="Stale threshold in days (default: 14)"
-    )
-
+    parser.add_argument("--repo", default=".", help="repository to read (default: current directory)")
+    parser.add_argument("--format", dest="fmt", choices=["text", "json"], default="text", help="output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
+    parser.add_argument("--checks", type=str, default=",".join(ALL_CHECKS),
+                        help=f"Comma-separated checks to run (default: {','.join(ALL_CHECKS)})")
+    parser.add_argument("--stale-days", type=int, default=14,
+                        help="Stale threshold in days, by directory mtime (default: 14, heuristic)")
     args = parser.parse_args()
+    if args.json:
+        args.fmt = "json"
     requested = [c.strip() for c in args.checks.split(",") if c.strip()]
-
     invalid = [c for c in requested if c not in ALL_CHECKS]
-    if invalid:
-        print(f"Error: unknown check(s): {', '.join(invalid)}", file=sys.stderr)
-        print(f"Available: {', '.join(ALL_CHECKS)}", file=sys.stderr)
+    if invalid or not requested:
+        print(f"BLOCKED: unknown check(s): {', '.join(invalid) or '(none given)'}. Available: {', '.join(ALL_CHECKS)}", file=sys.stderr)
+        sys.exit(2)
+    if args.stale_days < 0:
+        print("BLOCKED: --stale-days must be 0 or more", file=sys.stderr)
         sys.exit(2)
 
-    repo_root = get_repo_root()
+    repo_root = get_repo_root(args.repo)
     worktrees = parse_worktrees(repo_root)
-
     findings = run_checks(requested, worktrees, repo_root, args.stale_days)
-
-    if args.json:
-        output = {
-            "repo_root": repo_root,
-            "worktree_count": len(worktrees),
-            "checks_run": requested,
-            "finding_count": len(findings),
-            "errors": sum(1 for f in findings if f["severity"] == SEVERITY_ERROR),
-            "warnings": sum(1 for f in findings if f["severity"] == SEVERITY_WARNING),
-            "info": sum(1 for f in findings if f["severity"] == SEVERITY_INFO),
-            "findings": findings,
-        }
-        print(json.dumps(output, indent=2))
-        return
-
-    print(f"Worktree Health Report")
-    print(f"Repository: {repo_root}")
-    print(f"Worktrees:  {len(worktrees)}")
-    print(f"Checks:     {', '.join(requested)}")
-    print("=" * 70)
-
-    if not findings:
-        print("\nAll checks passed. No issues found.")
-        return
-
     errors = [f for f in findings if f["severity"] == SEVERITY_ERROR]
     warnings = [f for f in findings if f["severity"] == SEVERITY_WARNING]
     infos = [f for f in findings if f["severity"] == SEVERITY_INFO]
+    n = len(errors) + len(warnings)
+    verdict = "PASS" if n == 0 else f"FIX {n} issue{'s' if n != 1 else ''}"
+    code = 0 if n == 0 else 1
 
-    for label, group, marker in [
-        ("ERRORS", errors, "X"),
-        ("WARNINGS", warnings, "!"),
-        ("INFO", infos, "~"),
-    ]:
-        if not group:
-            continue
-        print(f"\n  {label} ({len(group)})")
-        print(f"  {'-' * 40}")
+    if args.fmt == "json":
+        print(json.dumps({
+            "verdict": verdict, "exit": code, "repo_root": repo_root,
+            "read": {"worktrees": len(worktrees), "linked_worktrees": max(0, len(worktrees) - 1)},
+            "checks_run": requested, "finding_count": len(findings),
+            "errors": len(errors), "warnings": len(warnings), "info": len(infos), "findings": findings,
+        }, indent=2))
+        sys.exit(code)
+
+    print(f"Repository: {repo_root}")
+    print(f"Read {len(worktrees)} worktree(s) ({max(0, len(worktrees) - 1)} linked); checks: {', '.join(requested)}")
+    for label, group in (("ERROR", errors), ("WARNING", warnings), ("INFO", infos)):
         for f in group:
-            print(f"  [{marker}] {f['message']}")
-            print(f"      Path: {f['path']}")
+            print(f"\n[{label}] {f['check']}: {f['message']}")
+            print(f"    path:   {f['path']}")
             if "branch" in f:
-                print(f"      Branch: {f['branch']}")
-            print()
-
-    print(f"Summary: {len(errors)} error(s), {len(warnings)} warning(s), {len(infos)} info")
-    if errors:
-        sys.exit(1)
+                print(f"    branch: {f['branch']}")
+            print(f"    fix:    {f['fix']}")
+    print(f"\n{len(errors)} error(s), {len(warnings)} warning(s), {len(infos)} info note(s).")
+    print(verdict)
+    sys.exit(code)
 
 
 if __name__ == "__main__":

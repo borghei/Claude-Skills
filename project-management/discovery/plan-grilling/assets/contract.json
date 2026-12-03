@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/question_log_checker.py", "args": ["--input", "assets/sample_question_log.json"], "exit": 0},
+    {"tool": "scripts/question_log_checker.py", "args": ["--input", "assets/sample_question_log_midway.json", "--stage", "round"], "exit": 0},
+    {"tool": "scripts/question_log_checker.py", "args": ["--input", "assets/sample_question_log_flawed.json"], "exit": 1},
+    {"tool": "scripts/question_log_checker.py", "args": ["--input", "assets/malformed_question_log.json"], "exit": 2},
+    {"tool": "scripts/question_log_checker.py", "args": ["--input", "assets/nonsense_question_log.json"], "exit": 2},
+    {"tool": "scripts/question_log_checker.py", "args": ["--input", "assets/sample_question_log_flawed.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/workflow_spec_checker.py", "args": ["--input", "assets/sample_workflow_spec.json"], "exit": 0},
+    {"tool": "scripts/workflow_spec_checker.py", "args": ["--input", "assets/sample_workflow_spec_flawed.json"], "exit": 1},
+    {"tool": "scripts/workflow_spec_checker.py", "args": ["--input", "assets/malformed_workflow_spec.json"], "exit": 2},
+    {"tool": "scripts/workflow_spec_checker.py", "args": ["--input", "assets/sample_workflow_spec_flawed.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

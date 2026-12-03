@@ -1,9 +1,11 @@
 ---
 name: gcp-cloud-architect
 description: >
-  Design, review, and validate Google Cloud (GCP) architectures. Use when choosing GCP
-  compute, storage, networking, or identity services, or applying the Google Cloud
-  Architecture Framework (reliability, security, cost, performance).
+  Design, review, and validate Google Cloud (GCP) architectures: score a workload spec
+  against the Cloud Architecture Framework, scan a spec or Terraform for anti-patterns, and
+  estimate monthly cost. Use when choosing GCP compute, storage, networking, or identity
+  services, reviewing a GCP workload before production, or checking Terraform for public
+  buckets, service account keys and basic roles.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -54,7 +56,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Workflow
 
-1. **Describe the workload** in a YAML spec (`assets/sample_workload.yaml` shows every section: `compute`, `data`, `observability`, `network`, `identity`, `security`, `operations`, `cost`, `performance`, `reliability`). Leave out what you do not know; the tools report it as not provided rather than guessing.
+1. **Describe the workload** in a YAML spec (`assets/sound_workload.yaml` is a fully answered spec; `assets/sample_workload.yaml` shows every section: `compute`, `data`, `observability`, `network`, `identity`, `security`, `operations`, `cost`, `performance`, `reliability`). Leave out what you do not know; the tools report it as not provided rather than guessing.
 2. **Choose services** with the compute and data-store decision trees in [references/decision-trees.md](references/decision-trees.md).
 3. **Score** the spec against the Cloud Architecture Framework with `gcp_caf_scorer.py`; pillar scores use only the checks the spec answers.
 4. **Validate** the spec and any Terraform with `gcp_architecture_validator.py`; fix every critical finding.
@@ -64,18 +66,42 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python3 scripts/gcp_caf_scorer.py --workload-config assets/sample_workload.yaml        # 19 of 50 checks answered, 3 failed
-python3 scripts/gcp_architecture_validator.py --workload-config assets/sample_workload.yaml --terraform assets/sample_main.tf   # allUsers, SA key, editor role, VM external IP (exit 1)
+python3 scripts/gcp_architecture_validator.py --workload-config assets/sample_workload.yaml --terraform assets/sample_main.tf
+python3 scripts/gcp_caf_scorer.py --workload-config assets/sample_workload.yaml
 python3 scripts/gcp_cost_estimator.py --workload-config assets/sample_workload.yaml --format json
 ```
 
+Real output of `gcp_architecture_validator.py --workload-config assets/sample_workload.yaml` (abridged):
+
+```
+## CRITICAL (1)
+| WS015 | Backup not tested on cloud-sql | `data[0].backup_tested` | service=cloud-sql | Test backup restore quarterly. |
+## WARNING (1)
+| WS008 | Basic IAM roles in use | `identity.uses_basic_roles` | uses_basic_roles=true | Replace basic (owner/editor/viewer) with predefined or custom roles at smallest scope. |
+## Not provided (6), not judged
+compute.multi_region, data[1].backup_tested, data[2].backup_tested, observability.alerts, operations.org_policies, security.scc_enabled
+FIX 2 issues (1 critical)
+```
+
+Samples in `assets/`: `sound_workload.yaml` and `sound_main.tf` (exit 0), `sample_workload.yaml` and `sample_main.tf` (flawed, exit 1), `malformed_workload.yaml` and `malformed_main.tf` (exit 2). `assets/contract.json` lists every run.
+
 ## Tools Overview
 
-| Tool | What it does | Key flags | Exit codes |
-|------|--------------|-----------|------------|
-| `gcp_caf_scorer.py` | 50 CAF checks (10 per pillar) from the spec; scores count answered checks only and list the rest as not provided | `--workload-config`, `--format markdown|json` | 0, 2 unreadable or empty spec |
-| `gcp_architecture_validator.py` | Spec rules (single-zone tier-1, missing VPC, basic roles, SA keys, public data services, Cloud SQL without HA, on-demand BigQuery at volume, no org policy ...) and Terraform text rules TF001-TF006 (default network, owner/editor roles, allUsers, Cloud SQL public IP, SA key resources, VM external IP); the report lists the Terraform rules it checked | `--workload-config`, `--terraform <files/globs>`, `--severity`, `--format` | 0 no critical, 1 critical finding, 2 bad input |
-| `gcp_cost_estimator.py` | Monthly estimate for GCE, GKE (Autopilot/Standard), Cloud Run, Cloud SQL, Spanner, BigQuery, GCS, Memorystore, Logging and egress, with savings suggestions; warns on unknown keys and unpriced services | `--workload-config`, `--format human|json` | 0, 2 empty spec or nothing to price |
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `gcp_caf_scorer.py` | 50 CAF checks (10 per pillar) from the spec; scores count answered checks only, the rest are listed as not provided; failed checks quote the spec value and give the fix | `--workload-config`, `--format text\|json` |
+| `gcp_architecture_validator.py` | Spec rules WS001-WS018 and Terraform text rules TF001-TF006 (default network, owner/editor roles, allUsers, Cloud SQL public IP, SA key resources, VM external IP). A key absent from the spec is reported as not provided, never as a finding | `--workload-config`, `--terraform <files/globs>`, `--severity`, `--format text\|json` |
+| `gcp_cost_estimator.py` | Monthly estimate for GCE, GKE, Cloud Run, Cloud SQL, Spanner, BigQuery, GCS, Memorystore, Logging and egress, with savings suggestions; warns on unknown keys | `--workload-config`, `--format text\|json` |
+
+`--json` is an alias for `--format json` on all three; `--output FILE` writes the report to a file.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no failed checks (scorer), no findings (validator), estimate produced (estimator) |
+| 1 | Findings: scorer has failed checks; validator has findings at or above `--severity` |
+| 2 | Unusable input: missing or unreadable file, empty spec, no recognised sections or keys, no Terraform blocks, nothing to price. One-line message on stderr |
 
 The Terraform rules are regular expressions over `.tf` text: they do not evaluate modules, variables or plans, so a clean result covers only those six patterns. For a full posture check, run `terraform plan` through a policy tool (for example OPA/Conftest or the provider's policy validation) as well.
 
@@ -96,7 +122,7 @@ The Terraform rules are regular expressions over `.tf` text: they do not evaluat
 ## Files
 
 - `scripts/gcp_caf_scorer.py`, `scripts/gcp_architecture_validator.py`, `scripts/gcp_cost_estimator.py` — the tools above.
-- `assets/sample_workload.yaml` (shared spec, partly filled in), `assets/sample_main.tf` (Terraform with four deliberate anti-patterns).
+- `assets/sample_workload.yaml` and `assets/sample_main.tf` (flawed), `assets/sound_*` (clean), `assets/malformed_*` (exit 2), `assets/contract.json`.
 
 ## Scope & Limitations
 

@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/aeo_content_auditor.py",
+      "args": [
+        "assets/sample_article.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/aeo_content_auditor.py",
+      "args": [
+        "assets/flawed_article.md"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/aeo_content_auditor.py",
+      "args": [
+        "assets/malformed_article.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/aeo_content_auditor.py",
+      "args": [
+        "assets/flawed_article.md",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/citation_extractor.py",
+      "args": [
+        "assets/sample_responses.json",
+        "--brands",
+        "Acme,Globex,Initech"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/citation_extractor.py",
+      "args": [
+        "assets/flawed_responses.json",
+        "--brands",
+        "Acme,Globex,Initech"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/citation_extractor.py",
+      "args": [
+        "assets/malformed_responses.json",
+        "--brands",
+        "Acme,Globex,Initech"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/citation_extractor.py",
+      "args": [
+        "assets/flawed_responses.json",
+        "--brands",
+        "Acme,Globex,Initech",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/schema_qa_generator.py",
+      "args": [
+        "assets/sample_faq.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/schema_qa_generator.py",
+      "args": [
+        "assets/flawed_faq.md"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/schema_qa_generator.py",
+      "args": [
+        "assets/malformed_faq.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/schema_qa_generator.py",
+      "args": [
+        "assets/sample_faq.md",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

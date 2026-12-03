@@ -65,6 +65,17 @@ def finding(
     }
 
 
+def unstated(domain: str, check_id: str, section: str, key: str, tsc_mapping: list[str]) -> dict:
+    """A value the user did not supply is reported as missing, never assumed."""
+    return finding(
+        domain, check_id, f"Value Not Provided: {section}.{key}",
+        SEVERITY_LOW,
+        f'The "{key}" field is absent from the "{section}" section, so this check could not be evaluated.',
+        f'Add "{key}" to the "{section}" section of your config with the real current value.',
+        tsc_mapping,
+    )
+
+
 def pass_finding(domain: str, check_id: str, title: str, tsc_mapping: list[str]) -> dict:
     """Create a passing check result."""
     return finding(
@@ -109,8 +120,10 @@ def audit_dns(config: dict) -> list[dict]:
             ["CC6.6", "CC2.2"],
         ))
     else:
-        qualifier = spf.get("qualifier", "~all")
-        if qualifier != "-all":
+        qualifier = spf.get("qualifier")
+        if qualifier is None:
+            findings.append(unstated("dns", "DNS-SPF-003", "spf", "qualifier", ["CC6.6"]))
+        elif qualifier != "-all":
             findings.append(finding(
                 "dns", "DNS-SPF-002", "SPF Soft Fail Configured",
                 SEVERITY_MEDIUM,
@@ -132,8 +145,10 @@ def audit_dns(config: dict) -> list[dict]:
             ["CC6.6", "CC2.2"],
         ))
     else:
-        key_size = dkim.get("key_size_bits", 1024)
-        if key_size < 2048:
+        key_size = dkim.get("key_size_bits")
+        if key_size is None:
+            findings.append(unstated("dns", "DNS-DKIM-003", "dkim", "key_size_bits", ["CC6.6"]))
+        elif key_size < 2048:
             findings.append(finding(
                 "dns", "DNS-DKIM-002", "DKIM Key Size Below Recommended",
                 SEVERITY_MEDIUM,
@@ -155,8 +170,10 @@ def audit_dns(config: dict) -> list[dict]:
             ["CC6.6", "CC2.2"],
         ))
     else:
-        policy = dmarc.get("policy", "none")
-        if policy == "none":
+        policy = dmarc.get("policy")
+        if policy is None:
+            findings.append(unstated("dns", "DNS-DMARC-003", "dmarc", "policy", ["CC6.6"]))
+        elif policy == "none":
             findings.append(finding(
                 "dns", "DNS-DMARC-002", "DMARC Policy Set to None (Monitoring Only)",
                 SEVERITY_MEDIUM,
@@ -257,8 +274,10 @@ def audit_tls(config: dict) -> list[dict]:
             ["CC6.7"],
         ))
     else:
-        max_age = hsts.get("max_age", 0)
-        if max_age < 31536000:
+        max_age = hsts.get("max_age")
+        if max_age is None:
+            findings.append(unstated("tls", "TLS-HSTS-003", "hsts", "max_age", ["CC6.7"]))
+        elif max_age < 31536000:
             findings.append(finding(
                 "tls", "TLS-HSTS-002", "HSTS Max-Age Too Short",
                 SEVERITY_MEDIUM,
@@ -389,12 +408,14 @@ def audit_cloud(config: dict) -> list[dict]:
     else:
         findings.append(pass_finding("cloud", "CLOUD-LOG-001", "Cloud Audit Logging Enabled", ["CC7.2", "CC4.1"]))
 
-    log_retention = logging_cfg.get("retention_days", 0)
-    if log_retention < 90:
+    log_retention = logging_cfg.get("retention_days")
+    if log_retention is None:
+        findings.append(unstated("cloud", "CLOUD-LOG-003", "logging_cfg", "retention_days", ["CC7.2"]))
+    elif log_retention < 90:
         findings.append(finding(
             "cloud", "CLOUD-LOG-002", "Insufficient Log Retention",
             SEVERITY_MEDIUM,
-            f"Log retention is {log_retention} days. SOC 2 requires sufficient retention for audit review (90 days minimum recommended).",
+            f"Log retention is {log_retention} days. Heuristic: keep at least 90 days so the audit period can be sampled.",
             "Configure log retention to 90 days minimum (365 days recommended for SOC 2 Type II).",
             ["CC7.2"],
         ))
@@ -530,8 +551,10 @@ def audit_endpoints(config: dict) -> list[dict]:
             ["CC6.8"],
         ))
     else:
-        enrollment_pct = mdm.get("enrollment_percentage", 0)
-        if enrollment_pct < 100:
+        enrollment_pct = mdm.get("enrollment_percentage")
+        if enrollment_pct is None:
+            findings.append(unstated("endpoint", "EP-MDM-003", "mdm", "enrollment_percentage", ["CC6.8"]))
+        elif enrollment_pct < 100:
             findings.append(finding(
                 "endpoint", "EP-MDM-002", f"MDM Enrollment Incomplete ({enrollment_pct}%)",
                 SEVERITY_MEDIUM,
@@ -553,8 +576,10 @@ def audit_endpoints(config: dict) -> list[dict]:
             ["CC6.1", "C1.1"],
         ))
     else:
-        compliance_pct = encryption.get("compliance_percentage", 0)
-        if compliance_pct < 100:
+        compliance_pct = encryption.get("compliance_percentage")
+        if compliance_pct is None:
+            findings.append(unstated("endpoint", "EP-ENC-003", "encryption", "compliance_percentage", ["CC6.1"]))
+        elif compliance_pct < 100:
             findings.append(finding(
                 "endpoint", "EP-ENC-002", f"Disk Encryption Compliance at {compliance_pct}%",
                 SEVERITY_HIGH,
@@ -576,8 +601,10 @@ def audit_endpoints(config: dict) -> list[dict]:
             ["CC6.8"],
         ))
     else:
-        coverage = edr.get("coverage_percentage", 0)
-        if coverage < 95:
+        coverage = edr.get("coverage_percentage")
+        if coverage is None:
+            findings.append(unstated("endpoint", "EP-EDR-003", "edr", "coverage_percentage", ["CC6.8"]))
+        elif coverage < 95:
             findings.append(finding(
                 "endpoint", "EP-EDR-002", f"EDR Coverage Below Target ({coverage}%)",
                 SEVERITY_HIGH,
@@ -599,8 +626,10 @@ def audit_endpoints(config: dict) -> list[dict]:
             ["CC7.1"],
         ))
     else:
-        critical_sla = patching.get("critical_patch_sla_days", 999)
-        if critical_sla > 14:
+        critical_sla = patching.get("critical_patch_sla_days")
+        if critical_sla is None:
+            findings.append(unstated("endpoint", "EP-PATCH-003", "patching", "critical_patch_sla_days", ["CC7.1"]))
+        elif critical_sla > 14:
             findings.append(finding(
                 "endpoint", "EP-PATCH-002", f"Critical Patch SLA Too Long ({critical_sla} days)",
                 SEVERITY_MEDIUM,
@@ -805,8 +834,10 @@ def audit_secrets(config: dict) -> list[dict]:
             ["CC6.1"],
         ))
     else:
-        max_age = secrets.get("max_secret_age_days", 999)
-        if max_age > 90:
+        max_age = secrets.get("max_secret_age_days")
+        if max_age is None:
+            findings.append(unstated("secrets", "SEC-ROT-003", "secrets", "max_secret_age_days", ["CC6.1"]))
+        elif max_age > 90:
             findings.append(finding(
                 "secrets", "SEC-ROT-002", f"Secret Maximum Age Too Long ({max_age} days)",
                 SEVERITY_MEDIUM,
@@ -894,8 +925,10 @@ def audit_access(config: dict) -> list[dict]:
             ["CC6.1"],
         ))
     else:
-        coverage = sso.get("application_coverage_pct", 0)
-        if coverage < 90:
+        coverage = sso.get("application_coverage_pct")
+        if coverage is None:
+            findings.append(unstated("access", "AC-SSO-003", "sso", "application_coverage_pct", ["CC6.1"]))
+        elif coverage < 90:
             findings.append(finding(
                 "access", "AC-SSO-002", f"SSO Coverage Incomplete ({coverage}%)",
                 SEVERITY_MEDIUM,
@@ -917,8 +950,10 @@ def audit_access(config: dict) -> list[dict]:
             ["CC6.3"],
         ))
     else:
-        frequency = reviews.get("frequency", "")
-        if frequency not in ("quarterly", "monthly"):
+        frequency = reviews.get("frequency")
+        if frequency is None:
+            findings.append(unstated("access", "AC-REV-003", "reviews", "frequency", ["CC6.3"]))
+        elif frequency not in ("quarterly", "monthly"):
             findings.append(finding(
                 "access", "AC-REV-002", f"Access Review Frequency Insufficient ({frequency})",
                 SEVERITY_MEDIUM,
@@ -1007,7 +1042,11 @@ def run_audit(config: dict, domains: list[str] | None = None) -> dict:
     # Sort findings by severity
     all_findings.sort(key=lambda f: SEVERITY_ORDER.get(f["severity"], 99))
 
+    fails = [f for f in all_findings if f["status"] == "fail"]
+    verdict = "PASS" if not fails else f"FIX {len(fails)} issue{'s' if len(fails) != 1 else ''}"
     return {
+        "verdict": verdict,
+        "next_actions": [f"[{f['check_id']}] {f['title']}: {f['remediation']}" for f in fails[:3]],
         "audit_date": datetime.now().isoformat(),
         "domains_audited": list(active.keys()),
         "total_checks": total_checks,
@@ -1034,7 +1073,8 @@ def format_audit_human(audit: dict) -> str:
     lines.append(f"Domains Audited: {', '.join(audit['domains_audited'])}")
     lines.append("")
 
-    lines.append(f"COMPLIANCE SCORE: {audit['compliance_percentage']}%  ({audit['passed']}/{audit['total_checks']} checks passed)")
+    lines.append(f"Read: {audit['total_checks']} checks evaluated from your config. Thresholds (2048-bit keys, 90-day log retention, 14-day critical patches, ...) are common-practice heuristics, not AICPA requirements.")
+    lines.append(f"CHECKS PASSED: {audit['compliance_percentage']}%  ({audit['passed']}/{audit['total_checks']}); this is a pass ratio, not a SOC 2 opinion")
     sev = audit["severity_summary"]
     lines.append(f"Findings: {sev['critical']} Critical | {sev['high']} High | {sev['medium']} Medium | {sev['low']} Low")
     lines.append("")
@@ -1080,9 +1120,12 @@ def format_audit_human(audit: dict) -> str:
             lines.append(f"  [PASS] {f['check_id']}: {f['title']}")
 
     lines.append("")
-    lines.append("=" * 78)
-    lines.append("END OF REPORT")
-    lines.append("=" * 78)
+    if audit["next_actions"]:
+        lines.append("NEXT ACTIONS")
+        for i, a in enumerate(audit["next_actions"], 1):
+            lines.append(f"  {i}. {a}")
+        lines.append("")
+    lines.append(audit["verdict"])
 
     return "\n".join(lines)
 
@@ -1224,10 +1267,11 @@ Audit Domains:
     )
     parser.add_argument(
         "--format",
-        choices=["human", "json"],
+        choices=["human", "text", "json"],
         default="human",
         help="Output format (default: human)",
     )
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument(
         "--domains",
         nargs="+",
@@ -1247,24 +1291,41 @@ Audit Domains:
         return
 
     if not args.config:
-        parser.error("--config is required unless using --generate-template")
+        die("--config is required unless using --generate-template")
 
     try:
-        with open(args.config, "r") as f:
+        with open(args.config, "r", encoding="utf-8") as f:
             config = json.load(f)
     except FileNotFoundError:
-        print(f"Error: Configuration file not found: {args.config}", file=sys.stderr)
-        sys.exit(1)
+        die(f"configuration file not found: {args.config}")
+    except (OSError, UnicodeDecodeError) as e:
+        die(f"cannot read {args.config}: {e}")
     except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in configuration file: {e}", file=sys.stderr)
-        sys.exit(1)
+        die(f"{args.config} is not valid JSON ({e})")
 
-    audit_result = run_audit(config, args.domains)
+    if not isinstance(config, dict):
+        die(f"{args.config}: top level must be a JSON object")
+    known = {"dns", "tls", "cloud", "endpoints", "cicd", "secrets_management", "access_control"}
+    if not (set(config) & known):
+        die(f"{args.config}: none of the sections {', '.join(sorted(known))} found; nothing to audit. "
+            "Run --generate-template for the expected shape")
 
-    if args.format == "json":
+    try:
+        audit_result = run_audit(config, args.domains)
+    except (AttributeError, TypeError, ValueError) as e:
+        die(f"{args.config}: a section or value has the wrong type ({e}). Compare with --generate-template")
+
+    if args.format == "json" or args.json:
         print(json.dumps(audit_result, indent=2))
     else:
         print(format_audit_human(audit_result))
+    sys.exit(0 if audit_result["verdict"] == "PASS" else 1)
+
+
+def die(msg: str):
+    """Unusable input: one line on stderr, exit 2."""
+    print(f"BLOCKED: {msg}", file=sys.stderr)
+    sys.exit(2)
 
 
 if __name__ == "__main__":

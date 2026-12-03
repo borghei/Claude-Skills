@@ -1,9 +1,10 @@
 ---
 name: growth-marketer
 description: >
-  Growth marketing covering experimentation, funnel optimization, acquisition
-  channels, retention, and viral growth. Use when designing A/B experiments,
-  optimizing AARRR funnel stages, or prioritizing channels by CAC and LTV.
+  Growth marketing: experiment prioritization (ICE/RICE), K-factor from referral
+  counts, viral/PLG/content loop forecasts, AARRR funnel diagnosis. Use when ranking
+  an experiment backlog, checking whether a referral program is viral, or forecasting
+  a growth loop from your own numbers.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -42,11 +43,11 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 | Stage | Key Question | Metrics | Benchmark |
 |-------|-------------|---------|-----------|
-| Acquisition | How do users find us? | Traffic, CAC, channel mix | CAC < 1/3 LTV |
-| Activation | Great first experience? | Activation rate, time to value | 40%+ activation |
-| Retention | Do users come back? | D1/D7/D30 retention, churn | SaaS: D30 30% |
-| Referral | Do users tell others? | Viral coefficient (K), NPS | K-factor > 0.5 |
-| Revenue | How do we monetize? | ARPU, LTV, conversion rate | LTV:CAC > 3:1 |
+| Acquisition | How do users find us? | Traffic, CAC, channel mix | LTV:CAC of 3:1 or better (widely used rule of thumb) |
+| Activation | Great first experience? | Activation rate, time to value | Set against your own baseline; no universal figure |
+| Retention | Do users come back? | D1/D7/D30 retention, churn | Compare to your own cohorts |
+| Referral | Do users tell others? | Viral coefficient (K), NPS | K >= 1 is self-sustaining; below that it only amplifies |
+| Revenue | How do we monetize? | ARPU, LTV, conversion rate | LTV:CAC of 3:1 or better (rule of thumb) |
 
 ## Experimentation Framework
 
@@ -66,31 +67,33 @@ will increase by 15% because users respond to completion motivation.
 
 ## Design
 - Type: A/B test
-- Sample: 8,200 per variant (5% baseline, 15% MDE, 95% confidence)
+- Sample: 13,255 per variant (5% baseline, 15% MDE, 95% confidence)
 - Duration: 14 days
 - Segments: New signups only
 
-## Results
+## Results (illustrative numbers only, not from a real test)
 | Variant   | Users  | Activation | Lift  | p-value |
 |-----------|--------|------------|-------|---------|
-| Control   | 8,350  | 5.1%       | -     | -       |
-| Treatment | 8,280  | 6.2%       | +21%  | 0.003   |
+| Control   | 13,300 | 5.0%       | -     | -       |
+| Treatment | 13,300 | 5.8%       | +16%  | 0.02    |
 
 ## Decision: Ship
 ```
 
 ### ICE Prioritization
 
-| Experiment | Impact (1-10) | Confidence (1-10) | Ease (1-10) | ICE Score |
+| Experiment | Impact (1-10) | Confidence (1-10) | Ease (1-10) | ICE Score (average) |
 |------------|---------------|-------------------|-------------|-----------|
-| Onboarding checklist v2 | 8 | 7 | 9 | 24 |
-| Referral incentive test | 6 | 8 | 7 | 21 |
-| Pricing page redesign | 9 | 5 | 6 | 20 |
+| Onboarding checklist v2 | 8 | 7 | 9 | 8.0 |
+| Referral incentive test | 6 | 8 | 7 | 7.0 |
+| Pricing page redesign | 9 | 5 | 4 | 6.0 |
+
+Reproduce: `python3 scripts/experiment_prioritizer.py assets/sample_experiments.json` (ICE is the mean of the three scores).
 
 ### Sample Size Calculator
 
 ```python
-from scipy import stats
+from statistics import NormalDist
 
 def sample_size(baseline_rate, mde, alpha=0.05, power=0.8):
     """Calculate required sample size per variant for an A/B test.
@@ -106,35 +109,22 @@ def sample_size(baseline_rate, mde, alpha=0.05, power=0.8):
 
     Example:
         >>> sample_size(0.05, 0.15)
-        8218
+        13255
     """
     effect_size = mde * baseline_rate
-    z_alpha = stats.norm.ppf(1 - alpha / 2)
-    z_beta = stats.norm.ppf(power)
+    z_alpha = NormalDist().inv_cdf(1 - alpha / 2)
+    z_beta = NormalDist().inv_cdf(power)
     n = 2 * ((z_alpha + z_beta) ** 2) * baseline_rate * (1 - baseline_rate) / (effect_size ** 2)
     return int(n)
 ```
 
 ## Acquisition Channel Analysis
 
-| Channel | CAC | Volume | Quality | Scalability |
-|---------|-----|--------|---------|-------------|
-| Organic Search | $20 | High | High | Medium |
-| Paid Search | $50 | Medium | High | High |
-| Social Organic | $10 | Medium | Medium | Low |
-| Social Paid | $40 | High | Medium | High |
-| Content | $15 | Medium | High | Medium |
-| Referral | $5 | Low | Very High | Medium |
-| Partnerships | $30 | Medium | High | Medium |
+Build the table from your own spend and signups: CAC = channel spend / customers won, per channel, per month. Illustrative CAC figures are deliberately not given here because they vary by an order of magnitude between businesses. Rank channels by CAC against LTV, then by how much volume the channel can absorb.
 
-## Retention Benchmarks
+## Retention
 
-| Category | D1 | D7 | D30 |
-|----------|-----|-----|------|
-| SaaS | 60% | 40% | 30% |
-| Social | 50% | 30% | 20% |
-| E-commerce | 25% | 15% | 10% |
-| Games | 35% | 15% | 8% |
+Compare D1/D7/D30 retention to your own prior cohorts, not to generic category tables. A curve that flattens above zero means a retained core exists; a curve that keeps falling means no habit loop yet.
 
 ### Cohort Analysis Example
 
@@ -165,7 +155,7 @@ def growth_forecast(current_users, monthly_growth_rate, months):
 
     Example:
         >>> growth_forecast(10000, 0.10, 12)[-1]
-        31384
+        31379
     """
     users = [current_users]
     for _ in range(months):
@@ -180,10 +170,10 @@ def growth_forecast(current_users, monthly_growth_rate, months):
 | Symptom | Likely Cause | Resolution |
 |---------|-------------|------------|
 | K-factor below 0.1 despite referral program | Invite UX has too much friction or incentive misaligned with user value | Reduce invite flow to one click; align incentive with product value (usage credits > cash) |
-| Activation rate below 20% for new signups | Time-to-value too long or onboarding not guiding users to aha moment | Map activation events, identify first value action, build guided onboarding to reach it in under 5 minutes |
-| Growth stalls after initial PLG ramp | Free tier captures low-intent users who never convert; paid conversion rate below 3% | Tighten free tier limits around high-value features, add contextual upgrade prompts at usage gates |
+| Activation rate far below your own baseline | Time-to-value too long or onboarding not guiding users to aha moment | Map activation events, identify first value action, build guided onboarding that shortens the time to reach it, and track that time against your own baseline |
+| Growth stalls after initial PLG ramp | Free tier captures low-intent users who never convert; paid conversion rate below your own plan or segment baseline | Tighten free tier limits around high-value features, add contextual upgrade prompts at usage gates |
 | A/B test results not reaching significance | Sample size too small for the minimum detectable effect being tested | Use sample size calculator; increase traffic to test or accept larger MDE |
-| Cohort retention curves flatten at under 15% | Product does not build enough habit; no ongoing value loop | Implement engagement hooks (notifications, reports, streaks); investigate which features drive retention |
+| Cohort retention curves keep falling and never flatten | Product does not build enough habit; no ongoing value loop | Implement engagement hooks (notifications, reports, streaks); investigate which features drive retention |
 | Experiments consistently show no lift | Testing cosmetic changes rather than meaningful value propositions | Focus experiments on activation flow, pricing, and value communication — not button colors |
 
 ---
@@ -191,12 +181,12 @@ def growth_forecast(current_users, monthly_growth_rate, months):
 ## Success Criteria
 
 - North Star Metric identified, measurable, and reviewed weekly with cross-functional team
-- Activation rate above 40% for new signups within first 7 days
+- Activation rate improving against your own 7-day baseline
 - LTV:CAC ratio sustained above 3:1 across all acquisition channels
-- K-factor above 0.5, providing meaningful viral amplification of paid acquisition
-- Experiment velocity of 2+ tests per sprint with documented hypotheses and outcomes
-- D30 retention at or above SaaS benchmark (30%) for primary user segment
-- Growth model accurately forecasts within 15% of actual for 3-month projections
+- K-factor measured from real invite data (the calculator's heuristic target is 0.5 for amplification)
+- Experiment velocity: a steady, planned number of tests per sprint (set it from your traffic and team capacity), each with a documented hypothesis and outcome
+- D30 retention flattening (not still falling) for the primary user segment
+- Growth model forecasts are back-tested against actuals; set your own error tolerance and track it each quarter
 
 ---
 
@@ -212,8 +202,47 @@ def growth_forecast(current_users, monthly_growth_rate, months):
 
 ## Scripts
 
-| Script | Purpose | Usage |
+All scripts are standard-library Python, read your input, and default nothing. `--format json` (alias `--json`) gives the same content as JSON.
+
+| Script | Purpose | Input |
 |--------|---------|-------|
-| `scripts/growth_loop_modeler.py` | Model viral, PLG, and content growth loops with forecasts | `python scripts/growth_loop_modeler.py --type viral --users 1000 --k-factor 0.6 --months 12` |
-| `scripts/viral_coefficient_calculator.py` | Calculate K-factor, branching factor, and improvement scenarios | `python scripts/viral_coefficient_calculator.py --invites 5000 --conversions 800 --users 2000` |
-| `scripts/experiment_prioritizer.py` | Prioritize growth experiments using ICE or RICE scoring | `python scripts/experiment_prioritizer.py experiments.json --framework ice --demo` |
+| `scripts/experiment_prioritizer.py` | ICE/RICE ranking plus audit of hypotheses, metrics and scores | JSON list of experiments |
+| `scripts/viral_coefficient_calculator.py` | K-factor from invite counts, cohort forecast, what to change to reach a target K | JSON or `--users --invites --conversions` |
+| `scripts/growth_loop_modeler.py` | Viral, PLG or content loop forecast, flags loops that shrink or plateau | JSON config or flags |
+
+```bash
+python3 scripts/experiment_prioritizer.py assets/flawed_experiments.json
+python3 scripts/experiment_prioritizer.py assets/sample_rice.json --framework rice
+python3 scripts/viral_coefficient_calculator.py --users 2000 --invites 300 --conversions 15 --cycle-days 7
+python3 scripts/growth_loop_modeler.py assets/sample_loop.json
+python3 scripts/growth_loop_modeler.py --type content --traffic 2000 --pieces 4 --traffic-per-piece 200 --decay 0.1 --conversion 0.02 --months 12
+python3 scripts/experiment_prioritizer.py --demo     # labelled DEMO DATA
+```
+
+Real output of the first command (excerpt):
+
+```
+EXPERIMENT PRIORITIZATION (ICE)
+Read 3 experiments; ranked 1; 2 left out.
+  1. Referral credit test  ICE=7.0  [should_do]
+Findings:
+  - Make it better: ease missing ("ease=None")
+      fix: Set "ease" to a number between 1 and 10.
+  - Big redesign: impact out of range ("impact=15")
+      fix: Rescale impact into 1..10; excluded from ranking until fixed.
+FIX 4 issues
+```
+
+Experiment input: `[{"name", "hypothesis", "metric", "impact", "confidence", "ease"}]` (ICE, 1-10) or `reach, impact (0.25-3), confidence (10-100), effort (0.25-12)` (RICE). Missing scores are reported, never defaulted. ICE/RICE category cut-offs are this tool's heuristics.
+
+Loop config keys: viral `initial_users, k_factor, cycle_time_days, churn_rate, months`; plg adds `free_to_paid_rate, expansion_rate, arpu` and uses `k_factor` as new free users per paid user per month; content `initial_monthly_traffic, content_pieces_per_month, avg_traffic_per_piece, traffic_decay_rate, conversion_rate, months`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: all experiments scored / K at target / loop grows |
+| 1 | Findings printed (each quotes the input and gives a fix) |
+| 2 | Unusable input: missing file, bad JSON, missing parameter, impossible values (one-line message) |
+
+Samples for every tool live in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2), declared in `assets/contract.json`.

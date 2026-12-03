@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
 """Leadership Assessment Tool - Score leadership competencies across 8 dimensions using GROW model framework.
 
-Evaluates executives on strategic thinking, communication, delegation, decision quality,
-people development, emotional intelligence, execution discipline, and self-awareness.
-Produces a competency profile with gap analysis and development recommendations.
+Reads eight self- or 360-ratings (1-10) from flags or a JSON file and reports which are below
+the green line (7), each with a concrete fix. Nothing is defaulted: a missing rating is an error.
+
+Exit codes: 0 all eight ratings are 7 or above, 1 at least one below 7, 2 unusable input.
 
 Usage:
-    python leadership_assessment.py --name "Jane Doe" --role CEO
-    python leadership_assessment.py --name "Jane Doe" --role CEO --strategic 8 --communication 6 --delegation 4 --decision 7 --people 5 --eq 7 --execution 8 --self-awareness 6 --json
+    python3 leadership_assessment.py --name "Jane Doe" --role CEO --strategic 8 --communication 6 \
+        --delegation 4 --decision 7 --people 5 --eq 7 --execution 8 --self-awareness 6
+    python3 leadership_assessment.py --input assets/sample_ratings.json --format json
 """
 
 import argparse
 import json
 import sys
-from datetime import datetime
 
 DIMENSIONS = {
     "strategic": {
@@ -138,159 +139,139 @@ DIMENSIONS = {
     }
 }
 
-ROLE_WEIGHT_PROFILES = {
-    "ceo": {"strategic": 1.3, "communication": 1.2, "delegation": 1.2, "decision": 1.1, "people": 1.0, "eq": 1.0, "execution": 0.9, "self_awareness": 1.1},
-    "cto": {"strategic": 1.1, "communication": 0.9, "delegation": 1.0, "decision": 1.2, "people": 1.0, "eq": 0.9, "execution": 1.3, "self_awareness": 1.0},
-    "coo": {"strategic": 1.0, "communication": 1.0, "delegation": 1.1, "decision": 1.1, "people": 1.1, "eq": 0.9, "execution": 1.4, "self_awareness": 0.9},
-    "cfo": {"strategic": 1.1, "communication": 1.0, "delegation": 0.9, "decision": 1.3, "people": 0.9, "eq": 0.9, "execution": 1.2, "self_awareness": 1.0},
-    "cro": {"strategic": 1.0, "communication": 1.3, "delegation": 1.1, "decision": 1.1, "people": 1.1, "eq": 1.1, "execution": 1.1, "self_awareness": 0.9},
-    "cpo": {"strategic": 1.2, "communication": 1.1, "delegation": 1.0, "decision": 1.2, "people": 1.0, "eq": 1.0, "execution": 1.1, "self_awareness": 1.0},
-    "vp": {"strategic": 1.0, "communication": 1.1, "delegation": 1.2, "decision": 1.0, "people": 1.2, "eq": 1.0, "execution": 1.2, "self_awareness": 0.9},
-    "founder": {"strategic": 1.2, "communication": 1.0, "delegation": 1.3, "decision": 1.1, "people": 0.9, "eq": 1.0, "execution": 1.0, "self_awareness": 1.2},
-}
+
+GREEN_LINE = 7.0   # heuristic used by this tool, not an external benchmark
+RED_LINE = 5.0     # heuristic
+ORDER = ["strategic", "communication", "delegation", "decision", "people", "eq", "execution", "self_awareness"]
 
 
-def get_traffic_light(score):
-    if score >= 7:
+class InputError(Exception):
+    pass
+
+
+def traffic_light(score):
+    if score >= GREEN_LINE:
         return "GREEN"
-    elif score >= 4:
-        return "YELLOW"
-    return "RED"
+    return "YELLOW" if score >= RED_LINE else "RED"
+
+
+def load_input(path):
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            data = json.load(f)
+    except (OSError, UnicodeDecodeError) as exc:
+        raise InputError(f"cannot read {path}: {exc}")
+    except json.JSONDecodeError as exc:
+        raise InputError(f"{path} is not valid JSON: {exc}")
+    if not isinstance(data, dict) or not isinstance(data.get("scores"), dict):
+        raise InputError(f"{path} needs an object with a 'scores' object")
+    return data
+
+
+def validate_scores(raw):
+    missing = [k for k in ORDER if raw.get(k) is None]
+    if missing:
+        raise InputError("missing rating(s): " + ", ".join(missing).replace("_", "-")
+                         + " (all eight are required; nothing is defaulted)")
+    scores = {}
+    for k in ORDER:
+        v = raw[k]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 1 <= v <= 10:
+            raise InputError(f"{k.replace('_', '-')} must be a number from 1 to 10, got {v!r}")
+        scores[k] = float(v)
+    return scores
 
 
 def assess(name, role, scores):
-    role_key = role.lower().replace(" ", "")
-    weights = ROLE_WEIGHT_PROFILES.get(role_key, {k: 1.0 for k in DIMENSIONS})
-
-    results = []
-    total_weighted = 0.0
-    total_weight = 0.0
-
-    for dim_key, dim_info in DIMENSIONS.items():
-        score = scores.get(dim_key, 5.0)
-        weight = weights.get(dim_key, 1.0)
-        weighted_score = score * weight
-        total_weighted += weighted_score
-        total_weight += weight
-        traffic = get_traffic_light(score)
-
-        results.append({
-            "dimension": dim_info["name"],
-            "key": dim_key,
-            "score": score,
-            "weight": round(weight, 2),
-            "weighted_score": round(weighted_score, 2),
-            "traffic_light": traffic,
-            "grow_goal": dim_info["grow_goal"],
-            "grow_reality_questions": dim_info["grow_reality_questions"],
-            "grow_options": dim_info["grow_options"]
+    dims = []
+    for key in ORDER:
+        info = DIMENSIONS[key]
+        sc = scores[key]
+        dims.append({"key": key, "dimension": info["name"], "score": sc, "traffic_light": traffic_light(sc)})
+    findings = []
+    for d in sorted(dims, key=lambda x: x["score"]):
+        if d["score"] >= GREEN_LINE:
+            continue
+        info = DIMENSIONS[d["key"]]
+        findings.append({
+            "dimension": d["dimension"],
+            "rule": f"rating below {GREEN_LINE:g} (heuristic green line)",
+            "quote": f"{d['dimension']} rated {d['score']:g}/10",
+            "goal": info["grow_goal"],
+            "check_first": info["grow_reality_questions"][0],
+            "fix": info["grow_options"][0],
         })
-
-    overall = round(total_weighted / total_weight, 1) if total_weight > 0 else 0
-    results.sort(key=lambda x: x["score"])
-
-    top_gaps = [r for r in results if r["score"] < 7][:3]
-    top_strengths = sorted(results, key=lambda x: -x["score"])[:3]
-
+    mean = round(sum(scores.values()) / len(scores), 1)
+    actions = [f"{f['dimension']}: {f['fix']} (decide the first step within 30 days)" for f in findings[:3]]
+    lines = []
+    if findings:
+        f = findings[0]
+        lines = [f"# GROW session: {f['dimension']}", "",
+                 f"- Goal: {f['goal']}",
+                 f"- Reality: {f['check_first']}",
+                 "- Options: " + "; ".join(DIMENSIONS[next(d['key'] for d in dims if d['dimension'] == f['dimension'])]["grow_options"]),
+                 "- Will: pick one option, name the date (within 30 days) and who will hold you to it"]
     return {
-        "assessment_date": datetime.now().strftime("%Y-%m-%d"),
-        "executive": name,
-        "role": role,
-        "overall_score": overall,
-        "overall_traffic_light": get_traffic_light(overall),
-        "dimensions": results,
-        "top_strengths": [{"dimension": s["dimension"], "score": s["score"]} for s in top_strengths],
-        "top_gaps": [{"dimension": g["dimension"], "score": g["score"], "grow_goal": g["grow_goal"]} for g in top_gaps],
-        "priority_development_area": top_gaps[0]["dimension"] if top_gaps else "None identified",
-        "recommended_grow_session": {
-            "goal": top_gaps[0]["grow_goal"] if top_gaps else "Maintain current strengths",
-            "reality_questions": top_gaps[0]["grow_reality_questions"] if top_gaps else [],
-            "options": top_gaps[0]["grow_options"] if top_gaps else [],
-            "will": "Define one specific action from the options above, with a deadline within 30 days"
-        }
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} dimension(s) below {GREEN_LINE:g}",
+        "executive": name, "role": role,
+        "read": {"ratings": len(scores), "missing": 0, "source": "self/360 ratings supplied by the user"},
+        "mean_rating": mean,
+        "dimensions": dims,
+        "findings": findings,
+        "next_actions": actions,
+        "artifact": "\n".join(lines),
     }
 
 
-def print_human(result):
-    print(f"\n{'='*70}")
-    print(f"LEADERSHIP ASSESSMENT - {result['executive']} ({result['role']})")
-    print(f"Date: {result['assessment_date']}")
-    print(f"Overall: {result['overall_score']}/10 [{result['overall_traffic_light']}]")
-    print(f"{'='*70}\n")
-
-    print("DIMENSION SCORES")
-    print("-" * 60)
-    for d in sorted(result["dimensions"], key=lambda x: -x["score"]):
+def print_human(r):
+    print(f"LEADERSHIP ASSESSMENT: {r['executive'] or '(name not given)'} ({r['role'] or 'role not given'})")
+    print(f"Read: {r['read']['ratings']} of 8 ratings. Mean of supplied ratings: {r['mean_rating']}/10")
+    print("(ratings are as supplied; the tool does not verify them. Green line 7 and red line 5 are heuristics.)\n")
+    for d in sorted(r["dimensions"], key=lambda x: -x["score"]):
         bar = "#" * int(d["score"]) + "." * (10 - int(d["score"]))
-        print(f"  [{d['traffic_light']:6s}] {d['dimension']:<25s} {d['score']:>4.1f}  {bar}  (weight: {d['weight']})")
-
-    print(f"\nTOP STRENGTHS")
-    print("-" * 40)
-    for s in result["top_strengths"]:
-        print(f"  + {s['dimension']}: {s['score']}/10")
-
-    print(f"\nDEVELOPMENT GAPS")
-    print("-" * 40)
-    for g in result["top_gaps"]:
-        print(f"  - {g['dimension']}: {g['score']}/10")
-        print(f"    Goal: {g['grow_goal']}")
-
-    print(f"\nPRIORITY: {result['priority_development_area']}")
-
-    grow = result["recommended_grow_session"]
-    print(f"\nRECOMMENDED GROW SESSION")
-    print("-" * 40)
-    print(f"  Goal:    {grow['goal']}")
-    print(f"  Reality: (ask these questions)")
-    for q in grow["reality_questions"]:
-        print(f"           - {q}")
-    print(f"  Options:")
-    for o in grow["options"]:
-        print(f"           - {o}")
-    print(f"  Will:    {grow['will']}")
-    print()
+        print(f"  [{d['traffic_light']:6s}] {d['dimension']:<24s} {d['score']:>4.1f}  {bar}")
+    if r["findings"]:
+        print("\nFINDINGS")
+        for f in r["findings"]:
+            print(f"  - {f['quote']} (rule: {f['rule']})")
+            print(f"    Check first: {f['check_first']}")
+            print(f"    Fix: {f['fix']}")
+        print("\nNEXT ACTIONS")
+        for i, a in enumerate(r["next_actions"], 1):
+            print(f"  {i}. {a}")
+        print("\n" + r["artifact"])
+    print(f"\n{r['verdict']}")
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Leadership Assessment Tool - Score leadership competencies across 8 dimensions"
-    )
-    parser.add_argument("--name", required=True, help="Executive name")
-    parser.add_argument("--role", required=True, help="Role (CEO, CTO, COO, CFO, CRO, CPO, VP, Founder)")
-    parser.add_argument("--strategic", type=float, default=5.0, help="Strategic thinking score (1-10)")
-    parser.add_argument("--communication", type=float, default=5.0, help="Communication score (1-10)")
-    parser.add_argument("--delegation", type=float, default=5.0, help="Delegation score (1-10)")
-    parser.add_argument("--decision", type=float, default=5.0, help="Decision quality score (1-10)")
-    parser.add_argument("--people", type=float, default=5.0, help="People development score (1-10)")
-    parser.add_argument("--eq", type=float, default=5.0, help="Emotional intelligence score (1-10)")
-    parser.add_argument("--execution", type=float, default=5.0, help="Execution discipline score (1-10)")
-    parser.add_argument("--self-awareness", type=float, default=5.0, help="Self-awareness score (1-10)", dest="self_awareness")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
+        description="Score eight leadership dimensions from supplied ratings and list fixes for those below 7. "
+                    "Exit 0 clean, 1 gaps found, 2 unusable input.")
+    parser.add_argument("--input", help="JSON file: {\"name\": ..., \"role\": ..., \"scores\": {strategic: 1-10, ...}}")
+    parser.add_argument("--name", help="Executive name (label only)")
+    parser.add_argument("--role", help="Role (label only; it does not change the scores)")
+    for k in ORDER:
+        flag = "--" + k.replace("_", "-")
+        parser.add_argument(flag, type=float, default=None, dest=k, help=f"{DIMENSIONS[k]['name']} rating (1-10)")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
-
-    for attr in ["strategic", "communication", "delegation", "decision", "people", "eq", "execution", "self_awareness"]:
-        val = getattr(args, attr)
-        if val < 1 or val > 10:
-            print(f"Error: {attr} score must be between 1 and 10", file=sys.stderr)
-            sys.exit(1)
-
-    scores = {
-        "strategic": args.strategic,
-        "communication": args.communication,
-        "delegation": args.delegation,
-        "decision": args.decision,
-        "people": args.people,
-        "eq": args.eq,
-        "execution": args.execution,
-        "self_awareness": args.self_awareness
-    }
-
-    result = assess(args.name, args.role, scores)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
+    try:
+        if args.input:
+            data = load_input(args.input)
+            raw, name, role = data["scores"], data.get("name") or args.name, data.get("role") or args.role
+        else:
+            raw, name, role = {k: getattr(args, k) for k in ORDER}, args.name, args.role
+        scores = validate_scores(raw)
+    except InputError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        sys.exit(2)
+    r = assess(name, role, scores)
+    if args.json or args.format == "json":
+        print(json.dumps(r, indent=2))
     else:
-        print_human(result)
+        print_human(r)
+    sys.exit(1 if r["findings"] else 0)
 
 
 if __name__ == "__main__":

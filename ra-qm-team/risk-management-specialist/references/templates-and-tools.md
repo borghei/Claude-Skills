@@ -109,12 +109,14 @@ Calculates ISO 14971 risk levels and FMEA Risk Priority Numbers.
 
 | Flag | Required | Description |
 |------|----------|-------------|
-| `--probability` | Yes (for ISO 14971 mode) | Probability level (1-5): 1=Improbable, 2=Remote, 3=Occasional, 4=Probable, 5=Frequent |
+| `--probability` | Yes (for single-rating ISO 14971 mode) | Probability level (1-5): 1=Improbable, 2=Remote, 3=Occasional, 4=Probable, 5=Frequent |
 | `--severity` | Yes (for both modes) | Severity level: 1-5 for ISO 14971 mode, 1-10 for FMEA mode |
 | `--fmea` | No | Switch to FMEA RPN calculation mode (requires `--severity`, `--occurrence`, `--detection`) |
 | `--occurrence` | Yes (for FMEA mode) | Occurrence rating (1-10) for FMEA RPN calculation |
 | `--detection` | Yes (for FMEA mode) | Detection rating (1-10) for FMEA RPN calculation |
-| `--interactive` | No | Launch interactive mode for guided risk assessment |
+| `<register>` | No | Positional CSV/JSON hazard register; evaluates every row (see SKILL.md for columns) |
+| `--format text\|json` | No | Output format (`--json` remains as an alias) |
+| `--show-matrix` | No | Display the 5x5 matrix |
 | `--list-criteria` | No | Display probability, severity, and risk level criteria definitions |
 
 ---

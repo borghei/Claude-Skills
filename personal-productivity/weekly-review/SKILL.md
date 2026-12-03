@@ -48,9 +48,9 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-1. Fill in `assets/weekly_review_input.json` with the past week's wins, learnings, blockers, OKR progress
-2. Run: `python scripts/weekly_review_synthesizer.py weekly_review_input.json`
-3. Save the output as your week's review
+1. Copy `assets/sound_weekly_review.json` and replace it with the past week's wins, learnings, blockers, OKR progress
+2. Run: `python3 scripts/weekly_review_synthesizer.py my_week.json`
+3. Fix any findings, then save the rendered review as your week's review
 
 ---
 
@@ -62,7 +62,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 3. Capture top 1-3 blockers / risks for next week
 4. Update OKR / goal progress
 5. List top 3 priorities for next week
-6. Run synthesizer
+6. Run the synthesizer and fix what it flags
 
 **Time Estimate:** 30-45 minutes weekly.
 
@@ -88,19 +88,36 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### weekly_review_synthesizer.py
 
-Renders a hand-filled weekly input JSON as a markdown weekly review. It formats what you entered, adds item counts and self-coach prompts, and does no analysis. `--json` prints the input back as JSON, not a review.
+Checks a hand-filled weekly input JSON, reports what it read, flags gaps, and renders the markdown review. Checks: valid `week_of` date, energy 1-10, wins and learnings present, 1-3 next-week priorities (the cap of 3 is a heuristic from the methodology reference), priorities of at least 3 words, every blocker has an owner and mitigation, every OKR has progress and status, and every at-risk OKR has a matching priority or mitigation (word overlap, a heuristic). Each finding quotes the input and gives a fix; at most three next actions are listed.
 
 ```bash
-python scripts/weekly_review_synthesizer.py input.json
-python scripts/weekly_review_synthesizer.py input.json --json
+python3 scripts/weekly_review_synthesizer.py assets/flawed_weekly_review.json
+python3 scripts/weekly_review_synthesizer.py my_week.json --format json   # --json is an alias
+cat my_week.json | python3 scripts/weekly_review_synthesizer.py -
 ```
+
+Real output (excerpt):
+
+```
+Read: week_of=1, energy_level_1_to_10=1, blockers_or_risks=2, okr_progress=1, next_week_priorities=5
+
+FIX 13 issues
+1. [week_of not a date] last friday
+   fix: Replace "last friday" with an ISO date such as "2026-05-04".
+2. [energy outside 1-10] 14
+   fix: Set "energy_level_1_to_10" to a whole number from 1 to 10.
+3. [no wins] wins: []
+   fix: Add 3-5 concrete wins, each with a number or a named outcome.
+```
+
+**Exit codes:** `0` review complete, `1` review rendered with findings, `2` unusable input (missing, empty, not JSON, not an object, no review fields; one-line `BLOCKED:` message on stderr).
 
 ---
 
 ## Scope & Limitations
 
 **In Scope:**
-- A markdown weekly review rendered from a hand-filled JSON input (`assets/weekly_review_input.json`) by `weekly_review_synthesizer.py`.
+- A checked markdown weekly review rendered from a hand-filled JSON input (`assets/sound_weekly_review.json`) by `weekly_review_synthesizer.py`.
 - Sections for wins, learnings, blockers, OKR or goal progress, and next-week priorities.
 - GTD weekly review and OKR check-in methodology in `references/weekly_review_methodology.md`.
 - Friday review, first-time setup and quarterly pattern review workflows.
@@ -113,8 +130,8 @@ python scripts/weekly_review_synthesizer.py input.json --json
 - Processing the capture inbox (see `personal-productivity/capture/`).
 
 **Important Caveats:**
-- The synthesizer formats the input. It does not analyse it, detect patterns or judge OKR drift.
-- The `--json` flag echoes the input rather than producing a JSON review.
+- The synthesizer checks completeness and formats the input. It does not judge whether your wins or priorities are the right ones, and the OKR-to-priority match is word overlap only.
+- `--format json` returns verdict, findings, next actions and the review markdown.
 - The quarterly pattern review is a manual read of saved reviews. No tool aggregates weeks.
 
 ---
@@ -127,7 +144,7 @@ python scripts/weekly_review_synthesizer.py input.json --json
 
 ## Templates
 
-- **`assets/weekly_review_input.json`** — Input template
+- **`assets/sound_weekly_review.json`** — complete input (exit 0); `flawed_weekly_review.json` (exit 1); `malformed_weekly_review.json` (exit 2)
 
 ---
 

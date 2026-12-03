@@ -1,9 +1,10 @@
 ---
 name: senior-secops
 description: >
-  SecOps for application security, vulnerability management, compliance, and secure
-  development. Use when implementing security controls, conducting security audits, responding
-  to vulnerabilities, or meeting compliance requirements.
+  Scans a codebase for hardcoded secrets and injection patterns, matches dependency pins against
+  a bundled CVE sample, and lists SOC 2 / PCI-DSS / HIPAA / GDPR controls that lack code evidence.
+  Use when running a pre-release security pass, wiring a CI tripwire, triaging a CVE, or preparing
+  evidence for an audit.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -53,18 +54,48 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 | Tool | Purpose | Example (runs as written) |
 |------|---------|---------|
-| `security_scanner.py` | Regex scan for secrets, SQL/command injection, XSS, path traversal (`--severity`, `--json`, `-o`, `-v`) | `python scripts/security_scanner.py assets/sample_app_flawed --severity high` |
-| `vulnerability_assessor.py` | Match dependency pins against the built-in advisory sample; risk score (`--severity`, `--json`, `-o`) | `python scripts/vulnerability_assessor.py assets/sample_app_flawed` |
-| `compliance_checker.py` | Code-evidence checklist per framework (`--framework soc2/pci-dss/hipaa/gdpr/all`, `--json`, `-o`) | `python scripts/compliance_checker.py assets/sample_app_sound --framework soc2` |
+| `security_scanner.py` | Regex scan for secrets, SQL/command injection, XSS, path traversal (`--severity`, `--format text\|json`, `-o`, `-v`) | `python3 scripts/security_scanner.py assets/sample_app_flawed --severity high` |
+| `vulnerability_assessor.py` | Match dependency pins against the bundled advisory sample (`--severity`, `--format`, `-o`) | `python3 scripts/vulnerability_assessor.py assets/sample_app_flawed` |
+| `compliance_checker.py` | Code-evidence checklist per framework (`--framework soc2/pci-dss/hipaa/gdpr/all`, `--format`, `-o`) | `python3 scripts/compliance_checker.py assets/sample_app_sound --framework soc2` |
 
-Exit codes: `security_scanner` and `vulnerability_assessor` exit `0` with no critical/high
-findings and `1` when any remain; `compliance_checker` exits `0` at a code-evidence score of
-70% or more and `1` below. All three exit `2` on bad input (target not found), so a typo in a
-CI gate fails loudly. With `--json`, progress text goes to stderr and stdout is pure JSON.
+`--json` remains as an alias for `--format json`; with JSON, progress text goes to stderr and
+stdout is pure JSON. Every finding quotes the offending line (secrets partly redacted), names the
+rule, and gives a concrete fix; the text report ends with at most three next actions and a
+`PASS` / `FIX n issues` verdict line.
 
-Samples: `assets/sample_app_flawed/` (hardcoded secret, %-formatted and f-string SQL,
-`os.system` concatenation, old pins) exits 1 on all three; `assets/sample_app_sound/` exits 0
-on all three (use `--framework soc2` for the checker).
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean: no finding at or above `--severity` (scanner, assessor), or every control has code evidence (checker) |
+| `1` | Findings to act on: any finding, vulnerable pin, or control with no code evidence |
+| `2` | Unusable input: path missing, no scannable files, no dependency files, unreadable manifest. One-line message on stderr, never a traceback |
+
+An empty directory is `2`, not a pass: nothing was read, so nothing was checked.
+
+### Real output
+
+```
+$ python3 scripts/security_scanner.py assets/sample_app_flawed
+Files scanned: 1 (unreadable/binary skipped: 0)
+Total findings: 5
+  [CRITICAL] Hardcoded Secret - Hardcoded password detected
+  File: app.py:5
+  Line: DB_PASSWORD = "hun***"
+  Fix:  Move the value to the environment, e.g. os.environ["NAME"] / process.env.NAME, and rotate the exposed credential.
+  ...
+FIX 5 issues
+```
+
+`python3 scripts/vulnerability_assessor.py assets/sample_app_flawed` reports
+`[CRITICAL] CVE-2020-14343 ... Pin: pyyaml==5.3 ... Fix: Upgrade pyyaml to 5.4 or later`.
+Packages with no concrete version (`latest`, `*`, bare names) are listed as not checked, never
+guessed. The bundled advisory list is a 14-package sample of NVD records (2020-2023), not a feed.
+There is no risk score; it could not tell a medium-only manifest from a clean one.
+
+Samples: `assets/sample_app_flawed/` exits 1 on all three; `assets/sample_app_sound/` exits 0
+(use `--framework soc2` for the checker); `assets/malformed_nosource/` and
+`assets/malformed_deps/` exit 2. `assets/contract.json` lists every run.
 
 ## References
 

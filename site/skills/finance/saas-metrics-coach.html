@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Saas Metrics Coach - Claude Skills</title>
-  <meta name="description" content="This skill should be used when the user asks to &quot;calculate MRR&quot;, &quot;analyze churn&quot;, &quot;compute SaaS metrics&quot;, &quot;do cohort retention analysis&quot;, &quot;calculate LTV or CAC&quot;, &quot;evaluate unit economics&quot;, or &quot;track s">
+  <meta name="description" content="Calculates MRR/ARR, churn and NRR from a subscription CSV, cohort retention from a user activity CSV, and LTV, CAC, LTV:CAC and payback from a metrics JSON, and says what to change. Use when the user ">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/finance/saas-metrics-coach.html">
   <meta property="og:title" content="Saas Metrics Coach - Claude Skills">
-  <meta property="og:description" content="This skill should be used when the user asks to &quot;calculate MRR&quot;, &quot;analyze churn&quot;, &quot;compute SaaS metrics&quot;, &quot;do cohort retention analysis&quot;, &quot;calculate LTV or CAC&quot;, &quot;evaluate unit economics&quot;, or &quot;track s">
+  <meta property="og:description" content="Calculates MRR/ARR, churn and NRR from a subscription CSV, cohort retention from a user activity CSV, and LTV, CAC, LTV:CAC and payback from a metrics JSON, and says what to change. Use when the user ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/finance/saas-metrics-coach.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Saas Metrics Coach", "description": "This skill should be used when the user asks to \"calculate MRR\", \"analyze churn\", \"compute SaaS metrics\", \"do cohort retention analysis\", \"calculate LTV or CAC\", \"evaluate unit economics\", or \"track subscription revenue growth\".", "applicationCategory": "Finance", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/finance/saas-metrics-coach.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Saas Metrics Coach", "description": "Calculates MRR/ARR, churn and NRR from a subscription CSV, cohort retention from a user activity CSV, and LTV, CAC, LTV:CAC and payback from a metrics JSON, and says what to change. Use when the user asks to \"calculate MRR\", \"analyze churn\", \"compute SaaS metrics\", \"do cohort retention analysis\", \"calculate LTV or CAC\", or \"evaluate unit economics\" and has their own data files.", "applicationCategory": "Finance", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/finance/saas-metrics-coach.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Saas Metrics Coach</h1>
-    <p class="page-subtitle">This skill should be used when the user asks to &quot;calculate MRR&quot;, &quot;analyze churn&quot;, &quot;compute SaaS metrics&quot;, &quot;do cohort retention analysis&quot;, &quot;calculate LTV or CAC&quot;, &quot;evaluate unit economics&quot;, or &quot;track subscription revenue growth&quot;.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Finance</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
+    <p class="page-subtitle">Calculates MRR/ARR, churn and NRR from a subscription CSV, cohort retention from a user activity CSV, and LTV, CAC, LTV:CAC and payback from a metrics JSON, and says what to change. Use when the user asks to &quot;calculate MRR&quot;, &quot;analyze churn&quot;, &quot;compute SaaS metrics&quot;, &quot;do cohort retention analysis&quot;, &quot;calculate LTV or CAC&quot;, or &quot;evaluate unit economics&quot; and has their own data files.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Finance</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">saas</span><span class="tag">mrr</span><span class="tag">arr</span><span class="tag">churn</span><span class="tag">cohort-analysis</span><span class="tag">ltv</span><span class="tag">cac</span><span class="tag">unit-economics</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Saas Metrics Coach (Finance domain).
 
-This skill should be used when the user asks to &quot;calculate MRR&quot;, &quot;analyze churn&quot;, &quot;compute SaaS metrics&quot;, &quot;do cohort retention analysis&quot;, &quot;calculate LTV or CAC&quot;, &quot;evaluate unit economics&quot;, or &quot;track subscription revenue growth&quot;.
+Calculates MRR/ARR, churn and NRR from a subscription CSV, cohort retention from a user activity CSV, and LTV, CAC, LTV:CAC and payback from a metrics JSON, and says what to change. Use when the user asks to &quot;calculate MRR&quot;, &quot;analyze churn&quot;, &quot;compute SaaS metrics&quot;, &quot;do cohort retention analysis&quot;, &quot;calculate LTV or CAC&quot;, or &quot;evaluate unit economics&quot; and has their own data files.
 
 Production-ready SaaS metrics toolkit for calculating MRR/ARR, analyzing cohort retention, and evaluating unit economics. Designed for SaaS founders, finance teams, and growth operators who need precise subscription revenue analysis without spreadsheet gymnastics. Before calculating, settle the inpu
 
@@ -426,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Saas Metrics Coach (Finance domain).
 
-This skill should be used when the user asks to &quot;calculate MRR&quot;, &quot;analyze churn&quot;, &quot;compute SaaS metrics&quot;, &quot;do cohort retention analysis&quot;, &quot;calculate LTV or CAC&quot;, &quot;evaluate unit economics&quot;, or &quot;track subscription revenue growth&quot;.
+Calculates MRR/ARR, churn and NRR from a subscription CSV, cohort retention from a user activity CSV, and LTV, CAC, LTV:CAC and payback from a metrics JSON, and says what to change. Use when the user asks to &quot;calculate MRR&quot;, &quot;analyze churn&quot;, &quot;compute SaaS metrics&quot;, &quot;do cohort retention analysis&quot;, &quot;calculate LTV or CAC&quot;, or &quot;evaluate unit economics&quot; and has their own data files.
 
 Production-ready SaaS metrics toolkit for calculating MRR/ARR, analyzing cohort retention, and evaluating unit economics. Designed for SaaS founders, finance teams, and growth operators who need precise subscription revenue analysis without spreadsheet gymnastics. Before calculating, settle the inpu
 
@@ -487,45 +489,71 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Calculate MRR, ARR, growth rate, and churn from subscription data
-python scripts/mrr_calculator.py subscriptions.csv
-
-# Run cohort retention analysis
-python scripts/cohort_analyzer.py users.csv --cohort-period monthly
-
-# Calculate LTV, CAC, LTV:CAC ratio, and payback period
-python scripts/unit_economics.py metrics.json
+python3 scripts/mrr_calculator.py assets/sample_subscriptions.csv --breakdown
+python3 scripts/cohort_analyzer.py assets/sample_cohorts.csv --cohort-period monthly
+python3 scripts/unit_economics.py assets/flawed_metrics.json
 ```
 
-## Tools Overview
+Real output (`unit_economics.py assets/flawed_metrics.json`, abridged):
 
-| Tool | Purpose | Input | Output |
-|------|---------|-------|--------|
-| `mrr_calculator.py` | MRR, ARR, growth rate, churn | CSV with subscription data | Revenue metrics + trends |
-| `cohort_analyzer.py` | Cohort retention analysis | CSV with user signup/activity data | Retention matrix + curves |
-| `unit_economics.py` | LTV, CAC, LTV:CAC, payback | JSON with acquisition/revenue data | Unit economics dashboard |
+```
+Churn used: 8.00% (churned_customers 32 / total_customers 400)
+CAC                    1,500.00
+LTV gross-margin adj.  350.00   (LTV:CAC 0.23x)
+CAC payback            53.60 months
+
+1. [ltv-cac] LTV:CAC 0.23x = LTV 350.00 / CAC 1,500.00 (loses money on each customer (below 1))
+   threshold: 3x (common rule of thumb, heuristic, varies by stage and segment)
+   fix: Reach 3x by cutting CAC to 116.67 (now 1,500.00) or cutting monthly churn to 0.62% (now 8.00%).
+FIX 3 issues
+```
+
+All three tools read your file, say how much of it they read, quote the numbers behind each
+finding, give a fix with a target value, and end with a verdict line (`PASS` or `FIX n issues`).
+Nothing is assumed: missing margin, churn or activity data stops the run instead of using a default.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `PASS`, no findings |
+| 1 | `FIX n issues`, findings to act on (includes rows that could not be read) |
+| 2 | `BLOCKED: &lt;reason&gt;` on stderr: file missing, empty, wrong shape, invalid number, no data in the period |
+
+All tools accept `--format text|json` (`--json` is an alias). JSON carries `read`, the metrics,
+`findings`, `next_actions` and `verdict`.
+
+## Tools
+
+| Tool | Input | Notes |
+|------|-------|-------|
+| `scripts/mrr_calculator.py FILE [--period YYYY-MM] [--breakdown] [--all-periods]` | CSV: `customer_id, plan, start_date` + `mrr` (or `amount_cents`/`amount`); optional `end_date, status` | Default period is the latest month in the file. Overlapping rows for one customer = plan change (latest start wins). A row is active up to, not including, `end_date`. Rows marked churned without `end_date` are not read and are reported. Rates are `n/a` when beginning MRR is 0. |
+| `scripts/cohort_analyzer.py FILE [--cohort-period weekly\|monthly\|quarterly] [--max-periods N]` | CSV: `user_id, signup_date` + one activity column (`activity_date`, `event_date`, `active_date`, `activity_month`, or `last_active_date`) | Event columns: active in each period with an event. `last_active_date`: assumed active continuously from signup to that date. Periods after the last date in the file are blank, not churn. Averages are weighted by cohort size. Month 1 and month 3 targets apply to monthly cohorts only. |
+| `scripts/unit_economics.py FILE [--discount-rate 0.10] [--interactive]` | JSON: `total_customers, new_customers, total_mrr, sales_marketing_spend, gross_margin` + `monthly_churn_rate` or `churned_customers` | Gross margin and churn are required, never defaulted. Zero churn gives `n/a` LTV instead of an invented cap. `spend` and `new_customers` must cover the same period. Add `net_new_mrr` for the magic number. |
+
+Samples for every tool are in `assets/` (sound, flawed, malformed); `assets/contract.json` lists the runs.
 
 ## Workflows
 
 ### Workflow 1: Monthly SaaS Health Check
 
 1. Export subscription data as CSV (columns: customer_id, plan, mrr, start_date, end_date)
-2. Run `mrr_calculator.py` to get current MRR, ARR, net new MRR, churn rate
-3. Run `cohort_analyzer.py` on user activity data to identify retention trends
-4. Run `unit_economics.py` to validate LTV:CAC ratio stays above 3:1
+2. Run `mrr_calculator.py subscriptions.csv` to get current MRR, ARR, net new MRR, churn rate
+3. Run `python3 scripts/cohort_analyzer.py users.csv` on user activity data to identify retention trends
+4. Run `python3 scripts/unit_economics.py metrics.json` to validate LTV:CAC ratio stays above 3:1
 5. Review output for warning flags (churn &gt; 5%, LTV:CAC &lt; 3, payback &gt; 18 months)
 
 ### Workflow 2: Investor Deck Preparation
 
-1. Run `mrr_calculator.py --format json` to get growth metrics for charts
-2. Run `cohort_analyzer.py --format json` for retention curves
-3. Run `unit_economics.py --format json` for unit economics summary
+1. Run `python3 scripts/mrr_calculator.py subscriptions.csv --all-periods --format json` to get growth metrics for charts
+2. Run `python3 scripts/cohort_analyzer.py users.csv --format json` for retention curves
+3. Run `python3 scripts/unit_economics.py metrics.json --format json` for unit economics summary
 4. Use JSON output to populate investor deck data points
 
 ### Workflow 3: Churn Investigation
 
-1. Run `mrr_calculator.py` with `--breakdown` to see churn by plan tier
-2. Run `cohort_analyzer.py` to identify which cohorts churn fastest
+1. Run `python3 scripts/mrr_calculator.py subscriptions.csv --breakdown` to see churn by plan tier
+2. Run `python3 scripts/cohort_analyzer.py users.csv` to identify which cohorts churn fastest
 3. Cross-reference cohort drop-off periods with product changes
 4. Identify if churn is concentrated in specific segments or time windows
 
@@ -552,14 +580,15 @@ See `references/saas-metrics-guide.md` for comprehensive framework details.
 customer_id,plan,mrr,start_date,end_date,status
 C001,pro,99.00,2025-01-15,,active
 C002,basic,29.00,2025-02-01,2025-08-15,churned
-C003,enterprise,499.00,2025-03-10,,active
+C002,pro,99.00,2025-03-01,,active
 ```
 
 ### Pattern: User Activity CSV Format
 ```csv
-user_id,signup_date,last_active_date,activity_month
-U001,2025-01-05,2025-06-15,2025-06
-U002,2025-01-12,2025-03-20,2025-03
+user_id,signup_date,activity_date
+U001,2025-01-05,2025-01-05
+U001,2025-01-05,2025-02-11
+U002,2025-01-12,2025-01-12
 ```
 
 ### Pattern: Unit Economics JSON Format
@@ -570,14 +599,12 @@ U002,2025-01-12,2025-03-20,2025-03
   &quot;new_customers&quot;: 150,
   &quot;churned_customers&quot;: 45,
   &quot;total_mrr&quot;: 89500.00,
-  &quot;arpu&quot;: 74.58,
   &quot;gross_margin&quot;: 0.82,
-  &quot;sales_marketing_spend&quot;: 45000.00,
-  &quot;monthly_churn_rate&quot;: 0.0375
+  &quot;sales_marketing_spend&quot;: 45000.00
 }
 ```
 
-### Healthy SaaS Benchmarks
+### Rule-of-thumb thresholds (heuristics, not sourced benchmarks)
 
 | Metric | Concerning | Acceptable | Strong |
 |--------|-----------|------------|--------|
@@ -605,7 +632,7 @@ U002,2025-01-12,2025-03-20,2025-03
 **Important Caveats:**
 - Data comes in as a CSV or JSON export prepared by the user. The tools do not convert currencies, so multi-currency MRR must be normalized before it is loaded.
 - Results depend on the churn definition, gross margin and discount rate supplied. Changing any of them changes LTV, payback and the health flags.
-- The benchmark thresholds (for example churn above 5% or LTV:CAC below 3:1) are general rules of thumb. They vary by segment, price point and stage.
+- The thresholds (for example churn above 5% or LTV:CAC below 3:1) are general rules of thumb. They vary by segment, price point and stage.
 
 ---
 
@@ -633,7 +660,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Saas Metrics Coach&quot;**
-   - Description: &quot;This skill should be used when the user asks to &quot;calculate MRR&quot;, &quot;analyze churn&quot;, &quot;compute SaaS metrics&quot;, &quot;do cohort retention analysis&quot;, &quot;calculate LTV or CAC&quot;, &quot;evaluate unit economics&quot;, or &quot;track subscription revenue growth&quot;.&quot;
+   - Description: &quot;Calculates MRR/ARR, churn and NRR from a subscription CSV, cohort retention from a user activity CSV, and LTV, CAC, LTV:CAC and payback from a metrics JSON, and says what to change. Use when the user asks to &quot;calculate MRR&quot;, &quot;analyze churn&quot;, &quot;compute SaaS metrics&quot;, &quot;do cohort retention analysis&quot;, &quot;calculate LTV or CAC&quot;, or &quot;evaluate unit economics&quot; and has their own data files.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -676,45 +703,71 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Calculate MRR, ARR, growth rate, and churn from subscription data
-python scripts/mrr_calculator.py subscriptions.csv
-
-# Run cohort retention analysis
-python scripts/cohort_analyzer.py users.csv --cohort-period monthly
-
-# Calculate LTV, CAC, LTV:CAC ratio, and payback period
-python scripts/unit_economics.py metrics.json
+python3 scripts/mrr_calculator.py assets/sample_subscriptions.csv --breakdown
+python3 scripts/cohort_analyzer.py assets/sample_cohorts.csv --cohort-period monthly
+python3 scripts/unit_economics.py assets/flawed_metrics.json
 ```
 
-## Tools Overview
+Real output (`unit_economics.py assets/flawed_metrics.json`, abridged):
 
-| Tool | Purpose | Input | Output |
-|------|---------|-------|--------|
-| `mrr_calculator.py` | MRR, ARR, growth rate, churn | CSV with subscription data | Revenue metrics + trends |
-| `cohort_analyzer.py` | Cohort retention analysis | CSV with user signup/activity data | Retention matrix + curves |
-| `unit_economics.py` | LTV, CAC, LTV:CAC, payback | JSON with acquisition/revenue data | Unit economics dashboard |
+```
+Churn used: 8.00% (churned_customers 32 / total_customers 400)
+CAC                    1,500.00
+LTV gross-margin adj.  350.00   (LTV:CAC 0.23x)
+CAC payback            53.60 months
+
+1. [ltv-cac] LTV:CAC 0.23x = LTV 350.00 / CAC 1,500.00 (loses money on each customer (below 1))
+   threshold: 3x (common rule of thumb, heuristic, varies by stage and segment)
+   fix: Reach 3x by cutting CAC to 116.67 (now 1,500.00) or cutting monthly churn to 0.62% (now 8.00%).
+FIX 3 issues
+```
+
+All three tools read your file, say how much of it they read, quote the numbers behind each
+finding, give a fix with a target value, and end with a verdict line (`PASS` or `FIX n issues`).
+Nothing is assumed: missing margin, churn or activity data stops the run instead of using a default.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `PASS`, no findings |
+| 1 | `FIX n issues`, findings to act on (includes rows that could not be read) |
+| 2 | `BLOCKED: &lt;reason&gt;` on stderr: file missing, empty, wrong shape, invalid number, no data in the period |
+
+All tools accept `--format text|json` (`--json` is an alias). JSON carries `read`, the metrics,
+`findings`, `next_actions` and `verdict`.
+
+## Tools
+
+| Tool | Input | Notes |
+|------|-------|-------|
+| `scripts/mrr_calculator.py FILE [--period YYYY-MM] [--breakdown] [--all-periods]` | CSV: `customer_id, plan, start_date` + `mrr` (or `amount_cents`/`amount`); optional `end_date, status` | Default period is the latest month in the file. Overlapping rows for one customer = plan change (latest start wins). A row is active up to, not including, `end_date`. Rows marked churned without `end_date` are not read and are reported. Rates are `n/a` when beginning MRR is 0. |
+| `scripts/cohort_analyzer.py FILE [--cohort-period weekly\|monthly\|quarterly] [--max-periods N]` | CSV: `user_id, signup_date` + one activity column (`activity_date`, `event_date`, `active_date`, `activity_month`, or `last_active_date`) | Event columns: active in each period with an event. `last_active_date`: assumed active continuously from signup to that date. Periods after the last date in the file are blank, not churn. Averages are weighted by cohort size. Month 1 and month 3 targets apply to monthly cohorts only. |
+| `scripts/unit_economics.py FILE [--discount-rate 0.10] [--interactive]` | JSON: `total_customers, new_customers, total_mrr, sales_marketing_spend, gross_margin` + `monthly_churn_rate` or `churned_customers` | Gross margin and churn are required, never defaulted. Zero churn gives `n/a` LTV instead of an invented cap. `spend` and `new_customers` must cover the same period. Add `net_new_mrr` for the magic number. |
+
+Samples for every tool are in `assets/` (sound, flawed, malformed); `assets/contract.json` lists the runs.
 
 ## Workflows
 
 ### Workflow 1: Monthly SaaS Health Check
 
 1. Export subscription data as CSV (columns: customer_id, plan, mrr, start_date, end_date)
-2. Run `mrr_calculator.py` to get current MRR, ARR, net new MRR, churn rate
-3. Run `cohort_analyzer.py` on user activity data to identify retention trends
-4. Run `unit_economics.py` to validate LTV:CAC ratio stays above 3:1
+2. Run `mrr_calculator.py subscriptions.csv` to get current MRR, ARR, net new MRR, churn rate
+3. Run `python3 scripts/cohort_analyzer.py users.csv` on user activity data to identify retention trends
+4. Run `python3 scripts/unit_economics.py metrics.json` to validate LTV:CAC ratio stays above 3:1
 5. Review output for warning flags (churn &gt; 5%, LTV:CAC &lt; 3, payback &gt; 18 months)
 
 ### Workflow 2: Investor Deck Preparation
 
-1. Run `mrr_calculator.py --format json` to get growth metrics for charts
-2. Run `cohort_analyzer.py --format json` for retention curves
-3. Run `unit_economics.py --format json` for unit economics summary
+1. Run `python3 scripts/mrr_calculator.py subscriptions.csv --all-periods --format json` to get growth metrics for charts
+2. Run `python3 scripts/cohort_analyzer.py users.csv --format json` for retention curves
+3. Run `python3 scripts/unit_economics.py metrics.json --format json` for unit economics summary
 4. Use JSON output to populate investor deck data points
 
 ### Workflow 3: Churn Investigation
 
-1. Run `mrr_calculator.py` with `--breakdown` to see churn by plan tier
-2. Run `cohort_analyzer.py` to identify which cohorts churn fastest
+1. Run `python3 scripts/mrr_calculator.py subscriptions.csv --breakdown` to see churn by plan tier
+2. Run `python3 scripts/cohort_analyzer.py users.csv` to identify which cohorts churn fastest
 3. Cross-reference cohort drop-off periods with product changes
 4. Identify if churn is concentrated in specific segments or time windows
 
@@ -741,14 +794,15 @@ See `references/saas-metrics-guide.md` for comprehensive framework details.
 customer_id,plan,mrr,start_date,end_date,status
 C001,pro,99.00,2025-01-15,,active
 C002,basic,29.00,2025-02-01,2025-08-15,churned
-C003,enterprise,499.00,2025-03-10,,active
+C002,pro,99.00,2025-03-01,,active
 ```
 
 ### Pattern: User Activity CSV Format
 ```csv
-user_id,signup_date,last_active_date,activity_month
-U001,2025-01-05,2025-06-15,2025-06
-U002,2025-01-12,2025-03-20,2025-03
+user_id,signup_date,activity_date
+U001,2025-01-05,2025-01-05
+U001,2025-01-05,2025-02-11
+U002,2025-01-12,2025-01-12
 ```
 
 ### Pattern: Unit Economics JSON Format
@@ -759,14 +813,12 @@ U002,2025-01-12,2025-03-20,2025-03
   &quot;new_customers&quot;: 150,
   &quot;churned_customers&quot;: 45,
   &quot;total_mrr&quot;: 89500.00,
-  &quot;arpu&quot;: 74.58,
   &quot;gross_margin&quot;: 0.82,
-  &quot;sales_marketing_spend&quot;: 45000.00,
-  &quot;monthly_churn_rate&quot;: 0.0375
+  &quot;sales_marketing_spend&quot;: 45000.00
 }
 ```
 
-### Healthy SaaS Benchmarks
+### Rule-of-thumb thresholds (heuristics, not sourced benchmarks)
 
 | Metric | Concerning | Acceptable | Strong |
 |--------|-----------|------------|--------|
@@ -794,7 +846,7 @@ U002,2025-01-12,2025-03-20,2025-03
 **Important Caveats:**
 - Data comes in as a CSV or JSON export prepared by the user. The tools do not convert currencies, so multi-currency MRR must be normalized before it is loaded.
 - Results depend on the churn definition, gross margin and discount rate supplied. Changing any of them changes LTV, payback and the health flags.
-- The benchmark thresholds (for example churn above 5% or LTV:CAC below 3:1) are general rules of thumb. They vary by segment, price point and stage.
+- The thresholds (for example churn above 5% or LTV:CAC below 3:1) are general rules of thumb. They vary by segment, price point and stage.
 
 ---
 
@@ -822,7 +874,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Saas Metrics Coach&quot;**
-   - Description: &quot;This skill should be used when the user asks to &quot;calculate MRR&quot;, &quot;analyze churn&quot;, &quot;compute SaaS metrics&quot;, &quot;do cohort retention analysis&quot;, &quot;calculate LTV or CAC&quot;, &quot;evaluate unit economics&quot;, or &quot;track subscription revenue growth&quot;.&quot;
+   - Description: &quot;Calculates MRR/ARR, churn and NRR from a subscription CSV, cohort retention from a user activity CSV, and LTV, CAC, LTV:CAC and payback from a metrics JSON, and says what to change. Use when the user asks to &quot;calculate MRR&quot;, &quot;analyze churn&quot;, &quot;compute SaaS metrics&quot;, &quot;do cohort retention analysis&quot;, &quot;calculate LTV or CAC&quot;, or &quot;evaluate unit economics&quot; and has their own data files.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -882,16 +934,28 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python finance/saas-metrics-coach/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code># Calculate MRR, ARR, growth rate, and churn from subscription data
-python scripts/mrr_calculator.py subscriptions.csv
-
-# Run cohort retention analysis
-python scripts/cohort_analyzer.py users.csv --cohort-period monthly
-
-# Calculate LTV, CAC, LTV:CAC ratio, and payback period
-python scripts/unit_economics.py metrics.json
+  <h2>Quick Start</h2><pre><code>python3 scripts/mrr_calculator.py assets/sample_subscriptions.csv --breakdown
+python3 scripts/cohort_analyzer.py assets/sample_cohorts.csv --cohort-period monthly
+python3 scripts/unit_economics.py assets/flawed_metrics.json
 </code></pre>
-  <h2>Related Skills in Finance</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/finance/business-investment-advisor.html" class="skill-card" style="text-decoration:none"><h3>Business Investment Advisor</h3><p>This skill should be used when the user asks to &quot;screen investments&quot;, &quot;analyze a portfolio&quot;,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/finance/financial-analyst.html" class="skill-card" style="text-decoration:none"><h3>Financial Analyst</h3><p>Performs financial ratio analysis, DCF valuation, budget variance analysis, and rolling forecast...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/finance/launch-economics.html" class="skill-card" style="text-decoration:none"><h3>Launch Economics</h3><p>Pre-launch unit economics, year-one cash model and a computed go/not-yet verdict for a new...</p></a></div>
+
+Real output (`unit_economics.py assets/flawed_metrics.json`, abridged):
+
+<pre><code>Churn used: 8.00% (churned_customers 32 / total_customers 400)
+CAC                    1,500.00
+LTV gross-margin adj.  350.00   (LTV:CAC 0.23x)
+CAC payback            53.60 months
+
+1. [ltv-cac] LTV:CAC 0.23x = LTV 350.00 / CAC 1,500.00 (loses money on each customer (below 1))
+   threshold: 3x (common rule of thumb, heuristic, varies by stage and segment)
+   fix: Reach 3x by cutting CAC to 116.67 (now 1,500.00) or cutting monthly churn to 0.62% (now 8.00%).
+FIX 3 issues
+</code></pre>
+
+All three tools read your file, say how much of it they read, quote the numbers behind each
+finding, give a fix with a target value, and end with a verdict line (`PASS` or `FIX n issues`).
+Nothing is assumed: missing margin, churn or activity data stops the run instead of using a default.
+  <h2>Related Skills in Finance</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/finance/business-investment-advisor.html" class="skill-card" style="text-decoration:none"><h3>Business Investment Advisor</h3><p>Screens and ranks investment opportunities, analyzes portfolio concentration and liquidity, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/finance/financial-analyst.html" class="skill-card" style="text-decoration:none"><h3>Financial Analyst</h3><p>Computes financial ratios, a DCF valuation, budget-vs-actual variances and a scenario forecast...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/finance/launch-economics.html" class="skill-card" style="text-decoration:none"><h3>Launch Economics</h3><p>Pre-launch unit economics, year-one cash model and a computed go/not-yet verdict for a new...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/finance/saas-metrics-coach/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

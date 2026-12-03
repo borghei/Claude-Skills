@@ -22,8 +22,8 @@ in chat, and every subsequent doc you write is written into a void. This skill t
 as an operational system with owners, freshness SLAs, and a measurable health score — not as
 a writing backlog.
 
-The core insight is that **deletion is the highest-value action available**. Most struggling
-knowledge bases need 30% fewer pages, not more pages.
+The core insight is that **deletion is the highest-value action available**. Struggling
+knowledge bases usually need fewer pages, not more (heuristic, not a measured figure).
 
 ## When to use this skill
 
@@ -123,8 +123,8 @@ nothing gets reviewed. Tier the SLA instead.
 | **Reference** | How-tos, tool guides, FAQs | 365 days | 540 days | Batch review annually |
 | **Archive** | Retros, past project docs, historical decisions | Never | Never | Mark archived; exclude from search and from the score |
 
-The single most valuable configuration change in most knowledge bases is moving 40% of pages
-into Archive and excluding them from search. Search quality is a ratio, and the denominator is
+A high-value configuration change is moving pages nobody maintains into Archive and excluding
+them from search; measure your own share with the auditor rather than assuming a number. Search quality is a ratio, and the denominator is
 usually the problem.
 
 ### Orphan triage [PROVEN]

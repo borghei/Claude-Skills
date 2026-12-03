@@ -413,6 +413,17 @@ class FixtureGenerator:
         else:
             return str(data)
 
+    @staticmethod
+    def _yaml_scalar(value: Any) -> str:
+        """A YAML-safe scalar: strings are double-quoted (JSON strings are valid YAML)."""
+        if value is None:
+            return "null"
+        if isinstance(value, bool):
+            return "true" if value else "false"
+        if isinstance(value, (int, float)):
+            return str(value)
+        return json.dumps(str(value), ensure_ascii=False)
+
     def _dict_to_yaml(self, data: Any, indent: int = 0) -> str:
         """Simple YAML generator."""
         lines = []
@@ -424,7 +435,7 @@ class FixtureGenerator:
                     lines.append(f"{indent_str}{key}:")
                     lines.append(self._dict_to_yaml(value, indent + 1))
                 else:
-                    lines.append(f"{indent_str}{key}: {value}")
+                    lines.append(f"{indent_str}{key}: {self._yaml_scalar(value)}")
 
         elif isinstance(data, list):
             for item in data:
@@ -432,9 +443,9 @@ class FixtureGenerator:
                     lines.append(f"{indent_str}-")
                     lines.append(self._dict_to_yaml(item, indent + 1))
                 else:
-                    lines.append(f"{indent_str}- {item}")
+                    lines.append(f"{indent_str}- {self._yaml_scalar(item)}")
 
         else:
-            return str(data)
+            return self._yaml_scalar(data)
 
         return "\n".join(lines)

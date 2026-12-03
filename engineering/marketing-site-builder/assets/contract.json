@@ -1,0 +1,320 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/copy_lint.py",
+      "args": [
+        "assets/sound_page.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/copy_lint.py",
+      "args": [
+        "assets/flawed_page.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/copy_lint.py",
+      "args": [
+        "assets/malformed_page.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/copy_lint.py",
+      "args": [
+        "assets/flawed_page.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/copy_devices.py",
+      "args": [
+        "assets/sound_page.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/copy_devices.py",
+      "args": [
+        "assets/flawed_page.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/copy_devices.py",
+      "args": [
+        "assets/malformed_page.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/copy_devices.py",
+      "args": [
+        "assets/flawed_page.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/consistency_check.py",
+      "args": [
+        "assets/sound_page.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/consistency_check.py",
+      "args": [
+        "assets/flawed_page.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/consistency_check.py",
+      "args": [
+        "assets/malformed_page.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/consistency_check.py",
+      "args": [
+        "assets/flawed_page.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/page_gate.py",
+      "args": [
+        "assets/sound_page.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/page_gate.py",
+      "args": [
+        "assets/flawed_page.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/page_gate.py",
+      "args": [
+        "assets/malformed_page.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/page_gate.py",
+      "args": [
+        "assets/flawed_page.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/access_links_check.py",
+      "args": [
+        "assets/sound_page.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/access_links_check.py",
+      "args": [
+        "assets/flawed_page.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/access_links_check.py",
+      "args": [
+        "assets/malformed_page.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/access_links_check.py",
+      "args": [
+        "assets/flawed_page.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/style_rules.py",
+      "args": [
+        "assets/sound_page.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/style_rules.py",
+      "args": [
+        "assets/flawed_page.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/style_rules.py",
+      "args": [
+        "assets/malformed_page.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/style_rules.py",
+      "args": [
+        "assets/flawed_page.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/finish_gate.py",
+      "args": [
+        "assets/sound_page.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/finish_gate.py",
+      "args": [
+        "assets/flawed_page.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/finish_gate.py",
+      "args": [
+        "assets/malformed_page.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/finish_gate.py",
+      "args": [
+        "assets/flawed_page.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/copy_lint.py",
+      "args": [
+        "assets/sound_page_de.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/copy_lint.py",
+      "args": [
+        "assets/malformed_draft.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/finish_gate.py",
+      "args": [
+        "assets/malformed_draft.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/page_gate.py",
+      "args": [
+        "assets/flawed_utility_page.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/consistency_check.py",
+      "args": [
+        "assets/flawed_utility_page.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/style_rules.py",
+      "args": [
+        "assets/flawed_utility_page.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/finish_gate.py",
+      "args": [
+        "assets/flawed_utility_page.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/copy_lint.py",
+      "args": [
+        "assets/malformed_nonsense.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/copy_devices.py",
+      "args": [
+        "assets/malformed_nonsense.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/finish_gate.py",
+      "args": [
+        "assets/malformed_nonsense.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/consistency_check.py",
+      "args": [
+        "assets/malformed_nonsense.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/style_rules.py",
+      "args": [
+        "assets/malformed_nonsense.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/consistency_check.py",
+      "args": [
+        "assets/malformed_draft.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/style_rules.py",
+      "args": [
+        "assets/malformed_draft.txt"
+      ],
+      "exit": 2
+    }
+  ]
+}

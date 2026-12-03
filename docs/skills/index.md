@@ -10,28 +10,28 @@ title: Skill Catalog
 
 | Domain | Skills | Tools | Page |
 |---|:---:|:---:|---|
-| **★ Project Management** (most-used) | **74** | **91** | **[View all](project-management.md)** |
-| Engineering | 100 | 309 | [View all](engineering.md) |
-| Marketing | 41 | 118+ | [View all](marketing.md) |
-| C-Level Advisory | 31 | 88+ | [View all](c-level.md) |
-| RA/QM & Compliance | 27 | 50+ | [View all](compliance.md) |
-| Business Growth | 21 | 61 | [View all](business.md#business-growth) |
-| Legal (Experimental) | 17 | 34 | [View all](legal.md) |
-| Product Team | 14 | 36 | [View all](product.md) |
-| Research (new) | 4 | 13 | [View all](research.md) |
-| Personal Productivity | 14 | 30+ | [View all](other.md) |
-| Vertical Advisors | 7 | — | [View all](other.md) |
-| Data & Analytics | 6 | 19 | [View all](other.md#data--analytics) |
-| Sales & Success | 5 | 15 | [View all](business.md#sales--success) |
-| HR & Operations | 4 | 12 | [View all](other.md#hr--operations) |
-| Documents | 4 | — | [View all](other.md) |
-| Business Operations (new) | 6 | 18 | [View all](business-operations.md) |
+| **★ Project Management** (most-used) | **74** | **94** | **[View all](project-management.md)** |
+| Engineering | 100 | 325 | [View all](engineering.md) |
+| Marketing | 41 | 133 | [View all](marketing.md) |
+| C-Level Advisory | 31 | 96 | [View all](c-level.md) |
+| RA/QM & Compliance | 27 | 56 | [View all](compliance.md) |
+| Business Growth | 21 | 69 | [View all](business.md#business-growth) |
+| Legal (Experimental) | 17 | 35 | [View all](legal.md) |
+| Product Team | 14 | 39 | [View all](product.md) |
+| Research (new) | 4 | 14 | [View all](research.md) |
+| Personal Productivity | 14 | 19 | [View all](other.md) |
+| Vertical Advisors | 7 | 7 | [View all](other.md) |
+| Data & Analytics | 6 | 24 | [View all](other.md#data--analytics) |
+| Sales & Success | 5 | 19 | [View all](business.md#sales--success) |
+| HR & Operations | 4 | 14 | [View all](other.md#hr--operations) |
+| Documents | 4 | 4 | [View all](other.md) |
+| Business Operations (new) | 6 | 21 | [View all](business-operations.md) |
 | Research Ops (new) | 5 | 16 | [View all](research-ops.md) |
-| Markdown & HTML (new) | 4 | 14 | [View all](markdown-html.md) |
+| Markdown & HTML (new) | 4 | 15 | [View all](markdown-html.md) |
 | Tools — LinkedIn suite (new) | 12 | 27 | [View all](tools.md) |
-| Finance | 4 | 12 | [View all](business.md#finance) |
+| Finance | 4 | 13 | [View all](business.md#finance) |
 | Workflow (meta-skills) | 3 | 4 | [View all](other.md) |
-| **Total** | **403** | **973** | |
+| **Total** | **403** | **1,044** | |
 
 ## Skill Package Structure
 

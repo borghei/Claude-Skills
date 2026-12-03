@@ -9,7 +9,7 @@ implementation matrix for compliance planning.
 Usage:
     python requirement_classifier.py --input requirements.json
     python requirement_classifier.py --text "Controllers must provide a privacy notice..."
-    python requirement_classifier.py --input requirements.json --json
+    python requirement_classifier.py --input requirements.json --format json
     python requirement_classifier.py --input requirements.json --output matrix.json
 
 Input JSON schema (list of requirements):
@@ -19,6 +19,10 @@ Input JSON schema (list of requirements):
 ]
 
 Or plain text with one requirement per line.
+
+Exit codes: 0 every requirement classified, 1 some requirement could not be classified
+or has no priority/deadline language, 2 unusable input.
+Type confidence is a keyword-hit heuristic (hits/3, capped at 1), not a probability.
 """
 
 import argparse
@@ -137,9 +141,9 @@ ENFORCEMENT_PATTERNS: Dict[str, List[str]] = {
 # Priority keywords
 PRIORITY_KEYWORDS: Dict[str, List[str]] = {
     "critical": [r"\bimmediately\b", r"\bwithout delay\b", r"\bprohibit\b", r"\bban\b"],
-    "high": [r"\bshall\b", r"\bmust\b", r"\brequired\b", r"\bmandatory\b"],
+    "high": [r"\bshall\s+not\b", r"\bmust\s+not\b", r"\bmay\s+not\b", r"\bshall\b", r"\bmust\b", r"\brequired\b", r"\bmandatory\b"],
     "medium": [r"\bshould\b", r"\bexpected\b", r"\brecommend\b"],
-    "low": [r"\bmay\b", r"\boptional\b", r"\bconsider\b"],
+    "low": [r"\bmay\b(?!\s+not\b)", r"\boptional\b", r"\bconsider\b"],
 }
 
 
@@ -157,7 +161,7 @@ def classify_type(text: str) -> Tuple[str, str, float]:
             scores[type_name] = score
             desc_map[type_name] = description
     if not scores:
-        return "general", "General requirement", 0.3
+        return "unclassified", "No type keyword matched", 0.0
     best = max(scores, key=scores.get)
     confidence = min(scores[best] / 3.0, 1.0)
     return best, desc_map[best], round(confidence, 2)
@@ -172,7 +176,7 @@ def classify_team(text: str) -> List[str]:
             if re.search(p, text_lower):
                 teams.append(team_name)
                 break
-    return teams if teams else ["compliance"]
+    return teams if teams else ["unassigned"]
 
 
 def classify_enforcement(text: str) -> List[str]:
@@ -194,7 +198,7 @@ def classify_priority(text: str) -> str:
         for p in patterns:
             if re.search(p, text_lower):
                 return priority
-    return "medium"
+    return "unspecified"
 
 
 def extract_deadline_indicators(text: str) -> Optional[str]:
@@ -221,7 +225,15 @@ def classify_requirement(req_id: str, text: str) -> Dict[str, Any]:
     priority = classify_priority(text)
     deadline = extract_deadline_indicators(text)
 
+    problems = []
+    if req_type == "unclassified":
+        problems.append(("unclassified-type", "No type keyword matched. Rewrite the requirement as who + shall/must + what action "
+                         "(e.g. 'The controller shall encrypt personal data at rest') and rerun."))
+    if priority == "unspecified":
+        problems.append(("no-modal-verb", "No shall/must/should/may found, so the strength of the duty is unknown. "
+                         "Check the source provision and add the operative verb it uses."))
     return {
+        "problems": [{"rule": r, "fix": f} for r, f in problems],
         "id": req_id,
         "text": text.strip(),
         "classification": {
@@ -231,7 +243,7 @@ def classify_requirement(req_id: str, text: str) -> Dict[str, Any]:
         },
         "implementation": {
             "teams": teams,
-            "primary_team": teams[0] if teams else "compliance",
+            "primary_team": teams[0],
         },
         "enforcement": {
             "mechanisms": enforcement,
@@ -247,19 +259,20 @@ def parse_input(text: str) -> List[Dict[str, str]]:
     if text.startswith("["):
         try:
             data = json.loads(text)
-            if isinstance(data, list):
-                result = []
-                for i, item in enumerate(data):
-                    if isinstance(item, dict):
-                        req_id = item.get("id", f"R-{i+1:03d}")
-                        req_text = item.get("text", str(item))
-                    else:
-                        req_id = f"R-{i+1:03d}"
-                        req_text = str(item)
-                    result.append({"id": req_id, "text": req_text})
-                return result
-        except json.JSONDecodeError:
-            pass
+        except json.JSONDecodeError as e:
+            raise ValueError(f"input starts with '[' but is not valid JSON ({e.msg} at line {e.lineno})")
+        result = []
+        for i, item in enumerate(data):
+            if isinstance(item, dict):
+                req_id = str(item.get("id", f"R-{i+1:03d}"))
+                req_text = item.get("text")
+            else:
+                req_id = f"R-{i+1:03d}"
+                req_text = item
+            if not isinstance(req_text, str) or not req_text.strip():
+                raise ValueError(f"item {i+1} has no 'text' string")
+            result.append({"id": req_id, "text": req_text})
+        return result
     # Plain text: one requirement per line
     lines = [line.strip() for line in text.split("\n") if line.strip()]
     return [{"id": f"R-{i+1:03d}", "text": line} for i, line in enumerate(lines)]
@@ -326,55 +339,83 @@ def format_human_report(classified: List[Dict], summary: Dict) -> str:
     return "\n".join(lines)
 
 
+def fail(msg: str) -> None:
+    print(f"BLOCKED: {msg}")
+    sys.exit(2)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Classify statutory requirements by type, team, enforcement, and priority."
+        description="Classify statutory requirements by type, team, enforcement, and priority. "
+                    "Exit 0 clean, 1 unclassifiable requirements, 2 unusable input."
     )
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="Path to requirements file (JSON or text)")
     parser.add_argument("--input", "-i", type=str, help="Path to requirements file (JSON or text)")
-    parser.add_argument("--text", "-t", type=str, help="Inline requirement text")
-    parser.add_argument("--output", "-o", type=str, help="Path to save output (JSON)")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
+    parser.add_argument("--text", "-t", type=str, help="Inline requirement text (one per line)")
+    parser.add_argument("--output", "-o", type=str, help="Also save the JSON result to this path")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
 
-    if not args.input and not args.text:
-        parser.print_help()
-        sys.exit(1)
-
+    path = args.input or args.input_pos
+    if not path and args.text is None:
+        fail("no input; give a file path, --input or --text")
     try:
-        if args.input:
-            with open(args.input, "r", encoding="utf-8") as f:
+        if path:
+            with open(path, "r", encoding="utf-8") as f:
                 raw = f.read()
         else:
             raw = args.text
-
-        if not raw or not raw.strip():
-            print("Error: Empty input.", file=sys.stderr)
-            sys.exit(1)
-
+    except FileNotFoundError:
+        fail(f"file not found: {path}")
+    except (OSError, UnicodeDecodeError) as e:
+        fail(f"cannot read {path}: {e}")
+    if not raw.strip():
+        fail("input is empty")
+    try:
         requirements = parse_input(raw)
-        classified = [classify_requirement(r["id"], r["text"]) for r in requirements]
-        summary = compute_matrix_summary(classified)
+    except ValueError as e:
+        fail(str(e))
+    if not requirements:
+        fail("no requirements found")
 
-        result = {
-            "summary": summary,
-            "requirements": classified,
-        }
+    classified = [classify_requirement(r["id"], r["text"]) for r in requirements]
+    if all(c["classification"]["type"] == "unclassified" and c["priority"] == "unspecified" for c in classified):
+        fail("none of the lines contain requirement language (no type keyword and no shall/must/should/may)")
+    summary = compute_matrix_summary(classified)
+    problems = [(c["id"], c["text"], p) for c in classified for p in c["problems"]]
+    verdict = "PASS" if not problems else f"FIX {len(problems)} issues"
+    result = {
+        "verdict": verdict,
+        "read": {"requirements": len(classified)},
+        "summary": summary,
+        "findings": [{"id": i, "quote": t[:300], **p} for i, t, p in problems],
+        "requirements": classified,
+        "next_actions": list(dict.fromkeys(p["fix"] for _, _, p in problems))[:3],
+    }
 
-        if args.output:
+    if args.output:
+        try:
             with open(args.output, "w", encoding="utf-8") as f:
                 json.dump(result, f, indent=2, ensure_ascii=False)
-            print(f"Matrix saved to {args.output}")
-        elif args.json:
-            print(json.dumps(result, indent=2, ensure_ascii=False))
-        else:
-            print(format_human_report(classified, summary))
+        except OSError as e:
+            fail(f"cannot write {args.output}: {e}")
 
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
-    except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+    if args.format == "json" or args.json:
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    else:
+        print(format_human_report(classified, summary))
+        if problems:
+            print("\n--- FINDINGS ---")
+            for i, (rid, t, p) in enumerate(problems, 1):
+                print(f"  [{i}] {rid} {p['rule']}")
+                print(f"      Quote: {t[:150]}")
+                print(f"      Fix:   {p['fix']}")
+            print("\n--- NEXT ACTIONS (max 3) ---")
+            for i, a in enumerate(result["next_actions"], 1):
+                print(f"  {i}. {a}")
+        print(f"\n{verdict}  (read {len(classified)} requirements)")
+    sys.exit(1 if problems else 0)
 
 
 if __name__ == "__main__":

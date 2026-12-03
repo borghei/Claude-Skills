@@ -1,0 +1,6 @@
+{"name": "Q2 Product Launch", "objective": "Generate 500 qualified leads for the new product by 2027-05-12",
+ "objective_type": "leads", "audience": "Mid-market SaaS product managers in the US and UK",
+ "budget": 25000, "currency": "USD", "duration_weeks": 6, "start_date": "2027-04-01",
+ "channels": ["paid_search", "email", "content"], "channel_weights": {"paid_search": 5, "email": 1, "content": 2},
+ "segments": ["Product managers", "Engineering leaders"],
+ "kpis": ["500 qualified leads", "Cost per lead under 50 USD"]}

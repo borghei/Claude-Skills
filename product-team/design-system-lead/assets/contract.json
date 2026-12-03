@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/adoption_analyzer.py",
+      "args": [
+        "assets/sample_adoption.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/adoption_analyzer.py",
+      "args": [
+        "assets/flawed_adoption.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/adoption_analyzer.py",
+      "args": [
+        "assets/malformed_adoption.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/adoption_analyzer.py",
+      "args": [
+        "assets/flawed_adoption.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/token_gen.py",
+      "args": [
+        "--color",
+        "#0066CC"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/token_gen.py",
+      "args": [
+        "--color",
+        "#FFD60A"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/token_gen.py",
+      "args": [
+        "--color",
+        "nonsense"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/token_gen.py",
+      "args": [
+        "--color",
+        "#0066CC",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/token_gen.py",
+      "args": [
+        "--color",
+        "#0066CC",
+        "--format",
+        "css",
+        "--output",
+        "out"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/component_scaffold.py",
+      "args": [
+        "--name",
+        "Button",
+        "--category",
+        "primitive"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/component_scaffold.py",
+      "args": [
+        "--name",
+        "DataTable",
+        "--category",
+        "pattern",
+        "--variants",
+        "default,compact"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/component_scaffold.py",
+      "args": [
+        "--name",
+        "button",
+        "--category",
+        "primitive"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/component_scaffold.py",
+      "args": [
+        "--name",
+        "Modal",
+        "--category",
+        "composite",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

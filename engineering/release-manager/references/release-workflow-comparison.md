@@ -268,7 +268,7 @@ git checkout -b release/2.3.0
 # Version management
 echo "2.3.0" > VERSION
 npm version 2.3.0 --no-git-tag-version
-python setup.py --version 2.3.0
+python3 setup.py --version 2.3.0
 
 # Changelog generation
 git log --oneline release/2.2.0..HEAD --pretty=format:"%s" > CHANGELOG_DRAFT.md

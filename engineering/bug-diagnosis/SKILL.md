@@ -1,8 +1,9 @@
 ---
 name: bug-diagnosis
 description: >
-  Find the root cause of hard bugs with a fast pass/fail repro, ranked falsifiable
-  hypotheses and bisection. Use when a bug resists quick fixes, a failure is
+  Validates a bug diagnosis log (repro gate, falsifiable hypotheses, one-variable
+  experiments, regression test) and ranks what to test next; scans logs for secrets
+  and writes redacted copies. Use when a bug resists quick fixes, a failure is
   intermittent, or a regression needs tracing to its cause.
 license: MIT + Commons Clause
 metadata:
@@ -57,11 +58,11 @@ Ask about the two or three inputs that matter most for this request, not the who
 ```bash
 # Validate a diagnosis log and see which hypothesis to test next
 python3 engineering/bug-diagnosis/scripts/hypothesis_log.py \
-  --input engineering/bug-diagnosis/assets/sample_diagnosis_log_passing.json
+  engineering/bug-diagnosis/assets/sound_diagnosis_log.json
 
 # Check a log file for secrets before pasting it anywhere
 python3 engineering/bug-diagnosis/scripts/redact_scan.py \
-  --paths engineering/bug-diagnosis/assets/sample_debug_log.txt --pii
+  engineering/bug-diagnosis/assets/flawed_debug_log.txt --pii
 ```
 
 ## Workflows
@@ -82,14 +83,14 @@ Validation checkpoint: the signal is one command, asserts the symptom, red on 3+
 ### Workflow 2 — Hypothesise, rank, test one at a time [PROVEN]
 
 1. Write 3–5 hypotheses before testing any, each naming a mechanism and a prediction in the form "if X is the cause, then changing Y makes the symptom disappear".
-2. Give each a prior (0–1) and an experiment cost in minutes. Record them in a diagnosis log JSON (shape: `assets/sample_diagnosis_log_passing.json`).
+2. Give each a prior (0–1) and an experiment cost in minutes. Record them in a diagnosis log JSON (shape: `assets/sound_diagnosis_log.json`).
 3. Show the ranked list to the reporter before testing; their context often re-ranks it.
 4. Run the validator. It ranks open hypotheses by prior ÷ cost and rejects vague predictions, multi-variable experiments and confirmations with no evidence.
 5. Run the top experiment, record the result and evidence, re-run the validator, repeat.
 
 ```bash
 python3 engineering/bug-diagnosis/scripts/hypothesis_log.py \
-  --input engineering/bug-diagnosis/assets/sample_diagnosis_log.json --format text
+  engineering/bug-diagnosis/assets/flawed_diagnosis_log.json --format text
 ```
 
 The sample is deliberately flawed (2 runs, no symptom assertion, a vague confirmed hypothesis, a two-variable experiment) and exits 1.
@@ -111,10 +112,10 @@ The sample is deliberately flawed (2 runs, no symptom assertion, a vague confirm
 
 ```bash
 python3 engineering/bug-diagnosis/scripts/redact_scan.py \
-  --paths engineering/bug-diagnosis/assets/sample_debug_log.txt --pii --format json
+  engineering/bug-diagnosis/assets/flawed_debug_log.txt --pii --format json
 ```
 
-`--write-redacted` writes `<name>.redacted<ext>` beside each input, replacing each secret with a typed placeholder such as `<REDACTED:jwt>`. Findings print a four-character masked preview, never the value.
+`--out-dir redacted` writes `<name>.redacted<ext>` copies into that directory (`--write-redacted` alone uses `./redacted`), replacing each secret with a typed placeholder such as `<REDACTED:jwt>`. Findings print a four-character masked preview, never the value.
 
 ### Workflow 5 — Fix, regression test, clean up [PROVEN]
 
@@ -172,7 +173,7 @@ Rank by prior ÷ experiment cost, not by prior alone. A 0.4 cause checked in 5 m
 ### Pasting Raw Logs
 **Mistake:** Pasting a full debug log, request dump or environment printout into a ticket, chat or assistant session.
 **Why it happens:** The log looks harmless at a glance and redacting feels slow.
-**Instead:** Run `redact_scan.py --pii --write-redacted`, read the copy, and quote only the lines that carry the signal. Read secrets from environment variables inside the repro so they never reach output.
+**Instead:** Run `redact_scan.py --pii --out-dir redacted`, read the copy, and quote only the lines that carry the signal. Read secrets from environment variables inside the repro so they never reach output.
 
 ### The Regression Test That Never Failed
 **Mistake:** Writing the test after the fix, watching it pass, and assuming it guards the bug.
@@ -188,7 +189,7 @@ Rank by prior ÷ experiment cost, not by prior alone. A 0.4 cause checked in 5 m
 | `scripts/hypothesis_log.py` | Gate a diagnosis log: repro quality, falsifiable predictions, one-variable experiments, stop rule, fix completeness; rank open hypotheses by prior ÷ cost | 0 pass, 1 gate failures, 2 unreadable input |
 | `scripts/redact_scan.py` | Detect secrets (keys, tokens, JWTs, auth/cookie headers, URL credentials, secret assignments, high-entropy blobs) and optional PII; write redacted copies | 0 clean, 1 findings, 2 read error |
 
-Both take `--format text|json`. Thresholds are flags: `--max-runtime`, `--min-red-rate`, `--min-hypotheses`, `--stop-after`, `--min-entropy`.
+Both take positional input (or `--input` / `--paths`) and `--format text|json` (`--json` is an alias). Thresholds are flags: `--max-runtime`, `--min-red-rate`, `--min-hypotheses`, `--stop-after`, `--min-entropy`.
 
 ### Reference Documentation
 
@@ -198,9 +199,34 @@ Both take `--format text|json`. Thresholds are flags: `--max-runtime`, `--min-re
 | `references/bisection-instrumentation-redaction.md` | Commit, input and config bisection; hypothesis fields; instrumentation rules; redaction coverage table; stop rules; regression-test procedure |
 | `assets/diagnosis-log-template.md` | Human-readable diagnosis log to fill in and attach to the ticket |
 | `assets/repro-script-template.sh` | Signal skeleton with 0 / 1 / 125 exit contract for `git bisect run` |
-| `assets/sample_diagnosis_log.json` | Deliberately flawed log — validator exits 1 |
-| `assets/sample_diagnosis_log_passing.json` | Well-formed log — validator exits 0 and ranks H1 first |
-| `assets/sample_debug_log.txt` | Log with placeholder credentials and PII — scanner exits 1 |
+| `assets/flawed_diagnosis_log.json` | Deliberately flawed log, validator exits 1 |
+| `assets/sound_diagnosis_log.json` | Well-formed log, validator exits 0 and ranks H1 first |
+| `assets/flawed_debug_log.txt` | Log with placeholder credentials and PII, scanner exits 1 |
+| `assets/sound_debug_log.txt` | Clean log, scanner exits 0 |
+| `assets/malformed_*` | Not a diagnosis log / empty log, both tools exit 2 |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
+
+### Exit codes
+
+| Code | `hypothesis_log.py` | `redact_scan.py` |
+|------|---------------------|------------------|
+| 0 | log passes the gate | nothing found |
+| 1 | gate failures (each finding carries a fix) | secrets or PII found |
+| 2 | unreadable file, bad field types, or JSON that is not a diagnosis log | missing, empty or binary file, or no files in a directory |
+
+A hypothesis with no `prior` or no `cost_minutes` is an error and is left out of the ranking; nothing is defaulted.
+
+### Real output
+
+```
+$ python3 engineering/bug-diagnosis/scripts/hypothesis_log.py engineering/bug-diagnosis/assets/flawed_diagnosis_log.json
+Diagnosis log: Checkout total off by one cent for carts with three or more discounted items
+Verdict: FAIL  (10 error(s), 3 warning(s); read 2 hypotheses, 2 experiments)
+  [ERROR] repro.runs: loop executed 2 time(s); run it at least 3 times
+          fix: run the repro command 3+ times and record runs and red_runs
+  [ERROR] hypothesis H1: prediction 'Rounding is probably involved' is not in 'if <cause> then <observable>' form
+          fix: rewrite as: If <mechanism> is the cause, then <change> makes the symptom disappear
+```
 
 ## Scope & Limitations
 

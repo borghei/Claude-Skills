@@ -1,0 +1,41 @@
+{
+  "app_name": "Trailhead",
+  "platforms": [
+    "iOS",
+    "iPadOS"
+  ],
+  "screens": [
+    {
+      "name": "Home",
+      "navigation_type": "tab",
+      "uses_dynamic_type": true,
+      "uses_semantic_colors": true,
+      "respects_safe_area": true,
+      "smallest_touch_target_pt": 44,
+      "dark_mode_tested": true,
+      "rtl_tested": true,
+      "haptics_used": true,
+      "uses_native_components": true,
+      "custom_back_gesture": false,
+      "hamburger_menu_on_iphone": false,
+      "uses_sf_symbols": true,
+      "blocks_system_gestures": false
+    },
+    {
+      "name": "Trail detail",
+      "navigation_type": "push",
+      "uses_dynamic_type": true,
+      "uses_semantic_colors": true,
+      "respects_safe_area": true,
+      "smallest_touch_target_pt": 48,
+      "dark_mode_tested": true,
+      "rtl_tested": true,
+      "haptics_used": true,
+      "uses_native_components": true,
+      "custom_back_gesture": false,
+      "hamburger_menu_on_iphone": false,
+      "uses_sf_symbols": true,
+      "blocks_system_gestures": false
+    }
+  ]
+}

@@ -1,453 +1,335 @@
 #!/usr/bin/env python3
-"""
-Legal Meeting Action Item Tracker
+"""Legal meeting action item tracker.
 
-Manages action items from legal meetings with CRUD operations,
-priority levels, ownership, and status dashboard.
+Stores action items in a JSON file (default ./action_items.json) and reports what needs
+follow-up. Exit codes: 0 clean, 1 findings (overdue / stale / bad deadline items),
+2 unusable input (missing or corrupt storage file, bad date, unknown id).
 
 Usage:
-    python action_item_tracker.py add --title "Draft NDA" --owner "Jane" --priority high --deadline 2026-04-20
-    python action_item_tracker.py list --filter-status open --filter-priority high
-    python action_item_tracker.py complete --id 3
-    python action_item_tracker.py dashboard --json
+    action_item_tracker.py add --title "Draft NDA" --owner Jane --priority high --deadline 2026-04-20
+    action_item_tracker.py list --filter-status open
+    action_item_tracker.py complete --id 3
+    action_item_tracker.py dashboard --storage items.json --format json
 """
 
 import argparse
 import json
 import os
 import sys
-from datetime import datetime
-from typing import Any, Dict, List, Optional
-
+from datetime import date, datetime
+from typing import Any, Dict, List
 
 STORAGE_FILE = "action_items.json"
 VALID_STATUSES = ["open", "in-progress", "complete"]
 VALID_PRIORITIES = ["high", "medium", "low"]
+REQUIRED = ["id", "title", "owner", "priority", "deadline", "status"]
+# Follow-up cadence (days since last update) from this skill's own SKILL.md policy; a heuristic, not a legal rule.
+CADENCE_DAYS = {"high": 1, "medium": 7, "low": 30}
+# Escalate after this many missed cadence periods (policy in SKILL.md: high 2 days, medium 1 week, low 1 month).
+ESCALATE_AFTER = {"high": 2, "medium": 7, "low": 30}
 
 
-def load_items(filepath: str) -> List[Dict[str, Any]]:
-    """Load action items from storage file."""
+class Unusable(Exception):
+    """Input the tool cannot work with (exit 2)."""
+
+
+def parse_date(value: Any, label: str) -> date:
+    try:
+        return datetime.strptime(str(value), "%Y-%m-%d").date()
+    except ValueError:
+        raise Unusable(f"{label} {value!r} is not a valid YYYY-MM-DD date")
+
+
+def load_items(filepath: str, must_exist: bool) -> List[Dict[str, Any]]:
     if not os.path.exists(filepath):
+        if must_exist:
+            raise Unusable(f"storage file not found: {filepath} (create items with the 'add' command first)")
         return []
     try:
-        with open(filepath, "r") as f:
-            data = json.load(f)
-            return data if isinstance(data, list) else []
-    except (json.JSONDecodeError, IOError):
-        return []
+        with open(filepath, "r", encoding="utf-8") as f:
+            raw = f.read()
+    except (OSError, UnicodeDecodeError) as e:
+        raise Unusable(f"cannot read {filepath}: {e}")
+    if not raw.strip():
+        raise Unusable(f"{filepath} is empty; expected a JSON list of action items")
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise Unusable(f"{filepath} is not valid JSON ({e.msg} at line {e.lineno}); refusing to overwrite it")
+    if not isinstance(data, list):
+        raise Unusable(f"{filepath} must hold a JSON list of action items, found {type(data).__name__}")
+    seen = set()
+    for i, item in enumerate(data):
+        if not isinstance(item, dict):
+            raise Unusable(f"{filepath}: entry {i} is not an object")
+        missing = [k for k in REQUIRED if k not in item]
+        if missing:
+            raise Unusable(f"{filepath}: entry {i} is missing {', '.join(missing)}")
+        if item["status"] not in VALID_STATUSES:
+            raise Unusable(f"{filepath}: entry {i} has status {item['status']!r}; expected one of {VALID_STATUSES}")
+        if item["priority"] not in VALID_PRIORITIES:
+            raise Unusable(f"{filepath}: entry {i} has priority {item['priority']!r}; expected one of {VALID_PRIORITIES}")
+        if not isinstance(item["id"], int) or item["id"] in seen:
+            raise Unusable(f"{filepath}: entry {i} has a missing, non-integer or duplicate id")
+        seen.add(item["id"])
+    return data
 
 
 def save_items(items: List[Dict[str, Any]], filepath: str) -> None:
-    """Save action items to storage file."""
-    with open(filepath, "w") as f:
+    with open(filepath, "w", encoding="utf-8") as f:
         json.dump(items, f, indent=2)
 
 
-def next_id(items: List[Dict[str, Any]]) -> int:
-    """Get next available ID."""
-    if not items:
-        return 1
-    return max(item.get("id", 0) for item in items) + 1
+def stamp(today: date) -> str:
+    return today.strftime("%Y-%m-%d")
 
 
-def is_overdue(deadline: str) -> bool:
-    """Check if a deadline has passed."""
-    try:
-        dl = datetime.strptime(deadline, "%Y-%m-%d")
-        return dl.date() < datetime.now().date()
-    except (ValueError, TypeError):
-        return False
-
-
-def get_effective_status(item: Dict[str, Any]) -> str:
-    """Get effective status (marks as overdue if deadline passed and not complete)."""
+def effective_status(item: Dict[str, Any], today: date) -> str:
     if item["status"] == "complete":
         return "complete"
-    if is_overdue(item.get("deadline", "")):
-        return "overdue"
+    try:
+        if datetime.strptime(str(item["deadline"]), "%Y-%m-%d").date() < today:
+            return "overdue"
+    except ValueError:
+        return "bad-deadline"
     return item["status"]
 
 
-def add_item(args: argparse.Namespace, filepath: str) -> Dict[str, Any]:
-    """Add a new action item."""
-    items = load_items(filepath)
-    new_id = next_id(items)
+def find_item(items: List[Dict[str, Any]], item_id: int) -> Dict[str, Any]:
+    for it in items:
+        if it["id"] == item_id:
+            return it
+    raise Unusable(f"item id {item_id} not found (ids present: {[i['id'] for i in items] or 'none'})")
 
-    item: Dict[str, Any] = {
-        "id": new_id,
-        "title": args.title,
-        "owner": args.owner,
-        "priority": args.priority,
-        "deadline": args.deadline,
-        "status": "open",
-        "meeting": getattr(args, "meeting", None) or "",
-        "notes": getattr(args, "notes", None) or "",
-        "created": datetime.now().strftime("%Y-%m-%d %H:%M"),
-        "updated": datetime.now().strftime("%Y-%m-%d %H:%M"),
-        "completed_date": None,
-    }
 
+def analyse(items: List[Dict[str, Any]], today: date) -> List[Dict[str, Any]]:
+    """Findings for open items: overdue, unparseable deadline, stale follow-up."""
+    findings: List[Dict[str, Any]] = []
+    for it in items:
+        if it["status"] == "complete":
+            continue
+        ref = f"#{it['id']} \"{it['title']}\" (owner {it['owner']}, {it['priority']})"
+        eff = effective_status(it, today)
+        if eff == "bad-deadline":
+            findings.append({"id": it["id"], "rule": "deadline-unparseable", "threshold": "YYYY-MM-DD",
+                             "quote": f"deadline={it['deadline']!r}", "item": ref,
+                             "fix": f"python3 scripts/action_item_tracker.py update --id {it['id']} --deadline YYYY-MM-DD"})
+            continue
+        if eff == "overdue":
+            days = (today - datetime.strptime(it["deadline"], "%Y-%m-%d").date()).days
+            findings.append({"id": it["id"], "rule": "overdue", "threshold": "deadline before today",
+                             "quote": f"deadline {it['deadline']} is {days} day(s) past", "item": ref,
+                             "fix": (f"Escalate to the meeting owner, then run: complete --id {it['id']} "
+                                     f"or update --id {it['id']} --deadline <new date> --notes \"<why>\"")})
+        upd = str(it.get("updated", ""))[:10]
+        try:
+            idle = (today - datetime.strptime(upd, "%Y-%m-%d").date()).days
+        except ValueError:
+            idle = None
+        if idle is not None and idle > ESCALATE_AFTER[it["priority"]]:
+            findings.append({"id": it["id"], "rule": "stale-follow-up",
+                             "threshold": f"{it['priority']} items need an update within {ESCALATE_AFTER[it['priority']]} day(s) (SKILL.md cadence, heuristic)",
+                             "quote": f"last updated {upd}, {idle} day(s) ago", "item": ref,
+                             "fix": f"Chase {it['owner']}, then record it: update --id {it['id']} --notes \"<status as of {stamp(today)}>\""})
+    order = {"overdue": 0, "deadline-unparseable": 1, "stale-follow-up": 2}
+    prio = {"high": 0, "medium": 1, "low": 2}
+    by_id = {i["id"]: i for i in items}
+    findings.sort(key=lambda f: (prio[by_id[f["id"]]["priority"]], order[f["rule"]], f["id"]))
+    return findings
+
+
+def next_actions(findings: List[Dict[str, Any]]) -> List[str]:
+    return [f"{f['item']}: {f['fix']}" for f in findings[:3]]
+
+
+def cmd_add(args, items, today):
+    parse_date(args.deadline, "--deadline")
+    new_id = max([i["id"] for i in items], default=0) + 1
+    item = {"id": new_id, "title": args.title, "owner": args.owner, "priority": args.priority,
+            "deadline": args.deadline, "status": "open", "meeting": args.meeting or "",
+            "notes": args.notes or "", "created": stamp(today), "updated": stamp(today), "completed_date": None}
     items.append(item)
-    save_items(items, filepath)
+    save_items(items, args.storage)
+    return {"action": "add", "verdict": f"PASS: item #{new_id} added", "item": item,
+            "total_items": len(items), "findings": []}, 0
 
-    return {"action": "add", "item": item, "total_items": len(items)}
 
-
-def list_items(args: argparse.Namespace, filepath: str) -> Dict[str, Any]:
-    """List action items with optional filters."""
-    items = load_items(filepath)
-
-    filter_status = getattr(args, "filter_status", "all") or "all"
-    filter_priority = getattr(args, "filter_priority", "all") or "all"
-    filter_owner = getattr(args, "filter_owner", None)
-
-    filtered = []
-    for item in items:
-        eff_status = get_effective_status(item)
-
-        # Status filter
-        if filter_status != "all":
-            if filter_status == "overdue":
-                if eff_status != "overdue":
-                    continue
-            elif filter_status == "open":
-                if eff_status not in ("open", "overdue"):
-                    continue
-            elif eff_status != filter_status and item["status"] != filter_status:
-                continue
-
-        # Priority filter
-        if filter_priority != "all" and item["priority"] != filter_priority:
+def cmd_list(args, items, today):
+    if not items:
+        raise Unusable(f"{args.storage} holds no action items; nothing to report")
+    shown = []
+    for it in items:
+        eff = effective_status(it, today)
+        fs = args.filter_status
+        if fs == "overdue" and eff != "overdue":
             continue
-
-        # Owner filter
-        if filter_owner and item["owner"].lower() != filter_owner.lower():
+        if fs == "open" and eff not in ("open", "overdue"):
             continue
-
-        item_copy = dict(item)
-        item_copy["effective_status"] = eff_status
-        filtered.append(item_copy)
-
-    return {
-        "action": "list",
-        "filters": {
-            "status": filter_status,
-            "priority": filter_priority,
-            "owner": filter_owner,
-        },
-        "count": len(filtered),
-        "items": filtered,
-    }
-
-
-def update_item(args: argparse.Namespace, filepath: str) -> Dict[str, Any]:
-    """Update an existing action item."""
-    items = load_items(filepath)
-    item_id = args.id
-
-    for item in items:
-        if item["id"] == item_id:
-            if hasattr(args, "status") and args.status:
-                item["status"] = args.status
-            if hasattr(args, "priority") and args.priority:
-                item["priority"] = args.priority
-            if hasattr(args, "deadline") and args.deadline:
-                item["deadline"] = args.deadline
-            if hasattr(args, "notes") and args.notes:
-                item["notes"] = args.notes
-            item["updated"] = datetime.now().strftime("%Y-%m-%d %H:%M")
-
-            save_items(items, filepath)
-            return {"action": "update", "item": item}
-
-    return {"action": "update", "error": True, "message": f"Item ID {item_id} not found"}
+        if fs in ("in-progress", "complete") and it["status"] != fs:
+            continue
+        if args.filter_priority != "all" and it["priority"] != args.filter_priority:
+            continue
+        if args.filter_owner and str(it["owner"]).lower() != args.filter_owner.lower():
+            continue
+        c = dict(it)
+        c["effective_status"] = eff
+        shown.append(c)
+    findings = [f for f in analyse(items, today) if f["id"] in {s["id"] for s in shown}]
+    verdict = f"FIX {len(findings)} issue(s)" if findings else "PASS"
+    return {"action": "list", "read": {"items_in_file": len(items), "shown": len(shown)},
+            "filters": {"status": args.filter_status, "priority": args.filter_priority, "owner": args.filter_owner},
+            "items": shown, "verdict": verdict, "findings": findings, "next_actions": next_actions(findings)}, (1 if findings else 0)
 
 
-def complete_item(args: argparse.Namespace, filepath: str) -> Dict[str, Any]:
-    """Mark an action item as complete."""
-    items = load_items(filepath)
-    item_id = args.id
+def cmd_update(args, items, today):
+    item = find_item(items, args.id)
+    if not any([args.status, args.priority, args.deadline, args.notes]):
+        raise Unusable("update needs at least one of --status, --priority, --deadline, --notes")
+    if args.deadline:
+        parse_date(args.deadline, "--deadline")
+        item["deadline"] = args.deadline
+    if args.status:
+        item["status"] = args.status
+        item["completed_date"] = stamp(today) if args.status == "complete" else None
+    if args.priority:
+        item["priority"] = args.priority
+    if args.notes:
+        item["notes"] = args.notes
+    item["updated"] = stamp(today)
+    save_items(items, args.storage)
+    return {"action": "update", "verdict": f"PASS: item #{item['id']} updated", "item": item, "findings": []}, 0
 
-    for item in items:
-        if item["id"] == item_id:
-            item["status"] = "complete"
-            item["completed_date"] = datetime.now().strftime("%Y-%m-%d %H:%M")
-            item["updated"] = datetime.now().strftime("%Y-%m-%d %H:%M")
 
-            save_items(items, filepath)
-            return {"action": "complete", "item": item}
-
-    return {"action": "complete", "error": True, "message": f"Item ID {item_id} not found"}
+def cmd_complete(args, items, today):
+    item = find_item(items, args.id)
+    item["status"] = "complete"
+    item["completed_date"] = stamp(today)
+    item["updated"] = stamp(today)
+    save_items(items, args.storage)
+    return {"action": "complete", "verdict": f"PASS: item #{item['id']} complete", "item": item, "findings": []}, 0
 
 
-def generate_dashboard(args: argparse.Namespace, filepath: str) -> Dict[str, Any]:
-    """Generate action item summary dashboard."""
-    items = load_items(filepath)
-
-    total = len(items)
-    open_count = 0
-    in_progress_count = 0
-    complete_count = 0
-    overdue_count = 0
-    high_open = 0
-    medium_open = 0
-    low_open = 0
-
+def cmd_dashboard(args, items, today):
+    if not items:
+        raise Unusable(f"{args.storage} holds no action items; nothing to report")
+    counts = {"open": 0, "in_progress": 0, "complete": 0, "overdue": 0, "bad_deadline": 0}
     by_owner: Dict[str, Dict[str, int]] = {}
     by_meeting: Dict[str, int] = {}
-
-    for item in items:
-        eff_status = get_effective_status(item)
-
-        if eff_status == "complete":
-            complete_count += 1
-        elif eff_status == "overdue":
-            overdue_count += 1
-            open_count += 1
-        elif eff_status == "in-progress":
-            in_progress_count += 1
-        else:
-            open_count += 1
-
-        if item["status"] != "complete":
-            if item["priority"] == "high":
-                high_open += 1
-            elif item["priority"] == "medium":
-                medium_open += 1
-            else:
-                low_open += 1
-
-        owner = item.get("owner", "Unassigned")
-        if owner not in by_owner:
-            by_owner[owner] = {"open": 0, "in_progress": 0, "complete": 0, "overdue": 0}
-        if eff_status == "complete":
-            by_owner[owner]["complete"] += 1
-        elif eff_status == "overdue":
-            by_owner[owner]["overdue"] += 1
-        elif eff_status == "in-progress":
-            by_owner[owner]["in_progress"] += 1
-        else:
-            by_owner[owner]["open"] += 1
-
-        meeting = item.get("meeting", "No Meeting")
-        if meeting:
-            by_meeting[meeting] = by_meeting.get(meeting, 0) + 1
-
-    completion_rate = round((complete_count / total) * 100, 1) if total > 0 else 0.0
-
-    # Overdue items detail
-    overdue_items = []
-    for item in items:
-        if get_effective_status(item) == "overdue":
-            overdue_items.append({
-                "id": item["id"],
-                "title": item["title"],
-                "owner": item["owner"],
-                "deadline": item["deadline"],
-                "priority": item["priority"],
-            })
-
-    return {
-        "action": "dashboard",
-        "generated": datetime.now().strftime("%Y-%m-%d %H:%M"),
-        "summary": {
-            "total": total,
-            "open": open_count,
-            "in_progress": in_progress_count,
-            "complete": complete_count,
-            "overdue": overdue_count,
-            "completion_rate_pct": completion_rate,
-        },
-        "by_priority": {
-            "high_open": high_open,
-            "medium_open": medium_open,
-            "low_open": low_open,
-        },
-        "by_owner": by_owner,
-        "by_meeting": by_meeting,
-        "overdue_items": overdue_items,
-    }
+    for it in items:
+        eff = effective_status(it, today)
+        key = {"in-progress": "in_progress", "bad-deadline": "bad_deadline"}.get(eff, eff)
+        counts[key] += 1
+        o = by_owner.setdefault(it["owner"], {"open": 0, "in_progress": 0, "complete": 0, "overdue": 0, "bad_deadline": 0})
+        o[key] += 1
+        if it.get("meeting"):
+            by_meeting[it["meeting"]] = by_meeting.get(it["meeting"], 0) + 1
+    findings = analyse(items, today)
+    summary = {"total": len(items), **counts}
+    verdict = f"FIX {len(findings)} issue(s)" if findings else "PASS"
+    return {"action": "dashboard", "as_of": stamp(today), "read": {"items": len(items)}, "summary": summary,
+            "by_owner": by_owner, "by_meeting": by_meeting, "verdict": verdict,
+            "findings": findings, "next_actions": next_actions(findings)}, (1 if findings else 0)
 
 
-def format_text_add(result: Dict[str, Any]) -> str:
-    """Format add result."""
-    item = result["item"]
-    return (f"Action item #{item['id']} added.\n"
-            f"  Title:    {item['title']}\n"
-            f"  Owner:    {item['owner']}\n"
-            f"  Priority: {item['priority']}\n"
-            f"  Deadline: {item['deadline']}\n"
-            f"  Meeting:  {item['meeting'] or 'N/A'}\n"
-            f"Total items: {result['total_items']}")
-
-
-def format_text_list(result: Dict[str, Any]) -> str:
-    """Format list result."""
-    lines = [f"Action Items ({result['count']} found)", "=" * 70]
-    filters = result["filters"]
-    lines.append(f"Filters: status={filters['status']}, priority={filters['priority']}, "
-                 f"owner={filters['owner'] or 'all'}")
-    lines.append("")
-
-    if not result["items"]:
-        lines.append("No items match the specified filters.")
+def render_text(res: Dict[str, Any]) -> str:
+    a = res["action"]
+    lines: List[str] = []
+    if a in ("add", "update", "complete"):
+        it = res["item"]
+        lines += [res["verdict"], f"  Title: {it['title']}", f"  Owner: {it['owner']}   Priority: {it['priority']}   "
+                  f"Deadline: {it['deadline']}   Status: {it['status']}"]
         return "\n".join(lines)
-
-    lines.append(f"{'ID':<5} {'Priority':<10} {'Status':<14} {'Owner':<15} {'Deadline':<12} {'Title'}")
-    lines.append("-" * 70)
-    for item in result["items"]:
-        eff = item.get("effective_status", item["status"])
-        status_str = f"{'** ' if eff == 'overdue' else ''}{eff.upper()}"
-        lines.append(f"{item['id']:<5} {item['priority']:<10} {status_str:<14} "
-                     f"{item['owner']:<15} {item['deadline']:<12} {item['title']}")
-
+    if a == "list":
+        lines.append(f"Read {res['read']['items_in_file']} item(s); showing {res['read']['shown']} "
+                     f"(status={res['filters']['status']}, priority={res['filters']['priority']}, owner={res['filters']['owner'] or 'all'})")
+        if res["items"]:
+            lines.append(f"{'ID':<4} {'Priority':<9} {'Status':<12} {'Owner':<14} {'Deadline':<11} Title")
+            for it in res["items"]:
+                lines.append(f"{it['id']:<4} {it['priority']:<9} {it['effective_status']:<12} {str(it['owner']):<14} {it['deadline']:<11} {it['title']}")
+        else:
+            lines.append("No items match the filters.")
+    else:
+        s = res["summary"]
+        lines.append(f"Action item dashboard as of {res['as_of']}: {s['total']} item(s): {s['open']} open, "
+                     f"{s['in_progress']} in progress, {s['complete']} complete, {s['overdue']} overdue"
+                     + (f", {s['bad_deadline']} with unreadable deadline" if s["bad_deadline"] else ""))
+        lines.append(f"{'Owner':<16} {'Open':>5} {'InProg':>7} {'Done':>5} {'Overdue':>8}")
+        for o, c in res["by_owner"].items():
+            lines.append(f"{o:<16} {c['open']:>5} {c['in_progress']:>7} {c['complete']:>5} {c['overdue']:>8}")
+    if res["findings"]:
+        lines.append("")
+        lines.append("Findings:")
+        for f in res["findings"]:
+            lines.append(f"  [{f['rule']}] {f['item']}")
+            lines.append(f"    input: {f['quote']}  rule: {f['threshold']}")
+            lines.append(f"    fix: {f['fix']}")
+        lines.append("")
+        lines.append("Next actions:")
+        for i, n in enumerate(res["next_actions"], 1):
+            lines.append(f"  {i}. {n}")
+    lines.append("")
+    lines.append(res["verdict"])
     return "\n".join(lines)
 
 
-def format_text_update(result: Dict[str, Any]) -> str:
-    """Format update result."""
-    if result.get("error"):
-        return f"Error: {result['message']}"
-    item = result["item"]
-    return f"Action item #{item['id']} updated. Status: {item['status']}, Priority: {item['priority']}"
+def build_parser() -> argparse.ArgumentParser:
+    def common(p, top):
+        d = {} if top else {"default": argparse.SUPPRESS}
+        p.add_argument("--storage", **({"default": STORAGE_FILE} if top else d),
+                       help=f"storage file (default: {STORAGE_FILE})")
+        p.add_argument("--format", choices=["text", "json"], **({"default": "text"} if top else d),
+                       help="output format (default text)")
+        p.add_argument("--json", action="store_true", **({} if top else {"default": argparse.SUPPRESS}),
+                       help="alias for --format json")
+        p.add_argument("--today", **({"default": None} if top else d),
+                       help="treat this YYYY-MM-DD as today (default: system date)")
+
+    parser = argparse.ArgumentParser(description="Manage and audit action items from legal meetings. "
+                                     "Exit 0 clean, 1 findings, 2 unusable input.")
+    common(parser, True)
+    sub = parser.add_subparsers(dest="command")
+    p = sub.add_parser("add", help="add an action item"); common(p, False)
+    p.add_argument("--title", required=True); p.add_argument("--owner", required=True)
+    p.add_argument("--priority", required=True, choices=VALID_PRIORITIES)
+    p.add_argument("--deadline", required=True, help="YYYY-MM-DD")
+    p.add_argument("--meeting", default=""); p.add_argument("--notes", default="")
+    p = sub.add_parser("list", help="list items with findings"); common(p, False)
+    p.add_argument("--filter-status", choices=["open", "in-progress", "complete", "overdue", "all"], default="all")
+    p.add_argument("--filter-priority", choices=VALID_PRIORITIES + ["all"], default="all")
+    p.add_argument("--filter-owner", default=None)
+    p = sub.add_parser("update", help="update an item"); common(p, False)
+    p.add_argument("--id", required=True, type=int); p.add_argument("--status", choices=VALID_STATUSES)
+    p.add_argument("--priority", choices=VALID_PRIORITIES); p.add_argument("--deadline"); p.add_argument("--notes")
+    p = sub.add_parser("complete", help="mark an item complete"); common(p, False)
+    p.add_argument("--id", required=True, type=int)
+    p = sub.add_parser("dashboard", help="summary plus overdue/stale findings"); common(p, False)
+    return parser
 
 
-def format_text_complete(result: Dict[str, Any]) -> str:
-    """Format complete result."""
-    if result.get("error"):
-        return f"Error: {result['message']}"
-    item = result["item"]
-    return f"Action item #{item['id']} marked complete. ({item['title']})"
-
-
-def format_text_dashboard(result: Dict[str, Any]) -> str:
-    """Format dashboard result."""
-    s = result["summary"]
-    p = result["by_priority"]
-    lines = ["=" * 70, "ACTION ITEM DASHBOARD", "=" * 70]
-    lines.append(f"Generated: {result['generated']}")
-    lines.append("")
-    lines.append(f"Total Items:      {s['total']}")
-    lines.append(f"Open:             {s['open']}")
-    lines.append(f"In Progress:      {s['in_progress']}")
-    lines.append(f"Complete:         {s['complete']}")
-    lines.append(f"Overdue:          {s['overdue']}")
-    lines.append(f"Completion Rate:  {s['completion_rate_pct']}%")
-    lines.append("")
-    lines.append("BY PRIORITY (Open):")
-    lines.append(f"  High:   {p['high_open']}")
-    lines.append(f"  Medium: {p['medium_open']}")
-    lines.append(f"  Low:    {p['low_open']}")
-
-    if result.get("by_owner"):
-        lines.append("")
-        lines.append("BY OWNER:")
-        lines.append(f"{'Owner':<20} {'Open':<8} {'In Prog':<8} {'Done':<8} {'Overdue':<8}")
-        lines.append("-" * 52)
-        for owner, counts in result["by_owner"].items():
-            lines.append(f"{owner:<20} {counts['open']:<8} {counts['in_progress']:<8} "
-                         f"{counts['complete']:<8} {counts['overdue']:<8}")
-
-    if result.get("overdue_items"):
-        lines.append("")
-        lines.append("OVERDUE ITEMS (Requires Escalation):")
-        for item in result["overdue_items"]:
-            lines.append(f"  #{item['id']} [{item['priority'].upper()}] {item['title']} "
-                         f"(Owner: {item['owner']}, Due: {item['deadline']})")
-
-    lines.append("")
-    lines.append("=" * 70)
-    return "\n".join(lines)
-
-
-FORMAT_FUNCS = {
-    "add": format_text_add,
-    "list": format_text_list,
-    "update": format_text_update,
-    "complete": format_text_complete,
-    "dashboard": format_text_dashboard,
-}
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Manage action items from legal meetings."
-    )
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-    parser.add_argument("--storage", default=STORAGE_FILE,
-                        help=f"Storage file path (default: {STORAGE_FILE})")
-
-    subparsers = parser.add_subparsers(dest="command", help="Command to execute")
-
-    # Add command
-    add_parser = subparsers.add_parser("add", help="Add a new action item")
-    add_parser.add_argument("--title", required=True, help="Action item description")
-    add_parser.add_argument("--owner", required=True, help="Responsible person")
-    add_parser.add_argument("--priority", required=True, choices=VALID_PRIORITIES)
-    add_parser.add_argument("--deadline", required=True, help="Due date YYYY-MM-DD")
-    add_parser.add_argument("--meeting", default="", help="Source meeting name")
-    add_parser.add_argument("--notes", default="", help="Additional notes")
-
-    # List command
-    list_parser = subparsers.add_parser("list", help="List action items")
-    list_parser.add_argument("--filter-status",
-                             choices=["open", "in-progress", "complete", "overdue", "all"],
-                             default="all")
-    list_parser.add_argument("--filter-priority",
-                             choices=["high", "medium", "low", "all"],
-                             default="all")
-    list_parser.add_argument("--filter-owner", default=None)
-
-    # Update command
-    update_parser = subparsers.add_parser("update", help="Update an action item")
-    update_parser.add_argument("--id", required=True, type=int)
-    update_parser.add_argument("--status", choices=VALID_STATUSES)
-    update_parser.add_argument("--priority", choices=VALID_PRIORITIES)
-    update_parser.add_argument("--deadline")
-    update_parser.add_argument("--notes")
-
-    # Complete command
-    complete_parser = subparsers.add_parser("complete", help="Mark item complete")
-    complete_parser.add_argument("--id", required=True, type=int)
-
-    # Dashboard command
-    subparsers.add_parser("dashboard", help="Show summary dashboard")
-
+def main() -> int:
+    parser = build_parser()
     args = parser.parse_args()
-
     if not args.command:
         parser.print_help()
-        sys.exit(1)
-
-    filepath = args.storage
-    commands = {
-        "add": add_item,
-        "list": list_items,
-        "update": update_item,
-        "complete": complete_item,
-        "dashboard": generate_dashboard,
-    }
-
+        return 2
     try:
-        handler = commands[args.command]
-        result = handler(args, filepath)
-
-        if result.get("error"):
-            if args.json:
-                print(json.dumps(result, indent=2))
-            else:
-                print(f"Error: {result.get('message', 'Unknown error')}", file=sys.stderr)
-            sys.exit(1)
-
-        if args.json:
-            print(json.dumps(result, indent=2))
-        else:
-            formatter = FORMAT_FUNCS.get(args.command, lambda r: json.dumps(r, indent=2))
-            print(formatter(result))
-    except Exception as e:
+        today = parse_date(args.today, "--today") if args.today else date.today()
+        handler = {"add": cmd_add, "list": cmd_list, "update": cmd_update,
+                   "complete": cmd_complete, "dashboard": cmd_dashboard}[args.command]
+        items = load_items(args.storage, must_exist=args.command != "add")
+        res, code = handler(args, items, today)
+    except Unusable as e:
         print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+        return 2
+    except OSError as e:
+        print(f"Error: cannot write {args.storage}: {e}", file=sys.stderr)
+        return 2
+    if args.format == "json" or args.json:
+        print(json.dumps(res, indent=2))
+    else:
+        print(render_text(res))
+    return code
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

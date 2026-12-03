@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/nda_clause_reviewer.py", "args": ["assets/sample_nda.txt"], "exit": 0},
+    {"tool": "scripts/nda_clause_reviewer.py", "args": ["assets/flawed_nda.txt"], "exit": 1},
+    {"tool": "scripts/nda_clause_reviewer.py", "args": ["assets/flawed_nda.txt", "--perspective", "discloser"], "exit": 1},
+    {"tool": "scripts/nda_clause_reviewer.py", "args": ["assets/malformed_nda.txt"], "exit": 2},
+    {"tool": "scripts/nda_clause_reviewer.py", "args": ["assets/flawed_nda.txt", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

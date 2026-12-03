@@ -13,7 +13,8 @@ Usage:
   python3 glossary_lint.py --glossary GLOSSARY.md
   python3 glossary_lint.py --glossary GLOSSARY.md --scan docs/ src/ --format json
 
-Exit codes: 0 clean, 1 errors or banned-alias usages found, 2 input error.
+Exit codes: 0 clean (warnings allowed), 1 errors or banned-alias usages found, 2 unusable input
+(missing, unreadable, no '### Term' entries).
 """
 from __future__ import annotations
 
@@ -114,6 +115,29 @@ def lint(terms: List[Dict[str, Any]], max_words: int) -> List[Dict[str, Any]]:
     return out
 
 
+FIXES = [
+    ("duplicate term", "Merge the two entries into one, or rename one if they are different concepts."),
+    ("no definition", "Add '**Definition:**' with at most two sentences saying what it is in business language."),
+    ("keep it to two", "Cut the definition to two sentences; move detail to a reference doc."),
+    ("circular", "Rewrite the definition without using the term; describe what it is."),
+    ("implementation", "Describe the business meaning; remove storage and API wording."),
+    ("no owner", "Add '**Owner:**' with the role that settles disputes about this term."),
+    ("status", "Set '**Status:**' to agreed, proposed or deprecated."),
+    ("lists itself", "Remove the term from its own Avoid list."),
+    ("canonical term", "Remove the alias from Avoid, or split the concepts and cross-reference both definitions."),
+    ("must map to one term", "Keep the alias under one term only."),
+    ("related term", "Define the related term or remove it from Related."),
+]
+
+
+def fix_for(message: str) -> str:
+    """Return the concrete fix for a finding message."""
+    for key, fix in FIXES:
+        if key in message:
+            return fix
+    return "Edit the entry to satisfy the rule named in the message."
+
+
 def scan(paths: List[str], terms: List[Dict[str, Any]], glossary: Path) -> List[Dict[str, Any]]:
     """Find avoided aliases in files, matching whole words on normalised text."""
     aliases = [(norm(a), a, t["term"]) for t in terms if t["status"].lower() != "deprecated" for a in t["avoid"]]
@@ -132,7 +156,16 @@ def scan(paths: List[str], terms: List[Dict[str, Any]], glossary: Path) -> List[
     for f in files:
         if f.resolve() == glossary.resolve():
             continue
-        for no, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        raw = f.read_bytes()
+        if b"\0" in raw:
+            raise ValueError(f"{f}: binary file (contains NUL bytes)")
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValueError(f"{f}: not valid UTF-8 ({exc.reason})") from exc
+        if not text.strip():
+            raise ValueError(f"{f}: empty file, nothing to scan")
+        for no, line in enumerate(text.splitlines(), 1):
             low = norm(line)
             for pat, alias, term in patterns:
                 if pat.search(low):
@@ -149,6 +182,7 @@ def output(report: Dict[str, Any], fmt: str) -> None:
     print(f"Glossary: {report['glossary']}  ({report['terms']} terms)")
     for f in report["findings"]:
         print(f"  [{f['level'].upper():5}] line {f['line']:<4} {f['term']}: {f['message']}")
+        print(f"          fix: {f['fix']}")
     if report["scanned"]:
         print(f"\nBanned aliases in scanned files: {len(report['alias_hits'])}")
         for h in report["alias_hits"]:
@@ -163,18 +197,23 @@ def main() -> None:
     p.add_argument("--scan", nargs="*", default=[], help="files or directories to search for avoided aliases")
     p.add_argument("--max-words", type=int, default=45, help="definition word budget (default 45)")
     p.add_argument("--format", choices=("text", "json"), default="text", help="output format (default text)")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     args = p.parse_args()
+    if args.json:
+        args.format = "json"
     gpath = Path(args.glossary)
     try:
         terms = parse_glossary(gpath.read_text(encoding="utf-8"))
         findings = lint(terms, args.max_words)
         hits = scan(args.scan, terms, gpath) if args.scan else []
-    except (OSError, FileNotFoundError) as exc:
+    except (OSError, ValueError) as exc:  # ValueError covers bad encoding
         print(f"error: cannot read input: {exc}", file=sys.stderr)
         sys.exit(2)
     if not terms:
         print(f"error: no '### Term' entries found in {gpath}", file=sys.stderr)
         sys.exit(2)
+    for f in findings:
+        f["fix"] = fix_for(f["message"])
     errors = sum(f["level"] == "error" for f in findings)
     report = {"glossary": str(gpath), "terms": len(terms), "findings": findings, "errors": errors,
               "warnings": sum(f["level"] == "warn" for f in findings), "scanned": bool(args.scan),

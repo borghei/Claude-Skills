@@ -16,7 +16,9 @@ Usage:
 Scores are heuristics (regex checks for vague wording, structure, output format, reasoning
 scaffolding and shouted emphasis), useful for spotting issues, not a measure of quality.
 Costs are only shown when you pass --price-per-1k from the provider's current pricing page.
-Exit codes: 0 analysis ran, 2 bad input (missing or empty prompt file).
+Exit codes: 0 clean (no vague wording, forced reasoning, shouted rules or missing output format),
+1 findings in --analyze mode, 2 unusable input (missing/empty/unreadable file, bad --compare baseline,
+conflicting modes). Other modes exit 0 on success. --format json (alias --json) prints one JSON document.
     python prompt_optimizer.py prompt.txt --optimize --output optimized.txt
     python prompt_optimizer.py prompt.txt --extract-examples --output examples.json
 """
@@ -89,6 +91,11 @@ def estimate_cost(token_count: int, price_per_1k: Optional[float] = None) -> Opt
     return round((token_count / 1000) * price_per_1k, 6)
 
 
+def line_text(text: str, number: int) -> str:
+    lines = text.split('\n')
+    return lines[number - 1].strip()[:80] if 0 < number <= len(lines) else ''
+
+
 def find_reasoning_scaffolding(text: str) -> List[Dict[str, str]]:
     """Flag forced chain-of-thought phrasing and heavy ALL-CAPS emphasis"""
     issues = []
@@ -99,6 +106,7 @@ def find_reasoning_scaffolding(text: str) -> List[Dict[str, str]]:
                 issues.append({'type': 'reasoning_scaffold', 'line': i, 'text': match.group().strip(),
                                'message': 'Forced chain-of-thought: reasoning models already think. State the goal, '
                                           'constraints and output contract instead (keep only for non-reasoning models)',
+                               'fix': 'Delete this line; if depth is lacking, raise the model\'s reasoning effort setting',
                                'context': line.strip()[:80]})
                 break
     shouted = [(i, m.group()) for i, line in enumerate(text.split('\n'), 1) for m in re.finditer(SHOUTED, line)]
@@ -107,7 +115,9 @@ def find_reasoning_scaffolding(text: str) -> List[Dict[str, str]]:
         issues.append({'type': 'emphasis', 'line': line, 'text': word,
                        'message': f'{len(shouted)} ALL-CAPS imperatives: heavy emphasis makes current models '
                                   'over-apply rules. Use calm wording and give the reason instead',
-                       'context': ''})
+                       'fix': 'Rewrite each capitalised rule in plain case with a reason, e.g. "Never skip a section, '
+                              'because the support lead reads only this report"',
+                       'context': line_text(text, line)})
     return issues
 
 
@@ -117,16 +127,21 @@ def find_ambiguous_instructions(text: str) -> List[Dict[str, str]]:
 
     # Vague verbs that need specificity
     vague_patterns = [
-        (r'\b(analyze|process|handle|deal with)\b', 'Vague verb - specify the exact action'),
-        (r'\b(good|nice|appropriate|suitable)\b', 'Subjective term - define specific criteria'),
-        (r'\b(etc\.|and so on|and more)\b', 'Open-ended list - enumerate all items explicitly'),
-        (r'\b(if needed|as necessary|when appropriate)\b', 'Conditional without criteria - specify when'),
-        (r'\b(some|several|many|few|various)\b', 'Vague quantity - use specific numbers'),
+        (r'\b(analyze|process|handle|deal with)\b', 'Vague verb - specify the exact action',
+         'Replace with the concrete operation, e.g. "classify each item as bug, request or question" or "extract the refund amount"'),
+        (r'\b(good|nice|appropriate|suitable)\b', 'Subjective term - define specific criteria',
+         'State the measurable criterion, e.g. "under 80 words, no jargon, ends with one next step"'),
+        (r'\b(etc\.|and so on|and more)\b', 'Open-ended list - enumerate all items explicitly',
+         'List every item the model should cover, or say "only these N: ..."'),
+        (r'\b(if needed|as necessary|when appropriate)\b', 'Conditional without criteria - specify when',
+         'Name the trigger, e.g. "if the customer mentions a refund, ..."'),
+        (r'\b(some|several|many|few|various)\b', 'Vague quantity - use specific numbers',
+         'Give the number or range, e.g. "3 bullets" or "at most 5 items"'),
     ]
 
     lines = text.split('\n')
     for i, line in enumerate(lines, 1):
-        for pattern, message in vague_patterns:
+        for pattern, message, fix in vague_patterns:
             matches = re.finditer(pattern, line, re.IGNORECASE)
             for match in matches:
                 issues.append({
@@ -134,6 +149,7 @@ def find_ambiguous_instructions(text: str) -> List[Dict[str, str]]:
                     'line': i,
                     'text': match.group(),
                     'message': message,
+                    'fix': fix,
                     'context': line.strip()[:80]
                 })
 
@@ -159,6 +175,8 @@ def find_redundant_content(text: str) -> List[Dict[str, str]]:
                         'line': i,
                         'text': phrase,
                         'message': f'Phrase repeated from line {seen_phrases[phrase]}',
+                        'severity': 'note',
+                        'fix': f'Say it once: delete the repeat on line {i} or merge the two sentences',
                         'context': line.strip()[:80]
                     })
                 else:
@@ -266,16 +284,15 @@ def calculate_clarity_score(text: str, issues: List[Dict]) -> int:
 
     # Deduct for issues
     score -= len([i for i in issues if i['type'] == 'ambiguity']) * 5
-    score -= len([i for i in issues if i['type'] == 'redundancy']) * 3
+    score -= len([i for i in issues if i['type'] == 'redundancy']) * 2
     score -= len([i for i in issues if i['type'] in ('reasoning_scaffold', 'emphasis')]) * 5
 
     # Check for structure
     if not re.search(r'^#+\s|^[A-Z][a-z]+:', text, re.MULTILINE):
         score -= 10  # No clear sections
 
-    # Check for instruction clarity
-    if not re.search(r'(you (should|must|will)|please|your task)', text, re.IGNORECASE):
-        score -= 5  # No clear directives
+    score -= len([i for i in issues if i['type'] == 'no_task']) * 40
+    score -= len([i for i in issues if i['type'] == 'no_output_format']) * 10
 
     return max(0, min(100, score))
 
@@ -351,6 +368,18 @@ def analyze_prompt(text: str, model: str = 'generic', price_per_1k: Optional[flo
     sections = extract_sections(text)
     examples = extract_few_shot_examples(text)
     has_format, format_suggestions = check_output_format(text)
+    if not has_format:
+        all_issues.append({'type': 'no_output_format', 'line': 1, 'text': '(none found)',
+                           'message': 'No output format is specified',
+                           'fix': 'Add a line such as: Respond in JSON with keys "category", "severity", "summary" (one sentence).',
+                           'context': ''})
+    if len(re.findall(r"[A-Za-z]{3,}", text)) < 8 or not re.search(
+            r"\b(you|your task|please|write|classify|extract|summari[sz]e|translate|list|answer|return|respond|generate|review|"
+            r"rewrite|identify|compare|explain|describe|create|analy[sz]e|answer)\b", text, re.IGNORECASE):
+        all_issues.append({'type': 'no_task', 'line': 1, 'text': text.strip().split('\n')[0][:60],
+                           'message': 'No recognisable task: fewer than 8 words or no instruction verb',
+                           'fix': 'State the task as an instruction, e.g. "Classify each ticket below as bug, request or question."',
+                           'context': ''})
 
     # Calculate scores
     clarity_score = calculate_clarity_score(text, all_issues)
@@ -438,11 +467,12 @@ def format_report(analysis: PromptAnalysis) -> str:
 
     if analysis.issues:
         report.append(f"⚠️ ISSUES FOUND ({len(analysis.issues)})")
-        for issue in analysis.issues[:10]:  # Limit to first 10
+        for issue in analysis.issues[:15]:  # Limit to first 15
             report.append(f"  Line {issue['line']}: {issue['message']}")
-            report.append(f"    Found: \"{issue['text']}\"")
-        if len(analysis.issues) > 10:
-            report.append(f"  ... and {len(analysis.issues) - 10} more issues")
+            report.append(f"    Found: \"{issue['text']}\"  in: {issue['context'] or '-'}")
+            report.append(f"    Fix: {issue.get('fix', '')}")
+        if len(analysis.issues) > 15:
+            report.append(f"  ... and {len(analysis.issues) - 15} more issues")
         report.append("")
 
     if analysis.suggestions:
@@ -470,7 +500,8 @@ Examples:
     )
 
     parser.add_argument('prompt', help='Prompt file to analyze')
-    parser.add_argument('--analyze', '-a', action='store_true', help='Run full analysis')
+    parser.add_argument('--analyze', '-a', action='store_true',
+                        help='Run full analysis (the default mode when no other mode is given)')
     parser.add_argument('--tokens', '-t', action='store_true', help='Count tokens only')
     parser.add_argument('--optimize', '-O', action='store_true', help='Generate optimized version')
     parser.add_argument('--extract-examples', '-e', action='store_true', help='Extract few-shot examples')
@@ -479,10 +510,25 @@ Examples:
     parser.add_argument('--price-per-1k', type=float,
                        help="Input price per 1K tokens from the provider's pricing page (enables cost output)")
     parser.add_argument('--output', '-o', help='Output file path')
-    parser.add_argument('--json', '-j', action='store_true', help='Output as JSON')
-    parser.add_argument('--compare', '-c', help='Compare with baseline analysis JSON')
+    parser.add_argument('--format', choices=['text', 'json'], default='text', help='Output format (default: text)')
+    parser.add_argument('--json', '-j', action='store_true', help='Alias for --format json')
+    parser.add_argument('--compare', '-c', help='Baseline analysis saved earlier with --format json (or --output)')
 
     args = parser.parse_args()
+    if args.json:
+        args.format = 'json'
+    args.json = args.format == 'json'
+    if args.price_per_1k is not None and args.price_per_1k < 0:
+        print("error: --price-per-1k cannot be negative", file=sys.stderr)
+        sys.exit(2)
+
+    # One mode per run: analyze (default), tokens, optimize or extract-examples
+    modes = [flag for flag, on in (('--analyze', args.analyze), ('--tokens', args.tokens),
+                                   ('--optimize', args.optimize),
+                                   ('--extract-examples', args.extract_examples)) if on]
+    if len(modes) > 1:
+        print(f"error: choose one mode, got {' and '.join(modes)}", file=sys.stderr)
+        sys.exit(2)
 
     # Read prompt file
     prompt_path = Path(args.prompt)
@@ -546,27 +592,44 @@ Examples:
     # Default: full analysis
     analysis = analyze_prompt(text, args.model, args.price_per_1k)
 
-    # Compare with baseline
+    # Compare with baseline (must be a saved analysis; anything else is unusable input)
+    comparison = None
     if args.compare:
-        baseline_path = Path(args.compare)
-        if baseline_path.exists():
-            baseline = json.loads(baseline_path.read_text())
-            print("\n📊 COMPARISON WITH BASELINE")
-            print(f"  Tokens: {baseline.get('token_count', 0):,} -> {analysis.token_count:,}")
-            print(f"  Clarity: {baseline.get('clarity_score', 0)} -> {analysis.clarity_score}")
-            print(f"  Issues: {len(baseline.get('issues', []))} -> {len(analysis.issues)}")
-            print()
+        try:
+            baseline = json.loads(Path(args.compare).read_text(encoding='utf-8'))
+            comparison = {
+                'tokens': [baseline['token_count'], analysis.token_count],
+                'clarity_score': [baseline['clarity_score'], analysis.clarity_score],
+                'issues': [len(baseline['issues']), len(analysis.issues)],
+            }
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            print(f"error: --compare needs an analysis saved with --format json or --output "
+                  f"({args.compare}: {exc})", file=sys.stderr)
+            sys.exit(2)
+
+    findings = [i for i in analysis.issues if i.get('severity') != 'note']
+    verdict = f"FIX {len(findings)} issue(s)" if findings else "PASS"
 
     if args.json:
-        print(json.dumps(asdict(analysis), indent=2))
+        data = asdict(analysis)
+        data['verdict'] = verdict
+        if comparison:
+            data['comparison_baseline_to_now'] = comparison
+        print(json.dumps(data, indent=2))
     else:
         print(format_report(analysis))
+        if comparison:
+            print("Comparison (baseline -> now)")
+            print(f"  Tokens:  {comparison['tokens'][0]:,} -> {comparison['tokens'][1]:,}")
+            print(f"  Clarity: {comparison['clarity_score'][0]} -> {comparison['clarity_score'][1]}")
+            print(f"  Issues:  {comparison['issues'][0]} -> {comparison['issues'][1]}")
+        print(verdict)
 
-    # Write to output file
     if args.output:
-        output_data = asdict(analysis)
-        Path(args.output).write_text(json.dumps(output_data, indent=2))
-        print(f"\nAnalysis saved to {args.output}")
+        Path(args.output).write_text(json.dumps(asdict(analysis), indent=2))
+        print(f"Analysis saved to {args.output}", file=sys.stderr)
+
+    sys.exit(1 if findings else 0)
 
 
 if __name__ == "__main__":

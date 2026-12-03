@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "library": [],
+  "runs": [
+    {"tool": "scripts/market_landscape_mapper.py", "args": ["--input", "assets/sample_landscape.json"], "exit": 0},
+    {"tool": "scripts/market_landscape_mapper.py", "args": ["--input", "assets/flawed_landscape.json"], "exit": 1},
+    {"tool": "scripts/market_landscape_mapper.py", "args": ["--input", "assets/malformed_landscape.json"], "exit": 2},
+    {"tool": "scripts/market_landscape_mapper.py", "args": ["--input", "assets/flawed_landscape.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/competitor_tracker.py", "args": ["--input", "assets/sample_tracking.json"], "exit": 0},
+    {"tool": "scripts/competitor_tracker.py", "args": ["--input", "assets/flawed_tracking.json"], "exit": 1},
+    {"tool": "scripts/competitor_tracker.py", "args": ["--input", "assets/malformed_tracking.json"], "exit": 2},
+    {"tool": "scripts/competitor_tracker.py", "args": ["--input", "assets/flawed_tracking.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/swot_analyzer.py", "args": ["--input", "assets/sample_swot.json"], "exit": 0},
+    {"tool": "scripts/swot_analyzer.py", "args": ["--input", "assets/flawed_swot.json"], "exit": 1},
+    {"tool": "scripts/swot_analyzer.py", "args": ["--input", "assets/malformed_swot.json"], "exit": 2},
+    {"tool": "scripts/swot_analyzer.py", "args": ["--input", "assets/flawed_swot.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

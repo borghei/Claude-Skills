@@ -6,7 +6,8 @@ Analyzes exported Workspace configuration JSON for security gaps including
 2FA enforcement, password policies, sharing settings, and admin roles.
 Settings absent from the file are reported as "not provided", never as failures.
 
-Exit codes: 0 no critical/high findings, 1 critical or high finding,
+Exit codes: 0 no critical/high findings, 1 critical or high finding or a non-numeric value
+that could not be assessed,
 2 bad input (missing file, invalid JSON, not an object, nothing auditable).
 
 License: MIT
@@ -137,6 +138,13 @@ def get_nested_value(data: Dict, path: str, default=None) -> Any:
     return current
 
 
+def _num(value):
+    """Return value as a float; reject booleans and non-numeric text."""
+    if isinstance(value, bool):
+        raise TypeError("boolean is not a number")
+    return float(value)
+
+
 class WorkspaceAuditor:
     """Audits Google Workspace configuration against security best practices."""
 
@@ -145,6 +153,7 @@ class WorkspaceAuditor:
         self.findings: List[Finding] = []
         self.not_provided: List[str] = []
         self.checked: List[str] = []
+        self.unassessable = False  # a value was non-numeric, check could not run
 
     def audit(self) -> List[Finding]:
         """Run full security audit."""
@@ -181,7 +190,7 @@ class WorkspaceAuditor:
             # Minimum check
             elif "expected_min" in policy:
                 try:
-                    if int(current) < policy["expected_min"]:
+                    if _num(current) < policy["expected_min"]:
                         self.findings.append(Finding(
                             severity=policy["severity"],
                             category=policy["category"],
@@ -192,12 +201,21 @@ class WorkspaceAuditor:
                             recommendation=policy["recommendation"],
                         ))
                 except (ValueError, TypeError):
-                    pass
+                    self.unassessable = True
+                    self.findings.append(Finding(
+                        severity="medium",
+                        category=policy["category"],
+                        setting=path,
+                        current_value=repr(current),
+                        expected_value="a number",
+                        message=f"Value is not numeric, so the check could not run: {policy['message']}",
+                        recommendation=f"Export {path} as a number (e.g. hours or characters) and re-run.",
+                    ))
 
             # Maximum check
             elif "expected_max" in policy:
                 try:
-                    if int(current) > policy["expected_max"]:
+                    if _num(current) > policy["expected_max"]:
                         self.findings.append(Finding(
                             severity=policy["severity"],
                             category=policy["category"],
@@ -208,7 +226,16 @@ class WorkspaceAuditor:
                             recommendation=policy["recommendation"],
                         ))
                 except (ValueError, TypeError):
-                    pass
+                    self.unassessable = True
+                    self.findings.append(Finding(
+                        severity="medium",
+                        category=policy["category"],
+                        setting=path,
+                        current_value=repr(current),
+                        expected_value="a number",
+                        message=f"Value is not numeric, so the check could not run: {policy['message']}",
+                        recommendation=f"Export {path} as a number (e.g. hours or characters) and re-run.",
+                    ))
 
             # String check
             elif "expected" in policy and isinstance(policy["expected"], str):
@@ -395,13 +422,16 @@ def main():
     parser = argparse.ArgumentParser(
         description="Audit Google Workspace configuration for security best practices."
     )
-    parser.add_argument("--config", "-c", help="Path to GWS configuration JSON export")
+    parser.add_argument("config_pos", nargs="?", metavar="CONFIG", help="Config JSON (same as --config)")
+    parser.add_argument("--config", "--input", "-c", help="Path to GWS configuration JSON export")
     parser.add_argument("--sample", action="store_true", help="Run audit against sample config for demo")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
     parser.add_argument("--generate-sample", action="store_true",
                        help="Output sample config JSON for testing")
     args = parser.parse_args()
 
+    if args.config_pos and not args.config:
+        args.config = args.config_pos
     if args.generate_sample:
         print(json.dumps(generate_sample_config(), indent=2))
         return
@@ -435,9 +465,11 @@ def main():
     if args.format == "json":
         print(format_json(findings, auditor))
     else:
+        if args.sample:
+            print("DEMO DATA: built-in sample config, not your tenant")
         print(format_text(findings, auditor))
 
-    if any(f.severity in ("critical", "high") for f in findings):
+    if auditor.unassessable or any(f.severity in ("critical", "high") for f in findings):
         sys.exit(1)
 
 

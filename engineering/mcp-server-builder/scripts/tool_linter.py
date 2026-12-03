@@ -102,7 +102,7 @@ def lint_description(tool: dict) -> list[dict]:
                                    f"consider keeping under 1024 to avoid token waste"})
 
     has_usage = any(phrase in desc.lower() for phrase in [
-        "use when", "use for", "use this", "useful for", "use to",
+        "use when", "use only", "use for", "use this", "useful for", "use to",
         "helpful when", "call this", "invoke this",
     ])
     if not has_usage:
@@ -199,6 +199,88 @@ def lint_tool(tool: dict) -> list[dict]:
     return issues
 
 
+def _snake(name: str) -> str:
+    s = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name).replace("-", "_").lower()
+    return re.sub(r"_+", "_", s).strip("_") or "tool"
+
+
+def fix_for(issue: dict, tool: dict) -> str:
+    """Concrete corrective edit for one finding."""
+    name = tool.get("name", "") or "<unnamed>"
+    rule = issue["rule"]
+    msg = issue["message"]
+    m = re.search(r"property '([^']+)'", msg)
+    prop = m.group(1) if m else "<property>"
+    if rule in ("name-snake-case", "name-no-camel", "name-quality") and name != "<unnamed>":
+        s = _snake(name)
+        if "_" not in s:
+            s = f"get_{s}"
+        return f"Rename '{name}' to '{s}' (lowercase snake_case, verb first)."
+    if rule == "name-required":
+        return 'Add a "name" such as "get_item" (snake_case, verb_noun).'
+    if rule in ("name-verb-noun", "name-known-verb"):
+        return f"Rename '{name}' to '<verb>_<noun>' with a verb from get, list, search, create, update, delete, run."
+    if rule == "name-length":
+        return f"Shorten '{name}' to 64 characters or fewer."
+    if rule in ("desc-required", "desc-min-length"):
+        return (f"Rewrite the description of '{name}' as: \"<what it does>. Use when <situation>. "
+                f"Returns <shape of result>.\" (at least 30 characters).")
+    if rule == "desc-max-length":
+        return f"Cut the description of '{name}' below 1024 characters; move detail into property descriptions."
+    if rule == "desc-usage-guidance":
+        return f"Append \"Use when <the user wants ...>.\" to the description of '{name}'."
+    if rule == "desc-return-value":
+        return f"Append \"Returns <fields or shape>.\" to the description of '{name}'."
+    if rule == "desc-punctuation":
+        return f"End the description of '{name}' with a period."
+    if rule == "desc-no-fluff":
+        return f"Start the description of '{name}' with a verb saying what it does (e.g. \"Search ...\", \"Create ...\")."
+    if rule == "schema-required":
+        return f"Add \"inputSchema\": {{\"type\": \"object\", \"properties\": {{}}}} to '{name}'."
+    if rule == "schema-type-check":
+        return f"Make '{name}'.inputSchema a JSON object."
+    if rule == "schema-root-type":
+        return f"Set '{name}'.inputSchema.type to \"object\"."
+    if rule == "schema-required-exists":
+        return f"Add the missing property to '{name}'.inputSchema.properties or remove it from required."
+    if rule == "schema-prop-object":
+        return f"Make '{name}'.{prop} an object such as {{\"type\": \"string\", \"description\": \"...\"}}."
+    if rule == "schema-prop-description":
+        return f"Add \"description\": \"<what {prop} means, format, example>\" to '{name}'.{prop}."
+    if rule == "schema-prop-type":
+        return f"Add \"type\" (string, integer, boolean, array or object) to '{name}'.{prop}."
+    if rule == "schema-prop-desc-quality":
+        return f"Expand the description of '{name}'.{prop} with a format, an example or a constraint."
+    if rule == "schema-prop-count":
+        return f"Split '{name}' into two or more tools, each with one intent and at most 15 properties."
+    return "Edit the definition so the rule passes."
+
+
+def check_shapes(tools: list, strict_props: bool = False) -> None:
+    """Raise ValueError (-> exit 2) when a tool has fields of the wrong JSON type."""
+    for i, t in enumerate(tools):
+        if "name" in t and not isinstance(t["name"], str):
+            raise ValueError(f"Tool [{i}] 'name' is {type(t['name']).__name__}, expected a string")
+        if t.get("description") is not None and not isinstance(t["description"], str):
+            raise ValueError(f"Tool [{i}] 'description' is {type(t['description']).__name__}, expected a string")
+        schema = t.get("inputSchema", t.get("input_schema"))
+        if schema is None:
+            continue
+        if not isinstance(schema, dict):
+            if strict_props:
+                raise ValueError(f"Tool [{i}] 'inputSchema' is {type(schema).__name__}, expected an object")
+            continue
+        props = schema.get("properties")
+        if props is not None and not isinstance(props, dict):
+            raise ValueError(f"Tool [{i}] inputSchema.properties is {type(props).__name__}, expected an object")
+        if "required" in schema and not isinstance(schema["required"], list):
+            raise ValueError(f"Tool [{i}] inputSchema.required is {type(schema['required']).__name__}, expected an array")
+        if strict_props and props:
+            for k, v in props.items():
+                if not isinstance(v, dict):
+                    raise ValueError(f"Tool [{i}] property '{k}' is {type(v).__name__}, expected an object")
+
+
 def load_tools(file_path: str, json_path: str | None) -> list[dict]:
     """Load tool definitions from a JSON file, optionally at a nested path."""
     with open(file_path, "r", encoding="utf-8") as f:
@@ -221,8 +303,15 @@ def load_tools(file_path: str, json_path: str | None) -> list[dict]:
     if not json_path and isinstance(data, dict) and isinstance(data.get("tools"), list):
         data = data["tools"]  # converter output and scaffolder configs wrap tools in {"tools": [...]}
     if isinstance(data, dict) and "name" in data:
+        check_shapes([data], False)
         return [data]
     if isinstance(data, list):
+        if not data:
+            raise ValueError("No tool definitions found: the tools array is empty")
+        bad = [i for i, t in enumerate(data) if not isinstance(t, dict)]
+        if bad:
+            raise ValueError(f"Tool [{bad[0]}] is {type(data[bad[0]]).__name__}, expected an object")
+        check_shapes(data, False)
         return data
     raise ValueError(f"Expected a tool object or array of tools, got {type(data).__name__}")
 
@@ -241,11 +330,12 @@ def main():
         "--strict", action="store_true",
         help="Treat warnings as errors (exit code 1 if any warnings found)",
     )
-    parser.add_argument(
-        "--json", action="store_true",
-        help="Output results as JSON instead of human-readable text",
-    )
+    parser.add_argument("--format", choices=["text", "json"], default="text",
+                        help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true",
+                        help="Alias for --format json")
     args = parser.parse_args()
+    args.json = args.json or args.format == "json"
 
     try:
         tools = load_tools(args.file, args.path)
@@ -263,6 +353,8 @@ def main():
 
     for tool in tools:
         issues = lint_tool(tool)
+        for i in issues:
+            i["fix"] = fix_for(i, tool)
         tool_name = tool.get("name", "<unnamed>")
         errors = [i for i in issues if i["severity"] == SEVERITY_ERROR]
         warnings = [i for i in issues if i["severity"] == SEVERITY_WARNING]
@@ -300,14 +392,14 @@ def main():
                 sev = issue["severity"].upper()
                 prefix = {"ERROR": "E", "WARNING": "W", "INFO": "I"}.get(sev, "?")
                 print(f"  {prefix} [{issue['rule']}] {issue['message']}")
+                print(f"      fix: {issue['fix']}")
 
         print(f"\n{'=' * 60}")
-        print(f"Tools checked: {len(tools)}")
-        print(f"Errors: {total_errors}  Warnings: {total_warnings}  Info: {total_info}")
+        print(f"Tools read: {len(tools)}  Errors: {total_errors}  Warnings: {total_warnings}  Info: {total_info}")
         if output["all_passed"]:
-            print("Result: ALL PASSED")
+            print(f"PASS {len(tools)} tools, no errors" + ("" if args.strict else f" ({total_warnings} warnings)"))
         else:
-            print("Result: ISSUES FOUND")
+            print(f"FIX {total_errors} errors" + (f", {total_warnings} warnings" if args.strict or total_warnings else "") + f" across {len(tools)} tools")
 
     sys.exit(0 if output["all_passed"] else 1)
 

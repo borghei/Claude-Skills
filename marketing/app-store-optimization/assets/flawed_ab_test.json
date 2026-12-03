@@ -1,0 +1,12 @@
+{
+  "test_type": "icon",
+  "variant_a": {"icon": "blue check"},
+  "variant_b": {"icon": "green check"},
+  "baseline_conversion": 0.04,
+  "minimum_detectable_effect": 0.05,
+  "daily_visitors": 600,
+  "results": {
+    "variant_a": {"conversions": 40, "visitors": 1000},
+    "variant_b": {"conversions": 52, "visitors": 990}
+  }
+}

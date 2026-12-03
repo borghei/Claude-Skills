@@ -1,227 +1,125 @@
 #!/usr/bin/env python3
-"""
-Retention Risk Scorer - Assess employee retention risk and generate interventions.
+"""Retention risk scorer: sums six 1-3 factor ratings per employee.
 
-Scores individuals across compensation, manager relationship, career growth,
-engagement, tenure, and market demand. Generates prioritized intervention plans.
+Bands come from SKILL.md (internal heuristic, not a validated model): total 6-8 low,
+9-13 medium, 14-18 high. An employee with a missing or out-of-range factor is NOT scored.
+Exit codes: 0 no medium/high risk and nothing unscored, 1 findings, 2 unusable input.
 """
-
-import argparse
-import json
 import sys
-from datetime import datetime
 
+from chro_io import Unusable, build_parser, emit, load_json, run
 
-RISK_FACTORS = {
-    "comp_competitiveness": {"weight": 0.20, "scores": {1: "Above P50", 2: "At P50", 3: "Below P50"}},
-    "manager_relationship": {"weight": 0.20, "scores": {1: "Strong trust", 2: "Adequate", 3: "Friction or distrust"}},
-    "career_growth": {"weight": 0.20, "scores": {1: "Clear path, progressing", 2: "Path exists, slow", 3: "No visible path"}},
-    "engagement": {"weight": 0.15, "scores": {1: "High eNPS, advocates", 2: "Neutral", 3: "Disengaged"}},
-    "tenure_risk": {"weight": 0.10, "scores": {1: "< 1yr or > 3yr", 2: "1-2 years", 3: "18-24 months (cliff)"}},
-    "external_demand": {"weight": 0.15, "scores": {1: "Low market demand", 2: "Moderate", 3: "Hot market, recruiters active"}},
+FACTORS = {
+    "comp_competitiveness": "1 above P50, 2 at P50, 3 below P50",
+    "manager_relationship": "1 strong trust, 2 adequate, 3 friction or distrust",
+    "career_growth": "1 clear path, 2 slow, 3 no visible path",
+    "engagement": "1 advocate, 2 neutral, 3 disengaged",
+    "tenure_risk": "1 under 1yr or over 3yr, 2 1-2yr, 3 18-24 months (cliff)",
+    "external_demand": "1 low demand, 2 moderate, 3 hot market",
 }
-
-INTERVENTIONS = {
-    "low": ["Standard: competitive comp, regular 1:1s, career conversations", "Timeline: monitor quarterly"],
-    "medium": ["Proactive: skip-level conversation, comp review, stretch project", "Timeline: act within 30 days"],
-    "high": ["Urgent: retention package (comp + equity + role change), CEO involvement", "Timeline: act within 7 days"],
+FIX = {
+    "comp_competitiveness": "run a comp review against P50 for the role and level; propose a base or equity adjustment",
+    "manager_relationship": "hold a skip-level conversation this cycle",
+    "career_growth": "write down the next level's criteria and a 6-month path with the manager",
+    "engagement": "ask what would change the answer in a 1:1; assign a stretch project",
+    "tenure_risk": "schedule an equity refresh or role-scope conversation before the 24-month mark",
+    "external_demand": "pre-empt with a retention conversation; market value is the part you cannot change",
 }
+DEADLINE = {"high": "within 7 days", "medium": "within 30 days"}
 
 
-def score_retention(data: dict) -> dict:
-    """Score retention risk for employees."""
-    employees = data.get("employees", [])
+def level(total):
+    return "low" if total <= 8 else "medium" if total <= 13 else "high"
 
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "total_assessed": len(employees),
-        "risk_distribution": {"low": 0, "medium": 0, "high": 0},
-        "employee_scores": [],
-        "high_risk_list": [],
-        "intervention_plan": [],
-        "org_level_risks": [],
-        "recommendations": [],
-    }
 
-    manager_issues = {}
-    dept_risks = {}
-
-    for emp in employees:
-        name = emp.get("name", "Employee")
-        role = emp.get("role", "")
-        department = emp.get("department", "")
-        manager = emp.get("manager", "")
-        is_key_person = emp.get("key_person", False)
-
-        total_score = 0
-        factor_details = {}
-        for factor, config in RISK_FACTORS.items():
-            score = emp.get(factor, 2)  # Default medium
-            score = min(3, max(1, score))
-            weighted = score * config["weight"]
-            total_score += weighted
-            factor_details[factor] = {"score": score, "label": config["scores"].get(score, ""), "weighted": round(weighted, 2)}
-
-        # Normalize to 6-18 range, then categorize
-        raw_total = sum(emp.get(f, 2) for f in RISK_FACTORS)
-        if raw_total <= 8:
-            risk_level = "low"
-        elif raw_total <= 13:
-            risk_level = "medium"
-        else:
-            risk_level = "high"
-
-        emp_result = {
-            "name": name,
-            "role": role,
-            "department": department,
-            "manager": manager,
-            "key_person": is_key_person,
-            "raw_score": raw_total,
-            "risk_level": risk_level,
-            "factors": factor_details,
-            "top_risk_factor": max(factor_details.items(), key=lambda x: x[1]["score"])[0],
-        }
-        results["employee_scores"].append(emp_result)
-        results["risk_distribution"][risk_level] += 1
-
-        if risk_level == "high":
-            results["high_risk_list"].append(emp_result)
-            urgency = "IMMEDIATE" if is_key_person else "This week"
-            results["intervention_plan"].append({
-                "employee": name,
-                "role": role,
-                "risk_score": raw_total,
-                "urgency": urgency,
-                "top_factor": emp_result["top_risk_factor"],
-                "interventions": INTERVENTIONS["high"],
+def analyse(data):
+    emps = data["employees"]
+    if not isinstance(emps, list):
+        raise Unusable("'employees' must be a list")
+    scored, unscored, findings = [], [], []
+    for i, e in enumerate(emps, 1):
+        if not isinstance(e, dict):
+            unscored.append({"employee": f"#{i}", "problem": "entry is not an object"})
+            findings.append({"rule": "unscored employee", "employee": f"#{i}", "quote": repr(e)[:60],
+                             "fix": "replace with an object holding name and six 1-3 factor ratings"})
+            continue
+        name = e.get("name") or f"#{i}"
+        bad = []
+        for f in FACTORS:
+            v = e.get(f)
+            if isinstance(v, bool) or v not in (1, 2, 3):
+                bad.append(f"{f}={v!r}")
+        if bad:
+            unscored.append({"employee": name, "problem": "missing or not 1-3: " + ", ".join(bad)})
+            findings.append({
+                "rule": "unscored employee", "employee": name,
+                "quote": ", ".join(bad),
+                "fix": "rate every factor 1-3 (" + "; ".join(f"{k}: {v}" for k, v in FACTORS.items()) + "); no default is assumed",
             })
-        elif risk_level == "medium":
-            results["intervention_plan"].append({
-                "employee": name,
-                "role": role,
-                "risk_score": raw_total,
-                "urgency": "Within 30 days",
-                "top_factor": emp_result["top_risk_factor"],
-                "interventions": INTERVENTIONS["medium"],
+            continue
+        total = sum(e[f] for f in FACTORS)
+        top = [f for f in FACTORS if e[f] == 3]
+        lvl = level(total)
+        row = {"name": name, "role": e.get("role", ""), "department": e.get("department", ""),
+               "manager": e.get("manager", ""), "key_person": bool(e.get("key_person")),
+               "score": total, "level": lvl, "factors_at_3": top}
+        scored.append(row)
+        if lvl != "low":
+            fixes = [f"{f}: {FIX[f]}" for f in top] or ["no factor at 3; address the highest-rated factors in a 1:1"]
+            findings.append({
+                "rule": f"{lvl} retention risk (sum {total}/18; band 9-13 medium, 14-18 high; internal heuristic)",
+                "employee": name, "quote": ", ".join(f"{f}={e[f]}" for f in FACTORS),
+                "fix": f"act {DEADLINE[lvl]}" + (" with CEO involvement" if lvl == "high" and row["key_person"] else "")
+                       + ": " + "; ".join(fixes[:2]),
             })
-
-        # Track manager-level patterns
-        if emp.get("manager_relationship", 2) == 3:
-            manager_issues[manager] = manager_issues.get(manager, 0) + 1
-
-        # Track department risks
-        if department not in dept_risks:
-            dept_risks[department] = {"total": 0, "high": 0}
-        dept_risks[department]["total"] += 1
-        if risk_level == "high":
-            dept_risks[department]["high"] += 1
-
-    # Sort intervention plan by urgency
-    urgency_order = {"IMMEDIATE": 0, "This week": 1, "Within 30 days": 2}
-    results["intervention_plan"].sort(key=lambda x: urgency_order.get(x["urgency"], 3))
-
-    # Org-level risks
-    for manager, count in manager_issues.items():
-        if count >= 2:
-            results["org_level_risks"].append({
-                "type": "Manager issue",
-                "detail": f"{manager} has {count} reports with manager relationship friction",
-                "action": "Investigate manager effectiveness. This is a manager problem, not a culture problem.",
-            })
-
-    for dept, stats in dept_risks.items():
-        if stats["high"] >= 2:
-            results["org_level_risks"].append({
-                "type": "Department risk",
-                "detail": f"{dept} has {stats['high']}/{stats['total']} employees at high retention risk",
-                "action": "Department-wide retention review needed.",
-            })
-
-    # Recommendations
-    high_count = results["risk_distribution"]["high"]
-    total = results["total_assessed"]
-    high_pct = (high_count / total * 100) if total > 0 else 0
-
-    if high_pct > 15:
-        results["recommendations"].append(f"URGENT: {high_pct:.0f}% of assessed employees are high risk. Structural intervention needed.")
-    if high_count > 0:
-        key_persons_at_risk = [e for e in results["high_risk_list"] if e["key_person"]]
-        if key_persons_at_risk:
-            results["recommendations"].append(f"{len(key_persons_at_risk)} key person(s) at high risk. CEO involvement required.")
-    if manager_issues:
-        results["recommendations"].append(f"{len(manager_issues)} manager(s) flagged for relationship issues across multiple reports.")
-
-    return results
+    mgr = {}
+    dept = {}
+    for e in emps:
+        if isinstance(e, dict) and e.get("manager_relationship") == 3 and e.get("manager"):
+            mgr.setdefault(e["manager"], []).append(e.get("name", "?"))
+    for m, names in mgr.items():
+        if len(names) >= 2:
+            findings.append({"rule": "same manager rated friction (3) by 2+ reports (heuristic)",
+                             "employee": m, "quote": ", ".join(names),
+                             "fix": f"review {m}'s management with their skip-level before more reports leave"})
+    for r in scored:
+        d = dept.setdefault(r["department"] or "(none)", [0, 0])
+        d[0] += 1
+        d[1] += r["level"] == "high"
+    for d, (n, h) in dept.items():
+        if h >= 2:
+            findings.append({"rule": "2+ high-risk employees in one department (heuristic)", "employee": d,
+                             "quote": f"{h} of {n} scored employees high", "fix": f"run a {d} retention review this month"})
+    order = {"high": 0, "medium": 1, "low": 2}
+    scored.sort(key=lambda r: (order[r["level"]], -r["score"]))
+    n_hi = sum(r["level"] == "high" for r in scored)
+    n_med = sum(r["level"] == "medium" for r in scored)
+    actions = [f"{r['name']}: {DEADLINE[r['level']]}" for r in scored if r["level"] != "low"][:3]
+    if unscored and not actions:
+        actions = ["complete the missing factor ratings, then re-run"]
+    verdict = ("PASS: no medium or high retention risk" if not findings
+               else f"FIX {len(findings)} issues: {n_hi} high, {n_med} medium, {len(unscored)} unscored")
+    return {"verdict": verdict, "read": {"employees": len(emps), "scored": len(scored), "unscored": unscored},
+            "scores": scored, "findings": findings, "next_actions": actions}
 
 
-def format_text(results: dict) -> str:
-    """Format as human-readable report."""
-    rd = results["risk_distribution"]
-    lines = [
-        "=" * 70,
-        "RETENTION RISK ASSESSMENT",
-        "=" * 70,
-        f"Date: {results['timestamp'][:10]}  |  Employees Assessed: {results['total_assessed']}",
-        f"Distribution: {rd['low']} Low  |  {rd['medium']} Medium  |  {rd['high']} High",
-        "",
-        f"{'Name':<20} {'Role':<18} {'Dept':<12} {'Score':>6} {'Risk':<8} {'Top Factor'}",
-        "-" * 70,
-    ]
-
-    for e in sorted(results["employee_scores"], key=lambda x: x["raw_score"], reverse=True):
-        icon = "[R]" if e["risk_level"] == "high" else "[Y]" if e["risk_level"] == "medium" else "[G]"
-        key = " *" if e["key_person"] else ""
-        lines.append(
-            f"{e['name']:<20} {e['role']:<18} {e['department']:<12} {e['raw_score']:>5}/18 "
-            f"{icon} {e['risk_level']:<5}{key} {e['top_risk_factor']}"
-        )
-
-    if results["intervention_plan"]:
-        lines.extend(["", "INTERVENTION PLAN:"])
-        for ip in results["intervention_plan"][:8]:
-            lines.append(f"  [{ip['urgency']}] {ip['employee']} ({ip['role']})")
-            lines.append(f"    Factor: {ip['top_factor']}  |  {ip['interventions'][0]}")
-
-    if results["org_level_risks"]:
-        lines.extend(["", "ORG-LEVEL RISKS:"])
-        for r in results["org_level_risks"]:
-            lines.append(f"  [{r['type']}] {r['detail']}")
-            lines.append(f"    Action: {r['action']}")
-
-    if results["recommendations"]:
-        lines.extend(["", "RECOMMENDATIONS:"])
-        for r in results["recommendations"]:
-            lines.append(f"  -> {r}")
-
-    lines.extend(["", "* = key person", "=" * 70])
-    return "\n".join(lines)
+def text(r):
+    out = [r["verdict"], f"Read {r['read']['employees']} employees, scored {r['read']['scored']}.", ""]
+    for s in r["scores"]:
+        out.append(f"  {s['name']:<18} {s['score']:>2}/18 {s['level']:<6}{' *' if s['key_person'] else ''}")
+    for f in r["findings"]:
+        out += ["", f"- {f['employee']}: {f['rule']}", f"    input: {f['quote']}", f"    fix:   {f['fix']}"]
+    if r["next_actions"]:
+        out += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    out.append("* = key person")
+    return "\n".join(out)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Score employee retention risk")
-    parser.add_argument("--input", "-i", help="JSON file with employee data")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    if args.input:
-        with open(args.input) as f:
-            data = json.load(f)
-    else:
-        data = {"employees": [
-            {"name": "Alice Chen", "role": "Sr Engineer", "department": "Engineering", "manager": "Bob", "key_person": True, "comp_competitiveness": 3, "manager_relationship": 2, "career_growth": 3, "engagement": 2, "tenure_risk": 3, "external_demand": 3},
-            {"name": "David Kim", "role": "Product Manager", "department": "Product", "manager": "Sarah", "key_person": True, "comp_competitiveness": 2, "manager_relationship": 1, "career_growth": 2, "engagement": 1, "tenure_risk": 1, "external_demand": 2},
-            {"name": "Emma Wilson", "role": "SDR Lead", "department": "Sales", "manager": "Tom", "key_person": False, "comp_competitiveness": 2, "manager_relationship": 3, "career_growth": 2, "engagement": 3, "tenure_risk": 3, "external_demand": 2},
-            {"name": "Frank Lopez", "role": "DevOps", "department": "Engineering", "manager": "Bob", "key_person": False, "comp_competitiveness": 3, "manager_relationship": 3, "career_growth": 2, "engagement": 2, "tenure_risk": 2, "external_demand": 3},
-            {"name": "Grace Park", "role": "Marketing Dir", "department": "Marketing", "manager": "CEO", "key_person": True, "comp_competitiveness": 1, "manager_relationship": 1, "career_growth": 1, "engagement": 1, "tenure_risk": 1, "external_demand": 2},
-        ]}
-
-    results = score_retention(data)
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+    p = build_parser("Score employee retention risk from a JSON file.", "JSON file with an 'employees' list")
+    args = p.parse_args(sys.argv[1:])
+    return emit(args, (res := analyse(load_json(args, "employees"))), text(res))
 
 
 if __name__ == "__main__":
-    main()
+    run(main)

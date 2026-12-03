@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/dpia_threshold_checker.py", "args": ["assets/sound_processing.json"], "exit": 0},
+    {"tool": "scripts/dpia_threshold_checker.py", "args": ["assets/flawed_processing.json"], "exit": 1},
+    {"tool": "scripts/dpia_threshold_checker.py", "args": ["assets/malformed_processing.json"], "exit": 2},
+    {"tool": "scripts/dpia_threshold_checker.py", "args": ["assets/flawed_processing.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/dpia_risk_register.py", "args": ["summary", "--register", "assets/sound_register.json"], "exit": 0},
+    {"tool": "scripts/dpia_risk_register.py", "args": ["summary", "--register", "assets/flawed_register.json"], "exit": 1},
+    {"tool": "scripts/dpia_risk_register.py", "args": ["summary", "--register", "assets/malformed_register.json"], "exit": 2},
+    {"tool": "scripts/dpia_risk_register.py", "args": ["summary", "--register", "assets/flawed_register.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/dpia_risk_register.py", "args": ["art36-check", "--register", "assets/sound_register.json"], "exit": 0},
+    {"tool": "scripts/dpia_risk_register.py", "args": ["art36-check", "--register", "assets/flawed_register.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/dpia_risk_register.py", "args": ["view", "--register", "assets/flawed_register.json"], "exit": 0},
+    {"tool": "scripts/dpia_risk_register.py", "args": ["init", "--output", "tmp_register.json"], "exit": 0},
+    {"tool": "scripts/dpia_risk_register.py", "args": ["add", "--register", "assets/sound_register.json", "--description", "x", "--rights-category", "right-to-privacy", "--likelihood", "9", "--severity", "1"], "exit": 2}
+  ]
+}

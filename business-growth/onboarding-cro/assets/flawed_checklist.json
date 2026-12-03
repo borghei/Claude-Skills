@@ -1,0 +1,12 @@
+{"items": [
+  {"label": "Import historical data", "estimated_minutes": 20, "impact": "low", "has_cta": true},
+  {"label": "Configure SSO", "estimated_minutes": 15, "impact": "low", "has_cta": false},
+  {"label": "Invite the whole team", "impact": "medium", "has_cta": true},
+  {"label": "Set billing details", "estimated_minutes": 5, "impact": "low", "has_cta": false},
+  {"label": "Create first dashboard", "estimated_minutes": 1, "impact": "high", "has_cta": true},
+  {"label": "Customise notifications", "estimated_minutes": 4, "impact": "low", "has_cta": true},
+  {"label": "Read the docs", "estimated_minutes": 10, "impact": "low", "has_cta": true},
+  {"label": "Watch the tour", "estimated_minutes": 6, "impact": "low", "has_cta": true}
+ ],
+ "config": {"has_progress_indicator": false, "has_completion_celebration": false, "is_dismissable": false,
+            "persistent_not_blocking": false}}

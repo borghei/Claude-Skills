@@ -1,239 +1,114 @@
 #!/usr/bin/env python3
-"""
-Compensation Band Analyzer - Analyze compensation equity and band health.
+"""Compensation band analyzer: compa-ratio, band position, pay-gap flags, adjustment cost.
 
-Evaluates compa-ratios, identifies pay equity issues, flags employees
-outside bands, and generates comp adjustment recommendations.
+Compa-ratio = base_salary / band midpoint. Thresholds (0.90 low, 1.10 high, 0.05 gap) are
+internal heuristics. Employees whose level has no valid band are reported, never skipped.
+Exit codes: 0 all within band and no flags, 1 findings, 2 unusable input.
 """
-
-import argparse
-import json
 import sys
-from datetime import datetime
+
+from chro_io import Unusable, build_parser, emit, load_json, num, run
+
+LOW, HIGH, GAP = 0.90, 1.10, 0.05
 
 
-def analyze_bands(data: dict) -> dict:
-    """Analyze compensation bands and employee positioning."""
-    bands = data.get("bands", {})
-    employees = data.get("employees", [])
-
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "band_summary": {},
-        "employee_analysis": [],
-        "equity_flags": [],
-        "adjustment_recommendations": [],
-        "budget_impact": {},
-        "recommendations": [],
-    }
-
-    total_adjustment_cost = 0
-    outside_band = 0
-    below_midpoint = 0
-
-    for emp in employees:
-        name = emp.get("name", "")
-        level = emp.get("level", "L3")
-        current_comp = emp.get("base_salary", 0)
-        department = emp.get("department", "")
-        tenure_years = emp.get("tenure_years", 0)
-        performance = emp.get("performance_rating", 3)
-        gender = emp.get("gender", "")
-        role_type = emp.get("role_type", "ic")  # ic or management
-
-        # Get band
-        band = bands.get(level, {})
-        band_min = band.get("min", 0)
-        band_mid = band.get("mid", 0)
-        band_max = band.get("max", 0)
-
-        if band_mid == 0:
-            continue
-
-        # Compa-ratio
-        compa_ratio = current_comp / band_mid if band_mid > 0 else 0
-
-        # Position in band
-        if current_comp < band_min:
-            band_position = "Below Band"
-            outside_band += 1
-            adjustment = band_min - current_comp
-        elif current_comp > band_max:
-            band_position = "Above Band"
-            outside_band += 1
-            adjustment = 0
-        elif compa_ratio < 0.90:
-            band_position = "Low in Band"
-            below_midpoint += 1
-            adjustment = band_mid * 0.95 - current_comp if performance >= 3 else 0
-        elif compa_ratio > 1.10:
-            band_position = "High in Band"
-            adjustment = 0
+def analyse(data):
+    bands, emps = data.get("bands"), data["employees"] if "employees" in data else None
+    if not isinstance(bands, dict) or not bands or not isinstance(emps, list) or not emps:
+        raise Unusable("expected 'bands' (object keyed by level) and 'employees' (list)")
+    good = {}
+    findings = []
+    for lv, b in bands.items():
+        mn, md, mx = (num(b.get(k)) if isinstance(b, dict) else None for k in ("min", "mid", "max"))
+        if None in (mn, md, mx) or not 0 < mn <= md <= mx:
+            findings.append({"rule": "invalid band", "subject": lv, "quote": repr(b),
+                             "fix": f"set {lv} to numbers with 0 < min <= mid <= max"})
         else:
-            band_position = "Midpoint"
-            adjustment = 0
-
-        adjustment = max(0, round(adjustment))
-        total_adjustment_cost += adjustment
-
-        emp_result = {
-            "name": name,
-            "level": level,
-            "department": department,
-            "current_salary": current_comp,
-            "band_min": band_min,
-            "band_mid": band_mid,
-            "band_max": band_max,
-            "compa_ratio": round(compa_ratio, 2),
-            "band_position": band_position,
-            "performance": performance,
-            "tenure_years": tenure_years,
-            "recommended_adjustment": adjustment,
-            "gender": gender,
-        }
-        results["employee_analysis"].append(emp_result)
-
-        if adjustment > 0:
-            results["adjustment_recommendations"].append({
-                "name": name,
-                "level": level,
-                "current": current_comp,
-                "recommended": current_comp + adjustment,
-                "adjustment": adjustment,
-                "reason": f"{band_position} (compa-ratio: {compa_ratio:.2f})",
-                "priority": "Immediate" if band_position == "Below Band" else "Next cycle",
-            })
-
-    # Pay equity analysis
-    by_level_gender = {}
-    for emp in results["employee_analysis"]:
-        key = (emp["level"], emp["gender"])
-        if key not in by_level_gender:
-            by_level_gender[key] = []
-        by_level_gender[key].append(emp["compa_ratio"])
-
-    # Check for gender gaps
-    levels_seen = set(emp["level"] for emp in results["employee_analysis"])
-    for level in levels_seen:
-        male_ratios = by_level_gender.get((level, "M"), [])
-        female_ratios = by_level_gender.get((level, "F"), [])
-        if male_ratios and female_ratios:
-            avg_m = sum(male_ratios) / len(male_ratios)
-            avg_f = sum(female_ratios) / len(female_ratios)
-            gap = abs(avg_m - avg_f)
-            if gap > 0.05:
-                results["equity_flags"].append({
-                    "level": level,
-                    "type": "Gender pay gap",
-                    "detail": f"Avg compa-ratio M={avg_m:.2f} vs F={avg_f:.2f} (gap: {gap:.2f})",
-                    "severity": "High" if gap > 0.10 else "Medium",
-                })
-
-    # Band summary
-    for level, band in bands.items():
-        level_emps = [e for e in results["employee_analysis"] if e["level"] == level]
-        if level_emps:
-            avg_compa = sum(e["compa_ratio"] for e in level_emps) / len(level_emps)
-            results["band_summary"][level] = {
-                "employees": len(level_emps),
-                "band_range": f"${band.get('min', 0):,.0f} - ${band.get('max', 0):,.0f}",
-                "midpoint": band.get("mid", 0),
-                "avg_compa_ratio": round(avg_compa, 2),
-                "below_band": sum(1 for e in level_emps if e["band_position"] == "Below Band"),
-                "above_band": sum(1 for e in level_emps if e["band_position"] == "Above Band"),
-            }
-
-    # Budget impact
-    results["budget_impact"] = {
-        "total_adjustment_cost_annual": total_adjustment_cost,
-        "employees_needing_adjustment": len(results["adjustment_recommendations"]),
-        "employees_outside_band": outside_band,
-        "employees_below_midpoint": below_midpoint,
-        "pct_within_band": round((len(employees) - outside_band) / len(employees) * 100) if employees else 0,
-    }
-
-    # Recommendations
-    if outside_band > 0:
-        results["recommendations"].append(f"{outside_band} employee(s) outside compensation bands. Adjust to maintain equity.")
-    if results["equity_flags"]:
-        results["recommendations"].append(f"{len(results['equity_flags'])} pay equity flag(s) detected. Review and remediate.")
-    if total_adjustment_cost > 0:
-        results["recommendations"].append(f"Total adjustment budget needed: ${total_adjustment_cost:,.0f}/year.")
-
-    return results
+            good[lv] = (mn, md, mx)
+    rows, cost = [], 0
+    for i, e in enumerate(emps, 1):
+        if not isinstance(e, dict):
+            findings.append({"rule": "unreadable employee", "subject": f"#{i}", "quote": repr(e), "fix": "make it an object"})
+            continue
+        name, lv, sal = e.get("name") or f"#{i}", e.get("level"), num(e.get("base_salary"))
+        if sal is None or sal <= 0:
+            findings.append({"rule": "missing salary", "subject": name, "quote": f"base_salary={e.get('base_salary')!r}",
+                             "fix": "supply base_salary as a positive number"})
+            continue
+        if lv not in good:
+            findings.append({"rule": "no valid band for level", "subject": name, "quote": f"level={lv!r}, salary {sal:,.0f}",
+                             "fix": f"add a band for {lv!r} to 'bands' or correct the level"})
+            continue
+        mn, md, mx = good[lv]
+        cr = sal / md
+        perf = e.get("performance_rating")
+        adj, pos = 0, "in band"
+        if sal < mn:
+            pos, adj = "below band", mn - sal
+            fix = f"raise base to at least the band minimum {mn:,.0f} (+{adj:,.0f}/yr)"
+        elif sal > mx:
+            pos = "above band"
+            fix = f"freeze base until the band moves past {sal:,.0f}; pay any growth as equity or bonus, or re-level"
+        elif cr < LOW:
+            pos = "low in band"
+            if isinstance(perf, (int, float)) and not isinstance(perf, bool) and perf >= 3:
+                adj = LOW * md - sal
+                fix = f"raise to compa-ratio {LOW:.2f} = {LOW * md:,.0f} (+{adj:,.0f}/yr)"
+            else:
+                fix = "performance_rating missing or below 3: no raise proposed; set the rating to size an adjustment"
+        else:
+            fix = None
+        adj = max(0, round(adj))
+        cost += adj
+        rows.append({"name": name, "level": lv, "salary": sal, "band": [mn, md, mx], "compa_ratio": round(cr, 2),
+                     "position": pos, "adjustment": adj, "gender": e.get("gender", "")})
+        if fix:
+            findings.append({"rule": f"{pos} (compa-ratio {cr:.2f}; heuristic low < {LOW})", "subject": name,
+                             "quote": f"{lv} salary {sal:,.0f} vs band {mn:,.0f}-{md:,.0f}-{mx:,.0f}", "fix": fix})
+    gaps = []
+    for lv in sorted({r["level"] for r in rows}):
+        m = [r["compa_ratio"] for r in rows if r["level"] == lv and r["gender"] == "M"]
+        f = [r["compa_ratio"] for r in rows if r["level"] == lv and r["gender"] == "F"]
+        if m and f:
+            am, af = sum(m) / len(m), sum(f) / len(f)
+            if abs(am - af) > GAP:
+                gaps.append(lv)
+                findings.append({"rule": f"average compa-ratio gap > {GAP} between M and F (internal heuristic, small n)",
+                                 "subject": lv, "quote": f"M={am:.2f} (n={len(m)}) vs F={af:.2f} (n={len(f)})",
+                                 "fix": f"review each {lv} salary in the lower group against role, tenure and performance; fix unexplained gaps in the next cycle"})
+    ng = sum(1 for r in rows if r["gender"] not in ("M", "F"))
+    within = sum(1 for r in rows if r["position"] != "below band" and r["position"] != "above band")
+    pct = round(100 * within / len(rows)) if rows else 0
+    actions = []
+    if cost:
+        actions.append(f"approve the adjustment budget of {cost:,.0f}/yr (below-band first)")
+    if gaps:
+        actions.append("review pay-gap levels: " + ", ".join(gaps))
+    if any(r["position"] == "above band" for r in rows):
+        actions.append("decide freeze or re-level for above-band employees")
+    verdict = ("PASS: every employee has a valid band, none outside it, no pay-gap flag" if not findings
+               else f"FIX {len(findings)} issues; {pct}% within band; adjustment cost {cost:,.0f}/yr")
+    return {"verdict": verdict, "read": {"bands": len(good), "bands_invalid": len(bands) - len(good), "employees": len(emps),
+            "analysed": len(rows), "gender_not_M_or_F": ng}, "analysis": rows, "pct_within_band": pct,
+            "adjustment_cost_annual": cost, "findings": findings, "next_actions": actions[:3]}
 
 
-def format_text(results: dict) -> str:
-    """Format as human-readable report."""
-    bi = results["budget_impact"]
-    lines = [
-        "=" * 75,
-        "COMPENSATION BAND ANALYSIS",
-        "=" * 75,
-        f"Date: {results['timestamp'][:10]}",
-        f"Within Band: {bi['pct_within_band']}%  |  Outside: {bi['employees_outside_band']}  |  Adjustments Needed: {bi['employees_needing_adjustment']}",
-        f"Adjustment Budget: ${bi['total_adjustment_cost_annual']:,.0f}/year",
-        "",
-        f"{'Name':<18} {'Level':<5} {'Salary':>10} {'Mid':>10} {'Compa':>6} {'Position':<14} {'Adjust':>8}",
-        "-" * 75,
-    ]
-
-    for e in sorted(results["employee_analysis"], key=lambda x: x["compa_ratio"]):
-        adj = f"${e['recommended_adjustment']:,.0f}" if e["recommended_adjustment"] > 0 else "-"
-        icon = "[R]" if e["band_position"] in ["Below Band"] else "[Y]" if e["band_position"] in ["Low in Band", "Above Band"] else "[G]"
-        lines.append(
-            f"{e['name']:<18} {e['level']:<5} ${e['current_salary']:>9,.0f} ${e['band_mid']:>9,.0f} "
-            f"{e['compa_ratio']:>5.2f} {icon} {e['band_position']:<12} {adj:>8}"
-        )
-
-    if results["equity_flags"]:
-        lines.extend(["", "PAY EQUITY FLAGS:"])
-        for ef in results["equity_flags"]:
-            lines.append(f"  [{ef['severity']}] {ef['level']}: {ef['detail']}")
-
-    if results["recommendations"]:
-        lines.extend(["", "RECOMMENDATIONS:"])
-        for r in results["recommendations"]:
-            lines.append(f"  -> {r}")
-
-    lines.extend(["", "=" * 75])
-    return "\n".join(lines)
+def text(r):
+    out = [r["verdict"], f"Read {r['read']['employees']} employees, analysed {r['read']['analysed']}, {r['read']['bands']} valid bands.", ""]
+    for a in sorted(r["analysis"], key=lambda x: x["compa_ratio"]):
+        out.append(f"  {a['name']:<18} {a['level']:<4} {a['salary']:>9,.0f}  compa {a['compa_ratio']:.2f}  {a['position']}")
+    for f in r["findings"]:
+        out += ["", f"- {f['subject']}: {f['rule']}", f"    input: {f['quote']}", f"    fix:   {f['fix']}"]
+    if r["next_actions"]:
+        out += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    return "\n".join(out)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Analyze compensation bands and equity")
-    parser.add_argument("--input", "-i", help="JSON file with comp data")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    if args.input:
-        with open(args.input) as f:
-            data = json.load(f)
-    else:
-        data = {
-            "bands": {
-                "L2": {"min": 90000, "mid": 110000, "max": 130000},
-                "L3": {"min": 130000, "mid": 155000, "max": 180000},
-                "L4": {"min": 170000, "mid": 200000, "max": 230000},
-                "M1": {"min": 140000, "mid": 165000, "max": 190000},
-                "M2": {"min": 170000, "mid": 200000, "max": 230000},
-            },
-            "employees": [
-                {"name": "Alice Chen", "level": "L4", "base_salary": 195000, "department": "Engineering", "tenure_years": 2, "performance_rating": 4, "gender": "F"},
-                {"name": "Bob Smith", "level": "L4", "base_salary": 215000, "department": "Engineering", "tenure_years": 3, "performance_rating": 4, "gender": "M"},
-                {"name": "Carol Davis", "level": "L3", "base_salary": 125000, "department": "Engineering", "tenure_years": 1, "performance_rating": 3, "gender": "F"},
-                {"name": "Dan Lee", "level": "L3", "base_salary": 160000, "department": "Engineering", "tenure_years": 2, "performance_rating": 3, "gender": "M"},
-                {"name": "Eve Martinez", "level": "L2", "base_salary": 88000, "department": "Marketing", "tenure_years": 1, "performance_rating": 3, "gender": "F"},
-                {"name": "Frank Johnson", "level": "M1", "base_salary": 175000, "department": "Engineering", "tenure_years": 4, "performance_rating": 5, "gender": "M", "role_type": "management"},
-            ],
-        }
-
-    results = analyze_bands(data)
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+    p = build_parser("Analyze compensation bands from a JSON file.", "JSON file with 'bands' and 'employees'")
+    args = p.parse_args(sys.argv[1:])
+    return emit(args, (res := analyse(load_json(args, "employees"))), text(res))
 
 
 if __name__ == "__main__":
-    main()
+    run(main)

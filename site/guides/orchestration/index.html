@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 76 agents, 973 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose.">
+        <meta name="description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 16 agents, 1,044 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose.">
       
       
         <meta name="author" content="Amin Borghei">
@@ -66,7 +66,7 @@
   
 <meta property="og:type" content="website" />
 <meta property="og:title" content="Orchestration Patterns - Claude Skills — Universal AI Skills Library" />
-<meta property="og:description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 76 agents, 973 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose." />
+<meta property="og:description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 16 agents, 1,044 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose." />
 <meta property="og:image" content="https://borghei.github.io/Claude-Skills/assets/images/social/guides/orchestration.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
@@ -74,7 +74,7 @@
 <meta property="og:url" content="https://borghei.github.io/Claude-Skills/guides/orchestration/" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:title" content="Orchestration Patterns - Claude Skills — Universal AI Skills Library" />
-<meta property="twitter:description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 76 agents, 973 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose." />
+<meta property="twitter:description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 16 agents, 1,044 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose." />
 <meta property="twitter:image" content="https://borghei.github.io/Claude-Skills/assets/images/social/guides/orchestration.png" />
 </head>
   
@@ -1234,7 +1234,7 @@
   <span class="md-ellipsis">
     
   
-    Personas
+    Personas (retired)
   
 
     
@@ -1984,17 +1984,17 @@
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>Code Review → Security Scan → Performance Profile → Release Readiness
 </span></code></pre></div>
 <p><strong>Example:</strong> Pre-release quality gate</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># Step 1: Code quality</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>python<span class="w"> </span>engineering/code-reviewer/scripts/code_quality_analyzer.py<span class="w"> </span>.
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># Step 1: Code quality (exit 1 = findings to fix)</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>python3<span class="w"> </span>engineering/code-reviewer/scripts/code_quality_checker.py<span class="w"> </span>.
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># Step 2: Security check</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>python<span class="w"> </span>engineering/senior-security/scripts/security_scanner.py<span class="w"> </span>.
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># Step 2: Secrets check</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>python3<span class="w"> </span>engineering/senior-security/scripts/secret_scanner.py<span class="w"> </span>.
 </span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="c1"># Step 3: Performance check</span>
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>python<span class="w"> </span>engineering/performance-profiler/scripts/profiler.py<span class="w"> </span>.
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="c1"># Step 3: Tech-debt inventory</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>python3<span class="w"> </span>engineering/tech-debt-tracker/scripts/debt_scanner.py<span class="w"> </span>.<span class="w"> </span>--format<span class="w"> </span>text
 </span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>
-</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="c1"># Step 4: Release readiness</span>
-</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>python<span class="w"> </span>engineering/release-manager/scripts/release_readiness.py<span class="w"> </span>.
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="c1"># Step 4: Release pre-flight (git state, tests, changelog) from the repo you are releasing</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>python3<span class="w"> </span>engineering/release-orchestrator/scripts/preflight_checker.py<span class="w"> </span>--repo<span class="w"> </span>.
 </span></code></pre></div>
 <p><strong>When to use:</strong> Linear workflows where order matters and each step validates a different dimension.</p>
 <h2 id="pattern-2-fan-out-fan-in">Pattern 2: Fan-Out / Fan-In<a class="headerlink" href="#pattern-2-fan-out-fan-in" title="Permanent link">&para;</a></h2>
@@ -2009,7 +2009,7 @@
 <h2 id="pattern-3-agent-delegation">Pattern 3: Agent Delegation<a class="headerlink" href="#pattern-3-agent-delegation" title="Permanent link">&para;</a></h2>
 <p>A top-level agent delegates subtasks to specialized agents.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>cs-tech-lead
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>├── delegates to cs-code-auditor (code quality)
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>├── delegates to cs-tech-lead (code quality)
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>├── delegates to cs-security-engineer (security)
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>└── synthesizes findings into architecture review
 </span></code></pre></div>

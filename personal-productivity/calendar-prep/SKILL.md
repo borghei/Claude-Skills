@@ -1,9 +1,11 @@
 ---
 name: calendar-prep
 description: >
-  Generate one-page meeting briefings from structured input (attendees, prior
-  context, decisions needed). Use before customer calls, board meetings, or
-  1:1s to prepare a pre-read or briefing.
+  Render a one-page meeting briefing from structured JSON (attendees, prior
+  context, decisions needed) and check it for gaps: vague goal, attendees with
+  no stated position, objections with no response, missing fallback. Use when
+  preparing for a customer call, board meeting or 1:1, or to review a briefing
+  you already wrote.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -46,8 +48,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-1. Fill in `assets/meeting_input.json` with attendees, context, decisions needed, supporting links
-2. Run: `python scripts/meeting_prep_briefer.py meeting_input.json`
+1. Copy `assets/meeting_input.json` and fill it in with attendees, context, decisions needed, supporting links
+2. Run: `python3 scripts/meeting_prep_briefer.py assets/meeting_input.json`
 3. Read the briefing 5 minutes before the meeting
 
 ---
@@ -82,12 +84,33 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### meeting_prep_briefer.py
 
-Reads a structured JSON input describing meeting context and produces a one-page briefing in markdown. `--json` prints the parsed input back as JSON, not the briefing; use the default markdown output for the briefing itself.
+Reads a meeting JSON file, renders the one-page markdown briefing, then checks the input and reports each gap with the quoted value and a concrete fix (at most three ranked next actions). Heuristic thresholds (goal of at least 5 words, 60 lines per page) are internal, not external benchmarks.
 
 ```bash
-python scripts/meeting_prep_briefer.py meeting_input.json
-python scripts/meeting_prep_briefer.py meeting_input.json --json
+python3 scripts/meeting_prep_briefer.py assets/meeting_input.json
+python3 scripts/meeting_prep_briefer.py assets/flawed_meeting_input.json --format json
 ```
+
+Real output on `assets/flawed_meeting_input.json` (tail):
+
+```
+- [goal-vague] "Discuss things" -> Rewrite "Discuss things" as an outcome you can check at the end ...
+- [attendee-no-position] "Tom" -> Add "position_on_topic" for Tom: for, against or neutral, and why.
+- [objection-no-response] "Too expensive" -> Add a "response" to the objection "Too expensive" ...
+Next actions:
+  1. Rewrite "Discuss things" as an outcome you can check ...
+FIX 9 issues
+```
+
+Options: `--format text|json` (default text; `--json` is an alias), `--input FILE` or a positional path. JSON output holds `verdict`, `read`, `briefing_markdown`, `findings`, `next_actions`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Briefing complete, no gaps (`PASS`) |
+| 1 | Briefing rendered but has gaps (`FIX n issues`) |
+| 2 | Unusable input: file missing, invalid JSON, not an object, or no recognised meeting fields (`BLOCKED: ...`) |
 
 ---
 
@@ -108,7 +131,7 @@ python scripts/meeting_prep_briefer.py meeting_input.json --json
 **Important Caveats:**
 - The briefer formats what is in the input file. It does not research attendees or check facts, so the briefing is only as current as the context entered.
 - Attendee positions, leverage and talking points are the user's own judgement. The tool does not infer them.
-- The `--json` flag outputs the parsed input, not a JSON version of the briefing.
+- `--format json` wraps the markdown briefing together with the findings; it does not restructure the briefing.
 
 ---
 
@@ -120,7 +143,9 @@ python scripts/meeting_prep_briefer.py meeting_input.json --json
 
 ## Templates
 
-- **`assets/meeting_input.json`** — Input file template
+- **`assets/meeting_input.json`** — sound sample and input template (exit 0)
+- **`assets/flawed_meeting_input.json`** — flawed sample (exit 1)
+- **`assets/malformed_meeting_input.json`** — malformed sample (exit 2)
 
 ---
 

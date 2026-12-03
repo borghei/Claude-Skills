@@ -1,0 +1,56 @@
+{
+  "study": "Panel study",
+  "target_sessions": 4,
+  "incentive_value": 250,
+  "recruiting_source": "panel",
+  "criteria": [
+    {
+      "id": "C1",
+      "description": "Uses a helpdesk daily",
+      "kind": "qualify",
+      "tested_by": [
+        "Q1"
+      ]
+    },
+    {
+      "id": "C2",
+      "description": "Handles 200+ tickets a week",
+      "kind": "qualify",
+      "tested_by": []
+    }
+  ],
+  "items": [
+    {
+      "id": "Q1",
+      "text": "Do you use a helpdesk daily? This is a decoy question.",
+      "options": [
+        "Yes",
+        "No"
+      ],
+      "qualifying_options": [
+        "Yes"
+      ]
+    },
+    {
+      "id": "Q2",
+      "text": "Which tasks do you do?",
+      "options": [
+        "Triage",
+        "Triage"
+      ],
+      "qualifying_options": [
+        "Triage"
+      ]
+    }
+  ],
+  "quotas": [
+    {
+      "segment": "a",
+      "target": 2
+    },
+    {
+      "segment": "b",
+      "target": 1
+    }
+  ]
+}

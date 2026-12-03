@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Interview System Designer - Claude Skills</title>
-  <meta name="description" content="Design interview loops, competency rubrics and question banks, and check interviewer calibration. Use when designing an interview process, writing scorecards or questions, or reviewing hiring-bar drif">
+  <meta name="description" content="Design interview loops, competency rubrics and question banks, and check interviewer calibration on exported interview results. Use when designing an interview process for a role and level, writing sc">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/interview-system-designer.html">
   <meta property="og:title" content="Interview System Designer - Claude Skills">
-  <meta property="og:description" content="Design interview loops, competency rubrics and question banks, and check interviewer calibration. Use when designing an interview process, writing scorecards or questions, or reviewing hiring-bar drif">
+  <meta property="og:description" content="Design interview loops, competency rubrics and question banks, and check interviewer calibration on exported interview results. Use when designing an interview process for a role and level, writing sc">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/interview-system-designer.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Interview System Designer", "description": "Design interview loops, competency rubrics and question banks, and check interviewer calibration. Use when designing an interview process, writing scorecards or questions, or reviewing hiring-bar drift and interviewer bias.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/interview-system-designer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Interview System Designer", "description": "Design interview loops, competency rubrics and question banks, and check interviewer calibration on exported interview results. Use when designing an interview process for a role and level, writing scorecards or questions, or when interviewers' scores or hire rates seem to drift or differ between groups.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/interview-system-designer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Interview System Designer</h1>
-    <p class="page-subtitle">Design interview loops, competency rubrics and question banks, and check interviewer calibration. Use when designing an interview process, writing scorecards or questions, or reviewing hiring-bar drift and interviewer bias.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
+    <p class="page-subtitle">Design interview loops, competency rubrics and question banks, and check interviewer calibration on exported interview results. Use when designing an interview process for a role and level, writing scorecards or questions, or when interviewers&#x27; scores or hire rates seem to drift or differ between groups.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.2.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">interviews</span><span class="tag">hiring</span><span class="tag">question-bank</span><span class="tag">calibration</span><span class="tag">competencies</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,9 +395,12 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Interview System Designer (Engineering domain).
 
-Design interview loops, competency rubrics and question banks, and check interviewer calibration. Use when designing an interview process, writing scorecards or questions, or reviewing hiring-bar drift and interviewer bias.
+Design interview loops, competency rubrics and question banks, and check interviewer calibration on exported interview results. Use when designing an interview process for a role and level, writing scorecards or questions, or when interviewers&#x27; scores or hire rates seem to drift or differ between groups.
 
 Design a structured interview loop for a role and level, write the questions and the rubric each interviewer scores against, and check afterwards whether interviewers are calibrated. The agent writes the questions; the scripts supply loop structure, rubric scaffolds and calibration statistics. - Des
+
+## Your Key Capabilities
+- Exit codes
 
 ## How to Help
 When the user asks for help in this domain:
@@ -415,9 +420,12 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Interview System Designer (Engineering domain).
 
-Design interview loops, competency rubrics and question banks, and check interviewer calibration. Use when designing an interview process, writing scorecards or questions, or reviewing hiring-bar drift and interviewer bias.
+Design interview loops, competency rubrics and question banks, and check interviewer calibration on exported interview results. Use when designing an interview process for a role and level, writing scorecards or questions, or when interviewers&#x27; scores or hire rates seem to drift or differ between groups.
 
 Design a structured interview loop for a role and level, write the questions and the rubric each interviewer scores against, and check afterwards whether interviewers are calibrated. The agent writes the questions; the scripts supply loop structure, rubric scaffolds and calibration statistics. - Des
+
+## Your Key Capabilities
+- Exit codes
 
 ## How to Help
 When the user asks for help in this domain:
@@ -472,7 +480,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 1. **Loop.** Run `loop_designer.py` for the role and level to get rounds, durations and scorecards; adjust rounds to the competencies the user named. Each competency should be assessed in at least one round, and no round should assess more than two.
 2. **Questions.** Generate a first draft with `question_bank_generator.py`: it builds scenario questions from the role, competency and level (a senior engineer is asked about &quot;the service you own&quot;, a staff engineer about &quot;a system several teams depend on&quot;), plus rubrics, follow-up probes and poor/good/great anchors. Then make each question specific to the team&#x27;s real product and stack; a question about their actual scaling problem beats any stock scenario. Only competencies with no bundled scenarios fall back to templated questions, marked `&quot;generic&quot;: true`; replace those.
 3. **Rubric.** For each question, write what a 1, 2, 3 and 4 answer looks like at this level, in observable behaviour. Validate that two interviewers reading the anchors would score the same answer the same way.
-4. **Calibrate** (after real interviews). Run `hiring_calibrator.py` on the results. Treat its bias figures as prompts for review, not findings: below about 50 records overall, or 30 per group, differences are noise, and the tool warns. Never use protected characteristics to score or rank candidates; analysing them for adverse impact may itself need legal sign-off.
+4. **Calibrate** (after real interviews). Run `hiring_calibrator.py` on the results. Treat its group gaps as prompts for review, not findings: it warns below 50 records overall and does not report a group gap unless each group has 30 records. Never use protected characteristics to score or rank candidates; analysing them for adverse impact may itself need legal sign-off.
 5. **Verify** the loop before it goes live: checklist of every competency covered, every question has anchors, interviewers are trained on the rubric, and the debrief follows [references/debrief_facilitation_guide.md](references/debrief_facilitation_guide.md).
 
 ## Quick Start
@@ -481,18 +489,46 @@ Ask about the two or three inputs that matter most for this request, not the who
 python3 scripts/loop_designer.py --role &quot;Senior Software Engineer&quot; --level senior --team platform
 python3 scripts/question_bank_generator.py --role &quot;Frontend Engineer&quot; --competencies react,typescript,system-design --num-questions 9 --format json
 python3 scripts/scenario_stems.py --competency k8s --level staff     # preview the scenarios for one competency
-python3 scripts/hiring_calibrator.py --input assets/sample_interview_results.json --analysis-type comprehensive --trend-analysis
+python3 scripts/hiring_calibrator.py assets/flawed_interview_results.json
+```
+
+Real output of the last command (excerpt; it exits 1 because it has findings):
+
+```
+Read: 160 records, used 160, rejected 0
+Interview records: 160   Interviewers: 4
+Hire rate: 55.0%   Mean average score: 2.97 (sd 0.78)
+
+FINDINGS
+1. [high] Gap in outcomes by university tier
+   Evidence: university_tier: hire rate tier_1 85% (n=80) vs tier_2 25% (n=80), gap 60% &gt; 10% (internal heuristic); mean score tier_1 3.32 vs tier_2 2.63
+   Fix: Pull the debriefs for the tier_2 group and check whether the gap starts in the scores or in the score-to-decision step; have two interviewers blind re-score 10 tier_2 and 10 tier_1 write-ups against the anchors. ...
+2. [medium] Recalibrate interviewer iv_d
+   Evidence: iv_d: 40 interviews, mean score 3.80, hire rate 70%, hire-vs-no-hire score gap 0.67; flagged for score_inflation
+...
+FIX 2 issues
 ```
 
 ## Tools Overview
 
 | Tool | What it produces | Key flags |
 |------|------------------|-----------|
-| `scripts/loop_designer.py` | Rounds, durations, interviewer requirements, scorecards, calibration notes | `--role`, `--level`, `--team`, `--competencies`, `--input &lt;role.json&gt;` (a list uses its first entry) |
-| `scripts/question_bank_generator.py` | Questions per competency with rubrics, probes and anchors; `--competencies` replaces the role defaults, duplicates and repeated questions are dropped; scenario questions come from `scripts/scenario_stems.py` (about 40 competencies plus aliases such as `ts`, `k8s`, `system_architecture`), and only competencies without stems get templated questions marked `&quot;generic&quot;: true` | `--role`, `--level`, `--competencies`, `--question-types technical,behavioral,situational`, `--num-questions` |
-| `scripts/hiring_calibrator.py` | Interviewer consistency, score distribution vs target, pass-rate drift, group disparity, recommendations | `--input &lt;results.json&gt;` (array), `--analysis-type comprehensive|bias|calibration|interviewer|scoring`, `--trend-analysis`, `--period` |
+| `scripts/loop_designer.py` | Rounds, durations, interviewer requirements, scorecards, calibration notes. Role must match a known family (software, product, design, data, devops, engineering manager); an unknown role or level is rejected, not defaulted. Rounds with no predefined definition are built from the role template and flagged `&quot;synthesized&quot;: true` | `INPUT` or `--role`, `--level`, `--team`, `--competencies`, `--input &lt;role.json&gt;` (a list uses its first entry) |
+| `scripts/question_bank_generator.py` | Questions per competency with rubrics, probes and anchors; `--competencies` replaces the role defaults, duplicates and repeated questions are dropped; scenario questions come from `scripts/scenario_stems.py` (about 40 competencies plus aliases such as `ts`, `k8s`), and only competencies without stems get templated questions marked `&quot;generic&quot;: true`. Output is deterministic for the same input | `--role`, `--level`, `--competencies`, `--question-types technical,behavioral,situational`, `--num-questions` |
+| `scripts/hiring_calibrator.py` | What was read and rejected, interviewer outliers (score gap, hire rate beyond sampling noise, decisions that do not follow scores), agreement on shared candidates, group hire-rate/score gaps (only groups of 30+ interview records), score shares vs a reference shape, and findings with evidence and a fix. No composite score | `INPUT` or `--input &lt;results.json&gt;` (array), `--analysis-type comprehensive\|bias\|calibration\|interviewer\|scoring`, `--trend-analysis`, `--period` |
+| `scripts/scenario_stems.py` | Lists competencies with scenario stems, or prints the filled-in questions for one | `--competency`, `--level`, `--format text\|json` |
 
-All three print to stdout by default and write files only with `--output &lt;dir-or-file&gt;`; `--format json|text|both`. Exit codes: 0 success, 2 bad input (missing file, invalid JSON, missing `--role`). The calibrator also warns on stderr when there are fewer than 50 records.
+All print to stdout by default (`--format text`, or `--format json` / `--json`) and write files only with `--output &lt;dir-or-file&gt;`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Success. For `hiring_calibrator.py`: no findings |
+| 1 | `hiring_calibrator.py` only: findings to act on (listed with evidence and fix) |
+| 2 | Unusable input: missing or unparsable file, wrong shape, unknown role/level/question type, fewer than 5 usable records, `--num-questions` below 1 |
+
+Calibrator input: a JSON array; each record needs `candidate_id`, `interviewer_id`, `scores` (competency to 1-4), `overall_recommendation` and an ISO `date`. Rejected records are listed with the reason. It warns on stderr below 50 records. Thresholds (10-point group gap, 0.5-point interviewer gap, the 2.8 reference mean and 10/25/45/20 score shares) are internal heuristics, not industry benchmarks: set your own bar before acting on the scoring-shape finding. A gap between groups is a prompt to review the debriefs, not proof of bias.
 
 ## Anti-Patterns
 
@@ -511,7 +547,7 @@ All three print to stdout by default and write files only with `--output &lt;dir
 ## Files
 
 - `scripts/loop_designer.py`, `scripts/question_bank_generator.py`, `scripts/hiring_calibrator.py` — the tools above; `scripts/scenario_stems.py` — the scenario stems and level context the question bank fills in (add a competency there to stop it falling back to templated questions).
-- `assets/sample_role_definitions.json` (8 roles), `assets/sample_interview_results.json` (20 interview records).
+- `assets/sample_role_definition.json` (one role, for the generators), `assets/sample_role_definitions.json` (8 roles), `assets/sample_interview_results_sound.json` (60 records, exit 0), `assets/flawed_interview_results.json` (160 records, exit 1), `assets/malformed_*` (exit 2), `assets/sample_interview_results.json` (20 records: too few for group figures), `assets/contract.json`.
 - `expected_outputs/` — reference outputs; `README.md` — longer tool walkthrough.
 
 ## Reference Documentation
@@ -554,7 +590,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Interview System Designer&quot;**
-   - Description: &quot;Design interview loops, competency rubrics and question banks, and check interviewer calibration. Use when designing an interview process, writing scorecards or questions, or reviewing hiring-bar drift and interviewer bias.&quot;
+   - Description: &quot;Design interview loops, competency rubrics and question banks, and check interviewer calibration on exported interview results. Use when designing an interview process for a role and level, writing scorecards or questions, or when interviewers&#x27; scores or hire rates seem to drift or differ between groups.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -604,7 +640,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 1. **Loop.** Run `loop_designer.py` for the role and level to get rounds, durations and scorecards; adjust rounds to the competencies the user named. Each competency should be assessed in at least one round, and no round should assess more than two.
 2. **Questions.** Generate a first draft with `question_bank_generator.py`: it builds scenario questions from the role, competency and level (a senior engineer is asked about &quot;the service you own&quot;, a staff engineer about &quot;a system several teams depend on&quot;), plus rubrics, follow-up probes and poor/good/great anchors. Then make each question specific to the team&#x27;s real product and stack; a question about their actual scaling problem beats any stock scenario. Only competencies with no bundled scenarios fall back to templated questions, marked `&quot;generic&quot;: true`; replace those.
 3. **Rubric.** For each question, write what a 1, 2, 3 and 4 answer looks like at this level, in observable behaviour. Validate that two interviewers reading the anchors would score the same answer the same way.
-4. **Calibrate** (after real interviews). Run `hiring_calibrator.py` on the results. Treat its bias figures as prompts for review, not findings: below about 50 records overall, or 30 per group, differences are noise, and the tool warns. Never use protected characteristics to score or rank candidates; analysing them for adverse impact may itself need legal sign-off.
+4. **Calibrate** (after real interviews). Run `hiring_calibrator.py` on the results. Treat its group gaps as prompts for review, not findings: it warns below 50 records overall and does not report a group gap unless each group has 30 records. Never use protected characteristics to score or rank candidates; analysing them for adverse impact may itself need legal sign-off.
 5. **Verify** the loop before it goes live: checklist of every competency covered, every question has anchors, interviewers are trained on the rubric, and the debrief follows [references/debrief_facilitation_guide.md](references/debrief_facilitation_guide.md).
 
 ## Quick Start
@@ -613,18 +649,46 @@ Ask about the two or three inputs that matter most for this request, not the who
 python3 scripts/loop_designer.py --role &quot;Senior Software Engineer&quot; --level senior --team platform
 python3 scripts/question_bank_generator.py --role &quot;Frontend Engineer&quot; --competencies react,typescript,system-design --num-questions 9 --format json
 python3 scripts/scenario_stems.py --competency k8s --level staff     # preview the scenarios for one competency
-python3 scripts/hiring_calibrator.py --input assets/sample_interview_results.json --analysis-type comprehensive --trend-analysis
+python3 scripts/hiring_calibrator.py assets/flawed_interview_results.json
+```
+
+Real output of the last command (excerpt; it exits 1 because it has findings):
+
+```
+Read: 160 records, used 160, rejected 0
+Interview records: 160   Interviewers: 4
+Hire rate: 55.0%   Mean average score: 2.97 (sd 0.78)
+
+FINDINGS
+1. [high] Gap in outcomes by university tier
+   Evidence: university_tier: hire rate tier_1 85% (n=80) vs tier_2 25% (n=80), gap 60% &gt; 10% (internal heuristic); mean score tier_1 3.32 vs tier_2 2.63
+   Fix: Pull the debriefs for the tier_2 group and check whether the gap starts in the scores or in the score-to-decision step; have two interviewers blind re-score 10 tier_2 and 10 tier_1 write-ups against the anchors. ...
+2. [medium] Recalibrate interviewer iv_d
+   Evidence: iv_d: 40 interviews, mean score 3.80, hire rate 70%, hire-vs-no-hire score gap 0.67; flagged for score_inflation
+...
+FIX 2 issues
 ```
 
 ## Tools Overview
 
 | Tool | What it produces | Key flags |
 |------|------------------|-----------|
-| `scripts/loop_designer.py` | Rounds, durations, interviewer requirements, scorecards, calibration notes | `--role`, `--level`, `--team`, `--competencies`, `--input &lt;role.json&gt;` (a list uses its first entry) |
-| `scripts/question_bank_generator.py` | Questions per competency with rubrics, probes and anchors; `--competencies` replaces the role defaults, duplicates and repeated questions are dropped; scenario questions come from `scripts/scenario_stems.py` (about 40 competencies plus aliases such as `ts`, `k8s`, `system_architecture`), and only competencies without stems get templated questions marked `&quot;generic&quot;: true` | `--role`, `--level`, `--competencies`, `--question-types technical,behavioral,situational`, `--num-questions` |
-| `scripts/hiring_calibrator.py` | Interviewer consistency, score distribution vs target, pass-rate drift, group disparity, recommendations | `--input &lt;results.json&gt;` (array), `--analysis-type comprehensive|bias|calibration|interviewer|scoring`, `--trend-analysis`, `--period` |
+| `scripts/loop_designer.py` | Rounds, durations, interviewer requirements, scorecards, calibration notes. Role must match a known family (software, product, design, data, devops, engineering manager); an unknown role or level is rejected, not defaulted. Rounds with no predefined definition are built from the role template and flagged `&quot;synthesized&quot;: true` | `INPUT` or `--role`, `--level`, `--team`, `--competencies`, `--input &lt;role.json&gt;` (a list uses its first entry) |
+| `scripts/question_bank_generator.py` | Questions per competency with rubrics, probes and anchors; `--competencies` replaces the role defaults, duplicates and repeated questions are dropped; scenario questions come from `scripts/scenario_stems.py` (about 40 competencies plus aliases such as `ts`, `k8s`), and only competencies without stems get templated questions marked `&quot;generic&quot;: true`. Output is deterministic for the same input | `--role`, `--level`, `--competencies`, `--question-types technical,behavioral,situational`, `--num-questions` |
+| `scripts/hiring_calibrator.py` | What was read and rejected, interviewer outliers (score gap, hire rate beyond sampling noise, decisions that do not follow scores), agreement on shared candidates, group hire-rate/score gaps (only groups of 30+ interview records), score shares vs a reference shape, and findings with evidence and a fix. No composite score | `INPUT` or `--input &lt;results.json&gt;` (array), `--analysis-type comprehensive\|bias\|calibration\|interviewer\|scoring`, `--trend-analysis`, `--period` |
+| `scripts/scenario_stems.py` | Lists competencies with scenario stems, or prints the filled-in questions for one | `--competency`, `--level`, `--format text\|json` |
 
-All three print to stdout by default and write files only with `--output &lt;dir-or-file&gt;`; `--format json|text|both`. Exit codes: 0 success, 2 bad input (missing file, invalid JSON, missing `--role`). The calibrator also warns on stderr when there are fewer than 50 records.
+All print to stdout by default (`--format text`, or `--format json` / `--json`) and write files only with `--output &lt;dir-or-file&gt;`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Success. For `hiring_calibrator.py`: no findings |
+| 1 | `hiring_calibrator.py` only: findings to act on (listed with evidence and fix) |
+| 2 | Unusable input: missing or unparsable file, wrong shape, unknown role/level/question type, fewer than 5 usable records, `--num-questions` below 1 |
+
+Calibrator input: a JSON array; each record needs `candidate_id`, `interviewer_id`, `scores` (competency to 1-4), `overall_recommendation` and an ISO `date`. Rejected records are listed with the reason. It warns on stderr below 50 records. Thresholds (10-point group gap, 0.5-point interviewer gap, the 2.8 reference mean and 10/25/45/20 score shares) are internal heuristics, not industry benchmarks: set your own bar before acting on the scoring-shape finding. A gap between groups is a prompt to review the debriefs, not proof of bias.
 
 ## Anti-Patterns
 
@@ -643,7 +707,7 @@ All three print to stdout by default and write files only with `--output &lt;dir
 ## Files
 
 - `scripts/loop_designer.py`, `scripts/question_bank_generator.py`, `scripts/hiring_calibrator.py` — the tools above; `scripts/scenario_stems.py` — the scenario stems and level context the question bank fills in (add a competency there to stop it falling back to templated questions).
-- `assets/sample_role_definitions.json` (8 roles), `assets/sample_interview_results.json` (20 interview records).
+- `assets/sample_role_definition.json` (one role, for the generators), `assets/sample_role_definitions.json` (8 roles), `assets/sample_interview_results_sound.json` (60 records, exit 0), `assets/flawed_interview_results.json` (160 records, exit 1), `assets/malformed_*` (exit 2), `assets/sample_interview_results.json` (20 records: too few for group figures), `assets/contract.json`.
 - `expected_outputs/` — reference outputs; `README.md` — longer tool walkthrough.
 
 ## Reference Documentation
@@ -686,7 +750,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Interview System Designer&quot;**
-   - Description: &quot;Design interview loops, competency rubrics and question banks, and check interviewer calibration. Use when designing an interview process, writing scorecards or questions, or reviewing hiring-bar drift and interviewer bias.&quot;
+   - Description: &quot;Design interview loops, competency rubrics and question banks, and check interviewer calibration on exported interview results. Use when designing an interview process for a role and level, writing scorecards or questions, or when interviewers&#x27; scores or hire rates seem to drift or differ between groups.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -745,13 +809,29 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 </div>
 <h3>Run Python Tools</h3>
 <pre><code>python engineering/interview-system-designer/scripts/tool_name.py --help</code></pre>
-  
+  <h2>Python Tools</h2><div class="tool-item"><h4>Exit codes</h4><p>| Code | Meaning |</p></div>
   <h2>Quick Start</h2><pre><code>python3 scripts/loop_designer.py --role &quot;Senior Software Engineer&quot; --level senior --team platform
 python3 scripts/question_bank_generator.py --role &quot;Frontend Engineer&quot; --competencies react,typescript,system-design --num-questions 9 --format json
 python3 scripts/scenario_stems.py --competency k8s --level staff     # preview the scenarios for one competency
-python3 scripts/hiring_calibrator.py --input assets/sample_interview_results.json --analysis-type comprehensive --trend-analysis
+python3 scripts/hiring_calibrator.py assets/flawed_interview_results.json
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+
+Real output of the last command (excerpt; it exits 1 because it has findings):
+
+<pre><code>Read: 160 records, used 160, rejected 0
+Interview records: 160   Interviewers: 4
+Hire rate: 55.0%   Mean average score: 2.97 (sd 0.78)
+
+FINDINGS
+1. [high] Gap in outcomes by university tier
+   Evidence: university_tier: hire rate tier_1 85% (n=80) vs tier_2 25% (n=80), gap 60% &gt; 10% (internal heuristic); mean score tier_1 3.32 vs tier_2 2.63
+   Fix: Pull the debriefs for the tier_2 group and check whether the gap starts in the scores or in the score-to-decision step; have two interviewers blind re-score 10 tier_2 and 10 tier_1 write-ups against the anchors. ...
+2. [medium] Recalibrate interviewer iv_d
+   Evidence: iv_d: 40 interviews, mean score 3.80, hire rate 70%, hire-vs-no-hire score gap 0.67; flagged for score_inflation
+...
+FIX 2 issues
+</code></pre>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/interview-system-designer/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

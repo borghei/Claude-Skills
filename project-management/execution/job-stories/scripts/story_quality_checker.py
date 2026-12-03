@@ -44,6 +44,13 @@ VAGUE_OUTCOMES = [
 ]
 
 
+# Internal heuristic minimum word counts: a one- or two-word clause cannot describe a moment.
+MIN_WORDS = {"situation": 4, "motivation": 3, "outcome": 3}
+
+IMPL_PATTERNS = [r"\bAPI\b", r"\b200\b", r"\brenders?\b", r"\bcomponent\b", r"\bendpoint\b",
+                 r"\bunit test\b", r"\bdatabase\b"]
+
+
 def _body(text: str, prefix: str) -> str:
     """Lowercase clause with a leading prefix (e.g. 'when', 'so i can') and final period removed."""
     text = text.strip().rstrip(".").lower()
@@ -74,93 +81,86 @@ def load_data(path: str, key: str) -> dict:
     return data
 
 
+def _text(value) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
 def check_story(story: dict) -> dict:
-    title = story.get("title", "Untitled")
-    situation = story.get("situation", "").strip()
-    motivation = story.get("motivation", "").strip()
-    outcome = story.get("outcome", "").strip()
-    acceptance_criteria = story.get("acceptance_criteria", [])
+    title = _text(story.get("title")) or "Untitled"
+    situation = _text(story.get("situation"))
+    motivation = _text(story.get("motivation"))
+    outcome = _text(story.get("outcome"))
+    raw_ac = story.get("acceptance_criteria", [])
+    acceptance_criteria = [a.strip() for a in raw_ac if isinstance(a, str) and a.strip()]
 
     checks = []
     score = 100
 
+    def add(name: str, passed: bool, detail: str, fix: str = "", cost: int = 0) -> None:
+        nonlocal score
+        checks.append({"check": name, "passed": passed, "detail": detail, "fix": fix if not passed else ""})
+        if not passed:
+            score -= cost
+
     # Format: has all three parts
-    if not situation:
-        checks.append({"check": "has_situation", "passed": False, "detail": "Missing 'When [situation]'"})
-        score -= 20
-    else:
-        checks.append({"check": "has_situation", "passed": True})
+    add("has_situation", bool(situation), "Missing 'When [situation]'",
+        "Add the observed moment, e.g. 'I am reconciling invoices at month end'", 20)
+    add("has_motivation", bool(motivation), "Missing 'I want to [motivation]'",
+        "Add the capability the user needs, e.g. 'see unpaid invoices by customer'", 20)
+    add("has_outcome", bool(outcome), "Missing 'So I can [outcome]'",
+        "Add the progress the user makes, e.g. 'chase overdue payers the same day'", 20)
 
-    if not motivation:
-        checks.append({"check": "has_motivation", "passed": False, "detail": "Missing 'I want to [motivation]'"})
-        score -= 20
-    else:
-        checks.append({"check": "has_motivation", "passed": True})
-
-    if not outcome:
-        checks.append({"check": "has_outcome", "passed": False, "detail": "Missing 'So I can [outcome]'"})
-        score -= 20
-    else:
-        checks.append({"check": "has_outcome", "passed": True})
-
-    # Situation quality
+    # Situation quality: vague openers, or too short to describe a moment
     if situation:
-        is_vague = any(re.search(p, _body(situation, "when")) for p in VAGUE_SITUATIONS)
-        checks.append({
-            "check": "specific_situation",
-            "passed": not is_vague,
-            "detail": "Situation is too vague -- add specific context or trigger" if is_vague else "Situation is specific",
-        })
-        if is_vague:
-            score -= 10
+        body = _body(situation, "when")
+        vague = any(re.search(p, body) for p in VAGUE_SITUATIONS)
+        short = len(body.split()) < MIN_WORDS["situation"]
+        if vague:
+            detail = f"Situation '{situation}' is generic (heuristic: matches a known vague opener)"
+        else:
+            detail = f"Situation '{situation}' is {len(body.split())} words (heuristic minimum: {MIN_WORDS['situation']})"
+        add("specific_situation", not (vague or short), detail if (vague or short) else "Situation is specific",
+            "Rewrite as an observable moment: who is doing what, where and why now", 10)
 
-    # Motivation: not solution-prescriptive
+    # Motivation: not solution-prescriptive, and long enough to state a capability
     if motivation:
-        has_solution = any(re.search(p, motivation, re.IGNORECASE) for p in SOLUTION_WORDS)
-        checks.append({
-            "check": "solution_agnostic",
-            "passed": not has_solution,
-            "detail": "Motivation prescribes a solution -- describe the capability instead" if has_solution else "Motivation is solution-agnostic",
-        })
-        if has_solution:
-            score -= 10
+        hit = next((m.group(0) for p in SOLUTION_WORDS if (m := re.search(p, motivation, re.IGNORECASE))), None)
+        short = len(motivation.split()) < MIN_WORDS["motivation"]
+        if hit:
+            add("solution_agnostic", False, f"Motivation '{motivation}' names a solution ('{hit}')",
+                f"Describe the capability without '{hit}', e.g. 'select a report' instead of 'click the {hit}'", 10)
+        elif short:
+            add("solution_agnostic", False,
+                f"Motivation '{motivation}' is {len(motivation.split())} words (heuristic minimum: {MIN_WORDS['motivation']})",
+                "State the capability as a verb phrase with its object", 10)
+        else:
+            add("solution_agnostic", True, "Motivation is solution-agnostic")
 
     # Outcome quality
     if outcome:
-        is_vague = any(re.search(p, _body(outcome, r"so (that )?(i can )?")) for p in VAGUE_OUTCOMES)
-        checks.append({
-            "check": "measurable_outcome",
-            "passed": not is_vague,
-            "detail": "Outcome is too vague -- add observable/measurable criteria" if is_vague else "Outcome is measurable",
-        })
-        if is_vague:
-            score -= 10
+        body = _body(outcome, r"so (that )?(i can )?")
+        vague = any(re.search(p, body) for p in VAGUE_OUTCOMES)
+        short = len(body.split()) < MIN_WORDS["outcome"]
+        if vague or short:
+            why = "is vague (matches a known empty outcome)" if vague else f"is {len(body.split())} words (heuristic minimum: {MIN_WORDS['outcome']})"
+            add("measurable_outcome", False, f"Outcome '{outcome}' {why}",
+                "Name the decision or result that changes, ideally with a number or deadline", 10)
+        else:
+            add("measurable_outcome", True, "Outcome is measurable")
 
     # Acceptance criteria
-    ac_count = len(acceptance_criteria)
-    has_enough_ac = ac_count >= 4
-    checks.append({
-        "check": "acceptance_criteria_count",
-        "passed": has_enough_ac,
-        "detail": f"{ac_count} criteria (minimum: 4)" if not has_enough_ac else f"{ac_count} criteria",
-    })
-    if not has_enough_ac:
-        score -= 10
+    n = len(acceptance_criteria)
+    add("acceptance_criteria_count", n >= 4, f"{n} criteria (minimum: 4)" if n < 4 else f"{n} criteria",
+        f"Add {4 - n} more observable criteria: include an empty state, an error and a limit", 10)
 
-    # AC quality: check for implementation details
-    impl_detail_count = 0
-    for ac in acceptance_criteria:
-        if any(re.search(p, ac, re.IGNORECASE) for p in [r"\bAPI\b", r"\b200\b", r"\brenders?\b", r"\bcomponent\b", r"\bendpoint\b", r"\bunit test\b", r"\bdatabase\b"]):
-            impl_detail_count += 1
-    if impl_detail_count > 0:
-        checks.append({
-            "check": "ac_outcome_focused",
-            "passed": False,
-            "detail": f"{impl_detail_count} criteria reference implementation details -- rewrite as user-observable outcomes",
-        })
-        score -= 5 * impl_detail_count
+    # AC quality: implementation details
+    impl = [ac for ac in acceptance_criteria if any(re.search(p, ac, re.IGNORECASE) for p in IMPL_PATTERNS)]
+    if impl:
+        quoted = "; ".join(f"'{a}'" for a in impl[:3])
+        add("ac_outcome_focused", False, f"{len(impl)} criteria reference implementation details: {quoted}",
+            "Rewrite each as what a user sees, e.g. 'the saved search appears in the list within 1 second'", 5 * len(impl))
     else:
-        checks.append({"check": "ac_outcome_focused", "passed": True, "detail": "Criteria are outcome-focused"})
+        add("ac_outcome_focused", True, "Criteria are outcome-focused")
 
     score = max(0, score)
     if score >= 85:
@@ -202,19 +202,21 @@ def analyze_stories(data: dict) -> dict:
 
 
 def print_report(result: dict) -> None:
-    print(f"\nJob Story Quality Check")
+    print("Job Story Quality Check")
     print(f"Stories: {result['total_stories']}  |  Avg Score: {result['average_score']:.0f}/100")
-    print("=" * 65)
     print(f"Ready: {result['ready']}  |  Needs Refinement: {result['needs_refinement']}  |  Not Ready: {result['not_ready']}")
 
     for s in sorted(result["stories"], key=lambda x: x["score"]):
         print(f"\n  [{s['rating']}] {s['title']} (Score: {s['score']})")
         if s["full_story"] != "Incomplete":
-            print(f"    {s['full_story'][:100]}")
+            print(f"    {s['full_story']}")
         for c in s["checks"]:
             if not c["passed"]:
-                print(f"    ! {c.get('detail', c['check'])}")
+                print(f"    ! {c['detail']}")
+                print(f"      Fix: {c['fix']}")
+    flagged = result["total_stories"] - result["ready"]
     print()
+    print("PASS: all stories ready" if not flagged else f"FIX {flagged} of {result['total_stories']} stories")
 
 
 def print_example() -> None:

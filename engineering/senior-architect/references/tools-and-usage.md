@@ -1,5 +1,7 @@
 # Tools, Usage & Quality Bar
 
+> Example outputs below show the shape only; run the tools for real numbers. Real commands and exit codes (0 clean, 1 findings, 2 unusable input) are in SKILL.md.
+
 Read this when running the analysis tools, looking up CLI flags, formatting output, or
 checking results against the quality bar.
 
@@ -7,13 +9,13 @@ checking results against the quality bar.
 
 ```bash
 # Generate architecture diagram from project
-python scripts/architecture_diagram_generator.py ./my-project --format mermaid
+python3 scripts/architecture_diagram_generator.py ./my-project --format mermaid
 
 # Analyze dependencies for issues
-python scripts/dependency_analyzer.py ./my-project --output json
+python3 scripts/dependency_analyzer.py ./my-project --format json
 
 # Get architecture assessment
-python scripts/project_architect.py ./my-project --verbose
+python3 scripts/project_architect.py ./my-project --verbose
 ```
 
 ## Tools Overview
@@ -35,16 +37,16 @@ Generates architecture diagrams from project structure in multiple formats.
 **Usage:**
 ```bash
 # Mermaid format (default)
-python scripts/architecture_diagram_generator.py ./project --format mermaid --type component
+python3 scripts/architecture_diagram_generator.py ./project --format mermaid --type component
 
 # PlantUML format
-python scripts/architecture_diagram_generator.py ./project --format plantuml --type layer
+python3 scripts/architecture_diagram_generator.py ./project --format plantuml --type layer
 
 # ASCII format (terminal-friendly)
-python scripts/architecture_diagram_generator.py ./project --format ascii
+python3 scripts/architecture_diagram_generator.py ./project --format ascii
 
 # Save to file
-python scripts/architecture_diagram_generator.py ./project -o architecture.md
+python3 scripts/architecture_diagram_generator.py ./project -o architecture.md
 ```
 
 **Example output (Mermaid):**
@@ -80,16 +82,16 @@ Analyzes project dependencies for coupling, circular dependencies, and outdated 
 **Usage:**
 ```bash
 # Human-readable report
-python scripts/dependency_analyzer.py ./project
+python3 scripts/dependency_analyzer.py ./project
 
 # JSON output for CI/CD integration
-python scripts/dependency_analyzer.py ./project --output json
+python3 scripts/dependency_analyzer.py ./project --format json
 
 # Check only for circular dependencies
-python scripts/dependency_analyzer.py ./project --check circular
+python3 scripts/dependency_analyzer.py ./project --check circular
 
 # Verbose mode with recommendations
-python scripts/dependency_analyzer.py ./project --verbose
+python3 scripts/dependency_analyzer.py ./project --verbose
 ```
 
 **Example output:**
@@ -126,16 +128,16 @@ Analyzes project structure and detects architectural patterns, code smells, and 
 **Usage:**
 ```bash
 # Full assessment
-python scripts/project_architect.py ./project
+python3 scripts/project_architect.py ./project
 
 # Verbose with detailed recommendations
-python scripts/project_architect.py ./project --verbose
+python3 scripts/project_architect.py ./project --verbose
 
 # JSON output
-python scripts/project_architect.py ./project --output json
+python3 scripts/project_architect.py ./project --format json
 
 # Check specific aspect
-python scripts/project_architect.py ./project --check layers
+python3 scripts/project_architect.py ./project --check layers
 ```
 
 **Example output:**
@@ -173,19 +175,19 @@ Recommendations:
 
 ```bash
 # Architecture visualization
-python scripts/architecture_diagram_generator.py . --format mermaid
-python scripts/architecture_diagram_generator.py . --format plantuml
-python scripts/architecture_diagram_generator.py . --format ascii
+python3 scripts/architecture_diagram_generator.py . --format mermaid
+python3 scripts/architecture_diagram_generator.py . --format plantuml
+python3 scripts/architecture_diagram_generator.py . --format ascii
 
 # Dependency analysis
-python scripts/dependency_analyzer.py . --verbose
-python scripts/dependency_analyzer.py . --check circular
-python scripts/dependency_analyzer.py . --output json
+python3 scripts/dependency_analyzer.py . --verbose
+python3 scripts/dependency_analyzer.py . --check circular
+python3 scripts/dependency_analyzer.py . --format json
 
 # Architecture assessment
-python scripts/project_architect.py . --verbose
-python scripts/project_architect.py . --check layers
-python scripts/project_architect.py . --output json
+python3 scripts/project_architect.py . --verbose
+python3 scripts/project_architect.py . --check layers
+python3 scripts/project_architect.py . --format json
 ```
 
 ## Getting Help
@@ -208,10 +210,10 @@ python scripts/project_architect.py . --output json
 
 ## Success Criteria
 
-- **Coupling score below 30**: The dependency analyzer reports a coupling score under 30/100, indicating loosely coupled modules with clear boundaries.
+- **Coupling score below 30**: an internal heuristic (share of possible module-to-module edges, +10 per cycle), not an industry benchmark; needs at least 3 modules.
 - **Zero circular dependencies**: Running `dependency_analyzer.py --check circular` exits with code 0 and reports no cycles.
 - **Zero layer violations**: Running `project_architect.py --check layers` detects no cross-layer dependency violations.
-- **Architecture pattern confidence above 70%**: The project architect detects a recognized pattern (layered, clean, hexagonal, MVC) with at least 70% confidence.
+- **Pattern confidence above 70%**: a name-based heuristic; read it as "folder names follow a known pattern", not proof.
 - **No god classes detected**: Every class in the codebase stays below 300 lines, with no `god_class` issues in the assessment report.
 - **Average file size under 250 lines**: The code quality metrics show `avg_file_lines` well below the 500-line threshold, indicating well-decomposed modules.
 - **ADR created for every major decision**: Each architecture decision is documented using the ADR template from the database selection or pattern selection workflow.
@@ -236,7 +238,7 @@ python scripts/project_architect.py . --output json
 - **Example**:
 
 ```bash
-python scripts/architecture_diagram_generator.py ./my-app --format mermaid --type layer -v
+python3 scripts/architecture_diagram_generator.py ./my-app --format mermaid --type layer -v
 ```
 
 ```
@@ -271,7 +273,7 @@ graph TB
 | Flag | Short | Type | Default | Description |
 |------|-------|------|---------|-------------|
 | `project_path` | -- | positional | required | Path to the project directory to analyze |
-| `--output` | `-o` | choice: `human`, `json` | `human` | Output format for the report |
+| `--format` | `-o` | choice: `text`, `json` (`human` is a legacy alias) | `text` | Output format for the report |
 | `--check` | -- | choice: `all`, `circular`, `coupling` | `all` | Restrict analysis to a specific check; `circular` exits non-zero if cycles found, `coupling` exits non-zero if score >70 |
 | `--verbose` | `-v` | flag | off | Print progress details (package manager detected, dependency counts, module scan count) |
 | `--save` | `-s` | string | none | Save JSON report to the specified file path |
@@ -279,7 +281,7 @@ graph TB
 - **Example**:
 
 ```bash
-python scripts/dependency_analyzer.py ./my-app --output json --save report.json
+python3 scripts/dependency_analyzer.py ./my-app --format json --save report.json
 ```
 
 ```json
@@ -312,7 +314,7 @@ python scripts/dependency_analyzer.py ./my-app --output json --save report.json
 | Flag | Short | Type | Default | Description |
 |------|-------|------|---------|-------------|
 | `project_path` | -- | positional | required | Path to the project directory to assess |
-| `--output` | `-o` | choice: `human`, `json` | `human` | Output format for the assessment report |
+| `--format` | `-o` | choice: `text`, `json` (`human` is a legacy alias) | `text` | Output format for the assessment report |
 | `--check` | -- | choice: `all`, `pattern`, `layers`, `code` | `all` | Restrict to a specific check; `pattern` prints detected pattern only, `layers` exits non-zero on violations, `code` exits non-zero on warnings |
 | `--verbose` | `-v` | flag | off | Print analysis progress (pattern detection, issue counts, violation counts) |
 | `--save` | `-s` | string | none | Save JSON report to the specified file path |
@@ -320,7 +322,7 @@ python scripts/dependency_analyzer.py ./my-app --output json --save report.json
 - **Example**:
 
 ```bash
-python scripts/project_architect.py ./my-app --check layers --verbose
+python3 scripts/project_architect.py ./my-app --check layers --verbose
 ```
 
 ```

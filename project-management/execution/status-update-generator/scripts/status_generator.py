@@ -29,11 +29,16 @@ import argparse
 import datetime as dt
 import html
 import json
+import re
 import sys
 from typing import Any
 
 SCHEMA = "pm/status-update-generator/v1"
 VALID_STATUS = {"green", "yellow", "red"}
+SECTIONS = ("highlights", "blockers", "risks", "asks", "next")
+LMH = {"L", "M", "H", "LOW", "MEDIUM", "HIGH"}
+ACTIVITY_RE = re.compile(r"^\s*(started|began|begin|held|hold|discussed|worked on|working on|continued|met with|kicked off|reviewed|looked at)\b", re.I)
+NUM_RE = re.compile(r"\d")
 
 # ============================================================
 # Demo data
@@ -150,17 +155,81 @@ def _normalize(data: dict[str, Any]) -> dict[str, Any]:
     if out["status"] not in VALID_STATUS:
         # R/Y/G is a human judgment: never default it to green.
         raise ValueError("status must be green, yellow or red; set it in the file or with --status")
-    out.setdefault("highlights", [])
-    out.setdefault("blockers", [])
-    out.setdefault("risks", [])
-    out.setdefault("asks", [])
-    out.setdefault("next", [])
-    out.setdefault("status_rationale", "")
-    out.setdefault("project", "Project")
-    out.setdefault("author", "PM")
-    out.setdefault("period", _now_iso())
+    for key in SECTIONS:
+        val = data.get(key)
+        if val is None:
+            val = []
+        if not isinstance(val, list) or not all(isinstance(i, dict) for i in val):
+            raise ValueError(f'"{key}" must be a list of objects')
+        out[key] = val
+    out["status_rationale"] = out.get("status_rationale") or ""
+    out["project"] = out.get("project") or "(project not set)"
+    out["author"] = out.get("author") or "(author not set)"
+    out["period"] = out.get("period") or "(period not set)"
     return out
 
+
+
+# ============================================================
+# Quality lint (internal heuristics from references/red-flags.md)
+# ============================================================
+
+def lint(d: dict[str, Any]) -> list[dict[str, str]]:
+    """Return findings on the raw (pre-default) data. Each has rule/quote/fix."""
+    out: list[dict[str, str]] = []
+
+    def add(rule: str, quote: str, fix: str) -> None:
+        out.append({"rule": rule, "quote": quote, "fix": fix})
+
+    status = str(d.get("status") or "").lower()
+    for key in ("project", "author", "period"):
+        if not d.get(key):
+            add(f"missing-{key}", f'"{key}" is empty', f'Set "{key}" in the input (or --period for the period).')
+    if not d.get("status_rationale"):
+        add("missing-rationale", '"status_rationale" is empty',
+            f'Add one sentence that justifies {status.upper()} and names the biggest driver.')
+    blockers = d.get("blockers") or []
+    if status == "green" and blockers:
+        add("watermelon", f'status GREEN with {len(blockers)} blocker(s): "{blockers[0].get("what", "")}"',
+            "Change status to yellow (blocker has a plan) or red (no plan), or remove the blocker if resolved.")
+    if status == "red" and not (d.get("asks") or []):
+        add("red-without-ask", "status RED with no asks",
+            'Add an ask naming who must decide, by when, and the consequence of delay.')
+    highlights = d.get("highlights") or []
+    if not highlights:
+        add("no-highlights", '"highlights" is empty', "List at least one outcome (a decision, milestone or metric that moved).")
+    nums = sum(1 for h in highlights if NUM_RE.search(f"{h.get('title','')} {h.get('detail','')}"))
+    if highlights and nums < 3:
+        add("few-numbers", f"{nums} of {len(highlights)} highlights contain a number",
+            "Quantify at least 3 highlights from telemetry (before -> after, counts, dates). Heuristic from references/red-flags.md.")
+    for h in highlights:
+        t = str(h.get("title", ""))
+        if not t:
+            add("highlight-no-title", f"highlight {json.dumps(h)[:60]}", 'Give it a "title" stating the outcome.')
+        elif ACTIVITY_RE.match(t):
+            add("activity-not-outcome", f'"{t}"',
+                'Rewrite as an outcome, e.g. "Vendor kickoff done: scope signed off, 3 open questions logged" (replace the activity verb with a result).')
+    for b in blockers:
+        w = b.get("what", "") or "(no description)"
+        for f, hint in (("blocked_by", "who or what is blocking"), ("need", "the specific help needed and by when")):
+            if not b.get(f):
+                add("blocker-incomplete", f'blocker "{w}" has no {f}', f'Add "{f}": {hint}.')
+    for r in d.get("risks") or []:
+        w = r.get("risk", "") or "(no description)"
+        for f in ("mitigation", "owner", "due"):
+            if not r.get(f):
+                add("risk-incomplete", f'risk "{w}" has no {f}', f'Add "{f}" (every risk needs a mitigation, a named owner and a date).')
+        for f in ("likelihood", "impact"):
+            if str(r.get(f, "")).upper() not in LMH:
+                add("risk-rating", f'risk "{w}": {f}={r.get(f, None)!r}', f'Set "{f}" to L, M or H.')
+    for a in d.get("asks") or []:
+        w = a.get("what", "") or "(no ask)"
+        for f, hint in (("from_whom", "the decision-maker"), ("by_when", "a date"), ("consequence", "what happens if it is not delivered")):
+            if not a.get(f):
+                add("ask-incomplete", f'ask "{w}" has no {f}', f'Add "{f}": {hint}.')
+    if not (d.get("next") or []):
+        add("no-next", '"next" is empty', 'Add what happens next week, one line per item.')
+    return out
 
 # ============================================================
 # Formatters
@@ -501,26 +570,29 @@ FORMATTERS = {
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(
         description=(
-            "Generate a structured weekly status update from JSON input."
+            "Render a weekly status update from JSON and lint it for common "
+            "reporting flaws. Exit 0 clean, 1 findings (update still rendered), "
+            "2 unusable input."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Examples:\n"
-            "  python status_generator.py --demo --format markdown\n"
-            "  python status_generator.py --input data.json --format confluence\n"
-            "  python status_generator.py --demo --format json --output update.json\n"
+            "  python3 status_generator.py --input data.json --format confluence\n"
+            "  python3 status_generator.py --input data.json --format json --output update.json\n"
+            "  python3 status_generator.py --demo --format markdown   # labelled DEMO DATA\n"
         ),
     )
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--input", help="Path to JSON status data file")
-    g.add_argument("--demo", action="store_true", help="Use built-in demo data")
+    g.add_argument("--demo", action="store_true", help="Use built-in demo data (output labelled DEMO DATA)")
     p.add_argument(
         "--format",
-        choices=list(FORMATTERS.keys()),
+        choices=list(FORMATTERS.keys()) + ["text"],
         default="markdown",
-        help="Output format (default: markdown)",
+        help="Output format (default: markdown; 'text' is an alias for markdown)",
     )
-    p.add_argument("--output", help="Write to file instead of stdout")
+    p.add_argument("--json", action="store_true", help="Alias for --format json")
+    p.add_argument("--output", help="Write the update to a file instead of stdout")
     p.add_argument("--period", help="Override period label")
     p.add_argument(
         "--status",
@@ -532,6 +604,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    fmt = "json" if args.json else ("markdown" if args.format == "text" else args.format)
 
     if args.demo:
         data = DEMO_DATA
@@ -539,38 +612,69 @@ def main(argv: list[str] | None = None) -> int:
         try:
             with open(args.input, "r", encoding="utf-8") as f:
                 data = json.load(f)
-        except FileNotFoundError:
-            print(f"ERROR: input file not found: {args.input}", file=sys.stderr)
+        except OSError as e:
+            print(f"ERROR: cannot read {args.input}: {e.strerror or e}", file=sys.stderr)
             return 2
-        except json.JSONDecodeError as e:
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
             print(f"ERROR: invalid JSON in {args.input}: {e}", file=sys.stderr)
             return 2
 
+    if not isinstance(data, dict):
+        print("ERROR: top level must be a JSON object (see assets/sample_status.json)", file=sys.stderr)
+        return 2
     if args.period:
         data = dict(data, period=args.period)
     if args.status:
         data = dict(data, status=args.status)
-
-    if not isinstance(data, dict):
-        print(f"ERROR: {args.input}: top level must be a JSON object (see --demo --format json)", file=sys.stderr)
-        return 2
     try:
-        data = _normalize(data)
+        norm = _normalize(data)
     except ValueError as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 2
-    rendered = FORMATTERS[args.format](data)
+
+    findings = lint(norm | {k: data.get(k) for k in ("project", "author", "period", "status_rationale")})
+    counts = {k: len(norm[k]) for k in SECTIONS}
+    verdict = "PASS: update clean" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
+    read_line = ("read: " + ", ".join(f"{v} {k}" for k, v in counts.items())
+                 + f"; status {norm['status'].upper()}")
+
+    if fmt == "json":
+        payload = json.loads(fmt_json(norm))
+        payload["demo"] = bool(args.demo)
+        payload["read"] = counts
+        payload["findings"] = findings
+        payload["verdict"] = verdict
+        rendered = json.dumps(payload, indent=2)
+    else:
+        rendered = FORMATTERS[fmt](norm)
+        if args.demo:
+            rendered = "DEMO DATA (built-in sample, not your project)\n\n" + rendered
 
     if args.output:
-        with open(args.output, "w", encoding="utf-8") as f:
-            f.write(rendered)
-            if not rendered.endswith("\n"):
-                f.write("\n")
+        try:
+            with open(args.output, "w", encoding="utf-8") as f:
+                f.write(rendered if rendered.endswith("\n") else rendered + "\n")
+        except OSError as e:
+            print(f"ERROR: cannot write {args.output}: {e.strerror or e}", file=sys.stderr)
+            return 2
+        print(f"wrote {args.output}")
     else:
-        sys.stdout.write(rendered)
-        if not rendered.endswith("\n"):
-            sys.stdout.write("\n")
-    return 0
+        sys.stdout.write(rendered if rendered.endswith("\n") else rendered + "\n")
+
+    if fmt != "json":
+        # findings go to stderr so stdout stays a paste-ready update
+        err = sys.stderr
+        print(read_line, file=err)
+        for n, f in enumerate(findings, 1):
+            print(f"{n}. [{f['rule']}] {f['quote']}\n   fix: {f['fix']}", file=err)
+        if findings:
+            print("Next actions:", file=err)
+            for f in findings[:3]:
+                print(f"  - {f['fix']}", file=err)
+        print(verdict, file=err)
+        if args.output:
+            print(verdict)
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":

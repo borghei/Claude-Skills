@@ -1,0 +1,17 @@
+{
+  "name": "Report Export",
+  "personas": ["marketing manager"],
+  "scope": [
+    {"action": "export a campaign report to PDF", "benefit": "I can share results with stakeholders who lack system access",
+     "points": 3, "priority": "high",
+     "acceptance_criteria": ["Given a campaign with data, When I click Export, Then a PDF download starts within 2 seconds",
+                             "Given a campaign with no data, When I click Export, Then the message \"No data to export\" is shown"]},
+    {"action": "schedule a weekly report email", "benefit": "I get results every Monday without logging in",
+     "points": 5, "priority": "medium",
+     "acceptance_criteria": ["Given a weekly schedule, When Monday 08:00 arrives, Then the PDF is emailed to the listed recipients"]}
+  ],
+  "technical_requirements": [
+    {"action": "cache rendered report data", "benefit": "the PDF export to finish within 2 seconds", "points": 3, "priority": "high",
+     "acceptance_criteria": ["Given a cached report, When it is requested twice, Then the second request skips the database"]}
+  ]
+}

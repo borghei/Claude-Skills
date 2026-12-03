@@ -1,0 +1,29 @@
+{
+  "project": "PROJ",
+  "issues": [
+    {
+      "key": "PROJ-101",
+      "type": "Story",
+      "transitions": [
+        {
+          "from_status": "To Do",
+          "to_status": "In Progress",
+          "entered": "2026-03-01T09:00:00",
+          "exited": "2026-03-01T13:00:00"
+        },
+        {
+          "from_status": "In Progress",
+          "to_status": "In Review",
+          "entered": "2026-03-01T13:00:00",
+          "exited": "2026-03-02T11:00:00"
+        },
+        {
+          "from_status": "In Review",
+          "to_status": "Done",
+          "entered": "2026-03-02T11:00:00",
+          "exited": "2026-03-02T15:00:00"
+        }
+      ]
+    }
+  ]
+}

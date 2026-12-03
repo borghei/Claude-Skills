@@ -66,16 +66,16 @@ This guide covers the 5 sales success skills and planned Python automation tools
 **Cross-Domain Workflow:**
 ```bash
 # 1. Analyze pipeline health
-python account-executive/scripts/pipeline_analyzer.py --data pipeline_data.json
+python3 account-executive/scripts/pipeline_analyzer.py --data account-executive/assets/sample_opportunities.csv --quota 500000
 
 # 2. Calculate win rates by segment
-python account-executive/scripts/win_loss_analyzer.py --data deal_history.json
+python3 account-executive/scripts/win_loss_analyzer.py --data account-executive/assets/sample_closed_deals.csv
 
 # 3. Score customer health for expansion opportunities
-python customer-success-manager/scripts/health_scorer.py --data customer_data.json
+python3 customer-success-manager/scripts/health_scorer.py --data customer-success-manager/assets/sample_customers.csv
 
 # 4. Plan balanced territories for next quarter
-python sales-operations/scripts/territory_planner.py --accounts account_data.json --reps 8
+python3 sales-operations/scripts/territory_planner.py --accounts sales-operations/assets/sample_accounts.csv --reps 8
 ```
 
 ## Quality Standards
@@ -84,7 +84,7 @@ python sales-operations/scripts/territory_planner.py --accounts account_data.jso
 - Use standard library only (no external dependencies)
 - Support both JSON and human-readable output via `--format` flag
 - Provide clear error messages for invalid input
-- Return appropriate exit codes (0 success, 1 error)
+- Return appropriate exit codes (0 clean, 1 findings, 2 bad input)
 - Process files locally with no API calls or network access
 - Include argparse CLI with `--help` support
 - Accept standard CRM export formats (CSV and JSON)

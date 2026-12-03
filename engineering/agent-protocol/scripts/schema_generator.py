@@ -84,7 +84,12 @@ def parse_param_spec(spec: str) -> dict:
         raise ValueError(f"Parameter spec needs at least name:type — got '{spec}'")
 
     name = parts[0].strip()
-    ptype = CLI_TYPE_MAP.get(parts[1].strip().lower(), "string")
+    raw_type = parts[1].strip().lower()
+    if raw_type not in CLI_TYPE_MAP:
+        raise ValueError(
+            f"unknown type '{parts[1].strip()}' in '{spec}'; use one of: "
+            + ", ".join(sorted(set(CLI_TYPE_MAP))))
+    ptype = CLI_TYPE_MAP[raw_type]
 
     required = True
     description = ""
@@ -109,8 +114,11 @@ def parse_param_spec(spec: str) -> dict:
 # ---------------------------------------------------------------------------
 def extract_function_schema(source_path: str, function_name: str) -> dict:
     """Extract parameter schema from a Python function's signature and docstring."""
-    with open(source_path, "r", encoding="utf-8") as f:
-        tree = ast.parse(f.read(), filename=source_path)
+    try:
+        with open(source_path, "r", encoding="utf-8") as f:
+            tree = ast.parse(f.read(), filename=source_path)
+    except (SyntaxError, ValueError, OSError) as exc:
+        raise ValueError(f"cannot parse {source_path}: {exc}")
 
     func_node: Optional[ast.FunctionDef] = None
     for node in ast.walk(tree):
@@ -310,27 +318,19 @@ def generate_openai_schema(name: str, description: str, params: list[dict],
     return {"type": "function", "function": func_def}
 
 
-def generate_a2a_agent_card(name: str, description: str, url: str = "https://agent.example.com",
-                            org: str = "Organization", skill_tags: list[str] | None = None,
-                            streaming: bool = False) -> dict:
+def generate_a2a_agent_card(name: str, description: str, url: str,
+                            org: str, skill_tags: list[str] | None = None,
+                            streaming: bool = False, auth: str = "") -> dict:
     """Generate an A2A agent card."""
     card: dict[str, Any] = {
         "name": name,
         "description": description,
         "url": url,
-        "provider": {
-            "organization": org,
-            "url": f"https://{org.lower().replace(' ', '-')}.example.com",
-        },
-        "version": "1.0.0",
+        "provider": {"organization": org},
         "capabilities": {
             "streaming": streaming,
             "pushNotifications": False,
             "stateTransitionHistory": True,
-        },
-        "authentication": {
-            "schemes": ["Bearer"],
-            "credentials": "oauth2",
         },
         "defaultInputModes": ["text/plain"],
         "defaultOutputModes": ["text/plain", "application/json"],
@@ -344,6 +344,8 @@ def generate_a2a_agent_card(name: str, description: str, url: str = "https://age
             }
         ],
     }
+    if auth:
+        card["authentication"] = {"schemes": [auth]}
     return card
 
 
@@ -366,15 +368,26 @@ def load_config(filepath: str) -> list[dict]:
       ]
     }
     """
-    with open(filepath, "r", encoding="utf-8") as f:
-        data = json.load(f)
+    try:
+        with open(filepath, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"cannot read config {filepath}: {exc}")
 
-    if isinstance(data, list):
-        return data
-    if "tools" in data:
-        return data["tools"]
-    # Single tool
-    return [data]
+    if isinstance(data, dict) and "tools" in data:
+        data = data["tools"]
+    elif isinstance(data, dict):
+        data = [data]
+    if not isinstance(data, list) or not data:
+        raise ValueError(f"config {filepath} holds no tool definitions")
+    for i, t in enumerate(data):
+        if not isinstance(t, dict) or not t.get("name"):
+            raise ValueError(f"config {filepath}: tool #{i} has no 'name'")
+        if not str(t.get("description", "")).strip():
+            raise ValueError(f"config {filepath}: tool '{t['name']}' has no 'description'")
+        if not isinstance(t.get("params", []), list):
+            raise ValueError(f"config {filepath}: tool '{t['name']}' params must be a list")
+    return data
 
 
 # ---------------------------------------------------------------------------
@@ -478,6 +491,8 @@ def main() -> int:
                               help="Target protocol (default: mcp)")
     output_group.add_argument("--strict", action="store_true",
                               help="Enable strict mode (OpenAI: all required + no additionalProperties)")
+    output_group.add_argument("--format", choices=["text", "json"], default="text",
+                              help="Output format (default: text)")
     output_group.add_argument("--json", dest="json_output", action="store_true",
                               help="Output as JSON (default for piping)")
     output_group.add_argument("--output", "-o", metavar="FILE",
@@ -485,9 +500,11 @@ def main() -> int:
 
     # A2A-specific options
     a2a_group = parser.add_argument_group("A2A options")
-    a2a_group.add_argument("--url", default="https://agent.example.com",
+    a2a_group.add_argument("--auth", default="",
+                           help="Auth scheme to declare in the card (e.g. Bearer); omitted when not given")
+    a2a_group.add_argument("--url", default="",
                            help="Agent URL for A2A agent card")
-    a2a_group.add_argument("--org", default="Organization",
+    a2a_group.add_argument("--org", default="",
                            help="Provider organization name")
     a2a_group.add_argument("--skill-tags", default="",
                            help="Comma-separated skill tags for A2A agent card")
@@ -497,16 +514,39 @@ def main() -> int:
     args = parser.parse_args()
 
     schemas: list[dict] = []
+    if args.format == "json":
+        args.json_output = True
+
+    if args.protocol == "a2a" and not (args.url and args.org):
+        print("Error: --protocol a2a needs --url and --org (no placeholder values are invented)",
+              file=sys.stderr)
+        return 2
+    if (args.name or args.from_python) and not args.from_config and not args.from_python \
+            and not args.description.strip():
+        print("Error: --desc is required: a schema without a description cannot be chosen by a model",
+              file=sys.stderr)
+        return 2
+
+    if args.name and args.protocol in ("mcp", "openai") \
+            and not re.match(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$", args.name):
+        print(f"Error: --name '{args.name}' is not snake_case; use e.g. "
+              f"'{re.sub(r'[^a-z0-9]+', '_', args.name.lower()).strip('_') or 'search_docs'}'",
+              file=sys.stderr)
+        return 2
 
     # Source: config file
     if args.from_config:
         if not os.path.isfile(args.from_config):
             print(f"Error: Config file not found: {args.from_config}", file=sys.stderr)
             return 2
-        tools = load_config(args.from_config)
+        try:
+            tools = load_config(args.from_config)
+        except ValueError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 2
         for tool in tools:
-            name = tool.get("name", "unnamed_tool")
-            desc = tool.get("description", "")
+            name = tool["name"]
+            desc = tool["description"]
             params = tool.get("params", [])
             if args.protocol == "mcp":
                 schemas.append(generate_mcp_schema(name, desc, params))
@@ -514,7 +554,7 @@ def main() -> int:
                 schemas.append(generate_openai_schema(name, desc, params, args.strict))
             elif args.protocol == "a2a":
                 tags = [t.strip() for t in args.skill_tags.split(",") if t.strip()]
-                schemas.append(generate_a2a_agent_card(name, desc, args.url, args.org, tags, args.streaming))
+                schemas.append(generate_a2a_agent_card(name, desc, args.url, args.org, tags, args.streaming, args.auth))
 
     # Source: Python function
     elif args.from_python:
@@ -532,13 +572,17 @@ def main() -> int:
         name = extracted["name"]
         desc = extracted["description"]
         params = extracted["params"]
+        if not str(desc).strip():
+            print(f"Error: function '{name}' has no docstring; add one (it becomes the tool description)",
+                  file=sys.stderr)
+            return 2
         if args.protocol == "mcp":
             schemas.append(generate_mcp_schema(name, desc, params))
         elif args.protocol == "openai":
             schemas.append(generate_openai_schema(name, desc, params, args.strict))
         elif args.protocol == "a2a":
             tags = [t.strip() for t in args.skill_tags.split(",") if t.strip()]
-            schemas.append(generate_a2a_agent_card(name, desc, args.url, args.org, tags, args.streaming))
+            schemas.append(generate_a2a_agent_card(name, desc, args.url, args.org, tags, args.streaming, args.auth))
 
     # Source: inline params
     elif args.name:
@@ -557,9 +601,9 @@ def main() -> int:
         elif args.protocol == "a2a":
             tags = [t.strip() for t in args.skill_tags.split(",") if t.strip()]
             schemas.append(generate_a2a_agent_card(
-                args.name, args.description, args.url, args.org, tags, args.streaming))
+                args.name, args.description, args.url, args.org, tags, args.streaming, args.auth))
     else:
-        parser.print_help()
+        print("Error: give --name, --from-python or --from-config", file=sys.stderr)
         return 2
 
     # Output

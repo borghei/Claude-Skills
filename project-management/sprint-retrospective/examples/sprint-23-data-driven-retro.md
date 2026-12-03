@@ -29,9 +29,9 @@ This retro is structured around data, not feelings. Mira pre-prepares the data p
 ### Command 1: pull sprint data
 
 ```bash
-python scripts/velocity_analyzer.py --since 2026-05-05 --until 2026-05-21 -f json > velocity.json
-python scripts/code_churn_analyzer.py --since 2026-05-05 --until 2026-05-21 -f json > churn.json
-python scripts/retro_report_generator.py -v velocity.json -u churn.json -s "Sprint 23" -o retro_pack.md
+python3 scripts/velocity_analyzer.py --since 2026-05-05 --until 2026-05-21 -f json > velocity.json
+python3 scripts/code_churn_analyzer.py --since 2026-05-05 --until 2026-05-21 -f json > churn.json
+python3 scripts/retro_report_generator.py -v velocity.json -u churn.json -s "Sprint 23" -o retro_pack.md
 ```
 
 #### What the data shows (summarised from the velocity and churn reports, with the ticket data the PM pulled alongside)

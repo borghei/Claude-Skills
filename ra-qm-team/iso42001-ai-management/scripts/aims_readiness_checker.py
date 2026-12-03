@@ -388,73 +388,147 @@ ANNEX_A_DEFINITIONS = {
 }
 
 
-def score_clause(data: Dict, clause_key: str) -> Tuple[float, List[Dict]]:
-    """Score a clause based on boolean checks."""
+# Where an auditor looks for evidence, per clause (ISO/IEC 42001:2023 clause numbers).
+EVIDENCE_HINTS = {
+    "clause4_context": "Clause 4.1-4.4: context register, interested-party list, AIMS scope statement (4.3).",
+    "clause5_leadership": "Clause 5.1-5.3: signed AI policy (5.2), role and authority assignments (5.3).",
+    "clause6_planning": "Clause 6.1-6.3: AI risk assessment and treatment records (6.1.2-6.1.3), AI impact assessment process (6.1.4), AI objectives (6.2).",
+    "clause7_support": "Clause 7.1-7.5: resource plan, competence records, awareness records, documented information control.",
+    "clause8_operation": "Clause 8.1-8.4: operational controls, executed risk assessments and treatments, impact assessment records.",
+    "clause9_performance": "Clause 9.1-9.3: monitoring records, internal audit programme and reports (9.2), management review minutes (9.3).",
+    "clause10_improvement": "Clause 10.1-10.2: nonconformity and corrective action log, improvement records.",
+}
+
+SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+
+
+class InputError(Exception):
+    pass
+
+
+def load_profile(path: str) -> Dict:
+    """Read the profile. Raises InputError (exit 2) when it cannot be assessed."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            raw = f.read()
+    except (OSError, UnicodeDecodeError) as e:
+        raise InputError(f"cannot read {path}: {e}")
+    if not raw.strip():
+        raise InputError(f"{path} is empty")
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise InputError(f"invalid JSON in {path}: {e}")
+    if not isinstance(data, dict):
+        raise InputError("top level must be a JSON object (see --template)")
+    known = set(CLAUSE_DEFINITIONS) | {"annex_a_controls"}
+    if not any(isinstance(data.get(k), dict) and data.get(k) for k in known):
+        raise InputError("no assessable section found; expected at least one of: "
+                         + ", ".join(sorted(known)) + " (see --template)")
+    for ck in CLAUSE_DEFINITIONS:
+        sec = data.get(ck)
+        if sec is None:
+            continue
+        if not isinstance(sec, dict):
+            raise InputError(f"{ck} must be an object of true/false answers")
+        for k, v in sec.items():
+            if not isinstance(v, bool):
+                raise InputError(f"{ck}.{k} must be true or false, got {json.dumps(v)}")
+    annex = data.get("annex_a_controls")
+    if annex is not None:
+        if not isinstance(annex, dict):
+            raise InputError("annex_a_controls must be an object")
+        for ck, cv in annex.items():
+            if not isinstance(cv, dict):
+                raise InputError(f"annex_a_controls.{ck} must be an object with implemented/documented")
+            for k in ("implemented", "documented"):
+                if k in cv and not isinstance(cv[k], bool):
+                    raise InputError(f"annex_a_controls.{ck}.{k} must be true or false, got {json.dumps(cv[k])}")
+    return data
+
+
+def score_clause(data: Dict, clause_key: str) -> Tuple[Any, List[Dict]]:
+    """Score a clause over the checks the user answered. None if none answered."""
     clause_def = CLAUSE_DEFINITIONS[clause_key]
-    section = data.get(clause_key, {})
+    section = data.get(clause_key) or {}
     findings = []
-    passed = 0
-    total = len(clause_def["keys"])
+    passed = answered = 0
 
     for key, description, severity in clause_def["keys"]:
-        value = section.get(key, False)
-        status = "pass" if value else "fail"
-        if value:
-            passed += 1
+        if key not in section:
+            status, value = "not_answered", None
+        else:
+            value = section[key]
+            answered += 1
+            status = "pass" if value else "fail"
+            passed += 1 if value else 0
         findings.append({
+            "key": f"{clause_key}.{key}",
             "check": description,
             "status": status,
+            "input_value": value,
             "severity": severity,
-            "clause": clause_def["clause"]
+            "clause": clause_def["clause"],
+            "fix": (f"Create or update the evidence for '{description}', then set "
+                    f"{clause_key}.{key} to true. Auditors look for: {EVIDENCE_HINTS[clause_key]}")
+                   if status == "fail" else None,
         })
 
-    score = (passed / total * 100) if total > 0 else 0
+    score = (passed / answered * 100) if answered else None
     return score, findings
 
 
-def score_annex_a(data: Dict) -> Tuple[float, List[Dict]]:
-    """Score Annex A controls."""
-    annex = data.get("annex_a_controls", {})
+def score_annex_a(data: Dict) -> Tuple[Any, List[Dict]]:
+    """Score Annex A controls over the controls the user supplied."""
+    annex = data.get("annex_a_controls") or {}
     findings = []
     total_score = 0
-    control_count = len(ANNEX_A_DEFINITIONS)
+    assessed = 0
 
     for control_key, control_def in ANNEX_A_DEFINITIONS.items():
-        control_data = annex.get(control_key, {})
+        if control_key not in annex:
+            findings.append({
+                "key": f"annex_a_controls.{control_key}", "control": control_def["control"],
+                "title": control_def["title"], "status": "Not Provided", "implemented": None,
+                "documented": None, "requirements": control_def["requirements"],
+                "score": None, "fix": None})
+            continue
+        control_data = annex[control_key]
         implemented = control_data.get("implemented", False)
         documented = control_data.get("documented", False)
+        assessed += 1
 
         if implemented and documented:
-            status = "Implemented"
-            control_score = 100
+            status, control_score, fix = "Implemented", 100, None
         elif implemented:
-            status = "Partial"
-            control_score = 60
+            status, control_score = "Partial", 60
+            fix = (f"Document the implemented control {control_def['control']} "
+                   f"and set annex_a_controls.{control_key}.documented to true.")
         elif documented:
-            status = "Partial"
-            control_score = 30
+            status, control_score = "Partial", 30
+            fix = (f"Implement what is documented for {control_def['control']} and set "
+                   f"annex_a_controls.{control_key}.implemented to true. Requirement: "
+                   f"{control_def['requirements']}")
         else:
-            status = "Not Implemented"
-            control_score = 0
+            status, control_score = "Not Implemented", 0
+            fix = (f"Implement and document {control_def['control']} {control_def['title']}. "
+                   f"Requirement: {control_def['requirements']}")
 
         total_score += control_score
-
         findings.append({
-            "control": control_def["control"],
-            "title": control_def["title"],
-            "status": status,
-            "implemented": implemented,
-            "documented": documented,
-            "requirements": control_def["requirements"],
-            "score": control_score
-        })
+            "key": f"annex_a_controls.{control_key}", "control": control_def["control"],
+            "title": control_def["title"], "status": status, "implemented": implemented,
+            "documented": documented, "requirements": control_def["requirements"],
+            "score": control_score, "fix": fix})
 
-    avg_score = total_score / control_count if control_count > 0 else 0
-    return avg_score, findings
+    avg = (total_score / assessed) if assessed else None
+    return avg, findings
 
 
-def get_maturity_level(score: float) -> str:
-    """Determine maturity level from score."""
+def get_maturity_level(score: Any) -> str:
+    """Heuristic band (internal, not defined by ISO 42001)."""
+    if score is None:
+        return "Not assessed"
     if score >= 90:
         return "Optimized"
     elif score >= 70:
@@ -463,271 +537,215 @@ def get_maturity_level(score: float) -> str:
         return "Defined"
     elif score >= 25:
         return "Developing"
-    else:
-        return "Initial"
+    return "Initial"
 
 
-def get_certification_readiness(overall_score: float, clause_scores: Dict) -> str:
-    """Determine certification readiness."""
-    # All clauses must be at least 50 for near-ready
-    min_clause = min(clause_scores.values()) if clause_scores else 0
-
+def get_certification_readiness(overall_score: float, clause_scores: Dict, not_assessed: int) -> str:
+    """Heuristic readiness band (internal thresholds, not an ISO rule)."""
+    if not clause_scores:
+        return "Not assessable"
+    min_clause = min(clause_scores.values())
     if overall_score >= 80 and min_clause >= 60:
-        return "Ready"
+        band = "Ready"
     elif overall_score >= 60 and min_clause >= 40:
-        return "Near Ready"
+        band = "Near Ready"
     else:
-        return "Significant Gaps"
+        band = "Significant Gaps"
+    if not_assessed and band == "Ready":
+        band = "Near Ready"
+    return band
 
 
 def run_assessment(data: Dict) -> Dict:
-    """Run full ISO 42001 readiness assessment."""
+    """Run the ISO 42001 readiness assessment over what the user supplied."""
+    org = data.get("organization") if isinstance(data.get("organization"), dict) else {}
     results = {
-        "assessment_date": datetime.now().isoformat(),
+        "assessment_date": datetime.now().isoformat(timespec="seconds"),
         "framework": "ISO/IEC 42001:2023",
-        "organization": data.get("organization", {}).get("name", "Unknown"),
-        "industry": data.get("organization", {}).get("industry", ""),
-        "ai_systems_count": data.get("organization", {}).get("ai_systems_count", 0),
+        "organization": org.get("name") or "(not provided)",
+        "industry": org.get("industry") or "(not provided)",
+        "ai_systems_count": org.get("ai_systems_count", "(not provided)"),
         "clauses": {},
         "annex_a": {},
-        "overall_score": 0.0,
+        "overall_score": None,
         "certification_readiness": "",
-        "summary": {
-            "critical_gaps": [],
-            "high_gaps": [],
-            "recommendations": []
-        }
+        "read": {},
+        "not_assessed": [],
+        "summary": {"critical_gaps": [], "high_gaps": [], "other_gaps": [],
+                    "recommendations": [], "next_actions": []},
     }
 
     clause_scores = {}
-
-    # Score each clause
+    answered_total = check_total = 0
     for clause_key, clause_def in CLAUSE_DEFINITIONS.items():
         score, findings = score_clause(data, clause_key)
-        maturity = get_maturity_level(score)
-        clause_scores[clause_key] = score
-
+        n_ans = sum(1 for f in findings if f["status"] != "not_answered")
+        answered_total += n_ans
+        check_total += len(findings)
+        if score is not None:
+            clause_scores[clause_key] = score
+        else:
+            results["not_assessed"].append(f"Clause {clause_def['clause']} {clause_def['title']}: no answers supplied")
         results["clauses"][clause_key] = {
-            "title": clause_def["title"],
-            "clause": clause_def["clause"],
-            "score": round(score, 1),
-            "maturity": maturity,
-            "findings": findings
-        }
+            "title": clause_def["title"], "clause": clause_def["clause"],
+            "score": None if score is None else round(score, 1),
+            "answered": n_ans, "of": len(findings),
+            "maturity": get_maturity_level(score), "findings": findings}
 
-    # Score Annex A
     annex_score, annex_findings = score_annex_a(data)
+    n_annex = sum(1 for c in annex_findings if c["status"] != "Not Provided")
     results["annex_a"] = {
-        "score": round(annex_score, 1),
-        "maturity": get_maturity_level(annex_score),
-        "controls": annex_findings
-    }
+        "score": None if annex_score is None else round(annex_score, 1),
+        "answered": n_annex, "of": len(annex_findings),
+        "maturity": get_maturity_level(annex_score), "controls": annex_findings}
+    if annex_score is None:
+        results["not_assessed"].append("Annex A: no controls supplied")
 
-    # Calculate overall score (clauses weighted 70%, Annex A weighted 30%)
-    clause_avg = sum(clause_scores.values()) / len(clause_scores) if clause_scores else 0
-    overall = clause_avg * 0.7 + annex_score * 0.3
-    results["overall_score"] = round(overall, 1)
+    results["read"] = {"clause_checks_answered": answered_total, "clause_checks_total": check_total,
+                       "annex_controls_supplied": n_annex, "annex_controls_total": len(annex_findings)}
 
-    # Certification readiness
-    results["certification_readiness"] = get_certification_readiness(overall, clause_scores)
+    # Overall = 70% clause average + 30% Annex A (internal weighting, a heuristic).
+    # If a part is missing, the weight moves to the part that was supplied.
+    clause_avg = sum(clause_scores.values()) / len(clause_scores) if clause_scores else None
+    if clause_avg is not None and annex_score is not None:
+        overall = clause_avg * 0.7 + annex_score * 0.3
+    else:
+        overall = clause_avg if clause_avg is not None else annex_score
+    results["overall_score"] = None if overall is None else round(overall, 1)
+    results["certification_readiness"] = (
+        get_certification_readiness(overall, clause_scores, len(results["not_assessed"]))
+        if overall is not None else "Not assessable")
 
-    # Collect gaps
+    gaps = []
     for clause_key, clause_data in results["clauses"].items():
-        for finding in clause_data["findings"]:
-            if finding["status"] == "fail":
-                gap = {
-                    "clause": clause_data["title"],
-                    "clause_number": clause_data["clause"],
-                    "check": finding["check"],
-                    "severity": finding["severity"]
-                }
-                if finding["severity"] == "critical":
-                    results["summary"]["critical_gaps"].append(gap)
-                elif finding["severity"] == "high":
-                    results["summary"]["high_gaps"].append(gap)
+        for f in clause_data["findings"]:
+            if f["status"] == "fail":
+                gaps.append({"clause": clause_data["title"], "clause_number": clause_data["clause"],
+                             "key": f["key"], "check": f["check"], "input_value": False,
+                             "severity": f["severity"], "fix": f["fix"]})
+    for c in annex_findings:
+        if c["status"] in ("Not Implemented", "Partial"):
+            gaps.append({"clause": f"Annex A - {c['title']}", "clause_number": c["control"],
+                         "key": c["key"], "check": f"{c['control']} is {c['status']} "
+                         f"(implemented={c['implemented']}, documented={c['documented']})",
+                         "input_value": {"implemented": c["implemented"], "documented": c["documented"]},
+                         "severity": "high" if c["status"] == "Not Implemented" else "medium",
+                         "fix": c["fix"]})
+    gaps.sort(key=lambda g: SEVERITY_ORDER.get(g["severity"], 9))
+    for g in gaps:
+        bucket = {"critical": "critical_gaps", "high": "high_gaps"}.get(g["severity"], "other_gaps")
+        results["summary"][bucket].append(g)
 
-    for control in results["annex_a"]["controls"]:
-        if control["status"] == "Not Implemented":
-            results["summary"]["critical_gaps"].append({
-                "clause": f"Annex A - {control['title']}",
-                "clause_number": control["control"],
-                "check": control["requirements"],
-                "severity": "high"
-            })
-
-    # Generate recommendations
-    weakest_clauses = sorted(clause_scores.items(), key=lambda x: x[1])[:3]
-    for clause_key, score in weakest_clauses:
+    # Next actions: at most three, ranked by severity then by clause weakness.
+    weakest = sorted(clause_scores.items(), key=lambda x: x[1])
+    for g in gaps[:3]:
+        results["summary"]["next_actions"].append(f"[{g['severity']}] {g['clause_number']} {g['check']}: {g['fix']}")
+    for clause_key, score in weakest[:3]:
         if score < 70:
-            clause_def = CLAUSE_DEFINITIONS[clause_key]
+            cd = CLAUSE_DEFINITIONS[clause_key]
             results["summary"]["recommendations"].append(
-                f"Strengthen {clause_def['title']} (Clause {clause_def['clause']}): "
-                f"Current score {score:.0f}/100. {clause_def['description']}"
-            )
-
-    if annex_score < 50:
-        results["summary"]["recommendations"].append(
-            "Implement Annex A controls — current coverage is insufficient for certification. "
-            "Prioritize A.5 (Impact Assessment), A.6 (Lifecycle), and A.7 (Data) controls."
-        )
-
-    if results["certification_readiness"] == "Significant Gaps":
-        results["summary"]["recommendations"].append(
-            "Significant gaps exist across multiple clauses. Consider engaging an ISO 42001 "
-            "consultant and plan for 6-12 months of implementation before Stage 1 audit."
-        )
-    elif results["certification_readiness"] == "Near Ready":
-        results["summary"]["recommendations"].append(
-            "Organization is approaching readiness. Focus on closing critical gaps "
-            "and conduct a pre-certification internal audit within 3 months."
-        )
-
+                f"Clause {cd['clause']} {cd['title']} answers {score:.0f}% of the checks you supplied; "
+                f"evidence to build: {EVIDENCE_HINTS[clause_key]}")
+    results["summary"]["gap_count"] = len(gaps)
     return results
 
 
 def format_text_report(results: Dict) -> str:
-    """Format results as human-readable text report."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("ISO 42001:2023 AIMS READINESS ASSESSMENT")
-    lines.append("=" * 70)
-    lines.append(f"Organization: {results['organization']}")
-    lines.append(f"Industry: {results.get('industry', 'N/A')}")
-    lines.append(f"AI Systems in Scope: {results.get('ai_systems_count', 'N/A')}")
-    lines.append(f"Assessment Date: {results['assessment_date']}")
-    lines.append(f"Overall Score: {results['overall_score']}/100")
-    lines.append(f"Certification Readiness: {results['certification_readiness']}")
-    lines.append("")
-
-    # Clause scores
-    lines.append("-" * 70)
-    lines.append("CLAUSE SCORES")
-    lines.append("-" * 70)
-    for clause_key, clause_data in results["clauses"].items():
-        score = clause_data["score"]
-        maturity = clause_data["maturity"]
-        bar_len = int(score / 5)
-        bar = "#" * bar_len + "." * (20 - bar_len)
-        lines.append(
-            f"  Clause {clause_data['clause']} - {clause_data['title']:<35} "
-            f"[{bar}] {score:>5.1f}  ({maturity})"
-        )
-    lines.append("")
-
-    # Annex A
-    lines.append("-" * 70)
-    lines.append(f"ANNEX A CONTROLS (Score: {results['annex_a']['score']}/100)")
-    lines.append("-" * 70)
-    for control in results["annex_a"]["controls"]:
-        status_marker = {
-            "Implemented": "[OK]",
-            "Partial": "[~~]",
-            "Not Implemented": "[  ]"
-        }.get(control["status"], "[??]")
-        lines.append(
-            f"  {status_marker} {control['control']} - {control['title']:<40} "
-            f"({control['status']})"
-        )
-    lines.append("")
-
-    # Critical gaps
-    critical = results["summary"]["critical_gaps"]
-    if critical:
-        lines.append("-" * 70)
-        lines.append(f"CRITICAL GAPS ({len(critical)})")
-        lines.append("-" * 70)
-        for gap in critical:
-            lines.append(f"  [CRITICAL] Clause {gap['clause_number']} - {gap['clause']}")
-            lines.append(f"    {gap['check']}")
-            lines.append("")
-
-    # High gaps
-    high = results["summary"]["high_gaps"]
-    if high:
-        lines.append("-" * 70)
-        lines.append(f"HIGH GAPS ({len(high)})")
-        lines.append("-" * 70)
-        for gap in high[:10]:  # Limit to top 10
-            lines.append(f"  [HIGH] Clause {gap['clause_number']} - {gap['clause']}")
-            lines.append(f"    {gap['check']}")
-            lines.append("")
-        if len(high) > 10:
-            lines.append(f"  ... and {len(high) - 10} more high-severity gaps")
-            lines.append("")
-
-    # Recommendations
-    recs = results["summary"]["recommendations"]
-    if recs:
-        lines.append("-" * 70)
-        lines.append("RECOMMENDATIONS")
-        lines.append("-" * 70)
-        for i, rec in enumerate(recs, 1):
-            lines.append(f"  {i}. {rec}")
-            lines.append("")
-
-    lines.append("=" * 70)
-    lines.append("End of Report")
-    lines.append("=" * 70)
-
-    return "\n".join(lines)
+    """Format results as a text report ending in one verdict line."""
+    L = []
+    rd = results["read"]
+    L.append("ISO 42001:2023 AIMS READINESS (self-attested checklist coverage)")
+    L.append(f"Organization: {results['organization']}  |  Industry: {results['industry']}  "
+             f"|  AI systems: {results['ai_systems_count']}")
+    L.append(f"Read: {rd['clause_checks_answered']}/{rd['clause_checks_total']} clause checks answered, "
+             f"{rd['annex_controls_supplied']}/{rd['annex_controls_total']} Annex A controls supplied")
+    ov = results["overall_score"]
+    L.append(f"Overall coverage: {'n/a' if ov is None else f'{ov}/100'}  "
+             f"(70% clauses + 30% Annex A; internal heuristic)")
+    L.append(f"Readiness band (heuristic): {results['certification_readiness']}")
+    L.append("")
+    L.append("CLAUSES")
+    for cd in results["clauses"].values():
+        if cd["score"] is None:
+            L.append(f"  Clause {cd['clause']:<2} {cd['title']:<34} not assessed (0/{cd['of']} answered)")
+        else:
+            L.append(f"  Clause {cd['clause']:<2} {cd['title']:<34} {cd['score']:>5.1f}  "
+                     f"{cd['answered']}/{cd['of']} answered  ({cd['maturity']})")
+    L.append("")
+    L.append("ANNEX A")
+    for c in results["annex_a"]["controls"]:
+        L.append(f"  {c['control']:<5} {c['title']:<40} {c['status']}")
+    for label, key in (("CRITICAL", "critical_gaps"), ("HIGH", "high_gaps"), ("OTHER", "other_gaps")):
+        gaps = results["summary"][key]
+        if gaps:
+            L.append("")
+            L.append(f"{label} GAPS ({len(gaps)})")
+            for g in gaps:
+                L.append(f"  - {g['clause_number']} {g['check']}  [{g['key']} = {json.dumps(g['input_value'])}]")
+                L.append(f"    Fix: {g['fix']}")
+    if results["not_assessed"]:
+        L.append("")
+        L.append("NOT ASSESSED (missing from input, not scored as failures)")
+        for n in results["not_assessed"]:
+            L.append(f"  - {n}")
+    if results["summary"]["next_actions"]:
+        L.append("")
+        L.append("NEXT ACTIONS (max 3)")
+        for i, a in enumerate(results["summary"]["next_actions"], 1):
+            L.append(f"  {i}. {a}")
+    L.append("")
+    n = results["summary"]["gap_count"]
+    L.append("PASS: no gaps in the supplied answers" if n == 0 and not results["not_assessed"]
+             else (f"FIX {n} gap{'s' if n != 1 else ''}" if n else "PASS: no gaps, but some areas were not supplied"))
+    return "\n".join(L)
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="AIMS Readiness Checker — assesses organizational readiness "
-                    "against ISO/IEC 42001:2023 requirements."
+        description="AIMS Readiness Checker: checks a self-attested ISO/IEC 42001:2023 "
+                    "profile (true/false per clause check) and lists gaps with fixes. "
+                    "Exit 0 no gaps, 1 gaps, 2 unusable input."
     )
-    parser.add_argument(
-        "--input", "-i",
-        help="Path to JSON file with organization AIMS profile"
-    )
-    parser.add_argument(
-        "--template", "-t",
-        action="store_true",
-        help="Output a blank AIMS profile template (JSON)"
-    )
-    parser.add_argument(
-        "--output", "-o",
-        help="Path to write the assessment report"
-    )
-    parser.add_argument(
-        "--json", "-j",
-        action="store_true",
-        help="Output results as JSON (default is human-readable text)"
-    )
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="Path to the JSON profile")
+    parser.add_argument("--input", "-i", help="Path to JSON file with organization AIMS profile")
+    parser.add_argument("--template", "-t", action="store_true",
+                        help="Output a blank AIMS profile template (JSON) and exit 0")
+    parser.add_argument("--output", "-o", help="Path to write the assessment report")
+    parser.add_argument("--format", "-f", choices=["text", "json"], default="text",
+                        help="Output format (default: text)")
+    parser.add_argument("--json", "-j", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
 
     if args.template:
         print(json.dumps(TEMPLATE, indent=2))
-        return
+        return 0
 
-    if not args.input:
-        parser.error("--input is required (or use --template to generate a blank profile)")
-
+    path = args.input or args.input_pos
+    if not path:
+        print("Error: give a profile path (INPUT or --input), or use --template", file=sys.stderr)
+        return 2
     try:
-        with open(args.input, "r") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {args.input}: {e}", file=sys.stderr)
-        sys.exit(1)
+        data = load_profile(path)
+    except InputError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 2
 
     results = run_assessment(data)
-
-    if args.json:
-        output = json.dumps(results, indent=2)
-    else:
-        output = format_text_report(results)
+    as_json = args.json or args.format == "json"
+    output = json.dumps(results, indent=2) if as_json else format_text_report(results)
 
     if args.output:
-        with open(args.output, "w") as f:
-            f.write(output)
+        try:
+            with open(args.output, "w", encoding="utf-8") as f:
+                f.write(output + "\n")
+        except OSError as e:
+            print(f"Error: cannot write {args.output}: {e}", file=sys.stderr)
+            return 2
         print(f"Report written to {args.output}")
     else:
         print(output)
+    return 1 if results["summary"]["gap_count"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

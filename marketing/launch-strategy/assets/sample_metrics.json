@@ -1,0 +1,28 @@
+{
+  "pre_launch": {
+    "waitlist_signups": {
+      "target": 500,
+      "actual": 720
+    },
+    "email_list_growth_pct": {
+      "target": 10,
+      "actual": 12,
+      "unit": "%"
+    }
+  },
+  "launch_day": {
+    "landing_page_visitors": {
+      "target": 5000,
+      "actual": 8200
+    },
+    "total_signups": {
+      "target": 400,
+      "actual": 533
+    },
+    "product_hunt_rank": {
+      "target": 5,
+      "actual": 3,
+      "direction": "lower"
+    }
+  }
+}

@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Playwright Pro - Claude Skills</title>
-  <meta name="description" content="End-to-end testing with Playwright: test generation, page objects, locator strategy, flaky- test diagnosis, visual regression, and CI integration. Use when writing E2E tests, fixing flaky tests, or mi">
+  <meta name="description" content="End-to-end testing with Playwright: lint specs for sleeps and brittle locators, map specs to user flows, find flaky tests across CI reports, summarise a JSON report, and scaffold page objects and spec">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/playwright-pro.html">
   <meta property="og:title" content="Playwright Pro - Claude Skills">
-  <meta property="og:description" content="End-to-end testing with Playwright: test generation, page objects, locator strategy, flaky- test diagnosis, visual regression, and CI integration. Use when writing E2E tests, fixing flaky tests, or mi">
+  <meta property="og:description" content="End-to-end testing with Playwright: lint specs for sleeps and brittle locators, map specs to user flows, find flaky tests across CI reports, summarise a JSON report, and scaffold page objects and spec">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/playwright-pro.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Playwright Pro", "description": "End-to-end testing with Playwright: test generation, page objects, locator strategy, flaky- test diagnosis, visual regression, and CI integration. Use when writing E2E tests, fixing flaky tests, or migrating from Cypress/Selenium.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/playwright-pro.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Playwright Pro", "description": "End-to-end testing with Playwright: lint specs for sleeps and brittle locators, map specs to user flows, find flaky tests across CI reports, summarise a JSON report, and scaffold page objects and spec skeletons. Use when writing or reviewing Playwright E2E tests, diagnosing flaky or failing CI runs, checking which flows have no spec, or migrating from Cypress/Selenium.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/playwright-pro.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Playwright Pro</h1>
-    <p class="page-subtitle">End-to-end testing with Playwright: test generation, page objects, locator strategy, flaky- test diagnosis, visual regression, and CI integration. Use when writing E2E tests, fixing flaky tests, or migrating from Cypress/Selenium.</p>
+    <p class="page-subtitle">End-to-end testing with Playwright: lint specs for sleeps and brittle locators, map specs to user flows, find flaky tests across CI reports, summarise a JSON report, and scaffold page objects and spec skeletons. Use when writing or reviewing Playwright E2E tests, diagnosing flaky or failing CI runs, checking which flows have no spec, or migrating from Cypress/Selenium.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v2.2.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 6 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">playwright</span><span class="tag">e2e-testing</span><span class="tag">page-objects</span><span class="tag">flaky-tests</span><span class="tag">migration</span><span class="tag">ci-integration</span><span class="tag">visual-regression</span><span class="tag">accessibility</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Playwright Pro (Engineering domain).
 
-End-to-end testing with Playwright: test generation, page objects, locator strategy, flaky- test diagnosis, visual regression, and CI integration. Use when writing E2E tests, fixing flaky tests, or migrating from Cypress/Selenium.
+End-to-end testing with Playwright: lint specs for sleeps and brittle locators, map specs to user flows, find flaky tests across CI reports, summarise a JSON report, and scaffold page objects and spec skeletons. Use when writing or reviewing Playwright E2E tests, diagnosing flaky or failing CI runs, checking which flows have no spec, or migrating from Cypress/Selenium.
 
 The agent writes and maintains end-to-end tests with Playwright that stay green for the right reasons. It can generate tests from user stories, implement the Page Object pattern for maintainability, apply the correct locator strategy for resilient tests, diagnose and fix flaky tests, migrate from Cy
 
@@ -415,7 +417,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Playwright Pro (Engineering domain).
 
-End-to-end testing with Playwright: test generation, page objects, locator strategy, flaky- test diagnosis, visual regression, and CI integration. Use when writing E2E tests, fixing flaky tests, or migrating from Cypress/Selenium.
+End-to-end testing with Playwright: lint specs for sleeps and brittle locators, map specs to user flows, find flaky tests across CI reports, summarise a JSON report, and scaffold page objects and spec skeletons. Use when writing or reviewing Playwright E2E tests, diagnosing flaky or failing CI runs, checking which flows have no spec, or migrating from Cypress/Selenium.
 
 The agent writes and maintains end-to-end tests with Playwright that stay green for the right reasons. It can generate tests from user stories, implement the Page Object pattern for maintainability, apply the correct locator strategy for resilient tests, diagnose and fix flaky tests, migrate from Cy
 
@@ -509,28 +511,56 @@ This skill uses compound sub-skill architecture. Each sub-skill in `skills/` han
 
 ```bash
 # from engineering/playwright-pro/
-python3 scripts/test_analyzer.py assets/tests                    # exit 0: clean
-python3 scripts/test_analyzer.py assets/flawed_tests             # exit 1: waitForTimeout, nth-child CSS
-python3 scripts/coverage_mapper.py --tests assets/tests --flows assets/sample_flows.json   # 1 of 3 flows covered
+python3 scripts/test_analyzer.py assets/flawed_tests
 ```
 
-```bash
-python3 scripts/flaky_detector.py --results-dir assets/reports  # checkout spec flaky in 2 of 3 runs
-python3 scripts/test_report_parser.py assets/reports/run3.json --top-slow 3
-python3 scripts/page_object_generator.py --html assets/sample_login.html --name LoginPage --route /login
-python3 scripts/test_generator.py --story &quot;User can log in with email and password&quot; --page LoginPage --route /login
+Real output (excerpt; exit code 1):
+
 ```
+Read: 1 file(s), 1 test() block(s)
+
+File: assets/flawed_tests/profile.spec.ts
+  [HIGH] Line 6: Hardcoded waitForTimeout
+         Code: await page.waitForTimeout(3000)
+         Fix:  delete `await page.waitForTimeout(3000)` and wait on the condition instead: await expect(page.getByRole(&#x27;...&#x27;)).toBeVisible();
+  ...
+FIX 6 issues (3 high, 3 medium)
+```
+
+More commands, each with its sample:
+
+```bash
+python3 scripts/test_analyzer.py assets/tests                    # exit 0: clean
+python3 scripts/coverage_mapper.py --tests assets/tests --flows assets/sample_flows.json   # exit 1: 2 of 3 flows have no spec
+python3 scripts/flaky_detector.py --results-dir assets/reports  # exit 1: checkout and login specs flaky
+python3 scripts/flaky_detector.py --results-dir assets/stable_reports   # exit 0
+python3 scripts/test_report_parser.py assets/reports/run3.json --top-slow 3   # exit 1: one failing, one flaky
+python3 scripts/page_object_generator.py --html assets/sample_login.html --name LoginPage --route /login
+python3 scripts/page_object_generator.py --selectors assets/sample_selectors.txt --name CheckoutPage --route /checkout
+python3 scripts/test_generator.py --story &quot;User can log in with email and password&quot; --page LoginPage --route /login
+python3 scripts/test_generator.py --stories assets/sample_stories.json --output ./generated-specs
+```
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no high/medium findings (analyzer), every flow has a spec (coverage), no flaky tests (flaky detector), all tests green and flaky rate within threshold (report parser), or the file was generated (generators) |
+| 1 | Findings to act on (analyzer, coverage mapper, flaky detector, report parser only) |
+| 2 | Unusable input, one-line message: missing path, wrong file type, no `test()` blocks, report without a `suites` array, empty flows file, HTML with no interactive elements, story that is not a sentence |
+
+Every tool accepts `--format text|json` (`--json` stays as an alias). Text output ends with a verdict line (`PASS` or `FIX n ...`). The match score in `coverage_mapper.py` and the stability score in `flaky_detector.py` are internal heuristics (keyword/URL/name overlap; pass/flaky ratio), not published benchmarks.
 
 ## Tools Overview
 
 | Tool | Purpose | Key flags | Exit codes |
 |------|---------|-----------|------------|
-| `scripts/test_analyzer.py` | Anti-patterns in `.spec.ts` / `.test.ts` files (fixed sleeps, brittle CSS, non-retrying assertions) with line numbers and fixes | `path`, `--severity high\|medium\|low`, `--json` | 0 no high findings; 1 high findings; 2 missing path or no spec files |
-| `scripts/coverage_mapper.py` | Matches specs to user flows by keywords, URLs and names; lists gaps by priority | `--tests DIR`, `--flows FILE`, `--threshold 0.3`, `--gaps-only`, `--json` | 0 report; 2 missing dir or invalid flows file |
-| `scripts/flaky_detector.py` | Stability per test across several Playwright JSON reports, with duration variance | `--results-dir DIR`, `--runs 10`, `--threshold 0.95`, `--json` | 0 report; 2 no readable reports |
-| `scripts/test_report_parser.py` | Summary of one Playwright JSON report: pass, fail, flaky, durations, slowest tests | `report`, `--top-slow 5`, `--flaky-threshold 5`, `--json` | 0 report; 2 unreadable report |
-| `scripts/page_object_generator.py` | Page Object class from an HTML file or a selector list | `--html FILE \| --selectors FILE`, `--name`, `--route`, `--json` | 0 generated; 2 missing input |
-| `scripts/test_generator.py` | Spec skeleton (happy, validation and negative paths) from a user story | `--story TEXT --page NAME \| --stories FILE`, `--route`, `--output DIR`, `--json` | 0 generated; 2 bad input |
+| `scripts/test_analyzer.py` | Anti-patterns in `.spec.ts` / `.test.ts` files (fixed sleeps, brittle CSS, non-retrying assertions) with line numbers and fixes | `path`, `--severity high\|medium\|low`, `--format` | 0 no high/medium findings; 1 high or medium findings; 2 see Exit Codes |
+| `scripts/coverage_mapper.py` | Matches specs to user flows by keywords, URLs and names; lists gaps by priority | `--tests DIR`, `--flows FILE`, `--threshold 0.3`, `--gaps-only`, `--format` | 0 all flows covered; 1 gaps; 2 bad input |
+| `scripts/flaky_detector.py` | Stability per test across several Playwright JSON reports, with duration variance | `--results-dir DIR`, `--runs 10`, `--threshold 0.95`, `--format` | 0 no flaky tests; 1 flaky tests; 2 no readable reports |
+| `scripts/test_report_parser.py` | Summary of one Playwright JSON report: pass, fail, flaky, durations, slowest tests | `report`, `--top-slow 5`, `--flaky-threshold 5`, `--format` | 0 green; 1 failures/timeouts/flaky above threshold; 2 unreadable or empty report |
+| `scripts/page_object_generator.py` | Page Object class from an HTML file or a selector list | `--html FILE \| --selectors FILE`, `--name`, `--route`, `--format` | 0 generated; 2 missing input or no elements found |
+| `scripts/test_generator.py` | Spec skeleton (happy, validation and negative paths) from a user story | `--story TEXT --page NAME \| --stories FILE`, `--route`, `--output DIR`, `--format` | 0 generated; 2 bad input |
 
 Flows file: a JSON array of `{&quot;id&quot;, &quot;name&quot;, &quot;priority&quot;, &quot;keywords&quot;, &quot;pages&quot;, &quot;steps&quot;}`; `id` and `name` are required (see `assets/sample_flows.json`). `--gaps-only` filters the listing; the summary always covers every flow. Reports are Playwright&#x27;s JSON reporter output (`--reporter=json`).
 
@@ -564,9 +594,13 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/*.py` | Six stdlib CLIs (see Tools Overview) |
 | `assets/tests/login.spec.ts` | Clean spec; analyzer exits 0 |
 | `assets/flawed_tests/profile.spec.ts` | Fixed sleeps and brittle CSS; analyzer exits 1 |
-| `assets/sample_flows.json` | Three user flows for the coverage mapper |
-| `assets/reports/run1-3.json` | Three Playwright JSON reports with one flaky and one failing test |
-| `assets/sample_login.html` | Login form for the Page Object generator |
+| `assets/sample_flows.json`, `assets/sound_flows.json` | Three flows (two have no spec, exit 1) and one covered flow (exit 0) |
+| `assets/reports/run1-3.json` | Three Playwright JSON reports with one flaky and one failing test (exit 1) |
+| `assets/stable_reports/` | Two all-green reports (exit 0) |
+| `assets/sample_login.html`, `assets/sample_selectors.txt` | Inputs for the Page Object generator |
+| `assets/sample_stories.json` | Stories file for the spec generator |
+| `assets/malformed/` | Unusable inputs for each tool (exit 2) |
+| `assets/contract.json` | The runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope &amp; Limitations
 
@@ -608,7 +642,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Playwright Pro&quot;**
-   - Description: &quot;End-to-end testing with Playwright: test generation, page objects, locator strategy, flaky- test diagnosis, visual regression, and CI integration. Use when writing E2E tests, fixing flaky tests, or migrating from Cypress/Selenium.&quot;
+   - Description: &quot;End-to-end testing with Playwright: lint specs for sleeps and brittle locators, map specs to user flows, find flaky tests across CI reports, summarise a JSON report, and scaffold page objects and spec skeletons. Use when writing or reviewing Playwright E2E tests, diagnosing flaky or failing CI runs, checking which flows have no spec, or migrating from Cypress/Selenium.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -695,28 +729,56 @@ This skill uses compound sub-skill architecture. Each sub-skill in `skills/` han
 
 ```bash
 # from engineering/playwright-pro/
-python3 scripts/test_analyzer.py assets/tests                    # exit 0: clean
-python3 scripts/test_analyzer.py assets/flawed_tests             # exit 1: waitForTimeout, nth-child CSS
-python3 scripts/coverage_mapper.py --tests assets/tests --flows assets/sample_flows.json   # 1 of 3 flows covered
+python3 scripts/test_analyzer.py assets/flawed_tests
 ```
 
-```bash
-python3 scripts/flaky_detector.py --results-dir assets/reports  # checkout spec flaky in 2 of 3 runs
-python3 scripts/test_report_parser.py assets/reports/run3.json --top-slow 3
-python3 scripts/page_object_generator.py --html assets/sample_login.html --name LoginPage --route /login
-python3 scripts/test_generator.py --story &quot;User can log in with email and password&quot; --page LoginPage --route /login
+Real output (excerpt; exit code 1):
+
 ```
+Read: 1 file(s), 1 test() block(s)
+
+File: assets/flawed_tests/profile.spec.ts
+  [HIGH] Line 6: Hardcoded waitForTimeout
+         Code: await page.waitForTimeout(3000)
+         Fix:  delete `await page.waitForTimeout(3000)` and wait on the condition instead: await expect(page.getByRole(&#x27;...&#x27;)).toBeVisible();
+  ...
+FIX 6 issues (3 high, 3 medium)
+```
+
+More commands, each with its sample:
+
+```bash
+python3 scripts/test_analyzer.py assets/tests                    # exit 0: clean
+python3 scripts/coverage_mapper.py --tests assets/tests --flows assets/sample_flows.json   # exit 1: 2 of 3 flows have no spec
+python3 scripts/flaky_detector.py --results-dir assets/reports  # exit 1: checkout and login specs flaky
+python3 scripts/flaky_detector.py --results-dir assets/stable_reports   # exit 0
+python3 scripts/test_report_parser.py assets/reports/run3.json --top-slow 3   # exit 1: one failing, one flaky
+python3 scripts/page_object_generator.py --html assets/sample_login.html --name LoginPage --route /login
+python3 scripts/page_object_generator.py --selectors assets/sample_selectors.txt --name CheckoutPage --route /checkout
+python3 scripts/test_generator.py --story &quot;User can log in with email and password&quot; --page LoginPage --route /login
+python3 scripts/test_generator.py --stories assets/sample_stories.json --output ./generated-specs
+```
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no high/medium findings (analyzer), every flow has a spec (coverage), no flaky tests (flaky detector), all tests green and flaky rate within threshold (report parser), or the file was generated (generators) |
+| 1 | Findings to act on (analyzer, coverage mapper, flaky detector, report parser only) |
+| 2 | Unusable input, one-line message: missing path, wrong file type, no `test()` blocks, report without a `suites` array, empty flows file, HTML with no interactive elements, story that is not a sentence |
+
+Every tool accepts `--format text|json` (`--json` stays as an alias). Text output ends with a verdict line (`PASS` or `FIX n ...`). The match score in `coverage_mapper.py` and the stability score in `flaky_detector.py` are internal heuristics (keyword/URL/name overlap; pass/flaky ratio), not published benchmarks.
 
 ## Tools Overview
 
 | Tool | Purpose | Key flags | Exit codes |
 |------|---------|-----------|------------|
-| `scripts/test_analyzer.py` | Anti-patterns in `.spec.ts` / `.test.ts` files (fixed sleeps, brittle CSS, non-retrying assertions) with line numbers and fixes | `path`, `--severity high\|medium\|low`, `--json` | 0 no high findings; 1 high findings; 2 missing path or no spec files |
-| `scripts/coverage_mapper.py` | Matches specs to user flows by keywords, URLs and names; lists gaps by priority | `--tests DIR`, `--flows FILE`, `--threshold 0.3`, `--gaps-only`, `--json` | 0 report; 2 missing dir or invalid flows file |
-| `scripts/flaky_detector.py` | Stability per test across several Playwright JSON reports, with duration variance | `--results-dir DIR`, `--runs 10`, `--threshold 0.95`, `--json` | 0 report; 2 no readable reports |
-| `scripts/test_report_parser.py` | Summary of one Playwright JSON report: pass, fail, flaky, durations, slowest tests | `report`, `--top-slow 5`, `--flaky-threshold 5`, `--json` | 0 report; 2 unreadable report |
-| `scripts/page_object_generator.py` | Page Object class from an HTML file or a selector list | `--html FILE \| --selectors FILE`, `--name`, `--route`, `--json` | 0 generated; 2 missing input |
-| `scripts/test_generator.py` | Spec skeleton (happy, validation and negative paths) from a user story | `--story TEXT --page NAME \| --stories FILE`, `--route`, `--output DIR`, `--json` | 0 generated; 2 bad input |
+| `scripts/test_analyzer.py` | Anti-patterns in `.spec.ts` / `.test.ts` files (fixed sleeps, brittle CSS, non-retrying assertions) with line numbers and fixes | `path`, `--severity high\|medium\|low`, `--format` | 0 no high/medium findings; 1 high or medium findings; 2 see Exit Codes |
+| `scripts/coverage_mapper.py` | Matches specs to user flows by keywords, URLs and names; lists gaps by priority | `--tests DIR`, `--flows FILE`, `--threshold 0.3`, `--gaps-only`, `--format` | 0 all flows covered; 1 gaps; 2 bad input |
+| `scripts/flaky_detector.py` | Stability per test across several Playwright JSON reports, with duration variance | `--results-dir DIR`, `--runs 10`, `--threshold 0.95`, `--format` | 0 no flaky tests; 1 flaky tests; 2 no readable reports |
+| `scripts/test_report_parser.py` | Summary of one Playwright JSON report: pass, fail, flaky, durations, slowest tests | `report`, `--top-slow 5`, `--flaky-threshold 5`, `--format` | 0 green; 1 failures/timeouts/flaky above threshold; 2 unreadable or empty report |
+| `scripts/page_object_generator.py` | Page Object class from an HTML file or a selector list | `--html FILE \| --selectors FILE`, `--name`, `--route`, `--format` | 0 generated; 2 missing input or no elements found |
+| `scripts/test_generator.py` | Spec skeleton (happy, validation and negative paths) from a user story | `--story TEXT --page NAME \| --stories FILE`, `--route`, `--output DIR`, `--format` | 0 generated; 2 bad input |
 
 Flows file: a JSON array of `{&quot;id&quot;, &quot;name&quot;, &quot;priority&quot;, &quot;keywords&quot;, &quot;pages&quot;, &quot;steps&quot;}`; `id` and `name` are required (see `assets/sample_flows.json`). `--gaps-only` filters the listing; the summary always covers every flow. Reports are Playwright&#x27;s JSON reporter output (`--reporter=json`).
 
@@ -750,9 +812,13 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/*.py` | Six stdlib CLIs (see Tools Overview) |
 | `assets/tests/login.spec.ts` | Clean spec; analyzer exits 0 |
 | `assets/flawed_tests/profile.spec.ts` | Fixed sleeps and brittle CSS; analyzer exits 1 |
-| `assets/sample_flows.json` | Three user flows for the coverage mapper |
-| `assets/reports/run1-3.json` | Three Playwright JSON reports with one flaky and one failing test |
-| `assets/sample_login.html` | Login form for the Page Object generator |
+| `assets/sample_flows.json`, `assets/sound_flows.json` | Three flows (two have no spec, exit 1) and one covered flow (exit 0) |
+| `assets/reports/run1-3.json` | Three Playwright JSON reports with one flaky and one failing test (exit 1) |
+| `assets/stable_reports/` | Two all-green reports (exit 0) |
+| `assets/sample_login.html`, `assets/sample_selectors.txt` | Inputs for the Page Object generator |
+| `assets/sample_stories.json` | Stories file for the spec generator |
+| `assets/malformed/` | Unusable inputs for each tool (exit 2) |
+| `assets/contract.json` | The runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope &amp; Limitations
 
@@ -794,7 +860,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Playwright Pro&quot;**
-   - Description: &quot;End-to-end testing with Playwright: test generation, page objects, locator strategy, flaky- test diagnosis, visual regression, and CI integration. Use when writing E2E tests, fixing flaky tests, or migrating from Cypress/Selenium.&quot;
+   - Description: &quot;End-to-end testing with Playwright: lint specs for sleeps and brittle locators, map specs to user flows, find flaky tests across CI reports, summarise a JSON report, and scaffold page objects and spec skeletons. Use when writing or reviewing Playwright E2E tests, diagnosing flaky or failing CI runs, checking which flows have no spec, or migrating from Cypress/Selenium.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -855,17 +921,34 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python engineering/playwright-pro/scripts/tool_name.py --help</code></pre>
   
   <h2>Quick Start</h2><pre><code># from engineering/playwright-pro/
-python3 scripts/test_analyzer.py assets/tests                    # exit 0: clean
-python3 scripts/test_analyzer.py assets/flawed_tests             # exit 1: waitForTimeout, nth-child CSS
-python3 scripts/coverage_mapper.py --tests assets/tests --flows assets/sample_flows.json   # 1 of 3 flows covered
+python3 scripts/test_analyzer.py assets/flawed_tests
 </code></pre>
 
-<pre><code>python3 scripts/flaky_detector.py --results-dir assets/reports  # checkout spec flaky in 2 of 3 runs
-python3 scripts/test_report_parser.py assets/reports/run3.json --top-slow 3
-python3 scripts/page_object_generator.py --html assets/sample_login.html --name LoginPage --route /login
-python3 scripts/test_generator.py --story &quot;User can log in with email and password&quot; --page LoginPage --route /login
+Real output (excerpt; exit code 1):
+
+<pre><code>Read: 1 file(s), 1 test() block(s)
+
+File: assets/flawed_tests/profile.spec.ts
+  [HIGH] Line 6: Hardcoded waitForTimeout
+         Code: await page.waitForTimeout(3000)
+         Fix:  delete `await page.waitForTimeout(3000)` and wait on the condition instead: await expect(page.getByRole(&#x27;...&#x27;)).toBeVisible();
+  ...
+FIX 6 issues (3 high, 3 medium)
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+
+More commands, each with its sample:
+
+<pre><code>python3 scripts/test_analyzer.py assets/tests                    # exit 0: clean
+python3 scripts/coverage_mapper.py --tests assets/tests --flows assets/sample_flows.json   # exit 1: 2 of 3 flows have no spec
+python3 scripts/flaky_detector.py --results-dir assets/reports  # exit 1: checkout and login specs flaky
+python3 scripts/flaky_detector.py --results-dir assets/stable_reports   # exit 0
+python3 scripts/test_report_parser.py assets/reports/run3.json --top-slow 3   # exit 1: one failing, one flaky
+python3 scripts/page_object_generator.py --html assets/sample_login.html --name LoginPage --route /login
+python3 scripts/page_object_generator.py --selectors assets/sample_selectors.txt --name CheckoutPage --route /checkout
+python3 scripts/test_generator.py --story &quot;User can log in with email and password&quot; --page LoginPage --route /login
+python3 scripts/test_generator.py --stories assets/sample_stories.json --output ./generated-specs
+</code></pre>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/playwright-pro/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

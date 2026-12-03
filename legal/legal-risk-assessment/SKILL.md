@@ -1,8 +1,10 @@
 ---
 name: legal-risk-assessment
 description: >
-  Structured legal risk assessment with 5x5 Severity x Likelihood matrix. Use
-  for risk scoring, risk registers, escalation decisions, and risk memos.
+  Scores legal risks on a 5x5 Severity x Likelihood matrix, validates risk
+  registers and writes markdown risk memos. Use when you need to rate a legal
+  risk, review a risk register, decide whether to escalate to outside counsel,
+  or produce a risk assessment memo.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -53,18 +55,22 @@ Calculates risk scores from severity and likelihood inputs, assigns color-coded 
 
 ```bash
 # Score a single risk
-python scripts/risk_scorer.py --severity 4 --likelihood 3 \
+python3 scripts/risk_scorer.py --severity 4 --likelihood 3 \
   --category "Contract" --description "Vendor SLA non-compliance"
 
 # JSON output
-python scripts/risk_scorer.py --severity 4 --likelihood 3 \
-  --category "Contract" --description "Vendor SLA breach" --json
+python3 scripts/risk_scorer.py --severity 4 --likelihood 3 \
+  --category "Contract" --description "Vendor SLA breach" --format json
+
+# A mandatory trigger forces RED regardless of the score
+python3 scripts/risk_scorer.py --severity 2 --likelihood 2 \
+  --category "Employment" --description "Contractor review" --trigger government_investigation
 
 # Batch mode from risk register file
-python scripts/risk_scorer.py --input risks.json --json
+python3 scripts/risk_scorer.py --input assets/flawed_register.json --format json
 
 # Batch mode with human-readable output
-python scripts/risk_scorer.py --input risks.json
+python3 scripts/risk_scorer.py --input assets/flawed_register.json
 ```
 
 **Input JSON format (batch mode):**
@@ -76,6 +82,29 @@ python scripts/risk_scorer.py --input risks.json
   ]
 }
 ```
+Optional per-risk field `"trigger"`: `active_litigation`, `government_investigation` or `criminal_exposure` forces RED. Nothing is defaulted: a missing or out-of-range field makes the run exit 2.
+
+**Real output** (`python3 scripts/risk_scorer.py --input assets/flawed_register.json`, excerpt):
+```
+  Distribution:
+    RED         2  ##
+    ORANGE      1  #
+    YELLOW      0
+    GREEN       1  #
+
+  *** ESCALATION REQUIRED: RED-level risks detected ***
+```
+The Employment risk (score 4) is RED because its `government_investigation` trigger overrides the matrix.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No ORANGE or RED risk |
+| 1 | At least one ORANGE or RED risk (output is still printed) |
+| 2 | Unusable input: unreadable/empty file, bad JSON, missing or out-of-range field, unknown category or trigger, missing flags (one-line `error:` on stderr) |
+
+Both tools accept `--format text|json`; `--json` is kept as an alias.
 
 **Output includes:**
 - Risk score (Severity x Likelihood)
@@ -91,21 +120,21 @@ Generates a formatted risk assessment memo in markdown from a risk register JSON
 
 ```bash
 # Generate memo from risk register
-python scripts/risk_report_generator.py --input risk_register.json
+python3 scripts/risk_report_generator.py --input assets/flawed_register.json
 
 # Save to file
-python scripts/risk_report_generator.py --input risk_register.json --output memo.md
+python3 scripts/risk_report_generator.py --input assets/flawed_register.json --output memo.md
 
 # JSON metadata output
-python scripts/risk_report_generator.py --input risk_register.json --json
+python3 scripts/risk_report_generator.py --input assets/flawed_register.json --format json
 ```
 
 **Report includes:**
 - ASCII risk matrix visualization
 - Risk distribution summary (counts and percentages per level)
 - Top risks ranked by score
-- Recommended actions per risk with owner assignments
-- Monitoring plan suggestions
+- Recommended actions for each ORANGE/RED risk
+- Monitoring plan (suggested cadence and owners by level)
 - Escalation recommendations
 
 ---
@@ -116,7 +145,7 @@ python scripts/risk_report_generator.py --input risk_register.json --json
 `references/risk_framework.md`
 
 Complete Severity x Likelihood matrix reference:
-- Severity levels 1-5 with financial exposure percentages
+- Severity levels 1-5 with heuristic financial exposure bands
 - Likelihood levels 1-5 with probability ranges
 - Risk matrix visualization
 - Risk classification (GREEN/YELLOW/ORANGE/RED) with actions
@@ -162,10 +191,10 @@ Step 5: Document in risk register
 
 ```
 Step 1: Load current risk register
-        → python scripts/risk_scorer.py --input register.json
+        → python scripts/risk_scorer.py --input assets/flawed_register.json
 
 Step 2: Generate assessment memo
-        → python scripts/risk_report_generator.py --input register.json --output memo.md
+        → python scripts/risk_report_generator.py --input assets/flawed_register.json --output memo.md
 
 Step 3: Review top risks and distribution
         → Focus on ORANGE and RED risks first
@@ -261,7 +290,8 @@ Calculates risk scores and assigns color-coded risk levels with recommended acti
 | `--category <text>` | Yes (single mode) | Risk category: Contract, Regulatory, Litigation, IP, Data Privacy, Employment, Corporate |
 | `--description <text>` | Yes (single mode) | Risk description |
 | `--input <file>` | Yes (batch mode) | Path to JSON file containing multiple risks |
-| `--json` | No | Output results in JSON format |
+| `--trigger <name>` | No | Mandatory trigger forcing RED (single mode) |
+| `--format text\|json` | No | Output format (`--json` is an alias) |
 
 ### risk_report_generator.py
 
@@ -271,4 +301,4 @@ Generates formatted risk assessment memo from a risk register JSON file.
 |------|----------|-------------|
 | `--input <file>` | Yes | Path to risk register JSON file |
 | `--output <file>` | No | Save memo to specified file path (markdown format) |
-| `--json` | No | Output report metadata in JSON format |
+| `--format text\|json` | No | `json` prints report metadata instead of the memo (`--json` is an alias) |

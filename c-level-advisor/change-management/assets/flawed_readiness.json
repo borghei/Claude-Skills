@@ -1,0 +1,4 @@
+{"change_type": "org", "change_description": "Engineering reorg",
+ "adkar_scores": {"awareness": 70, "desire": 25, "knowledge": 55, "ability": 35, "reinforcement": 40},
+ "resistance_patterns": ["historical_reference", "malicious_compliance"],
+ "active_changes": [{"name": "CRM rollout", "absorption_pct": 40}, {"name": "Values refresh", "absorption_pct": 60}, {"name": "Office move", "absorption_pct": 50}]}

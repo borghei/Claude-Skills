@@ -6,9 +6,13 @@ off-scale spacing, non-monotonic color ramps, roles missing from one mode,
 orphaned palette stops, and naming that will not survive a rename.
 
 Usage:
+    python3 token_linter.py assets/sample_tokens.json
     python3 token_linter.py --input tokens.json
     python3 token_linter.py --input tokens.json --format json
     python3 token_linter.py --input tokens.json --max-severity warning
+
+Exit codes: 0 no findings at or above --max-severity, 1 blocking findings,
+2 unusable input (missing/empty/not JSON/wrong shape).
 """
 
 import argparse
@@ -16,39 +20,14 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from tokenlib import (TokenError, fail, hex_to_rgb, load_tokens,  # noqa: E402
+                      number, relative_luminance)
 
 SEVERITY_ORDER = {"info": 0, "warning": 1, "error": 2}
 ROLE_NAME_RE = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
-
-
-def load_tokens(path: Path) -> Dict[str, Any]:
-    """Load a design-token JSON file."""
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        raise SystemExit(f"error: token file not found: {path}")
-    except json.JSONDecodeError as exc:
-        raise SystemExit(f"error: {path} is not valid JSON ({exc.msg}, line {exc.lineno})")
-
-
-def hex_to_rgb(value: str) -> Tuple[int, int, int]:
-    """Convert #rgb or #rrggbb to an (r, g, b) tuple of 0-255 integers."""
-    body = str(value).lstrip("#")
-    if len(body) == 3:
-        body = "".join(c * 2 for c in body)
-    if len(body) != 6:
-        raise ValueError(f"'{value}' is not a 3- or 6-digit hex color")
-    return int(body[0:2], 16), int(body[2:4], 16), int(body[4:6], 16)
-
-
-def relative_luminance(rgb: Tuple[int, int, int]) -> float:
-    """Compute WCAG relative luminance for an sRGB triple."""
-    channels: List[float] = []
-    for raw in rgb:
-        c = raw / 255.0
-        channels.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
-    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
 
 
 def finding(severity: str, code: str, message: str, fix: str) -> Dict[str, str]:
@@ -63,21 +42,23 @@ def check_typography(tokens: Dict[str, Any]) -> List[Dict[str, str]]:
     if not isinstance(typo, dict):
         return [finding("error", "TYPO_MISSING", "no 'typography' block",
                         "add typography with base_px, ratio, and steps")]
-    ratio = float(typo.get("ratio", 0))
+    ratio = number(typo.get("ratio"), "typography.ratio")
     if not 1.05 <= ratio <= 1.7:
         out.append(finding("error", "TYPO_RATIO",
                            f"type ratio {ratio} is outside the usable 1.05-1.7 range",
                            "use 1.2 (minor third) for dense docs, 1.25 for reports, 1.333 for decks"))
-    base = float(typo.get("base_px", 0))
+    base = number(typo.get("base_px"), "typography.base_px")
     if base < 16:
         out.append(finding("warning", "TYPO_BASE",
                            f"base font size {base}px is below the 16px readable minimum",
                            "set typography.base_px to 16-18 for body copy"))
     steps = typo.get("steps", [])
+    if not isinstance(steps, list):
+        raise TokenError("typography.steps must be a list")
     if "base" not in steps:
         out.append(finding("error", "TYPO_ANCHOR", "type scale has no step named 'base'",
                            "add 'base' to typography.steps to anchor the scale"))
-    measure = float(typo.get("measure_ch", 0))
+    measure = number(typo.get("measure_ch"), "typography.measure_ch")
     if measure and not 55 <= measure <= 85:
         out.append(finding("warning", "TYPO_MEASURE",
                            f"line measure {measure}ch is outside the 55-85ch comfort band",
@@ -89,12 +70,14 @@ def check_spacing(tokens: Dict[str, Any]) -> List[Dict[str, str]]:
     """Validate that every spacing step is a clean multiple of the base unit."""
     out: List[Dict[str, str]] = []
     spacing = tokens.get("spacing", {})
-    base = float(spacing.get("base_px", 0))
+    if not isinstance(spacing, dict):
+        raise TokenError("spacing must be a JSON object")
+    base = number(spacing.get("base_px"), "spacing.base_px")
     if base not in (4.0, 8.0):
         out.append(finding("warning", "SPACE_BASE",
                            f"spacing base is {base}px; 4px or 8px grids compose best",
                            "set spacing.base_px to 8 (or 4 for dense UI-like documents)"))
-    steps = [float(s) for s in spacing.get("steps", [])]
+    steps = [number(s, "spacing.steps entry") for s in spacing.get("steps", [])]
     if steps != sorted(steps):
         out.append(finding("error", "SPACE_ORDER", "spacing steps are not in ascending order",
                            "sort spacing.steps ascending so the scale reads predictably"))
@@ -109,7 +92,11 @@ def check_spacing(tokens: Dict[str, Any]) -> List[Dict[str, str]]:
 def check_ramps(tokens: Dict[str, Any]) -> List[Dict[str, str]]:
     """Validate that each color ramp darkens monotonically as its step rises."""
     out: List[Dict[str, str]] = []
-    for ramp, stops in tokens.get("palette", {}).items():
+    palette = tokens.get("palette", {})
+    if not palette:
+        return [finding("error", "PALETTE_MISSING", "no 'palette' block",
+                        "add palette ramps, e.g. \"neutral\": {\"0\": \"#ffffff\", \"900\": \"#0f172a\"}")]
+    for ramp, stops in palette.items():
         if len(stops) < 2:
             out.append(finding("warning", "RAMP_THIN", f"ramp '{ramp}' has {len(stops)} stop(s)",
                                "a ramp needs at least a light and a dark stop to theme both modes"))
@@ -127,7 +114,7 @@ def check_ramps(tokens: Dict[str, Any]) -> List[Dict[str, str]]:
             except ValueError as exc:
                 out.append(finding("error", "RAMP_HEX", f"ramp '{ramp}.{name}': {exc}",
                                    "use #rgb or #rrggbb hex values"))
-                lums.append(0.0)
+                lums.append(lums[-1] if lums else 1.0)
         for i in range(1, len(lums)):
             if lums[i] > lums[i - 1]:
                 out.append(finding("error", "RAMP_ORDER",
@@ -142,6 +129,9 @@ def check_roles(tokens: Dict[str, Any]) -> List[Dict[str, str]]:
     out: List[Dict[str, str]] = []
     roles = tokens.get("roles", {})
     palette = tokens.get("palette", {})
+    if not roles:
+        return [finding("error", "ROLES_MISSING", "no 'roles' block",
+                        "add roles.light and roles.dark mapping role names to 'ramp.step' values")]
     modes = list(roles)
     if "light" not in modes or "dark" not in modes:
         out.append(finding("error", "ROLE_MODES", f"roles define modes {modes}",
@@ -191,20 +181,21 @@ def lint(tokens: Dict[str, Any]) -> List[Dict[str, str]]:
             + check_ramps(tokens) + check_roles(tokens))
 
 
-def output(findings: List[Dict[str, str]], threshold: str, fmt: str) -> int:
+def output(findings: List[Dict[str, str]], threshold: str, fmt: str, source: str) -> int:
     """Print findings and return the count at or above the gate threshold."""
     limit = SEVERITY_ORDER[threshold]
     blocking = [f for f in findings if SEVERITY_ORDER[f["severity"]] >= limit]
     counts = {s: sum(1 for f in findings if f["severity"] == s) for s in SEVERITY_ORDER}
     if fmt == "json":
         print(json.dumps({
+            "source": source,
             "gate": "fail" if blocking else "pass",
             "threshold": threshold,
             "counts": counts,
             "findings": findings,
         }, indent=2))
         return len(blocking)
-    print(f"Token lint - {counts['error']} error, {counts['warning']} warning, "
+    print(f"Read {source}: Token lint - {counts['error']} error, {counts['warning']} warning, "
           f"{counts['info']} info\n")
     for sev in ("error", "warning", "info"):
         for f in [x for x in findings if x["severity"] == sev]:
@@ -212,34 +203,48 @@ def output(findings: List[Dict[str, str]], threshold: str, fmt: str) -> int:
             print(f"            fix: {f['fix']}")
     if not findings:
         print("  no findings - token file is clean")
-    print(f"\nGATE ({threshold}+): {'FAIL' if blocking else 'PASS'}")
+    print(f"\n{'FIX ' + str(len(blocking)) + ' blocking finding(s)' if blocking else 'PASS'} "
+          f"(threshold: {threshold}+)")
     return len(blocking)
 
 
-def main() -> None:
-    """Parse arguments, lint the token file, and exit non-zero on failure."""
+def main(argv: Optional[List[str]] = None) -> None:
     parser = argparse.ArgumentParser(
         description="Lint a design-token JSON file for scale, ramp, and role consistency.")
-    parser.add_argument("--input", required=True, help="path to the design-token JSON file")
+    parser.add_argument("source", nargs="?", help="path to the design-token JSON file")
+    parser.add_argument("--input", help="same as the positional path")
     parser.add_argument("--max-severity", choices=["info", "warning", "error"],
                         default="error", dest="threshold",
                         help="lowest severity that fails the gate (default: error)")
-    parser.add_argument("--format", choices=["text", "json"], default="text",
-                        help="output format (default: text)")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     parser.add_argument("--no-gate", action="store_true",
                         help="always exit 0, even when findings block (report-only mode)")
-    args = parser.parse_args()
-
+    args = parser.parse_args(argv)
+    path = args.input or args.source
+    if not path:
+        fail("give a token file: token_linter.py tokens.json")
     try:
-        findings = lint(load_tokens(Path(args.input)))
-        blocking = output(findings, args.threshold, args.format)
-    except SystemExit:
-        raise
-    except Exception as exc:  # noqa: BLE001 - surface an actionable message
-        print(f"error: token lint failed ({type(exc).__name__}: {exc})", file=sys.stderr)
-        sys.exit(1)
+        tokens = load_tokens(Path(path))
+        known = ("typography", "spacing", "palette", "roles")
+        if not any(k in tokens for k in known):
+            raise TokenError(f"{path} has none of the token blocks {', '.join(known)}")
+        for k in known:
+            if k in tokens and not isinstance(tokens[k], dict):
+                raise TokenError(f"'{k}' must be a JSON object")
+        for ramp, stops in (tokens.get("palette") or {}).items():
+            if not isinstance(stops, dict):
+                raise TokenError(f"palette.{ramp} must be an object of step -> hex")
+        for mode, rm in (tokens.get("roles") or {}).items():
+            if not isinstance(rm, dict):
+                raise TokenError(f"roles.{mode} must be an object of role -> value")
+        findings = lint(tokens)
+    except TokenError as exc:
+        fail(str(exc))
+    fmt = "json" if args.json else args.format
+    blocking = output(findings, args.threshold, fmt, path)
     if blocking and not args.no_gate:
-        sys.exit(2)  # 2 = gate failed (1 is reserved for tool errors)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

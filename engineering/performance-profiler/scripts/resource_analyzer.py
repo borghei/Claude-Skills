@@ -1,438 +1,254 @@
 #!/usr/bin/env python3
-"""Resource Analyzer — Analyze CPU, memory, and disk usage data for anomalies and trends.
+"""Resource Analyzer: find sustained load, CPU spikes, memory leaks and disk-fill trends in
+time-series CPU/memory/disk samples.
 
-Reads time-series resource usage data in JSON format and detects:
-- Sustained high utilization (CPU, memory, disk above thresholds)
-- Memory leaks (monotonically increasing memory over time)
-- CPU spikes (sudden jumps in CPU usage)
-- Disk pressure (approaching capacity limits)
-- Trend analysis with linear regression for capacity planning
+Needs at least 3 samples of one metric. Input: JSON array or JSON Lines of snapshots with a timestamp (ISO 8601 or epoch seconds/ms) and
+cpu / memory / disk as a number or {"percent": n} (aliases: cpu_percent, memory_percent, disk_percent,
+...). Memory may be memory_mb (+ memory_total_mb for percent). Values outside 0-100 percent are
+skipped and counted. Samples without a parseable timestamp are trended per sample, not per hour.
 
-Input format: JSON array of timestamped resource snapshots.
-Each entry should have: timestamp, and cpu/memory/disk metrics.
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 """
 
 import argparse
 import json
 import math
 import sys
-from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timezone
+
+from perf_common import InputError, fail, load_records, next_actions, num, pick, verdict_line
+
+TS_KEYS = ("timestamp", "ts", "time", "date")
 
 
-def parse_input(source):
-    """Read JSON resource data from file or stdin."""
-    if source == "-":
-        raw = sys.stdin.read()
-    else:
-        with open(source, "r") as f:
-            raw = f.read()
-
-    raw = raw.strip()
-    if not raw:
-        print("Error: empty input", file=sys.stderr)
-        sys.exit(2)
-
-    if raw.startswith("["):
-        return json.loads(raw)
-    else:
-        entries = []
-        for line in raw.splitlines():
-            line = line.strip()
-            if line:
-                entries.append(json.loads(line))
-        return entries
+def parse_ts(v):
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return v / 1000.0 if v > 1e12 else float(v)
+    if isinstance(v, str):
+        try:
+            dt = datetime.fromisoformat(v.strip().replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.timestamp()
+    return None
 
 
-def parse_timestamp(ts):
-    """Try to parse various timestamp formats into epoch seconds."""
-    if isinstance(ts, (int, float)):
-        # Already epoch seconds or milliseconds
-        if ts > 1e12:
-            return ts / 1000.0
-        return float(ts)
-    if isinstance(ts, str):
-        for fmt in ("%Y-%m-%dT%H:%M:%S.%fZ", "%Y-%m-%dT%H:%M:%SZ",
-                    "%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%S",
-                    "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M:%S.%f"):
-            try:
-                dt = datetime.strptime(ts.replace("+00:00", "Z").rstrip("Z") if "Z" not in fmt else ts, fmt)
-                return dt.timestamp()
-            except (ValueError, AttributeError):
-                continue
-    return 0.0
+def regress(xs, ys):
+    n = len(xs)
+    sx, sy = sum(xs), sum(ys)
+    sxy = sum(x * y for x, y in zip(xs, ys))
+    sx2 = sum(x * x for x in xs)
+    d = n * sx2 - sx * sx
+    if n < 2 or d == 0:
+        return 0.0, 0.0
+    slope = (n * sxy - sx * sy) / d
+    icpt = (sy - slope * sx) / n
+    ss_tot = sum((y - sy / n) ** 2 for y in ys)
+    ss_res = sum((y - (slope * x + icpt)) ** 2 for x, y in zip(xs, ys))
+    return slope, (1 - ss_res / ss_tot) if ss_tot else 0.0
 
 
-def extract_metric(entry, keys, default=None):
-    """Extract a metric value trying multiple key names."""
-    for key in keys:
-        if key in entry:
-            val = entry[key]
-            if isinstance(val, dict):
-                return val
-            return val
-    return default
-
-
-def linear_regression(x_values, y_values):
-    """Simple linear regression returning slope, intercept, and R-squared."""
-    n = len(x_values)
-    if n < 2:
-        return 0, 0, 0
-
-    sum_x = sum(x_values)
-    sum_y = sum(y_values)
-    sum_xy = sum(x * y for x, y in zip(x_values, y_values))
-    sum_x2 = sum(x * x for x in x_values)
-    sum_y2 = sum(y * y for y in y_values)
-
-    denom = n * sum_x2 - sum_x * sum_x
-    if denom == 0:
-        return 0, sum_y / n if n else 0, 0
-
-    slope = (n * sum_xy - sum_x * sum_y) / denom
-    intercept = (sum_y - slope * sum_x) / n
-
-    # R-squared
-    ss_tot = sum_y2 - (sum_y ** 2) / n
-    ss_res = sum((y - (slope * x + intercept)) ** 2 for x, y in zip(x_values, y_values))
-    r_squared = 1 - (ss_res / ss_tot) if ss_tot != 0 else 0
-
-    return slope, intercept, r_squared
-
-
-def analyze_cpu(entries, cpu_threshold):
-    """Analyze CPU usage patterns."""
-    cpu_values = []
-    timestamps = []
-
-    for entry in entries:
-        cpu = extract_metric(entry, ["cpu_percent", "cpu_usage", "cpu", "cpu_pct"])
-        if cpu is None:
+def get_series(records, name, pct_keys, used_keys=(), total_keys=()):
+    """Return (samples, notes). sample = (index, timestamp_or_None, value). unit is 'percent' or 'MB'."""
+    samples, notes, unit = [], [], "percent"
+    for i, r in enumerate(records):
+        v = pick(r, pct_keys)
+        if isinstance(v, dict):
+            v = pick(v, ("percent", "usage", "used_pct", "total"))
+        val = num(v)
+        if val is None and used_keys:
+            used = num(pick(r, used_keys))
+            tot = num(pick(r, total_keys)) if total_keys else None
+            if used is not None and tot and tot > 0:
+                val = used / tot * 100.0
+            elif used is not None:
+                val, unit = used, "MB"
+        if val is None:
             continue
-        if isinstance(cpu, dict):
-            cpu = cpu.get("percent") or cpu.get("usage") or cpu.get("total", 0)
-        cpu_values.append(float(cpu))
-        ts = extract_metric(entry, ["timestamp", "ts", "time", "date"], 0)
-        timestamps.append(parse_timestamp(ts))
-
-    if not cpu_values:
-        return None
-
-    avg = sum(cpu_values) / len(cpu_values)
-    peak = max(cpu_values)
-    minimum = min(cpu_values)
-
-    # Detect spikes: values > 2 standard deviations above mean
-    if len(cpu_values) >= 3:
-        mean = avg
-        sd = math.sqrt(sum((x - mean) ** 2 for x in cpu_values) / len(cpu_values))
-        spike_threshold = mean + 2 * sd if sd > 0 else cpu_threshold
-        spikes = sum(1 for v in cpu_values if v > spike_threshold)
-    else:
-        spikes = 0
-
-    # Sustained high usage: percentage of samples above threshold
-    high_samples = sum(1 for v in cpu_values if v > cpu_threshold)
-    sustained_pct = (high_samples / len(cpu_values)) * 100
-
-    # Trend
-    if timestamps and timestamps[0] > 0 and len(timestamps) >= 3:
-        t_norm = [(t - timestamps[0]) / 3600.0 for t in timestamps]  # hours
-        slope, _, r2 = linear_regression(t_norm, cpu_values)
-    else:
-        slope, r2 = 0, 0
-
-    findings = []
-    if sustained_pct > 50:
-        findings.append({
-            "type": "sustained_high_cpu",
-            "severity": "critical" if sustained_pct > 80 else "warning",
-            "detail": f"CPU above {cpu_threshold}% for {sustained_pct:.1f}% of samples",
-        })
-    if spikes > 0:
-        findings.append({
-            "type": "cpu_spikes",
-            "severity": "warning",
-            "detail": f"{spikes} spike(s) detected (>2 std devs above mean)",
-        })
-    if slope > 1.0 and r2 > 0.5:
-        findings.append({
-            "type": "cpu_trend_increasing",
-            "severity": "warning",
-            "detail": f"CPU trending up at {slope:.2f}%/hour (R²={r2:.2f})",
-        })
-
-    return {
-        "samples": len(cpu_values),
-        "avg_percent": round(avg, 2),
-        "min_percent": round(minimum, 2),
-        "max_percent": round(peak, 2),
-        "sustained_high_pct": round(sustained_pct, 1),
-        "spike_count": spikes,
-        "trend_slope_per_hour": round(slope, 3),
-        "trend_r_squared": round(r2, 3),
-        "findings": findings,
-    }
-
-
-def analyze_memory(entries, mem_threshold):
-    """Analyze memory usage patterns, detect leaks."""
-    mem_values = []
-    timestamps = []
-
-    for entry in entries:
-        mem = extract_metric(entry, ["memory_percent", "memory_usage", "memory", "mem_pct", "mem_percent"])
-        if mem is None:
-            mem_mb = extract_metric(entry, ["memory_mb", "mem_mb", "rss_mb"])
-            mem_total = extract_metric(entry, ["memory_total_mb", "total_memory_mb"])
-            if mem_mb is not None and mem_total and mem_total > 0:
-                mem = (float(mem_mb) / float(mem_total)) * 100
-            elif mem_mb is not None:
-                mem = float(mem_mb)  # Use raw MB if no total available
-            else:
-                continue
-        if isinstance(mem, dict):
-            mem = mem.get("percent") or mem.get("usage") or mem.get("used_pct", 0)
-        mem_values.append(float(mem))
-        ts = extract_metric(entry, ["timestamp", "ts", "time", "date"], 0)
-        timestamps.append(parse_timestamp(ts))
-
-    if not mem_values:
-        return None
-
-    avg = sum(mem_values) / len(mem_values)
-    peak = max(mem_values)
-    minimum = min(mem_values)
-
-    high_samples = sum(1 for v in mem_values if v > mem_threshold)
-    sustained_pct = (high_samples / len(mem_values)) * 100
-
-    # Memory leak detection via linear regression
-    if timestamps and timestamps[0] > 0 and len(timestamps) >= 3:
-        t_norm = [(t - timestamps[0]) / 3600.0 for t in timestamps]
-        slope, _, r2 = linear_regression(t_norm, mem_values)
-    else:
-        # Use index as proxy
-        indices = list(range(len(mem_values)))
-        slope, _, r2 = linear_regression(indices, mem_values)
-
-    # Monotonic increase check (leak indicator)
-    if len(mem_values) >= 5:
-        window = max(1, len(mem_values) // 5)
-        windows = [mem_values[i:i + window] for i in range(0, len(mem_values), window)]
-        window_avgs = [sum(w) / len(w) for w in windows if w]
-        monotonic = all(window_avgs[i] <= window_avgs[i + 1] for i in range(len(window_avgs) - 1))
-    else:
-        monotonic = False
-
-    findings = []
-    if sustained_pct > 50:
-        findings.append({
-            "type": "sustained_high_memory",
-            "severity": "critical" if sustained_pct > 80 else "warning",
-            "detail": f"Memory above {mem_threshold}% for {sustained_pct:.1f}% of samples",
-        })
-    if slope > 0.5 and r2 > 0.7 and monotonic:
-        findings.append({
-            "type": "probable_memory_leak",
-            "severity": "critical",
-            "detail": f"Memory monotonically increasing at {slope:.2f} units/hour (R²={r2:.2f})",
-        })
-    elif slope > 0.5 and r2 > 0.5:
-        findings.append({
-            "type": "memory_trend_increasing",
-            "severity": "warning",
-            "detail": f"Memory trending up at {slope:.2f} units/hour (R²={r2:.2f})",
-        })
-
-    return {
-        "samples": len(mem_values),
-        "avg_percent": round(avg, 2),
-        "min_percent": round(minimum, 2),
-        "max_percent": round(peak, 2),
-        "sustained_high_pct": round(sustained_pct, 1),
-        "trend_slope_per_hour": round(slope, 3),
-        "trend_r_squared": round(r2, 3),
-        "monotonic_increase": monotonic,
-        "findings": findings,
-    }
-
-
-def analyze_disk(entries, disk_threshold):
-    """Analyze disk usage and detect capacity pressure."""
-    disk_values = []
-    timestamps = []
-
-    for entry in entries:
-        disk = extract_metric(entry, ["disk_percent", "disk_usage", "disk", "disk_pct"])
-        if disk is None:
-            disk_used = extract_metric(entry, ["disk_used_gb", "disk_used_mb"])
-            disk_total = extract_metric(entry, ["disk_total_gb", "disk_total_mb"])
-            if disk_used is not None and disk_total and float(disk_total) > 0:
-                disk = (float(disk_used) / float(disk_total)) * 100
-            else:
-                continue
-        if isinstance(disk, dict):
-            disk = disk.get("percent") or disk.get("usage") or disk.get("used_pct", 0)
-        disk_values.append(float(disk))
-        ts = extract_metric(entry, ["timestamp", "ts", "time", "date"], 0)
-        timestamps.append(parse_timestamp(ts))
-
-    if not disk_values:
-        return None
-
-    avg = sum(disk_values) / len(disk_values)
-    current = disk_values[-1]
-    peak = max(disk_values)
-
-    # Trend for capacity planning
-    if timestamps and timestamps[0] > 0 and len(timestamps) >= 3:
-        t_norm = [(t - timestamps[0]) / 3600.0 for t in timestamps]
-        slope, intercept, r2 = linear_regression(t_norm, disk_values)
-        # Estimate hours until threshold
-        if slope > 0 and r2 > 0.5:
-            hours_to_threshold = (disk_threshold - current) / slope if current < disk_threshold else 0
-            hours_to_full = (100 - current) / slope
-        else:
-            hours_to_threshold = None
-            hours_to_full = None
-    else:
-        slope, r2 = 0, 0
-        hours_to_threshold = None
-        hours_to_full = None
-
-    findings = []
-    if current > disk_threshold:
-        findings.append({
-            "type": "disk_pressure",
-            "severity": "critical" if current > 95 else "warning",
-            "detail": f"Disk usage at {current:.1f}%, above {disk_threshold}% threshold",
-        })
-    if hours_to_full is not None and hours_to_full < 168:  # less than 7 days
-        days = hours_to_full / 24
-        findings.append({
-            "type": "disk_capacity_warning",
-            "severity": "critical" if days < 2 else "warning",
-            "detail": f"At current growth rate, disk reaches 100% in {days:.1f} days",
-        })
-
-    result = {
-        "samples": len(disk_values),
-        "avg_percent": round(avg, 2),
-        "current_percent": round(current, 2),
-        "peak_percent": round(peak, 2),
-        "trend_slope_per_hour": round(slope, 3),
-        "trend_r_squared": round(r2, 3),
-        "findings": findings,
-    }
-    if hours_to_full is not None:
-        result["estimated_days_to_full"] = round(hours_to_full / 24, 1)
-
-    return result
-
-
-def format_human(report):
-    """Format the report as human-readable text."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("RESOURCE USAGE ANALYSIS REPORT")
-    lines.append("=" * 70)
-    s = report["summary"]
-    lines.append(f"Total samples: {s['total_samples']}  |  Findings: {s['total_findings']}")
-    lines.append(f"Critical: {s['critical_count']}  |  Warning: {s['warning_count']}")
-    lines.append("")
-
-    for section_key, title in [("cpu", "CPU ANALYSIS"), ("memory", "MEMORY ANALYSIS"), ("disk", "DISK ANALYSIS")]:
-        data = report.get(section_key)
-        if data is None:
+        if unit == "percent" and not 0 <= val <= 100:
+            notes.append(f"{name}: sample {i + 1} value {val:g} is outside 0-100 percent, skipped")
             continue
+        samples.append((i, parse_ts(pick(r, TS_KEYS)), val))
+    return samples, notes, unit
 
-        lines.append("-" * 70)
-        lines.append(title)
-        lines.append("-" * 70)
 
-        if section_key == "cpu":
-            lines.append(f"  Samples: {data['samples']}  |  Avg: {data['avg_percent']}%  |  Min: {data['min_percent']}%  |  Max: {data['max_percent']}%")
-            lines.append(f"  Sustained high: {data['sustained_high_pct']}% of samples  |  Spikes: {data['spike_count']}")
-            lines.append(f"  Trend: {data['trend_slope_per_hour']:+.3f}%/hr (R²={data['trend_r_squared']:.3f})")
-        elif section_key == "memory":
-            lines.append(f"  Samples: {data['samples']}  |  Avg: {data['avg_percent']}%  |  Min: {data['min_percent']}%  |  Max: {data['max_percent']}%")
-            lines.append(f"  Sustained high: {data['sustained_high_pct']}% of samples  |  Monotonic increase: {'Yes' if data['monotonic_increase'] else 'No'}")
-            lines.append(f"  Trend: {data['trend_slope_per_hour']:+.3f} units/hr (R²={data['trend_r_squared']:.3f})")
-        elif section_key == "disk":
-            lines.append(f"  Samples: {data['samples']}  |  Avg: {data['avg_percent']}%  |  Current: {data['current_percent']}%  |  Peak: {data['peak_percent']}%")
-            lines.append(f"  Trend: {data['trend_slope_per_hour']:+.3f}%/hr (R²={data['trend_r_squared']:.3f})")
-            if "estimated_days_to_full" in data:
-                lines.append(f"  Estimated days to 100%: {data['estimated_days_to_full']}")
+def axis(samples):
+    """Return (xs, unit_label, per_hour). Hours when every timestamp parses and increases."""
+    ts = [t for _, t, _ in samples]
+    if all(t is not None for t in ts) and ts[-1] > ts[0]:
+        return [(t - ts[0]) / 3600.0 for t in ts], "hour", True
+    return [float(i) for i in range(len(samples))], "sample", False
 
-        for f in data.get("findings", []):
-            sev = "CRITICAL" if f["severity"] == "critical" else "WARNING "
-            lines.append(f"  [{sev}] {f['detail']}")
-        lines.append("")
 
-    if s["total_findings"] == 0:
-        lines.append("All resource metrics within normal thresholds.")
+def when(sample):
+    _, t, _ = sample
+    return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%d %H:%M UTC") if t is not None else f"sample {sample[0] + 1}"
 
-    return "\n".join(lines)
+
+def analyze(records, args):
+    findings, notes, sections = [], [], {}
+    for key, pk, uk, tk, thr in (
+        ("cpu", ("cpu_percent", "cpu_usage", "cpu", "cpu_pct"), (), (), args.cpu_threshold),
+        ("memory", ("memory_percent", "memory_usage", "memory", "mem_pct", "mem_percent"),
+         ("memory_mb", "mem_mb", "rss_mb"), ("memory_total_mb", "total_memory_mb"), args.memory_threshold),
+        ("disk", ("disk_percent", "disk_usage", "disk", "disk_pct"),
+         ("disk_used_gb", "disk_used_mb"), ("disk_total_gb", "disk_total_mb"), args.disk_threshold),
+    ):
+        samples, nn, unit = get_series(records, key, pk, uk, tk)
+        notes += nn
+        if not samples:
+            continue
+        vals = [v for _, _, v in samples]
+        n, mean = len(vals), sum(vals) / len(vals)
+        xs, ulabel, per_hour = axis(samples)
+        sec = {"samples": n, "unit": unit, "mean": round(mean, 2), "min": round(min(vals), 2),
+               "max": round(max(vals), 2), "trend_axis": ulabel}
+        if n < 3:
+            notes.append(f"{key}: only {n} sample(s); trend and spike checks need at least 3")
+            sections[key] = sec
+            continue
+        slope, r2 = regress(xs, vals)
+        sec.update(slope_per_hour=round(slope, 3) if per_hour else None, r_squared=round(r2, 3))
+        rise = slope * (xs[-1] - xs[0])
+        rate = f"{slope:+.2f} {'MB' if unit == 'MB' else 'points'}/{ulabel}"
+        sym = "%" if unit == "percent" else " MB"
+
+        if unit == "percent" and key in ("cpu", "memory"):
+            hi = [s for s in samples if s[2] > thr]
+            pctv = 100.0 * len(hi) / n
+            if pctv > 50:
+                findings.append({
+                    "type": f"sustained_high_{key}", "severity": "critical" if pctv > 80 else "warning",
+                    "subject": key,
+                    "evidence": f"{key} above {thr:g}% in {len(hi)} of {n} samples ({pctv:.0f}%), "
+                                f"peak {max(vals):.1f}% at {when(max(samples, key=lambda s: s[2]))}",
+                    "rule": f"more than 50% of samples above {thr:g}% (--{key}-threshold, heuristic default)",
+                    "fix": ("Profile the process at peak (py-spy top, node --cpu-prof or perf top) and fix the top "
+                            "function; if the load is legitimate, add capacity."
+                            if key == "cpu" else
+                            "Take two heap snapshots 30 minutes apart (node --heapsnapshot-signal, tracemalloc, "
+                            "pprof heap) and diff them; raise the limit only if the diff is clean."),
+                })
+        if key == "cpu":
+            var = sum((v - mean) ** 2 for v in vals) / n
+            sd = math.sqrt(var)
+            if sd > 0:
+                lim = mean + 2 * sd
+                spikes = [s for s in samples if s[2] > lim]
+                if spikes:
+                    top = max(spikes, key=lambda s: s[2])
+                    findings.append({
+                        "type": "cpu_spikes", "severity": "warning", "subject": "cpu",
+                        "evidence": f"{len(spikes)} spike(s) above {lim:.1f}%; highest {top[2]:.1f}% at {when(top)} "
+                                    f"(mean {mean:.1f}%)",
+                        "rule": "value above mean + 2 standard deviations",
+                        "fix": f"Look at what ran at {when(top)}: cron jobs, deploys, batch imports, GC. "
+                               "Correlate with request logs and move or throttle the job.",
+                    })
+        if key in ("cpu", "memory") and ulabel and n >= 5:
+            window = max(1, n // 5)
+            wavg = [sum(vals[i:i + window]) / len(vals[i:i + window]) for i in range(0, n, window)]
+            mono = all(wavg[i] <= wavg[i + 1] for i in range(len(wavg) - 1))
+            sec["monotonic_increase"] = mono
+            grow = rise > 0.10 * mean and r2 > 0.5
+            if key == "memory" and grow:
+                leak = mono and r2 > 0.7
+                findings.append({
+                    "type": "probable_memory_leak" if leak else "memory_trend_increasing",
+                    "severity": "critical" if leak else "warning", "subject": "memory",
+                    "evidence": f"memory {vals[0]:g}{sym} -> {vals[-1]:g}{sym} ({rate}, R2={r2:.2f}"
+                                f"{', never decreasing across 5 windows' if mono else ''})",
+                    "rule": "fitted rise over the period > 10% of the mean with R2 > 0.5 "
+                            "(leak: also R2 > 0.7 and non-decreasing window averages); heuristic",
+                    "fix": "Diff two heap snapshots (Node: --heapsnapshot-signal=SIGUSR2; Python: tracemalloc "
+                           "snapshot compare; Go: go tool pprof -base heap1 heap2) and fix the type that grows. "
+                           "Restart on a schedule only as a stopgap.",
+                })
+            if key == "cpu" and grow:
+                findings.append({
+                    "type": "cpu_trend_increasing", "severity": "warning", "subject": "cpu",
+                    "evidence": f"cpu {vals[0]:g}% -> {vals[-1]:g}% ({rate}, R2={r2:.2f})",
+                    "rule": "fitted rise over the period > 10% of the mean with R2 > 0.5; heuristic",
+                    "fix": "Compare request volume over the same window; if flat, profile the process now "
+                           "and against an older build.",
+                })
+        if key == "disk" and unit == "percent":
+            cur = vals[-1]
+            if cur > thr:
+                findings.append({
+                    "type": "disk_pressure", "severity": "critical" if cur > 95 else "warning", "subject": "disk",
+                    "evidence": f"disk at {cur:.1f}% in the latest sample ({when(samples[-1])})",
+                    "rule": f"latest value above {thr:g}% (--disk-threshold, heuristic default)",
+                    "fix": "Find the biggest consumers with `du -xh / 2>/dev/null | sort -h | tail -20`, then "
+                           "rotate or delete logs and temp files.",
+                })
+            if slope > 0 and r2 > 0.5 and per_hour:
+                days = (100 - cur) / slope / 24
+                sec["estimated_days_to_full"] = round(days, 1)
+                if days < 7:
+                    findings.append({
+                        "type": "disk_capacity_warning", "severity": "critical" if days < 2 else "warning",
+                        "subject": "disk",
+                        "evidence": f"disk {vals[0]:g}% -> {cur:g}% ({slope:+.3f} points/hour, R2={r2:.2f}); "
+                                    f"linear fit reaches 100% in {days:.1f} days",
+                        "rule": "linear projection to 100% in under 7 days (R2 > 0.5); heuristic",
+                        "fix": "Add log rotation (logrotate) or expand the volume before then; "
+                               "find the growing directory with `du -xh --max-depth=2 /var | sort -h | tail`.",
+                    })
+        sections[key] = sec
+    return findings, notes, sections
+
+
+def render_text(rep):
+    r = rep["read"]
+    out = [f"Read {r['snapshots']} snapshots ({', '.join(f'{k} {v}' for k, v in r['series'].items()) or 'no usable series'})"]
+    out += [f"  note: {n}" for n in r["notes"]]
+    for k, s in rep["series"].items():
+        out.append(f"  {k}: mean {s['mean']:g}, min {s['min']:g}, max {s['max']:g} ({s['unit']})")
+    for f in rep["findings"]:
+        out += ["", f"[{f['severity'].upper()}] {f['type']}: {f['subject']}",
+                f"  Found: {f['evidence']}", f"  Rule:  {f['rule']}", f"  Fix:   {f['fix']}"]
+    if rep["next_actions"]:
+        out += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(rep["next_actions"], 1)]
+    out += ["", rep["verdict"]]
+    return "\n".join(out)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Analyze resource usage data (CPU, memory, disk) and flag anomalies and trends.",
-        epilog="Input: JSON array of timestamped resource snapshots.",
-    )
-    parser.add_argument("input", nargs="?", default="-",
-                        help="Input file path or '-' for stdin (default: stdin)")
-    parser.add_argument("--cpu-threshold", type=float, default=80,
-                        help="CPU usage percent threshold for high-usage alerts (default: 80)")
-    parser.add_argument("--memory-threshold", type=float, default=85,
-                        help="Memory usage percent threshold for high-usage alerts (default: 85)")
-    parser.add_argument("--disk-threshold", type=float, default=90,
-                        help="Disk usage percent threshold for capacity alerts (default: 90)")
-    parser.add_argument("--json", action="store_true",
-                        help="Output results as JSON")
-
-    args = parser.parse_args()
-
+    p = argparse.ArgumentParser(description="Find sustained load, CPU spikes, memory leaks and disk-fill "
+                                            "trends in CPU/memory/disk samples.",
+                                epilog="Exit codes: 0 clean, 1 findings, 2 unusable input.")
+    p.add_argument("input", nargs="?", default="-", help="JSON array or JSON Lines file, or '-' for stdin")
+    p.add_argument("--input", dest="input_opt", help="same as the positional input")
+    p.add_argument("--cpu-threshold", type=float, default=80, help="CPU percent (default 80)")
+    p.add_argument("--memory-threshold", type=float, default=85, help="memory percent (default 85)")
+    p.add_argument("--disk-threshold", type=float, default=90, help="disk percent (default 90)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    args = p.parse_args()
+    fmt = "json" if args.json else args.format
     try:
-        entries = parse_input(args.input)
-    except (json.JSONDecodeError, FileNotFoundError) as e:
-        print(f"Error reading input: {e}", file=sys.stderr)
-        sys.exit(2)
-
-    if not entries:
-        print("Error: no resource data entries found", file=sys.stderr)
-        sys.exit(2)
-
-    cpu_result = analyze_cpu(entries, args.cpu_threshold)
-    mem_result = analyze_memory(entries, args.memory_threshold)
-    disk_result = analyze_disk(entries, args.disk_threshold)
-
-    all_findings = []
-    total_samples = 0
-    for result in [cpu_result, mem_result, disk_result]:
-        if result:
-            all_findings.extend(result.get("findings", []))
-            total_samples = max(total_samples, result.get("samples", 0))
-
-    report = {
-        "summary": {
-            "total_samples": total_samples,
-            "total_findings": len(all_findings),
-            "critical_count": sum(1 for f in all_findings if f["severity"] == "critical"),
-            "warning_count": sum(1 for f in all_findings if f["severity"] == "warning"),
-        },
-        "cpu": cpu_result,
-        "memory": mem_result,
-        "disk": disk_result,
+        records, non_obj = load_records(args.input_opt or args.input)
+        findings, notes, sections = analyze(records, args)
+        if not sections:
+            raise InputError("no snapshot has a numeric cpu, memory or disk value")
+        if max(x["samples"] for x in sections.values()) < 3:
+            raise InputError("fewer than 3 usable samples; need a time series, not a single reading")
+    except InputError as e:
+        return fail(str(e))
+    if non_obj:
+        notes.append(f"{non_obj} entr{'y is' if non_obj == 1 else 'ies are'} not objects, skipped")
+    rep = {
+        "verdict": verdict_line(findings),
+        "read": {"snapshots": len(records) + non_obj, "series": {k: s["samples"] for k, s in sections.items()},
+                 "notes": notes},
+        "series": sections, "findings": findings, "next_actions": next_actions(findings),
     }
-
-    if args.json:
-        print(json.dumps(report, indent=2))
-    else:
-        print(format_human(report))
+    print(json.dumps(rep, indent=2) if fmt == "json" else render_text(rep))
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

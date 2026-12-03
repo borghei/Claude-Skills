@@ -1,9 +1,10 @@
 ---
 name: performance-profiler
 description: >
-  Performance profiling for Node.js, Python, and Go: CPU flamegraphs, memory leak detection,
-  bundle analysis, query optimization, and k6 load testing. Use when diagnosing slow
-  endpoints, memory growth, large bundles, or traffic spikes.
+  Finds slow endpoints, N+1 queries, memory leaks, disk-fill trends and benchmark regressions from
+  request logs, resource samples and benchmark JSON, plus Node/Python/Go profiling, bundle and k6
+  load-testing guides. Use when diagnosing slow endpoints, memory growth, a benchmark regression
+  or a pre-release latency check.
 license: MIT + Commons Clause
 metadata:
   version: 1.2.0
@@ -55,18 +56,51 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools Overview
 
-| Tool | Input (JSON) | Key flags | Exit codes |
-|------|--------------|-----------|------------|
-| `scripts/benchmark_reporter.py` | `{"baseline": [...], "current": [...]}`, each entry `name`, `iterations`, `mean_ms`, `median_ms`, `min_ms`, `max_ms`, `p95_ms` | `--regression-threshold 5`, `--improvement-threshold 5`, `--fail-on-regression`, `--json` | 0 report; 1 regression with `--fail-on-regression`; 2 unreadable input |
-| `scripts/bottleneck_detector.py` | Array or JSONL of requests: `endpoint`, `duration_ms`, optional `queries` (`template`, `duration_ms`) and `spans` (`name`, `type`, `duration_ms`) | `--latency-threshold`, `--cv-threshold`, `--json` | 0 report; 2 unreadable input |
-| `scripts/resource_analyzer.py` | Array of snapshots: `timestamp` plus `cpu`, `memory`, `disk` (number or `{"percent": n}`) | `--cpu-threshold`, `--memory-threshold`, `--disk-threshold`, `--json` | 0 report; 2 unreadable input |
+All three read a file (or `-` for stdin), report what they parsed and skipped, and put a verdict line last.
+Every finding quotes the input, names the rule and threshold (defaults are heuristics, tunable by flag),
+and gives a fix; at most three ranked next actions follow.
+
+| Tool | Input (JSON) | Key flags |
+|------|--------------|-----------|
+| `scripts/benchmark_reporter.py` | `{"baseline": [...], "current": [...]}`; entries need `name` and `mean_ms`; optional `p95_ms`, `ops_per_sec`, `memory_mb` | `--regression-threshold 5`, `--improvement-threshold 5` |
+| `scripts/bottleneck_detector.py` | Array or JSONL of requests: `endpoint`, `duration_ms`, optional `queries` (`template`, `duration_ms`) and `spans` (`name`, `type`, `duration_ms`) | `--latency-threshold 200`, `--query-threshold 10`, `--span-threshold 100`, `--cv-threshold 1.5` |
+| `scripts/resource_analyzer.py` | Array or JSONL of snapshots (at least 3): `timestamp` plus `cpu`, `memory`, `disk` (number or `{"percent": n}`) | `--cpu-threshold 80`, `--memory-threshold 85`, `--disk-threshold 90` |
+
+Common flags: `--format text|json` (`--json` is an alias), `--input FILE`. `scripts/perf_common.py` is a shared helper, not a command.
 
 ```bash
 # from engineering/performance-profiler/
-python3 scripts/benchmark_reporter.py assets/sample_benchmarks.json --fail-on-regression   # exit 1: parse_invoice +50%
-python3 scripts/bottleneck_detector.py assets/sample_request_log.json                     # slow GET /orders, N+1 confirmed
-python3 scripts/resource_analyzer.py assets/sample_resources.json                         # memory climbing all day
+python3 scripts/benchmark_reporter.py assets/flawed_benchmarks.json      # exit 1: parse_invoice +50%
+python3 scripts/bottleneck_detector.py assets/flawed_request_log.json    # exit 1: slow GET /orders, N+1
+python3 scripts/resource_analyzer.py assets/flawed_resources.json        # exit 1: memory leak
+python3 scripts/bottleneck_detector.py assets/sound_request_log.json     # exit 0: PASS
 ```
+
+Real output of the second command (trimmed):
+
+```text
+Read 30 entries: 30 usable across 2 endpoints
+
+[CRITICAL] slow_endpoint: GET /orders
+  Found: GET /orders: p95 978ms, p99 984ms, max 985ms over 10 requests
+  Rule:  p95 > 200ms (--latency-threshold, heuristic default)
+  Fix:   Optimize span http:payments-api: it averages 420ms per request (46% of the endpoint's total time). Re-run after the change.
+
+[WARNING] n_plus_one: GET /orders
+...
+
+FIX 3 issues
+```
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings or a regression (`FIX n issues`); benchmark regressions always exit 1, so CI can gate on it directly |
+| 2 | Unusable input: missing, empty, not JSON, wrong shape, or no usable entries (`BLOCKED: <reason>`) |
+
+Entries missing a required field are skipped and counted in the "Read" line, never scored as zero.
 
 ## Reference Documentation
 
@@ -84,7 +118,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 
 **Mistake:** Comparing benchmarks run on different machines or loads.
 **Why it matters:** Noise from hardware and contention looks like regressions or wins.
-**Instead:** Run baseline and current on the same environment, with enough iterations, and gate CI with `--fail-on-regression` only on stable runners.
+**Instead:** Run baseline and current on the same environment, with enough iterations, and gate CI on the benchmark exit code only on stable runners.
 
 **Mistake:** Treating averages as the user experience.
 **Why it matters:** A good mean hides a slow tail, and the tail is what times out.
@@ -95,9 +129,11 @@ Load the reference that matches the task — keep this file lean and pull detail
 | File | Purpose |
 |------|---------|
 | `scripts/benchmark_reporter.py`, `scripts/bottleneck_detector.py`, `scripts/resource_analyzer.py` | Stdlib CLIs |
-| `assets/sample_benchmarks.json` | Two benchmarks: one regression (+50%), one improvement |
-| `assets/sample_request_log.json` | 30 requests with an N+1 pattern and a slow external call |
-| `assets/sample_resources.json` | 48 half-hourly snapshots with steadily rising memory |
+| `scripts/perf_common.py` | Shared input parsing helpers |
+| `assets/sound_*.json` | Clean inputs for each tool (exit 0) |
+| `assets/flawed_*.json` | Regression, N+1 plus slow span, memory leak (exit 1) |
+| `assets/malformed_*.json` | Unusable inputs (exit 2) |
+| `assets/contract.json` | Contract runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope & Limitations
 

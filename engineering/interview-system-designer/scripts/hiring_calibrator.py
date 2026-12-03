@@ -38,16 +38,16 @@ class HiringCalibrator:
             "pass_rate_difference_threshold": 0.15,  # 15% difference
             "interviewer_consistency_threshold": 0.8,  # Correlation coefficient
             "demographic_parity_threshold": 0.10,  # 10% difference
-            "score_inflation_threshold": 0.3,  # 30% above historical average
-            "score_deflation_threshold": 0.3,  # 30% below historical average
-            "minimum_sample_size": 5  # Minimum candidates per analysis
+            "interviewer_mean_gap": 0.5,  # points on the 1-4 scale from the panel mean (internal heuristic)
+            "minimum_sample_size": 5,  # Minimum records per interviewer / per analysis
+            "minimum_group_size": 30  # Minimum records per demographic group before a gap is reported
         }
     
     def _init_calibration_standards(self) -> Dict[str, Dict]:
         """Initialize expected calibration standards."""
         return {
             "score_distribution": {
-                "target_mean": 2.8,  # Expected average score (1-4 scale)
+                "target_mean": 2.8,  # internal heuristic, not an industry benchmark (1-4 scale)
                 "target_std": 0.9,   # Expected standard deviation
                 "expected_distribution": {
                     "1": 0.10,  # 10% score 1 (does not meet)
@@ -61,20 +61,13 @@ class HiringCalibrator:
                 "maximum_std_deviation": 0.8,  # Maximum std dev in scores for same candidate
                 "agreement_threshold": 0.75   # % of time interviewers should agree within 1 point
             },
-            "pass_rates": {
-                "junior_level": 0.25,   # 25% pass rate for junior roles
-                "mid_level": 0.20,      # 20% pass rate for mid roles
-                "senior_level": 0.15,   # 15% pass rate for senior roles
-                "staff_level": 0.10,    # 10% pass rate for staff+ roles
-                "leadership": 0.12      # 12% pass rate for leadership roles
-            }
         }
     
     def _init_demographic_categories(self) -> List[str]:
         """Initialize demographic categories to analyze for bias."""
         return [
             "gender", "ethnicity", "education_level", "previous_company_size",
-            "years_experience", "university_tier", "geographic_location"
+            "university_tier", "geographic_location"
         ]
     
     def analyze_hiring_calibration(self, interview_data: List[Dict[str, Any]], 
@@ -89,14 +82,20 @@ class HiringCalibrator:
         
         if len(processed_data) < self.bias_thresholds["minimum_sample_size"]:
             return {
-                "error": "Insufficient data for analysis",
-                "minimum_required": self.bias_thresholds["minimum_sample_size"],
-                "actual_samples": len(processed_data)
+                "error": (f"only {len(processed_data)} usable interview records of {len(interview_data)} read "
+                          f"(need at least {self.bias_thresholds['minimum_sample_size']})"),
+                "records_read": len(interview_data),
+                "records_used": len(processed_data),
+                "rejected_records": self.rejected[:10],
             }
         
         # Perform different types of analysis based on request
         analysis_results = {
             "analysis_type": analysis_type,
+            "records_read": len(interview_data),
+            "records_used": len(processed_data),
+            "rejected_records": self.rejected[:10],
+            "rejected_count": len(self.rejected),
             "data_summary": self._generate_data_summary(processed_data),
             "generated_at": datetime.now().isoformat()
         }
@@ -119,41 +118,48 @@ class HiringCalibrator:
         # Generate recommendations
         analysis_results["recommendations"] = self._generate_recommendations(analysis_results)
         
-        # Calculate overall calibration health score
-        analysis_results["calibration_health_score"] = self._calculate_health_score(analysis_results)
-        
         return analysis_results
     
-    def _preprocess_interview_data(self, raw_data: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        """Clean and validate interview data."""
+    def _preprocess_interview_data(self, raw_data: List[Any]) -> List[Dict[str, Any]]:
+        """Clean and validate interview data; remember why records were rejected."""
         processed_data = []
-        
-        for record in raw_data:
-            if self._validate_interview_record(record):
-                processed_record = self._standardize_record(record)
-                processed_data.append(processed_record)
-        
+        self.rejected: List[Dict[str, Any]] = []
+
+        for idx, record in enumerate(raw_data):
+            reason = self._validate_interview_record(record)
+            if reason is None:
+                try:
+                    processed_data.append(self._standardize_record(record))
+                    continue
+                except (AttributeError, TypeError, ValueError, statistics.StatisticsError) as e:
+                    reason = f"could not be processed ({e})"
+            self.rejected.append({"index": idx, "reason": reason})
+
         return processed_data
-    
-    def _validate_interview_record(self, record: Dict[str, Any]) -> bool:
-        """Validate that an interview record has required fields."""
+
+    def _validate_interview_record(self, record: Any) -> Optional[str]:
+        """Return None when the record is usable, else the reason it is not."""
+        if not isinstance(record, dict):
+            return f"not an object (got {type(record).__name__})"
         required_fields = ["candidate_id", "interviewer_id", "scores", "overall_recommendation", "date"]
-        
         for field in required_fields:
             if field not in record or record[field] is None:
-                return False
-        
-        # Validate scores format
-        if not isinstance(record["scores"], dict):
-            return False
-        
-        # Validate score values are numeric and in valid range (1-4)
+                return f"missing field '{field}'"
+        if not isinstance(record["scores"], dict) or not record["scores"]:
+            return "'scores' must be a non-empty object of competency -> 1-4 score"
         for competency, score in record["scores"].items():
-            if not isinstance(score, (int, float)) or not (1 <= score <= 4):
-                return False
-        
-        return True
-    
+            if isinstance(score, bool) or not isinstance(score, (int, float)) or not (1 <= score <= 4):
+                return f"score {competency}={score!r} is not a number from 1 to 4"
+        if not isinstance(record["overall_recommendation"], str):
+            return "'overall_recommendation' must be a string"
+        if not isinstance(record["date"], str):
+            return "'date' must be an ISO date string"
+        try:
+            datetime.fromisoformat(record["date"].replace("Z", "+00:00"))
+        except ValueError:
+            return f"date {record['date']!r} is not ISO 8601"
+        return None
+
     def _standardize_record(self, record: Dict[str, Any]) -> Dict[str, Any]:
         """Standardize record format and add computed fields."""
         standardized = record.copy()
@@ -171,7 +177,7 @@ class HiringCalibrator:
             try:
                 standardized["date"] = datetime.fromisoformat(record["date"].replace("Z", "+00:00"))
             except ValueError:
-                standardized["date"] = datetime.now()
+                standardized["date"] = None
         
         # Add demographic info if available
         for category in self.demographic_categories:
@@ -210,7 +216,7 @@ class HiringCalibrator:
             hire_decisions.append(record["hire_decision"])
         
         # Date range
-        dates = [record["date"] for record in data if record["date"]]
+        dates = [record["date"] for record in data if isinstance(record["date"], datetime)]
         date_range = {
             "start_date": min(dates).isoformat() if dates else None,
             "end_date": max(dates).isoformat() if dates else None,
@@ -243,7 +249,7 @@ class HiringCalibrator:
             "demographic_bias": {},
             "interviewer_bias": {},
             "competency_bias": {},
-            "overall_bias_score": 0
+            "not_assessed": {}
         }
         
         # Analyze demographic bias
@@ -254,6 +260,10 @@ class HiringCalibrator:
             demographic_analysis = self._analyze_demographic_bias(data, demographic)
             if demographic_analysis["bias_detected"]:
                 bias_analysis["demographic_bias"][demographic] = demographic_analysis
+            elif demographic_analysis.get("reason", "").startswith("insufficient"):
+                bias_analysis["not_assessed"][demographic] = {
+                    "reason": f"fewer than 2 groups with at least {self.bias_thresholds['minimum_group_size']} interview records",
+                    "group_sizes": demographic_analysis.get("group_sizes", {})}
         
         # Analyze interviewer bias
         bias_analysis["interviewer_bias"] = self._analyze_interviewer_bias(data)
@@ -261,9 +271,6 @@ class HiringCalibrator:
         # Analyze competency bias if specified
         if target_competencies:
             bias_analysis["competency_bias"] = self._analyze_competency_bias(data, target_competencies)
-        
-        # Calculate overall bias score
-        bias_analysis["overall_bias_score"] = self._calculate_bias_score(bias_analysis)
         
         return bias_analysis
     
@@ -277,13 +284,14 @@ class HiringCalibrator:
             if demo_value != "unknown":
                 demographic_groups[demo_value].append(record)
         
+        sizes = {g: len(r) for g, r in demographic_groups.items()}
         if len(demographic_groups) < 2:
-            return {"bias_detected": False, "reason": "insufficient_groups"}
+            return {"bias_detected": False, "reason": "insufficient_groups", "group_sizes": sizes}
         
         # Calculate statistics for each group
         group_stats = {}
         for group, records in demographic_groups.items():
-            if len(records) >= self.bias_thresholds["minimum_sample_size"]:
+            if len(records) >= self.bias_thresholds["minimum_group_size"]:
                 scores = [r["average_score"] for r in records]
                 hire_rate = sum(r["hire_decision"] for r in records) / len(records)
                 
@@ -295,7 +303,7 @@ class HiringCalibrator:
                 }
         
         if len(group_stats) < 2:
-            return {"bias_detected": False, "reason": "insufficient_sample_sizes"}
+            return {"bias_detected": False, "reason": "insufficient_sample_sizes", "group_sizes": sizes}
         
         # Detect statistical differences
         bias_detected = False
@@ -329,6 +337,7 @@ class HiringCalibrator:
             "demographic": demographic,
             "group_statistics": group_stats,
             "bias_details": bias_details,
+            "group_sizes": sizes,
             "recommendation": self._generate_demographic_bias_recommendation(demographic, bias_details) if bias_detected else None
         }
     
@@ -354,7 +363,8 @@ class HiringCalibrator:
                     "std_score": statistics.stdev(scores) if len(scores) > 1 else 0,
                     "hire_rate": hire_rate,
                     "score_inflation": self._detect_score_inflation(scores),
-                    "consistency_score": self._calculate_interviewer_consistency(records)
+                    "consistency_score": self._calculate_interviewer_consistency(records),
+                    "hire_score_gap": self._hire_score_gap(records)
                 }
         
         # Identify outlier interviewers
@@ -367,19 +377,22 @@ class HiringCalibrator:
                 issues = []
                 
                 # Check for score inflation/deflation
-                if stats["mean_score"] > overall_mean_score * (1 + self.bias_thresholds["score_inflation_threshold"]):
+                if stats["mean_score"] - overall_mean_score > self.bias_thresholds["interviewer_mean_gap"]:
                     issues.append("score_inflation")
-                elif stats["mean_score"] < overall_mean_score * (1 - self.bias_thresholds["score_deflation_threshold"]):
+                elif overall_mean_score - stats["mean_score"] > self.bias_thresholds["interviewer_mean_gap"]:
                     issues.append("score_deflation")
                 
                 # Check for hire rate deviation
                 hire_rate_diff = abs(stats["hire_rate"] - overall_hire_rate)
-                if hire_rate_diff > self.bias_thresholds["pass_rate_difference_threshold"]:
+                p = min(max(overall_hire_rate, 0.05), 0.95)
+                noise = 2 * math.sqrt(p * (1 - p) / stats["total_interviews"])  # ~2 standard errors
+                if hire_rate_diff > max(self.bias_thresholds["pass_rate_difference_threshold"], noise):
                     issues.append("hire_rate_deviation")
                 
-                # Check for low consistency
-                if stats["consistency_score"] < self.bias_thresholds["interviewer_consistency_threshold"]:
-                    issues.append("low_consistency")
+                # Decisions that do not follow the interviewer's own scores
+                gap = stats.get("hire_score_gap")
+                if gap is not None and gap < 0.5:
+                    issues.append("decisions_not_tracking_scores")
                 
                 if issues:
                     outlier_interviewers[interviewer_id] = {
@@ -557,7 +570,7 @@ class HiringCalibrator:
                 "expected_percentage": expected_pct,
                 "actual_percentage": round(actual_pct, 3),
                 "difference": round(difference, 3),
-                "significant_deviation": abs(difference) > 0.05  # 5% threshold
+                "significant_deviation": abs(difference) > 0.10  # internal heuristic: 10 points
             }
         
         # Calculate scoring statistics
@@ -578,12 +591,8 @@ class HiringCalibrator:
         for level, decisions in level_groups.items():
             if len(decisions) >= self.bias_thresholds["minimum_sample_size"]:
                 pass_rate = sum(decisions) / len(decisions)
-                expected_rate = self.calibration_standards["pass_rates"].get(f"{level}_level", 0.15)
-                
                 level_pass_rates[level] = {
                     "actual_pass_rate": round(pass_rate, 3),
-                    "expected_pass_rate": expected_rate,
-                    "difference": round(pass_rate - expected_rate, 3),
                     "sample_size": len(decisions)
                 }
         
@@ -719,6 +728,15 @@ class HiringCalibrator:
             "inflation_detected": deviation > 0.3 or high_scores_low_variance or four_count_ratio > 0.4
         }
     
+    @staticmethod
+    def _hire_score_gap(records: List[Dict[str, Any]]) -> Optional[float]:
+        """Mean average score of hires minus no-hires; None unless both have >= 2 records."""
+        hires = [r["average_score"] for r in records if r["hire_decision"]]
+        no_hires = [r["average_score"] for r in records if not r["hire_decision"]]
+        if len(hires) < 2 or len(no_hires) < 2:
+            return None
+        return round(statistics.mean(hires) - statistics.mean(no_hires), 2)
+
     def _calculate_interviewer_consistency(self, records: List[Dict[str, Any]]) -> float:
         """Calculate consistency score for an interviewer."""
         if len(records) < 3:
@@ -771,225 +789,84 @@ class HiringCalibrator:
             "target_threshold": self.bias_thresholds["interviewer_consistency_threshold"]
         }
     
-    def _calculate_bias_score(self, bias_analysis: Dict[str, Any]) -> float:
-        """Calculate overall bias score (0-1, where 1 is most biased)."""
-        bias_factors = []
-        
-        # Demographic bias factors
-        demographic_bias = bias_analysis.get("demographic_bias", {})
-        for demo, analysis in demographic_bias.items():
-            if analysis.get("bias_detected"):
-                bias_factors.append(0.3)  # Each demographic bias adds 0.3
-        
-        # Interviewer bias factors
-        interviewer_bias = bias_analysis.get("interviewer_bias", {})
-        outlier_interviewers = interviewer_bias.get("outlier_interviewers", {})
-        if outlier_interviewers:
-            # Scale by severity and number of outliers
-            total_severity = sum(info["severity"] for info in outlier_interviewers.values())
-            bias_factors.append(min(0.5, total_severity * 0.1))
-        
-        # Competency bias factors  
-        competency_bias = bias_analysis.get("competency_bias", {})
-        for comp, analysis in competency_bias.items():
-            if analysis.get("bias_detected"):
-                bias_factors.append(0.2)  # Each competency bias adds 0.2
-        
-        return min(1.0, sum(bias_factors))
-    
-    def _calculate_health_score(self, analysis: Dict[str, Any]) -> Dict[str, Any]:
-        """Calculate overall calibration health score."""
-        health_factors = []
-        
-        # Bias score (lower is better)
-        bias_analysis = analysis.get("bias_analysis", {})
-        bias_score = bias_analysis.get("overall_bias_score", 0)
-        bias_health = max(0, 1 - bias_score)
-        health_factors.append(("bias", bias_health, 0.3))
-        
-        # Calibration consistency
-        calibration_analysis = analysis.get("calibration_analysis", {})
-        if "calibration_quality" in calibration_analysis:
-            quality_map = {"good": 1.0, "fair": 0.7, "poor": 0.3}
-            calibration_health = quality_map.get(calibration_analysis["calibration_quality"], 0.5)
-            health_factors.append(("calibration", calibration_health, 0.25))
-        
-        # Interviewer consistency
-        interviewer_analysis = analysis.get("interviewer_analysis", {})
-        overall_consistency = interviewer_analysis.get("overall_consistency", {})
-        if "mean_consistency" in overall_consistency:
-            consistency_health = overall_consistency["mean_consistency"]
-            health_factors.append(("interviewer_consistency", consistency_health, 0.25))
-        
-        # Scoring patterns health
-        scoring_analysis = analysis.get("scoring_analysis", {})
-        if "overall_assessment" in scoring_analysis:
-            assessment_map = {"healthy": 1.0, "concerning": 0.6, "poor": 0.2}
-            scoring_health = assessment_map.get(scoring_analysis["overall_assessment"], 0.5)
-            health_factors.append(("scoring_patterns", scoring_health, 0.2))
-        
-        # Calculate weighted average
-        if health_factors:
-            weighted_sum = sum(score * weight for _, score, weight in health_factors)
-            total_weight = sum(weight for _, _, weight in health_factors)
-            overall_score = weighted_sum / total_weight
-        else:
-            overall_score = 0.5  # Neutral if no data
-        
-        # Categorize health
-        if overall_score >= 0.8:
-            health_category = "excellent"
-        elif overall_score >= 0.7:
-            health_category = "good"
-        elif overall_score >= 0.5:
-            health_category = "fair"
-        else:
-            health_category = "poor"
-        
-        return {
-            "overall_score": round(overall_score, 3),
-            "health_category": health_category,
-            "component_scores": {name: round(score, 3) for name, score, _ in health_factors},
-            "improvement_priority": self._identify_improvement_priorities(health_factors)
-        }
-    
-    def _identify_improvement_priorities(self, health_factors: List[Tuple[str, float, float]]) -> List[str]:
-        """Identify areas that need the most improvement."""
-        priorities = []
-        
-        for name, score, weight in health_factors:
-            impact = (1 - score) * weight  # Low scores with high weights = high priority
-            if impact > 0.15:  # Significant impact threshold
-                priorities.append(name)
-        
-        # Sort by impact (highest first)
-        priorities.sort(key=lambda name: next((1 - score) * weight for n, score, weight in health_factors if n == name), reverse=True)
-        
-        return priorities
-    
     def _generate_recommendations(self, analysis: Dict[str, Any]) -> List[Dict[str, Any]]:
-        """Generate actionable recommendations based on analysis results."""
-        recommendations = []
-        
-        # Bias-related recommendations
-        bias_analysis = analysis.get("bias_analysis", {})
-        
-        # Demographic bias recommendations
-        for demo, demo_analysis in bias_analysis.get("demographic_bias", {}).items():
-            if demo_analysis.get("bias_detected"):
-                recommendations.append({
-                    "priority": "high",
-                    "category": "bias_mitigation",
-                    "title": f"Address {demo.replace('_', ' ').title()} Bias",
-                    "description": demo_analysis.get("recommendation", f"Implement bias mitigation strategies for {demo}"),
-                    "actions": [
-                        "Conduct unconscious bias training focused on this demographic",
-                        "Review and standardize interview questions",
-                        "Implement diverse interview panels",
-                        "Monitor hiring metrics by demographic group"
-                    ]
-                })
-        
-        # Interviewer-specific recommendations
-        interviewer_analysis = bias_analysis.get("interviewer_bias", {})
-        outlier_interviewers = interviewer_analysis.get("outlier_interviewers", {})
-        
-        for interviewer_id, outlier_info in outlier_interviewers.items():
-            issues = outlier_info["issues"]
-            priority = "high" if outlier_info["severity"] >= 3 else "medium"
-            
-            actions = []
-            if "score_inflation" in issues:
-                actions.extend([
-                    "Provide calibration training on scoring standards",
-                    "Shadow experienced interviewers for recalibration",
-                    "Review examples of each score level"
-                ])
-            if "score_deflation" in issues:
-                actions.extend([
-                    "Review expectations for role level",
-                    "Calibrate against recent successful hires",
-                    "Discuss evaluation criteria with hiring manager"
-                ])
-            if "hire_rate_deviation" in issues:
-                actions.extend([
-                    "Review hiring bar standards",
-                    "Participate in calibration sessions",
-                    "Compare decision criteria with team"
-                ])
-            if "low_consistency" in issues:
-                actions.extend([
-                    "Practice structured interviewing techniques",
-                    "Use standardized scorecards",
-                    "Document specific examples for each score"
-                ])
-            
-            recommendations.append({
-                "priority": priority,
-                "category": "interviewer_coaching",
-                "title": f"Coach Interviewer {interviewer_id}",
-                "description": f"Address issues: {', '.join(issues)}",
-                "actions": list(set(actions))  # Remove duplicates
+        """Findings: each quotes the numbers it rests on and names a concrete fix."""
+        recs: List[Dict[str, Any]] = []
+        bias = analysis.get("bias_analysis", {})
+        thr = self.bias_thresholds
+
+        for demo, d in bias.get("demographic_bias", {}).items():
+            gs = d.get("group_statistics", {})
+            rates = {g: v["hire_rate"] for g, v in gs.items()}
+            hi, lo = max(rates, key=rates.get), min(rates, key=rates.get)
+            kinds = list(d.get("bias_details", {}).keys())
+            evidence = (f"{demo}: hire rate {hi} {rates[hi]:.0%} (n={gs[hi]['count']}) vs {lo} {rates[lo]:.0%} "
+                        f"(n={gs[lo]['count']}), gap {rates[hi]-rates[lo]:.0%} > {thr['demographic_parity_threshold']:.0%} "
+                        "(internal heuristic)")
+            if "scoring_disparity" in kinds:
+                m = {g: v["mean_score"] for g, v in gs.items()}
+                mh, ml = max(m, key=m.get), min(m, key=m.get)
+                evidence += f"; mean score {mh} {m[mh]:.2f} vs {ml} {m[ml]:.2f}"
+            recs.append({
+                "priority": "high", "category": "group_disparity",
+                "title": f"Gap in outcomes by {demo.replace('_', ' ')}",
+                "evidence": evidence,
+                "description": "A gap between groups is a prompt to review, not proof of bias: candidate mix and role differ between groups.",
+                "fix": (f"Pull the debriefs for the {lo} group and check whether the gap starts in the scores or in the "
+                        f"score-to-decision step; have two interviewers blind re-score 10 {lo} and 10 {hi} write-ups against the anchors. "
+                        "Involve HR or legal before acting on group-level numbers."),
             })
-        
-        # Calibration recommendations
-        calibration_analysis = analysis.get("calibration_analysis", {})
-        if calibration_analysis.get("calibration_quality") in ["fair", "poor"]:
-            recommendations.append({
-                "priority": "high",
-                "category": "calibration_improvement",
-                "title": "Improve Interview Calibration",
-                "description": f"Current calibration quality: {calibration_analysis.get('calibration_quality')}",
-                "actions": [
-                    "Conduct monthly calibration sessions",
-                    "Create shared examples of good/poor answers",
-                    "Implement mandatory interviewer shadowing",
-                    "Standardize scoring rubrics across all interviewers",
-                    "Review and align on role expectations"
-                ]
+
+        outliers = bias.get("interviewer_bias", {}).get("outlier_interviewers", {})
+        if not outliers and "interviewer_analysis" in analysis:
+            outliers = analysis["interviewer_analysis"].get("outlier_interviewers", {})
+        for iid, info in outliers.items():
+            st = info["statistics"]
+            issues = info["issues"]
+            ev = (f"{iid}: {st['total_interviews']} interviews, mean score {st['mean_score']:.2f}, "
+                  f"hire rate {st['hire_rate']:.0%}, hire-vs-no-hire score gap {st.get('hire_score_gap')}; flagged for {', '.join(issues)}")
+            recs.append({
+                "priority": "high" if info["severity"] >= 3 else "medium", "category": "interviewer_calibration",
+                "title": f"Recalibrate interviewer {iid}",
+                "evidence": ev,
+                "description": f"Differs from the other interviewers on: {', '.join(issues)} "
+                               f"(thresholds: mean score +/-{thr['interviewer_mean_gap']} points from the panel mean, hire rate "
+                               f"+/-{thr['pass_rate_difference_threshold']:.0%} and beyond sampling noise, hires scoring under 0.5 above no-hires; internal heuristics).",
+                "fix": (f"Have {iid} and a second interviewer independently score the same 5 recorded answers against the "
+                        "1-4 anchors, compare, and repeat until scores are within 1 point; then re-run this tool on the next 20 interviews."),
             })
-        
-        # Scoring pattern recommendations
-        scoring_analysis = analysis.get("scoring_analysis", {})
-        if scoring_analysis.get("overall_assessment") in ["concerning", "poor"]:
-            recommendations.append({
-                "priority": "medium",
-                "category": "scoring_standards",
-                "title": "Adjust Scoring Standards",
-                "description": "Scoring patterns deviate significantly from expected distribution",
-                "actions": [
-                    "Review and communicate target score distributions",
-                    "Provide examples for each score level",
-                    "Monitor pass rates by role level",
-                    "Adjust hiring bar if consistently too high/low"
-                ]
+
+        cal = analysis.get("calibration_analysis", {})
+        if cal.get("calibration_quality") in ("fair", "poor"):
+            recs.append({
+                "priority": "high", "category": "agreement",
+                "title": "Interviewers disagree on the same candidate",
+                "evidence": (f"{cal['multi_interviewer_candidates']} candidates seen by 2+ interviewers: mean score spread "
+                             f"{cal['mean_score_standard_deviation']} (limit {self.calibration_standards['interviewer_agreement']['maximum_std_deviation']}), "
+                             f"{cal['agreement_within_one_point_rate']:.0%} within 1 point (target "
+                             f"{self.calibration_standards['interviewer_agreement']['agreement_threshold']:.0%}); internal heuristics"),
+                "description": "Different interviewers give the same candidate noticeably different averages.",
+                "fix": "Run a calibration session: all interviewers score the same recorded answer, then write the agreed example next to each anchor in the rubric.",
             })
-        
-        # Health score recommendations
-        health_score = analysis.get("calibration_health_score", {})
-        priorities = health_score.get("improvement_priority", [])
-        
-        if "bias" in priorities:
-            recommendations.append({
-                "priority": "critical",
-                "category": "bias_mitigation", 
-                "title": "Implement Comprehensive Bias Mitigation",
-                "description": "Multiple bias indicators detected across the hiring process",
-                "actions": [
-                    "Mandatory unconscious bias training for all interviewers",
-                    "Implement structured interview protocols",
-                    "Diversify interview panels",
-                    "Regular bias audits and monitoring",
-                    "Create accountability metrics for fair hiring"
-                ]
+
+        sc = analysis.get("scoring_analysis", {})
+        if sc.get("overall_assessment") in ("concerning", "poor") and analysis.get("data_summary", {}).get("total_candidates", 0) >= MIN_RECORDS:
+            st = sc["score_statistics"]
+            off = [f"{k}: {v['actual_percentage']:.0%} vs {v['expected_percentage']:.0%}"
+                   for k, v in sc["score_distribution"].items() if v["significant_deviation"]]
+            recs.append({
+                "priority": "medium", "category": "scoring_distribution",
+                "title": "Score distribution differs from the reference shape",
+                "evidence": (f"mean {st['mean_score']} vs reference {st['target_mean']} (internal heuristic, set your own "
+                             f"if your bar differs); " + "; ".join(off)),
+                "description": "More (or fewer) high scores than the reference shape; this may be a strong pipeline rather than inflation.",
+                "fix": "Check three 4-scored interviews against the '4' anchor; if they do not meet it, tighten the anchor text. If they do, change the reference in the calibration standards instead.",
             })
-        
-        # Sort by priority
-        priority_order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
-        recommendations.sort(key=lambda x: priority_order.get(x["priority"], 3))
-        
-        return recommendations
-    
+
+        order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+        recs.sort(key=lambda r: order.get(r["priority"], 3))
+        return recs
+
     def _generate_demographic_bias_recommendation(self, demographic: str, bias_details: Dict[str, Any]) -> str:
         """Generate specific recommendation for demographic bias."""
         if "hire_rate_disparity" in bias_details:
@@ -1042,16 +919,9 @@ class HiringCalibrator:
             if analysis["significant_deviation"]:
                 issues += 1
         
-        # Check mean deviation
-        if abs(mean_score - target_mean) > 0.3:
-            issues += 1
-        
-        if issues == 0:
-            return "healthy"
-        elif issues <= 2:
-            return "concerning"
-        else:
-            return "poor"
+        if abs(mean_score - target_mean) > 0.3 and issues >= 1:
+            return "concerning" if issues <= 2 else "poor"
+        return "healthy"
     
     def _generate_trend_insights(self, score_trend: float, hire_rate_trend: float, period_metrics: Dict[str, Any]) -> List[str]:
         """Generate insights from trend analysis."""
@@ -1109,203 +979,148 @@ class HiringCalibrator:
         return consistency_analysis
 
 
-def format_human_readable(calibration_report: Dict[str, Any]) -> str:
-    """Format calibration report in human-readable format."""
-    output = []
-    
-    # Header
-    output.append("HIRING CALIBRATION ANALYSIS REPORT")
-    output.append("=" * 60)
-    output.append(f"Analysis Type: {calibration_report.get('analysis_type', 'N/A').title()}")
-    output.append(f"Generated: {calibration_report.get('generated_at', 'N/A')}")
-    
-    if "error" in calibration_report:
-        output.append(f"\nError: {calibration_report['error']}")
-        return "\n".join(output)
-    
-    # Data Summary
-    data_summary = calibration_report.get("data_summary", {})
-    if data_summary:
-        output.append(f"\nDATA SUMMARY")
-        output.append("-" * 30)
-        output.append(f"Total Candidates: {data_summary.get('total_candidates', 0)}")
-        output.append(f"Unique Interviewers: {data_summary.get('unique_interviewers', 0)}")
-        output.append(f"Overall Hire Rate: {data_summary.get('hire_rate', 0):.1%}")
-        
-        score_stats = data_summary.get("score_statistics", {})
-        output.append(f"Average Score: {score_stats.get('mean_average_scores', 0):.2f}")
-        output.append(f"Score Std Dev: {score_stats.get('std_average_scores', 0):.2f}")
-    
-    # Health Score
-    health_score = calibration_report.get("calibration_health_score", {})
-    if health_score:
-        output.append(f"\nCALIBRATION HEALTH SCORE")
-        output.append("-" * 30)
-        output.append(f"Overall Score: {health_score.get('overall_score', 0):.3f}")
-        output.append(f"Health Category: {health_score.get('health_category', 'Unknown').title()}")
-        
-        if health_score.get("improvement_priority"):
-            output.append(f"Priority Areas: {', '.join(health_score['improvement_priority'])}")
-    
-    # Bias Analysis
-    bias_analysis = calibration_report.get("bias_analysis", {})
-    if bias_analysis:
-        output.append(f"\nBIAS ANALYSIS")
-        output.append("-" * 30)
-        output.append(f"Overall Bias Score: {bias_analysis.get('overall_bias_score', 0):.3f}")
-        
-        # Demographic bias
-        demographic_bias = bias_analysis.get("demographic_bias", {})
-        if demographic_bias:
-            output.append(f"\nDemographic Bias Issues:")
-            for demo, analysis in demographic_bias.items():
-                output.append(f"  • {demo.replace('_', ' ').title()}: {analysis.get('bias_details', {}).keys()}")
-        
-        # Interviewer bias
-        interviewer_bias = bias_analysis.get("interviewer_bias", {})
-        outlier_interviewers = interviewer_bias.get("outlier_interviewers", {})
-        if outlier_interviewers:
-            output.append(f"\nOutlier Interviewers:")
-            for interviewer, info in outlier_interviewers.items():
-                issues = ", ".join(info["issues"])
-                output.append(f"  • {interviewer}: {issues}")
-    
-    # Calibration Analysis
-    calibration_analysis = calibration_report.get("calibration_analysis", {})
-    if calibration_analysis and "error" not in calibration_analysis:
-        output.append(f"\nCALIBRATION CONSISTENCY")
-        output.append("-" * 30)
-        output.append(f"Quality: {calibration_analysis.get('calibration_quality', 'Unknown').title()}")
-        output.append(f"Agreement Rate: {calibration_analysis.get('agreement_within_one_point_rate', 0):.1%}")
-        output.append(f"Score Std Dev: {calibration_analysis.get('mean_score_standard_deviation', 0):.3f}")
-    
-    # Scoring Analysis
-    scoring_analysis = calibration_report.get("scoring_analysis", {})
-    if scoring_analysis:
-        output.append(f"\nSCORING PATTERNS")
-        output.append("-" * 30)
-        output.append(f"Overall Assessment: {scoring_analysis.get('overall_assessment', 'Unknown').title()}")
-        
-        score_stats = scoring_analysis.get("score_statistics", {})
-        output.append(f"Mean Score: {score_stats.get('mean_score', 0):.2f} (Target: {score_stats.get('target_mean', 0):.2f})")
-        
-        # Distribution analysis
-        distribution = scoring_analysis.get("score_distribution", {})
-        if distribution:
-            output.append(f"\nScore Distribution vs Expected:")
-            for score in ["1", "2", "3", "4"]:
-                if score in distribution:
-                    actual = distribution[score]["actual_percentage"]
-                    expected = distribution[score]["expected_percentage"]
-                    output.append(f"  Score {score}: {actual:.1%} (Expected: {expected:.1%})")
-    
-    # Top Recommendations
-    recommendations = calibration_report.get("recommendations", [])
-    if recommendations:
-        output.append(f"\nTOP RECOMMENDATIONS")
-        output.append("-" * 30)
-        for i, rec in enumerate(recommendations[:5], 1):  # Show top 5
-            output.append(f"{i}. {rec['title']} ({rec['priority'].title()} Priority)")
-            output.append(f"   {rec['description']}")
-            if rec.get('actions'):
-                output.append(f"   Actions: {len(rec['actions'])} specific action items")
-    
-    return "\n".join(output)
+def format_human_readable(r: Dict[str, Any]) -> str:
+    """Format calibration report: what was read, findings with evidence and fix, verdict."""
+    out = ["HIRING CALIBRATION ANALYSIS", "=" * 60]
+    out.append(f"Analysis type: {r.get('analysis_type', 'n/a')}   Generated: {r.get('generated_at', '')}")
+    out.append(f"Read: {r.get('records_read', 0)} records, used {r.get('records_used', 0)}, rejected {r.get('rejected_count', len(r.get('rejected_records', [])))}")
+    for rej in r.get("rejected_records", [])[:5]:
+        out.append(f"  rejected record #{rej['index']}: {rej['reason']}")
+    if "error" in r:
+        out.append(f"BLOCKED: {r['error']}")
+        return "\n".join(out)
+
+    ds = r.get("data_summary", {})
+    if ds:
+        ss = ds.get("score_statistics", {})
+        out += ["", "DATA", "-" * 30,
+                f"Interview records: {ds.get('total_candidates', 0)}   Interviewers: {ds.get('unique_interviewers', 0)}",
+                f"Hire rate: {ds.get('hire_rate', 0):.1%}   Mean average score: {ss.get('mean_average_scores', 0):.2f} (sd {ss.get('std_average_scores', 0):.2f})"]
+    ba = r.get("bias_analysis", {})
+    for demo, info in ba.get("not_assessed", {}).items():
+        out.append(f"Not assessed: {demo} ({info['reason']}; sizes {info['group_sizes']})")
+    cal = r.get("calibration_analysis", {})
+    if cal and "error" not in cal:
+        out.append(f"Agreement: {cal['multi_interviewer_candidates']} multi-interviewer candidates, "
+                   f"{cal['agreement_within_one_point_rate']:.0%} within 1 point, spread {cal['mean_score_standard_deviation']:.2f} ({cal['calibration_quality']})")
+    elif cal:
+        out.append(f"Agreement: not assessed ({cal['error']})")
+    sc = r.get("scoring_analysis", {})
+    if sc:
+        d = sc.get("score_distribution", {})
+        out.append("Score shares (actual vs reference heuristic): " + "  ".join(
+            f"{k}: {d[k]['actual_percentage']:.0%} vs {d[k]['expected_percentage']:.0%}" for k in ("1", "2", "3", "4") if k in d))
+
+    recs = r.get("recommendations", [])
+    out += ["", "FINDINGS", "-" * 30]
+    if not recs:
+        out.append("none")
+    for i, rec in enumerate(recs, 1):
+        out.append(f"{i}. [{rec['priority']}] {rec['title']}")
+        out.append(f"   Evidence: {rec['evidence']}")
+        out.append(f"   Note: {rec['description']}")
+        out.append(f"   Fix: {rec['fix']}")
+    if recs:
+        out += ["", "NEXT ACTIONS", "-" * 30]
+        for i, rec in enumerate(recs[:3], 1):
+            out.append(f"{i}. {rec['fix']}")
+    out += ["", "Descriptive statistics only: they do not establish bias or legal compliance."]
+    out.append(f"FIX {len(recs)} issue{'s' if len(recs) != 1 else ''}" if recs else "PASS: no calibration findings")
+    return "\n".join(out)
 
 
 MIN_RECORDS = 50  # below this, per-interviewer and per-group statistics are not meaningful
 
 
+def _out_base(output):
+    """Resolve --output to a file base, creating missing directories; exit 2 with one line on failure."""
+    try:
+        if output.endswith(("/", os.sep)):
+            os.makedirs(output, exist_ok=True)
+            return os.path.join(output, "hiring_calibration")
+        if os.path.isdir(output):
+            return os.path.join(output, "hiring_calibration")
+        parent = os.path.dirname(output)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+    except OSError as e:
+        print(f"Error: cannot create output location '{output}' ({e})", file=sys.stderr)
+        sys.exit(2)
+    return output[:-5] if output.endswith('.json') else (output[:-4] if output.endswith('.txt') else output)
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Analyze interview data for bias and calibration issues")
-    parser.add_argument("--input", type=str, required=True, help="Input JSON file with interview results data")
-    parser.add_argument("--analysis-type", type=str, choices=["comprehensive", "bias", "calibration", "interviewer", "scoring"], 
+    parser = argparse.ArgumentParser(
+        description="Analyze interview results for interviewer calibration drift and group disparities. "
+                    "Exit 0 no findings, 1 findings, 2 unusable input.")
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="Interview results JSON (array); same as --input")
+    parser.add_argument("--input", type=str, help="Input JSON file with interview results data")
+    parser.add_argument("--analysis-type", type=str, choices=["comprehensive", "bias", "calibration", "interviewer", "scoring"],
                        default="comprehensive", help="Type of analysis to perform")
     parser.add_argument("--competencies", type=str, help="Comma-separated list of competencies to focus on")
     parser.add_argument("--trend-analysis", action="store_true", help="Perform trend analysis over time")
-    parser.add_argument("--period", type=str, choices=["daily", "weekly", "monthly", "quarterly"], 
+    parser.add_argument("--period", type=str, choices=["daily", "weekly", "monthly", "quarterly"],
                        default="monthly", help="Time period for trend analysis")
-    parser.add_argument("--output", type=str, help="Output file path")
-    parser.add_argument("--format", choices=["json", "text", "both"], default="both", help="Output format")
-    
+    parser.add_argument("--output", type=str, help="Write report to this file path (.json/.txt) instead of stdout")
+    parser.add_argument("--format", choices=["json", "text", "both"], default="text",
+                        help="Output format (text by default; 'both' only matters with --output)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
-    
-    # Load input data
+    if args.json:
+        args.format = "json"
+    path = args.input or args.input_pos
+    if not path:
+        print("Error: give the interview results file as INPUT or --input", file=sys.stderr)
+        sys.exit(2)
+
     try:
-        with open(args.input, 'r') as f:
+        with open(path, 'r') as f:
             interview_data = json.load(f)
-        
-        if not isinstance(interview_data, list):
-            print("Error: Input data must be a JSON array of interview records", file=sys.stderr)
-            sys.exit(2)
     except FileNotFoundError:
-        print(f"Error: Input file '{args.input}' not found", file=sys.stderr)
+        print(f"Error: input file '{path}' not found", file=sys.stderr)
         sys.exit(2)
     except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in input file: {e}", file=sys.stderr)
+        print(f"Error: '{path}' is not valid JSON ({e})", file=sys.stderr)
         sys.exit(2)
-    except Exception as e:
-        print(f"Error reading input file: {e}", file=sys.stderr)
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"Error: cannot read '{path}' ({e})", file=sys.stderr)
         sys.exit(2)
-    if len(interview_data) < MIN_RECORDS:
-        print(f"Warning: only {len(interview_data)} interview records; bias and drift figures below "
-              f"{MIN_RECORDS} records (and under ~30 per group) are noise, not evidence.", file=sys.stderr)
-    
-    # Initialize calibrator and run analysis
+    if not isinstance(interview_data, list):
+        print("Error: input must be a JSON array of interview records", file=sys.stderr)
+        sys.exit(2)
+    if 5 <= len(interview_data) < MIN_RECORDS:
+        print(f"Warning: only {len(interview_data)} interview records; group and drift figures below "
+              f"{MIN_RECORDS} records (and under 30 per group) are noise, not evidence.", file=sys.stderr)
+
     calibrator = HiringCalibrator()
-    
     competencies = args.competencies.split(',') if args.competencies else None
-    
     try:
         results = calibrator.analyze_hiring_calibration(
-            interview_data=interview_data,
-            analysis_type=args.analysis_type,
-            competencies=competencies,
-            trend_analysis=args.trend_analysis,
-            period=args.period
-        )
-        
-        # Handle output
-        if args.output:
-            output_path = args.output
-            json_path = output_path if output_path.endswith('.json') else f"{output_path}.json"
-            text_path = output_path.replace('.json', '.txt') if output_path.endswith('.json') else f"{output_path}.txt"
-        else:  # no --output: print to stdout, write nothing
-            print(json.dumps(results, indent=2, default=str) if args.format == "json"
-                  else format_human_readable(results))
-            return
-        
-        # Write outputs
-        if args.format in ["json", "both"]:
-            with open(json_path, 'w') as f:
-                json.dump(results, f, indent=2, default=str)
-            print(f"JSON report written to: {json_path}")
-        
-        if args.format in ["text", "both"]:
-            with open(text_path, 'w') as f:
-                f.write(format_human_readable(results))
-            print(f"Text report written to: {text_path}")
-        
-        # Print summary
-        print(f"\nCalibration Analysis Summary:")
-        if "error" in results:
-            print(f"Error: {results['error']}")
-        else:
-            health_score = results.get("calibration_health_score", {})
-            print(f"Health Score: {health_score.get('overall_score', 0):.3f} ({health_score.get('health_category', 'Unknown').title()})")
-            
-            bias_score = results.get("bias_analysis", {}).get("overall_bias_score", 0)
-            print(f"Bias Score: {bias_score:.3f} (Lower is better)")
-            
-            recommendations = results.get("recommendations", [])
-            print(f"Recommendations Generated: {len(recommendations)}")
-            
-            if recommendations:
-                print(f"Top Priority: {recommendations[0]['title']} ({recommendations[0]['priority'].title()})")
-        
-    except Exception as e:
-        print(f"Error during analysis: {e}", file=sys.stderr)
+            interview_data=interview_data, analysis_type=args.analysis_type, competencies=competencies,
+            trend_analysis=args.trend_analysis, period=args.period)
+    except Exception as e:  # unusable shape of data
+        print(f"Error: could not analyse '{path}' ({e})", file=sys.stderr)
         sys.exit(2)
+
+    unusable = "error" in results
+    if unusable:
+        print(f"Error: {results['error']}", file=sys.stderr)
+        sys.exit(2)
+    text = format_human_readable(results)
+    if args.output:
+        base = _out_base(args.output)
+        if args.format in ("json", "both"):
+            with open(base + ".json", 'w') as f:
+                json.dump(results, f, indent=2, default=str)
+            print(f"JSON report written to: {base}.json")
+        if args.format in ("text", "both"):
+            with open(base + ".txt", 'w') as f:
+                f.write(text)
+            print(f"Text report written to: {base}.txt")
+    else:
+        print(json.dumps(results, indent=2, default=str) if args.format == "json" else text)
+
+    sys.exit(1 if results.get("recommendations") else 0)
 
 
 if __name__ == "__main__":

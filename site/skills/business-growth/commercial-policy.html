@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Commercial Policy - Claude Skills</title>
-  <meta name="description" content="Commercial policy: the governance framework defining what terms sales can offer and what triggers approval. Use when authoring a policy charter, defining discount/payment/liability rules, auditing dea">
+  <meta name="description" content="Writes and audits commercial policy: the rules for what discounts, payment terms, liability caps and special terms sales can offer without approval. Use when drafting a policy charter from an org spec">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/business-growth/commercial-policy.html">
   <meta property="og:title" content="Commercial Policy - Claude Skills">
-  <meta property="og:description" content="Commercial policy: the governance framework defining what terms sales can offer and what triggers approval. Use when authoring a policy charter, defining discount/payment/liability rules, auditing dea">
+  <meta property="og:description" content="Writes and audits commercial policy: the rules for what discounts, payment terms, liability caps and special terms sales can offer without approval. Use when drafting a policy charter from an org spec">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/business-growth/commercial-policy.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Commercial Policy", "description": "Commercial policy: the governance framework defining what terms sales can offer and what triggers approval. Use when authoring a policy charter, defining discount/payment/liability rules, auditing deals, or generating a regional policy.", "applicationCategory": "Business & Growth", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/business-growth/commercial-policy.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Commercial Policy", "description": "Writes and audits commercial policy: the rules for what discounts, payment terms, liability caps and special terms sales can offer without approval. Use when drafting a policy charter from an org spec, auditing a deals CSV against a policy YAML, or finding which terms deviate most from standard.", "applicationCategory": "Business & Growth", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/business-growth/commercial-policy.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Commercial Policy</h1>
-    <p class="page-subtitle">Commercial policy: the governance framework defining what terms sales can offer and what triggers approval. Use when authoring a policy charter, defining discount/payment/liability rules, auditing deals, or generating a regional policy.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Business &amp; Growth</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
+    <p class="page-subtitle">Writes and audits commercial policy: the rules for what discounts, payment terms, liability caps and special terms sales can offer without approval. Use when drafting a policy charter from an org spec, auditing a deals CSV against a policy YAML, or finding which terms deviate most from standard.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Business &amp; Growth</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">commercial-policy</span><span class="tag">governance</span><span class="tag">contract-policy</span><span class="tag">pricing-policy</span><span class="tag">sales-governance</span><span class="tag">deal-policy</span><span class="tag">gtm</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Commercial Policy (Business &amp; Growth domain).
 
-Commercial policy: the governance framework defining what terms sales can offer and what triggers approval. Use when authoring a policy charter, defining discount/payment/liability rules, auditing deals, or generating a regional policy.
+Writes and audits commercial policy: the rules for what discounts, payment terms, liability caps and special terms sales can offer without approval. Use when drafting a policy charter from an org spec, auditing a deals CSV against a policy YAML, or finding which terms deviate most from standard.
 
 End-to-end commercial-policy authoring and governance: defining the rules that govern what sales can offer, what triggers approval, and what&#x27;s prohibited. Pairs with our deal-desk (operational enforcement) and pricing-strategy (price-setting) skills — this is the policy that those execute against. A
 
@@ -430,7 +432,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Commercial Policy (Business &amp; Growth domain).
 
-Commercial policy: the governance framework defining what terms sales can offer and what triggers approval. Use when authoring a policy charter, defining discount/payment/liability rules, auditing deals, or generating a regional policy.
+Writes and audits commercial policy: the rules for what discounts, payment terms, liability caps and special terms sales can offer without approval. Use when drafting a policy charter from an org spec, auditing a deals CSV against a policy YAML, or finding which terms deviate most from standard.
 
 End-to-end commercial-policy authoring and governance: defining the rules that govern what sales can offer, what triggers approval, and what&#x27;s prohibited. Pairs with our deal-desk (operational enforcement) and pricing-strategy (price-setting) skills — this is the policy that those execute against. A
 
@@ -496,7 +498,7 @@ A good commercial policy:
 | Refreshing an existing policy (annual) | Yes — see **annual policy review** workflow |
 | Auditing recent deals for policy compliance | Yes — `scripts/policy_compliance_checker.py` |
 | Analyzing terms-deviation patterns | Yes — `scripts/terms_deviation_analyzer.py` |
-| Tailoring policy for new region / vertical | Yes — `scripts/commercial_policy_generator.py --region &lt;X&gt;` |
+| Tailoring policy for new region / vertical | Yes — `scripts/commercial_policy_generator.py --org-spec org.yaml --region &lt;US|EU|UK|APAC&gt;` |
 | Drafting sales training on policy | Yes — see **training section** |
 | Setting prices (not policy on deviations) | Use `business-growth/pricing-strategy` |
 | Per-deal approval | Use `business-growth/deal-desk` |
@@ -788,7 +790,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 ### Workflow: Generate region-specific policy
 
 1. **Identify region-specific requirements** — currency, jurisdiction, payment norms, regulatory
-2. **Run** `scripts/commercial_policy_generator.py --org-spec org.yaml --region &lt;region&gt;` to get base + regional overlay
+2. **Run** `scripts/commercial_policy_generator.py --org-spec org.yaml --region EU` to get base + regional overlay
 3. **Tailor** further with local team (regional VP Sales, regional GC, regional CFO)
 4. **Approve** through standard governance
 5. **Communicate** to regional sales
@@ -810,15 +812,55 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ---
 
-## Tooling outputs
+## Tooling
 
 | Script | Input | Output |
 |--------|-------|--------|
-| `scripts/policy_compliance_checker.py` | Deal CSV + policy YAML | Per-deal: compliant / non-compliant with policy violation listing; aggregate compliance metrics |
-| `scripts/terms_deviation_analyzer.py` | Deal CSV | Deviation patterns: which terms most often deviate? from which standard? by what magnitude? |
-| `scripts/commercial_policy_generator.py` | Base policy YAML + optional region overlay | Generated policy document (markdown), tailored to company stage, ICP, region |
+| `scripts/policy_compliance_checker.py` | deals CSV + policy YAML | Per-violation line (deal, rule, value, limit, fix), compliance rate, rules not assessed |
+| `scripts/terms_deviation_analyzer.py` | deals CSV | Deviation rate, median / p90 / max overshoot per term, discount by segment, fix per flagged term |
+| `scripts/commercial_policy_generator.py` | org spec YAML (+ `--region`) | Draft charter in markdown or JSON with an &quot;Assumptions to confirm&quot; section |
 
-All scripts: stdlib only, argparse CLI, JSON or markdown output.
+Samples to copy: `assets/deals_sound.csv`, `assets/deals_flawed.csv`, `assets/policy.yaml`, `assets/org_sound.yaml`.
+Deals CSV columns: `deal_id`, `acv`, `discount_pct` (checker requires these three); `payment_terms_days`,
+`contract_length_months`, `liability_cap_multiplier`, `mfn_requested`, `custom_legal_terms`, `custom_sla`,
+`approval_recorded`, `approver`, `segment` (optional). A blank numeric cell is missing, not zero; a rule with no
+data or no policy key is listed as &quot;not assessed&quot;, never counted as compliant. `--format text|json` on every tool
+(`--json` is an alias); `--output FILE` writes the report.
+
+### Real run
+
+```bash
+python3 scripts/policy_compliance_checker.py --deals assets/deals_flawed.csv --policy assets/policy.yaml
+```
+
+```
+FIX 33 issues: 33 violations in 9 deals, 0 invalid rows
+
+Policy: assets/policy.yaml
+Read: 10 deals parsed, 0 rows invalid. Compliance rate 10.0% (1/10).
+[critical] F-201 (line 2) discount_over_bracket_no_approval: 28% on ACV 18,000 vs limit 10% (lt_25k). Fix: cut the discount to 10% or record the approver in the CRM
+[critical] F-205 (line 6) discount_over_absolute_max: 55% vs limit 50%. Fix: cut the discount to 50% or less; ...
+```
+
+Other commands:
+
+```bash
+python3 scripts/terms_deviation_analyzer.py --deals assets/deals_flawed.csv --standard-payment-days 45
+python3 scripts/commercial_policy_generator.py --org-spec assets/org_sound.yaml --region UK
+python3 scripts/policy_compliance_checker.py --deals deals.csv --starter-policy   # heuristic values, labelled as such
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: all deals compliant / no term crosses a review threshold / draft policy generated |
+| 1 | Findings: violations or invalid rows (checker), patterns over a threshold (analyzer) |
+| 2 | Unusable input: missing file, empty CSV, missing required column, no policy, policy with no known keys, org spec missing `company_name` / `stage` / `icp_segment`, unknown stage / segment / region. One-line message, no traceback |
+
+Review thresholds in the analyzer (for example 70% of deals discounted, 30% beyond Net 30) and the generator&#x27;s
+starter values are internal heuristics, not external benchmarks. The generator never invents a value silently:
+each one it chose is listed under &quot;Assumptions to confirm&quot;.
 
 ---
 
@@ -841,7 +883,7 @@ All scripts: stdlib only, argparse CLI, JSON or markdown output.
 **Important Caveats:**
 - The generated policy is a draft for the CRO, CFO and General Counsel to review and approve. It is not legal advice and does not check whether a term is enforceable in a given jurisdiction.
 - Regional overlays are general. Local law, tax and revenue-recognition questions need input from regional legal and finance.
-- The compliance checker only tests the rules in the policy YAML, and falls back to a built-in default policy when none is given. Deal data comes from a CSV export you supply; there is no CRM connection.
+- The compliance checker only tests the rules in the policy YAML, and has no silent default: pass `--policy`, or `--starter-policy` for labelled heuristic values. One `approval_recorded` flag waives every &quot;without approval&quot; rule on a deal except the absolute maximum discount, so check it is filled per deviation. Deal data comes from a CSV export you supply; there is no CRM connection.
 - Thresholds in the templates, such as discount ceilings and payment terms, are starting points to calibrate to your stage and market.
 
 ---
@@ -861,8 +903,8 @@ All scripts: stdlib only, argparse CLI, JSON or markdown output.
 - `business-growth/contract-and-proposal-writer` — drafts contracts respecting policy
 - `business-growth/channel-economics` — channel deals subject to policy (with overlay for partners)
 - `business-growth/partnerships-architect` — partnership terms subject to commercial-policy oversight
-- `c-level-advisor/cs-cro-advisor` — CRO is co-owner of policy
-- `c-level-advisor/cs-cfo-advisor` — CFO is co-owner of policy
+- `business-growth/agents/cs-revenue-lead` — owns pricing and discount approvals with you
+- `c-level-advisor/agents/cs-ceo-advisor` — finance view (CFO) on margin and cash impact
 - `ra-qm-team/soc2-compliance-expert` — policy compliance is audit-relevant evidence
 
 ---
@@ -891,7 +933,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Commercial Policy&quot;**
-   - Description: &quot;Commercial policy: the governance framework defining what terms sales can offer and what triggers approval. Use when authoring a policy charter, defining discount/payment/liability rules, auditing deals, or generating a regional policy.&quot;
+   - Description: &quot;Writes and audits commercial policy: the rules for what discounts, payment terms, liability caps and special terms sales can offer without approval. Use when drafting a policy charter from an org spec, auditing a deals CSV against a policy YAML, or finding which terms deviate most from standard.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -935,7 +977,7 @@ A good commercial policy:
 | Refreshing an existing policy (annual) | Yes — see **annual policy review** workflow |
 | Auditing recent deals for policy compliance | Yes — `scripts/policy_compliance_checker.py` |
 | Analyzing terms-deviation patterns | Yes — `scripts/terms_deviation_analyzer.py` |
-| Tailoring policy for new region / vertical | Yes — `scripts/commercial_policy_generator.py --region &lt;X&gt;` |
+| Tailoring policy for new region / vertical | Yes — `scripts/commercial_policy_generator.py --org-spec org.yaml --region &lt;US|EU|UK|APAC&gt;` |
 | Drafting sales training on policy | Yes — see **training section** |
 | Setting prices (not policy on deviations) | Use `business-growth/pricing-strategy` |
 | Per-deal approval | Use `business-growth/deal-desk` |
@@ -1227,7 +1269,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 ### Workflow: Generate region-specific policy
 
 1. **Identify region-specific requirements** — currency, jurisdiction, payment norms, regulatory
-2. **Run** `scripts/commercial_policy_generator.py --org-spec org.yaml --region &lt;region&gt;` to get base + regional overlay
+2. **Run** `scripts/commercial_policy_generator.py --org-spec org.yaml --region EU` to get base + regional overlay
 3. **Tailor** further with local team (regional VP Sales, regional GC, regional CFO)
 4. **Approve** through standard governance
 5. **Communicate** to regional sales
@@ -1249,15 +1291,55 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ---
 
-## Tooling outputs
+## Tooling
 
 | Script | Input | Output |
 |--------|-------|--------|
-| `scripts/policy_compliance_checker.py` | Deal CSV + policy YAML | Per-deal: compliant / non-compliant with policy violation listing; aggregate compliance metrics |
-| `scripts/terms_deviation_analyzer.py` | Deal CSV | Deviation patterns: which terms most often deviate? from which standard? by what magnitude? |
-| `scripts/commercial_policy_generator.py` | Base policy YAML + optional region overlay | Generated policy document (markdown), tailored to company stage, ICP, region |
+| `scripts/policy_compliance_checker.py` | deals CSV + policy YAML | Per-violation line (deal, rule, value, limit, fix), compliance rate, rules not assessed |
+| `scripts/terms_deviation_analyzer.py` | deals CSV | Deviation rate, median / p90 / max overshoot per term, discount by segment, fix per flagged term |
+| `scripts/commercial_policy_generator.py` | org spec YAML (+ `--region`) | Draft charter in markdown or JSON with an &quot;Assumptions to confirm&quot; section |
 
-All scripts: stdlib only, argparse CLI, JSON or markdown output.
+Samples to copy: `assets/deals_sound.csv`, `assets/deals_flawed.csv`, `assets/policy.yaml`, `assets/org_sound.yaml`.
+Deals CSV columns: `deal_id`, `acv`, `discount_pct` (checker requires these three); `payment_terms_days`,
+`contract_length_months`, `liability_cap_multiplier`, `mfn_requested`, `custom_legal_terms`, `custom_sla`,
+`approval_recorded`, `approver`, `segment` (optional). A blank numeric cell is missing, not zero; a rule with no
+data or no policy key is listed as &quot;not assessed&quot;, never counted as compliant. `--format text|json` on every tool
+(`--json` is an alias); `--output FILE` writes the report.
+
+### Real run
+
+```bash
+python3 scripts/policy_compliance_checker.py --deals assets/deals_flawed.csv --policy assets/policy.yaml
+```
+
+```
+FIX 33 issues: 33 violations in 9 deals, 0 invalid rows
+
+Policy: assets/policy.yaml
+Read: 10 deals parsed, 0 rows invalid. Compliance rate 10.0% (1/10).
+[critical] F-201 (line 2) discount_over_bracket_no_approval: 28% on ACV 18,000 vs limit 10% (lt_25k). Fix: cut the discount to 10% or record the approver in the CRM
+[critical] F-205 (line 6) discount_over_absolute_max: 55% vs limit 50%. Fix: cut the discount to 50% or less; ...
+```
+
+Other commands:
+
+```bash
+python3 scripts/terms_deviation_analyzer.py --deals assets/deals_flawed.csv --standard-payment-days 45
+python3 scripts/commercial_policy_generator.py --org-spec assets/org_sound.yaml --region UK
+python3 scripts/policy_compliance_checker.py --deals deals.csv --starter-policy   # heuristic values, labelled as such
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: all deals compliant / no term crosses a review threshold / draft policy generated |
+| 1 | Findings: violations or invalid rows (checker), patterns over a threshold (analyzer) |
+| 2 | Unusable input: missing file, empty CSV, missing required column, no policy, policy with no known keys, org spec missing `company_name` / `stage` / `icp_segment`, unknown stage / segment / region. One-line message, no traceback |
+
+Review thresholds in the analyzer (for example 70% of deals discounted, 30% beyond Net 30) and the generator&#x27;s
+starter values are internal heuristics, not external benchmarks. The generator never invents a value silently:
+each one it chose is listed under &quot;Assumptions to confirm&quot;.
 
 ---
 
@@ -1280,7 +1362,7 @@ All scripts: stdlib only, argparse CLI, JSON or markdown output.
 **Important Caveats:**
 - The generated policy is a draft for the CRO, CFO and General Counsel to review and approve. It is not legal advice and does not check whether a term is enforceable in a given jurisdiction.
 - Regional overlays are general. Local law, tax and revenue-recognition questions need input from regional legal and finance.
-- The compliance checker only tests the rules in the policy YAML, and falls back to a built-in default policy when none is given. Deal data comes from a CSV export you supply; there is no CRM connection.
+- The compliance checker only tests the rules in the policy YAML, and has no silent default: pass `--policy`, or `--starter-policy` for labelled heuristic values. One `approval_recorded` flag waives every &quot;without approval&quot; rule on a deal except the absolute maximum discount, so check it is filled per deviation. Deal data comes from a CSV export you supply; there is no CRM connection.
 - Thresholds in the templates, such as discount ceilings and payment terms, are starting points to calibrate to your stage and market.
 
 ---
@@ -1300,8 +1382,8 @@ All scripts: stdlib only, argparse CLI, JSON or markdown output.
 - `business-growth/contract-and-proposal-writer` — drafts contracts respecting policy
 - `business-growth/channel-economics` — channel deals subject to policy (with overlay for partners)
 - `business-growth/partnerships-architect` — partnership terms subject to commercial-policy oversight
-- `c-level-advisor/cs-cro-advisor` — CRO is co-owner of policy
-- `c-level-advisor/cs-cfo-advisor` — CFO is co-owner of policy
+- `business-growth/agents/cs-revenue-lead` — owns pricing and discount approvals with you
+- `c-level-advisor/agents/cs-ceo-advisor` — finance view (CFO) on margin and cash impact
 - `ra-qm-team/soc2-compliance-expert` — policy compliance is audit-relevant evidence
 
 ---
@@ -1330,7 +1412,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Commercial Policy&quot;**
-   - Description: &quot;Commercial policy: the governance framework defining what terms sales can offer and what triggers approval. Use when authoring a policy charter, defining discount/payment/liability rules, auditing deals, or generating a regional policy.&quot;
+   - Description: &quot;Writes and audits commercial policy: the rules for what discounts, payment terms, liability caps and special terms sales can offer without approval. Use when drafting a policy charter from an org spec, auditing a deals CSV against a policy YAML, or finding which terms deviate most from standard.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1391,7 +1473,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python business-growth/commercial-policy/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Business &amp; Growth</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/channel-economics.html" class="skill-card" style="text-decoration:none"><h3>Channel Economics</h3><p>Channel economics: design and analyze the financial structure of go-to-market channels. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/churn-prevention.html" class="skill-card" style="text-decoration:none"><h3>Churn Prevention</h3><p>SaaS churn reduction covering cancel flow design, dynamic save offers, exit survey architecture,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitive-teardown.html" class="skill-card" style="text-decoration:none"><h3>Competitive Teardown</h3><p>Systematic competitor analysis covering product teardowns, 12-dimension scoring rubric, feature...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitor-alternatives.html" class="skill-card" style="text-decoration:none"><h3>Competitor Alternatives</h3><p>Create competitor comparison and alternative pages for SEO and sales enablement. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/contract-and-proposal-writer.html" class="skill-card" style="text-decoration:none"><h3>Contract And Proposal Writer</h3><p>Generate business documents — contracts, proposals, SOWs, NDAs, MSAs — with jurisdiction-aware...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/customer-success-manager.html" class="skill-card" style="text-decoration:none"><h3>Customer Success Manager</h3><p>Monitors customer health, predicts churn risk, and identifies expansion opportunities using...</p></a></div>
+  <h2>Related Skills in Business &amp; Growth</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/channel-economics.html" class="skill-card" style="text-decoration:none"><h3>Channel Economics</h3><p>Channel economics: model the net contribution of a deal per channel, check a partner tier...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/churn-prevention.html" class="skill-card" style="text-decoration:none"><h3>Churn Prevention</h3><p>SaaS churn reduction: cancel flow design, dynamic save offers, exit survey analysis, dunning...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitive-teardown.html" class="skill-card" style="text-decoration:none"><h3>Competitive Teardown</h3><p>Systematic competitor analysis: 12-dimension evidence-backed scoring, feature comparison...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitor-alternatives.html" class="skill-card" style="text-decoration:none"><h3>Competitor Alternatives</h3><p>Plan, write and check competitor comparison and alternative pages for SEO and sales enablement;...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/contract-and-proposal-writer.html" class="skill-card" style="text-decoration:none"><h3>Contract And Proposal Writer</h3><p>Draft contracts, proposals, SOWs, NDAs and MSAs with jurisdiction-aware clauses (US, EU, UK,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/customer-success-manager.html" class="skill-card" style="text-decoration:none"><h3>Customer Success Manager</h3><p>Scores customer health, flags churn warning signals and ranks expansion opportunities from a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/business-growth/commercial-policy/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

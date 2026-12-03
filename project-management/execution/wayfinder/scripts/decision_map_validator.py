@@ -14,11 +14,13 @@ Usage:
     python3 decision_map_validator.py --input map.json --today 2026-11-08 --format json
 
 Exit codes: 0 no error findings, 1 at least one error finding, 2 bad input.
+(--json is accepted as an alias for --format json.)
 """
 
 import argparse
 import heapq
 import json
+import re
 import sys
 from datetime import date
 from pathlib import Path
@@ -42,6 +44,8 @@ def load_map(path: Path) -> Dict[str, Any]:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         raise InputError(f"file not found: {path}")
+    except (UnicodeDecodeError, OSError) as exc:
+        raise InputError(f"{path.name} cannot be read as UTF-8 text: {exc}")
     except json.JSONDecodeError as exc:
         raise InputError(f"{path.name} is not valid JSON: {exc}")
     if not isinstance(data, dict):
@@ -49,12 +53,59 @@ def load_map(path: Path) -> Dict[str, Any]:
     tickets = data.get("tickets")
     if not isinstance(tickets, list) or not all(isinstance(t, dict) for t in tickets):
         raise InputError("'tickets' must be a list of objects")
+    if not tickets:
+        raise InputError("'tickets' is empty; nothing to validate")
+    for i, t in enumerate(tickets):
+        for key in LIST_FIELDS:
+            if t.get(key) is not None and not isinstance(t[key], list):
+                raise InputError(f"ticket {t.get('id', i)!r}: '{key}' must be a list, got {type(t[key]).__name__}")
+            if key in ("blocked_by", "derived_from") and any(not isinstance(x, (str, int)) or isinstance(x, bool) for x in (t.get(key) or [])):
+                raise InputError(f"ticket {t.get('id', i)!r}: '{key}' must contain only ticket ids (strings or integers)")
+    for key in ("fog", "out_of_scope"):
+        if data.get(key) is not None and not isinstance(data[key], list):
+            raise InputError(f"'{key}' must be a list")
     return data
 
 
+LIST_FIELDS = ("blocked_by", "derived_from", "options", "layers", "acceptance_criteria")
+
+# (pattern on the message, concrete fix). The first match wins; {t} is the ticket id.
+FIXES = [
+    (r"^no destination", "Add a 'destination' string: one or two sentences describing an observable end state."),
+    (r"^ticket without id", "Give the ticket a unique 'id' such as D7 or T4."),
+    (r"^duplicate ticket id", "Rename one of the tickets so every id is unique."),
+    (r"^kind must be", "Set 'kind' on {t} to \"decision\" or \"implementation\"."),
+    (r"references unknown ticket", "Fix the id in {t}, or add the missing ticket, or delete the link."),
+    (r"claimed_by is empty", "Set 'claimed_by' on {t} to the person holding it, or set status back to open."),
+    (r"decision status", "Set {t} status to one of open, claimed, resolved, out-of-scope."),
+    (r"decision type", "Set {t} type to one of research, prototype, discussion, enabling-task."),
+    (r"has no question", "Write the question {t} must answer, ending in '?'."),
+    (r"not phrased as a question", "Rewrite the question as 'Which/What/Do we ...?' so the answer is a choice."),
+    (r"has no owner", "Name the person or team who can make the call in 'owner'."),
+    (r"needs at least 2", "List the real alternatives under 'options' (two or more), or change type to research."),
+    (r"resolved without a recorded resolution", "Write 'resolution' on {t}: chosen option, why, what was rejected."),
+    (r"has passed", "Resolve {t} now, or move 'decide_by' to a new date with a reason."),
+    (r"is not YYYY-MM-DD", "Write 'decide_by' on {t} as YYYY-MM-DD."),
+    (r"implementation status", "Set {t} status to one of open, claimed, in-progress, done, out-of-scope."),
+    (r"orphan", "Add 'derived_from' on {t} listing the resolved decision(s) it puts into effect."),
+    (r"built on decision", "Resolve that decision first, or mark {t} a disposable prototype and drop derived_from."),
+    (r"premature", "Resolve the blocking decision first, or remove {t} from the map until it is made."),
+    (r"is (in-progress|done) while blocker", "Move {t} back to open until its blocker is closed, or remove the stale blocked_by."),
+    (r"blocking cycle", "Break the loop: drop the link whose blocker's answer would not change the ticket's options."),
+    (r"isolated decision", "Link {t} with blocked_by/derived_from, or move it to out_of_scope."),
+    (r"not yet converted", "Add a tracer-bullet ticket with derived_from [\"{t}\"], or set 'no_build': true on {t}."),
+    (r"stalled", "Claim an open ticket, unblock the frontier, or turn a fog item into a ticket."),
+]
+
+
 def finding(sev: str, ticket: str, msg: str) -> Dict[str, str]:
-    """Build one finding record."""
-    return {"severity": sev, "ticket": ticket, "message": msg}
+    """Build one finding record with a concrete fix."""
+    fix = "Review the ticket against the map format in references/charting-the-map.md."
+    for pattern, text in FIXES:
+        if re.search(pattern, msg):
+            fix = text.replace("{t}", ticket)
+            break
+    return {"severity": sev, "ticket": ticket, "message": msg, "fix": fix}
 
 
 def check_ticket(t: Dict[str, Any], by_id: Dict[str, Dict[str, Any]],
@@ -254,7 +305,8 @@ def output(report: Dict[str, Any], fmt: str) -> None:
     print(f"\nFindings: {report['errors']} error(s), {report['warnings']} warning(s)")
     for f in report["findings"]:
         print(f"  [{f['severity']:5}] {f['ticket']:<6} {f['message']}")
-    print("\nRESULT: " + ("PASS" if report["passed"] else "FAIL — fix errors before taking the next ticket"))
+        print(f"          fix: {f['fix']}")
+    print("\n" + ("PASS" if report["passed"] else f"FIX {report['errors']} error(s) before taking the next ticket"))
 
 
 def main() -> None:
@@ -263,7 +315,10 @@ def main() -> None:
     parser.add_argument("--input", required=True, help="path to the decision map JSON")
     parser.add_argument("--today", help="YYYY-MM-DD; enables overdue decide_by warnings")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
     try:
         today = date.fromisoformat(args.today) if args.today else None
         report = analyse(load_map(Path(args.input)), today)

@@ -15,8 +15,8 @@ For each invention, decide search scope:
 ## 2. Patent databases
 
 ### Free
-- **USPTO** (patft.uspto.gov, appft.uspto.gov) — US issued + applications
-- **EPO Espacenet** (worldwide.espacenet.com) — strongest for global; ~140M docs
+- **USPTO** Patent Public Search (ppubs.uspto.gov; replaced the retired PatFT and AppFT) — US issued + applications
+- **EPO Espacenet** (worldwide.espacenet.com) — strongest for global; very large worldwide collection
 - **Google Patents** (patents.google.com) — fast + decent UX; classification-aware
 - **WIPO PatentScope** (patentscope.wipo.int) — PCT applications + many national
 - **JPO** (jpo.go.jp) — Japan
@@ -151,7 +151,7 @@ Keep search log: defensive record (good faith effort) + reusable for next round.
 - Pre-acquisition due diligence
 
 Professional searchers: deeper databases, classification expertise,
-defensible methodology. Cost: $500-$5K depending on scope.
+defensible methodology. Cost depends on scope; get quotes.
 
 ## 11. AI tools in patent search (2026)
 

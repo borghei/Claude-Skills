@@ -1,0 +1,41 @@
+{
+  "study": {
+    "title": "Nonsense",
+    "outcome": "x"
+  },
+  "interviews": [
+    {
+      "participant": "P1",
+      "role": "r",
+      "segment": "s",
+      "qa": [
+        {
+          "question": "q",
+          "answer": "The weather is nice and my cat likes fish."
+        }
+      ]
+    },
+    {
+      "participant": "P2",
+      "role": "r",
+      "segment": "s",
+      "qa": [
+        {
+          "question": "q",
+          "answer": "Bananas are yellow."
+        }
+      ]
+    },
+    {
+      "participant": "P3",
+      "role": "r",
+      "segment": "s",
+      "qa": [
+        {
+          "question": "q",
+          "answer": "Mountains are tall."
+        }
+      ]
+    }
+  ]
+}

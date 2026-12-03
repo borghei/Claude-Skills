@@ -1,0 +1,18 @@
+{
+  "name": "Acme Analytics welcome",
+  "type": "welcome",
+  "trigger": "Account created",
+  "goal": "Connect a first data source within 7 days",
+  "emails": [
+    {"position": 1, "day": 0, "subject": "Welcome to Acme: connect your first data source", "purpose": "One CTA: connect a source"},
+    {"position": 2, "day": 1, "subject": "Your first dashboard in 4 minutes", "purpose": "Drive the core action"},
+    {"position": 3, "day": 3, "subject": "How Northwind cut reporting time 40%", "purpose": "Proof from a similar team"},
+    {"position": 4, "day": 6, "subject": "{{first_name}}, invite your team to Acme", "purpose": "Expansion"},
+    {"position": 5, "day": 9, "subject": "Your trial ends in 3 days", "purpose": "Convert"}
+  ],
+  "branches": [
+    {"after_email": 2, "condition": "Connected a data source", "action": "Skip email 3, go to email 4"},
+    {"after_email": 4, "condition": "Visited pricing twice", "action": "Send pricing variant of email 5"}
+  ],
+  "exit_conditions": ["Converts to paid", "Unsubscribes"]
+}

@@ -3,7 +3,8 @@ name: session-retro
 description: >
   Review a coding-agent session and turn its failures and waste into ranked fixes to
   the agent's environment. Use when a session went slow or wrong, after a messy
-  agent run, or to tune CLAUDE.md or AGENTS.md.
+  agent run, or to tune CLAUDE.md or AGENTS.md. Run session_log_analyzer.py on the
+  JSONL transcript and action_item_linter.py on the drafted action list.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -64,6 +65,35 @@ python3 scripts/action_item_linter.py --input assets/sample_action_items.json
 
 Both sample runs exit 1 on purpose: the sample session is full of waste, and two of the
 six sample action items are deliberately malformed so you can see each rule fire.
+`assets/sound_session.jsonl` and `assets/sound_action_items.json` exit 0; the
+`malformed_*` files exit 2.
+
+Real output (first finding of the analyzer run above; `--format json` gives the same
+fields as `title`, `quote`, `evidence_calls`, `rule`, `suggested_fix`):
+
+```text
+Session: 22 tool calls, 7 failed
+Tools: Bash=12, Read=5, Grep=2, Edit=2, Glob=1
+
+1. [HIGH] missing-check: 5 failed shell commands
+   quote: Bash `pytest tests/exporter`
+   evidence: calls #8, #9, #10, #18, #22
+   rule: shell call returned an error or non-zero exit code (3+ is medium, 4+ high: heuristic)
+   fix: Document the working form of Bash `pytest tests/exporter` in the steering file, or wrap it in a script with --help.
+...
+FIX 7 findings (highest first); confirm each against the cited calls
+```
+
+## Exit Codes
+
+| Code | Analyzer | Linter |
+|------|----------|--------|
+| 0 | no finding at or above `--fail-on`; ends `PASS: N calls read` | no errors (warnings allowed unless `--strict`); ends `PASS` |
+| 1 | at least one finding at or above `--fail-on`; ends `FIX N findings` | errors, or warnings with `--strict`; ends `FIX N errors, M warnings` |
+| 2 | file unreadable, not JSONL, not objects, or no tool calls found | file unreadable, not JSON or a template table, or no action items found |
+
+Both tools accept `--format text|json` (`--json` is an alias). Errors on code 2 are one
+line on stderr.
 
 ## Workflow
 
@@ -89,8 +119,8 @@ Eight categories, each matching a value the linter accepts: `navigation`, `missi
 
 | Tool | Purpose | Exit codes |
 |------|---------|-----------|
-| `scripts/session_log_analyzer.py` | Detect retries, re-reads, failed commands, empty searches, permission blocks, oversized outputs, slow orientation and missed skills in a JSONL log | 0 clean, 1 finding at or above `--fail-on` (default medium), 2 unreadable input |
-| `scripts/action_item_linter.py` | Require category, imperative change, target file, evidence and severity per item; flag advice wording, long steering edits and mechanical rules routed to prose | 0 clean, 1 errors (or warnings with `--strict`), 2 unreadable input |
+| `scripts/session_log_analyzer.py` | Detect retries, re-reads, failed commands, empty searches, permission blocks, oversized outputs, slow orientation and missed skills in a JSONL log | 0 clean, 1 finding at or above `--fail-on` (default medium), 2 unreadable input or zero tool calls |
+| `scripts/action_item_linter.py` | Require category, imperative change, target file, evidence and severity per item; flag advice wording, long steering edits and mechanical rules routed to prose | 0 clean, 1 errors (or warnings with `--strict`), 2 unreadable input or zero items |
 
 ```bash
 # Real session, JSON for further processing, only fail on high-severity findings
@@ -178,6 +208,9 @@ Before presenting the retro, verify that:
 | `references/transcript-sources.md` | Where session logs live, the two accepted formats, call-number evidence, safe handling |
 | `assets/sample_session.jsonl` | Synthetic 22-call Claude Code session with typical waste, for the analyzer |
 | `assets/sample_action_items.json` | Sample action list: four good items and two deliberately flawed ones |
+| `assets/sound_session.jsonl`, `assets/malformed_session.jsonl` | Clean 9-call session (exit 0) and an unparseable log (exit 2) |
+| `assets/sound_action_items.json`, `assets/malformed_action_items.json` | Clean action list (exit 0) and a wrong-shape file (exit 2) |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
 | `assets/retro_template.md` | Retro document template with the action-item table the linter reads |
 
 ## Reference Documentation

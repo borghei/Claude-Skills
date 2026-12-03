@@ -1,0 +1,31 @@
+name,outcome,amount,cycle_days,competitor,industry,lead_source,loss_reason
+referralW0,won,50000,40,Rival A,SaaS,referral,
+referralW1,won,50000,40,Rival A,SaaS,referral,
+referralW2,won,50000,40,Rival A,SaaS,referral,
+referralW3,won,50000,40,Rival A,SaaS,referral,
+referralW4,won,50000,40,Rival A,SaaS,referral,
+referralL0,lost,50000,45,Rival A,SaaS,referral,Bad timing
+referralL1,lost,50000,45,Rival A,SaaS,referral,Bad timing
+referralL2,lost,50000,45,Rival A,SaaS,referral,Bad timing
+referralL3,lost,50000,45,Rival A,SaaS,referral,Bad timing
+referralL4,lost,50000,45,Rival A,SaaS,referral,Bad timing
+inboundW0,won,50000,40,Rival A,SaaS,inbound,
+inboundW1,won,50000,40,Rival A,SaaS,inbound,
+inboundW2,won,50000,40,Rival A,SaaS,inbound,
+inboundW3,won,50000,40,Rival A,SaaS,inbound,
+inboundW4,won,50000,40,Rival A,SaaS,inbound,
+inboundL0,lost,50000,45,Rival A,SaaS,inbound,Bad timing
+inboundL1,lost,50000,45,Rival A,SaaS,inbound,Bad timing
+inboundL2,lost,50000,45,Rival A,SaaS,inbound,Bad timing
+inboundL3,lost,50000,45,Rival A,SaaS,inbound,Bad timing
+inboundL4,lost,50000,45,Rival A,SaaS,inbound,Bad timing
+eventsW0,won,50000,40,Rival A,SaaS,events,
+eventsW1,won,50000,40,Rival A,SaaS,events,
+eventsW2,won,50000,40,Rival A,SaaS,events,
+eventsW3,won,50000,40,Rival A,SaaS,events,
+eventsW4,won,50000,40,Rival A,SaaS,events,
+eventsW5,won,50000,40,Rival A,SaaS,events,
+eventsL0,lost,50000,45,Rival A,SaaS,events,Bad timing
+eventsL1,lost,50000,45,Rival A,SaaS,events,Bad timing
+eventsL2,lost,50000,45,Rival A,SaaS,events,Bad timing
+eventsL3,lost,50000,45,Rival A,SaaS,events,Bad timing

@@ -1,0 +1,57 @@
+subparts:
+  Subpart_B_Management_Responsibility:
+    quality_policy_signed: true
+    quality_objectives_measurable: true
+    annual_management_review: true
+    management_representative_appointed: true
+    internal_audit_schedule_followed: true
+  Subpart_C_Design_Controls:
+    design_planning_per_project: true
+    design_inputs_documented: true
+    design_outputs_traceable: true
+    design_reviews_at_stages: true
+    design_verification_documented: true
+    design_validation_documented: true
+    design_transfer_controlled: true
+    design_changes_controlled: true
+    dhf_complete_per_device: true
+  Subpart_D_Document_Controls:
+    document_approval_procedure: true
+    documents_approved_before_issue: true
+    obsolete_documents_removed: true
+    document_changes_controlled: true
+  Subpart_E_Purchasing_Controls:
+    supplier_qualification_process: true
+    per_supplier_records: true
+    supplier_agreements_signed: true
+    annual_supplier_evaluation: true
+  Subpart_G_Production_Process_Controls:
+    process_validation_complete: true
+    equipment_calibration_current: true
+    equipment_pm_current: true
+    environmental_monitoring: true
+  Subpart_I_Nonconforming_Product:
+    nonconforming_identification: true
+    disposition_documented: true
+    authority_matrix: true
+  Subpart_J_CAPA:
+    capa_log_current: true
+    rca_per_capa: true
+    corrective_action_completed: true
+    effectiveness_verification_per_capa: true
+    capa_trend_analysis: true
+  Subpart_M_Records:
+    dmr_per_device_complete: true
+    dhr_per_lot_complete: true
+    records_retention_policy: true
+    records_accessible_for_inspection: true
+  MDR_Compliance:
+    mdr_procedure_documented: true
+    reportable_events_identified: true
+    5_day_reporting_capability: true
+    30_day_reporting_capability: true
+  Complaint_Handling:
+    complaint_log_current: true
+    investigation_per_complaint: true
+    mdr_review_per_complaint: true
+    complaint_trend_analysis: true

@@ -484,20 +484,67 @@ CSF_FUNCTIONS = {
 }
 
 
+class InputError(Exception):
+    """Unusable input (exit code 2)."""
+
+
+def _norm(c: str) -> str:
+    return c.strip().lower()
+
+
+def resolve_categories(source: str, controls: list[str]) -> tuple[list[str], list[str]]:
+    """Return (CSF category ids, unmatched controls) for controls of the source framework."""
+    cats: list[str] = []
+    unmatched: list[str] = []
+    for ctrl in controls:
+        if source == "nist-csf":
+            hit = [c for c in CONTROL_MAPPINGS if c.lower() == _norm(ctrl)]
+        else:
+            hit = [c for c, d in CONTROL_MAPPINGS.items()
+                   if _norm(ctrl) in [_norm(x) for x in d.get(source, {}).get("controls", [])]]
+        if not hit:
+            unmatched.append(ctrl)
+        for h in hit:
+            if h not in cats:
+                cats.append(h)
+    return cats, unmatched
+
+
+def _unmatched_fix(ctrl: str, source: str) -> str:
+    owners = [FRAMEWORK_NAMES[fw] for fw in ("iso27001", "soc2", "hipaa", "pci-dss")
+              if fw != source and any(_norm(ctrl) in [_norm(x) for x in d.get(fw, {}).get("controls", [])]
+                                      for d in CONTROL_MAPPINGS.values())]
+    if owners:
+        return f"'{ctrl}' belongs to {owners[0]}; rerun with --source-framework for that framework"
+    return (f"'{ctrl}' is not in this tool's mapping table for {FRAMEWORK_NAMES.get(source, source)}; "
+            f"check the id or map it by hand using references/framework-reference.md")
+
+
 def generate_mapping(
     target_framework: str,
     filter_functions: list[str] | None = None,
+    source_framework: str = "nist-csf",
+    source_controls: list[str] | None = None,
 ) -> dict:
-    """Generate control mapping from NIST CSF to target framework."""
+    """Map source-framework controls (or all CSF categories) to the target framework."""
     mappings: list[dict] = []
     overlap_analysis: dict[str, list[str]] = {}
+    unmatched: list[str] = []
+    wanted: list[str] | None = None
+    if source_controls:
+        wanted, unmatched = resolve_categories(source_framework, source_controls)
 
     for cat_id, cat_data in CONTROL_MAPPINGS.items():
         func = cat_data["function"]
         if filter_functions and func not in filter_functions:
             continue
+        if wanted is not None and cat_id not in wanted:
+            continue
 
-        target_data = cat_data.get(target_framework)
+        if target_framework == "nist-csf":
+            target_data = {"controls": [cat_id], "description": cat_data["name"]}
+        else:
+            target_data = cat_data.get(target_framework)
         if not target_data:
             continue
 
@@ -509,26 +556,35 @@ def generate_mapping(
             "target_controls": target_data["controls"],
             "target_description": target_data["description"],
         }
+        if source_controls and source_framework != "nist-csf":
+            mapping["source_controls"] = [
+                c for c in source_controls
+                if _norm(c) in [_norm(x) for x in cat_data.get(source_framework, {}).get("controls", [])]
+            ]
         mappings.append(mapping)
 
-        # Track control overlaps
         for ctrl in target_data["controls"]:
             overlap_analysis.setdefault(ctrl, []).append(cat_id)
 
-    # Identify controls that satisfy multiple CSF categories
     overlaps = {
         ctrl: cats for ctrl, cats in overlap_analysis.items() if len(cats) > 1
     }
 
-    return {
-        "source_framework": "NIST CSF 2.0",
+    result = {
+        "source_framework": FRAMEWORK_NAMES.get(source_framework, source_framework),
         "target_framework": FRAMEWORK_NAMES.get(target_framework, target_framework),
         "generated": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
+        "controls_read": len(source_controls or []),
         "total_mappings": len(mappings),
         "mappings": mappings,
+        "unmatched_controls": [{"control": c, "fix": _unmatched_fix(c, source_framework)} for c in unmatched],
         "control_overlaps": overlaps,
         "overlap_summary": f"{len(overlaps)} target controls satisfy multiple CSF categories",
     }
+    result["verdict"] = (
+        "PASS" if not unmatched else f"FIX {len(unmatched)} unmatched controls: {', '.join(unmatched)}"
+    )
+    return result
 
 
 def generate_unified_matrix(filter_functions: list[str] | None = None) -> dict:
@@ -576,6 +632,7 @@ def generate_unified_matrix(filter_functions: list[str] | None = None) -> dict:
         "total_categories": len(matrix),
         "matrix": matrix,
         "coverage_analysis": coverage,
+        "verdict": "PASS",
     }
 
 
@@ -621,6 +678,27 @@ def format_markdown(result: dict) -> str:
             lines.append(f"| {ctrl} | {', '.join(cats)} |")
         lines.append("")
 
+    for u in result.get("unmatched_controls", []):
+        lines.append(f"- UNMATCHED `{u['control']}`: {u['fix']}")
+    return "\n".join(lines)
+
+
+def format_text(result: dict) -> str:
+    """Plain text with verdict."""
+    if "matrix" in result:
+        lines = [f"Unified matrix: {result['total_categories']} CSF categories x {len(result['target_frameworks'])} frameworks"]
+        for fw, cov in result["coverage_analysis"].items():
+            lines.append(f"  {fw}: {cov['mapped_categories']}/{cov['total_categories']} categories mapped")
+    else:
+        lines = [f"{result['source_framework']} -> {result['target_framework']}: "
+                 f"{result['total_mappings']} CSF categories, {result['controls_read']} source controls read"]
+        for m in result["mappings"]:
+            src = f" [from {', '.join(m['source_controls'])}]" if m.get("source_controls") else ""
+            lines.append(f"  {m['csf_category']} {m['csf_category_name']}: {', '.join(m['target_controls'])}{src}")
+        for u in result["unmatched_controls"]:
+            lines.append(f"  UNMATCHED {u['control']}. Fix: {u['fix']}")
+        lines.append(result["overlap_summary"])
+    lines.append(result["verdict"])
     return "\n".join(lines)
 
 
@@ -668,63 +746,109 @@ def _format_unified_markdown(result: dict) -> str:
 def write_output(result: dict, output_path: str | None, fmt: str) -> None:
     """Write results to file or stdout."""
     if fmt == "markdown":
-        content = format_markdown(result)
-    else:
+        content = format_markdown(result) + "\n\n" + result["verdict"] + "\n"
+    elif fmt == "json":
         content = json.dumps(result, indent=2)
+    else:
+        content = format_text(result)
 
     if output_path:
-        with open(output_path, "w") as f:
+        with open(output_path, "w", encoding="utf-8") as f:
             f.write(content)
         print(f"Mapping written to {output_path}", file=sys.stderr)
+        print(result["verdict"])
     else:
         print(content)
 
 
-def main() -> None:
+def read_controls(inline: str | None, path: str | None) -> list[str]:
+    """Collect control ids from --controls and/or a file (one per line or comma separated)."""
+    out: list[str] = []
+    if inline:
+        out += [c.strip() for c in inline.split(",") if c.strip()]
+    if path:
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                text = f.read()
+        except (OSError, UnicodeDecodeError) as e:
+            raise InputError(f"cannot read {path}: {e}")
+        for line in text.replace(",", "\n").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#"):
+                out.append(line)
+    return out
+
+
+def main() -> int:
     parser = argparse.ArgumentParser(
-        description="NIST CSF 2.0 Control Mapper — map CSF categories to other compliance frameworks"
+        description="NIST CSF 2.0 Control Mapper: map controls between CSF 2.0 and ISO 27001:2022, SOC 2, "
+                    "HIPAA, PCI-DSS v4.0. With --controls/--input, maps only the controls you list "
+                    "(from --source-framework). Exit 0 = all controls matched, 1 = unmatched controls, "
+                    "2 = unusable input."
     )
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT",
+                        help="File of source control ids, one per line or comma separated (same as --input)")
+    parser.add_argument("--input", "-i", help="File of source control ids")
+    parser.add_argument("--controls", "-c", help="Comma-separated source control ids (e.g. A.5.1,A.8.2 or GV.OC,PR.AA)")
     parser.add_argument(
         "--source-framework", "-s", default="nist-csf",
-        help="Source framework (default: nist-csf)"
+        choices=["nist-csf", "iso27001", "soc2", "hipaa", "pci-dss"],
+        help="Framework the listed controls belong to (default: nist-csf)"
     )
     parser.add_argument(
         "--target-framework", "-t", required=True,
-        choices=["iso27001", "soc2", "hipaa", "pci-dss", "all"],
-        help="Target framework to map to (or 'all' for unified matrix)"
+        choices=["nist-csf", "iso27001", "soc2", "hipaa", "pci-dss", "all"],
+        help="Target framework to map to ('all' for the unified matrix; 'nist-csf' to find CSF categories)"
     )
+    parser.add_argument("--output", "-o", help="Output file path (stdout if not specified)")
     parser.add_argument(
-        "--output", "-o",
-        help="Output file path (stdout if not specified)"
+        "--format", "-f", choices=["text", "json", "markdown"], default="text",
+        help="Output format (default: text)"
     )
-    parser.add_argument(
-        "--format", "-f", choices=["json", "markdown"], default="json",
-        help="Output format (default: json)"
-    )
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument(
         "--functions",
         help="Comma-separated list of CSF functions to include (e.g., GOVERN,PROTECT)"
     )
 
     args = parser.parse_args()
-
-    filter_functions = None
-    if args.functions:
-        filter_functions = [f.strip().upper() for f in args.functions.split(",")]
-        valid_functions = set(CSF_FUNCTIONS.keys())
-        invalid = [f for f in filter_functions if f not in valid_functions]
-        if invalid:
-            print(f"Error: Unknown functions: {', '.join(invalid)}", file=sys.stderr)
-            print(f"Valid functions: {', '.join(valid_functions)}", file=sys.stderr)
-            sys.exit(1)
-
-    if args.target_framework == "all":
-        result = generate_unified_matrix(filter_functions)
-    else:
-        result = generate_mapping(args.target_framework, filter_functions)
-
-    write_output(result, args.output, args.format)
+    if args.json:
+        args.format = "json"
+    try:
+        controls = read_controls(args.controls, args.input or args.input_pos)
+        if (args.input or args.input_pos or args.controls) and not controls:
+            raise InputError("no control ids found in the input")
+        filter_functions = None
+        if args.functions:
+            filter_functions = [f.strip().upper() for f in args.functions.split(",")]
+            invalid = [f for f in filter_functions if f not in CSF_FUNCTIONS]
+            if invalid:
+                raise InputError(f"unknown functions: {', '.join(invalid)} (valid: {', '.join(CSF_FUNCTIONS)})")
+        if args.target_framework == args.source_framework:
+            raise InputError("source and target framework are the same")
+        if args.target_framework == "all":
+            if controls:
+                raise InputError("--target-framework all builds the full matrix and cannot take a control list")
+            if args.source_framework != "nist-csf":
+                raise InputError("--target-framework all requires --source-framework nist-csf")
+            result = generate_unified_matrix(filter_functions)
+        else:
+            if args.source_framework != "nist-csf" and args.target_framework != "nist-csf" and not controls:
+                raise InputError("mapping from a non-CSF source needs --controls or an input file")
+            result = generate_mapping(args.target_framework, filter_functions,
+                                      args.source_framework, controls)
+        if not result.get("matrix") and result["total_mappings"] == 0 and not result.get("unmatched_controls"):
+            raise InputError("nothing to map for this combination")
+    except InputError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 2
+    try:
+        write_output(result, args.output, args.format)
+    except OSError as e:
+        print(f"Error: cannot write {args.output}: {e.strerror or e}", file=sys.stderr)
+        return 2
+    return 0 if result["verdict"] == "PASS" else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

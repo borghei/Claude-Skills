@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Ml Ops Engineer - Claude Skills</title>
-  <meta name="description" content="MLOps across model deployment, ML pipelines, monitoring, and feature stores. Use when deploying models to production, building training pipelines, setting up drift detection, configuring feature store">
+  <meta name="description" content="MLOps across model deployment, ML pipelines, monitoring, and feature stores, with three offline tools: a PSI/KS drift check on two CSV files, a pipeline definition validator, and a local model registr">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/data-analytics/ml-ops-engineer.html">
   <meta property="og:title" content="Ml Ops Engineer - Claude Skills">
-  <meta property="og:description" content="MLOps across model deployment, ML pipelines, monitoring, and feature stores. Use when deploying models to production, building training pipelines, setting up drift detection, configuring feature store">
+  <meta property="og:description" content="MLOps across model deployment, ML pipelines, monitoring, and feature stores, with three offline tools: a PSI/KS drift check on two CSV files, a pipeline definition validator, and a local model registr">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/data-analytics/ml-ops-engineer.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Ml Ops Engineer", "description": "MLOps across model deployment, ML pipelines, monitoring, and feature stores. Use when deploying models to production, building training pipelines, setting up drift detection, configuring feature stores, or automating ML CI/CD workflows.", "applicationCategory": "Data Analytics", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/data-analytics/ml-ops-engineer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Ml Ops Engineer", "description": "MLOps across model deployment, ML pipelines, monitoring, and feature stores, with three offline tools: a PSI/KS drift check on two CSV files, a pipeline definition validator, and a local model registry with regression-aware version comparison. Use when deploying models to production, validating a training pipeline definition, checking a production dataset for drift against training data, promoting or comparing model versions, setting up a feature store, or automating ML CI/CD workflows.", "applicationCategory": "Data Analytics", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/data-analytics/ml-ops-engineer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Ml Ops Engineer</h1>
-    <p class="page-subtitle">MLOps across model deployment, ML pipelines, monitoring, and feature stores. Use when deploying models to production, building training pipelines, setting up drift detection, configuring feature stores, or automating ML CI/CD workflows.</p>
+    <p class="page-subtitle">MLOps across model deployment, ML pipelines, monitoring, and feature stores, with three offline tools: a PSI/KS drift check on two CSV files, a pipeline definition validator, and a local model registry with regression-aware version comparison. Use when deploying models to production, validating a training pipeline definition, checking a production dataset for drift against training data, promoting or comparing model versions, setting up a feature store, or automating ML CI/CD workflows.</p>
     <div class="badge-bar"><span class="badge badge-domain">Data Analytics</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">mlops</span><span class="tag">deployment</span><span class="tag">pipelines</span><span class="tag">monitoring</span><span class="tag">feature-store</span></div>
   </div>
@@ -393,9 +395,13 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Ml Ops Engineer (Data Analytics domain).
 
-MLOps across model deployment, ML pipelines, monitoring, and feature stores. Use when deploying models to production, building training pipelines, setting up drift detection, configuring feature stores, or automating ML CI/CD workflows.
+MLOps across model deployment, ML pipelines, monitoring, and feature stores, with three offline tools: a PSI/KS drift check on two CSV files, a pipeline definition validator, and a local model registry with regression-aware version comparison. Use when deploying models to production, validating a training pipeline definition, checking a production dataset for drift against training data, promoting or comparing model versions, setting up a feature store, or automating ML CI/CD workflows.
 
 The agent operates as a senior MLOps engineer, deploying models to production, orchestrating training pipelines, monitoring model health, managing feature stores, and automating ML CI/CD. Before deploying, settle the inputs below. When one is missing or vague and would change the result, ask about i
+
+## Your Key Capabilities
+- Exit codes
+- Tool Reference
 
 ## Frameworks &amp; Templates You Know
 - template:
@@ -418,9 +424,13 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Ml Ops Engineer (Data Analytics domain).
 
-MLOps across model deployment, ML pipelines, monitoring, and feature stores. Use when deploying models to production, building training pipelines, setting up drift detection, configuring feature stores, or automating ML CI/CD workflows.
+MLOps across model deployment, ML pipelines, monitoring, and feature stores, with three offline tools: a PSI/KS drift check on two CSV files, a pipeline definition validator, and a local model registry with regression-aware version comparison. Use when deploying models to production, validating a training pipeline definition, checking a production dataset for drift against training data, promoting or comparing model versions, setting up a feature store, or automating ML CI/CD workflows.
 
 The agent operates as a senior MLOps engineer, deploying models to production, orchestrating training pipelines, monitoring model health, managing feature stores, and automating ML CI/CD. Before deploying, settle the inputs below. When one is missing or vague and would change the result, ask about i
+
+## Your Key Capabilities
+- Exit codes
+- Tool Reference
 
 ## Frameworks &amp; Templates You Know
 - template:
@@ -606,8 +616,9 @@ ALERT_RULES = {
     &quot;latency_p99&quot;:    {&quot;threshold&quot;: 200,  &quot;severity&quot;: &quot;warning&quot;,  &quot;msg&quot;: &quot;P99 latency exceeded 200 ms&quot;},
     &quot;error_rate&quot;:     {&quot;threshold&quot;: 0.01, &quot;severity&quot;: &quot;critical&quot;, &quot;msg&quot;: &quot;Error rate exceeded 1%&quot;},
     &quot;accuracy_drop&quot;:  {&quot;threshold&quot;: 0.05, &quot;severity&quot;: &quot;critical&quot;, &quot;msg&quot;: &quot;Accuracy dropped &gt; 5%&quot;},
-    &quot;drift_score&quot;:    {&quot;threshold&quot;: 0.15, &quot;severity&quot;: &quot;warning&quot;,  &quot;msg&quot;: &quot;Feature drift detected&quot;},
+    &quot;drift_score&quot;:    {&quot;threshold&quot;: 0.2,  &quot;severity&quot;: &quot;warning&quot;,  &quot;msg&quot;: &quot;Feature drift detected (PSI)&quot;},
 }
+# Starting points (heuristics, not benchmarks): tune each against your own SLA and baseline.
 ```
 
 ## Feature Store (Feast)
@@ -673,31 +684,55 @@ For extended pipeline examples (Kubeflow, Airflow DAGs, full CI/CD workflows), s
 
 ## Scripts
 
+Python standard library only, no network. Run from the skill folder; `--format text|json` on every tool (`--json` is an alias).
+
 ```bash
-python scripts/model_registry.py register --name fraud_detector --version v2.3 --metrics &#x27;{&quot;f1&quot;:0.91,&quot;auc&quot;:0.95}&#x27; --params &#x27;{&quot;n_estimators&quot;:200}&#x27;
-python scripts/model_registry.py promote --name fraud_detector --version v2.3 --stage production
-python scripts/model_registry.py list --stage production --json
-python scripts/model_registry.py compare --name fraud_detector --versions v2.2 v2.3
-python scripts/drift_detector.py --reference train_data.csv --current prod_data.csv
-python scripts/drift_detector.py --reference baseline.csv --current latest.csv --threshold 0.1 --json
-python scripts/pipeline_validator.py --pipeline pipeline.json --strict
-python scripts/pipeline_validator.py --pipeline pipeline.json --json
+python3 scripts/drift_detector.py --reference assets/reference.csv --current assets/current_drifted.csv
+python3 scripts/pipeline_validator.py assets/flawed_pipeline.json --strict
+python3 scripts/model_registry.py --registry assets/sample_registry.json compare --name fraud_detector --versions v1 v2 v3
+python3 scripts/model_registry.py --registry my_registry.json register --name fraud_detector --version v4 --metrics &#x27;{&quot;f1&quot;:0.92}&#x27;
+python3 scripts/model_registry.py --registry my_registry.json promote --name fraud_detector --version v4 --stage production
+python3 scripts/model_registry.py --registry my_registry.json list --stage production --format json
 ```
 
-## Tool Reference
+Real output of the first command (excerpt):
+
+```
+Read 200 reference rows and 200 current rows; checked 3 feature(s), PSI threshold 0.2
+Feature                 Type               PSI       KS  Drifted
+plan                    categorical     4.2205        -  YES
+age                     numeric         2.4647   0.5550  YES
+income                  numeric         0.0379   0.0550  no
+  ! &#x27;age&#x27; PSI 2.4647 &gt;= 0.2; mean 40.5005 -&gt; 52.013, KS 0.555 (5% critical 0.1358)
+    fix: Check the upstream source for a unit/scale or filter change; ...
+
+FIX 2 of 3 feature(s) drifted (66.7%)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no feature drifted / no pipeline errors or warnings / registry action done or no regression |
+| 1 | Findings: a drifted or missing feature; a pipeline error or warning; `compare` found the newest version worse than an earlier one |
+| 2 | Unusable input: missing, unreadable, empty or malformed file; invalid JSON; unknown column, model or version; duplicate version; bad stage. One `BLOCKED: ...` line on stderr, never a traceback |
+
+### Tool Reference
 
 | Tool | Purpose | Key Flags |
 |------|---------|-----------|
-| `model_registry.py` | Register, promote, list, and compare model versions with metrics, parameters, and lifecycle stages | `register --name --version --metrics --params`, `promote --stage`, `list`, `compare --versions`, `--json` |
-| `drift_detector.py` | Detect data/model drift between reference and current datasets using KS statistic, PSI, and chi-square | `--reference &lt;csv&gt;`, `--current &lt;csv&gt;`, `--columns`, `--threshold`, `--json` |
-| `pipeline_validator.py` | Validate ML pipeline definitions for completeness, stage ordering, evaluation gates, and rollback config | `--pipeline &lt;json&gt;`, `--strict`, `--json` |
+| `model_registry.py` | Register, promote, list and compare model versions in a local JSON file; promotion to production archives the previous production version | `--registry &lt;file&gt;`, `register --name --version --metrics --params`, `promote --stage`, `list`, `compare --versions &lt;oldest..newest&gt; [--lower-better m]` |
+| `drift_detector.py` | PSI per feature (numeric: 10 equal-width bins; categorical: category shares) plus the KS statistic with its 5% critical value; flags missing columns and new categories | `--reference &lt;csv&gt;`, `--current &lt;csv&gt;`, `--columns`, `--threshold` (PSI, default 0.2) |
+| `pipeline_validator.py` | Checks stage types and order, unresolved inputs, evaluation gate, rollback, cron schedule, notifications; every finding carries a fix | `&lt;pipeline.json&gt;`, `--strict`, top-level `&quot;external_inputs&quot;` for data from outside the pipeline |
+
+Heuristics, not tests: the PSI bands (below 0.1 stable, 0.1-0.2 moderate, 0.2 and above significant) are a long-standing credit-risk rule of thumb; PSI is unreliable below about 30 rows a side (the tool warns). `compare` treats metrics containing loss, error, rmse, mae, mse, latency, drift or fpr as lower-is-better; override with `--lower-better`.
 
 ## Troubleshooting
 
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
 | Model latency exceeds P99 SLA (&gt; 200 ms) | Model is too large, input preprocessing is slow, or pod resources are undersized | Profile the serving endpoint; consider model distillation, input caching, or increasing CPU/memory limits |
-| `drift_detector.py` flags all features as drifted | Threshold is too low or the reference data is from a different time period than expected | Increase the threshold (try 0.15-0.2) or regenerate the reference dataset from a more representative window |
+| `drift_detector.py` flags all features as drifted | Threshold is too low or the reference data is from a different time period than expected | Raise `--threshold` above the 0.2 default only with a stated reason or regenerate the reference dataset from a more representative window |
 | Pipeline fails at the evaluation gate | Model accuracy dropped below the configured threshold | Check for data quality issues upstream; compare feature distributions with `drift_detector.py`; retrain with fresh data |
 | Model registry shows &quot;already registered&quot; error | The exact name + version combination was previously registered | Use a new version string (e.g., v2.3.1) or remove the old entry if it was a test |
 | Kubernetes pods crash-loop on model server | OOM kill due to model size exceeding memory limits, or health check timeout too short | Increase `resources.limits.memory`; extend `initialDelaySeconds` on readiness probe for large models |
@@ -707,7 +742,7 @@ python scripts/pipeline_validator.py --pipeline pipeline.json --json
 ## Success Criteria
 
 - All production models are registered in the model registry with version, metrics, and parameters before serving traffic.
-- Drift detection runs on a scheduled cadence (at least weekly) with alerts when PSI &gt; 0.2 or KS &gt; 0.15.
+- Drift detection runs on a scheduled cadence (at least weekly) with alerts when PSI &gt;= 0.2 (heuristic; tune per feature).
 - ML pipelines pass `pipeline_validator.py --strict` with zero errors before deployment.
 - Model serving latency stays within SLA: P50 &lt; 50 ms, P95 &lt; 100 ms, P99 &lt; 200 ms.
 - Every model promotion to production automatically archives the previous production version.
@@ -720,7 +755,7 @@ python scripts/pipeline_validator.py --pipeline pipeline.json --json
 
 **Out of scope:** Model architecture design and algorithm selection (see data-scientist), raw data ingestion pipelines, BI dashboard development, and business strategy.
 
-**Limitations:** The Python tools use only the Python standard library. `drift_detector.py` computes KS statistic and PSI using approximations suitable for most distributions but does not support multivariate drift detection or Evidently/Alibi Detect integration. `model_registry.py` stores state in a local JSON file -- for production use, integrate with MLflow Model Registry or a similar platform. `pipeline_validator.py` validates structure and conventions but does not execute pipeline stages.
+**Limitations:** The Python tools use only the Python standard library. `drift_detector.py` computes PSI and the KS statistic per feature but does not support multivariate drift detection or Evidently/Alibi Detect integration. `model_registry.py` stores state in a local JSON file -- for production use, integrate with MLflow Model Registry or a similar platform. `pipeline_validator.py` validates structure and conventions but does not execute pipeline stages.
 
 ## Integration Points
 
@@ -756,7 +791,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Ml Ops Engineer&quot;**
-   - Description: &quot;MLOps across model deployment, ML pipelines, monitoring, and feature stores. Use when deploying models to production, building training pipelines, setting up drift detection, configuring feature stores, or automating ML CI/CD workflows.&quot;
+   - Description: &quot;MLOps across model deployment, ML pipelines, monitoring, and feature stores, with three offline tools: a PSI/KS drift check on two CSV files, a pipeline definition validator, and a local model registry with regression-aware version comparison. Use when deploying models to production, validating a training pipeline definition, checking a production dataset for drift against training data, promoting or comparing model versions, setting up a feature store, or automating ML CI/CD workflows.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -934,8 +969,9 @@ ALERT_RULES = {
     &quot;latency_p99&quot;:    {&quot;threshold&quot;: 200,  &quot;severity&quot;: &quot;warning&quot;,  &quot;msg&quot;: &quot;P99 latency exceeded 200 ms&quot;},
     &quot;error_rate&quot;:     {&quot;threshold&quot;: 0.01, &quot;severity&quot;: &quot;critical&quot;, &quot;msg&quot;: &quot;Error rate exceeded 1%&quot;},
     &quot;accuracy_drop&quot;:  {&quot;threshold&quot;: 0.05, &quot;severity&quot;: &quot;critical&quot;, &quot;msg&quot;: &quot;Accuracy dropped &gt; 5%&quot;},
-    &quot;drift_score&quot;:    {&quot;threshold&quot;: 0.15, &quot;severity&quot;: &quot;warning&quot;,  &quot;msg&quot;: &quot;Feature drift detected&quot;},
+    &quot;drift_score&quot;:    {&quot;threshold&quot;: 0.2,  &quot;severity&quot;: &quot;warning&quot;,  &quot;msg&quot;: &quot;Feature drift detected (PSI)&quot;},
 }
+# Starting points (heuristics, not benchmarks): tune each against your own SLA and baseline.
 ```
 
 ## Feature Store (Feast)
@@ -1001,31 +1037,55 @@ For extended pipeline examples (Kubeflow, Airflow DAGs, full CI/CD workflows), s
 
 ## Scripts
 
+Python standard library only, no network. Run from the skill folder; `--format text|json` on every tool (`--json` is an alias).
+
 ```bash
-python scripts/model_registry.py register --name fraud_detector --version v2.3 --metrics &#x27;{&quot;f1&quot;:0.91,&quot;auc&quot;:0.95}&#x27; --params &#x27;{&quot;n_estimators&quot;:200}&#x27;
-python scripts/model_registry.py promote --name fraud_detector --version v2.3 --stage production
-python scripts/model_registry.py list --stage production --json
-python scripts/model_registry.py compare --name fraud_detector --versions v2.2 v2.3
-python scripts/drift_detector.py --reference train_data.csv --current prod_data.csv
-python scripts/drift_detector.py --reference baseline.csv --current latest.csv --threshold 0.1 --json
-python scripts/pipeline_validator.py --pipeline pipeline.json --strict
-python scripts/pipeline_validator.py --pipeline pipeline.json --json
+python3 scripts/drift_detector.py --reference assets/reference.csv --current assets/current_drifted.csv
+python3 scripts/pipeline_validator.py assets/flawed_pipeline.json --strict
+python3 scripts/model_registry.py --registry assets/sample_registry.json compare --name fraud_detector --versions v1 v2 v3
+python3 scripts/model_registry.py --registry my_registry.json register --name fraud_detector --version v4 --metrics &#x27;{&quot;f1&quot;:0.92}&#x27;
+python3 scripts/model_registry.py --registry my_registry.json promote --name fraud_detector --version v4 --stage production
+python3 scripts/model_registry.py --registry my_registry.json list --stage production --format json
 ```
 
-## Tool Reference
+Real output of the first command (excerpt):
+
+```
+Read 200 reference rows and 200 current rows; checked 3 feature(s), PSI threshold 0.2
+Feature                 Type               PSI       KS  Drifted
+plan                    categorical     4.2205        -  YES
+age                     numeric         2.4647   0.5550  YES
+income                  numeric         0.0379   0.0550  no
+  ! &#x27;age&#x27; PSI 2.4647 &gt;= 0.2; mean 40.5005 -&gt; 52.013, KS 0.555 (5% critical 0.1358)
+    fix: Check the upstream source for a unit/scale or filter change; ...
+
+FIX 2 of 3 feature(s) drifted (66.7%)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no feature drifted / no pipeline errors or warnings / registry action done or no regression |
+| 1 | Findings: a drifted or missing feature; a pipeline error or warning; `compare` found the newest version worse than an earlier one |
+| 2 | Unusable input: missing, unreadable, empty or malformed file; invalid JSON; unknown column, model or version; duplicate version; bad stage. One `BLOCKED: ...` line on stderr, never a traceback |
+
+### Tool Reference
 
 | Tool | Purpose | Key Flags |
 |------|---------|-----------|
-| `model_registry.py` | Register, promote, list, and compare model versions with metrics, parameters, and lifecycle stages | `register --name --version --metrics --params`, `promote --stage`, `list`, `compare --versions`, `--json` |
-| `drift_detector.py` | Detect data/model drift between reference and current datasets using KS statistic, PSI, and chi-square | `--reference &lt;csv&gt;`, `--current &lt;csv&gt;`, `--columns`, `--threshold`, `--json` |
-| `pipeline_validator.py` | Validate ML pipeline definitions for completeness, stage ordering, evaluation gates, and rollback config | `--pipeline &lt;json&gt;`, `--strict`, `--json` |
+| `model_registry.py` | Register, promote, list and compare model versions in a local JSON file; promotion to production archives the previous production version | `--registry &lt;file&gt;`, `register --name --version --metrics --params`, `promote --stage`, `list`, `compare --versions &lt;oldest..newest&gt; [--lower-better m]` |
+| `drift_detector.py` | PSI per feature (numeric: 10 equal-width bins; categorical: category shares) plus the KS statistic with its 5% critical value; flags missing columns and new categories | `--reference &lt;csv&gt;`, `--current &lt;csv&gt;`, `--columns`, `--threshold` (PSI, default 0.2) |
+| `pipeline_validator.py` | Checks stage types and order, unresolved inputs, evaluation gate, rollback, cron schedule, notifications; every finding carries a fix | `&lt;pipeline.json&gt;`, `--strict`, top-level `&quot;external_inputs&quot;` for data from outside the pipeline |
+
+Heuristics, not tests: the PSI bands (below 0.1 stable, 0.1-0.2 moderate, 0.2 and above significant) are a long-standing credit-risk rule of thumb; PSI is unreliable below about 30 rows a side (the tool warns). `compare` treats metrics containing loss, error, rmse, mae, mse, latency, drift or fpr as lower-is-better; override with `--lower-better`.
 
 ## Troubleshooting
 
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
 | Model latency exceeds P99 SLA (&gt; 200 ms) | Model is too large, input preprocessing is slow, or pod resources are undersized | Profile the serving endpoint; consider model distillation, input caching, or increasing CPU/memory limits |
-| `drift_detector.py` flags all features as drifted | Threshold is too low or the reference data is from a different time period than expected | Increase the threshold (try 0.15-0.2) or regenerate the reference dataset from a more representative window |
+| `drift_detector.py` flags all features as drifted | Threshold is too low or the reference data is from a different time period than expected | Raise `--threshold` above the 0.2 default only with a stated reason or regenerate the reference dataset from a more representative window |
 | Pipeline fails at the evaluation gate | Model accuracy dropped below the configured threshold | Check for data quality issues upstream; compare feature distributions with `drift_detector.py`; retrain with fresh data |
 | Model registry shows &quot;already registered&quot; error | The exact name + version combination was previously registered | Use a new version string (e.g., v2.3.1) or remove the old entry if it was a test |
 | Kubernetes pods crash-loop on model server | OOM kill due to model size exceeding memory limits, or health check timeout too short | Increase `resources.limits.memory`; extend `initialDelaySeconds` on readiness probe for large models |
@@ -1035,7 +1095,7 @@ python scripts/pipeline_validator.py --pipeline pipeline.json --json
 ## Success Criteria
 
 - All production models are registered in the model registry with version, metrics, and parameters before serving traffic.
-- Drift detection runs on a scheduled cadence (at least weekly) with alerts when PSI &gt; 0.2 or KS &gt; 0.15.
+- Drift detection runs on a scheduled cadence (at least weekly) with alerts when PSI &gt;= 0.2 (heuristic; tune per feature).
 - ML pipelines pass `pipeline_validator.py --strict` with zero errors before deployment.
 - Model serving latency stays within SLA: P50 &lt; 50 ms, P95 &lt; 100 ms, P99 &lt; 200 ms.
 - Every model promotion to production automatically archives the previous production version.
@@ -1048,7 +1108,7 @@ python scripts/pipeline_validator.py --pipeline pipeline.json --json
 
 **Out of scope:** Model architecture design and algorithm selection (see data-scientist), raw data ingestion pipelines, BI dashboard development, and business strategy.
 
-**Limitations:** The Python tools use only the Python standard library. `drift_detector.py` computes KS statistic and PSI using approximations suitable for most distributions but does not support multivariate drift detection or Evidently/Alibi Detect integration. `model_registry.py` stores state in a local JSON file -- for production use, integrate with MLflow Model Registry or a similar platform. `pipeline_validator.py` validates structure and conventions but does not execute pipeline stages.
+**Limitations:** The Python tools use only the Python standard library. `drift_detector.py` computes PSI and the KS statistic per feature but does not support multivariate drift detection or Evidently/Alibi Detect integration. `model_registry.py` stores state in a local JSON file -- for production use, integrate with MLflow Model Registry or a similar platform. `pipeline_validator.py` validates structure and conventions but does not execute pipeline stages.
 
 ## Integration Points
 
@@ -1084,7 +1144,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Ml Ops Engineer&quot;**
-   - Description: &quot;MLOps across model deployment, ML pipelines, monitoring, and feature stores. Use when deploying models to production, building training pipelines, setting up drift detection, configuring feature stores, or automating ML CI/CD workflows.&quot;
+   - Description: &quot;MLOps across model deployment, ML pipelines, monitoring, and feature stores, with three offline tools: a PSI/KS drift check on two CSV files, a pipeline definition validator, and a local model registry with regression-aware version comparison. Use when deploying models to production, validating a training pipeline definition, checking a production dataset for drift against training data, promoting or comparing model versions, setting up a feature store, or automating ML CI/CD workflows.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1145,7 +1205,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python data-analytics/ml-ops-engineer/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Data Analytics</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/analytics-engineer.html" class="skill-card" style="text-decoration:none"><h3>Analytics Engineer</h3><p>Analytics engineering across data modeling, dbt, transformation, and semantic layers. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/business-intelligence.html" class="skill-card" style="text-decoration:none"><h3>Business Intelligence</h3><p>Business intelligence across dashboard design, visualization, and reporting automation. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/data-analyst.html" class="skill-card" style="text-decoration:none"><h3>Data Analyst</h3><p>Data analysis across SQL, visualization, statistics, and reporting. Use when writing SQL...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/data-scientist.html" class="skill-card" style="text-decoration:none"><h3>Data Scientist</h3><p>Data science across machine learning, statistical modeling, and experimentation. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/statistical-analyst.html" class="skill-card" style="text-decoration:none"><h3>Statistical Analyst</h3><p>Applied statistics for business and product questions — test selection, assumption checks, power...</p></a></div>
+  <h2>Related Skills in Data Analytics</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/analytics-engineer.html" class="skill-card" style="text-decoration:none"><h3>Analytics Engineer</h3><p>Analytics engineering across data modeling, dbt, transformation, and semantic layers, with tools...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/business-intelligence.html" class="skill-card" style="text-decoration:none"><h3>Business Intelligence</h3><p>Compute KPIs from CSV/JSON against targets (RAG status), validate metric definitions, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/data-analyst.html" class="skill-card" style="text-decoration:none"><h3>Data Analyst</h3><p>Profiles CSV/JSON exports for data-quality problems (with the fix per column), checks SQL for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/data-scientist.html" class="skill-card" style="text-decoration:none"><h3>Data Scientist</h3><p>Experiment design and A/B readouts (sample size, sample-ratio and contamination checks, tests...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/statistical-analyst.html" class="skill-card" style="text-decoration:none"><h3>Statistical Analyst</h3><p>Applied statistics for business and product questions — test selection, assumption checks, power...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/data-analytics/ml-ops-engineer/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

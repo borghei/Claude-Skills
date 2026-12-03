@@ -1,267 +1,166 @@
 #!/usr/bin/env python3
 """
-partner_tier_economics.py — Model partner tier economics.
+partner_tier_economics.py - check a partner tier ladder against the deal economics.
 
-Reads a tier definition YAML; emits per-tier: gross margin to us, gross margin
-to partner, partner break-even revenue, tier graduation incentive analysis.
-
-Stdlib only. Markdown or JSON output.
+Reads a tiers YAML (a `tiers:` list with name, threshold_revenue, discount_pct, rebate_pct;
+top-level deal_size and vendor_cogs_pct, optionally partner_cost_pct and min_vendor_margin_pct).
+deal_size and vendor_cogs_pct are required: nothing is assumed. The command-line flags override
+the file. Without partner_cost_pct the partner's net margin is reported as not computed.
 
 Usage:
-    python3 partner_tier_economics.py --tiers tiers.yaml
-    python3 partner_tier_economics.py --tiers tiers.yaml --partner-cost-pct 0.35 --format json
+    python3 partner_tier_economics.py --tiers assets/sample_tiers.yaml
+    python3 partner_tier_economics.py --tiers assets/flawed_tiers.yaml --format json
+    python3 partner_tier_economics.py --tiers t.yaml --deal-size 40000 --vendor-cogs-pct 0.2
+
+Exit codes: 0 ladder is coherent, 1 findings, 2 unusable input.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import sys
-from dataclasses import dataclass, asdict
-from pathlib import Path
 from typing import Any
 
+from channel_common import InputError, add_common_args, emit, fmt_of, num, parse_yaml, read_text
 
-def parse_yaml(text: str) -> dict[str, Any]:
-    lines: list[tuple[int, str]] = []
-    for raw in text.splitlines():
-        line = raw.split("#", 1)[0].rstrip()
-        if not line.strip():
-            continue
-        indent = len(line) - len(line.lstrip(" "))
-        lines.append((indent, line[indent:]))
-    result, _ = _parse_block(lines, 0, 0)
-    return result if isinstance(result, dict) else {}
+MIN_STEP = 0.02  # HEURISTIC: a tier step under 2 points of margin rarely motivates a partner to graduate
 
 
-def _parse_block(lines, idx, indent):
-    if idx >= len(lines):
-        return None, idx
-    first_indent = lines[idx][0]
-    if first_indent < indent:
-        return None, idx
-    first_line = lines[idx][1]
-    if first_line.startswith("- "):
-        return _parse_seq(lines, idx, first_indent)
-    return _parse_map(lines, idx, first_indent)
+def load(args) -> tuple[list[dict], dict]:
+    doc = parse_yaml(read_text(args.tiers, "tiers"))
+    tiers = doc.get("tiers")
+    if not isinstance(tiers, list) or not tiers or not all(isinstance(t, dict) for t in tiers):
+        raise InputError("no tiers found: expected a 'tiers:' list of mappings")
+    deal = args.deal_size if args.deal_size is not None else doc.get("deal_size")
+    cogs = args.vendor_cogs_pct if args.vendor_cogs_pct is not None else doc.get("vendor_cogs_pct")
+    pcost = args.partner_cost_pct if args.partner_cost_pct is not None else doc.get("partner_cost_pct")
+    if deal is None:
+        raise InputError("deal_size missing: set 'deal_size' in the file or pass --deal-size (no default is assumed)")
+    if cogs is None:
+        raise InputError("vendor_cogs_pct missing: set it in the file or pass --vendor-cogs-pct (no default is assumed)")
+    p = {"deal_size": num(deal, "deal_size", "tiers", 0.01),
+         "vendor_cogs_pct": num(cogs, "vendor_cogs_pct", "tiers", 0, 1),
+         "partner_cost_pct": None if pcost is None else num(pcost, "partner_cost_pct", "tiers", 0, 1),
+         "min_vendor_margin_pct": None if doc.get("min_vendor_margin_pct") is None
+         else num(doc["min_vendor_margin_pct"], "min_vendor_margin_pct", "tiers", 0, 1)}
+    clean = []
+    for i, t in enumerate(tiers, 1):
+        w = f"tier {i}"
+        for k in ("threshold_revenue", "discount_pct"):
+            if k not in t:
+                raise InputError(f"{w} ({t.get('name', '?')}): missing '{k}'")
+        clean.append({"name": str(t.get("name", f"Tier-{i}")),
+                      "threshold": num(t["threshold_revenue"], "threshold_revenue", w, 0),
+                      "discount": num(t["discount_pct"], "discount_pct", w, 0, 1),
+                      "rebate": num(t.get("rebate_pct", 0), "rebate_pct", w, 0, 1)})
+    return clean, p
 
 
-def _parse_map(lines, idx, indent):
-    out: dict[str, Any] = {}
-    while idx < len(lines):
-        cur_indent, content = lines[idx]
-        if cur_indent < indent:
-            break
-        if cur_indent > indent:
-            idx += 1
-            continue
-        if ":" not in content:
-            idx += 1
-            continue
-        key, _, rest = content.partition(":")
-        key = key.strip().strip('"').strip("'")
-        rest = rest.strip()
-        if rest:
-            out[key] = _scalar(rest)
-            idx += 1
-        else:
-            idx += 1
-            if idx < len(lines) and lines[idx][0] > indent:
-                value, idx = _parse_block(lines, idx, lines[idx][0])
-                out[key] = value if value is not None else {}
-            else:
-                out[key] = {}
-    return out, idx
+def analyze(tiers: list[dict], p: dict) -> tuple[list[dict], list[dict]]:
+    tiers = sorted(tiers, key=lambda t: t["threshold"])
+    rows, findings = [], []
+    d = p["deal_size"]
+    for i, t in enumerate(tiers):
+        total = t["discount"] + t["rebate"]
+        vendor_rev = d * (1 - total)
+        vendor_gm = vendor_rev * (1 - p["vendor_cogs_pct"])
+        partner_gross = d * total
+        partner_net = None if p["partner_cost_pct"] is None else d * (total - p["partner_cost_pct"])
+        row = {"tier": t["name"], "threshold_revenue": t["threshold"], "discount_pct": t["discount"],
+               "rebate_pct": t["rebate"], "total_partner_margin_pct": round(total, 4),
+               "vendor_net_per_deal": round(vendor_gm, 2), "partner_gross_per_deal": round(partner_gross, 2),
+               "partner_net_per_deal": None if partner_net is None else round(partner_net, 2),
+               "deals_to_reach_threshold": round(t["threshold"] / d, 1), "graduation": None}
+        quote = f"{t['name']}: discount {t['discount']:.0%} + rebate {t['rebate']:.0%} at ${t['threshold']:,.0f}"
+        if total >= 1:
+            findings.append({"tier": t["name"], "rule": "margin-over-100", "quote": quote,
+                             "threshold": "total partner margin < 100%",
+                             "fix": f"cut discount+rebate to below 100% (vendor revenue per deal is ${vendor_rev:,.0f})"})
+        elif vendor_gm <= 0 or (p["min_vendor_margin_pct"] is not None and (1 - total) * (1 - p["vendor_cogs_pct"]) < p["min_vendor_margin_pct"]):
+            floor = p["min_vendor_margin_pct"] or 0
+            max_total = 1 - floor / (1 - p["vendor_cogs_pct"]) if p["vendor_cogs_pct"] < 1 else 0
+            findings.append({"tier": t["name"], "rule": "vendor-margin-floor", "quote": quote,
+                             "threshold": f"vendor gross margin > {floor:.0%} of deal price (yours: {(1 - total) * (1 - p['vendor_cogs_pct']):.1%})",
+                             "fix": f"cap discount+rebate at {max_total:.1%} (now {total:.1%})"})
+        if partner_net is not None and partner_net <= 0:
+            findings.append({"tier": t["name"], "rule": "partner-unprofitable", "quote": quote,
+                             "threshold": f"partner margin > partner_cost_pct {p['partner_cost_pct']:.0%}",
+                             "fix": f"raise total margin above {p['partner_cost_pct']:.0%} (now {total:.1%}) or lower the partner's cost to serve"})
+        if i + 1 < len(tiers):
+            n = tiers[i + 1]
+            nt = n["discount"] + n["rebate"]
+            step = nt - total
+            row["graduation"] = {"next_tier": n["name"], "extra_revenue_needed": n["threshold"] - t["threshold"],
+                                 "extra_deals_needed": round((n["threshold"] - t["threshold"]) / d, 1),
+                                 "margin_step_pct": round(step, 4), "extra_margin_per_deal": round(d * step, 2)}
+            gq = f"{t['name']} -> {n['name']}: {total:.0%} -> {nt:.0%} total margin"
+            if n["threshold"] == t["threshold"]:
+                findings.append({"tier": t["name"], "rule": "duplicate-threshold", "quote": gq,
+                                 "threshold": "each tier has a distinct threshold",
+                                 "fix": f"give {n['name']} a higher threshold_revenue than ${t['threshold']:,.0f}"})
+            elif step <= 0:
+                findings.append({"tier": t["name"], "rule": "no-graduation-incentive", "quote": gq,
+                                 "threshold": "higher tier pays strictly more",
+                                 "fix": f"raise {n['name']} discount+rebate above {total:.0%}, or merge the tiers"})
+            elif step < MIN_STEP:
+                findings.append({"tier": t["name"], "rule": "weak-graduation-incentive", "quote": gq,
+                                 "threshold": f"step >= {MIN_STEP:.0%} (internal heuristic, not a benchmark)",
+                                 "fix": f"raise {n['name']} to at least {total + MIN_STEP:.0%} total margin or drop the tier"})
+        rows.append(row)
+    return rows, findings
 
 
-def _parse_seq(lines, idx, indent):
-    out: list[Any] = []
-    while idx < len(lines):
-        cur_indent, content = lines[idx]
-        if cur_indent < indent:
-            break
-        if not content.startswith("- "):
-            break
-        rest = content[2:].strip()
-        if not rest:
-            idx += 1
-            if idx < len(lines) and lines[idx][0] > indent:
-                value, idx = _parse_block(lines, idx, lines[idx][0])
-                out.append(value if value is not None else {})
-            else:
-                out.append(None)
-        elif ":" in rest:
-            synth = [(indent + 2, rest)]
-            j = idx + 1
-            while j < len(lines) and lines[j][0] > indent:
-                synth.append(lines[j])
-                j += 1
-            value, _ = _parse_map(synth, 0, indent + 2)
-            out.append(value)
-            idx = j
-        else:
-            out.append(_scalar(rest))
-            idx += 1
-    return out, idx
-
-
-def _scalar(s: str):
-    s = s.strip()
-    if s.startswith('"') and s.endswith('"'):
-        return s[1:-1]
-    if s.startswith("'") and s.endswith("'"):
-        return s[1:-1]
-    if s.lower() in ("true", "yes"):
-        return True
-    if s.lower() in ("false", "no"):
-        return False
-    if s.lower() in ("null", "~", ""):
-        return None
-    try:
-        return int(s)
-    except ValueError:
-        pass
-    try:
-        return float(s)
-    except ValueError:
-        pass
-    return s
-
-
-@dataclass
-class TierAnalysis:
-    tier_name: str
-    threshold_revenue: float
-    discount_pct: float
-    rebate_pct: float
-    total_partner_margin_pct: float
-    vendor_margin_pct: float
-    partner_gross_margin_per_deal: float
-    vendor_gross_margin_per_deal: float
-    partner_break_even_deals: float
-    graduation_incentive: dict[str, Any]
-
-
-def analyze_tiers(tiers: list[dict[str, Any]], partner_cost_pct: float, deal_size: float, vendor_cogs_pct: float) -> list[TierAnalysis]:
-    analyses: list[TierAnalysis] = []
-    sorted_tiers = sorted(tiers, key=lambda t: t.get("threshold_revenue", 0))
-    for i, tier in enumerate(sorted_tiers):
-        threshold = float(tier.get("threshold_revenue", 0))
-        discount = float(tier.get("discount_pct", 0))
-        rebate = float(tier.get("rebate_pct", 0))
-        total_margin = discount + rebate
-
-        partner_gross = deal_size * total_margin
-        partner_cost = deal_size * total_margin * partner_cost_pct  # partner's COGS to fulfill
-        partner_net = partner_gross - partner_cost
-        partner_be_deals = round(threshold / deal_size, 1) if deal_size else 0
-
-        vendor_revenue_per_deal = deal_size * (1 - total_margin)
-        vendor_cogs = vendor_revenue_per_deal * vendor_cogs_pct
-        vendor_gross = vendor_revenue_per_deal - vendor_cogs
-
-        # Graduation incentive: marginal benefit of jumping to next tier
-        graduation: dict[str, Any] = {}
-        if i + 1 < len(sorted_tiers):
-            next_tier = sorted_tiers[i + 1]
-            next_total_margin = float(next_tier.get("discount_pct", 0)) + float(next_tier.get("rebate_pct", 0))
-            margin_increase_pct = next_total_margin - total_margin
-            margin_increase_per_deal = deal_size * margin_increase_pct
-            graduation = {
-                "next_tier": next_tier.get("name", "next"),
-                "next_threshold": float(next_tier.get("threshold_revenue", 0)),
-                "additional_deals_needed": round((float(next_tier.get("threshold_revenue", 0)) - threshold) / deal_size, 1) if deal_size else 0,
-                "additional_margin_per_deal": round(margin_increase_per_deal, 2),
-                "marginal_incentive_per_$_revenue": round(margin_increase_pct, 4),
-            }
-
-        analyses.append(TierAnalysis(
-            tier_name=tier.get("name", f"Tier-{i+1}"),
-            threshold_revenue=threshold,
-            discount_pct=discount,
-            rebate_pct=rebate,
-            total_partner_margin_pct=round(total_margin, 4),
-            vendor_margin_pct=round(1 - total_margin, 4),
-            partner_gross_margin_per_deal=round(partner_net, 2),
-            vendor_gross_margin_per_deal=round(vendor_gross, 2),
-            partner_break_even_deals=partner_be_deals,
-            graduation_incentive=graduation,
-        ))
-    return analyses
-
-
-def render_markdown(analyses: list[TierAnalysis], deal_size: float, partner_cost_pct: float, vendor_cogs_pct: float) -> str:
-    out = ["# Partner Tier Economics Analysis", ""]
-    out.append(f"_Modeled at deal size ${deal_size:,.0f}, partner internal cost {partner_cost_pct*100}% of margin, vendor COGS {vendor_cogs_pct*100}%_")
+def render(rows, findings, p) -> str:
+    out = ["# Partner Tier Economics", "",
+           f"Read: {len(rows)} tiers; deal size ${p['deal_size']:,.0f}; vendor COGS {p['vendor_cogs_pct']:.0%}; "
+           + (f"partner cost to serve {p['partner_cost_pct']:.0%} of deal price" if p["partner_cost_pct"] is not None
+              else "partner cost not supplied (partner net not computed)"), "",
+           "| Tier | Threshold | Discount | Rebate | Total | Vendor net/deal | Partner net/deal | Deals to threshold |",
+           "|---|---|---|---|---|---|---|---|"]
+    for r in rows:
+        pn = "n/a" if r["partner_net_per_deal"] is None else f"${r['partner_net_per_deal']:,.0f}"
+        out.append(f"| {r['tier']} | ${r['threshold_revenue']:,.0f} | {r['discount_pct']:.1%} | {r['rebate_pct']:.1%} | "
+                   f"{r['total_partner_margin_pct']:.1%} | ${r['vendor_net_per_deal']:,.0f} | {pn} | {r['deals_to_reach_threshold']} |")
+    out += ["", "Rebates are counted as margin earned on every deal; if yours is paid only at threshold, the per-deal figures overstate early-year cost.", ""]
+    for r in rows:
+        g = r["graduation"]
+        if g:
+            out.append(f"- {r['tier']} -> {g['next_tier']}: +${g['extra_revenue_needed']:,.0f} revenue ({g['extra_deals_needed']} deals) "
+                       f"buys +{g['margin_step_pct']:.1%} margin (+${g['extra_margin_per_deal']:,.0f} per deal)")
     out.append("")
-    out.append("## Per-Tier Summary")
-    out.append("")
-    out.append("| Tier | Threshold | Discount % | Rebate % | Total Margin % | Partner Net/Deal | Vendor Net/Deal | BE Deals |")
-    out.append("|------|-----------|-----------|---------|----------------|------------------|------------------|----------|")
-    for a in analyses:
-        out.append(f"| {a.tier_name} | ${a.threshold_revenue:,.0f} | {a.discount_pct*100:.1f}% | {a.rebate_pct*100:.1f}% | {a.total_partner_margin_pct*100:.1f}% | ${a.partner_gross_margin_per_deal:,.0f} | ${a.vendor_gross_margin_per_deal:,.0f} | {a.partner_break_even_deals} |")
-    out.append("")
-    out.append("## Graduation Incentives")
-    out.append("")
-    for a in analyses:
-        if a.graduation_incentive:
-            g = a.graduation_incentive
-            out.append(f"### {a.tier_name} → {g['next_tier']}")
-            out.append(f"- Additional revenue needed: ${g['next_threshold'] - a.threshold_revenue:,.0f}")
-            out.append(f"- Additional deals: {g['additional_deals_needed']}")
-            out.append(f"- Additional margin per deal: ${g['additional_margin_per_deal']:,.2f}")
-            out.append(f"- Marginal incentive: {g['marginal_incentive_per_$_revenue']*100:.2f}% of every $ revenue")
-            out.append("")
+    for f in findings:
+        out.append(f"- FINDING [{f['rule']}] {f['quote']} (threshold: {f['threshold']}). Fix: {f['fix']}")
+    out += ["", "Next actions:"] + [f"{i}. {a}" for i, a in enumerate(actions(findings), 1)]
+    out += ["", f"FIX {len(findings)} issue(s)" if findings else "PASS: tier ladder is coherent at this deal size"]
     return "\n".join(out)
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Model partner tier economics from tier definitions",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--tiers", required=True, help="Tier definitions YAML")
-    p.add_argument("--deal-size", type=float, default=50000, help="Typical deal size (default: $50k)")
-    p.add_argument("--partner-cost-pct", type=float, default=0.40,
-                   help="Partner's internal cost as %% of their margin (default: 40%%)")
-    p.add_argument("--vendor-cogs-pct", type=float, default=0.15,
-                   help="Vendor COGS as %% of vendor revenue (default: 15%%)")
-    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
-    p.add_argument("--output", help="Output file path")
-    return p.parse_args()
+def actions(findings) -> list[str]:
+    if not findings:
+        return ["Stress-test the ladder at your smallest and largest realistic deal size."]
+    return [f"{f['tier']}: {f['fix']}" for f in findings[:3]]
 
 
 def main() -> int:
-    args = parse_args()
+    ap = argparse.ArgumentParser(description="Check partner tier economics", epilog=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--tiers", required=True, help="Tier definitions YAML")
+    ap.add_argument("--deal-size", type=float, help="Typical deal size (overrides file)")
+    ap.add_argument("--partner-cost-pct", type=float, help="Partner cost to serve, fraction of deal price (overrides file)")
+    ap.add_argument("--vendor-cogs-pct", type=float, help="Vendor COGS, fraction of vendor revenue (overrides file)")
+    add_common_args(ap)
+    args = ap.parse_args()
     try:
-        doc = parse_yaml(Path(args.tiers).read_text())
-    except OSError as e:
+        tiers, p = load(args)
+    except InputError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    tiers = doc.get("tiers", []) or []
-    if not tiers:
-        print("error: no tiers found in input (expected 'tiers:' list)", file=sys.stderr)
-        return 2
-    analyses = analyze_tiers(tiers, args.partner_cost_pct, args.deal_size, args.vendor_cogs_pct)
-    if args.format == "json":
-        out = json.dumps(
-            {
-                "deal_size": args.deal_size,
-                "partner_cost_pct": args.partner_cost_pct,
-                "vendor_cogs_pct": args.vendor_cogs_pct,
-                "tiers": [asdict(a) for a in analyses],
-            },
-            indent=2,
-        )
-    else:
-        out = render_markdown(analyses, args.deal_size, args.partner_cost_pct, args.vendor_cogs_pct)
-    if args.output:
-        Path(args.output).write_text(out)
-        print(f"wrote {args.output}", file=sys.stderr)
-    else:
-        print(out)
-    return 0
+    rows, findings = analyze(tiers, p)
+    text = render(rows, findings, p)
+    result: dict[str, Any] = {"verdict": "FIX" if findings else "PASS",
+              "read": {"tiers": len(rows), **p}, "tiers": rows, "findings": findings,
+              "next_actions": actions(findings), "markdown": text}
+    return emit(result, text, fmt_of(args), args.output)
 
 
 if __name__ == "__main__":

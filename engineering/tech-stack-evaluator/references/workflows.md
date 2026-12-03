@@ -44,7 +44,7 @@ Use this workflow when comparing frontend/backend frameworks or libraries.
 ```bash
 # Input: {"comparison": {"use_case", "weights", "technologies": [{"name", "<category>": {"score", "evidence"}}]}}
 # Every score needs an evidence note; see assets/sample_compare_evidenced.json for the shape.
-python scripts/evaluate.py compare comparison.json
+python3 scripts/evaluate.py compare comparison.json
 ```
 
 Exit 1 means either a score has no evidence (`UNSUPPORTED`) or the top two are within
@@ -100,7 +100,7 @@ Use this workflow for comprehensive cost analysis over multiple years.
 ### Step 2: Run TCO Calculator
 
 ```bash
-python scripts/evaluate.py tco assets/sample_input_tco.json --format json > tco_report.json
+python3 scripts/evaluate.py tco assets/sample_input_tco.json --format json > tco_report.json
 ```
 
 Set `timeline_years` in the input to change the horizon.
@@ -161,7 +161,7 @@ Use this workflow when planning technology migrations.
 ### Step 4: Run Migration Analysis
 
 ```bash
-python scripts/evaluate.py migration assets/sample_input_migration.json
+python3 scripts/evaluate.py migration assets/sample_input_migration.json
 ```
 
 ### Step 5: Review Risk Assessment
@@ -235,7 +235,7 @@ For each technology:
 ### Step 3: Run Security Assessment
 
 ```bash
-python scripts/evaluate.py security assets/sample_input_security.json --format json > security_report.json
+python3 scripts/evaluate.py security assets/sample_input_security.json --format json > security_report.json
 ```
 
 ### Step 4: Analyze Results
@@ -302,8 +302,8 @@ For each provider, verify:
 
 ```bash
 # One TCO input file per provider (same shape as assets/sample_input_tco.json), then compare totals
-python scripts/evaluate.py tco tco_aws.json --format json
-python scripts/evaluate.py tco tco_gcp.json --format json
+python3 scripts/evaluate.py tco tco_aws.json --format json
+python3 scripts/evaluate.py tco tco_gcp.json --format json
 ```
 
 Price each provider from its own pricing calculator on the day you evaluate; do not reuse

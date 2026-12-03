@@ -1,9 +1,10 @@
 ---
 name: nis2-directive-specialist
 description: >
-  NIS2 Directive (EU 2022/2555) compliance for critical infrastructure entities,
-  covering the 10 minimum security measures. Use for NIS2 compliance assessments,
-  entity scope analysis, supply chain security, and incident reporting readiness.
+  NIS2 Directive (EU 2022/2555) scope check and Article 21 gap assessment. Use when
+  deciding whether an organisation is an essential or important entity, when scoring
+  answers against the 10 minimum security measures, incident-reporting readiness and
+  management accountability, or when planning NIS2 remediation.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -96,10 +97,15 @@ The **NIS2 Directive (EU 2022/2555)** is the EU's updated framework for cybersec
 
 ### Size Thresholds
 
-| Category | Employees | Annual Turnover | Annual Balance Sheet |
-|----------|-----------|----------------|---------------------|
-| **Medium enterprise** | 50–249 | €10M–€50M | €10M–€43M |
-| **Large enterprise** | 250+ | €50M+ | €43M+ |
+Size classes follow Commission Recommendation 2003/361/EC: the staff ceiling AND either the turnover or the balance-sheet ceiling must hold for a class.
+
+| Category | Staff | Annual turnover | Annual balance sheet |
+|----------|-------|-----------------|----------------------|
+| Small | < 50 | <= EUR 10M | <= EUR 10M |
+| **Medium** (in scope in listed sectors) | < 250 | <= EUR 50M | <= EUR 43M |
+| **Large** | >= 250 | > EUR 50M | > EUR 43M |
+
+An enterprise that exceeds the staff ceiling is in the next class up regardless of turnover. If you do not give `--balance-sheet`, the analyzer judges size on staff and turnover only and says so in its output.
 
 **Automatic inclusion regardless of size:**
 
@@ -293,53 +299,6 @@ NIS2 introduces **personal accountability for management bodies** — a signific
 
 ---
 
-## Supply Chain Security Deep-Dive
-
-Supply chain security is one of the most impactful new requirements under NIS2.
-
-### Requirements
-
-Entities must take into account:
-
-1. **Vulnerabilities specific to each direct supplier and service provider**
-2. **Overall quality of products and cybersecurity practices** of suppliers, including secure development procedures
-3. **Results of coordinated security risk assessments** of critical supply chains (per Article 22)
-4. **Supplier contractual arrangements** including:
-   - Security requirements and certifications
-   - Right to audit
-   - Incident notification obligations
-   - Sub-contractor security requirements
-
-### Implementation Framework
-
-**Tier 1 — Critical suppliers:**
-- Full security assessment before onboarding
-- Annual security audits or certification verification (ISO 27001, SOC 2)
-- Real-time incident notification requirements
-- Right to audit clauses
-- Exit strategy and data portability requirements
-
-**Tier 2 — Important suppliers:**
-- Security questionnaire and self-assessment
-- Periodic security review (biannual)
-- Contractual security requirements
-- Incident notification within 48 hours
-
-**Tier 3 — Standard suppliers:**
-- Basic security questionnaire
-- Annual review of security posture
-- Standard contractual security clauses
-
-### Coordinated Risk Assessments (Article 22)
-
-The NIS Cooperation Group may carry out coordinated risk assessments of critical supply chains, considering:
-
-- Technical and non-technical risk factors
-- Dependencies and potential points of failure
-- Risks from non-EU influence on supply chains
-
----
-
 ## Penalties
 
 ### Administrative Fines
@@ -379,7 +338,7 @@ The NIS Cooperation Group may carry out coordinated risk assessments of critical
 
 | Aspect | NIS1 (2016/1148) | NIS2 (2022/2555) |
 |--------|-------------------|-------------------|
-| **Scope** | 7 sectors, ~10K entities | 18 sectors, ~160K entities |
+| **Scope** | Operators of essential services and digital service providers in a narrower set of sectors | 18 sectors (Annex I and II) plus size-cap rule; entity counts vary by Member State transposition |
 | **Entity classification** | OES and DSP | Essential and Important |
 | **Security measures** | General requirements | 10 specific minimum measures |
 | **Incident reporting** | No specific timeline | 24h / 72h / 1 month staged |
@@ -394,126 +353,78 @@ The NIS Cooperation Group may carry out coordinated risk assessments of critical
 
 ---
 
-## Infrastructure Security Checks
-
-### DNS Security
-
-- **DNSSEC implementation** is effectively mandatory for DNS service providers and TLD registries under NIS2
-- Validate DNSSEC chain of trust for all zones
-- Implement DNS monitoring and anomaly detection
-- Consider DNS-over-HTTPS (DoH) or DNS-over-TLS (DoT) for internal resolution
-- Monitor for DNS tunneling and exfiltration
-
-### Network Monitoring and Segmentation
-
-- Deploy network monitoring for anomaly detection (Article 21(2)(b))
-- Implement network segmentation between critical and non-critical systems
-- Monitor east-west traffic within data centers
-- Deploy network-based intrusion detection/prevention systems
-- Maintain network flow logs for forensic analysis
-
-### Endpoint Detection and Response
-
-- Deploy EDR solutions on all endpoints accessing critical systems
-- Configure automated threat detection and response
-- Maintain endpoint inventory with health status
-- Implement application whitelisting for critical systems
-- Regular endpoint compliance scanning
-
-### MFA Enforcement (Article 21(2)(j))
-
-- Deploy MFA for all remote access
-- Enforce MFA for privileged accounts
-- Implement MFA for access to critical systems and data
-- Consider passwordless authentication where feasible
-- Support hardware security keys (FIDO2/WebAuthn) for high-risk accounts
-
-### Encryption Requirements
-
-- TLS 1.2 minimum for all external communications; TLS 1.3 preferred
-- Encrypt data at rest using AES-256 or equivalent
-- Implement end-to-end encryption for sensitive communications
-- Deploy certificate management and monitoring
-- Regular cryptographic algorithm review
-
-### Vulnerability Disclosure Coordination
-
-- Establish a coordinated vulnerability disclosure (CVD) policy
-- Designate a vulnerability disclosure contact
-- Participate in ENISA's vulnerability database
-- Implement responsible disclosure processes
-- Track and remediate disclosed vulnerabilities within defined timelines
-
-### Physical Security for Critical Infrastructure
-
-- Physical access controls for data centers and critical facilities
-- Environmental monitoring (temperature, humidity, water detection)
-- Surveillance and intrusion detection systems
-- Visitor management and escort procedures
-- Physical security testing as part of overall resilience testing
-
----
-
 ## Tools
 
-### NIS2 Scope Analyzer
+Run from the skill folder. Both tools read your input, never canned data.
 
-Determines whether an organization falls within NIS2 scope and classifies it as Essential or Important.
+### Exit codes
 
-```bash
-# Analyze scope interactively
-python scripts/nis2_scope_analyzer.py --sector energy --sub-sector electricity --employees 500 --turnover 100
+| Code | Meaning |
+|------|---------|
+| 0 | Scope analyzer: outside NIS2 scope on the facts given. Compliance checker: every assessed control is `yes` or `not_applicable`. |
+| 1 | Scope analyzer: in scope, obligations apply. Compliance checker: gaps or unanswered controls found. |
+| 2 | Unusable input: unreadable or non-JSON file, unknown sector/sub-sector, missing or negative numbers, assessment with no valid answers, bad `--measures`. One-line message on stderr, never a traceback. |
 
-# Full analysis with JSON output
-python scripts/nis2_scope_analyzer.py --sector health --sub-sector healthcare_providers --employees 75 --turnover 15 --json
+`--format text|json` on both (`--json` is a legacy alias). `--output FILE` writes the report there.
 
-# Generate compliance checklist
-python scripts/nis2_scope_analyzer.py --sector digital_infrastructure --sub-sector cloud_computing --employees 200 --turnover 50 --checklist
-
-# Load from config file
-python scripts/nis2_scope_analyzer.py --config organization.json --json --output scope_report.json
-```
-
-**Features:**
-- Sector and sub-sector classification against Annex I and Annex II
-- Size threshold evaluation (employees, turnover, balance sheet)
-- Automatic inclusion detection (DNS providers, TLD registries, etc.)
-- Entity type determination (Essential vs Important)
-- Applicable obligations summary
-- Compliance checklist generation
-
----
-
-### NIS2 Compliance Checker
-
-Assesses compliance against all 10 minimum security measures with per-measure scoring.
+### Scope analyzer: `scripts/nis2_scope_analyzer.py`
 
 ```bash
-# Run full compliance check
-python scripts/nis2_compliance_checker.py --config assessment.json
-
-# Generate assessment template
-python scripts/nis2_compliance_checker.py --template > assessment.json
-
-# Check specific measures only
-python scripts/nis2_compliance_checker.py --config assessment.json --measures 1 2 4 --json
-
-# Generate gap analysis report
-python scripts/nis2_compliance_checker.py --config assessment.json --output gap_report.json --json
+python3 scripts/nis2_scope_analyzer.py --config assets/org_in_scope.json
+python3 scripts/nis2_scope_analyzer.py --sector digital_infrastructure --sub-sector cloud_computing \
+  --employees 200 --turnover 50 --balance-sheet 40 --checklist
+python3 scripts/nis2_scope_analyzer.py --list-sectors
 ```
 
-**Features:**
-- Assessment against all 10 Article 21 minimum measures
-- Per-measure compliance scoring (0–100)
-- Overall compliance score
-- Incident reporting readiness validation
-- Supply chain security assessment
-- Management accountability verification
-- Gap analysis with prioritized remediation recommendations
+Real output (excerpt, `assets/org_in_scope.json`):
+
+```
+  Sector:       energy
+  Sub-sector:   electricity
+  Employees:    520
+  Size category:     large (staff + turnover + balance sheet (Recommendation 2003/361/EC))
+  In NIS2 scope: YES
+  Inclusion reasons:
+    - Size threshold met: large enterprise
+    - Significant impact on public safety, security, or health
+...
+FIX: in scope as ESSENTIAL entity - 10 obligations apply (see above)
+```
+
+Config keys: `sector`, `sub_sector`, `employees`, `turnover_millions_eur`, optional `balance_sheet_millions_eur`, `sole_provider`, `significant_impact`, `systemic_risk`. Add `--checklist` for the compliance checklist (always present under JSON).
+
+### Compliance checker: `scripts/nis2_compliance_checker.py`
+
+```bash
+python3 scripts/nis2_compliance_checker.py --template > assessment.json   # fill in every response
+python3 scripts/nis2_compliance_checker.py assessment.json
+python3 scripts/nis2_compliance_checker.py assessment.json --measures 1 2 4 --format json
+```
+
+Each control takes `yes`, `partial`, `no` or `not_applicable`. Anything else (the template placeholder, a typo, a missing control) is reported as **unanswered** and excluded from the score; it is never counted as 0 or as compliant. The overall score is shown only when at least 90% of controls are answered (heuristic threshold); otherwise it is withheld and says why. Score bands (`strong`, `adequate`, ...) are an internal heuristic, not a regulatory grade. Weights are the skill's own prioritisation, not set by the Directive.
+
+Real output (excerpt, `assets/flawed_assessment.json`):
+
+```
+Read: 64 controls: 63 answered, 0 not_applicable, 1 unanswered/invalid
+  Overall score: 74.1/100 (adequate)
+  [!!!] M1.1: Is there a formal risk assessment methodology documented and approved?
+        Your answer: 'no' (non_compliant); notes: Risk register exists in a spreadsheet, no methodology
+        Fix: Establish a documented risk assessment methodology covering identification, ...
+NEXT ACTIONS
+  1. M1.1: Establish a documented risk assessment methodology ...
+FIX 22 gaps (1 unanswered)
+```
+
+Samples in `assets/`: `sample_assessment.json` (exit 0), `flawed_assessment.json` (exit 1), `malformed_assessment.json` (exit 2); `org_out_of_scope.json` (0), `org_in_scope.json` (1), `malformed_org.json` (2). Contract: `assets/contract.json`.
 
 ---
 
 ## Reference Guides
+
+### [Extended guidance](references/nis2-extended-guidance.md)
+
+Supply chain deep-dive, infrastructure security checks, 12-month implementation roadmap and resource estimates.
 
 ### [NIS2 Requirements Guide](references/nis2-requirements-guide.md)
 
@@ -584,7 +495,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 ### Phase 5: Continuous Compliance
 
 ```
-1. Regular compliance assessments (quarterly minimum)
+1. Regular compliance assessments (set a cadence your risk assessment justifies; the Directive does not fix one)
 2. Annual management body training refresh
 3. Incident response exercises (biannual)
 4. Supply chain security reviews (annual)
@@ -594,64 +505,28 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ---
 
-## NIS2 Implementation Roadmap
-
-### 12-Month Plan
-
-| Month | Phase | Key Activities |
-|-------|-------|---------------|
-| 1–2 | **Assessment** | Scope determination, gap analysis, current state documentation |
-| 3–4 | **Planning** | Remediation roadmap, budget allocation, governance setup, quick wins |
-| 5–6 | **Foundation** | Core policies, risk framework, asset inventory, management training |
-| 7–8 | **Implementation** | Technical controls, monitoring deployment, incident response setup |
-| 9–10 | **Supply Chain** | Supplier assessments, contractual updates, third-party risk program |
-| 11 | **Testing** | Incident response exercises, penetration testing, compliance validation |
-| 12 | **Operationalize** | Final audit, continuous monitoring, ongoing compliance program launch |
-
-### Quick Wins (Month 1–3)
-
-1. Enable MFA for all remote access and privileged accounts
-2. Document existing security policies
-3. Establish incident reporting contact with national CSIRT
-4. Begin management body cybersecurity training
-5. Create asset inventory of critical systems
-6. Review and update backup procedures
-
-### Resource Estimates
-
-| Organization Size | FTE Requirement | Estimated Budget |
-|-------------------|----------------|-----------------|
-| Medium (50–249) | 1–2 dedicated + project team | €200K–€500K |
-| Large (250–999) | 2–4 dedicated + project team | €500K–€1.5M |
-| Enterprise (1000+) | 4–8 dedicated + project team | €1.5M–€5M+ |
-
----
-
----
-
 ## Troubleshooting
 
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
 | Scope Analyzer returns "out of scope" for an entity that should be in scope | Automatic inclusion criteria not triggered; size thresholds not met | Check for automatic inclusion flags (DNS providers, TLD registries, sole provider). Verify `--turnover` and `--employees` values. Use `--checklist` flag to review all criteria. |
-| Compliance Checker scores are unexpectedly low | Assessment JSON has missing or null control responses | Run `--template` to regenerate a fresh assessment template. Ensure every control question has a boolean or score value. |
+| Overall score is withheld | Fewer than 90% of controls answered | Run `--template` to regenerate a fresh assessment template. Every control needs `yes`, `partial`, `no` or `not_applicable`; others are reported as unanswered. |
 | Gap report does not cover all 10 measures | `--measures` flag is filtering output | Remove the `--measures` flag to assess all 10 Article 21 measures. Verify the config JSON includes all measure sections. |
 | Entity classified as "Important" instead of "Essential" | Sector falls under Annex II rather than Annex I | Review sector/sub-sector classification. Annex I sectors produce Essential entities; Annex II sectors produce Important entities. Size also matters. |
-| National transposition requirements unclear | Member State has not yet fully transposed NIS2 | As of early 2026, 13 of 27 EU Member States have incomplete transposition. Check the ECSO NIS2 Transposition Tracker for country-specific status. Apply the directive's baseline requirements. |
-| Supply chain assessment section incomplete | Supplier tier classification not provided in config | Populate supplier data with tier levels (Critical/Important/Standard) and include contractual security requirements for each tier. |
-| Incident reporting readiness score is zero | No incident handling controls documented in assessment | Complete Measure 2 (Incident Handling) controls in the assessment JSON, including detection capabilities, classification procedures, and CSIRT reporting integration. |
+| National transposition requirements unclear | Member State transposition differs by country | Check the Member State's national law and its competent authority; the tools assess against the Directive baseline only. |
+| Incident reporting readiness shows `n/a` | No `incident_reporting` answers supplied | Answer IR.1-IR.5 in the assessment JSON. |
 
 ---
 
 ## Success Criteria
 
 - All in-scope entities correctly classified as Essential or Important with documented rationale for the classification decision
-- Compliance scores of 70% or higher across all 10 minimum security measures within the first assessment cycle, trending toward 90%+ within 12 months
+- Every one of the 10 minimum measures is assessed, and each gap has an owner and a date (score targets are an internal choice, not set by the Directive)
 - Incident reporting procedures tested and validated against the 24h/72h/1-month staged timeline, with documented CSIRT contact and reporting templates
 - Management body members have completed mandatory cybersecurity training with documented attendance and knowledge assessment records
 - Supply chain security program covers 100% of Tier 1 (critical) suppliers with quality agreements, right-to-audit clauses, and incident notification requirements in contracts
 - Gap analysis produces a prioritized remediation roadmap with assigned owners, budgets, and milestone dates for every identified gap
-- Quarterly compliance reassessments demonstrate measurable improvement with trending metrics reported to management
+- Reassessments on a documented cadence show the gap count trending down, reported to management
 
 ---
 
@@ -691,32 +566,10 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tool Reference
 
-### nis2_scope_analyzer.py
-
-Determines NIS2 applicability and entity classification.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--sector` | Yes (or `--config`) | Sector identifier (e.g., `energy`, `health`, `digital_infrastructure`) |
-| `--sub-sector` | Yes (or `--config`) | Sub-sector identifier (e.g., `electricity`, `healthcare_providers`, `cloud_computing`) |
-| `--employees` | Yes (or `--config`) | Number of employees in the organization |
-| `--turnover` | Yes (or `--config`) | Annual turnover in millions of euros |
-| `--config` | No | Path to organization JSON config file (alternative to individual flags) |
-| `--json` | No | Output results in JSON format |
-| `--checklist` | No | Generate a compliance checklist based on entity classification |
-| `--output` | No | Path to write the output report file |
-
-### nis2_compliance_checker.py
-
-Assesses compliance against all 10 Article 21 minimum security measures.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--config` | Yes (or `--template`) | Path to assessment JSON file with control responses |
-| `--template` | No | Generate a blank assessment template (pipe to file with `>`) |
-| `--measures` | No | Space-separated list of measure numbers to assess (e.g., `1 2 4`). Omit for all 10. |
-| `--json` | No | Output results in JSON format |
-| `--output` | No | Path to write the gap analysis report |
+| Tool | Input | Flags |
+|------|-------|-------|
+| `nis2_scope_analyzer.py` | `--sector`, `--sub-sector`, `--employees`, `--turnover` (or `--config FILE`) | `--balance-sheet`, `--sole-provider`, `--significant-impact`, `--systemic-risk`, `--checklist`, `--list-sectors`, `--format text\|json`, `--output` |
+| `nis2_compliance_checker.py` | assessment JSON (positional or `--config`) | `--template`, `--measures N...`, `--format text\|json`, `--output` |
 
 ---
 

@@ -1,0 +1,175 @@
+{
+  "portfolio_metadata": {
+    "organization": "Sample Co",
+    "generated_on": "2026-03-01"
+  },
+  "projects": [
+    {
+      "id": "P1",
+      "name": "Billing Rewrite",
+      "status": "in_progress",
+      "priority": "high",
+      "start_date": "2025-11-01",
+      "planned_end_date": "2026-07-31",
+      "budget": {
+        "planned": 400000,
+        "spent": 330000,
+        "remaining": 70000
+      },
+      "timeline": {
+        "progress_percentage": 82,
+        "days_behind_schedule": 0
+      },
+      "quality_metrics": {
+        "code_coverage": 90.0,
+        "test_pass_rate": 97.0
+      },
+      "scope_change_count": 0,
+      "key_milestones": [
+        {
+          "name": "Design",
+          "planned_date": "2026-01-15",
+          "status": "completed"
+        },
+        {
+          "name": "Alpha",
+          "planned_date": "2026-02-20",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "id": "P2",
+      "name": "Partner API",
+      "status": "in_progress",
+      "priority": "medium",
+      "start_date": "2026-01-10",
+      "planned_end_date": "2026-08-31",
+      "budget": {
+        "planned": 150000,
+        "spent": 45000,
+        "remaining": 105000
+      },
+      "timeline": {
+        "progress_percentage": 30,
+        "days_behind_schedule": 0
+      },
+      "quality_metrics": {
+        "code_coverage": 90.0,
+        "test_pass_rate": 97.0
+      },
+      "scope_change_count": 0,
+      "key_milestones": [
+        {
+          "name": "Spec",
+          "planned_date": "2026-02-10",
+          "status": "completed"
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "id": "R1",
+      "name": "Ana Ruiz",
+      "role": "Tech Lead",
+      "hourly_rate": 110,
+      "available_hours": 40,
+      "current_utilization": 0.8,
+      "current_projects": [
+        "P1"
+      ],
+      "skills": []
+    },
+    {
+      "id": "R2",
+      "name": "Ben Okoye",
+      "role": "Engineer",
+      "hourly_rate": 95,
+      "available_hours": 40,
+      "current_utilization": 0.8,
+      "current_projects": [
+        "P1"
+      ],
+      "skills": []
+    },
+    {
+      "id": "R3",
+      "name": "Chen Wu",
+      "role": "Engineer",
+      "hourly_rate": 95,
+      "available_hours": 40,
+      "current_utilization": 0.75,
+      "current_projects": [
+        "P1"
+      ],
+      "skills": []
+    },
+    {
+      "id": "R4",
+      "name": "Dara Novak",
+      "role": "Tech Lead",
+      "hourly_rate": 110,
+      "available_hours": 40,
+      "current_utilization": 0.8,
+      "current_projects": [
+        "P2"
+      ],
+      "skills": []
+    },
+    {
+      "id": "R5",
+      "name": "Eli Haas",
+      "role": "Engineer",
+      "hourly_rate": 95,
+      "available_hours": 40,
+      "current_utilization": 0.8,
+      "current_projects": [
+        "P2"
+      ],
+      "skills": []
+    },
+    {
+      "id": "R6",
+      "name": "Fay Lind",
+      "role": "QA",
+      "hourly_rate": 80,
+      "available_hours": 40,
+      "current_utilization": 0.7,
+      "current_projects": [
+        "P2"
+      ],
+      "skills": []
+    }
+  ],
+  "risks": [
+    {
+      "id": "R-1",
+      "title": "Vendor SLA slips",
+      "category": "external",
+      "probability": 3,
+      "impact": 3,
+      "status": "open",
+      "project_id": "P1",
+      "target_resolution": "2026-05-01",
+      "mitigation_actions": [
+        "Agree penalty clause"
+      ],
+      "owner": "Ana Ruiz"
+    },
+    {
+      "id": "R-2",
+      "title": "Key engineer leaves",
+      "category": "resource",
+      "probability": 2,
+      "impact": 3,
+      "status": "open",
+      "project_id": "P2",
+      "target_resolution": "2026-06-01",
+      "mitigation_actions": [
+        "Cross-train two people"
+      ],
+      "owner": "Dara Novak"
+    }
+  ]
+}

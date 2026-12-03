@@ -32,7 +32,7 @@ The value of this skill is the decision and its record; the tools supply evidenc
 ## Core Capabilities
 
 - **Diagram generation** — produce component, layer, and deployment diagrams in Mermaid, PlantUML, or ASCII from a project directory.
-- **Dependency analysis** — map the dependency tree, score coupling (0-100), and detect circular dependencies across npm, pip, Poetry, Go modules, and Cargo.
+- **Dependency analysis** — detect circular imports (quoting the closing import), score coupling (0-100, internal heuristic), and read the manifest across npm, pip, Poetry, Go modules, and Cargo.
 - **Pattern detection** — assess an existing codebase for layered/MVC/hexagonal/clean/microservices patterns, layer violations, god classes, and mixed concerns.
 - **Database selection** — match data characteristics, scale, and consistency needs to SQL/NoSQL options with an ADR template.
 - **Pattern & topology selection** — choose an architecture pattern by team size, deployment, and data-boundary requirements.
@@ -59,22 +59,49 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 | Tool | Purpose | Command |
 |------|---------|---------|
-| `architecture_diagram_generator.py` | Component, layer or deployment diagrams (Mermaid, PlantUML, ASCII) from a project directory | `python3 scripts/architecture_diagram_generator.py ./project --format mermaid --type component` |
-| `dependency_analyzer.py` | Coupling score (0-100) and circular dependencies across npm, pip, Poetry, Go modules and Cargo | `python3 scripts/dependency_analyzer.py ./project --output json --check circular` |
-| `project_architect.py` | Pattern detection, layer violations and code smells, with a confidence score | `python3 scripts/project_architect.py ./project --check layers --verbose` |
+| `architecture_diagram_generator.py` | Component, layer or deployment diagram (Mermaid, PlantUML, ASCII, or JSON) drawn from folders, imports, manifests and deployment files. The deployment diagram shows only what Dockerfile/compose/k8s files and dependencies prove. | `python3 scripts/architecture_diagram_generator.py ./project --format mermaid --type component` |
+| `dependency_analyzer.py` | Internal import cycles with the closing import quoted, a coupling heuristic (0-100, needs 3+ modules), and manifest parsing for npm, pip, Poetry, Go and Cargo | `python3 scripts/dependency_analyzer.py ./project --format json --check circular` |
+| `project_architect.py` | Name-based pattern detection, layer violations (with file:line and the import), oversized files and classes | `python3 scripts/project_architect.py ./project --check layers` |
 
-**Exit codes:** 0 report (or check passed); 1 a `--check` gate failed (cycles found, coupling above 70); 2 missing or unreadable project path. `--output json` applies to the `--check` gates too. Detection is name-based: folders called `services/` or `domain/` are read as layers, so treat a low confidence score as "no clear pattern", not as a finding.
+All three take the project directory as a positional argument (or `--input`). `dependency_analyzer.py` and `project_architect.py` take `--format text|json` (legacy `--output human|json` and `--json` still work) and `--check`. The diagram tool's `--format` picks the diagram syntax: `mermaid`, `plantuml`, `ascii` (alias `text`) or `json`.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no cycle, no layer violation, no oversized file or class, coupling at or below 70; or a diagram was produced |
+| 1 | Findings: a circular dependency, coupling above 70, a layer violation, a file over 500 lines, a class over ~300 lines, or an unparseable manifest. Each finding quotes the evidence and gives a fix |
+| 2 | Unusable input: path missing, not a directory, or a folder with no source files (or no code directories, for the diagram tool). One `BLOCKED:` line on stderr, no traceback |
+
+Detection is name-based: folders called `services/` or `domain/` are read as layers, and folders it cannot place are listed as "not assigned, imports not checked". Confidence and coupling scores are internal heuristics, not industry benchmarks; a low confidence means "no clear pattern", not a defect. The thresholds (500-line file, ~300-line class, coupling 70) are internal heuristics too.
 
 ## Quick Start
 
 ```bash
 # from engineering/senior-architect/ (a small layered Python app with one deliberate back-reference)
-python3 scripts/project_architect.py assets/sample_layered_app            # Layered, 55% confidence
-python3 scripts/dependency_analyzer.py assets/sample_layered_app --output json --check circular   # exit 1: one cycle
+python3 scripts/dependency_analyzer.py assets/sample_layered_app            # exit 1: one cycle
+python3 scripts/project_architect.py assets/sample_layered_app --format json
 python3 scripts/architecture_diagram_generator.py assets/sample_layered_app --format mermaid --type layer
+python3 scripts/project_architect.py assets/sound_layered_app               # exit 0: same layout, no back-reference
 ```
 
-The cycle is `controllers -> services -> repositories -> controllers`: the repository imports the controller, which is the kind of finding an ADR or a refactor ticket should record.
+Real output of the first command (exit 1):
+
+```text
+Read: 8 source files in 4 modules; package manager: pip (4 direct, 0 dev dependencies)
+Coupling: 51/100 (internal heuristic)
+
+Circular dependencies (1):
+  controllers -> services -> repositories -> controllers
+
+[WARNING] Circular dependency: controllers -> services -> repositories -> controllers
+  Evidence: repositories/order_repository.py:2  `from controllers.order_controller import OrderController`
+  Fix: Break the cycle at the closing edge repositories -> controllers (...)
+
+FIX 1 issue(s)
+```
+
+`project_architect.py` on the same app reports the same import as a layer violation (infrastructure reaching up into presentation) with the line and a fix. The `sound_layered_app` sample scores 41 on the same coupling heuristic and exits 0; `assets/malformed_project` (documentation only) exits 2.
 
 ## Reference Documentation
 
@@ -106,7 +133,10 @@ Load the reference that matches the task — keep this file lean and pull detail
 |------|---------|
 | `scripts/architecture_diagram_generator.py`, `scripts/dependency_analyzer.py`, `scripts/project_architect.py` | Stdlib CLIs |
 | `references/decision_workflows.md` | Decision workflows and the ADR template |
-| `assets/sample_layered_app/` | Controllers, services, repositories and models with a repository-to-controller import cycle |
+| `assets/sample_layered_app/` | Flawed sample: controllers, services, repositories and models with a repository-to-controller import cycle |
+| `assets/sound_layered_app/` | Sound sample: same layout, no back-reference (exit 0) |
+| `assets/malformed_project/` | Malformed sample: no source files (exit 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `references/tools-and-usage.md` | Full flags, example outputs and troubleshooting |
 
 ## Scope & Limitations

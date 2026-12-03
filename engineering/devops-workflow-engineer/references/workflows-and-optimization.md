@@ -50,7 +50,7 @@ jobs:
 ## Workflow 2: CD Pipeline and Multi-Environment Deployment
 
 ```bash
-python scripts/deployment_planner.py --type webapp --environments dev,staging,prod --format json
+python3 scripts/deployment_planner.py --type webapp --environments dev,staging,prod --format json
 ```
 
 **Environment promotion flow:**
@@ -76,7 +76,7 @@ Build -> Dev (auto) -> Staging (auto) -> Production (manual approval)
 ## Workflow 3: Pipeline Optimization
 
 ```bash
-python scripts/pipeline_analyzer.py .github/workflows/ --format json -o report.json
+python3 scripts/pipeline_analyzer.py .github/workflows/ --format json -o report.json
 ```
 
 The agent checks for:

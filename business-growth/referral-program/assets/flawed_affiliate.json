@@ -1,0 +1,5 @@
+{"business": {"avg_monthly_revenue_per_customer": 40, "avg_customer_lifetime_months": 12, "gross_margin_pct": 70},
+ "program": {"commission_type": "recurring", "tiers": [
+   {"name": "Standard", "min_conversions": 0, "commission_pct": 40},
+   {"name": "Gold", "min_conversions": 20, "commission_pct": 75}]},
+ "partners": [{"name": "BigDeals", "monthly_conversions": 10, "total_conversions": 30, "active_customers": 80}]}

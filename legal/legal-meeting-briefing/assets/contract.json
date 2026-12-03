@@ -1,0 +1,184 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/meeting_brief_generator.py",
+      "args": [
+        "assets/sound_meeting.json",
+        "--today",
+        "2026-04-02"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/meeting_brief_generator.py",
+      "args": [
+        "assets/flawed_meeting.json",
+        "--today",
+        "2026-04-02"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/meeting_brief_generator.py",
+      "args": [
+        "assets/malformed_meeting.json",
+        "--today",
+        "2026-04-02"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/meeting_brief_generator.py",
+      "args": [
+        "assets/flawed_meeting.json",
+        "--format",
+        "json",
+        "--today",
+        "2026-04-02"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/action_item_tracker.py",
+      "args": [
+        "dashboard",
+        "--storage",
+        "assets/sound_items.json",
+        "--today",
+        "2026-04-02"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/action_item_tracker.py",
+      "args": [
+        "dashboard",
+        "--storage",
+        "assets/flawed_items.json",
+        "--today",
+        "2026-04-02"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/action_item_tracker.py",
+      "args": [
+        "dashboard",
+        "--storage",
+        "assets/malformed_items.json",
+        "--today",
+        "2026-04-02"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/action_item_tracker.py",
+      "args": [
+        "list",
+        "--storage",
+        "assets/sound_items.json",
+        "--today",
+        "2026-04-02"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/action_item_tracker.py",
+      "args": [
+        "list",
+        "--storage",
+        "assets/flawed_items.json",
+        "--today",
+        "2026-04-02"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/action_item_tracker.py",
+      "args": [
+        "list",
+        "--storage",
+        "assets/malformed_items.json",
+        "--today",
+        "2026-04-02"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/action_item_tracker.py",
+      "args": [
+        "dashboard",
+        "--storage",
+        "assets/flawed_items.json",
+        "--format",
+        "json",
+        "--today",
+        "2026-04-02"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/action_item_tracker.py",
+      "args": [
+        "add",
+        "--storage",
+        "assets/sound_items.json",
+        "--title",
+        "Send redline",
+        "--owner",
+        "Omar Reyes",
+        "--priority",
+        "medium",
+        "--deadline",
+        "2026-04-30",
+        "--today",
+        "2026-04-02"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/action_item_tracker.py",
+      "args": [
+        "update",
+        "--storage",
+        "assets/sound_items.json",
+        "--id",
+        "2",
+        "--status",
+        "in-progress",
+        "--today",
+        "2026-04-02"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/action_item_tracker.py",
+      "args": [
+        "complete",
+        "--storage",
+        "assets/sound_items.json",
+        "--id",
+        "1",
+        "--today",
+        "2026-04-02"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/action_item_tracker.py",
+      "args": [
+        "complete",
+        "--storage",
+        "assets/sound_items.json",
+        "--id",
+        "99",
+        "--today",
+        "2026-04-02"
+      ],
+      "exit": 2
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+This is a plain text file, not a git repository.
+Pass a repository directory to --repo; the tools exit 2 on this file.

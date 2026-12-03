@@ -1,7 +1,7 @@
 ---
 name: legal-meeting-briefing
 description: >
-  Prepare structured briefings for meetings with legal relevance and track action items. Use when prepping legal meetings.
+  Builds a legal meeting briefing from a meeting file, lists every unfilled section as a preparation gap with the fix, and tracks action items with overdue and stale follow-up checks. Use when preparing for a deal review, board, regulatory, litigation, vendor, client, team or cross-functional meeting, or when auditing post-meeting action items.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -17,7 +17,7 @@ metadata:
 
 ## Overview
 
-Production-ready toolkit for preparing structured briefings for meetings with legal relevance and tracking resulting action items. Supports 8 meeting types with type-specific preparation guidance, a 13-section briefing template, and action item management with priority levels and follow-up cadence. Designed for legal teams preparing counsel, in-house attorneys, and legal operations professionals for productive meetings.
+Production-ready toolkit for preparing structured briefings for meetings with legal relevance and tracking resulting action items. Supports 8 meeting types with type-specific preparation guidance, a 17-section briefing template, and action item management with priority levels and follow-up cadence. Designed for legal teams preparing counsel, in-house attorneys, and legal operations professionals for productive meetings.
 
 ## Table of Contents
 
@@ -46,58 +46,72 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### 1. Meeting Brief Generator (`scripts/meeting_brief_generator.py`)
 
-Generate a meeting briefing skeleton pre-populated with sections based on meeting type.
+Reads a meeting JSON file (or `--type/--title/--date` flags), fills 12 common sections plus 3-5 type-specific ones from your data, and turns every section you did not fill into a preparation gap with the exact JSON key to add. Nothing is invented: unfilled sections print `MISSING`. An explicit `[]` for `documents`, `open_issues` or `prior_actions` means "none" and is accepted.
+
+Meeting file keys: `type`, `title`, `date` (YYYY-MM-DD), `time`, `location`, `participants` [{name, org, role, interests}], `agenda` [str], `background`, `legal_considerations`, `documents`, `open_issues`, `talking_points` [{topic, context}], `questions` [{question, why}], `decisions` [{decision, options, recommendation, deadline}], `prior_actions`, and `sections` {title: text} for the type-specific sections (deal-review: Deal Summary, Contract Status, Approval Requirements, Counterparty Dynamics, Red Lines; regulatory: Regulatory Body Context, Enforcement Patterns, Matter History, Privilege Considerations, Compliance Posture; the other types are listed in `references/meeting_type_guides.md`).
 
 ```bash
-python scripts/meeting_brief_generator.py \
-  --type deal-review \
-  --title "Series B Term Sheet Review" \
-  --date 2026-04-15 \
-  --participants '[{"name":"Jane Smith","org":"Legal","role":"Lead Counsel"}]'
+python3 scripts/meeting_brief_generator.py assets/sound_meeting.json
+python3 scripts/meeting_brief_generator.py assets/flawed_meeting.json --format json
+python3 scripts/meeting_brief_generator.py --type board --title "Q1 Board" --date 2026-04-20 \
+  --agenda "Legal update,Risk report" --output q1_board_brief.md
+```
 
-python scripts/meeting_brief_generator.py \
-  --type board \
-  --title "Q1 Board Meeting" \
-  --date 2026-04-20 \
-  --agenda "Legal update,Risk report,Pending approvals" --json
+Real output (`python3 scripts/meeting_brief_generator.py assets/flawed_meeting.json --today 2026-04-02`, excerpt):
 
-python scripts/meeting_brief_generator.py \
-  --type regulatory \
-  --title "FDA Pre-Submission Meeting" \
-  --date 2026-05-01 \
-  --participants '[{"name":"Dr. Lee","org":"FDA","role":"Reviewer"}]'
+```
+Findings:
+  [recommended field absent] Meeting Details: "time" not given
+    why: attendees cannot confirm logistics
+    fix: add "time": "14:00 CET"
+  ...
+  [required field absent] Privilege Considerations: no content for "sections.Privilege Considerations"
+    why: privileged material may be shared by mistake without it
+    fix: add "sections": {"Privilege Considerations": "..."}
+
+FIX 15 preparation gap(s)
 ```
 
 ### 2. Action Item Tracker (`scripts/action_item_tracker.py`)
 
-Manage action items from legal meetings with priority levels, ownership, and status tracking.
+Stores items in a JSON file (`--storage`, default `./action_items.json`). `list` and `dashboard` report findings: `overdue`, `deadline-unparseable`, and `stale-follow-up` (no update within the follow-up cadence below, a heuristic from this skill's policy). A corrupt storage file is refused, never overwritten. `--today YYYY-MM-DD` fixes the clock for repeatable runs.
 
 ```bash
-python scripts/action_item_tracker.py add \
-  --title "Draft NDA for Vendor X" \
-  --owner "Jane Smith" \
-  --priority high \
-  --deadline 2026-04-20 \
-  --meeting "Series B Review"
-
-python scripts/action_item_tracker.py list \
-  --filter-status open \
-  --filter-priority high
-
-python scripts/action_item_tracker.py complete --id 3
-
-python scripts/action_item_tracker.py dashboard --json
-
-python scripts/action_item_tracker.py update --id 5 \
-  --status in-progress --notes "Waiting for counterparty response"
+python3 scripts/action_item_tracker.py add --storage items.json --title "Draft NDA for Vendor X" \
+  --owner "Jane Smith" --priority high --deadline 2026-04-20 --meeting "Series B Review"
+python3 scripts/action_item_tracker.py list --storage items.json --filter-status open --filter-priority high
+# ids are assigned by `add` (1, 2, ...); run `list` to see them. Use ids that exist.
+python3 scripts/action_item_tracker.py update --storage items.json --id 1 --status in-progress --notes "Waiting for counterparty"
+python3 scripts/action_item_tracker.py complete --storage items.json --id 1
+python3 scripts/action_item_tracker.py dashboard --storage items.json --format json
 ```
+
+Real output (`dashboard --storage assets/flawed_items.json --today 2026-04-02`, excerpt):
+
+```
+  [overdue] #1 "Draft NDA for Vendor X" (owner Jane Smith, high)
+    input: deadline 2026-03-20 is 13 day(s) past  rule: deadline before today
+    fix: Escalate to the meeting owner, then run: complete --id 1 or update --id 1 --deadline <new date> --notes "<why>"
+...
+FIX 4 issue(s)
+```
+
+## Exit Codes
+
+| Code | Meaning | Examples |
+|------|---------|----------|
+| 0 | Clean / done | Briefing has no gaps; dashboard has no overdue or stale items; add/update/complete succeeded |
+| 1 | Findings to act on | Briefing written with preparation gaps; overdue, stale or unreadable-deadline items |
+| 2 | Unusable input (one-line message, no traceback) | Missing/empty/invalid JSON, unknown meeting type, bad date, unknown item id, missing storage file for `list`/`dashboard` |
+
+Both tools take `--format text|json` (`--json` is an alias). Text output ends with a verdict line (`PASS` or `FIX n ...`).
 
 ## Reference Guides
 
 | Reference | Purpose |
 |-----------|---------|
 | `references/meeting_type_guides.md` | Preparation guidance for all 8 meeting types |
-| `references/briefing_templates.md` | Complete 13-section briefing template and action item tracking |
+| `references/briefing_templates.md` | Complete briefing template and action item tracking |
 
 ## Workflows
 
@@ -153,7 +167,7 @@ Focus: Transaction analysis, contract review, approval requirements.
 | Contract Status | Draft version, open issues, redline items |
 | Approval Requirements | Who must approve; delegated authority limits |
 | Counterparty Dynamics | Negotiation position, prior dealings, leverage |
-| Comparable Deals | Similar transactions for benchmarking terms |
+| Red Lines | Non-negotiable terms and rationale |
 
 ### Board/Committee
 
@@ -184,19 +198,19 @@ Focus: Compliance posture, enforcement patterns, privilege considerations.
 | Problem | Cause | Solution |
 |---------|-------|----------|
 | Brief missing type-specific sections | Wrong meeting type selected | Review meeting type descriptions; select the most specific type |
-| Participants not formatted | JSON format error | Use valid JSON array: `'[{"name":"X","org":"Y","role":"Z"}]'` |
-| Action items not persisting | Tracker uses file-based storage | Ensure write permissions in working directory; check `action_items.json` |
-| Dashboard shows stale data | Cached data from previous run | Re-run dashboard command; items are loaded fresh from storage |
+| Participants not formatted | Not a JSON array | Use valid JSON array: `'[{"name":"X","org":"Y","role":"Z"}]'` |
+| Action items not persisting | Tracker uses file-based storage | Pass the same `--storage` path every time; check write permission |
+| Exit 2 "not valid JSON" | Storage or meeting file is corrupt | Fix the file; the tracker never overwrites a file it cannot parse |
 | Overdue items not flagged | Clock/timezone mismatch | Verify system date; deadlines use YYYY-MM-DD format |
 | Agenda items not populating | Comma-separated format expected | Use `--agenda "Item 1,Item 2,Item 3"` format |
-| Brief too generic | Minimal parameters provided | Add participants, agenda, and type-specific context |
-| Action item ID not found | Item was completed or deleted | Run `list --filter-status all` to see all items including completed |
+| Brief full of MISSING | Fields absent from the meeting file | Add the keys named in each finding's `fix` line |
+| Action item ID not found (exit 2) | Wrong id | Run `list` to see the ids present |
 
 ## Success Criteria
 
 - **Preparation Coverage**: Every legal meeting has a briefing covering all relevant sections for its type
-- **Action Item Capture**: 100% of action items captured with owner, deadline, and priority within 24 hours
-- **On-Time Completion**: 90%+ of action items completed by deadline
+- **Action Item Capture** (suggested target, not measured by the tools): capture every action item with owner, deadline, and priority within 24 hours
+- **On-Time Completion** (suggested target, not measured by the tools): complete action items by their deadline; `dashboard` shows your actual overdue count
 - **Meeting Effectiveness**: Participants report improved preparation and productivity (measured by survey)
 - **Follow-Up Compliance**: High-priority items followed up daily; medium weekly; low monthly
 
@@ -227,69 +241,4 @@ Focus: Compliance posture, enforcement patterns, privilege considerations.
 
 ## Tool Reference
 
-### `scripts/meeting_brief_generator.py`
-
-Generate meeting briefing skeleton from parameters.
-
-```
-usage: meeting_brief_generator.py [-h] [--json]
-                                   --type {deal-review,board,vendor,team-sync,
-                                           client,regulatory,litigation,cross-functional}
-                                   --title TITLE
-                                   --date DATE
-                                   [--participants PARTICIPANTS]
-                                   [--agenda AGENDA]
-                                   [--output OUTPUT]
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output in JSON format
-  --type                Meeting type (determines sections included)
-  --title               Meeting title
-  --date                Meeting date (YYYY-MM-DD)
-  --participants        JSON array of participants: [{"name","org","role","interests"}]
-  --agenda              Comma-separated agenda items
-  --output              Write briefing to file instead of stdout
-```
-
-### `scripts/action_item_tracker.py`
-
-Manage action items with CRUD operations and status dashboard.
-
-```
-usage: action_item_tracker.py [-h] [--json]
-                               {add,list,update,complete,dashboard} ...
-
-commands:
-  add         Add a new action item
-  list        List action items with optional filters
-  update      Update an existing action item
-  complete    Mark an action item as complete
-  dashboard   Show action item summary dashboard
-
-add options:
-  --title TITLE         Action item description (required)
-  --owner OWNER         Responsible person (required)
-  --priority {high,medium,low}  Priority level (required)
-  --deadline DEADLINE   Due date YYYY-MM-DD (required)
-  --meeting MEETING     Source meeting name
-  --notes NOTES         Additional notes
-
-list options:
-  --filter-status {open,in-progress,complete,overdue,all}
-  --filter-priority {high,medium,low,all}
-  --filter-owner OWNER
-
-update options:
-  --id ID               Action item ID (required)
-  --status {open,in-progress,complete}
-  --priority {high,medium,low}
-  --deadline DEADLINE
-  --notes NOTES
-
-complete options:
-  --id ID               Action item ID (required)
-
-dashboard options:
-  (no additional options)
-```
+Run `python3 scripts/meeting_brief_generator.py --help` and `python3 scripts/action_item_tracker.py --help` for the full option lists. Briefing sections are listed in `references/briefing_templates.md`.

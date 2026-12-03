@@ -1,9 +1,11 @@
 ---
 name: qa-browser-automation
 description: >
-  Live browser QA through Chrome MCP plus Python tools for health scoring, static WCAG
-  checks, screenshot baselines and reports. Use when running a QA sweep on a web app,
-  auditing accessibility, or tracking visual regressions.
+  Live browser QA through Chrome MCP plus Python tools that score recorded QA findings,
+  audit saved HTML for WCAG failures, compare screenshot baselines and write QA reports.
+  Use when running a pre-release QA sweep on a web app, auditing saved HTML for
+  accessibility, tracking visual regressions between releases, or turning a QA session
+  into a report with ranked next actions.
 license: MIT + Commons Clause
 metadata:
   version: 2.2.0
@@ -42,35 +44,52 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Score QA findings (0-100 weighted across 10 categories); the sample scores 87.1 but fails on its P0
 python3 scripts/qa_health_scorer.py assets/sample_findings.json --threshold 85
+```
 
-# Static WCAG checks: sound page exits 0, flawed page exits 1 with 6 violations
-python3 scripts/accessibility_auditor.py assets/sound_page.html --level AA
-python3 scripts/accessibility_auditor.py assets/flawed_page.html --level AA
+Real output (excerpt; the file holds 9 findings including one P0, so the gate fails):
 
-# Track visual regressions (screenshots come from the browser session; empty dirs here)
-VR=$(mktemp -d); mkdir -p "$VR/baselines" "$VR/screenshots"
-python3 scripts/visual_regression_tracker.py --init --baseline-dir "$VR/baselines"
-python3 scripts/visual_regression_tracker.py --register "$VR/baselines"
-python3 scripts/visual_regression_tracker.py --baseline "$VR/baselines" --current "$VR/screenshots" --threshold 5   # exit 1: nothing compared yet
+```
+  Overall Score:  87.1/100  (Grade: B)  [FAIL]
+  Threshold:      85  (and zero P0 findings)
+  Blocked by:     1 P0 finding(s)
+  NEXT ACTIONS (highest severity first)
+  1. [P0] "Checkout form silently drops payment data on submit" at /checkout -> fix, then verify: re-run the failing flow in the browser and attach the screenshot
+FAIL 1 P0
+```
 
-# Generate the QA report (computes the health score from the findings when the session has none)
-python3 scripts/test_report_generator.py assets/sample_findings.json --format markdown -o "$VR/report.md"
+More commands, all runnable from the skill folder:
+
+```bash
+python3 scripts/qa_health_scorer.py assets/sound_findings.json                 # exit 0
+python3 scripts/accessibility_auditor.py assets/sound_page.html --level AA     # exit 0
+python3 scripts/accessibility_auditor.py assets/flawed_page.html --level AA    # exit 1
+python3 scripts/visual_regression_tracker.py --baseline assets/shots/baseline --current assets/shots/current_changed   # exit 1
+python3 scripts/test_report_generator.py assets/sample_findings.json --format markdown
 ```
 
 ## Tools Overview
 
 | Tool | Input | Output |
 |------|-------|--------|
-| `qa_health_scorer.py` | Findings JSON | Score 0-100, grade A-F, category breakdown, trend data |
-| `accessibility_auditor.py` | HTML file (or stdin) | WCAG violations by level with remediation guidance |
-| `visual_regression_tracker.py` | Baseline + current screenshot dirs | Pass/fail per page, change percentages |
-| `test_report_generator.py` | Session data JSON | Markdown or JSON report with recommendations |
+| `qa_health_scorer.py` | Findings JSON | Heuristic score 0-100, category breakdown, ranked next actions, optional trend |
+| `accessibility_auditor.py` | HTML file (or stdin) | WCAG violations by level with the element and a fix |
+| `visual_regression_tracker.py` | Baseline + current screenshot dirs | Pass/fail per page, change percentage |
+| `test_report_generator.py` | Session/findings JSON | Markdown or JSON report with recommendations |
 
-The health scorer, accessibility auditor and regression tracker take `--json` for machine output; the report generator uses `--format json`.
+All four take `--format text|json` (the report generator: `markdown|json`; `--json` is an alias where it existed). Each prints a verdict line (`PASS ...` or `FIX ...`/`FAIL ...`) and says what it read.
 
-**Exit codes:** 0 pass; 1 gate failed (scorer: below `--threshold` or any P0; auditor: must-fix violations; tracker: regressions, or nothing compared); 2 unreadable input (missing file, bad JSON, missing directory).
+**Findings file:** a JSON array, or `{"findings": [...], "routes_tested": N}`. Every finding needs `severity` (P0-P4), `category` (one of the ten below) and `title`; `location`, `fix` and `steps_to_reproduce` are used when present. Nothing is defaulted: a bad severity or category is exit 2. An empty list is accepted only with `routes_tested` > 0 (a recorded clean sweep). Samples: `assets/sound_findings.json`, `assets/sample_findings.json`, `assets/malformed_findings.json`.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean. Scorer: score at or above `--threshold` and no P0. Auditor: no must-fix violations. Tracker: every compared page within threshold. Report generator: report written. |
+| 1 | Findings to act on. Scorer: below threshold or any P0. Auditor: must-fix violations. Tracker: regressions, or nothing compared because no current screenshot matches a baseline. |
+| 2 | Unusable input, one-line message: missing or unreadable file, bad JSON, wrong shape, finding without a valid severity/category/title, empty findings without `routes_tested`, text that is not HTML, tracker directory missing, no registered baselines, or a corrupt manifest. |
+
+The score is a heuristic (severity deductions scaled by category weight), not an industry benchmark.
 
 ---
 
@@ -123,8 +142,8 @@ BASE="${QA_DIR:-$(mktemp -d)}/baselines"; SHOTS="$(dirname "$BASE")/screenshots"
 # Set up baseline, then save the reference screenshots into $BASE and register them
 python3 scripts/visual_regression_tracker.py --init --baseline-dir "$BASE"
 python3 scripts/visual_regression_tracker.py --register "$BASE"
-# After changes, save new screenshots into $SHOTS and compare (exit 1 on regressions or when nothing was compared)
-python3 scripts/visual_regression_tracker.py --baseline "$BASE" --current "$SHOTS" --threshold 5 --json
+# After changes, save new screenshots into $SHOTS and compare (exit 1 on regressions or when nothing matched; exit 2 without registered baselines)
+python3 scripts/visual_regression_tracker.py --baseline "$BASE" --current "$SHOTS" --threshold 5 --format json
 # Accept intentional changes
 python3 scripts/visual_regression_tracker.py --update-baseline --baseline "$BASE" --current "$SHOTS"
 ```
@@ -136,7 +155,7 @@ Pages exceeding the threshold (default 5%) are flagged as regressions. The track
 ## Workflow 3: Accessibility Audit
 
 ```bash
-python3 scripts/accessibility_auditor.py assets/flawed_page.html --level AA --json
+python3 scripts/accessibility_auditor.py assets/flawed_page.html --level AA --format json
 curl -s https://example.com | python3 scripts/accessibility_auditor.py - --level AAA
 ```
 
@@ -179,7 +198,7 @@ Each violation includes: WCAG criterion, severity, element selector, and remedia
 
 **Severity deductions:** P0: -30, P1: -18, P2: -10, P3: -4, P4: -1.
 
-**Grades:** A (90-100), B (80-89), C (70-79), D (60-69), F (0-59).
+**Grades:** A (90-100), B (80-89), C (70-79), D (60-69), F (0-59). Weights, deductions and grade bands are this skill's heuristics, not an industry standard.
 
 ---
 
@@ -198,10 +217,10 @@ Each violation includes: WCAG criterion, severity, element selector, and remedia
 | Problem | Cause | Solution |
 |---------|-------|----------|
 | Scorer exits code 1 | Score below `--threshold` (default 70) or at least one P0 finding | Read the `Blocked by` line; fix the P0 or the findings dragging the score |
-| Scorer exits code 2 | Findings file missing or not valid JSON | Check the path and JSON syntax |
+| Scorer exits code 2 | Findings file missing, invalid JSON, wrong shape, or empty without `routes_tested` | Check the path, JSON syntax and the message |
 | Auditor reports `parse-error` | Malformed HTML | Verify file is complete; check curl is not returning redirect |
-| Regression tracker reports FAIL with "Nothing was compared" | No registered baselines, so every page counts as new | Run `--init`, then `--register` the baseline directory, then compare |
-| Findings default to P3/functional | Missing `severity` or `category` keys | Include both keys in each finding dict |
+| Regression tracker exits 2 "no registered baselines" | Baseline directory has no manifest entries | Run `--init`, copy reference screenshots in, `--register`, then compare |
+| Scorer exits 2 naming a finding | Missing or invalid `severity`/`category`/`title` (nothing is defaulted) | Fix that finding; use P0-P4 and the ten category keys |
 | Chrome MCP returns stale content after SPA nav | DOM updated without full page load | Wait for transition, call `read_page` again |
 
 ---
@@ -214,7 +233,7 @@ Each violation includes: WCAG criterion, severity, element selector, and remedia
 
 **Mistake:** Comparing screenshots before baselines are registered.
 **Why it matters:** Every page shows up as new and nothing is compared, which looks like no regressions.
-**Instead:** `--init`, `--register`, then compare; the tracker now fails when it compared nothing.
+**Instead:** `--init`, `--register`, then compare; the tracker exits 2 without registered baselines and 1 when nothing matched.
 
 **Mistake:** Calling a page WCAG AA compliant from the static auditor alone.
 **Why it matters:** It cannot measure contrast, focus visibility or JavaScript-rendered content.

@@ -609,40 +609,13 @@ CONTROLS = [
 ]
 
 
-def get_nested_value(data, dotted_key):
-    """Retrieve a value from nested dict using dot notation."""
-    keys = dotted_key.split(".")
-    current = data
-    for k in keys:
-        if isinstance(current, dict) and k in current:
-            current = current[k]
-        else:
-            return None
-    return current
+from audit_common import (get_nested_value, evaluate, describe_expected, rating as _rating,
+                          load_config, die, template_from_keys, render_text)
 
 
 def evaluate_control(config, check_key, expected):
-    """
-    Evaluate a single control against the config.
-
-    Returns:
-        "pass" — control is satisfied
-        "fail" — control is violated
-        "not_applicable" — key not present in config (domain not in scope)
-    """
-    value = get_nested_value(config, check_key)
-    if value is None:
-        return "not_applicable"
-
-    if isinstance(expected, bool):
-        return "pass" if bool(value) == expected else "fail"
-    elif isinstance(expected, int):
-        try:
-            return "pass" if int(value) >= expected else "fail"
-        except (ValueError, TypeError):
-            return "fail"
-    else:
-        return "pass" if value == expected else "fail"
+    """Return "pass", "fail" or "not_applicable" (key absent or null)."""
+    return evaluate(get_nested_value(config, check_key), expected)[0]
 
 
 REMEDIATION_MAP = {
@@ -701,9 +674,15 @@ REMEDIATION_MAP = {
 }
 
 
-def get_remediation(check_key):
-    """Return remediation guidance for a failed control."""
-    return REMEDIATION_MAP.get(check_key, "Review the control requirements and implement the necessary configuration changes.")
+def get_remediation(check_key, title="", expected=True):
+    """Return the fix for a failed control: curated text when we have it, else the exact setting."""
+    if check_key in REMEDIATION_MAP:
+        return REMEDIATION_MAP[check_key]
+    return (f"Change the setting behind `{check_key}` so that it reads {describe_expected(expected)} "
+            f"({title}), then correct the value in your config and re-run.")
+
+
+KNOWN_SECTIONS = {c[5].split(".")[0] for c in CONTROLS}
 
 
 def run_audit(config, filter_frameworks=None):
@@ -726,7 +705,8 @@ def run_audit(config, filter_frameworks=None):
             if not any(f in frameworks for f in filter_frameworks):
                 continue
 
-        result = evaluate_control(config, check_key, expected)
+        value = get_nested_value(config, check_key)
+        result, note = evaluate(value, expected)
         weight = SEVERITY_WEIGHTS.get(severity, 0)
 
         finding = {
@@ -737,7 +717,12 @@ def run_audit(config, filter_frameworks=None):
             "frameworks": frameworks,
             "result": result,
             "check_key": check_key,
+            "config_key": check_key,
+            "observed": value,
+            "expected": describe_expected(expected),
         }
+        if note:
+            finding["note"] = note
 
         if result == "pass":
             domain_stats[domain]["passed"] += 1
@@ -746,7 +731,7 @@ def run_audit(config, filter_frameworks=None):
         elif result == "fail":
             domain_stats[domain]["failed"] += 1
             domain_stats[domain]["weighted_total"] += weight
-            finding["remediation"] = get_remediation(check_key)
+            finding["remediation"] = get_remediation(check_key, title, expected)
         else:
             domain_stats[domain]["na"] += 1
 
@@ -781,17 +766,7 @@ def run_audit(config, filter_frameworks=None):
     else:
         overall_score = 0.0
 
-    # Rating
-    if overall_score >= 90:
-        rating = "Excellent"
-    elif overall_score >= 80:
-        rating = "Good"
-    elif overall_score >= 70:
-        rating = "Fair"
-    elif overall_score >= 60:
-        rating = "Poor"
-    else:
-        rating = "Critical"
+    rating = _rating(overall_score) if total_weight > 0 else "Not assessed"
 
     # Failure summary by severity
     severity_counts = defaultdict(int)
@@ -829,6 +804,8 @@ def run_audit(config, filter_frameworks=None):
             "total_controls_evaluated": sum(1 for f in findings if f["result"] != "not_applicable"),
             "total_controls_skipped": sum(1 for f in findings if f["result"] == "not_applicable"),
             "frameworks_filter": filter_frameworks,
+            "unrecognised_keys": sorted(k for k in config
+                                        if not k.startswith("_") and k not in KNOWN_SECTIONS),
         },
         "overall_score": overall_score,
         "overall_rating": rating,
@@ -900,6 +877,7 @@ def format_markdown(report):
             lines.append("")
             lines.append(f"**Domain:** {f['domain'].replace('_', ' ').title()}")
             lines.append(f"**Frameworks:** {', '.join(FRAMEWORK_LABELS.get(fw, fw) for fw in f['frameworks'])}")
+            lines.append(f"**Found:** `{f['config_key']}` = `{json.dumps(f['observed'])}` (expected {f['expected']})")
             lines.append("")
             if "remediation" in f:
                 lines.append(f"**Remediation:** {f['remediation']}")
@@ -929,439 +907,86 @@ def format_markdown(report):
 
 
 def generate_template():
-    """Generate a template infrastructure configuration JSON."""
-    template = {
-        "_description": "Infrastructure Compliance Audit Configuration Template",
-        "_instructions": "Set each value to true/false based on your infrastructure state. Remove sections that don't apply to your environment.",
-        "aws": {
-            "iam": {
-                "root_mfa_enabled": False,
-                "root_access_keys": False,
-                "wildcard_policies_exist": False,
-                "all_users_mfa": False,
-                "min_password_length": 8,
-                "unused_credentials_disabled": False,
-                "access_analyzer_enabled": False
-            },
-            "s3": {
-                "account_block_public_access": False,
-                "public_buckets_exist": False,
-                "encryption_enabled": False,
-                "access_logging_enabled": False
-            },
-            "vpc": {
-                "flow_logs_enabled": False,
-                "open_ssh_rdp": False,
-                "db_private_subnets": False
-            },
-            "rds": {
-                "encryption_at_rest": False,
-                "ssl_enforced": False,
-                "publicly_accessible": False
-            },
-            "cloudtrail": {
-                "enabled_all_regions": False,
-                "log_validation": False
-            },
-            "guardduty": {
-                "enabled": False
-            },
-            "config": {
-                "enabled": False
-            },
-            "kms": {
-                "customer_managed_keys": False,
-                "key_rotation_enabled": False
-            }
-        },
-        "azure": {
-            "ad": {
-                "global_admin_mfa": False,
-                "pim_enabled": False
-            },
-            "network": {
-                "nsg_least_privilege": False
-            },
-            "keyvault": {
-                "soft_delete_purge_protection": False
-            },
-            "defender": {
-                "enabled": False
-            },
-            "storage": {
-                "public_access_disabled": False
-            }
-        },
-        "gcp": {
-            "iam": {
-                "no_owner_editor_sa": False
-            },
-            "vpc": {
-                "no_open_ssh_rdp": False
-            },
-            "scc": {
-                "enabled": False
-            },
-            "audit_logs": {
-                "enabled": False
-            }
-        },
-        "dns": {
-            "spf": {
-                "exists": False,
-                "hard_fail": False,
-                "lookup_count_ok": False,
-                "no_plus_all": True
-            },
-            "dkim": {
-                "exists": False,
-                "min_2048_bit": False
-            },
-            "dmarc": {
-                "exists": False,
-                "policy_reject": False,
-                "rua_configured": False
-            },
-            "dnssec": {
-                "enabled": False
-            },
-            "caa": {
-                "exists": False
-            },
-            "mta_sts": {
-                "enabled": False
-            },
-            "domain": {
-                "registrar_lock": False,
-                "registrar_2fa": False,
-                "subdomain_inventory": False,
-                "no_dangling_cnames": False
-            }
-        },
-        "tls": {
-            "min_version_1_2": False,
-            "tls_1_3_preferred": False,
-            "forward_secrecy": False,
-            "aead_only": False,
-            "no_weak_ciphers": False,
-            "hsts": {
-                "max_age_1_year": False,
-                "include_subdomains": False,
-                "preload": False
-            },
-            "cert": {
-                "trusted_ca": False,
-                "automated_renewal": False,
-                "expiry_monitoring": False,
-                "ocsp_stapling": False
-            },
-            "internal": {
-                "mtls": False,
-                "db_tls": False
-            }
-        },
-        "endpoint": {
-            "mdm": {
-                "deployed": False,
-                "all_enrolled": False
-            },
-            "encryption": {
-                "full_disk": False,
-                "keys_escrowed": False
-            },
-            "edr": {
-                "deployed": False,
-                "realtime_protection": False
-            },
-            "patching": {
-                "critical_24h": False,
-                "high_72h": False
-            },
-            "screen_lock": {
-                "5_min": False
-            },
-            "usb": {
-                "controlled": False
-            },
-            "remote_wipe": {
-                "enabled": False
-            },
-            "firewall": {
-                "enabled": False
-            }
-        },
-        "access": {
-            "idp": {
-                "deployed": False,
-                "admin_hardware_mfa": False
-            },
-            "sso": {
-                "saml_oidc": False,
-                "scim_enabled": False,
-                "deprovision_revoke": False
-            },
-            "mfa": {
-                "enforced_all": False,
-                "phishing_resistant_admins": False,
-                "sms_prohibited": False,
-                "hardware_keys_admins": False
-            },
-            "pam": {
-                "jit_enabled": False,
-                "session_recording": False,
-                "inventory_reviewed": False
-            },
-            "rbac": {
-                "documented": False,
-                "quarterly_review": False,
-                "sod_enforced": False
-            },
-            "service_accounts": {
-                "no_shared_creds": False,
-                "rotation_90d": False,
-                "inventory": False
-            },
-            "ssh": {
-                "strong_keys": False,
-                "root_login_disabled": False,
-                "password_auth_disabled": False
-            },
-            "zero_trust": {
-                "identity_based": False,
-                "device_posture": False
-            }
-        },
-        "network": {
-            "firewall": {
-                "default_deny": False,
-                "egress_filtering": False,
-                "no_any_any": False
-            },
-            "segmentation": {
-                "env_isolation": False,
-                "db_isolated": False
-            },
-            "waf": {
-                "deployed": False,
-                "owasp_rules": False,
-                "blocking_mode": False
-            },
-            "ddos": {
-                "protection_enabled": False
-            },
-            "vpn": {
-                "secure_protocol": False,
-                "mfa_required": False
-            },
-            "ids": {
-                "deployed": False
-            }
-        },
-        "k8s": {
-            "images": {
-                "no_root": False,
-                "vulnerability_scanning": False,
-                "no_secrets": False,
-                "signing_verified": False
-            },
-            "runtime": {
-                "no_privileged": False
-            },
-            "rbac": {
-                "least_privilege": False,
-                "no_cluster_admin_apps": False
-            },
-            "network": {
-                "policies_defined": False,
-                "default_deny": False
-            },
-            "pods": {
-                "security_standards": False
-            },
-            "secrets": {
-                "external_operator": False,
-                "etcd_encrypted": False
-            },
-            "admission": {
-                "controllers_enabled": False
-            },
-            "registry": {
-                "private": False
-            }
-        },
-        "cicd": {
-            "scm": {
-                "branch_protection": False,
-                "min_2_approvals": False,
-                "signed_commits": False,
-                "no_force_push": False
-            },
-            "scanning": {
-                "secret_scanning": False,
-                "precommit_hooks": False,
-                "dependency_scanning": False,
-                "sast": False,
-                "dast": False,
-                "container_images": False,
-                "iac": False
-            },
-            "supply_chain": {
-                "sbom": False,
-                "artifact_signing": False
-            },
-            "deploy": {
-                "approval_gates": False,
-                "audit_trail": False,
-                "secrets_manager": False
-            }
-        },
-        "secrets": {
-            "manager": {
-                "deployed": False,
-                "access_audited": False,
-                "dynamic_secrets": False
-            },
-            "rotation": {
-                "db_90d": False,
-                "api_keys_90d": False,
-                "automated": False
-            },
-            "code": {
-                "no_secrets_in_code": False,
-                "env_gitignored": False,
-                "precommit_hooks": False,
-                "historical_rotated": False
-            },
-            "hsm": {
-                "root_ca_keys": False
-            }
-        },
-        "logging": {
-            "centralized": {
-                "deployed": False,
-                "coverage": False,
-                "required_fields": False,
-                "ntp_sync": False
-            },
-            "siem": {
-                "deployed": False,
-                "response_procedures": False
-            },
-            "retention": {
-                "min_1_year": False,
-                "immutable": False
-            },
-            "alerting": {
-                "security_alerts": False,
-                "escalation_matrix": False,
-                "fim_deployed": False
-            }
-        },
-        "physical": {
-            "datacenter": {
-                "soc2_report_reviewed": False,
-                "access_restricted": False
-            },
-            "office": {
-                "badge_access": False,
-                "server_room_locked": False
-            },
-            "disposal": {
-                "nist_800_88": False,
-                "certificate": False,
-                "crypto_erase": False
-            }
-        }
-    }
-    return template
+    """Template config with one null per control key (null = not provided, not scored)."""
+    return template_from_keys([c[5] for c in CONTROLS])
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Infrastructure Compliance Audit Runner — audit infrastructure security across 11 domains and 10 compliance frameworks.",
+        description="Infrastructure Compliance Audit Runner: check a JSON description of your infrastructure "
+                    "against 169 controls across 11 domains, mapped to 10 compliance frameworks. "
+                    "Reads your config only; makes no API calls.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
+Exit codes: 0 no failed controls, 1 at least one failed control, 2 unusable input.
+
 Examples:
-  # Generate config template
-  python infra_audit_runner.py --generate-template --output template.json
-
-  # Run full audit
-  python infra_audit_runner.py --config infrastructure.json --output report.json
-
-  # Run audit filtered to specific frameworks
-  python infra_audit_runner.py --config infrastructure.json --frameworks soc2,iso27001 --format markdown
-
-  # Output markdown report
-  python infra_audit_runner.py --config infrastructure.json --format markdown --output report.md
+  python3 infra_audit_runner.py --generate-template --output template.json
+  python3 infra_audit_runner.py --config infrastructure.json
+  python3 infra_audit_runner.py --config infrastructure.json --frameworks soc2,iso27001 --format markdown
+  python3 infra_audit_runner.py infrastructure.json --format json --output report.json
         """,
     )
 
+    parser.add_argument("config_pos", nargs="?", metavar="CONFIG", help="Infrastructure config JSON (same as --config)")
     parser.add_argument("--config", type=str, help="Path to infrastructure configuration JSON file")
-    parser.add_argument("--output", type=str, help="Output file path (default: stdout)")
-    parser.add_argument("--format", type=str, choices=["json", "markdown"], default="json",
-                        help="Output format (default: json)")
+    parser.add_argument("--output", type=str, help="Write the report here (default: stdout)")
+    parser.add_argument("--format", type=str, choices=["text", "json", "markdown"], default="text",
+                        help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument("--frameworks", type=str,
                         help="Comma-separated frameworks to filter (e.g., soc2,iso27001,pci_dss)")
     parser.add_argument("--generate-template", action="store_true",
-                        help="Generate a template infrastructure config JSON")
+                        help="Print a config template (one null per control key)")
 
     args = parser.parse_args()
+    fmt = "json" if args.json else args.format
+
+    def emit(text):
+        if args.output:
+            try:
+                with open(args.output, "w", encoding="utf-8") as f:
+                    f.write(text + "\n")
+            except OSError as e:
+                die(f"cannot write {args.output}: {e.strerror or e}")
+        else:
+            print(text)
 
     if args.generate_template:
-        template = generate_template()
-        output = json.dumps(template, indent=2)
-        if args.output:
-            with open(args.output, "w") as f:
-                f.write(output)
-            print(f"Template written to {args.output}", file=sys.stderr)
-        else:
-            print(output)
-        return
+        emit(json.dumps(generate_template(), indent=2))
+        return 0
 
-    if not args.config:
-        parser.error("--config is required (or use --generate-template)")
+    path = args.config or args.config_pos
+    if not path:
+        die("a config file is required (positional or --config); use --generate-template for the shape")
+    config = load_config(path)
 
-    # Load config
-    try:
-        with open(args.config, "r") as f:
-            config = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: Config file not found: {args.config}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in config file: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    # Parse framework filter
     filter_frameworks = None
     if args.frameworks:
-        filter_frameworks = [f.strip() for f in args.frameworks.split(",")]
-        valid = set(FRAMEWORK_LABELS.keys())
-        for fw in filter_frameworks:
-            if fw not in valid:
-                print(f"Warning: Unknown framework '{fw}'. Valid: {', '.join(sorted(valid))}", file=sys.stderr)
+        filter_frameworks = [f.strip() for f in args.frameworks.split(",") if f.strip()]
+        bad = [f for f in filter_frameworks if f not in FRAMEWORK_LABELS]
+        if bad or not filter_frameworks:
+            die(f"unknown framework {', '.join(bad) or '(empty)'}; valid: {', '.join(sorted(FRAMEWORK_LABELS))}")
 
-    # Run audit
     report = run_audit(config, filter_frameworks)
+    if report["audit_metadata"]["total_controls_evaluated"] == 0:
+        known = ", ".join(sorted(KNOWN_SECTIONS))
+        die(f"{path} contains none of the keys this tool checks (top-level sections: {known}); "
+            "run --generate-template for the shape")
 
-    # Format output
-    if args.format == "markdown":
-        output = format_markdown(report)
+    n_fail = sum(1 for f in report["findings"] if f["result"] == "fail")
+    if fmt == "markdown":
+        out = format_markdown(report)
+    elif fmt == "json":
+        report["verdict"] = "PASS" if n_fail == 0 else f"FIX {n_fail} failed controls"
+        out = json.dumps(report, indent=2)
     else:
-        output = json.dumps(report, indent=2)
-
-    # Write output
+        out = render_text(report, "Infrastructure compliance audit", "domain", "Domain")
+    emit(out)
     if args.output:
-        with open(args.output, "w") as f:
-            f.write(output)
-        print(f"Audit report written to {args.output}", file=sys.stderr)
-        print(f"Overall Score: {report['overall_score']}/100 ({report['overall_rating']})", file=sys.stderr)
-        ss = report["severity_summary"]
-        print(f"Failures: {ss['critical_failures']} Critical, {ss['high_failures']} High, "
-              f"{ss['medium_failures']} Medium, {ss['low_failures']} Low", file=sys.stderr)
-    else:
-        print(output)
+        print(f"{'PASS' if n_fail == 0 else 'FIX ' + str(n_fail) + ' failed controls'}; report written to {args.output}")
+    return 1 if n_fail else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

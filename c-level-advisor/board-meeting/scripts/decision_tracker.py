@@ -1,239 +1,195 @@
 #!/usr/bin/env python3
 """
-Board Decision Tracker - Track and audit board meeting decisions.
+Board Decision Tracker - audit a decision log.
 
-Manages decision logs with ownership, deadlines, review dates,
-conflict detection, and DO_NOT_RESURFACE flags. Produces audit reports.
+Reads a JSON decision log ({"decisions": [...]}) and reports overdue reviews,
+overdue action items, duplicate active topics, topics discussed 3+ times,
+missing owners/review dates and unparseable dates. Dates are YYYY-MM-DD.
+The 3-discussion escalation threshold is an internal heuristic of this skill.
+
+Exit codes: 0 log is clean, 1 findings, 2 unusable input.
 """
 
 import argparse
 import json
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime
+
+DATE = "%Y-%m-%d"
 
 
-def track_decisions(data: dict) -> dict:
-    """Analyze decision history and identify issues."""
-    decisions = data.get("decisions", [])
-    today = datetime.now()
+class InputError(Exception):
+    pass
 
-    results = {
-        "timestamp": today.isoformat(),
-        "total_decisions": len(decisions),
-        "summary": {"active": 0, "overdue_review": 0, "overdue_action": 0, "completed": 0, "superseded": 0, "do_not_resurface": 0},
-        "decisions": [],
-        "overdue_reviews": [],
-        "overdue_actions": [],
-        "conflicts": [],
-        "recurring_topics": {},
-        "owner_workload": {},
-        "recommendations": [],
-    }
 
-    topic_count = {}
-    for d in decisions:
-        decision_id = d.get("id", "")
-        topic = d.get("topic", "")
+def _date(s):
+    try:
+        return datetime.strptime(s, DATE)
+    except (ValueError, TypeError):
+        return None
+
+
+def track_decisions(data, today):
+    if not isinstance(data, dict) or not isinstance(data.get("decisions"), list):
+        raise InputError("expected a JSON object with a 'decisions' list")
+    decisions = data["decisions"]
+    if not decisions:
+        raise InputError("'decisions' is empty - nothing to audit")
+    if any(not isinstance(d, dict) for d in decisions):
+        raise InputError("every entry in 'decisions' must be an object")
+    for idx, d in enumerate(decisions):
+        label = d.get("id") if isinstance(d.get("id"), str) and d.get("id") else "#%d" % (idx + 1)
+        for k in ("id", "topic", "status", "owner", "decision_date", "review_date", "superseded_by"):
+            if d.get(k) is not None and not isinstance(d[k], str):
+                raise InputError("decision %s: '%s' must be a string, got %s" % (label, k, type(d[k]).__name__))
+        ai = d.get("action_items")
+        if ai is not None and (not isinstance(ai, list) or any(not isinstance(x, dict) for x in ai)):
+            raise InputError("decision %s: 'action_items' must be a list of objects" % label)
+        for x in ai or []:
+            for k in ("action", "owner", "due_date", "status"):
+                if x.get(k) is not None and not isinstance(x[k], str):
+                    raise InputError("decision %s: action item '%s' must be a string, got %s" % (label, k, type(x[k]).__name__))
+
+    r = {"as_of": today.strftime(DATE), "read": {"decisions": len(decisions), "action_items": 0},
+         "summary": {"active": 0, "completed": 0, "superseded": 0, "do_not_resurface": 0,
+                     "overdue_review": 0, "overdue_action": 0},
+         "decisions": [], "overdue_reviews": [], "overdue_actions": [], "conflicts": [],
+         "recurring_topics": {}, "data_issues": [], "owner_workload": {}, "findings": []}
+    topics = {}
+    for idx, d in enumerate(decisions):
+        did = d.get("id") or "#%d" % (idx + 1)
+        topic = (d.get("topic") or "").strip()
         status = d.get("status", "active")
-        owner = d.get("owner", "Unassigned")
-        action_items = d.get("action_items", [])
-        review_date_str = d.get("review_date", "")
-        decision_date_str = d.get("decision_date", "")
-        dnr = d.get("do_not_resurface", False)
-        superseded_by = d.get("superseded_by", None)
-
-        # Parse dates
-        review_date = None
-        decision_date = None
-        try:
-            if review_date_str:
-                review_date = datetime.strptime(review_date_str, "%Y-%m-%d")
-            if decision_date_str:
-                decision_date = datetime.strptime(decision_date_str, "%Y-%m-%d")
-        except ValueError:
-            pass
-
-        # Check overdue review
-        review_overdue = review_date and today > review_date and status == "active"
-        # Check overdue actions
-        overdue_items = []
-        for ai in action_items:
-            due_str = ai.get("due_date", "")
-            try:
-                due = datetime.strptime(due_str, "%Y-%m-%d")
-                if today > due and ai.get("status", "") != "complete":
-                    overdue_items.append(ai)
-            except ValueError:
-                pass
-
-        # Track topics
-        topic_key = topic.lower().strip()
-        topic_count[topic_key] = topic_count.get(topic_key, 0) + 1
-
-        # Track owner workload
-        if owner not in results["owner_workload"]:
-            results["owner_workload"][owner] = {"active": 0, "overdue": 0}
+        owner = (d.get("owner") or "").strip()
+        items = d.get("action_items") or []
+        if not topic:
+            r["data_issues"].append({"decision": did, "issue": "no topic", "fix": "add a 'topic' string"})
+        if not owner:
+            r["data_issues"].append({"decision": did, "issue": "no owner", "fix": "set 'owner' to one named role"})
+        review = None
         if status == "active":
-            results["owner_workload"][owner]["active"] += 1
-        if review_overdue or overdue_items:
-            results["owner_workload"][owner]["overdue"] += len(overdue_items) + (1 if review_overdue else 0)
-
-        decision_result = {
-            "id": decision_id,
-            "topic": topic,
-            "status": status,
-            "owner": owner,
-            "decision_date": decision_date_str,
-            "review_date": review_date_str,
-            "review_overdue": review_overdue,
-            "days_since_review_due": (today - review_date).days if review_overdue else 0,
-            "action_items_total": len(action_items),
-            "action_items_overdue": len(overdue_items),
-            "do_not_resurface": dnr,
-            "superseded_by": superseded_by,
-        }
-        results["decisions"].append(decision_result)
-
-        # Summary counts
-        if dnr:
-            results["summary"]["do_not_resurface"] += 1
-        elif superseded_by:
-            results["summary"]["superseded"] += 1
+            rs = d.get("review_date", "")
+            review = _date(rs)
+            if not rs:
+                r["data_issues"].append({"decision": did, "issue": "active decision has no review_date", "fix": "add review_date as YYYY-MM-DD"})
+            elif review is None:
+                r["data_issues"].append({"decision": did, "issue": "review_date %r is not YYYY-MM-DD" % rs, "fix": "rewrite as YYYY-MM-DD"})
+        overdue = []
+        for ai in items:
+            r["read"]["action_items"] += 1
+            ds = ai.get("due_date", "")
+            due = _date(ds)
+            if due is None:
+                r["data_issues"].append({"decision": did, "issue": "action %r has due_date %r (not YYYY-MM-DD)" % (ai.get("action", ""), ds), "fix": "rewrite as YYYY-MM-DD"})
+            elif today > due and ai.get("status") != "complete":
+                overdue.append(ai)
+        rev_over = bool(review and today > review)
+        if topic:
+            topics.setdefault(topic.lower(), []).append(did)
+        wl = r["owner_workload"].setdefault(owner or "(no owner)", {"active": 0, "overdue": 0})
+        if status == "active":
+            wl["active"] += 1
+        wl["overdue"] += len(overdue) + (1 if rev_over else 0)
+        rec = {"id": did, "topic": topic, "status": status, "owner": owner, "review_date": d.get("review_date", ""),
+               "review_overdue": rev_over, "days_past_review": (today - review).days if rev_over else 0,
+               "actions_total": len(items), "actions_overdue": len(overdue)}
+        r["decisions"].append(rec)
+        s = r["summary"]
+        if d.get("do_not_resurface"):
+            s["do_not_resurface"] += 1
+        elif d.get("superseded_by"):
+            s["superseded"] += 1
         elif status == "completed":
-            results["summary"]["completed"] += 1
+            s["completed"] += 1
         else:
-            results["summary"]["active"] += 1
+            s["active"] += 1
+        if rev_over:
+            s["overdue_review"] += 1
+            r["overdue_reviews"].append(rec)
+            r["findings"].append({"input": "%s '%s': review_date %s" % (did, topic, d.get("review_date")),
+                                  "rule": "active decision past its review date (%d days)" % rec["days_past_review"],
+                                  "fix": "Hold the review with %s, then set a new review_date or status: completed." % (owner or "the owner")})
+        for ai in overdue:
+            s["overdue_action"] += 1
+            r["overdue_actions"].append({"decision_id": did, **ai})
+            r["findings"].append({"input": "%s: '%s' (%s) due %s" % (did, ai.get("action", ""), ai.get("owner", "no owner"), ai.get("due_date")),
+                                  "rule": "action item past due and not complete",
+                                  "fix": "Ask %s for status; mark it complete or move due_date with a reason." % ai.get("owner", "the owner")})
 
-        if review_overdue:
-            results["summary"]["overdue_review"] += 1
-            results["overdue_reviews"].append(decision_result)
-        if overdue_items:
-            results["summary"]["overdue_action"] += len(overdue_items)
-            results["overdue_actions"].extend([
-                {"decision_id": decision_id, "topic": topic, **ai}
-                for ai in overdue_items
-            ])
-
-    # Recurring topics
-    for topic, count in topic_count.items():
-        if count >= 3:
-            results["recurring_topics"][topic] = {
-                "count": count,
-                "alert": "Same topic discussed 3+ times without resolution. Escalate to board meeting."
-            }
-
-    # Conflict detection
-    active_decisions = [d for d in decisions if d.get("status") == "active" and not d.get("do_not_resurface")]
-    for i, d1 in enumerate(active_decisions):
-        for d2 in active_decisions[i+1:]:
-            if d1.get("topic", "").lower() == d2.get("topic", "").lower():
-                results["conflicts"].append({
-                    "decision_1": d1.get("id", ""),
-                    "decision_2": d2.get("id", ""),
-                    "topic": d1.get("topic", ""),
-                    "type": "duplicate_topic",
-                    "message": "Two active decisions on the same topic. One should supersede the other."
-                })
-
-    # Recommendations
-    if results["summary"]["overdue_review"] > 0:
-        results["recommendations"].append(
-            f"{results['summary']['overdue_review']} decision(s) past review date. Schedule review."
-        )
-    if results["summary"]["overdue_action"] > 0:
-        results["recommendations"].append(
-            f"{results['summary']['overdue_action']} action item(s) overdue. Follow up with owners."
-        )
-    if results["recurring_topics"]:
-        results["recommendations"].append(
-            f"{len(results['recurring_topics'])} recurring topic(s) need escalation."
-        )
-    if results["conflicts"]:
-        results["recommendations"].append(
-            f"{len(results['conflicts'])} conflict(s) detected. Resolve before next meeting."
-        )
-
-    return results
+    for t, ids in topics.items():
+        if len(ids) >= 3:
+            r["recurring_topics"][t] = {"count": len(ids), "decisions": ids}
+            r["findings"].append({"input": "topic '%s' in %s" % (t, ", ".join(ids)),
+                                  "rule": "same topic logged 3+ times (internal heuristic)",
+                                  "fix": "Put it on the next board agenda to decide or formally defer with a date."})
+    active = [d for d in decisions if d.get("status", "active") == "active" and not d.get("do_not_resurface") and not d.get("superseded_by") and (d.get("topic") or "").strip()]
+    for i, a in enumerate(active):
+        for b in active[i + 1:]:
+            if a["topic"].strip().lower() == b["topic"].strip().lower():
+                c = {"decision_1": a.get("id", ""), "decision_2": b.get("id", ""), "topic": a["topic"]}
+                r["conflicts"].append(c)
+                r["findings"].append({"input": "%s and %s both active on '%s'" % (c["decision_1"], c["decision_2"], a["topic"]),
+                                      "rule": "two active decisions on one topic (exact match)",
+                                      "fix": "Set superseded_by on the older one (%s) or merge them." % (a.get("decision_date", "") <= b.get("decision_date", "") and c["decision_1"] or c["decision_2"])})
+    for di in r["data_issues"]:
+        r["findings"].append({"input": "%s: %s" % (di["decision"], di["issue"]), "rule": "log completeness", "fix": di["fix"]})
+    n = len(r["findings"])
+    r["verdict"] = "PASS" if n == 0 else "FIX %d issue%s" % (n, "" if n == 1 else "s")
+    r["exit"] = 0 if n == 0 else 1
+    r["next_actions"] = []
+    if r["overdue_reviews"]:
+        r["next_actions"].append("Review the %d overdue decision(s), oldest first." % len(r["overdue_reviews"]))
+    if r["overdue_actions"]:
+        r["next_actions"].append("Chase %d overdue action item(s) with their owners." % len(r["overdue_actions"]))
+    if r["conflicts"] or r["recurring_topics"] or r["data_issues"]:
+        r["next_actions"].append("Resolve duplicate/recurring topics and fix log gaps before the next meeting.")
+    r["next_actions"] = r["next_actions"][:3]
+    return r
 
 
-def format_text(results: dict) -> str:
-    """Format as human-readable report."""
-    s = results["summary"]
-    lines = [
-        "=" * 65,
-        "BOARD DECISION TRACKER",
-        "=" * 65,
-        f"Date: {results['timestamp'][:10]}",
-        f"Total Decisions: {results['total_decisions']}",
-        f"Active: {s['active']} | Completed: {s['completed']} | Superseded: {s['superseded']} | DNR: {s['do_not_resurface']}",
-        f"Overdue Reviews: {s['overdue_review']} | Overdue Actions: {s['overdue_action']}",
-        "",
-    ]
-
-    if results["overdue_reviews"]:
-        lines.append("OVERDUE REVIEWS:")
-        for d in results["overdue_reviews"]:
-            lines.append(f"  [!] {d['id']}: {d['topic']} ({d['owner']}) - {d['days_since_review_due']} days overdue")
-        lines.append("")
-
-    if results["overdue_actions"]:
-        lines.append("OVERDUE ACTION ITEMS:")
-        for a in results["overdue_actions"][:10]:
-            lines.append(f"  [!] {a.get('decision_id','')}: {a.get('action','')} ({a.get('owner','')}, due: {a.get('due_date','')})")
-        lines.append("")
-
-    if results["conflicts"]:
-        lines.append("CONFLICTS:")
-        for c in results["conflicts"]:
-            lines.append(f"  [!] {c['message']} ({c['decision_1']} vs {c['decision_2']})")
-        lines.append("")
-
-    if results["recurring_topics"]:
-        lines.append("RECURRING TOPICS (3+ discussions):")
-        for topic, info in results["recurring_topics"].items():
-            lines.append(f"  [W] '{topic}' discussed {info['count']} times. {info['alert']}")
-        lines.append("")
-
-    lines.append("OWNER WORKLOAD:")
-    for owner, wl in sorted(results["owner_workload"].items(), key=lambda x: x[1]["overdue"], reverse=True):
-        flag = " [!]" if wl["overdue"] > 0 else ""
-        lines.append(f"  {owner}: {wl['active']} active, {wl['overdue']} overdue{flag}")
-
-    if results["recommendations"]:
-        lines.extend(["", "RECOMMENDATIONS:"])
-        for r in results["recommendations"]:
-            lines.append(f"  -> {r}")
-
-    lines.extend(["", "=" * 65])
+def format_text(r):
+    s = r["summary"]
+    lines = ["BOARD DECISION TRACKER (as of %s)" % r["as_of"],
+             "Read: %d decisions, %d action items" % (r["read"]["decisions"], r["read"]["action_items"]),
+             "Active %d | Completed %d | Superseded %d | DNR %d | Overdue reviews %d | Overdue actions %d" % (
+                 s["active"], s["completed"], s["superseded"], s["do_not_resurface"], s["overdue_review"], s["overdue_action"])]
+    if r["findings"]:
+        lines += ["", "FINDINGS:"]
+        for f in r["findings"]:
+            lines.append("  - %s\n    rule: %s\n    fix: %s" % (f["input"], f["rule"], f["fix"]))
+    lines += ["", "OWNER WORKLOAD:"]
+    for o, w in sorted(r["owner_workload"].items(), key=lambda x: -x[1]["overdue"]):
+        lines.append("  %s: %d active, %d overdue" % (o, w["active"], w["overdue"]))
+    if r["next_actions"]:
+        lines += ["", "NEXT:"] + ["  %d. %s" % (i + 1, a) for i, a in enumerate(r["next_actions"])]
+    lines.append(r["verdict"])
     return "\n".join(lines)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Track and audit board meeting decisions")
-    parser.add_argument("--input", "-i", help="JSON file with decisions data")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    if args.input:
-        with open(args.input) as f:
-            data = json.load(f)
-    else:
+    p = argparse.ArgumentParser(description="Audit a board decision log (JSON).")
+    p.add_argument("--input", "-i", required=True, help="JSON file: {\"decisions\": [...]}")
+    p.add_argument("--today", help="Override today's date, YYYY-MM-DD (for reproducible audits)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="Alias for --format json")
+    a = p.parse_args()
+    try:
         today = datetime.now()
-        data = {
-            "decisions": [
-                {"id": "D-001", "topic": "Series B fundraising", "status": "active", "owner": "CEO", "decision_date": "2025-10-15", "review_date": (today - timedelta(days=15)).strftime("%Y-%m-%d"), "action_items": [{"action": "Engage 3 investment banks", "owner": "CFO", "due_date": (today - timedelta(days=10)).strftime("%Y-%m-%d"), "status": "in_progress"}]},
-                {"id": "D-002", "topic": "Engineering reorg", "status": "completed", "owner": "CTO", "decision_date": "2025-09-01", "review_date": "2025-12-01", "action_items": []},
-                {"id": "D-003", "topic": "Market expansion EU", "status": "active", "owner": "CMO", "decision_date": "2025-11-01", "review_date": (today + timedelta(days=30)).strftime("%Y-%m-%d"), "action_items": [{"action": "Complete GDPR assessment", "owner": "CISO", "due_date": (today - timedelta(days=5)).strftime("%Y-%m-%d"), "status": "in_progress"}]},
-                {"id": "D-004", "topic": "Series B fundraising", "status": "active", "owner": "CFO", "decision_date": "2025-11-15", "review_date": (today + timedelta(days=15)).strftime("%Y-%m-%d"), "action_items": []},
-                {"id": "D-005", "topic": "Pricing model change", "status": "active", "owner": "CRO", "decision_date": "2025-10-01", "review_date": (today - timedelta(days=20)).strftime("%Y-%m-%d"), "do_not_resurface": False, "action_items": []},
-            ],
-        }
-
-    results = track_decisions(data)
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+        if a.today:
+            today = _date(a.today)
+            if today is None:
+                raise InputError("--today must be YYYY-MM-DD")
+        try:
+            with open(a.input, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError) as e:
+            raise InputError("cannot read %s: %s" % (a.input, e))
+        r = track_decisions(data, today)
+    except InputError as e:
+        print("error: %s" % e, file=sys.stderr)
+        sys.exit(2)
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else format_text(r))
+    sys.exit(r["exit"])
 
 
 if __name__ == "__main__":

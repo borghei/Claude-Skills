@@ -1,0 +1,5 @@
+{
+  "title": "Payments Platform - week 42",
+  "audience": "exec",
+  "body": "Status: YELLOW. We shipped 4 of 6 settlement migrations and one dependency threatens the date.\n\n## Progress\n\n- Shipped 4 of 6 settlement migrations; the remaining 2 start Monday.\n- Cut payout latency from 900 ms to 610 ms at p95.\n- Merged the retry fix, so failed payouts fell 38% week on week.\n\n## Risks\n\n- The ledger vendor API freeze moves from 12 Nov to 19 Nov. Owner: Amara. Mitigation: mock the endpoint by Friday.\n- Slip risk is 3 days if the freeze moves again.\n\n## Decisions and asks\n\n- Decision needed: approve the one-way ledger schema by Wednesday. Approver: Tomas.\n- Ask: Risk team to review the fraud-score contract by Thursday."
+}

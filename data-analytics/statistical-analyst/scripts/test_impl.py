@@ -263,6 +263,8 @@ def output(report: Dict[str, Any], fmt: str) -> None:
               f"expected {row['expected']}  got {row['actual']}")
     print("-" * 70)
     print(f"{report['passed']}/{report['total']} passed")
+    print(f"PASS: all {report['total']} checks match their reference values" if not report["failed"]
+          else f"FIX: {report['failed']} of {report['total']} checks failed; do not trust results until fixed")
 
 
 def main() -> None:
@@ -283,10 +285,10 @@ def main() -> None:
         report = selftest()
     except (ValueError, OverflowError, ZeroDivisionError) as exc:
         print(f"ERROR: self-test could not complete: {exc}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     output(report, args.format)
     if report["failed"]:
-        sys.exit(2)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

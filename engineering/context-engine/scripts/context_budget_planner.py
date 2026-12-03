@@ -9,10 +9,14 @@ what to compact or evict first using the Context Engine's eviction-priority orde
 No third-party deps, no network, no LLM calls — pure stdlib.
 
 Usage:
-    python context_budget_planner.py --window-size 200000 \
+    python3 context_budget_planner.py --window-size 200000 \
         --system 4000 --memory 3000 --history 60000 \
         --tools 90000 --rag 40000 --reserve-output 8000
-    python context_budget_planner.py --window-size 1000000 --tools 700000 --json
+    python3 context_budget_planner.py --window-size 1000000 --tools 700000 --format json
+
+Exit codes: 0 fits below the high-water mark, 1 overflow or above the high-water mark,
+2 bad arguments (negative size, no component sizes given).
+Bands and reclaim fractions are internal heuristics, not published benchmarks.
 """
 
 import argparse
@@ -36,8 +40,9 @@ EVICTION_ORDER = [
      "Last resort — tighten wording only; never drop standing constraints or the task definition."),
 ]
 
-# Recommended allocation bands (fraction of window) from the Token Budget Allocation
-# Framework. Used to flag components that look oversized relative to the window.
+# Heuristic allocation bands (fraction of window); internal rules of thumb, not a
+# published benchmark. Used only to flag components that look oversized.
+HIGH_WATER_MARK = 0.80  # heuristic: compact before the window is this full
 RECOMMENDED_BANDS = {
     "system": (0.05, 0.10),
     "memory": (0.00, 0.10),
@@ -78,8 +83,6 @@ def build_plan(window, sizes):
             lo, hi = band
             if pct > hi:
                 flag = "over_band"
-            elif pct < lo and size > 0:
-                flag = "under_band"
         components.append({
             "component": key,
             "label": COMPONENT_LABELS[key],
@@ -91,6 +94,7 @@ def build_plan(window, sizes):
 
     overflow = total > window
     overflow_by = total - window if overflow else 0
+    high_water = (not overflow) and total > window * HIGH_WATER_MARK
 
     # Suggestions: if overflowing, walk eviction order and propose reclaiming until
     # the deficit is covered. Always include actionable guidance.
@@ -123,8 +127,24 @@ def build_plan(window, sizes):
                 "reclaim_up_to_tokens": int(round(deficit)),
                 "action": "Offload durable conclusions to the memory tool and reduce scope, OR move to a larger window / RAG-and-loop instead of loading everything.",
             })
+    elif high_water:
+        # Not overflowing, but past the high-water mark: reclaim down to it.
+        deficit = total - int(window * HIGH_WATER_MARK)
+        for key, label, action in EVICTION_ORDER:
+            reclaimable = sizes.get(key, 0)
+            if deficit <= 0:
+                break
+            if reclaimable <= 0:
+                continue
+            cap = 0.30 if key == "system" else 0.70
+            take = min(reclaimable * cap, deficit)
+            if take <= 0:
+                continue
+            suggestions.append({"evict": key, "label": label,
+                                "reclaim_up_to_tokens": int(round(take)), "action": action})
+            deficit -= take
     else:
-        # Not overflowing — still surface the biggest oversized component if any.
+        # Within budget — still surface the biggest oversized component if any.
         over = [c for c in components if c["flag"] == "over_band" and c["component"] != "reserve_output"]
         if over:
             biggest = max(over, key=lambda c: c["tokens"])
@@ -147,6 +167,8 @@ def build_plan(window, sizes):
         "utilization_pct": round((total / window) * 100, 1) if window else 0.0,
         "overflow": overflow,
         "overflow_by": overflow_by,
+        "above_high_water_mark": high_water,
+        "high_water_mark_tokens": int(window * HIGH_WATER_MARK),
         "components": components,
         "suggestions": suggestions,
     }
@@ -175,11 +197,13 @@ def render_human(plan):
         band = c["recommended_band_pct"]
         band_s = f"{band[0]:.0f}-{band[1]:.0f}" if band else "-"
         flag = c["flag"] or ""
-        flag_disp = {"over_band": "OVER band", "under_band": "under band", "": ""}.get(flag, flag)
+        flag_disp = {"over_band": "OVER band", "": ""}.get(flag, flag)
         lines.append(f"  {c['label']:<24}{c['tokens']:>12,}{c['pct_of_window']:>7.1f}%  {band_s:>10}  {flag_disp}")
     lines.append("")
     if plan["overflow"]:
         lines.append(f"OVERFLOW by {plan['overflow_by']:,} tokens. Compact/evict in this order:")
+    elif plan["above_high_water_mark"]:
+        lines.append(f"Above the {int(HIGH_WATER_MARK * 100)}% high-water mark ({plan['high_water_mark_tokens']:,} tokens). Compact in this order:")
     elif plan["suggestions"]:
         lines.append("Within budget. Proactive suggestion:")
     else:
@@ -191,6 +215,14 @@ def render_human(plan):
             head += f"  (reclaim up to ~{reclaim:,} tokens)"
         lines.append(head)
         lines.append(f"     -> {s['action']}")
+    lines.append("")
+    lines.append("(reclaim figures assume up to 70% of a component, 30% of system, is reclaimable: a heuristic)")
+    if plan["overflow"]:
+        lines.append(f"FIX 1 issue: overflow by {plan['overflow_by']:,} tokens")
+    elif plan["above_high_water_mark"]:
+        lines.append(f"FIX 1 issue: {plan['utilization_pct']}% used, past the {int(HIGH_WATER_MARK * 100)}% high-water mark")
+    else:
+        lines.append("PASS")
     return "\n".join(lines)
 
 
@@ -207,30 +239,40 @@ def main(argv=None):
     p.add_argument("--rag", type=int, default=0, help="Retrieved / RAG chunk tokens.")
     p.add_argument("--reserve-output", type=int, default=0,
                    help="Reserved output-generation buffer in tokens.")
-    p.add_argument("--json", action="store_true", help="Emit JSON instead of human-readable text.")
+    p.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text).")
+    p.add_argument("--json", action="store_true", help="Alias for --format json.")
     args = p.parse_args(argv)
 
     if args.window_size <= 0:
         p.error("--window-size must be positive")
 
     sizes = {
-        "system": max(0, args.system),
-        "memory": max(0, args.memory),
-        "history": max(0, args.history),
-        "tools": max(0, args.tools),
-        "rag": max(0, args.rag),
-        "reserve_output": max(0, args.reserve_output),
+        "system": args.system,
+        "memory": args.memory,
+        "history": args.history,
+        "tools": args.tools,
+        "rag": args.rag,
+        "reserve_output": args.reserve_output,
     }
+    negative = [k for k, v in sizes.items() if v < 0]
+    if negative:
+        print(f"BLOCKED: negative token count for {', '.join(negative)}", file=sys.stderr)
+        return 2
+    if not any(sizes.values()):
+        print("BLOCKED: no component sizes given; pass at least one of --system --memory "
+              "--history --tools --rag --reserve-output", file=sys.stderr)
+        return 2
 
     plan = build_plan(args.window_size, sizes)
 
-    if args.json:
+    if args.json or args.format == "json":
+        plan["verdict"] = "FIX" if (plan["overflow"] or plan["above_high_water_mark"]) else "PASS"
         print(json.dumps(plan, indent=2))
     else:
         print(render_human(plan))
 
-    # Non-zero exit on overflow so the tool is usable as a CI/loop gate.
-    return 1 if plan["overflow"] else 0
+    # Non-zero exit on overflow or past the high-water mark so the tool works as a loop gate.
+    return 1 if (plan["overflow"] or plan["above_high_water_mark"]) else 0
 
 
 if __name__ == "__main__":

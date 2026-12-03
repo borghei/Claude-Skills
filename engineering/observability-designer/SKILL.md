@@ -1,9 +1,10 @@
 ---
 name: observability-designer
 description: >
-  Design observability strategies: SLI/SLO frameworks, alerting, and dashboards. Use when
-  instrumenting a production service, tuning alert rules, designing Grafana dashboards,
-  defining SLOs and error budgets, or reducing alert fatigue.
+  Generate SLI/SLO frameworks with error budgets and burn-rate alerts, audit alert rules for
+  noise, duplicates, coverage gaps and missing runbooks, and generate Grafana dashboard JSON.
+  Use when instrumenting a production service, tuning or reviewing an alerts.json, defining
+  SLOs and error budgets, building a dashboard, or reducing alert fatigue.
 license: MIT + Commons Clause
 metadata:
   version: 1.2.0
@@ -27,7 +28,7 @@ Design production-ready observability strategies that combine the three pillars 
 
 - **SLI/SLO frameworks** — select SLIs from the golden signals, map them to Prometheus expressions, set SLO targets by criticality tier, and compute error budgets.
 - **Burn-rate alerting** — multi-window burn-rate rules with severity routing, hysteresis, suppression, and grouping to keep alert noise below 10%.
-- **Dashboard design** — Grafana specs following the Overview > Service > Component > Instance hierarchy, ≤7 panels per screen, role-based views (SRE/Dev/Exec/Ops).
+- **Dashboard design** — Grafana specs following the Overview > Service > Component > Instance hierarchy, role-based views (SRE/Dev/Exec/Ops).
 - **Structured logging & tracing** — JSON log format with correlation IDs, log-level discipline, and head/tail/adaptive trace sampling strategies.
 - **Runbooks & validation** — runbook template per critical alert; coverage validation that every T1 service has metrics, logs, traces, and a runbook.
 - **Cost optimization** — metric/log/trace retention tiers and cardinality management.
@@ -53,11 +54,39 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools Overview
 
+All three read your file (or flags), write nothing unless you pass `--output`/`--report`/`--doc-output`, and support `--format text|json`.
+
 | Tool | Purpose | Command |
 |------|---------|---------|
-| `slo_designer.py` | Generate SLI/SLO framework, error budgets, and burn-rate alerts from a service definition | `python scripts/slo_designer.py --service-type api --criticality high --user-facing true` |
-| `alert_optimizer.py` | Analyze alert configs for noise, coverage gaps, and duplicates; emit an optimization report | `python scripts/alert_optimizer.py --input alerts.json --analyze-only` |
-| `dashboard_generator.py` | Produce Grafana-compatible dashboard JSON with golden signals and role-based views | `python scripts/dashboard_generator.py --service-type api --name "Payment Service"` |
+| `slo_designer.py` | SLIs, SLOs, error budgets and multi-window burn-rate alert conditions from a service definition | `python3 scripts/slo_designer.py assets/sample_service_api.json` |
+| `alert_optimizer.py` | Audit alert rules: noisy alerts, duplicates, missing golden signals, missing runbooks, fatigue | `python3 scripts/alert_optimizer.py assets/sample_alerts.json` |
+| `dashboard_generator.py` | Dashboard spec (or Grafana JSON with `--grafana`) with golden signals and role views (`--role sre\|developer\|executive\|ops`) | `python3 scripts/dashboard_generator.py assets/sample_service_api.json` |
+
+Service definition (SLO designer and dashboard generator) requires `name`, `type` (api, web, database, queue, batch, ml), `criticality` (critical, high, medium, low); the SLO designer also requires `user_facing` (true/false). Missing fields are rejected, never defaulted. Alert rules file: `{"alerts": [{"alert", "expr", "for", "labels", "annotations", "historical_data"}]}`; an optional `services` list enables per-service coverage checks. Without flags: `--service-type api --criticality high --user-facing true --service-name checkout`.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `slo_designer`/`dashboard_generator`: generated. `alert_optimizer`: no findings |
+| 1 | `alert_optimizer` only: findings to act on (`FIX n issues`) |
+| 2 | Unusable input: missing/unreadable file, invalid JSON, no alerts, missing or invalid service fields. One-line message on stderr |
+
+## Example
+
+```
+$ python3 scripts/alert_optimizer.py assets/sample_alerts.json
+Read 10 alerts; 0 have no historical_data (fire rate not measured, not guessed)
+
+1. [service-without-alerts] user-service
+   input:     service user-service: 0 alerts
+   rule:      every listed service needs alerts (threshold: >= 1 alert)
+   fix:       Add an availability alert, e.g. `up{service="user-service"} == 0` for 1m
+...
+FIX 9 issues
+```
+
+Each finding quotes your expression, names the rule and threshold, and gives the fix. Thresholds marked "internal heuristic" are not industry standards; golden signals and burn-rate windows cite the Google SRE book (2016) and SRE Workbook (2018). Without `historical_data` an alert's firing rate is reported as not measured, not guessed. `--output optimized.json` writes a corrected rule set; added alerts are templates whose metric names and thresholds you must replace.
 
 ## Reference Documentation
 
@@ -88,9 +117,12 @@ Load the reference that matches the task — keep this file lean and pull detail
 
 | File | Purpose |
 |------|---------|
-| `scripts/slo_designer.py`, `scripts/alert_optimizer.py`, `scripts/dashboard_generator.py` | Stdlib CLIs; exit 0 on success, 2 on unusable input |
+| `scripts/slo_designer.py`, `scripts/alert_optimizer.py`, `scripts/dashboard_generator.py` | Stdlib CLIs; see Exit Codes |
 | `assets/sample_service_api.json`, `assets/sample_service_web.json` | Service definitions for the SLO designer and dashboard generator |
-| `assets/sample_alerts.json` | Ten alert rules with noise and duplication for the optimizer |
+| `assets/sample_alerts.json`, `assets/flawed_alerts.json` | Alert rules with noise, duplicates and gaps (exit 1) |
+| `assets/sound_alerts.json` | Clean alert rules (exit 0) |
+| `assets/malformed_alerts.json`, `assets/malformed_service.json` | Unusable input (exit 2) |
+| `assets/contract.json` | Runs checked by `scripts/skill_contract_check.py` |
 
 The dashboard generator emits Grafana JSON with `schemaVersion` 30; current Grafana versions migrate older schema versions on import, so check the result in your Grafana before committing it.
 

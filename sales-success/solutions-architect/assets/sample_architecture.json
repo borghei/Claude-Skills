@@ -1,0 +1,7 @@
+[{"name":"Acme Corp","type":"SaaS integration","compliance":"soc2",
+"horizontal_scaling":8,"auto_scaling":8,"load_balancing":9,"data_partitioning":7,
+"authentication":9,"authorization":8,"encryption":9,"audit_logging":8,
+"api_design":8,"event_driven":7,"data_consistency":8,"error_handling":8,
+"high_availability":9,"disaster_recovery":8,"monitoring":8,"failover":8,
+"response_time":8,"throughput":8,"caching":7,"optimization":7,
+"modularity":8,"documentation":8,"deployment":9,"testing":8}]

@@ -1,0 +1,11 @@
+{
+  "platform": "ios",
+  "app_name": "TaskFlow",
+  "metadata": {
+    "title": "TaskFlow: Task Manager & Todo",
+    "subtitle": "Team planner and daily lists",
+    "keywords": "checklist,reminder,schedule,project,organizer,goals,habit,agenda,calendar,priority,focus,work",
+    "description": "TaskFlow keeps your team's work in one place. Plan the week, assign tasks and see what is due today.\n\nKEY FEATURES\n• Shared lists that update for everyone in real time\n• Smart priority that puts urgent tasks first\n• Calendar sync with reminders before each deadline\n• Recurring tasks for routines you repeat every week\n\nBuilt for teams of 3 to 50 who want fewer status meetings. Start free and invite your team in under a minute."
+  },
+  "target_keywords": ["task manager", "todo list", "team planner"]
+}

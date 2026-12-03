@@ -182,11 +182,14 @@ def render_text(plan: Dict[str, Any]) -> str:
     lines.append("")
     if conflicts(plan):
         lines.append(f"{verb} install with {len(conflicts(plan))} conflict(s) left untouched.")
+        lines.append(f"FIX {len(conflicts(plan))} conflict(s)")
     elif plan["settings_action"] == "unchanged" and all(s["action"] != "create" for s in plan["files"]):
         lines.append("Already installed; nothing to change.")
+        lines.append("PASS")
     else:
         lines.append(f"{verb} install. Verify with: python3 scripts/guardrail_test.py --hook "
                      f"{plan['files'][0]['dest']}")
+        lines.append("PASS")
     return "\n".join(lines)
 
 
@@ -195,8 +198,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Merge the git-guardrails PreToolUse hook into Claude Code settings.")
     p.add_argument("--scope", choices=["project", "user"], default="project",
                    help="project: <project>/.claude/settings.json; user: <home>/.claude/settings.json")
-    p.add_argument("--project", type=Path, default=Path("."), help="project root for project scope (default .)")
-    p.add_argument("--home", type=Path, default=Path("~"), help="home directory for user scope (default ~)")
+    p.add_argument("--project", type=str, default=".", help="project root for project scope (default .)")
+    p.add_argument("--home", type=str, default="~", help="home directory for user scope (default ~)")
     p.add_argument("--policy", action="store_true", help="also copy the sample policy if none exists")
     p.add_argument("--git-hooks", action="store_true", help="also install plain git pre-push/pre-rebase hooks")
     p.add_argument("--dry-run", action="store_true", help="show the plan and settings diff, write nothing")
@@ -207,6 +210,11 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     """Entry point."""
     args = build_parser().parse_args()
+    for flag, val in (("--project", args.project), ("--home", args.home)):
+        if not val.strip():
+            print(f"error: {flag} is empty", file=sys.stderr)
+            sys.exit(2)
+    args.project, args.home = Path(args.project), Path(args.home)
     try:
         plan = build_plan(args)
         if not args.dry_run:

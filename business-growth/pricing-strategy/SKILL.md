@@ -1,12 +1,14 @@
 ---
 name: pricing-strategy
 description: >
-  SaaS pricing design and optimization covering value metric selection, tier
-  architecture, price point research, pricing page design, price increase
-  execution, and competitive pricing analysis.
+  SaaS pricing design and optimization: value metric, tier architecture, price
+  point research, price increases, competitive pricing. Includes three tools that
+  check a pricing model, compute a Van Westendorp range from survey data, and model
+  a price increase against break-even retention. Use when designing or auditing
+  pricing, planning a price increase, or turning price-survey answers into a range.
 license: MIT + Commons Clause
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   author: borghei
   category: business-growth
   domain: pricing
@@ -52,6 +54,42 @@ Ask about the two or three inputs that matter most for this request, not the who
 - **Mode 2 — Optimize Existing Pricing:** Pricing exists but conversion is low, expansion flat, or customers feel mispriced. Audit, benchmark, find specific improvements. *Validate:* the diagnosis names a specific failure mode (e.g., "middle tier too narrow") before any change is proposed.
 - **Mode 3 — Price Increase:** Prices need to go up without burning relationships. *Validate:* grandfather policy defined, communication window set (90+ days for annual customers), and expected churn modeled before the first notice.
 
+## Commands
+
+All three read a JSON file (or `-` for stdin), take `--format text|json` (`--json` is an alias), and print a verdict line first. Sample inputs are in `assets/`.
+
+```bash
+python3 scripts/pricing_model_analyzer.py assets/flawed_pricing.json
+python3 scripts/price_sensitivity_calculator.py assets/sample_survey.json
+python3 scripts/price_increase_modeler.py assets/flawed_increase.json
+```
+
+- `pricing_model_analyzer.py` - findings on value metric, tier prices/features and health signals. No composite score; absent optional fields are listed as "not provided", never assumed.
+- `price_sensitivity_calculator.py` - Van Westendorp PMC / OPP / IDP / PME from survey answers; optional `planned_price` is checked against the acceptable range.
+- `price_increase_modeler.py` - MRR at each retention scenario, break-even retention (current price / new price), optional lock-in offer; optional `proposed.expected_retention_pct` gives a verdict.
+
+Real output (`python3 scripts/price_increase_modeler.py assets/flawed_increase.json`, trimmed):
+
+```
+FIX 2 issues
+
+Read: $50.00 -> $80.00/mo (+60.0%), 400 customers (400 affected), MRR $20,000.00
+Break-even retention: 62.5% (affected customers; MRR only, ignores expansion and acquisition cost)
+...
+1. [below-break-even] expected_retention_pct 55 < break-even 62.5% ($50.00 -> $80.00, +60.0%)
+   fix: Do not ship at $80.00: expected MRR change -2,400.00/mo. Pilot a smaller step (e.g. $65.00, break-even 76.9%) ...
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (or, for the modeler, no expected retention given so no verdict) |
+| 1 | Findings to act on; each quotes the input value, the threshold and a fix |
+| 2 | Unusable input: missing file, invalid JSON, empty object, missing required field, fewer than 10 usable survey responses. One-line `ERROR:` on stderr |
+
+Thresholds marked "heuristic" are rules of thumb from this skill, not measured benchmarks; "arithmetic" ones are exact.
+
 ## References
 
 Load the reference that matches the task — keep this file lean and pull detail on demand:
@@ -67,7 +105,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 
 **Out of scope:** Pricing page visual design and CRO (use page-cro), in-app upgrade prompts and paywalls (use paywall-upgrade-cro), signup flow optimization after pricing page (use signup-flow-cro), churn intervention when churn is the root cause (use churn-prevention), and full competitive analysis beyond pricing (use competitive-teardown). Scripts do not integrate with billing systems (Stripe, Chargebee, etc.) or analytics platforms.
 
-**Limitations:** Van Westendorp analysis requires minimum 30 survey respondents for statistical validity. Pricing benchmarks are based on aggregate SaaS industry data and vary significantly by vertical, company stage, and geography. Credit-based and usage-based pricing models (growing to 38% of SaaS in 2026) have different optimization dynamics than flat-rate or per-seat models. Price elasticity varies by customer segment -- enterprise buyers are less price-sensitive than SMB.
+**Limitations:** Van Westendorp analysis requires minimum 30 survey respondents for statistical validity. Tool thresholds are heuristics and vary by vertical, company stage and geography. Credit-based and usage-based pricing models have different optimization dynamics than flat-rate or per-seat models. Price elasticity varies by customer segment -- enterprise buyers are less price-sensitive than SMB.
 
 ## Integration Points
 

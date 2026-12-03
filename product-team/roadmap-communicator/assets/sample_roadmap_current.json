@@ -1,0 +1,67 @@
+{
+  "company": "Acme",
+  "quarter": "Q4-2026",
+  "themes": [
+    {
+      "name": "Better collaboration",
+      "outcome_metric": "Multi-user file editing rate",
+      "rationale": "Top differentiator in customer interviews",
+      "initiatives": [
+        {
+          "name": "Real-time editing",
+          "outcome": "You can edit a file with teammates at the same time",
+          "ship_window": "Now",
+          "confidence": "commit",
+          "target_date": "2026-07-01",
+          "customer_visible": true,
+          "api_change": false,
+          "internal_feature_name": "WS-edit-v2",
+          "ticket_id": "PROJ-1234"
+        },
+        {
+          "name": "Comment threads",
+          "outcome": "You can discuss a change right on the file",
+          "ship_window": "Next",
+          "confidence": "plan",
+          "target_date": "2026-10-30",
+          "customer_visible": true,
+          "api_change": true
+        }
+      ]
+    },
+    {
+      "name": "Faster onboarding",
+      "outcome_metric": "Time to first project",
+      "rationale": "Activation drop-off in week one",
+      "initiatives": [
+        {
+          "name": "Guided setup",
+          "outcome": "You can create your first project in under five minutes",
+          "ship_window": "Next",
+          "confidence": "plan",
+          "target_date": "2026-11-15",
+          "customer_visible": true,
+          "api_change": false
+        },
+        {
+          "name": "Template gallery",
+          "outcome": "You can start from a ready-made project",
+          "ship_window": "Later",
+          "confidence": "aspire",
+          "target_date": "",
+          "customer_visible": false,
+          "api_change": false
+        },
+        {
+          "name": "Usage insights",
+          "outcome": "You can see how your team uses the product",
+          "ship_window": "Later",
+          "confidence": "aspire",
+          "target_date": "",
+          "customer_visible": true,
+          "api_change": false
+        }
+      ]
+    }
+  ]
+}

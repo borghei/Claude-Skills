@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "library": [],
+  "runs": [
+    {
+      "tool": "scripts/triage_state_validator.py",
+      "args": [
+        "assets/sample_triage_history_clean.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/triage_state_validator.py",
+      "args": [
+        "assets/sample_triage_history.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/triage_state_validator.py",
+      "args": [
+        "assets/malformed_triage_history.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/triage_state_validator.py",
+      "args": [
+        "assets/sample_triage_history.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/agent_brief_linter.py",
+      "args": [
+        "assets/sample_agent_brief_clean.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/agent_brief_linter.py",
+      "args": [
+        "assets/sample_agent_briefs.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/agent_brief_linter.py",
+      "args": [
+        "assets/malformed_agent_brief.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/agent_brief_linter.py",
+      "args": [
+        "assets/sample_agent_briefs.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

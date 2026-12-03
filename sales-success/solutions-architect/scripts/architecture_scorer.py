@@ -1,66 +1,64 @@
 #!/usr/bin/env python3
-"""Score proposed solution architectures against requirements and best practices.
+"""Score a proposed solution architecture from per-control ratings (0-10).
 
-Evaluates architecture proposals across dimensions: scalability, security,
-integration complexity, maintainability, performance, and compliance.
-Produces an overall fitness score with gap analysis.
+Reads one row per architecture (CSV or JSON). Each control (for example
+encryption, auto_scaling) is a 0-10 rating supplied by the architect.
+Missing controls are reported as missing and excluded from the score;
+they are never counted as zero. The weights and the 5/7/8 cut-offs are
+internal heuristics, not an external benchmark.
 
 Usage:
-    python architecture_scorer.py --data architecture.json
-    python architecture_scorer.py --data architecture.csv --json
-    python architecture_scorer.py --data architecture.json --threshold 70
+    python scripts/architecture_scorer.py architecture.json
+    python scripts/architecture_scorer.py --input architecture.csv --format json --threshold 70
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 """
-
 import argparse
-import csv
 import json
-import os
 import sys
-from datetime import datetime
 
+from common import InputError, load_rows, pick, to_number
 
 DIMENSIONS = {
-    "scalability": {
-        "weight": 0.20,
-        "fields": ["horizontal_scaling", "auto_scaling", "load_balancing", "data_partitioning"],
-        "description": "Ability to handle growth in users, data, and transactions",
-    },
-    "security": {
-        "weight": 0.20,
-        "fields": ["authentication", "authorization", "encryption", "audit_logging"],
-        "description": "Security posture across auth, data protection, and compliance",
-    },
-    "integration": {
-        "weight": 0.15,
-        "fields": ["api_design", "event_driven", "data_consistency", "error_handling"],
-        "description": "Integration architecture quality and patterns",
-    },
-    "reliability": {
-        "weight": 0.15,
-        "fields": ["high_availability", "disaster_recovery", "monitoring", "failover"],
-        "description": "System reliability, uptime, and recovery capabilities",
-    },
-    "performance": {
-        "weight": 0.15,
-        "fields": ["response_time", "throughput", "caching", "optimization"],
-        "description": "Performance characteristics and efficiency",
-    },
-    "maintainability": {
-        "weight": 0.15,
-        "fields": ["modularity", "documentation", "deployment", "testing"],
-        "description": "Ease of maintenance, updates, and operational management",
-    },
+    "scalability": (0.20, ["horizontal_scaling", "auto_scaling", "load_balancing", "data_partitioning"]),
+    "security": (0.20, ["authentication", "authorization", "encryption", "audit_logging"]),
+    "integration": (0.15, ["api_design", "event_driven", "data_consistency", "error_handling"]),
+    "reliability": (0.15, ["high_availability", "disaster_recovery", "monitoring", "failover"]),
+    "performance": (0.15, ["response_time", "throughput", "caching", "optimization"]),
+    "maintainability": (0.15, ["modularity", "documentation", "deployment", "testing"]),
+}
+ALL_FIELDS = [f for _, fs in DIMENSIONS.values() for f in fs]
+
+FIXES = {
+    "horizontal_scaling": "make the stateless tier horizontally scalable (no local session or file state) and load-test two instances",
+    "auto_scaling": "add an autoscaling policy on CPU or queue depth with min/max instance counts",
+    "load_balancing": "put a load balancer with health checks in front of every tier that has 2+ instances",
+    "data_partitioning": "define a partition/shard key and a tenant or region data-isolation boundary",
+    "authentication": "enable SSO (SAML 2.0 or OIDC) with MFA for all admin and user logins",
+    "authorization": "implement role-based access control with resource-level permissions and a deny-by-default rule",
+    "encryption": "enable AES-256 at rest and TLS 1.2+ in transit, with managed key rotation",
+    "audit_logging": "log every authentication, permission and data-export event to an append-only store with a retention period",
+    "api_design": "publish a versioned OpenAPI spec with pagination, idempotency keys and rate limits",
+    "event_driven": "add an event bus or webhooks for state changes so integrations do not poll",
+    "data_consistency": "document the consistency model per integration and add idempotent retries or reconciliation jobs",
+    "error_handling": "define error codes, retry with backoff and a dead-letter queue for failed messages",
+    "high_availability": "deploy across 2+ availability zones with no single-instance component",
+    "disaster_recovery": "write a DR plan with stated RPO/RTO and run one restore test",
+    "monitoring": "add metrics, logs and alerting on latency, error rate and saturation with an on-call route",
+    "failover": "automate failover for the database and stateless tier and rehearse it once",
+    "response_time": "set a P95 latency target per endpoint and measure it in the POC",
+    "throughput": "load-test to 3x the stated peak and record the saturation point",
+    "caching": "add a cache for read-heavy lookups with explicit TTLs and invalidation rules",
+    "optimization": "profile the top 5 slowest queries or endpoints and fix them before the POC review",
+    "modularity": "split components along stable interfaces so each can be deployed and replaced independently",
+    "documentation": "write architecture, runbook and API documentation and attach it to the proposal",
+    "deployment": "automate deployment through CI/CD with a one-step rollback",
+    "testing": "add automated unit, integration and load tests and report coverage",
 }
 
-SCORE_LABELS = {
-    (0, 40): ("Inadequate", "Architecture has critical gaps. Requires significant redesign."),
-    (40, 55): ("Below Standard", "Notable deficiencies. Address gaps before customer presentation."),
-    (55, 70): ("Acceptable", "Meets minimum requirements. Strengthen weak areas."),
-    (70, 85): ("Strong", "Well-designed architecture. Minor improvements possible."),
-    (85, 101): ("Excellent", "Enterprise-grade architecture. Ready for customer presentation."),
-}
-
-COMPLIANCE_FRAMEWORKS = {
+# Compliance mappings are an internal checklist of the controls each framework
+# commonly requires. They are a screening aid, not an audit.
+COMPLIANCE = {
     "soc2": ["encryption", "audit_logging", "authentication", "authorization", "monitoring"],
     "hipaa": ["encryption", "audit_logging", "authentication", "authorization", "data_partitioning"],
     "gdpr": ["encryption", "data_partitioning", "audit_logging", "documentation"],
@@ -68,205 +66,151 @@ COMPLIANCE_FRAMEWORKS = {
     "fedramp": ["encryption", "authentication", "authorization", "audit_logging", "monitoring", "disaster_recovery"],
 }
 
-
-def load_data(filepath):
-    """Load architecture data from CSV or JSON file."""
-    ext = os.path.splitext(filepath)[1].lower()
-    if ext == ".json":
-        with open(filepath, "r") as f:
-            data = json.load(f)
-            return data if isinstance(data, list) else [data]
-    elif ext == ".csv":
-        with open(filepath, "r") as f:
-            return list(csv.DictReader(f))
-    else:
-        print(f"Error: Unsupported file format '{ext}'. Use .csv or .json.", file=sys.stderr)
-        sys.exit(1)
+LABELS = [(40, "Inadequate"), (55, "Below standard"), (70, "Acceptable"), (85, "Strong"), (101, "Excellent")]
 
 
-def parse_score(value, max_val=10):
-    """Parse a score value, clamping to 0-max_val."""
-    try:
-        score = float(value)
-        return max(0, min(score, max_val))
-    except (ValueError, TypeError):
-        return 0
+def score_row(row, threshold):
+    name = pick(row, "name", "project", "customer") or "unnamed"
+    findings = []
+    scores = {}
+    unreadable = 0
+    for f in ALL_FIELDS:
+        raw = pick(row, f)
+        if raw is None:
+            continue
+        n = to_number(raw)
+        if n is None or not 0 <= n <= 10:
+            unreadable += 1
+            findings.append({"rule": "rating-invalid", "quote": f"{f}={raw}",
+                             "threshold": "number 0-10",
+                             "fix": f"set {f} to a 0-10 rating (0 = absent, 10 = best practice)"})
+            continue
+        scores[f] = n
+
+    dims = {}
+    num = den = 0.0
+    for dim, (weight, fields) in DIMENSIONS.items():
+        have = [scores[f] for f in fields if f in scores]
+        if have:
+            avg = sum(have) / len(have)
+            dims[dim] = {"score": round(avg, 2), "fields_rated": len(have), "fields_total": len(fields)}
+            num += avg * weight
+            den += weight
+        else:
+            dims[dim] = {"score": None, "fields_rated": 0, "fields_total": len(fields)}
+    for f in ALL_FIELDS:
+        if f not in scores and pick(row, f) is None:
+            findings.append({"rule": "rating-missing", "quote": f"{f} not provided",
+                             "threshold": "every control rated 0-10",
+                             "fix": f"rate {f}: {FIXES[f]}"})
+    overall = round(num / den * 10, 1) if den else None
+
+    for f, s in scores.items():
+        if s < 5:
+            findings.append({"rule": "control-weak", "quote": f"{f}={s:g}",
+                             "threshold": "< 5 of 10 (internal heuristic)", "fix": FIXES[f]})
+
+    comp_key = str(pick(row, "compliance", "compliance_framework") or "").lower().strip().replace("-", "_").replace(" ", "_")
+    compliance = None
+    if comp_key:
+        if comp_key in COMPLIANCE:
+            gaps = []
+            for f in COMPLIANCE[comp_key]:
+                if scores.get(f, -1) < 7:
+                    gaps.append(f)
+                    cur = f"{f}={scores[f]:g}" if f in scores else f"{f} not rated"
+                    findings.append({"rule": f"compliance-{comp_key}", "quote": cur,
+                                     "threshold": ">= 7 of 10 for " + comp_key.upper() + " screening",
+                                     "fix": FIXES[f]})
+            compliance = {"framework": comp_key.upper(), "required": len(COMPLIANCE[comp_key]),
+                          "gaps": gaps}
+        else:
+            findings.append({"rule": "compliance-unknown", "quote": f"compliance={comp_key}",
+                             "threshold": "one of " + ", ".join(COMPLIANCE),
+                             "fix": "use a supported framework name or assess that framework manually"})
+
+    label = None
+    if overall is not None:
+        label = next(l for hi, l in LABELS if overall < hi)
+        if overall < threshold:
+            findings.append({"rule": "below-threshold", "quote": f"overall={overall}",
+                             "threshold": f">= {threshold:g}",
+                             "fix": "raise the lowest-rated controls listed above, then re-score"})
+    return {"name": name, "overall_score": overall, "label": label,
+            "controls_rated": len(scores), "controls_total": len(ALL_FIELDS),
+            "dimensions": dims, "compliance": compliance, "findings": findings}
 
 
-def score_architecture(arch):
-    """Score a single architecture proposal."""
-    name = arch.get("name", arch.get("project", arch.get("customer", "Unknown")))
-    arch_type = arch.get("type", arch.get("architecture_type", "Custom"))
-    target_compliance = arch.get("compliance", arch.get("compliance_framework", "")).lower().strip()
+def render_text(results, threshold):
+    out = []
+    total = sum(len(r["findings"]) for r in results)
+    for r in results:
+        out.append(f"## {r['name']}")
+        out.append(f"Read: {r['controls_rated']}/{r['controls_total']} controls rated")
+        if r["overall_score"] is None:
+            out.append("Score: not computed (no valid ratings)")
+        else:
+            out.append(f"Score: {r['overall_score']}/100 ({r['label']}); threshold {threshold:g}")
+        out.append("")
+        out.append("| Dimension | Score /10 | Rated |")
+        out.append("|---|---|---|")
+        for d, v in r["dimensions"].items():
+            s = "not assessed" if v["score"] is None else f"{v['score']:.1f}"
+            out.append(f"| {d} | {s} | {v['fields_rated']}/{v['fields_total']} |")
+        if r["findings"]:
+            out.append("")
+            out.append("Findings:")
+            for f in r["findings"]:
+                out.append(f"- [{f['rule']}] {f['quote']} (need {f['threshold']}). Fix: {f['fix']}")
+            out.append("")
+            out.append("Next actions:")
+            for i, a in enumerate(next_actions(r), 1):
+                out.append(f"{i}. {a}")
+        out.append("")
+    out.append("PASS" if total == 0 else f"FIX {total} issue{'s' if total != 1 else ''}")
+    return "\n".join(out)
 
-    dimension_results = {}
-    total_weighted = 0
 
-    for dim_name, dim_config in DIMENSIONS.items():
-        field_scores = {}
-        for field in dim_config["fields"]:
-            raw = arch.get(field, arch.get(f"{dim_name}_{field}", 0))
-            field_scores[field] = parse_score(raw, 10)
-
-        populated = sum(1 for v in field_scores.values() if v > 0)
-        avg_score = sum(field_scores.values()) / len(dim_config["fields"]) if dim_config["fields"] else 0
-        weighted = avg_score * dim_config["weight"]
-        total_weighted += weighted
-
-        weak_fields = [f for f, s in field_scores.items() if s < 5]
-        strong_fields = [f for f, s in field_scores.items() if s >= 8]
-
-        dimension_results[dim_name] = {
-            "score": round(avg_score, 2),
-            "weight": dim_config["weight"],
-            "weighted_contribution": round(weighted, 2),
-            "description": dim_config["description"],
-            "field_scores": field_scores,
-            "fields_populated": populated,
-            "weak_fields": weak_fields,
-            "strong_fields": strong_fields,
-        }
-
-    overall_score = round(total_weighted * 10, 1)  # Scale to 0-100
-
-    label = "Unknown"
-    advice = ""
-    for (lo, hi), (lbl, adv) in SCORE_LABELS.items():
-        if lo <= overall_score < hi:
-            label = lbl
-            advice = adv
+def next_actions(r):
+    order = {"compliance": 0, "control-weak": 1, "below-threshold": 2, "rating-missing": 3}
+    fs = sorted(r["findings"], key=lambda f: order.get(f["rule"].split("-")[0] if f["rule"].startswith("compliance") else f["rule"], 4))
+    seen, acts = set(), []
+    for f in fs:
+        if f["fix"] not in seen:
+            seen.add(f["fix"])
+            acts.append(f["fix"])
+        if len(acts) == 3:
             break
-
-    # Compliance check
-    compliance_result = None
-    if target_compliance and target_compliance in COMPLIANCE_FRAMEWORKS:
-        required_fields = COMPLIANCE_FRAMEWORKS[target_compliance]
-        passed = []
-        failed = []
-        for field in required_fields:
-            score = 0
-            for dim_data in dimension_results.values():
-                if field in dim_data["field_scores"]:
-                    score = dim_data["field_scores"][field]
-                    break
-            if score >= 7:
-                passed.append(field)
-            else:
-                failed.append({"field": field, "score": score, "required": 7})
-        compliance_result = {
-            "framework": target_compliance.upper(),
-            "passed": len(passed),
-            "total": len(required_fields),
-            "pass_rate": round(len(passed) / len(required_fields) * 100, 1),
-            "gaps": failed,
-        }
-
-    # Top risks
-    risks = []
-    for dim_name, dim_data in dimension_results.items():
-        if dim_data["score"] < 5:
-            risks.append({
-                "dimension": dim_name,
-                "score": dim_data["score"],
-                "risk": f"Low {dim_name} score ({dim_data['score']}/10) may not meet enterprise requirements",
-                "remediation": f"Address weak areas: {', '.join(dim_data['weak_fields'])}",
-            })
-
-    return {
-        "name": name,
-        "architecture_type": arch_type,
-        "overall_score": overall_score,
-        "label": label,
-        "advice": advice,
-        "dimensions": dimension_results,
-        "compliance": compliance_result,
-        "risks": risks,
-        "weak_dimensions": [d for d, v in dimension_results.items() if v["score"] < 5],
-        "strong_dimensions": [d for d, v in dimension_results.items() if v["score"] >= 8],
-    }
+    return acts
 
 
-def format_human(results, threshold):
-    """Format results for human-readable output."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("ARCHITECTURE SCORING REPORT")
-    lines.append(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
-    lines.append(f"Qualification Threshold: {threshold}/100")
-    lines.append("=" * 70)
-
-    for result in results:
-        lines.append(f"\n  Architecture: {result['name']}")
-        lines.append(f"  Type: {result['architecture_type']}")
-        lines.append(f"  Overall Score: {result['overall_score']}/100 ({result['label']})")
-        lines.append(f"  Assessment: {result['advice']}")
-        status = "QUALIFIED" if result["overall_score"] >= threshold else "BELOW THRESHOLD"
-        lines.append(f"  Status: {status}")
-
-        lines.append(f"\n  Dimension Scores:")
-        for dim_name, dim_data in result["dimensions"].items():
-            bar_len = int(dim_data["score"])
-            bar = "#" * bar_len + "." * (10 - bar_len)
-            flag = " << WEAK" if dim_data["score"] < 5 else ""
-            lines.append(
-                f"    {dim_name:<16} [{bar}] {dim_data['score']:.1f}/10 "
-                f"(wt: {dim_data['weight']:.0%}, contrib: {dim_data['weighted_contribution']:.2f}){flag}"
-            )
-
-            if dim_data["weak_fields"]:
-                lines.append(f"      Gaps: {', '.join(dim_data['weak_fields'])}")
-
-        if result["compliance"]:
-            comp = result["compliance"]
-            lines.append(f"\n  Compliance Check: {comp['framework']}")
-            lines.append(f"    Passed: {comp['passed']}/{comp['total']} ({comp['pass_rate']}%)")
-            if comp["gaps"]:
-                lines.append(f"    Gaps:")
-                for gap in comp["gaps"]:
-                    lines.append(f"      {gap['field']}: {gap['score']}/10 (need 7+)")
-
-        if result["risks"]:
-            lines.append(f"\n  Risks:")
-            for risk in result["risks"]:
-                lines.append(f"    [{risk['dimension']}] {risk['risk']}")
-                lines.append(f"      Fix: {risk['remediation']}")
-
-        lines.append("-" * 70)
-
-    return "\n".join(lines)
-
-
-def main():
-    parser = argparse.ArgumentParser(
-        description="Score proposed solution architectures against best practices."
-    )
-    parser.add_argument("--data", required=True, help="Path to architecture data CSV or JSON file")
-    parser.add_argument(
-        "--threshold", type=float, default=70, help="Minimum passing score (default: 70)"
-    )
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-
-    args = parser.parse_args()
-
-    if not os.path.exists(args.data):
-        print(f"Error: File not found: {args.data}", file=sys.stderr)
-        sys.exit(1)
-
-    architectures = load_data(args.data)
-    if not architectures:
-        print("Error: No architecture data found in input file.", file=sys.stderr)
-        sys.exit(1)
-
-    results = [score_architecture(a) for a in architectures]
-
-    if args.json:
-        print(json.dumps(results, indent=2))
+def main(argv=None):
+    p = argparse.ArgumentParser(description="Score solution architecture control ratings (0-10) with gap findings.")
+    p.add_argument("input_pos", nargs="?", metavar="INPUT", help="CSV or JSON file")
+    p.add_argument("--input", "--data", dest="input", help="CSV or JSON file")
+    p.add_argument("--threshold", type=float, default=70, help="minimum overall score (default 70, internal heuristic)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args(argv)
+    path = a.input or a.input_pos
+    try:
+        if not path:
+            raise InputError("no input file given")
+        rows = load_rows(path)
+        if not any(pick(r, *ALL_FIELDS) is not None for r in rows):
+            raise InputError("no recognised control columns (expected e.g. encryption, auto_scaling)")
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 2
+    results = [score_row(r, a.threshold) for r in rows]
+    total = sum(len(r["findings"]) for r in results)
+    if a.json or a.format == "json":
+        print(json.dumps({"verdict": "PASS" if total == 0 else f"FIX {total} issues",
+                          "threshold": a.threshold, "results": results}, indent=2))
     else:
-        print(format_human(results, args.threshold))
-
-    below = sum(1 for r in results if r["overall_score"] < args.threshold)
-    sys.exit(1 if below > 0 else 0)
+        print(render_text(results, a.threshold))
+    return 0 if total == 0 else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

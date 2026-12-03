@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/risk_matrix_calculator.py", "args": ["assets/sample_register.csv"], "exit": 0},
+    {"tool": "scripts/risk_matrix_calculator.py", "args": ["assets/flawed_register.csv"], "exit": 1},
+    {"tool": "scripts/risk_matrix_calculator.py", "args": ["assets/malformed_register.csv"], "exit": 2},
+    {"tool": "scripts/risk_matrix_calculator.py", "args": ["assets/flawed_register.csv", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/risk_matrix_calculator.py", "args": ["assets/fmea_register.json"], "exit": 1},
+    {"tool": "scripts/risk_matrix_calculator.py", "args": ["--probability", "2", "--severity", "2"], "exit": 0},
+    {"tool": "scripts/risk_matrix_calculator.py", "args": ["--fmea", "--severity", "8", "--occurrence", "6", "--detection", "6", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/risk_matrix_calculator.py", "args": ["--probability", "9", "--severity", "2"], "exit": 2},
+    {"tool": "scripts/risk_matrix_calculator.py", "args": ["--fmea", "--severity", "11", "--occurrence", "1", "--detection", "1"], "exit": 2},
+    {"tool": "scripts/risk_matrix_calculator.py", "args": ["--fmea", "--severity", "0", "--occurrence", "1", "--detection", "1"], "exit": 2},
+    {"tool": "scripts/risk_matrix_calculator.py", "args": ["--fmea", "--severity", "1", "--occurrence", "11", "--detection", "1"], "exit": 2}
+  ]
+}

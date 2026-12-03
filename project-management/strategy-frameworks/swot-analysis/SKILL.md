@@ -24,7 +24,7 @@ metadata:
 
 A grounded SWOT answers one strategic question with evidence, then turns the four lists into a few prioritised TOWS moves. The four quadrants are familiar; the value is in the discipline: scope, evidence per item, honest weaknesses, sized opportunities, scored threats and actions.
 
-**Done looks like:** a one-sentence scope; 3-6 items per quadrant, each with its evidence; opportunities with a trigger, window and size; threats with likelihood, severity and mitigation; 2-3 high-priority TOWS actions; `swot_scorer.py` exits 0 and its warnings have been read and either fixed or answered.
+**Done looks like:** a one-sentence scope; 3-6 items per quadrant, each with its evidence; opportunities with a trigger, window and size; threats with likelihood, severity and mitigation; 2-3 high-priority TOWS actions; `swot_scorer.py` prints PASS.
 
 ## When to Use
 
@@ -48,15 +48,28 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Sound SWOT: no findings, exit 0
+# Sound SWOT: PASS, exit 0
 python3 project-management/strategy-frameworks/swot-analysis/scripts/swot_scorer.py \
-  --input project-management/strategy-frameworks/swot-analysis/assets/sample_swot.json --format markdown
+  project-management/strategy-frameworks/swot-analysis/assets/sample_swot.json
 ```
 
 ```bash
-# Generic, one-sided SWOT: exit 1 (no weaknesses) plus generic-term and missing-evidence warnings
+# Generic, one-sided SWOT: FIX 26 issues, exit 1
 python3 project-management/strategy-frameworks/swot-analysis/scripts/swot_scorer.py \
-  --input project-management/strategy-frameworks/swot-analysis/assets/sample_swot_flawed.json --format markdown
+  project-management/strategy-frameworks/swot-analysis/assets/sample_swot_flawed.json
+```
+
+Real output (excerpt) from the flawed sample:
+
+```text
+Scope: The company
+Read: strengths 6, weaknesses 0, opportunities 2, threats 1, tows_actions 0
+
+- [fail] weaknesses: "(empty)" - weaknesses has no items. Fix: List 3-6 weaknesses with evidence; ...
+- [warn] strengths: "Great team" - Generic phrase: great team. Fix: Replace with a measurable fact, ...
+- [warn] threats: "Competition" - Threat has no likelihood. Fix: Add "likelihood" 1-5 (1 rare, 5 near certain)
+...
+FIX 26 issues
 ```
 
 ```bash
@@ -66,9 +79,19 @@ python3 project-management/strategy-frameworks/swot-analysis/scripts/swot_scorer
 
 ## Tools Overview
 
-`swot_scorer.py` is the quality gate for this skill. **What the scorer checks:** scope present and specific; an empty quadrant (fail); generic phrases ("great team", "AI", "growing market"); items without evidence; strengths-to-weaknesses asymmetry; opportunities without trigger, window or size; threats without likelihood, severity or mitigation; TOWS present, cells covered and 1-5 high-priority actions. It cannot tell whether an item is internal or external, or whether the evidence is true; you check those.
+`swot_scorer.py` is the quality gate. Input is a JSON file, positional or `--input`. Every finding quotes the item, names the rule and gives a fix; the output ends with up to three ranked next actions and a verdict line (`PASS` or `FIX n issues`). There is no numeric score. Thresholds marked "internal heuristic" (scope length, strength count, weakness count, high-priority count, generic phrase list) are rules of thumb, not published benchmarks.
 
-**Exit codes:** `0` no fail findings (warnings may remain) · `1` at least one fail (an empty quadrant or no scope) · `2` unreadable file, invalid JSON or a top level that is not an object. Output is JSON by default, `--format markdown` for a table, `--output FILE` to write a file.
+**What it checks:** scope present and specific; an empty quadrant (fail); generic phrases ("great team", "AI", "growing market"); items without evidence; strengths-to-weaknesses asymmetry; opportunities without trigger, window or size; threats without likelihood, severity (1-5) or mitigation; TOWS present, cells covered, 1-5 high-priority actions. It cannot tell whether an item is internal or external, or whether the evidence is true; you check those.
+
+Flags: `--format text|json` (default text; `markdown` and `--json` are aliases), `--output FILE`.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | PASS: no fail or warn findings (info notes may remain) |
+| 1 | FIX n issues: at least one fail or warn finding |
+| 2 | Unusable input: missing or unreadable file, invalid JSON, empty `{}`, wrong shape, or a rating outside 1-5 |
 
 ## Workflow
 
@@ -76,7 +99,7 @@ python3 project-management/strategy-frameworks/swot-analysis/scripts/swot_scorer
 2. **Strengths and weaknesses (internal).** Only what we control. Each needs evidence and a comparison to the alternative the buyer has; a strength no customer cares about is not one. Expect at least three real weaknesses; fewer usually means low candour.
 3. **Opportunities and threats (external).** Only what we do not control. Opportunities name the trigger that created them, the window and the size; threats get likelihood and severity (1-5) and a mitigation. Use the internal/external test in `references/swot-framework.md` when an item could sit either side.
 4. **TOWS.** Cross the quadrants into SO, ST, WO and WT actions and mark 2-3 as high priority.
-5. **Audit.** Write the SWOT as JSON (schema in `--help`; `assets/sample_swot.json` is a complete example) and run the scorer. Fix fails, then read every warning.
+5. **Audit.** Write the SWOT as JSON (schema in `--help`; `assets/sample_swot.json` is a complete example) and run the scorer. Apply each finding's fix until it prints PASS.
 6. **Hand off.** The SWOT is input: the high-priority TOWS actions go to prioritisation, resourcing and KPIs.
 
 ## Anti-Patterns
@@ -105,6 +128,8 @@ More failure modes with worked fixes: `references/swot-anti-patterns.md`.
 | `scripts/swot_scorer.py` | SWOT audit (completeness, evidence, TOWS) |
 | `assets/sample_swot.json` | Complete market-entry SWOT; exits 0 |
 | `assets/sample_swot_flawed.json` | Generic, one-sided SWOT; exits 1 |
+| `assets/malformed_swot.json`, `assets/empty_swot.json` | Unusable inputs; exit 2 |
+| `assets/contract.json` | Sample runs checked by the contract checker |
 | `assets/swot_template.md` | Fill-in template |
 
 ## Reference Documentation

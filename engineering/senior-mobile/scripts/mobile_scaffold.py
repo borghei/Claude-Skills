@@ -22,6 +22,7 @@ Dependencies: Python 3.8+ standard library only.
 
 import argparse
 import json
+import re
 import os
 import sys
 import textwrap
@@ -1021,6 +1022,10 @@ STATE_OPTIONS = {
 }
 
 
+NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")
+FLUTTER_NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+
+
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(
         prog="mobile_scaffold",
@@ -1051,10 +1056,16 @@ def parse_args(argv=None):
         help="Parent directory for the generated project (default: current directory)",
     )
     parser.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="Output format (default: text)",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         default=False,
-        help="Output result as JSON",
+        help="Alias for --format json",
     )
     return parser.parse_args(argv)
 
@@ -1077,6 +1088,17 @@ def main(argv=None):
 
     platform = args.platform
     name = args.name
+    as_json = args.json or args.format == "json"
+    pattern = FLUTTER_NAME_RE if platform == "flutter" else NAME_RE
+    if not pattern.match(name):
+        hint = ("lowercase letters, digits and underscores, starting with a letter "
+                "(a Dart package name)" if platform == "flutter" else
+                "letters, digits, '-' and '_', starting with a letter")
+        sys.stderr.write(
+            f"BLOCKED: invalid project name {name!r}; use {hint}, max 64 characters. "
+            f"Example: {'fit_track' if platform == 'flutter' else 'fit-track'}\n"
+        )
+        sys.exit(2)
     state = args.state.lower()
     ts = args.typescript or (platform == "react-native")  # default TS for RN
     output_dir = Path(args.output_dir).resolve()
@@ -1116,10 +1138,10 @@ def main(argv=None):
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
 
-    if args.json:
+    if as_json:
         print(json.dumps(result, indent=2))
     else:
-        print(f"Mobile project scaffolded successfully!")
+        print(f"DONE: scaffolded {len(created)} files for {name} ({platform}) in {root}")
         print(f"  Project:    {name}")
         print(f"  Platform:   {platform}")
         if platform == "react-native":

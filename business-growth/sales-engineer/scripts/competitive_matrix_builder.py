@@ -1,524 +1,291 @@
 #!/usr/bin/env python3
-"""Competitive Matrix Builder - Generate feature comparison matrices and positioning analysis.
+"""Competitive Matrix Builder - feature matrix, differentiators, vulnerabilities, battlecard.
 
-Builds feature-by-feature comparison matrices, calculates weighted competitive
-scores, identifies differentiators and vulnerabilities, and generates win themes.
+Reads a JSON file naming our product, the competitors and categories of features
+scored full/partial/limited/none (or 3/2/1/0). A missing or unreadable score is
+reported as unscored and left out of the maths; it is never counted as "none".
+
+Exit codes: 0 no material vulnerability and every cell scored, 1 findings,
+2 unusable input.
 
 Usage:
-    python competitive_matrix_builder.py competitive_data.json
-    python competitive_matrix_builder.py competitive_data.json --format json
-    python competitive_matrix_builder.py competitive_data.json --format text
+    python3 competitive_matrix_builder.py competitive_data.json
+    python3 competitive_matrix_builder.py competitive_data.json --format json
 """
 
 import argparse
 import json
 import sys
-from typing import Any
+from typing import Any, Optional
+
+from se_common import block, load_json_object, top3
+
+FEATURE_SCORES: dict[str, int] = {"full": 3, "partial": 2, "limited": 1, "none": 0}
+FEATURE_LABELS: dict[int, str] = {3: "Full", 2: "Partial", 1: "Limited", 0: "None"}
+MATERIAL_GAP = 2  # internal heuristic: trailing by 2+ levels is a material vulnerability
 
 
-# Feature scoring levels
-FEATURE_SCORES: dict[str, int] = {
-    "full": 3,
-    "partial": 2,
-    "limited": 1,
-    "none": 0,
-}
-
-FEATURE_LABELS: dict[int, str] = {
-    3: "Full",
-    2: "Partial",
-    1: "Limited",
-    0: "None",
-}
+def safe_divide(n: float, d: float, default: float = 0.0) -> float:
+    return default if d == 0 else n / d
 
 
-def safe_divide(numerator: float, denominator: float, default: float = 0.0) -> float:
-    """Safely divide two numbers, returning default if denominator is zero."""
-    if denominator == 0:
-        return default
-    return numerator / denominator
+def normalize_score(v: Any) -> Optional[int]:
+    """Return 0-3, or None when the value is not a valid score."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, str):
+        return FEATURE_SCORES.get(v.strip().lower())
+    if isinstance(v, int) and 0 <= v <= 3:
+        return v
+    return None
 
 
-def load_competitive_data(filepath: str) -> dict[str, Any]:
-    """Load and validate competitive data from a JSON file.
-
-    Args:
-        filepath: Path to the JSON file containing competitive data.
-
-    Returns:
-        Parsed competitive data dictionary.
-
-    Raises:
-        SystemExit: If the file cannot be read or parsed.
-    """
-    try:
-        with open(filepath, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File not found: {filepath}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {filepath}: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    if "categories" not in data:
-        print("Error: JSON must contain a 'categories' array.", file=sys.stderr)
-        sys.exit(1)
-
-    if "our_product" not in data:
-        print("Error: JSON must contain 'our_product' name.", file=sys.stderr)
-        sys.exit(1)
-
-    if "competitors" not in data or not data["competitors"]:
-        print("Error: JSON must contain a non-empty 'competitors' array.", file=sys.stderr)
-        sys.exit(1)
-
-    return data
-
-
-def normalize_score(score_value: Any) -> int:
-    """Normalize a score value to an integer.
-
-    Args:
-        score_value: Score as string label or integer.
-
-    Returns:
-        Normalized integer score (0-3).
-    """
-    if isinstance(score_value, str):
-        return FEATURE_SCORES.get(score_value.lower(), 0)
-    if isinstance(score_value, (int, float)):
-        return max(0, min(3, int(score_value)))
-    return 0
+def load_competitive_data(path: str) -> dict[str, Any]:
+    d = load_json_object(path)
+    ours = d.get("our_product")
+    if not isinstance(ours, str) or not ours.strip():
+        block("'our_product' must be a non-empty string")
+    comps = d.get("competitors")
+    if (not isinstance(comps, list) or not comps
+            or not all(isinstance(c, str) and c.strip() for c in comps)):
+        block("'competitors' must be a non-empty array of names")
+    if ours in comps or len(set(comps)) != len(comps):
+        block("product names must be unique ('our_product' repeated among competitors, or duplicates)")
+    cats = d.get("categories")
+    if not isinstance(cats, list) or not cats:
+        block("'categories' must be a non-empty array")
+    n = 0
+    for c in cats:
+        if not isinstance(c, dict) or not isinstance(c.get("name"), str):
+            block("every category needs a 'name'")
+        w = c.get("weight", 1.0)
+        if isinstance(w, bool) or not isinstance(w, (int, float)) or w <= 0:
+            block(f"category {c['name']!r}: weight must be a positive number, got {w!r}")
+        feats = c.get("features")
+        if not isinstance(feats, list) or not feats:
+            block(f"category {c['name']!r} needs a non-empty 'features' array")
+        for f in feats:
+            if not isinstance(f, dict) or not isinstance(f.get("name"), str) or not isinstance(f.get("scores"), dict):
+                block(f"category {c['name']!r}: every feature needs 'name' and a 'scores' object")
+            n += 1
+    return d
 
 
 def build_comparison_matrix(data: dict[str, Any]) -> dict[str, Any]:
-    """Build the feature comparison matrix from input data.
-
-    Args:
-        data: Competitive data with categories, features, and scores.
-
-    Returns:
-        Comparison matrix with per-feature and per-category scores.
-    """
-    our_product = data["our_product"]
-    competitors = data["competitors"]
-    all_products = [our_product] + competitors
-
-    matrix: list[dict[str, Any]] = []
-    category_summaries: dict[str, dict[str, Any]] = {}
-
-    for category in data["categories"]:
-        cat_name = category["name"]
-        cat_weight = category.get("weight", 1.0)
-        cat_features = category.get("features", [])
-
-        cat_scores: dict[str, list[int]] = {p: [] for p in all_products}
-
-        for feature in cat_features:
-            feature_name = feature["name"]
-            scores: dict[str, int] = {}
-
-            for product in all_products:
-                raw_score = feature.get("scores", {}).get(product, 0)
-                scores[product] = normalize_score(raw_score)
-                cat_scores[product].append(scores[product])
-
-            # Determine leader for this feature
-            max_score = max(scores.values())
-            leaders = [p for p, s in scores.items() if s == max_score]
-
+    ours = data["our_product"]
+    comps = data["competitors"]
+    products = [ours] + comps
+    matrix, summaries, unscored = [], {}, []
+    for cat in data["categories"]:
+        cname, weight = cat["name"], cat.get("weight", 1.0)
+        per: dict[str, list[int]] = {p: [] for p in products}
+        for feat in cat["features"]:
+            scores: dict[str, Optional[int]] = {}
+            for p in products:
+                raw = feat["scores"].get(p)
+                s = normalize_score(raw)
+                scores[p] = s
+                if s is None:
+                    unscored.append({"category": cname, "feature": feat["name"], "product": p,
+                                     "value": "missing" if p not in feat["scores"] else repr(raw)})
+                else:
+                    per[p].append(s)
+            known = {p: s for p, s in scores.items() if s is not None}
+            ours_s = scores[ours]
+            comparable = ours_s is not None and len(known) >= 2
+            mx = max(known.values()) if known else None
+            leaders = [p for p, s in known.items() if s == mx] if known else []
             matrix.append({
-                "category": cat_name,
-                "feature": feature_name,
-                "scores": scores,
-                "leaders": leaders,
-                "our_score": scores[our_product],
-                "max_score": max_score,
-                "we_lead": our_product in leaders and len(leaders) == 1,
-                "we_trail": scores[our_product] < max_score,
+                "category": cname, "feature": feat["name"], "scores": scores, "leaders": leaders,
+                "our_score": ours_s, "max_score": mx,
+                "we_lead": comparable and leaders == [ours],
+                "we_trail": comparable and ours_s < mx,
             })
-
-        # Category summary
-        cat_product_scores = {}
-        for product in all_products:
-            product_scores = cat_scores[product]
-            total = sum(product_scores)
-            max_possible = len(product_scores) * 3
-            pct = safe_divide(total, max_possible) * 100
-            cat_product_scores[product] = {
-                "total_score": total,
-                "max_possible": max_possible,
-                "percentage": round(pct, 1),
-            }
-
-        category_summaries[cat_name] = {
-            "weight": cat_weight,
-            "feature_count": len(cat_features),
-            "product_scores": cat_product_scores,
-        }
-
-    return {
-        "our_product": our_product,
-        "competitors": competitors,
-        "all_products": all_products,
-        "matrix": matrix,
-        "category_summaries": category_summaries,
-    }
+        summaries[cname] = {"weight": weight, "feature_count": len(cat["features"]), "product_scores": {
+            p: {"total_score": sum(v), "max_possible": len(v) * 3, "scored": len(v),
+                "percentage": round(safe_divide(sum(v), len(v) * 3) * 100, 1) if v else None}
+            for p, v in per.items()}}
+    return {"our_product": ours, "competitors": comps, "all_products": products, "matrix": matrix,
+            "category_summaries": summaries, "unscored": unscored}
 
 
-def compute_competitive_scores(
-    comparison: dict[str, Any],
-) -> dict[str, dict[str, Any]]:
-    """Compute weighted competitive scores for each product.
-
-    Args:
-        comparison: Comparison matrix data.
-
-    Returns:
-        Product scores with weighted and unweighted totals.
-    """
-    all_products = comparison["all_products"]
-    category_summaries = comparison["category_summaries"]
-
-    product_scores: dict[str, dict[str, float]] = {
-        p: {"weighted_total": 0.0, "max_weighted": 0.0, "unweighted_total": 0, "max_unweighted": 0}
-        for p in all_products
-    }
-
-    for cat_name, cat_data in category_summaries.items():
-        weight = cat_data["weight"]
-        for product in all_products:
-            p_data = cat_data["product_scores"][product]
-            product_scores[product]["weighted_total"] += p_data["total_score"] * weight
-            product_scores[product]["max_weighted"] += p_data["max_possible"] * weight
-            product_scores[product]["unweighted_total"] += p_data["total_score"]
-            product_scores[product]["max_unweighted"] += p_data["max_possible"]
-
-    result = {}
-    for product in all_products:
-        ps = product_scores[product]
-        weighted_pct = safe_divide(ps["weighted_total"], ps["max_weighted"]) * 100
-        unweighted_pct = safe_divide(ps["unweighted_total"], ps["max_unweighted"]) * 100
-        result[product] = {
-            "weighted_score": round(weighted_pct, 1),
-            "unweighted_score": round(unweighted_pct, 1),
-            "weighted_total": round(ps["weighted_total"], 2),
-            "max_weighted": round(ps["max_weighted"], 2),
-        }
-
-    return result
+def compute_competitive_scores(cmp: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    out = {}
+    for p in cmp["all_products"]:
+        wt = wm = ut = um = 0.0
+        for cd in cmp["category_summaries"].values():
+            ps = cd["product_scores"][p]
+            wt += ps["total_score"] * cd["weight"]
+            wm += ps["max_possible"] * cd["weight"]
+            ut += ps["total_score"]
+            um += ps["max_possible"]
+        out[p] = {"weighted_score": round(safe_divide(wt, wm) * 100, 1) if wm else None,
+                  "unweighted_score": round(safe_divide(ut, um) * 100, 1) if um else None,
+                  "cells_scored": int(um // 3)}
+    return out
 
 
-def identify_differentiators(comparison: dict[str, Any]) -> list[dict[str, Any]]:
-    """Identify features where our product leads all competitors.
-
-    Args:
-        comparison: Comparison matrix data.
-
-    Returns:
-        List of differentiator features with details.
-    """
-    differentiators = []
-    for entry in comparison["matrix"]:
-        if entry["we_lead"] and entry["our_score"] >= 2:
-            # Calculate gap from nearest competitor
-            competitor_scores = [
-                entry["scores"][c] for c in comparison["competitors"]
-            ]
-            max_competitor = max(competitor_scores) if competitor_scores else 0
-            gap = entry["our_score"] - max_competitor
-
-            differentiators.append({
-                "feature": entry["feature"],
-                "category": entry["category"],
-                "our_score": entry["our_score"],
-                "our_label": FEATURE_LABELS.get(entry["our_score"], "Unknown"),
-                "best_competitor_score": max_competitor,
-                "gap": gap,
-            })
-
-    # Sort by gap size descending
-    differentiators.sort(key=lambda d: d["gap"], reverse=True)
-    return differentiators
+def identify_differentiators(cmp: dict[str, Any]) -> list[dict[str, Any]]:
+    res = []
+    for e in cmp["matrix"]:
+        if e["we_lead"] and e["our_score"] >= 2:
+            best = max(e["scores"][c] for c in cmp["competitors"] if e["scores"][c] is not None)
+            res.append({"feature": e["feature"], "category": e["category"], "our_score": e["our_score"],
+                        "our_label": FEATURE_LABELS[e["our_score"]], "best_competitor_score": best,
+                        "gap": e["our_score"] - best})
+    res.sort(key=lambda d: d["gap"], reverse=True)
+    return res
 
 
-def identify_vulnerabilities(comparison: dict[str, Any]) -> list[dict[str, Any]]:
-    """Identify features where competitors lead our product.
-
-    Args:
-        comparison: Comparison matrix data.
-
-    Returns:
-        List of vulnerability features with details.
-    """
-    vulnerabilities = []
-    for entry in comparison["matrix"]:
-        if entry["we_trail"]:
-            # Find which competitor leads
-            leader_scores = {
-                p: entry["scores"][p]
-                for p in comparison["competitors"]
-                if entry["scores"][p] == entry["max_score"]
-            }
-            gap = entry["max_score"] - entry["our_score"]
-
-            vulnerabilities.append({
-                "feature": entry["feature"],
-                "category": entry["category"],
-                "our_score": entry["our_score"],
-                "our_label": FEATURE_LABELS.get(entry["our_score"], "Unknown"),
-                "leading_competitors": leader_scores,
-                "gap": gap,
-            })
-
-    # Sort by gap size descending
-    vulnerabilities.sort(key=lambda v: v["gap"], reverse=True)
-    return vulnerabilities
+def identify_vulnerabilities(cmp: dict[str, Any]) -> list[dict[str, Any]]:
+    res = []
+    for e in cmp["matrix"]:
+        if e["we_trail"]:
+            lead = {p: e["scores"][p] for p in cmp["competitors"] if e["scores"][p] == e["max_score"]}
+            gap = e["max_score"] - e["our_score"]
+            names = ", ".join(lead)
+            if e["our_score"] == 0:
+                fix = (f"Do not demo '{e['feature']}'. If the buyer requires it, answer 'not supported today' "
+                       f"and name the workaround or roadmap date before {names} raises it.")
+            else:
+                fix = (f"Prepare a one-line honest answer for '{e['feature']}': what {ours_label(e)} covers, "
+                       f"what it does not, versus {names} at {FEATURE_LABELS[e['max_score']]}. Bring evidence of the covered part.")
+            res.append({"feature": e["feature"], "category": e["category"], "our_score": e["our_score"],
+                        "our_label": FEATURE_LABELS[e["our_score"]], "leading_competitors": lead, "gap": gap,
+                        "material": gap >= MATERIAL_GAP,
+                        "rule": f"we score {FEATURE_LABELS[e['our_score']]}, a competitor scores "
+                                f"{FEATURE_LABELS[e['max_score']]} (gap {gap}; material at {MATERIAL_GAP}+, internal heuristic)",
+                        "fix": fix})
+    res.sort(key=lambda v: v["gap"], reverse=True)
+    return res
 
 
-def generate_win_themes(
-    differentiators: list[dict[str, Any]],
-    competitive_scores: dict[str, dict[str, Any]],
-    our_product: str,
-) -> list[str]:
-    """Generate win themes based on differentiators and competitive position.
+def ours_label(e: dict[str, Any]) -> str:
+    return f"our {FEATURE_LABELS[e['our_score']].lower()} support"
 
-    Args:
-        differentiators: List of differentiator features.
-        competitive_scores: Product competitive scores.
-        our_product: Our product name.
 
-    Returns:
-        List of win theme strings.
-    """
+def generate_win_themes(diffs: list[dict[str, Any]], scores: dict[str, dict[str, Any]], ours: str) -> list[str]:
     themes = []
-
-    # Theme from top differentiators
-    if differentiators:
-        top_diff_categories = list({d["category"] for d in differentiators[:5]})
-        for cat in top_diff_categories[:3]:
-            cat_diffs = [d for d in differentiators if d["category"] == cat]
-            feature_names = [d["feature"] for d in cat_diffs[:3]]
-            themes.append(
-                f"Superior {cat} capabilities: {', '.join(feature_names)}"
-            )
-
-    # Theme from overall competitive position
-    our_score = competitive_scores.get(our_product, {}).get("weighted_score", 0)
-    competitor_scores = [
-        (p, s["weighted_score"])
-        for p, s in competitive_scores.items()
-        if p != our_product
-    ]
-    if competitor_scores:
-        best_competitor_name, best_competitor_score = max(
-            competitor_scores, key=lambda x: x[1]
-        )
-        if our_score > best_competitor_score:
-            themes.append(
-                f"Overall strongest solution ({our_score:.1f}% vs {best_competitor_name} at {best_competitor_score:.1f}%)"
-            )
-
-    # Theme from breadth of coverage
-    strong_diffs = [d for d in differentiators if d["gap"] >= 2]
-    if len(strong_diffs) >= 3:
-        themes.append(
-            f"Clear technical leadership across {len(strong_diffs)} key features with significant competitive gaps"
-        )
-
-    if not themes:
-        themes.append("Competitive parity - emphasize implementation quality, support, and total cost of ownership")
-
+    cats = []
+    for d in diffs:
+        if d["category"] not in cats:
+            cats.append(d["category"])
+    for c in cats[:3]:
+        names = [d["feature"] for d in diffs if d["category"] == c][:3]
+        themes.append(f"Lead in {c}: {', '.join(names)} (self-scored; back each with a demo or reference)")
+    mine = scores[ours]["weighted_score"]
+    rivals = [(p, s["weighted_score"]) for p, s in scores.items() if p != ours and s["weighted_score"] is not None]
+    if mine is not None and rivals:
+        name, best = max(rivals, key=lambda x: x[1])
+        if mine > best:
+            themes.append(f"Highest weighted score on this feature set: {mine:.1f}% vs {name} {best:.1f}% (self-scored)")
     return themes
 
 
+def battlecard(cmp: dict[str, Any], diffs: list[dict[str, Any]], vulns: list[dict[str, Any]]) -> str:
+    L = [f"## Battlecard: {cmp['our_product']} vs {', '.join(cmp['competitors'])}", "", "### Where we win"]
+    L += [f"- {d['feature']} ({d['category']}): {d['our_label']} vs best competitor "
+          f"{FEATURE_LABELS[d['best_competitor_score']]}" for d in diffs] or ["- none on this data"]
+    L += ["", "### Where we are exposed"]
+    L += [f"- {v['feature']} ({v['category']}): {v['our_label']} vs "
+          + ", ".join(f"{p} {FEATURE_LABELS[s]}" for p, s in v["leading_competitors"].items())
+          + f". {v['fix']}" for v in vulns] or ["- none on this data"]
+    return "\n".join(L)
+
+
 def analyze_competitive(data: dict[str, Any]) -> dict[str, Any]:
-    """Run the complete competitive analysis pipeline.
-
-    Args:
-        data: Parsed competitive data dictionary.
-
-    Returns:
-        Complete analysis results dictionary.
-    """
-    comparison = build_comparison_matrix(data)
-    competitive_scores = compute_competitive_scores(comparison)
-    differentiators = identify_differentiators(comparison)
-    vulnerabilities = identify_vulnerabilities(comparison)
-    win_themes = generate_win_themes(
-        differentiators, competitive_scores, comparison["our_product"]
-    )
-
+    cmp = build_comparison_matrix(data)
+    scores = compute_competitive_scores(cmp)
+    if all(s["weighted_score"] is None for s in scores.values()):
+        block("no feature cell holds a valid score (use full/partial/limited/none or 3/2/1/0)")
+    diffs = identify_differentiators(cmp)
+    vulns = identify_vulnerabilities(cmp)
+    themes = generate_win_themes(diffs, scores, cmp["our_product"])
+    findings = []
+    for u in cmp["unscored"]:
+        findings.append({"rule": "unscored cell", "quote": f"{u['category']} / {u['feature']} / {u['product']}: {u['value']}",
+                         "severity": "high",
+                         "fix": f"Set a score (full|partial|limited|none) for {u['product']} on '{u['feature']}'; excluded until then."})
+    for v in vulns:
+        if v["material"]:
+            findings.append({"rule": v["rule"], "quote": f"{v['feature']} [{v['category']}]",
+                             "severity": "high", "fix": v["fix"]})
+    actions = []
+    mat = [v["feature"] for v in vulns if v["material"]]
+    if mat:
+        actions.append("Prepare counter-positioning for: " + ", ".join(mat[:4]))
+    if cmp["unscored"]:
+        actions.append(f"Fill the {len(cmp['unscored'])} unscored cell(s); scores that are guessed are worse than blank.")
+    if not diffs:
+        actions.append("Find at least one feature where we lead before building a pitch; none found on this data.")
     return {
-        "analysis_info": {
-            "our_product": comparison["our_product"],
-            "competitors": comparison["competitors"],
-            "total_features": len(comparison["matrix"]),
-            "total_categories": len(comparison["category_summaries"]),
-        },
-        "competitive_scores": competitive_scores,
-        "category_breakdown": comparison["category_summaries"],
-        "comparison_matrix": comparison["matrix"],
-        "differentiators": differentiators,
-        "vulnerabilities": vulnerabilities,
-        "win_themes": win_themes,
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue(s)",
+        "analysis_info": {"our_product": cmp["our_product"], "competitors": cmp["competitors"],
+                          "total_features": len(cmp["matrix"]), "total_categories": len(cmp["category_summaries"]),
+                          "unscored_cells": len(cmp["unscored"]),
+                          "note": "scores are the user's own assessment; the tool does not verify them"},
+        "competitive_scores": scores, "category_breakdown": cmp["category_summaries"],
+        "comparison_matrix": cmp["matrix"], "differentiators": diffs, "vulnerabilities": vulns,
+        "win_themes": themes, "findings": findings, "next_actions": top3(actions),
+        "battlecard_markdown": battlecard(cmp, diffs, vulns),
     }
 
 
-def format_text(result: dict[str, Any]) -> str:
-    """Format analysis results as human-readable text.
+def _lab(s: Optional[int]) -> str:
+    return "?" if s is None else FEATURE_LABELS[s]
 
-    Args:
-        result: Complete analysis results dictionary.
 
-    Returns:
-        Formatted text string.
-    """
-    lines = []
-    info = result["analysis_info"]
-    all_products = [info["our_product"]] + info["competitors"]
-
-    lines.append("=" * 80)
-    lines.append("COMPETITIVE MATRIX ANALYSIS")
-    lines.append("=" * 80)
-    lines.append(f"Our Product:   {info['our_product']}")
-    lines.append(f"Competitors:   {', '.join(info['competitors'])}")
-    lines.append(f"Features:      {info['total_features']}")
-    lines.append(f"Categories:    {info['total_categories']}")
-    lines.append("")
-
-    # Competitive scores
-    lines.append("-" * 80)
-    lines.append("COMPETITIVE SCORES")
-    lines.append("-" * 80)
-    lines.append(f"{'Product':<25} {'Weighted':>10} {'Unweighted':>12}")
-    lines.append("-" * 80)
-
-    # Sort by weighted score descending
-    sorted_scores = sorted(
-        result["competitive_scores"].items(),
-        key=lambda x: x[1]["weighted_score"],
-        reverse=True,
-    )
-    for product, scores in sorted_scores:
-        marker = " <-- US" if product == info["our_product"] else ""
-        lines.append(
-            f"{product:<25} {scores['weighted_score']:>9.1f}% {scores['unweighted_score']:>11.1f}%{marker}"
-        )
-    lines.append("")
-
-    # Feature matrix
-    lines.append("-" * 80)
-    lines.append("FEATURE COMPARISON MATRIX")
-    lines.append("-" * 80)
-
-    # Build header
-    product_cols = "  ".join(f"{p[:10]:>10}" for p in all_products)
-    lines.append(f"{'Feature':<30} {product_cols}")
-    lines.append("-" * 80)
-
-    current_category = ""
-    for entry in result["comparison_matrix"]:
-        if entry["category"] != current_category:
-            current_category = entry["category"]
-            cat_data = result["category_breakdown"].get(current_category, {})
-            weight = cat_data.get("weight", 1.0)
-            lines.append(f"\n  [{current_category}] (weight: {weight}x)")
-
-        score_cols = "  ".join(
-            f"{FEATURE_LABELS.get(entry['scores'].get(p, 0), 'N/A'):>10}"
-            for p in all_products
-        )
-        lead_marker = " *" if entry["we_lead"] else (" !" if entry["we_trail"] else "")
-        feature_display = entry["feature"][:28]
-        lines.append(f"    {feature_display:<28} {score_cols}{lead_marker}")
-    lines.append("")
-    lines.append("  * = We lead  |  ! = We trail")
-    lines.append("")
-
-    # Differentiators
-    diffs = result["differentiators"]
-    if diffs:
-        lines.append("-" * 80)
-        lines.append(f"DIFFERENTIATORS ({len(diffs)} features where we lead)")
-        lines.append("-" * 80)
-        for d in diffs:
-            lines.append(
-                f"  + {d['feature']} [{d['category']}] "
-                f"- Us: {d['our_label']} vs Best Competitor: {FEATURE_LABELS.get(d['best_competitor_score'], 'N/A')} "
-                f"(gap: +{d['gap']})"
-            )
-        lines.append("")
-
-    # Vulnerabilities
-    vulns = result["vulnerabilities"]
-    if vulns:
-        lines.append("-" * 80)
-        lines.append(f"VULNERABILITIES ({len(vulns)} features where competitors lead)")
-        lines.append("-" * 80)
-        for v in vulns:
-            leaders = ", ".join(
-                f"{p}: {FEATURE_LABELS.get(s, 'N/A')}"
-                for p, s in v["leading_competitors"].items()
-            )
-            lines.append(
-                f"  - {v['feature']} [{v['category']}] "
-                f"- Us: {v['our_label']} vs {leaders} "
-                f"(gap: -{v['gap']})"
-            )
-        lines.append("")
-
-    # Win themes
-    themes = result["win_themes"]
-    lines.append("-" * 80)
-    lines.append("WIN THEMES")
-    lines.append("-" * 80)
-    for i, theme in enumerate(themes, 1):
-        lines.append(f"  {i}. {theme}")
-    lines.append("")
-    lines.append("=" * 80)
-
-    return "\n".join(lines)
+def format_text(res: dict[str, Any]) -> str:
+    info = res["analysis_info"]
+    prods = [info["our_product"]] + info["competitors"]
+    L = [f"{res['verdict']}: {info['total_features']} features, {info['unscored_cells']} unscored cell(s), "
+         f"{sum(1 for v in res['vulnerabilities'] if v['material'])} material vulnerabilit(ies)", "",
+         "# Competitive matrix", f"- Ours: {info['our_product']}", f"- Competitors: {', '.join(info['competitors'])}",
+         f"- Note: {info['note']}", "", "## Scores"]
+    L.append(f"{'Product':<26}{'Weighted':>9}{'Plain':>8}{'Cells':>7}")
+    for p, s in sorted(res["competitive_scores"].items(), key=lambda x: -(x[1]["weighted_score"] or -1)):
+        w = "n/a" if s["weighted_score"] is None else f"{s['weighted_score']:.1f}%"
+        u = "n/a" if s["unweighted_score"] is None else f"{s['unweighted_score']:.1f}%"
+        L.append(f"{p[:25]:<26}{w:>9}{u:>8}{s['cells_scored']:>7}{'  <- us' if p == info['our_product'] else ''}")
+    L += ["", "## Matrix (* we lead, ! we trail)", f"{'Feature':<30}" + "".join(f"{p[:10]:>11}" for p in prods)]
+    cur = ""
+    for e in res["comparison_matrix"]:
+        if e["category"] != cur:
+            cur = e["category"]
+            L.append(f"[{cur}] weight {res['category_breakdown'][cur]['weight']}x")
+        mark = " *" if e["we_lead"] else (" !" if e["we_trail"] else "")
+        L.append(f"  {e['feature'][:28]:<28}" + "".join(f"{_lab(e['scores'][p]):>11}" for p in prods) + mark)
+    if res["findings"]:
+        L += ["", "## Findings"]
+        for i, f in enumerate(res["findings"], 1):
+            L += [f"{i}. [{f['severity']}] {f['quote']}", f"   Rule: {f['rule']}", f"   Fix: {f['fix']}"]
+    if res["win_themes"]:
+        L += ["", "## Win themes"] + [f"{i}. {t}" for i, t in enumerate(res["win_themes"], 1)]
+    if res["next_actions"]:
+        L += ["", "## Next actions"] + [f"{i}. {a}" for i, a in enumerate(res["next_actions"], 1)]
+    L += ["", res["battlecard_markdown"]]
+    return "\n".join(L)
 
 
 def main() -> None:
-    """Main entry point for the Competitive Matrix Builder."""
-    parser = argparse.ArgumentParser(
-        description="Build competitive feature comparison matrices and positioning analysis.",
+    p = argparse.ArgumentParser(
+        description="Build a competitive feature matrix, differentiators, vulnerabilities and a battlecard.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=(
-            "Feature Scoring:\n"
-            "  Full (3)    - Complete feature support\n"
-            "  Partial (2) - Partial or limited support\n"
-            "  Limited (1) - Minimal or basic support\n"
-            "  None (0)    - Feature not available\n"
-            "\n"
-            "Example:\n"
-            "  python competitive_matrix_builder.py competitive_data.json --format json\n"
-        ),
-    )
-    parser.add_argument(
-        "input_file",
-        help="Path to JSON file containing competitive data",
-    )
-    parser.add_argument(
-        "--format",
-        choices=["json", "text"],
-        default="text",
-        dest="output_format",
-        help="Output format: json or text (default: text)",
-    )
-
-    args = parser.parse_args()
-
-    data = load_competitive_data(args.input_file)
-    result = analyze_competitive(data)
-
-    if args.output_format == "json":
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_text(result))
+        epilog=("Scores: full 3, partial 2, limited 1, none 0 (labels or integers).\n"
+                "A missing or invalid score is reported as unscored, not counted as none.\n"
+                "Exit codes: 0 clean, 1 findings, 2 unusable input.\n"
+                "Example: python3 competitive_matrix_builder.py assets/sample_competitive_data.json"))
+    p.add_argument("input", nargs="?", help="JSON file with our_product, competitors, categories")
+    p.add_argument("--input", dest="input_opt", help="same as the positional argument")
+    p.add_argument("--format", choices=["text", "json"], default="text", dest="fmt")
+    p.add_argument("--json", action="store_const", const="json", dest="fmt", help="alias for --format json")
+    a = p.parse_args()
+    path = a.input_opt or a.input
+    if not path:
+        block("no input file given (see --help)")
+    res = analyze_competitive(load_competitive_data(path))
+    print(json.dumps(res, indent=2) if a.fmt == "json" else format_text(res))
+    sys.exit(0 if res["verdict"] == "PASS" else 1)
 
 
 if __name__ == "__main__":

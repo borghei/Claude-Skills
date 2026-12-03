@@ -121,8 +121,14 @@ class SchemaComparator:
         """Parse schema JSON into Table objects."""
         tables = {}
         
-        if 'tables' not in schema_data:
-            return tables
+        if not isinstance(schema_data, dict) or not isinstance(schema_data.get('tables'), dict) or not schema_data['tables']:
+            raise ValueError("schema must be an object with a non-empty 'tables' object")
+        for tn, td in schema_data['tables'].items():
+            if not isinstance(td, dict) or not isinstance(td.get('columns'), dict) or not td['columns']:
+                raise ValueError(f"table '{tn}' has no 'columns' object")
+            for cn, cd in td['columns'].items():
+                if not isinstance(cd, dict) or not isinstance(cd.get('type'), str) or not cd['type'].strip():
+                    raise ValueError(f"column '{tn}.{cn}' has no 'type'")
         
         for table_name, table_def in schema_data['tables'].items():
             columns = {}
@@ -133,7 +139,7 @@ class SchemaComparator:
             for col_name, col_def in table_def.get('columns', {}).items():
                 column = Column(
                     name=col_name,
-                    data_type=col_def.get('type', 'VARCHAR(255)'),
+                    data_type=col_def['type'],
                     nullable=col_def.get('nullable', True),
                     primary_key=col_name in primary_key,
                     unique=col_def.get('unique', False),
@@ -786,7 +792,6 @@ class MigrationGenerator:
             description=f"Create index {index['name']} on ({columns_sql})",
             sql_forward=create_sql,
             sql_rollback=drop_sql,
-            estimated_time="1-5 minutes depending on table size",
             risk_level="LOW"
         )
     
@@ -1144,7 +1149,10 @@ def main():
         changes = comparator.compare_schemas()
         
         if not any(changes.values()):
-            print("No schema changes detected.")
+            if args.format == "json" or args.validate_only:
+                print(json.dumps({"verdict": "PASS: no schema changes", "migration_plan": None, "steps": 0}, indent=2))
+            else:
+                print("PASS: no schema changes detected between the two files.")
             return 0
         
         # Generate migration
@@ -1161,7 +1169,7 @@ def main():
         if args.validate_only:
             output = json.dumps([asdict(v) for v in validations], indent=2)
         elif args.format == "json":
-            result = {"migration_plan": asdict(migration_plan)}
+            result = {"verdict": f"PLAN READY: {len(migration_plan.steps)} steps", "migration_plan": asdict(migration_plan)}
             if validations:
                 result["validations"] = [asdict(v) for v in validations]
             output = json.dumps(result, indent=2)
@@ -1180,6 +1188,8 @@ def main():
             output = "\n".join(sql_lines)
         else:  # text format
             output = format_migration_plan_text(migration_plan, validations)
+            hi = migration_plan.summary['risk_assessment']['high_risk_steps']
+            output += f"\nPLAN READY: {len(migration_plan.steps)} steps, {hi} high-risk. Rehearse forward and rollback on a copy before production."
         
         # Write output
         if args.output:

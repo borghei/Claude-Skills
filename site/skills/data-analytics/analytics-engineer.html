@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Analytics Engineer - Claude Skills</title>
-  <meta name="description" content="Analytics engineering across data modeling, dbt, transformation, and semantic layers. Use when building dbt models, designing star schemas, writing staging or mart SQL, configuring data tests, or opti">
+  <meta name="description" content="Analytics engineering across data modeling, dbt, transformation, and semantic layers, with tools that check a dbt manifest/catalog (model quality, downstream impact, schema drift, model docs). Use whe">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/data-analytics/analytics-engineer.html">
   <meta property="og:title" content="Analytics Engineer - Claude Skills">
-  <meta property="og:description" content="Analytics engineering across data modeling, dbt, transformation, and semantic layers. Use when building dbt models, designing star schemas, writing staging or mart SQL, configuring data tests, or opti">
+  <meta property="og:description" content="Analytics engineering across data modeling, dbt, transformation, and semantic layers, with tools that check a dbt manifest/catalog (model quality, downstream impact, schema drift, model docs). Use whe">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/data-analytics/analytics-engineer.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Analytics Engineer", "description": "Analytics engineering across data modeling, dbt, transformation, and semantic layers. Use when building dbt models, designing star schemas, writing staging or mart SQL, configuring data tests, or optimizing warehouse queries.", "applicationCategory": "Data Analytics", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/data-analytics/analytics-engineer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Analytics Engineer", "description": "Analytics engineering across data modeling, dbt, transformation, and semantic layers, with tools that check a dbt manifest/catalog (model quality, downstream impact, schema drift, model docs). Use when building dbt models, designing star schemas, writing staging or mart SQL, configuring data tests, optimizing warehouse queries, or before merging a dbt change that may break dashboards.", "applicationCategory": "Data Analytics", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/data-analytics/analytics-engineer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Analytics Engineer</h1>
-    <p class="page-subtitle">Analytics engineering across data modeling, dbt, transformation, and semantic layers. Use when building dbt models, designing star schemas, writing staging or mart SQL, configuring data tests, or optimizing warehouse queries.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Data Analytics</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
+    <p class="page-subtitle">Analytics engineering across data modeling, dbt, transformation, and semantic layers, with tools that check a dbt manifest/catalog (model quality, downstream impact, schema drift, model docs). Use when building dbt models, designing star schemas, writing staging or mart SQL, configuring data tests, optimizing warehouse queries, or before merging a dbt change that may break dashboards.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Data Analytics</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 5 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">analytics-engineering</span><span class="tag">dbt</span><span class="tag">data-modeling</span><span class="tag">transformation</span><span class="tag">semantic-layer</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,9 +395,12 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Analytics Engineer (Data Analytics domain).
 
-Analytics engineering across data modeling, dbt, transformation, and semantic layers. Use when building dbt models, designing star schemas, writing staging or mart SQL, configuring data tests, or optimizing warehouse queries.
+Analytics engineering across data modeling, dbt, transformation, and semantic layers, with tools that check a dbt manifest/catalog (model quality, downstream impact, schema drift, model docs). Use when building dbt models, designing star schemas, writing staging or mart SQL, configuring data tests, optimizing warehouse queries, or before merging a dbt change that may break dashboards.
 
 The agent operates as a senior analytics engineer, building scalable dbt transformation layers, designing dimensional models, writing tested SQL, and managing semantic-layer metric definitions. Before building the models, settle the inputs below. When one is missing or vague and would change the res
+
+## Your Key Capabilities
+- Exit codes
 
 ## How to Help
 When the user asks for help in this domain:
@@ -415,9 +420,12 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Analytics Engineer (Data Analytics domain).
 
-Analytics engineering across data modeling, dbt, transformation, and semantic layers. Use when building dbt models, designing star schemas, writing staging or mart SQL, configuring data tests, or optimizing warehouse queries.
+Analytics engineering across data modeling, dbt, transformation, and semantic layers, with tools that check a dbt manifest/catalog (model quality, downstream impact, schema drift, model docs). Use when building dbt models, designing star schemas, writing staging or mart SQL, configuring data tests, optimizing warehouse queries, or before merging a dbt change that may break dashboards.
 
 The agent operates as a senior analytics engineer, building scalable dbt transformation layers, designing dimensional models, writing tested SQL, and managing semantic-layer metric definitions. Before building the models, settle the inputs below. When one is missing or vague and would change the res
+
+## Your Key Capabilities
+- Exit codes
 
 ## How to Help
 When the user asks for help in this domain:
@@ -693,21 +701,49 @@ For full CI/CD pipeline configuration, see `REFERENCE.md`.
 
 ## Scripts
 
+Run from this skill folder. The tools read dbt artifacts (`dbt compile` writes `target/manifest.json`, `dbt docs generate` writes `target/catalog.json`) and never query the warehouse.
+
 ```bash
-python scripts/impact_analyzer.py --model dim_customer
-python scripts/schema_diff.py --source prod --target dev
-python scripts/doc_generator.py --format markdown
-python scripts/quality_scorer.py --model fct_orders
+python3 scripts/quality_scorer.py --model stg_orders --manifest assets/manifest_flawed.json
+python3 scripts/impact_analyzer.py --model fct_orders --manifest assets/manifest_flawed.json
+python3 scripts/schema_diff.py --source assets/catalog_prod.json --target assets/catalog_dev_flawed.json
+python3 scripts/doc_generator.py --model stg_orders --manifest assets/manifest_sound.json --catalog assets/catalog_prod.json
 ```
+
+Real output of the first command (exit 1):
+
+```
+Model stg_orders: read 0 tests; score 0/100 (internal heuristic)
+- [staging-no-join] -30: join customers c on c.id=o.cid
+    Fix: move the join into an `int_` model; keep `stg_` one-to-one with its source
+- [staging-no-aggregation] -30: group by 1
+    Fix: move the aggregation into an `int_` or mart model
+...
+FIX 5 issue(s)
+```
+
+### Exit codes
+
+All four tools: `0` clean, `1` findings to act on, `2` unusable input (missing or malformed file, no model nodes, unknown model; one line on stderr, no traceback). `--format json` is supported by all (`doc_generator.py` also takes `--format markdown|text`); `--json` stays as an alias where it existed.
+
+| Tool | Exit 1 when |
+|------|-------------|
+| `quality_scorer.py` | any convention finding (missing descriptions or tests, staging JOIN/GROUP BY, mart reading a source) |
+| `impact_analyzer.py` | the model has a downstream exposure (dashboard/app) |
+| `schema_diff.py` | a model or column is dropped, or a column type changes (added models/columns alone exit 0) |
+| `doc_generator.py` | the page was written but the model or a column lacks a description |
 
 ## Tool Reference
 
 | Tool | Purpose | Key Flags |
 |------|---------|-----------|
-| `impact_analyzer.py` | Trace downstream impact of a dbt model via BFS on the manifest DAG | `--model &lt;name&gt;`, `--manifest &lt;path&gt;`, `--json` |
-| `schema_diff.py` | Compare two dbt catalog.json files to detect column additions, removals, and type changes | `--source &lt;path&gt;`, `--target &lt;path&gt;`, `--json` |
-| `doc_generator.py` | Generate markdown documentation (column dictionary, dependencies, tests) for a dbt model | `--model &lt;name&gt;`, `--manifest &lt;path&gt;`, `--catalog &lt;path&gt;` |
-| `quality_scorer.py` | Score a dbt model 0-100 based on documentation, testing, and layer-convention adherence | `--model &lt;name&gt;`, `--manifest &lt;path&gt;`, `--json` |
+| `impact_analyzer.py` | Trace downstream models, tests and exposures via BFS on the manifest `child_map` | `--model`, `--manifest`, `--format` |
+| `schema_diff.py` | Compare two catalog.json files: dropped/added models and columns, type changes | `--source`, `--target`, `--format` |
+| `doc_generator.py` | Markdown page with dependencies, column dictionary, tests; types come from the catalog when present | `--model`, `--manifest`, `--catalog`, `--format` |
+| `quality_scorer.py` | Findings with evidence and a fix per rule; the 0-100 score is an internal heuristic (penalties shown), not a benchmark | `--model`, `--manifest`, `--format` |
+| `dbt_common.py` | Shared helper module, not a command | n/a |
+
+Samples live in `assets/` (`manifest_sound.json`, `manifest_flawed.json`, `manifest_malformed.json`, `catalog_*.json`) and drive `assets/contract.json`.
 
 ## Troubleshooting
 
@@ -727,7 +763,7 @@ python scripts/quality_scorer.py --model fct_orders
 - Every model has a YAML description and at least one test per primary key (`unique` + `not_null`).
 - Incremental models process new data in under 5 minutes for tables up to 100M rows.
 - Schema drift between prod and dev environments is detected and reviewed before each release.
-- `quality_scorer.py` reports &gt;= 80/100 for every mart model.
+- `quality_scorer.py` exits 0 (no findings) for every mart model.
 - Downstream dashboards refresh within SLA (&lt; 5 s load time) after transformation runs complete.
 - Semantic-layer metrics are the single source of truth -- no ad-hoc metric calculations exist in BI tools.
 
@@ -773,7 +809,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Analytics Engineer&quot;**
-   - Description: &quot;Analytics engineering across data modeling, dbt, transformation, and semantic layers. Use when building dbt models, designing star schemas, writing staging or mart SQL, configuring data tests, or optimizing warehouse queries.&quot;
+   - Description: &quot;Analytics engineering across data modeling, dbt, transformation, and semantic layers, with tools that check a dbt manifest/catalog (model quality, downstream impact, schema drift, model docs). Use when building dbt models, designing star schemas, writing staging or mart SQL, configuring data tests, optimizing warehouse queries, or before merging a dbt change that may break dashboards.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1044,21 +1080,49 @@ For full CI/CD pipeline configuration, see `REFERENCE.md`.
 
 ## Scripts
 
+Run from this skill folder. The tools read dbt artifacts (`dbt compile` writes `target/manifest.json`, `dbt docs generate` writes `target/catalog.json`) and never query the warehouse.
+
 ```bash
-python scripts/impact_analyzer.py --model dim_customer
-python scripts/schema_diff.py --source prod --target dev
-python scripts/doc_generator.py --format markdown
-python scripts/quality_scorer.py --model fct_orders
+python3 scripts/quality_scorer.py --model stg_orders --manifest assets/manifest_flawed.json
+python3 scripts/impact_analyzer.py --model fct_orders --manifest assets/manifest_flawed.json
+python3 scripts/schema_diff.py --source assets/catalog_prod.json --target assets/catalog_dev_flawed.json
+python3 scripts/doc_generator.py --model stg_orders --manifest assets/manifest_sound.json --catalog assets/catalog_prod.json
 ```
+
+Real output of the first command (exit 1):
+
+```
+Model stg_orders: read 0 tests; score 0/100 (internal heuristic)
+- [staging-no-join] -30: join customers c on c.id=o.cid
+    Fix: move the join into an `int_` model; keep `stg_` one-to-one with its source
+- [staging-no-aggregation] -30: group by 1
+    Fix: move the aggregation into an `int_` or mart model
+...
+FIX 5 issue(s)
+```
+
+### Exit codes
+
+All four tools: `0` clean, `1` findings to act on, `2` unusable input (missing or malformed file, no model nodes, unknown model; one line on stderr, no traceback). `--format json` is supported by all (`doc_generator.py` also takes `--format markdown|text`); `--json` stays as an alias where it existed.
+
+| Tool | Exit 1 when |
+|------|-------------|
+| `quality_scorer.py` | any convention finding (missing descriptions or tests, staging JOIN/GROUP BY, mart reading a source) |
+| `impact_analyzer.py` | the model has a downstream exposure (dashboard/app) |
+| `schema_diff.py` | a model or column is dropped, or a column type changes (added models/columns alone exit 0) |
+| `doc_generator.py` | the page was written but the model or a column lacks a description |
 
 ## Tool Reference
 
 | Tool | Purpose | Key Flags |
 |------|---------|-----------|
-| `impact_analyzer.py` | Trace downstream impact of a dbt model via BFS on the manifest DAG | `--model &lt;name&gt;`, `--manifest &lt;path&gt;`, `--json` |
-| `schema_diff.py` | Compare two dbt catalog.json files to detect column additions, removals, and type changes | `--source &lt;path&gt;`, `--target &lt;path&gt;`, `--json` |
-| `doc_generator.py` | Generate markdown documentation (column dictionary, dependencies, tests) for a dbt model | `--model &lt;name&gt;`, `--manifest &lt;path&gt;`, `--catalog &lt;path&gt;` |
-| `quality_scorer.py` | Score a dbt model 0-100 based on documentation, testing, and layer-convention adherence | `--model &lt;name&gt;`, `--manifest &lt;path&gt;`, `--json` |
+| `impact_analyzer.py` | Trace downstream models, tests and exposures via BFS on the manifest `child_map` | `--model`, `--manifest`, `--format` |
+| `schema_diff.py` | Compare two catalog.json files: dropped/added models and columns, type changes | `--source`, `--target`, `--format` |
+| `doc_generator.py` | Markdown page with dependencies, column dictionary, tests; types come from the catalog when present | `--model`, `--manifest`, `--catalog`, `--format` |
+| `quality_scorer.py` | Findings with evidence and a fix per rule; the 0-100 score is an internal heuristic (penalties shown), not a benchmark | `--model`, `--manifest`, `--format` |
+| `dbt_common.py` | Shared helper module, not a command | n/a |
+
+Samples live in `assets/` (`manifest_sound.json`, `manifest_flawed.json`, `manifest_malformed.json`, `catalog_*.json`) and drive `assets/contract.json`.
 
 ## Troubleshooting
 
@@ -1078,7 +1142,7 @@ python scripts/quality_scorer.py --model fct_orders
 - Every model has a YAML description and at least one test per primary key (`unique` + `not_null`).
 - Incremental models process new data in under 5 minutes for tables up to 100M rows.
 - Schema drift between prod and dev environments is detected and reviewed before each release.
-- `quality_scorer.py` reports &gt;= 80/100 for every mart model.
+- `quality_scorer.py` exits 0 (no findings) for every mart model.
 - Downstream dashboards refresh within SLA (&lt; 5 s load time) after transformation runs complete.
 - Semantic-layer metrics are the single source of truth -- no ad-hoc metric calculations exist in BI tools.
 
@@ -1124,7 +1188,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Analytics Engineer&quot;**
-   - Description: &quot;Analytics engineering across data modeling, dbt, transformation, and semantic layers. Use when building dbt models, designing star schemas, writing staging or mart SQL, configuring data tests, or optimizing warehouse queries.&quot;
+   - Description: &quot;Analytics engineering across data modeling, dbt, transformation, and semantic layers, with tools that check a dbt manifest/catalog (model quality, downstream impact, schema drift, model docs). Use when building dbt models, designing star schemas, writing staging or mart SQL, configuring data tests, optimizing warehouse queries, or before merging a dbt change that may break dashboards.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1185,7 +1249,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python data-analytics/analytics-engineer/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Data Analytics</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/business-intelligence.html" class="skill-card" style="text-decoration:none"><h3>Business Intelligence</h3><p>Business intelligence across dashboard design, visualization, and reporting automation. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/data-analyst.html" class="skill-card" style="text-decoration:none"><h3>Data Analyst</h3><p>Data analysis across SQL, visualization, statistics, and reporting. Use when writing SQL...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/data-scientist.html" class="skill-card" style="text-decoration:none"><h3>Data Scientist</h3><p>Data science across machine learning, statistical modeling, and experimentation. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/ml-ops-engineer.html" class="skill-card" style="text-decoration:none"><h3>Ml Ops Engineer</h3><p>MLOps across model deployment, ML pipelines, monitoring, and feature stores. Use when deploying...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/statistical-analyst.html" class="skill-card" style="text-decoration:none"><h3>Statistical Analyst</h3><p>Applied statistics for business and product questions — test selection, assumption checks, power...</p></a></div>
+  <h2>Related Skills in Data Analytics</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/business-intelligence.html" class="skill-card" style="text-decoration:none"><h3>Business Intelligence</h3><p>Compute KPIs from CSV/JSON against targets (RAG status), validate metric definitions, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/data-analyst.html" class="skill-card" style="text-decoration:none"><h3>Data Analyst</h3><p>Profiles CSV/JSON exports for data-quality problems (with the fix per column), checks SQL for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/data-scientist.html" class="skill-card" style="text-decoration:none"><h3>Data Scientist</h3><p>Experiment design and A/B readouts (sample size, sample-ratio and contamination checks, tests...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/ml-ops-engineer.html" class="skill-card" style="text-decoration:none"><h3>Ml Ops Engineer</h3><p>MLOps across model deployment, ML pipelines, monitoring, and feature stores, with three offline...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/statistical-analyst.html" class="skill-card" style="text-decoration:none"><h3>Statistical Analyst</h3><p>Applied statistics for business and product questions — test selection, assumption checks, power...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/data-analytics/analytics-engineer/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

@@ -1,6 +1,22 @@
+#!/usr/bin/env python3
 """
-Metadata optimization module for App Store Optimization.
-Optimizes titles, descriptions, and keyword fields with platform-specific character limit validation.
+Metadata optimization for App Store Optimization.
+Checks your store listing against platform character limits, the Apple keyword-field rules and your
+target keywords, and writes corrected values.
+
+Usage:
+    python3 metadata_optimizer.py listing.json
+    python3 metadata_optimizer.py listing.json --format json
+
+Input (JSON):
+    {"platform": "apple" | "google" (also "ios" / "android"),
+     "app_name": "TaskFlow",                      # optional: adds title options
+     "metadata": {"title": "...", "subtitle": "...", "keywords": "a,b,c", "description": "..."},
+     "target_keywords": ["task manager", "todo list"]}
+Google fields: title, short_description, full_description ("description" is read as full_description).
+
+Exit codes: 0 listing passes, 1 findings (over a limit, keyword-field waste, target keyword not
+indexed, keyword stuffing), 2 unusable input.
 """
 
 from typing import Dict, List, Any, Optional, Tuple
@@ -454,16 +470,15 @@ class MetadataOptimizer:
         deduplicated = []
         singular_set = set()
 
+        present = set(keywords)
         for keyword in keywords:
-            if keyword.endswith('s') and len(keyword) > 1:
-                singular = keyword[:-1]
-                if singular not in singular_set:
-                    deduplicated.append(singular)
-                    singular_set.add(singular)
-            else:
-                if keyword not in singular_set:
-                    deduplicated.append(keyword)
-                    singular_set.add(keyword)
+            # Only fold a plural into its singular when that singular is also listed
+            # ("focus" or "news" must not become "focu" / "new").
+            if keyword.endswith('s') and len(keyword) > 1 and keyword[:-1] in present:
+                keyword = keyword[:-1]
+            if keyword not in singular_set:
+                deduplicated.append(keyword)
+                singular_set.add(keyword)
 
         return deduplicated
 
@@ -579,3 +594,188 @@ def optimize_app_metadata(
             target_keywords
         ) if platform == 'apple' else None
     }
+
+
+# --------------------------------------------------------------------------- command line
+
+PLATFORM_ALIASES = {'apple': 'apple', 'ios': 'apple', 'app_store': 'apple',
+                    'google': 'google', 'android': 'google', 'google_play': 'google'}
+
+
+def _words(text: str) -> List[str]:
+    return re.findall(r"[a-z0-9']+", text.lower())
+
+
+def _covered(word: str, indexed: set) -> bool:
+    """A word counts as indexed when it, its plural or its singular is present."""
+    return word in indexed or word + 's' in indexed or (word.endswith('s') and word[:-1] in indexed)
+
+
+def main() -> int:
+    from aso_cli import (InputError, base_parser, build_report, clip, emit, finding, load_input,
+                         require_object, trim_to_limit)
+
+    parser = base_parser(
+        "Check a store listing against character limits, keyword-field rules and target keywords.",
+        "listing JSON: {platform, metadata: {title, subtitle, keywords, description, ...}, target_keywords}",
+    )
+    args = parser.parse_args()
+    data = require_object(load_input(args.input), 'listing')
+    platform = PLATFORM_ALIASES.get(str(data.get('platform', '')).strip().lower())
+    if not platform:
+        raise InputError(f"platform must be apple/ios or google/android, got {data.get('platform')!r}")
+    metadata = data.get('metadata')
+    if not isinstance(metadata, dict) or not metadata:
+        raise InputError("'metadata' must be a non-empty object of field: text")
+    targets = data.get('target_keywords', [])
+    if not isinstance(targets, list) or not all(isinstance(t, str) for t in targets):
+        raise InputError("'target_keywords' must be a list of strings")
+    targets = [t.strip() for t in targets if t.strip()]
+
+    optimizer = MetadataOptimizer(platform)
+    not_read: List[str] = []
+    fields: Dict[str, str] = {}
+    for name, value in metadata.items():
+        key = 'full_description' if platform == 'google' and name == 'description' else name
+        if not isinstance(value, str):
+            not_read.append(f"metadata.{name}: expected text, got {type(value).__name__}")
+        elif key not in optimizer.limits:
+            not_read.append(f"metadata.{name}: not a {platform} field ({', '.join(optimizer.limits)})")
+        else:
+            fields[key] = value
+    if not fields:
+        raise InputError(f"no readable {platform} metadata field in {args.input}")
+
+    findings: List[Dict[str, Any]] = []
+    validation = optimizer.validate_character_limits(fields)
+    for name, st in validation['field_status'].items():
+        if not st['is_valid']:
+            if name == 'keywords':
+                continue  # rebuilt below with the keyword-field rules
+            trimmed = trim_to_limit(st['value'], st['limit'])
+            brand = data.get('app_name')
+            if name == 'title' and isinstance(brand, str) and brand.strip() and targets:
+                options = optimizer.optimize_title(brand.strip(), targets)['options']
+                keyed = [o for o in options if o['keywords_included']]
+                if keyed:
+                    trimmed = keyed[0]['title']
+            findings.append(finding(
+                'over-limit', f"metadata.{name}", f"{st['length']} chars: \"{clip(st['value'], 90)}\"",
+                f"{platform} limit for {name} is {st['limit']} characters",
+                f"Replace {name} with \"{clip(trimmed, 160)}\" ({len(trimmed)} chars), or rewrite it under {st['limit']}.",
+                impact=5))
+
+    result: Dict[str, Any] = {'platform': platform, 'limits': optimizer.limits,
+                              'field_usage': {n: f"{st['length']}/{st['limit']}"
+                                              for n, st in validation['field_status'].items()}}
+
+    # Apple keyword field: no spaces, no words already in title/subtitle, no duplicates or plurals
+    if platform == 'apple' and 'keywords' in fields:
+        field = fields['keywords']
+        entries = [e.strip() for e in field.split(',') if e.strip()]
+        indexed = set(_words(fields.get('title', '') + ' ' + fields.get('subtitle', '')))
+        problems = []
+        if ', ' in field or ' ,' in field:
+            problems.append('spaces around commas')
+        in_title = [e for e in entries if all(_covered(w, indexed) for w in _words(e))]
+        if in_title:
+            problems.append('repeats title/subtitle words: ' + ', '.join(in_title))
+        lowered = [e.lower() for e in entries]
+        dupes = sorted({e for e in lowered if lowered.count(e) > 1})
+        if dupes:
+            problems.append('duplicates: ' + ', '.join(dupes))
+        plurals = [e for e in lowered if e.endswith('s') and e[:-1] in lowered]
+        if plurals:
+            problems.append('plural of a listed singular: ' + ', '.join(plurals))
+        if len(field) > optimizer.limits['keywords']:
+            problems.append(f"{len(field)}/{optimizer.limits['keywords']} chars")
+        optimized = optimizer.optimize_keyword_field(
+            entries + targets, fields.get('title', '') + ' ' + fields.get('subtitle', ''),
+            fields.get('description', ''))
+        result['keyword_field'] = {'current': field, 'suggested': optimized['keyword_field'],
+                                   'suggested_length': optimized['length']}
+        if problems:
+            findings.append(finding(
+                'keyword-field-waste', 'metadata.keywords', f"\"{field}\" ({'; '.join(problems)})",
+                'Apple keyword field: 100 chars, comma-separated without spaces; title/subtitle words '
+                'are already indexed; singular covers plural',
+                f"Replace the keyword field with \"{optimized['keyword_field']}\" ({optimized['length']}/100 chars).",
+                impact=4))
+
+    # Target keywords must be indexed somewhere
+    if targets:
+        if platform == 'apple':
+            indexed_text = ' '.join(fields.get(f, '') for f in ('title', 'subtitle', 'keywords'))
+            where = 'title, subtitle or keyword field'
+        else:
+            indexed_text = ' '.join(fields.get(f, '') for f in ('title', 'short_description', 'full_description'))
+            where = 'title, short description or full description'
+        indexed_words = set(_words(indexed_text.replace(',', ' ')))
+        missing = [t for t in targets if not all(_covered(w, indexed_words) for w in _words(t))]
+        result['target_keywords'] = {'indexed': [t for t in targets if t not in missing], 'missing': missing}
+        for t in missing:
+            if platform == 'apple':
+                add = [w for w in _words(t) if not _covered(w, indexed_words)]
+                suggested = set(result.get('keyword_field', {}).get('suggested', '').split(','))
+                fix = f"Add '{','.join(add)}' to the keyword field" + (
+                    " (already in the suggested keyword field below)." if add and all(w in suggested for w in add)
+                    else f" ({100 - len(fields.get('keywords', ''))} of 100 chars free now).")
+            else:
+                fix = f"Work '{t}' into the short description (80 chars) or the first lines of the full description."
+            findings.append(finding('target-not-indexed', f"target keyword '{t}'", t,
+                                    f"every target keyword should appear in the {where}", fix, impact=3))
+
+        desc_field = 'description' if platform == 'apple' else 'full_description'
+        if desc_field in fields and fields[desc_field].strip():
+            density = optimizer.calculate_keyword_density(fields[desc_field], targets)
+            result['description_density'] = density
+            words = density['total_words']
+            for kw, d in density['keyword_densities'].items():
+                if d['status'] == 'too_high':
+                    keep = max(1, int(words * 0.025))
+                    findings.append(finding(
+                        'keyword-stuffing', f"metadata.{desc_field}",
+                        f"'{kw}' appears {d['occurrences']} times in {words} words ({d['density_percentage']}%)",
+                        'per-keyword density above 2.5% reads as stuffing',
+                        f"Cut '{kw}' to at most {keep} use{'s' if keep != 1 else ''} in the {desc_field}; "
+                        f"replace the rest with the feature it describes.",
+                        impact=2, heuristic=True))
+
+    notes = [w for w in validation['warnings'] if 'under-utilizes' in w]
+    result['notes'] = [n + ' (internal heuristic: more than 20% of the limit unused)' for n in notes]
+
+    app_name = data.get('app_name')
+    if isinstance(app_name, str) and app_name.strip() and targets:
+        seen_titles = set()
+        result['title_options'] = []
+        for o in optimizer.optimize_title(app_name.strip(), targets)['options']:
+            if o['title'] not in seen_titles:
+                seen_titles.add(o['title'])
+                result['title_options'].append(
+                    {'title': o['title'], 'length': o['length'], 'strategy': o['strategy']})
+
+    report = build_report('metadata_optimizer', args.input,
+                          {'platform': platform, 'fields': len(fields), 'target keywords': len(targets)},
+                          not_read, findings, result)
+
+    def render(r: Dict[str, Any]) -> List[str]:
+        out = ['Field usage: ' + ', '.join(f"{k} {v}" for k, v in r['field_usage'].items())]
+        if 'keyword_field' in r:
+            out.append(f"Suggested keyword field (paste-ready, {r['keyword_field']['suggested_length']}/100):")
+            out.append(f"  {r['keyword_field']['suggested']}")
+        if 'target_keywords' in r:
+            out.append('Target keywords indexed: ' + (', '.join(r['target_keywords']['indexed']) or 'none'))
+        if r.get('title_options'):
+            out.append('Title options:')
+            out.extend(f"  - {o['title']} ({o['length']} chars, {o['strategy']})" for o in r['title_options'])
+        if r['notes']:
+            out.append('Notes:')
+            out.extend(f"  - {n}" for n in r['notes'])
+        return out
+
+    return emit(report, args.format, render)
+
+
+if __name__ == '__main__':
+    from aso_cli import run
+    run(main)

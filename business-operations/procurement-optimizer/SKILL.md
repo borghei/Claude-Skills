@@ -1,9 +1,10 @@
 ---
 name: procurement-optimizer
 description: >
-  Cut software and services spend through seat-utilisation analysis, redundant-tool
-  detection, and renewal-timing leverage. Use when auditing SaaS spend, preparing a
-  renewal negotiation, or hunting a budget-reduction target.
+  Cut software spend through seat-utilisation analysis, redundant-tool detection and
+  renewal-timing leverage, from a JSON spend inventory. Use when auditing SaaS spend,
+  preparing a renewal negotiation, sizing how much of a savings target is actually
+  available this cycle, or hunting a budget-reduction target.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -18,8 +19,7 @@ metadata:
 
 Most software spend reduction is not a negotiation problem. It is a measurement problem:
 organisations buy seats in round numbers, assign them generously, and never look at whether
-anyone logs in. The typical mid-size portfolio carries 20-30% reclaimable seat spend before
-anyone talks to a vendor, and the reclaim requires no concession from the vendor at all.
+anyone logs in. Reclaiming unused seats requires no concession from the vendor at all.
 
 This skill works the levers in order of yield: **stop paying for unused seats**, then
 **stop paying twice for the same capability**, then **negotiate price**. Reversing that
@@ -48,7 +48,7 @@ congratulate themselves on a 10% discount against 40% more seats than they need.
 
 Before generating, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn't, use a sensible default and say which one you used.
 
-- **Whether seat data is assigned or active:** this is the single most consequential input. Assigned seats overstate usage by 30-60%, and an analysis built on them finds almost nothing.
+- **Whether seat data is assigned or active:** this is the single most consequential input. Assigned seats overstate usage, and an analysis built on them finds almost nothing.
 - **Notice periods and auto-renew flags:** a contract inside its notice window is committed for another full term, so its "savings" are not available this cycle and must not be counted toward a target.
 - **Whether the goal is in-year cash or run-rate reduction:** seat cuts at renewal reduce run-rate but may deliver nothing this fiscal year, which is the wrong answer to an in-year cash problem.
 - **Which tools are politically untouchable:** if the CRM is the CRO's and cannot be cut, that changes which opportunities are worth analysing at all.
@@ -72,7 +72,7 @@ Start here always. It requires no vendor conversation and no cross-team negotiat
 
 ```bash
 python3 business-operations/procurement-optimizer/scripts/license_utilization_analyzer.py \
-  --input business-operations/procurement-optimizer/assets/sample_spend.json --format text
+  business-operations/procurement-optimizer/assets/sample_spend.json --format text
 ```
 
 ### Workflow 2 — Find the tools you are paying for twice
@@ -82,12 +82,12 @@ python3 business-operations/procurement-optimizer/scripts/license_utilization_an
 2. Check the umbrella-label warnings first. If it flags a category as an umbrella, your
    tagging is claiming that a wiki and a chat tool are substitutes. Re-tag by the job the
    tool does and re-run before believing any number in the output.
-3. Treat the recovery figure as net of an assumed 20% migration cost. Consolidations that
-   look marginal at 20% are usually negative in reality once you count the disruption.
+3. Treat the recovery figure as net of an assumed 20% migration cost (a heuristic). A
+   consolidation that looks marginal at 20% may be negative once you count the disruption.
 
 ```bash
 python3 business-operations/procurement-optimizer/scripts/tool_overlap_detector.py \
-  --input business-operations/procurement-optimizer/assets/sample_spend.json --format text
+  business-operations/procurement-optimizer/assets/sample_spend.json --format text
 ```
 
 ### Workflow 3 — Rank the opportunities against the renewal calendar
@@ -103,13 +103,50 @@ python3 business-operations/procurement-optimizer/scripts/tool_overlap_detector.
 
 ```bash
 python3 business-operations/procurement-optimizer/scripts/savings_opportunity_ranker.py \
-  --input business-operations/procurement-optimizer/assets/sample_spend.json \
+  business-operations/procurement-optimizer/assets/sample_spend.json \
   --as-of 2026-07-21 --top 10 --format text
 ```
 
+## Run it
+
+Every tool takes the inventory as a positional path or `--input`, and `--format text|json`
+(`--json` is an alias). Required fields per tool: `name`, `category`, `annual_cost`,
+`seats_purchased`, `seats_active_30d` (the overlap tool also needs `criticality`; the ranker
+also reads `renewal_date`, `notice_period_days`, `auto_renew`). Missing or non-numeric fields
+are reported, never defaulted. Each report starts with what was read and ends with a
+`PASS` or `FIX n ...` line; findings carry a fix and at most three next actions.
+
+```bash
+python3 business-operations/procurement-optimizer/scripts/license_utilization_analyzer.py \
+  business-operations/procurement-optimizer/assets/sample_spend.json
+```
+
+```text
+Read 15 tools; 0 without seats_assigned (adoption check skipped for those).
+  total spend  USD 1,121,100
+  reclaimable  USD 282,926 (25.2% of spend)
+...
+  Wavelength Analytics [product-analytics, core] -> SEVERELY OVER-LICENSED
+    active utilisation 27% vs benchmark 60% [category heuristic (skill author, not a published benchmark)]
+    Fix: Cut from 150 to ~46 seats at renewal and decide whether the tool should survive at all.
+FIX 9 tool(s) below benchmark: USD 282,926 reclaimable
+```
+
+`assets/sound_spend.json` is a healthy portfolio (exit 0); `assets/sample_spend.json` has
+over-licensing, overlap and renewals inside notice windows (exit 1); `assets/malformed_spend.json`
+has a non-numeric cost and active seats above purchased (exit 2).
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: every tool at or above its benchmark / no actionable overlap / nothing to act on |
+| 1 | Findings: below-benchmark tools, overlapping categories, seat reductions or time-boxed, locked, lapsed or undated renewals |
+| 2 | Unusable input: file missing, not JSON, no `tools`, missing or non-numeric fields, active or assigned above purchased, bad `--as-of` (one line on stderr) |
+
 ## Decision frameworks
 
-### Utilisation benchmarks by category [RECOMMENDED]
+### Utilisation benchmarks by category (heuristics, not published benchmarks)
 
 Active seats in the last 30 days, divided by seats purchased. A single flat benchmark is the
 most common analytical error here — it flags an LMS as catastrophically wasteful when quarterly
@@ -128,7 +165,7 @@ use is its normal pattern.
 | Whiteboard | 40% | Bursty, workshop-driven usage |
 | LMS / HR training | 40% | Quarterly or annual cadence by design |
 
-### Renewal timing and leverage [PROVEN]
+### Renewal timing and leverage (the windows and weights are heuristics)
 
 | Window | Leverage | What to do |
 |--------|----------|-----------|
@@ -146,11 +183,11 @@ vendor knows it.
 
 ### Which lever to pull
 
-| Situation | Lever | Typical yield |
+| Situation | Lever | Yield basis |
 |-----------|-------|---------------|
-| Utilisation below benchmark | Seat reduction at renewal | 20-40% of that contract |
-| Utilisation healthy, price above market | Price concession | 5-12% |
-| Two tools, same job, both under-used | Consolidation | 60-80% of the displaced tool, net of migration |
+| Utilisation below benchmark | Seat reduction at renewal | Reclaimable seats x cost per seat (computed from your data) |
+| Utilisation healthy, price above market | Price concession | Planning assumption of 8% (`--price-concession`), not a market figure |
+| Two tools, same job, both under-used | Consolidation | 80% of the displaced tool's cost, a heuristic net of migration |
 | Seats assigned but nobody logs in | Fix adoption or kill the tool | 0% or 100% — there is no middle |
 | Multi-year term offered for a discount | Usually decline | See the anti-pattern below |
 
@@ -161,17 +198,16 @@ vendor knows it.
 **Why it happens:** Assigned counts are what admin consoles show on the front page; active
 counts often require an export or an API call.
 **Instead:** Insist on 30-day active counts before running any analysis. Assigned seats
-overstate real usage by 30-60% in typical portfolios, which is precisely the range of the
-savings you are looking for — an analysis on assigned seats finds nothing and concludes the
-portfolio is efficient.
+overstate real usage, which hides exactly the savings you are looking for: an analysis on
+assigned seats finds nothing and concludes the portfolio is efficient.
 
 ### The Multi-Year Discount Trap
 **Mistake:** Accepting a 15% discount for a three-year commitment on a tool with 40% unused seats.
 **Why it happens:** The discount is concrete, immediate, and easy to report as a win. The
 locked-in waste is diffuse and shows up in someone else's quarter.
 **Instead:** Right-size the seat count first, then evaluate the multi-year offer against the
-corrected baseline. A 15% discount on 40% too many seats is a 26% price increase wearing a
-discount's clothing. Multi-year terms are worth taking only on tools you are certain of, where
+corrected baseline. A 15% discount on 40% too many seats still pays for the surplus: 0.85 / 0.60 is
+about 1.42x the right-sized price per needed seat. Multi-year terms are worth taking only on tools you are certain of, where
 utilisation is already healthy, and where the discount exceeds 20%.
 
 ### Negotiating Without Serving Notice
@@ -205,12 +241,15 @@ is a miss you can see coming from the day you commit.
 |------|---------|
 | `scripts/license_utilization_analyzer.py` | Scores seat utilisation against category benchmarks and sizes reclaimable spend |
 | `scripts/tool_overlap_detector.py` | Groups the portfolio by category, picks consolidation survivors by displacement cost, flags umbrella labels |
+| `scripts/procurement_common.py` | Shared loader and validator (not a command) |
 | `scripts/savings_opportunity_ranker.py` | Ranks opportunities by ROI per day, discounted by renewal-window leverage; builds the renewal calendar |
 | `references/saas-negotiation-levers.md` | Negotiation levers, vendor tactics and counters, discount benchmarks, contract clauses |
 | `references/utilization-benchmarks.md` | Per-category benchmarks, spend-per-head ranges, measurement methodology |
 | `assets/spend-audit-report-template.md` | Report template for presenting findings and a committed savings number |
 | `assets/renewal-negotiation-brief.md` | Pre-call brief template: position, targets, walk-away, concession ladder |
-| `assets/sample_spend.json` | Runnable inventory used by all three scripts |
+| `assets/sample_spend.json` | Flawed inventory (exit 1 on all three scripts) |
+| `assets/sound_spend.json`, `assets/malformed_spend*.json` | Sound (exit 0) and malformed (exit 2) samples |
+| `assets/contract.json` | Declared runs for `scripts/skill_contract_check.py` |
 
 ## Scope & Limitations
 
@@ -230,5 +269,5 @@ is a miss you can see coming from the day you commit.
 **Important Caveats:**
 - The tools read a JSON inventory assembled by hand. They have no access to SSO, admin consoles, billing systems or contracts.
 - The analysis depends on 30-day active seat counts. Run on assigned counts only, it understates waste and finds little.
-- Category benchmarks, the 12% buffer and the 20% migration cost are fixed heuristics, not vendor-specific facts. Discount ranges in the references can go stale as the market moves.
+- Category benchmarks, the 12% buffer, the 20% migration cost, the 8% price concession and the leverage weights are heuristics chosen by the skill author, not published benchmarks. Discount ranges in the references can go stale as the market moves.
 - The output is not legal advice on notice clauses or contract terms. The signed contract is the authority before notice is served.

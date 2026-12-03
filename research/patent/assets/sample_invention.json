@@ -1,0 +1,9 @@
+{
+  "invention_title": "Adaptive cache eviction using learned reuse distance",
+  "novel_elements": ["learned reuse-distance predictor", "per-tenant eviction budget", "online retraining on cache misses"],
+  "keywords": [["cache eviction", "cache replacement", "page replacement"], ["reuse distance", "stack distance"], ["tenant", "multi-tenant", "namespace"]],
+  "classifications": ["G06F12/123", "G06F12/0802", "G06N20/00"],
+  "jurisdictions": ["US", "EP", "JP"],
+  "filing_deadline": "2027-02-15",
+  "non_patent_search_areas": ["conference proceedings", "arxiv", "github"]
+}

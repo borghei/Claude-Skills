@@ -1,0 +1,18 @@
+deal_id: SAMPLE-100k
+customer_payment: 100000
+cogs_pct: 0.15
+min_contribution_pct: 0.20
+channel_overrides:
+  direct:
+    sales_cost_pct: 0.20
+  reseller:
+    partner_margin_pct: 0.20
+  var:
+    partner_margin_pct: 0.20
+  marketplace:
+    partner_margin_pct: 0.03
+  oem:
+    partner_margin_pct: 0.30
+    enablement_cost_pct: 0.02
+  msp:
+    partner_margin_pct: 0.25

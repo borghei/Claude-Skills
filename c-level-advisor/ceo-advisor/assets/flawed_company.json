@@ -1,0 +1,13 @@
+{
+  "company": "Brightline Robotics",
+  "market_position": {"market_share": 22, "brand_strength": 45, "competitive_advantage": 38},
+  "financial_health": {"revenue_growth": 55, "profitability": 25, "cash_flow": 30, "unit_economics": 42},
+  "organizational_capability": {"talent": 60, "leadership": 48, "agility": 44},
+  "growth_potential": {"market_size": 75, "expansion_opportunities": 50},
+  "competitive_forces": {"rivalry": 82, "suppliers": 71, "buyers": 60, "substitutes": 35},
+  "products": [
+    {"name": "Picker Arm v2", "market_growth_pct": 22, "relative_market_share": 0.4},
+    {"name": "Legacy Conveyor Kit", "market_growth_pct": 3, "relative_market_share": 0.3}
+  ],
+  "timeline": 18
+}

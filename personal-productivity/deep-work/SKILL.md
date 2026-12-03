@@ -1,9 +1,10 @@
 ---
 name: deep-work
 description: >
-  Protect, design, and measure focused work — block defence, session structure,
-  interruption budgets, and deep-work ratio. Use when the calendar is fragmented,
-  focus blocks keep getting eaten, or output has stalled.
+  Measures calendar fragmentation (longest free block, deep-work ratio, one
+  proposed meeting move) and analyses a focus-session log (volume, interruptions,
+  plan drift, trend). Use when the calendar is fragmented, focus blocks keep
+  getting eaten, you need data to argue for protected time, or output has stalled.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -70,9 +71,24 @@ python3 personal-productivity/deep-work/scripts/calendar_fragmentation.py \
   --target 0.40
 ```
 
+Real output (abridged):
+
+```text
+Calendar fragmentation - read 17 events over 5 days (window 09:00-17:00)
+Deep-work ratio 50% vs target 40% | 4/5 days on target
+...
+2026-07-14   60 m     0      0%     5      10  FRAGMENTED
+
+Next actions (largest recovery first):
+  1. 2026-07-14: move "Roadmap workshop" 15:00-16:00 -> 11:00-12:00 (longest block 60 -> 180 min)
+
+FIX 1 fragmented day(s)
+```
+
 For a manager's calendar with a longer working window and a role-appropriate
 target — the same file scored at the 0.40 IC default reads as failing on 14 of
-20 days, which is target miscalibration rather than a real finding:
+20 days, which is target miscalibration rather than a real finding (the run below still exits 1 because
+one day misses even the 0.25 target; that is a real finding):
 
 ```bash
 python3 personal-productivity/deep-work/scripts/calendar_fragmentation.py \
@@ -122,7 +138,21 @@ python3 personal-productivity/deep-work/scripts/calendar_fragmentation.py \
   --target 0.40 --format json > build/fragmentation.json
 ```
 
+## Exit codes
+
+Both scripts: `0` clean (every day on target / no structural findings), `1` findings
+to act on, `2` unusable input (missing file, bad JSON, empty calendar or log, bad
+date or time, end before start, non-numeric minutes). Errors print one
+`BLOCKED: <reason>` line. `--format json` (alias `--json`) prints the report with
+`verdict` and `next_actions`. Optional log fields left out (`planned_min`,
+`interruptions`, `artefact`) are reported as not logged and excluded from the
+related checks, never counted as zero.
+
 ## Decision frameworks
+
+Every figure in these tables is a rule of thumb, not a measurement of you. The only
+sourced number is the ~23 minutes to resume an interrupted task (a 2008 CHI field
+study of office workers); warmup shares and output percentages are heuristics.
 
 ### Block length vs usable output
 
@@ -130,7 +160,7 @@ python3 personal-productivity/deep-work/scripts/calendar_fragmentation.py \
 |---|---|---|
 | 25 min | ~70% | Pre-defined execution only. Not deep work. |
 | 45 min | ~40% | Marginal — works only when resuming something touched hours ago |
-| **90 min** | ~20% | **[PROVEN] Minimum viable block.** Warmup amortises; one real problem gets solved |
+| **90 min** | ~20% | **Minimum viable block (heuristic).** Warmup amortises; one real problem gets solved |
 | 120 min | ~15% | The default target — depth without quality decay |
 | 180 min | ~10% | Excellent for absorbing work; needs a real break after |
 | 240+ min | ~8% | Diminishing returns; split it |
@@ -141,8 +171,8 @@ yield close to zero.
 
 ### Interruption budget
 
-Each interruption costs roughly **23 minutes** of degraded output, not the
-duration of the interruption. `[PROVEN]`
+Each interruption costs roughly **23 minutes** of degraded output (2008 CHI field study; an estimate), not the
+duration of the interruption.
 
 | Interruptions/hour | Effective output | Verdict |
 |---|---|---|
@@ -172,7 +202,7 @@ work, which is the belief you are trying to disprove.
 Beyond that the work continues but the quality does not, and the deficit shows
 up as needing to redo it.
 
-### Session design rules `[PROVEN]`
+### Session design rules
 
 | Rule | Why |
 |---|---|
@@ -202,7 +232,7 @@ up as needing to redo it.
 ### Measuring Hours Blocked Instead of Work Done
 **Mistake:** Tracking calendar time reserved for deep work and treating a full-looking week as a successful one.
 **Why it happens:** Blocked hours are trivially countable; actual focus is not. The metric that is easy to collect displaces the one that matters.
-**Instead:** Log `actual_min`, `interruptions`, and the single `artefact` per session, then run `session_log_analyzer.py`. Plan-vs-actual drift over 20% and interruption rates above 1.0/hour are the two numbers that predict whether the habit survives — and both are invisible if you only count what the calendar reserved.
+**Instead:** Log `actual_min`, `interruptions`, and the single `artefact` per session, then run `session_log_analyzer.py`. Plan-vs-actual drift over 20% (the analyser's `plan-drift` rule) and interruption rates above 1.0/hour are the two numbers that predict whether the habit survives — and both are invisible if you only count what the calendar reserved.
 
 ## Files
 
@@ -213,9 +243,12 @@ up as needing to redo it.
 | `references/focus-block-design.md` | Block-length economics, daily ceilings, four-part session structure, placement by chronotype, interruption budgeting, diagnostic table |
 | `references/defending-focus-time.md` | Encroachment patterns, calendar mechanics ranked by social cost, decline scripts, self-encroachment, role-calibrated targets, making the data case |
 | `assets/session-log-template.md` | Pre-commitment prompt, session-entry schema, close-out checklist, monthly review table |
-| `assets/sample_calendar.json` | Five-day IC calendar with one heavily fragmented day, so the reschedule search has something to find |
+| `assets/sample_calendar.json` | Flawed sample (exit 1): five-day IC calendar with one heavily fragmented day |
+| `assets/sound_calendar.json`, `assets/malformed_calendar.json` | Sound (exit 0) and malformed (exit 2) calendar samples |
 | `assets/sample_calendar_manager_4weeks.json` | 104 events over 20 working days of a meeting-dense manager calendar — drives the role-calibrated target example and the four-week advocacy export |
-| `assets/sample_sessions.json` | Four weeks of sessions with a visible improving trend and two failed sessions, exercising every finding |
+| `assets/sample_sessions.json` | Flawed sample (exit 1): four weeks with an improving trend but undefended blocks |
+| `assets/sound_sessions.json`, `assets/malformed_sessions.json` | Sound (exit 0) and malformed (exit 2) session logs |
+| `assets/contract.json` | Commands and expected exit codes, checked by `scripts/skill_contract_check.py` |
 
 ## Scope & Limitations
 

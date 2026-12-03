@@ -1,221 +1,236 @@
 #!/usr/bin/env python3
-"""Marketing Forecast Generator - Generate marketing performance forecasts.
+"""Marketing Forecast Generator - project leads, revenue or pipeline from history.
 
-Uses historical data to project leads, revenue, and pipeline using
-linear regression, moving averages, and growth rate extrapolation.
+Ensemble of linear trend, damped growth and moving average, with a hold-out backtest so
+the forecast reports how wrong it would have been on your own history.
 
 Usage:
-    python marketing_forecast_generator.py historical.json --periods 6
-    python marketing_forecast_generator.py historical.json --periods 6 --json
-    python marketing_forecast_generator.py --demo
+    python3 marketing_forecast_generator.py history.json --periods 6
+    python3 marketing_forecast_generator.py history.json --metric leads --format json
+    python3 marketing_forecast_generator.py --demo
+
+Input: a list of period objects [{"month": "Jan", "leads": 100, ...}] or {"leads": [..], ...}.
+Exit codes: 0 no findings, 1 findings to act on, 2 unusable input.
 """
 
 import argparse
 import json
-import sys
 import math
+import sys
+
+# Internal heuristics, not external benchmarks.
+MIN_PERIODS = 4        # fewer points cannot be backtested
+SHORT_HISTORY = 8      # below this the interval is unreliable
+MAX_BACKTEST_MAPE = 20.0
+MAX_NOISE_CV = 0.25    # residual std / mean of a linear fit
+LABEL_KEYS = ("period", "month", "date", "label", "week", "quarter", "name")
 
 
-def linear_regression(x_vals, y_vals):
-    """Simple linear regression returning slope and intercept."""
-    n = len(x_vals)
-    if n < 2:
-        return 0, y_vals[0] if y_vals else 0
-
-    sum_x = sum(x_vals)
-    sum_y = sum(y_vals)
-    sum_xy = sum(x * y for x, y in zip(x_vals, y_vals))
-    sum_x2 = sum(x * x for x in x_vals)
-
-    denom = n * sum_x2 - sum_x * sum_x
-    if denom == 0:
-        return 0, sum_y / n
-
-    slope = (n * sum_xy - sum_x * sum_y) / denom
-    intercept = (sum_y - slope * sum_x) / n
-
-    return slope, intercept
+class InputError(Exception):
+    pass
 
 
-def moving_average(values, window=3):
-    """Calculate moving average forecast."""
-    if len(values) < window:
-        return sum(values) / max(len(values), 1)
-    return sum(values[-window:]) / window
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
-def growth_rate_forecast(values, periods):
-    """Forecast using compound growth rate."""
-    if len(values) < 2:
-        return [values[-1] if values else 0] * periods
-
-    # Calculate average period-over-period growth
-    growth_rates = []
-    for i in range(1, len(values)):
-        if values[i - 1] > 0:
-            rate = (values[i] - values[i - 1]) / values[i - 1]
-            growth_rates.append(rate)
-
-    if not growth_rates:
-        return [values[-1]] * periods
-
-    avg_growth = sum(growth_rates) / len(growth_rates)
-    # Dampen growth rate for longer forecasts
-    forecasts = []
-    last_val = values[-1]
-    for i in range(periods):
-        dampened_growth = avg_growth * (0.95 ** i)  # 5% dampening per period
-        next_val = last_val * (1 + dampened_growth)
-        forecasts.append(round(next_val, 2))
-        last_val = next_val
-
-    return forecasts
+def linreg(ys):
+    n = len(ys)
+    xs = range(n)
+    mx, my = (n - 1) / 2, sum(ys) / n
+    sxx = sum((x - mx) ** 2 for x in xs)
+    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sxx if sxx else 0.0
+    return slope, my - slope * mx
 
 
-def generate_forecast(historical_data, forecast_periods=6):
-    """Generate multi-method forecast from historical data."""
-    metrics = {}
-
-    # Handle different input formats
-    if isinstance(historical_data, list):
-        # List of period objects
-        for period in historical_data:
-            for key, value in period.items():
-                if key in ("period", "month", "date", "label"):
-                    continue
-                if isinstance(value, (int, float)):
-                    if key not in metrics:
-                        metrics[key] = []
-                    metrics[key].append(value)
-    elif isinstance(historical_data, dict):
-        for key, values in historical_data.items():
-            if isinstance(values, list) and all(isinstance(v, (int, float)) for v in values):
-                metrics[key] = values
-
-    results = {}
-    for metric_name, values in metrics.items():
-        x_vals = list(range(len(values)))
-        n = len(values)
-
-        # Method 1: Linear regression
-        slope, intercept = linear_regression(x_vals, values)
-        linear_forecast = [round(slope * (n + i) + intercept, 2) for i in range(forecast_periods)]
-
-        # Method 2: Moving average
-        ma_value = moving_average(values)
-        ma_forecast = [round(ma_value, 2)] * forecast_periods
-
-        # Method 3: Growth rate
-        growth_forecast_vals = growth_rate_forecast(values, forecast_periods)
-
-        # Ensemble: weighted average of methods
-        ensemble = []
-        for i in range(forecast_periods):
-            avg = (linear_forecast[i] * 0.4 + growth_forecast_vals[i] * 0.4 + ma_forecast[i] * 0.2)
-            ensemble.append(round(max(0, avg), 2))
-
-        # Confidence intervals (simple approach: +/- based on historical variance)
-        if len(values) > 2:
-            mean = sum(values) / len(values)
-            variance = sum((v - mean) ** 2 for v in values) / len(values)
-            std_dev = math.sqrt(variance)
-            ci_low = [round(max(0, e - 1.96 * std_dev * (1 + i * 0.1)), 2) for i, e in enumerate(ensemble)]
-            ci_high = [round(e + 1.96 * std_dev * (1 + i * 0.1), 2) for i, e in enumerate(ensemble)]
-        else:
-            ci_low = [round(e * 0.8, 2) for e in ensemble]
-            ci_high = [round(e * 1.2, 2) for e in ensemble]
-
-        # Historical stats
-        avg_val = sum(values) / max(len(values), 1)
-        total_growth = ((values[-1] - values[0]) / max(values[0], 1) * 100) if len(values) > 1 else 0
-
-        results[metric_name] = {
-            "historical": values,
-            "historical_stats": {
-                "count": len(values),
-                "mean": round(avg_val, 2),
-                "min": min(values),
-                "max": max(values),
-                "total_growth_pct": round(total_growth, 1),
-                "avg_period_growth": round(total_growth / max(len(values) - 1, 1), 1),
-            },
-            "forecast": {
-                "ensemble": ensemble,
-                "linear": linear_forecast,
-                "growth_rate": growth_forecast_vals,
-                "moving_average": ma_forecast,
-                "confidence_low": ci_low,
-                "confidence_high": ci_high,
-            },
-            "forecast_periods": forecast_periods,
-        }
-
-    return results
+def damped_growth(ys, h):
+    rates = [(ys[i] - ys[i - 1]) / ys[i - 1] for i in range(1, len(ys)) if ys[i - 1] > 0]
+    rs = sorted(rates)
+    g = (rs[len(rs) // 2] if len(rs) % 2 else (rs[len(rs) // 2 - 1] + rs[len(rs) // 2]) / 2) if rs else 0.0  # median: robust to spikes
+    g = max(-0.25, min(0.25, g))  # cap at +/-25% per period (heuristic)
+    out, last = [], ys[-1]
+    for i in range(h):
+        last = last * (1 + g * 0.95 ** i)  # growth fades 5% per period (heuristic)
+        out.append(last)
+    return out
 
 
-def get_demo_data():
-    return [
-        {"month": "Sep", "leads": 850, "revenue": 125000, "pipeline": 380000},
-        {"month": "Oct", "leads": 920, "revenue": 138000, "pipeline": 415000},
-        {"month": "Nov", "leads": 1050, "revenue": 152000, "pipeline": 460000},
-        {"month": "Dec", "leads": 980, "revenue": 145000, "pipeline": 435000},
-        {"month": "Jan", "leads": 1120, "revenue": 168000, "pipeline": 505000},
-        {"month": "Feb", "leads": 1250, "revenue": 185000, "pipeline": 555000},
-    ]
+def ensemble(ys, h):
+    n = len(ys)
+    slope, icpt = linreg(ys)
+    lin = [slope * (n + i) + icpt for i in range(h)]
+    gr = damped_growth(ys, h)
+    w = min(3, n)
+    ma = [sum(ys[-w:]) / w] * h
+    ens = [0.4 * a + 0.4 * b + 0.2 * c for a, b, c in zip(lin, gr, ma)]  # fixed weights: heuristic
+    return ens, lin, gr, ma
 
 
-def format_report(results):
-    """Format human-readable forecast."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("MARKETING FORECAST REPORT")
-    lines.append("=" * 70)
+def forecast_metric(name, ys, h):
+    n = len(ys)
+    ens, lin, gr, ma = ensemble(ys, h)
+    slope, icpt = linreg(ys)
+    resid = [y - (slope * i + icpt) for i, y in enumerate(ys)]
+    sd = math.sqrt(sum(r * r for r in resid) / max(n - 2, 1))
+    mean = sum(ys) / n
+    low = [e - 1.96 * sd * math.sqrt(1 + (i + 1) / n) for i, e in enumerate(ens)]
+    high = [e + 1.96 * sd * math.sqrt(1 + (i + 1) / n) for i, e in enumerate(ens)]
+    # hold-out backtest
+    k = min(3, n // 3)
+    pred, _, _, _ = ensemble(ys[:-k], k)
+    actual = ys[-k:]
+    pairs = [(a, p) for a, p in zip(actual, pred) if a != 0]
+    mape = sum(abs(a - p) / abs(a) for a, p in pairs) / len(pairs) * 100 if pairs else None
+    findings = []
+    if n < SHORT_HISTORY:
+        findings.append({"metric": name, "rule": "short history",
+                         "evidence": f"{name}: {n} periods of data",
+                         "threshold": f"< {SHORT_HISTORY} periods makes the interval unreliable (internal heuristic)",
+                         "fix": f"Add history back to {SHORT_HISTORY}+ periods, or read only the first 1-2 forecast periods."})
+    if mape is not None and mape > MAX_BACKTEST_MAPE:
+        findings.append({"metric": name, "rule": "backtest error too high",
+                         "evidence": f"{name}: forecasting the last {k} known periods from the earlier ones missed by {mape:.0f}% on average",
+                         "threshold": f"MAPE > {MAX_BACKTEST_MAPE:.0f}% (internal heuristic)",
+                         "fix": f"Do not plan on this forecast. Use the historical mean ({mean:,.0f}) as a flat baseline or add the missing driver (seasonality, campaign calendar)."})
+    cv = sd / mean if mean else None
+    if cv is not None and cv > MAX_NOISE_CV:
+        findings.append({"metric": name, "rule": "noisy series",
+                         "evidence": f"{name}: residual std {sd:,.0f} is {cv:.0%} of the mean {mean:,.0f}",
+                         "threshold": f"residual std / mean > {MAX_NOISE_CV:.0%} (internal heuristic)",
+                         "fix": f"Plan with the interval ({max(0, low[0]):,.0f} to {high[0]:,.0f} next period), not the point value ({ens[0]:,.0f})."})
+    if any(e < 0 for e in ens):
+        findings.append({"metric": name, "rule": "forecast goes negative",
+                         "evidence": f"{name}: ensemble reaches {min(ens):,.0f}",
+                         "threshold": "a count or revenue cannot be negative",
+                         "fix": "Shorten --periods; the downward trend has been extrapolated past zero."})
+    clamp = lambda v: round(max(0.0, v), 2)
+    return {
+        "history": ys,
+        "stats": {"periods": n, "mean": round(mean, 2), "min": min(ys), "max": max(ys),
+                  "trend_per_period": round(slope, 2), "residual_std": round(sd, 2),
+                  "backtest_mape_pct": round(mape, 1) if mape is not None else None, "backtest_periods": k},
+        "forecast": {"ensemble": [clamp(v) for v in ens], "low": [clamp(v) for v in low],
+                     "high": [clamp(v) for v in high], "linear": [clamp(v) for v in lin],
+                     "growth": [clamp(v) for v in gr], "moving_average": [clamp(v) for v in ma]},
+        "method": "0.4 linear + 0.4 damped growth + 0.2 moving average (fixed weights, heuristic); interval 95% from linear-fit residuals, widening with horizon",
+        "findings": findings,
+    }
 
-    for metric_name, data in results.items():
-        label = metric_name.replace("_", " ").title()
-        lines.append(f"\n--- {label} ---")
-        stats = data["historical_stats"]
-        lines.append(f"  Historical: {stats['count']} periods, mean={stats['mean']:,.0f}, growth={stats['total_growth_pct']:+.1f}%")
 
-        lines.append(f"  {'Period':>8} {'Forecast':>12} {'Low':>12} {'High':>12}")
-        lines.append("  " + "-" * 50)
+def extract(data, only):
+    series, skipped = {}, []
+    if isinstance(data, list):
+        if not data or not all(isinstance(r, dict) for r in data):
+            raise InputError("expected a non-empty list of period objects")
+        keys = []
+        for r in data:
+            for k in r:
+                if k not in keys and k not in LABEL_KEYS:
+                    keys.append(k)
+        for k in keys:
+            vals = [r.get(k) for r in data]
+            if all(_num(v) for v in vals):
+                series[k] = [float(v) for v in vals]
+            else:
+                skipped.append(f"{k}: missing or non-numeric values in some periods")
+    elif isinstance(data, dict):
+        for k, v in data.items():
+            if isinstance(v, list) and v and all(_num(x) for x in v):
+                series[k] = [float(x) for x in v]
+            elif k not in LABEL_KEYS:
+                skipped.append(f"{k}: not a list of numbers")
+    else:
+        raise InputError("expected a list of period objects or an object of number lists")
+    if only:
+        if only not in series:
+            raise InputError(f"metric '{only}' not found (numeric metrics: {', '.join(series) or 'none'})")
+        series = {only: series[only]}
+    if not series:
+        raise InputError("no numeric metric found")
+    short = [k for k, v in series.items() if len(v) < MIN_PERIODS]
+    if short and len(short) == len(series):
+        raise InputError(f"need at least {MIN_PERIODS} periods per metric; got {len(next(iter(series.values())))}")
+    for k in short:
+        skipped.append(f"{k}: only {len(series[k])} periods (< {MIN_PERIODS}), not forecast")
+        del series[k]
+    return series, skipped
 
-        for i in range(data["forecast_periods"]):
-            f_val = data["forecast"]["ensemble"][i]
-            low = data["forecast"]["confidence_low"][i]
-            high = data["forecast"]["confidence_high"][i]
-            lines.append(f"  {f'P+{i+1}':>8} {f_val:>12,.0f} {low:>12,.0f} {high:>12,.0f}")
 
-    return "\n".join(lines)
+def render(res, skipped, demo, periods):
+    findings = [f for m in res.values() for f in m["findings"]]
+    out = []
+    if demo:
+        out.append("DEMO DATA (not your numbers)")
+    verdict = "PASS: forecast is usable" if not findings else f"FIX {len(findings)} issue(s)"
+    out.append(verdict)
+    out.append(f"Read {len(res)} metric(s): " + ", ".join(f"{k} ({v['stats']['periods']} periods)" for k, v in res.items()))
+    for name, m in res.items():
+        s = m["stats"]
+        mape = f"{s['backtest_mape_pct']}%" if s["backtest_mape_pct"] is not None else "n/a"
+        out.append(f"\n{name}: mean {s['mean']:,.0f}, trend {s['trend_per_period']:+,.1f}/period, backtest error {mape}")
+        out.append(f"  {'Period':>7}{'Forecast':>12}{'Low':>12}{'High':>12}")
+        for i in range(periods):
+            f = m["forecast"]
+            out.append(f"  {'P+'+str(i+1):>7}{f['ensemble'][i]:>12,.0f}{f['low'][i]:>12,.0f}{f['high'][i]:>12,.0f}")
+    if findings:
+        out.append("\nFindings")
+        for i, f in enumerate(findings, 1):
+            out.append(f"{i}. [{f['rule']}] {f['evidence']}\n   Rule: {f['threshold']}\n   Fix: {f['fix']}")
+    for sk in skipped:
+        out.append(f"Skipped: {sk}")
+    out.append("Method: 0.4 linear + 0.4 damped growth + 0.2 moving average (heuristic weights); 95% interval from residuals.")
+    out.append("\n" + verdict)
+    return "\n".join(out)
+
+
+def demo_data():
+    return [{"month": m, "leads": l, "revenue": r} for m, l, r in [
+        ("Jan", 850, 125000), ("Feb", 920, 138000), ("Mar", 1050, 152000), ("Apr", 980, 145000),
+        ("May", 1120, 168000), ("Jun", 1250, 185000), ("Jul", 1230, 190000), ("Aug", 1340, 201000)]]
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Generate marketing performance forecasts")
-    parser.add_argument("input", nargs="?", help="JSON file with historical data")
-    parser.add_argument("--periods", type=int, default=6, help="Forecast periods")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output JSON")
-    parser.add_argument("--demo", action="store_true", help="Run with demo data")
-    args = parser.parse_args()
-
-    if args.demo:
-        data = get_demo_data()
-    elif args.input:
-        try:
-            with open(args.input, "r", encoding="utf-8") as f:
-                data = json.load(f)
-        except FileNotFoundError:
-            print(f"Error: File not found: {args.input}", file=sys.stderr)
-            sys.exit(1)
+    p = argparse.ArgumentParser(description="Forecast marketing metrics with a hold-out backtest")
+    p.add_argument("input", nargs="?", help="JSON file with historical periods")
+    p.add_argument("--input", dest="input_opt", help="same as the positional file")
+    p.add_argument("--periods", type=int, default=6, help="forecast periods (default 6)")
+    p.add_argument("--metric", help="forecast only this metric")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", dest="json_alias", help="alias for --format json")
+    p.add_argument("--demo", action="store_true", help="run on labelled demo data")
+    a = p.parse_args()
+    fmt = "json" if a.json_alias else a.format
+    path = a.input_opt or a.input
+    try:
+        if a.periods < 1 or a.periods > 36:
+            raise InputError("--periods must be 1-36")
+        if a.demo:
+            data = demo_data()
+        elif path:
+            try:
+                with open(path, "r", encoding="utf-8") as fh:
+                    data = json.load(fh)
+            except (IsADirectoryError, PermissionError):
+                raise InputError(f"cannot read {path}: not a readable file")
+            except FileNotFoundError:
+                raise InputError(f"file not found: {path}")
+            except (json.JSONDecodeError, UnicodeDecodeError) as e:
+                raise InputError(f"{path} is not valid JSON ({e})")
+        else:
+            p.print_usage(sys.stderr)
+            raise InputError("no input: pass a JSON file or --demo")
+        series, skipped = extract(data, a.metric)
+        res = {k: forecast_metric(k, v, a.periods) for k, v in series.items()}
+    except InputError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        sys.exit(2)
+    findings = [f for m in res.values() for f in m["findings"]]
+    if fmt == "json":
+        print(json.dumps({"demo": a.demo, "verdict": "PASS" if not findings else f"FIX {len(findings)} issues",
+                          "periods": a.periods, "metrics": res, "skipped": skipped}, indent=2))
     else:
-        parser.print_help()
-        sys.exit(1)
-
-    results = generate_forecast(data, args.periods)
-
-    if args.json_output:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_report(results))
+        print(render(res, skipped, a.demo, a.periods))
+    sys.exit(1 if findings else 0)
 
 
 if __name__ == "__main__":

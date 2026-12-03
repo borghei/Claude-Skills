@@ -1,0 +1,11 @@
+{
+  "service": "ledger-api",
+  "version": "3.0.0",
+  "previous_version": "3.0.0",
+  "replicas": 4,
+  "risk": "high",
+  "user_facing": true,
+  "traffic_rps": 300,
+  "schema_change": "breaking",
+  "rollback_tolerance_minutes": 5
+}

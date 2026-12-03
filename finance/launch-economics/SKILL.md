@@ -2,8 +2,9 @@
 name: launch-economics
 description: >
   Pre-launch unit economics, year-one cash model and a computed go/not-yet
-  verdict for a new business. Use when asking "is this profitable", finding
-  break-even, sizing startup cash, or deciding whether to launch.
+  verdict for a new business that has not opened. Use when asking "is this
+  profitable", finding break-even, sizing startup cash, stress-testing a price,
+  or deciding whether to launch, wait or rework.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -76,10 +77,12 @@ assumptions at the top, with every assumed line tagged `estimate`.
 
 ## Quick Start
 
+Run from the repository root. Sample inputs ship in `assets/`.
+
 ```bash
 # 1. Model the economics (exit 1 if any check fails)
 python3 finance/launch-economics/scripts/launch_economics.py \
-  --input finance/launch-economics/assets/sample_launch_numbers.json
+  finance/launch-economics/assets/sample_launch_numbers_flawed.json
 
 # 2. Save the report as JSON for the verdict
 python3 finance/launch-economics/scripts/launch_economics.py \
@@ -92,14 +95,42 @@ python3 finance/launch-economics/scripts/viability_verdict.py \
   --evidence finance/launch-economics/assets/sample_evidence.json
 ```
 
+Real output of step 1 (excerpt, flawed sample, exit 1):
+
+```text
+Launch economics — Night Owl, a late-night dessert delivery kitchen (deliberately flawed example)
+Price per order: 14.00   unit cost: 12.00   contribution: 2.00 (14%)
+Break-even: 240.0 order/day   plan: 160/day   capacity: 120.0
+Findings: 4 fail, 3 warn
+  [FAIL] break-even needs 240/day but capacity is 120/day
+         fix: raise price to 16.00 (break-even at capacity) or cut fixed costs below 7,200/month
+...
+FIX 4 issues
+```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `launch_economics.py`: no fail finding (text ends `PASS`). `viability_verdict.py`: VIABLE or UNCONFIRMED |
+| 1 | `launch_economics.py`: at least one fail finding (text ends `FIX n issues`). `viability_verdict.py`: NOT YET or INCOMPLETE |
+| 2 | Unusable input: missing or unreadable file, invalid JSON, non-finite or negative numbers, zero price or plan, empty cost lists, bad evidence. One-line `error:` message, never a traceback |
+
+Every fail or warn finding carries a `fix:` line with a concrete value; the report
+ends with at most three ranked next actions. The thresholds (80% month-1 ramp, 50%
+estimate share, 12-month payback, 5% real conversion, 25% panel buy rate, 30 people
+reached, 1.2x funding buffer) are internal heuristics for small launches, not
+published benchmarks; the evidence file can override the verdict thresholds.
+
 ## Tools Overview
 
 | Tool | Input | Output | Exit codes |
 |------|-------|--------|------------|
-| `launch_economics.py` | Numbers JSON | Contribution, break-even/day, margin at plan, 12-month table, cash needed, payback month, four what-ifs, findings | 0 clean, 1 fail finding, 2 bad input |
+| `launch_economics.py` | Numbers JSON (positional or `--input`) | Contribution, break-even/day, margin at plan, 12-month table, cash needed, payback month, four what-ifs, findings | 0 clean, 1 fail finding, 2 bad input |
 | `viability_verdict.py` | Report JSON + evidence JSON | VIABLE / UNCONFIRMED / NOT YET / INCOMPLETE with every check and next actions | 0 VIABLE or UNCONFIRMED, 1 NOT YET or INCOMPLETE, 2 bad input |
 
-Both tools are stdlib-only, deterministic, and support `--format text|json`.
+Both tools are stdlib-only, deterministic, and support `--format text|json`
+(`launch_economics.py` also accepts `--json` as an alias).
 `launch_economics.py` also takes `--price` and `--volume-factor` for quick
 what-ifs without editing the file.
 
@@ -120,7 +151,7 @@ what-ifs without editing the file.
 
 ```bash
 python3 finance/launch-economics/scripts/launch_economics.py \
-  --input numbers.json --format text
+  finance/launch-economics/assets/sample_launch_numbers.json --format text
 ```
 
 ### Workflow 2 — Find the line to watch and improve the margin
@@ -130,8 +161,8 @@ python3 finance/launch-economics/scripts/launch_economics.py \
 2. Run each improvement lever as a what-if rather than estimating its effect:
 
 ```bash
-python3 finance/launch-economics/scripts/launch_economics.py --input numbers.json --price 52
-python3 finance/launch-economics/scripts/launch_economics.py --input numbers.json --volume-factor 0.8
+python3 finance/launch-economics/scripts/launch_economics.py finance/launch-economics/assets/sample_launch_numbers.json --price 52
+python3 finance/launch-economics/scripts/launch_economics.py finance/launch-economics/assets/sample_launch_numbers.json --volume-factor 0.8
 ```
 
 3. Record three levers with the margin before and after each, and keep only the
@@ -153,7 +184,7 @@ python3 finance/launch-economics/scripts/launch_economics.py --input numbers.jso
 
 ```bash
 python3 finance/launch-economics/scripts/viability_verdict.py \
-  --economics report.json --evidence evidence.json --format json
+  --economics report.json --evidence finance/launch-economics/assets/sample_evidence.json --format json
 ```
 
 ### Validation checkpoint before sharing the memo
@@ -247,6 +278,9 @@ separate checks, and a positive steady state can coexist with all three failing.
 | `references/demand-evidence-ladder.md` | Evidence strength, test selection, threshold rationale |
 | `assets/sample_launch_numbers.json` | Sound example: a bicycle repair counter (exit 0) |
 | `assets/sample_launch_numbers_flawed.json` | Deliberately flawed example: delivery kitchen (exit 1) |
+| `assets/malformed_launch_numbers.json` | Zero price and empty cost lists (exit 2) |
+| `assets/malformed_evidence.json` | Unknown test kind and converted > reached (exit 2) |
+| `assets/contract.json` | The declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/sample_economics_report.json` | JSON report from the sound example, input for the verdict |
 | `assets/sample_economics_report_flawed.json` | JSON report from the flawed example |
 | `assets/sample_evidence.json` | Evidence that confirms demand (verdict VIABLE, exit 0) |

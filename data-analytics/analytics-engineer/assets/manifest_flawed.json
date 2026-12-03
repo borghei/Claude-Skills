@@ -1,0 +1,96 @@
+{
+  "nodes": {
+    "model.shop.stg_orders": {
+      "unique_id": "model.shop.stg_orders",
+      "name": "stg_orders",
+      "resource_type": "model",
+      "description": "",
+      "columns": {
+        "order_id": {
+          "description": ""
+        },
+        "amount": {
+          "description": ""
+        }
+      },
+      "depends_on": {
+        "nodes": [
+          "source.shop.raw.orders"
+        ]
+      },
+      "raw_code": "select * from {{ source('raw','orders') }} o\njoin customers c on c.id=o.cid\ngroup by 1"
+    },
+    "model.shop.fct_orders": {
+      "unique_id": "model.shop.fct_orders",
+      "name": "fct_orders",
+      "resource_type": "model",
+      "description": "Order facts",
+      "columns": {
+        "order_id": {
+          "description": "PK"
+        }
+      },
+      "depends_on": {
+        "nodes": [
+          "source.shop.raw.orders"
+        ]
+      },
+      "raw_code": "select * from {{ ref('stg_orders') }}"
+    },
+    "model.shop.dim_customer": {
+      "unique_id": "model.shop.dim_customer",
+      "name": "dim_customer",
+      "resource_type": "model",
+      "description": "Customers",
+      "columns": {
+        "customer_id": {
+          "description": "PK"
+        }
+      },
+      "depends_on": {
+        "nodes": [
+          "model.shop.stg_orders"
+        ]
+      },
+      "raw_code": "select 1 as customer_id"
+    },
+    "model.shop.rpt_daily": {
+      "unique_id": "model.shop.rpt_daily",
+      "name": "rpt_daily",
+      "resource_type": "model",
+      "description": "Daily",
+      "columns": {
+        "d": {
+          "description": "day"
+        }
+      },
+      "depends_on": {
+        "nodes": [
+          "model.shop.fct_orders"
+        ]
+      },
+      "raw_code": "select 1 as d"
+    }
+  },
+  "child_map": {
+    "source.shop.raw.orders": [
+      "model.shop.stg_orders"
+    ],
+    "model.shop.stg_orders": [
+      "model.shop.fct_orders",
+      "model.shop.dim_customer"
+    ],
+    "model.shop.fct_orders": [
+      "model.shop.rpt_daily"
+    ],
+    "model.shop.dim_customer": [],
+    "model.shop.rpt_daily": [
+      "exposure.shop.revenue_dashboard"
+    ]
+  },
+  "exposures": {
+    "exposure.shop.revenue_dashboard": {
+      "name": "revenue_dashboard"
+    }
+  }
+}

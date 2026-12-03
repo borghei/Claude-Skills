@@ -8,7 +8,7 @@
       "source_class": "first_party",
       "direction": "up",
       "strength": 0.72,
-      "observations": 6,
+      "observations": 3,
       "segment": "all",
       "derived_from": null
     },
@@ -18,7 +18,7 @@
       "source_class": "first_party",
       "direction": "up",
       "strength": 0.45,
-      "observations": 4,
+      "observations": 2,
       "segment": "multi_site",
       "derived_from": null
     },
@@ -48,7 +48,7 @@
       "source_class": "first_party",
       "direction": "down",
       "strength": 0.6,
-      "observations": 5,
+      "observations": 2,
       "segment": "single_site",
       "derived_from": null
     },

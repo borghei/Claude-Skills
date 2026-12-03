@@ -1,450 +1,331 @@
 #!/usr/bin/env python3
 """
-Technical Debt Analyzer - Assess and prioritize technical debt across systems
+Technical Debt Analyzer - turn a team's 0-100 debt ratings for one system into a ranked
+debt register with a fix per item, a capacity allocation and a risk level.
+
+Reads a JSON file (schema in --help and SKILL.md). Each indicator is rated 0 (no debt) to
+100 (severe debt). Indicators and categories that are not rated are reported as missing
+and left out of every score.
+
+Usage:
+    python3 tech_debt_analyzer.py system.json
+    python3 tech_debt_analyzer.py system.json --format json
+    python3 tech_debt_analyzer.py --demo
+
+Exit codes: 0 no findings, 1 findings to act on, 2 unusable input.
 """
 
+from __future__ import annotations
+
+import argparse
 import json
-from typing import Dict, List, Tuple
-from datetime import datetime
 import math
+import sys
+from pathlib import Path
 
-class TechDebtAnalyzer:
-    def __init__(self):
-        self.debt_categories = {
-            'architecture': {
-                'weight': 0.25,
-                'indicators': [
-                    'monolithic_design', 'tight_coupling', 'no_microservices',
-                    'legacy_patterns', 'no_api_gateway', 'synchronous_only'
-                ]
-            },
-            'code_quality': {
-                'weight': 0.20,
-                'indicators': [
-                    'low_test_coverage', 'high_complexity', 'code_duplication',
-                    'no_documentation', 'inconsistent_standards', 'legacy_language'
-                ]
-            },
-            'infrastructure': {
-                'weight': 0.20,
-                'indicators': [
-                    'manual_deployments', 'no_ci_cd', 'single_points_failure',
-                    'no_monitoring', 'no_auto_scaling', 'outdated_servers'
-                ]
-            },
-            'security': {
-                'weight': 0.20,
-                'indicators': [
-                    'outdated_dependencies', 'no_security_scans', 'plain_text_secrets',
-                    'no_encryption', 'missing_auth', 'no_audit_logs'
-                ]
-            },
-            'performance': {
-                'weight': 0.15,
-                'indicators': [
-                    'slow_response_times', 'no_caching', 'inefficient_queries',
-                    'memory_leaks', 'no_optimization', 'blocking_operations'
-                ]
-            }
-        }
-        
-        self.impact_matrix = {
-            'user_impact': {'weight': 0.30, 'score': 0},
-            'developer_velocity': {'weight': 0.25, 'score': 0},
-            'system_reliability': {'weight': 0.20, 'score': 0},
-            'scalability': {'weight': 0.15, 'score': 0},
-            'maintenance_cost': {'weight': 0.10, 'score': 0}
-        }
-    
-    def analyze_system(self, system_data: Dict) -> Dict:
-        """Analyze a system for technical debt"""
-        results = {
-            'timestamp': datetime.now().isoformat(),
-            'system_name': system_data.get('name', 'Unknown'),
-            'debt_score': 0,
-            'debt_level': '',
-            'category_scores': {},
-            'prioritized_actions': [],
-            'estimated_effort': {},
-            'risk_assessment': {},
-            'recommendations': []
-        }
-        
-        # Calculate debt scores by category
-        total_debt_score = 0
-        for category, config in self.debt_categories.items():
-            category_score = self._calculate_category_score(
-                system_data.get(category, {}), 
-                config['indicators']
-            )
-            weighted_score = category_score * config['weight']
-            results['category_scores'][category] = {
-                'raw_score': category_score,
-                'weighted_score': weighted_score,
-                'level': self._get_level(category_score)
-            }
-            total_debt_score += weighted_score
-        
-        results['debt_score'] = round(total_debt_score, 2)
-        results['debt_level'] = self._get_level(total_debt_score)
-        
-        # Calculate impact and prioritize
-        results['prioritized_actions'] = self._prioritize_actions(
-            results['category_scores'],
-            system_data.get('business_context', {})
-        )
-        
-        # Estimate effort
-        results['estimated_effort'] = self._estimate_effort(
-            results['prioritized_actions'],
-            system_data.get('team_size', 5)
-        )
-        
-        # Risk assessment
-        results['risk_assessment'] = self._assess_risks(
-            results['debt_score'],
-            system_data.get('system_criticality', 'medium')
-        )
-        
-        # Generate recommendations
-        results['recommendations'] = self._generate_recommendations(results)
-        
-        return results
-    
-    def _calculate_category_score(self, category_data: Dict, indicators: List) -> float:
-        """Calculate score for a specific category"""
-        if not category_data:
-            return 50.0  # Default middle score if no data
-        
-        total_score = 0
-        count = 0
-        
-        for indicator in indicators:
-            if indicator in category_data:
-                # Score from 0 (no debt) to 100 (high debt)
-                total_score += category_data[indicator]
-                count += 1
-        
-        return (total_score / count) if count > 0 else 50.0
-    
-    def _get_level(self, score: float) -> str:
-        """Convert numerical score to level"""
-        if score < 20:
-            return 'Low'
-        elif score < 40:
-            return 'Medium-Low'
-        elif score < 60:
-            return 'Medium'
-        elif score < 80:
-            return 'Medium-High'
-        else:
-            return 'Critical'
-    
-    def _prioritize_actions(self, category_scores: Dict, business_context: Dict) -> List:
-        """Prioritize technical debt reduction actions"""
-        actions = []
-        
-        for category, scores in category_scores.items():
-            if scores['raw_score'] > 60:  # Focus on high debt areas
-                priority = self._calculate_priority(
-                    scores['raw_score'],
-                    category,
-                    business_context
-                )
-                
-                action = {
-                    'category': category,
-                    'priority': priority,
-                    'score': scores['raw_score'],
-                    'action_items': self._get_action_items(category, scores['level'])
-                }
-                actions.append(action)
-        
-        # Sort by priority
-        actions.sort(key=lambda x: x['priority'], reverse=True)
-        return actions[:5]  # Top 5 priorities
-    
-    def _calculate_priority(self, score: float, category: str, context: Dict) -> float:
-        """Calculate priority based on score and business context"""
-        base_priority = score
-        
-        # Adjust based on business context
-        if context.get('growth_phase') == 'rapid' and category in ['scalability', 'performance']:
-            base_priority *= 1.5
-        
-        if context.get('compliance_required') and category == 'security':
-            base_priority *= 2.0
-        
-        if context.get('cost_pressure') and category == 'infrastructure':
-            base_priority *= 1.3
-        
-        return min(100, base_priority)
-    
-    def _get_action_items(self, category: str, level: str) -> List[str]:
-        """Get specific action items based on category and level"""
-        actions = {
-            'architecture': {
-                'Critical': [
-                    'Immediate: Create architecture migration roadmap',
-                    'Week 1: Identify service boundaries for decomposition',
-                    'Month 1: Begin extracting first microservice',
-                    'Month 2: Implement API gateway',
-                    'Quarter: Complete critical service separation'
-                ],
-                'Medium-High': [
-                    'Month 1: Document current architecture',
-                    'Month 2: Design target architecture',
-                    'Quarter: Begin gradual migration',
-                    'Monitor: Track coupling metrics'
-                ]
-            },
-            'code_quality': {
-                'Critical': [
-                    'Immediate: Implement code quality gates',
-                    'Week 1: Set up automated testing pipeline',
-                    'Month 1: Achieve 40% test coverage',
-                    'Month 2: Refactor critical modules',
-                    'Quarter: Reach 70% test coverage'
-                ],
-                'Medium-High': [
-                    'Month 1: Establish coding standards',
-                    'Month 2: Implement code review process',
-                    'Quarter: Gradual refactoring plan'
-                ]
-            },
-            'infrastructure': {
-                'Critical': [
-                    'Immediate: Implement basic CI/CD',
-                    'Week 1: Set up monitoring and alerts',
-                    'Month 1: Automate critical deployments',
-                    'Month 2: Implement disaster recovery',
-                    'Quarter: Full infrastructure as code'
-                ],
-                'Medium-High': [
-                    'Month 1: Document infrastructure',
-                    'Month 2: Begin automation',
-                    'Quarter: Modernize critical components'
-                ]
-            },
-            'security': {
-                'Critical': [
-                    'Immediate: Security audit and patching',
-                    'Week 1: Implement secrets management',
-                    'Month 1: Set up vulnerability scanning',
-                    'Month 2: Implement security training',
-                    'Quarter: Achieve compliance standards'
-                ],
-                'Medium-High': [
-                    'Month 1: Security assessment',
-                    'Month 2: Implement security tools',
-                    'Quarter: Regular security reviews'
-                ]
-            },
-            'performance': {
-                'Critical': [
-                    'Immediate: Performance profiling',
-                    'Week 1: Implement caching strategy',
-                    'Month 1: Optimize database queries',
-                    'Month 2: Implement CDN',
-                    'Quarter: Re-architect bottlenecks'
-                ],
-                'Medium-High': [
-                    'Month 1: Performance baseline',
-                    'Month 2: Optimization plan',
-                    'Quarter: Incremental improvements'
-                ]
-            }
-        }
-        
-        return actions.get(category, {}).get(level, ['Create action plan'])
-    
-    def _estimate_effort(self, actions: List, team_size: int) -> Dict:
-        """Estimate effort required for debt reduction"""
-        total_story_points = 0
-        effort_breakdown = {}
-        
-        for action in actions:
-            # Estimate based on category and score
-            base_points = action['score'] * 2  # Higher debt = more effort
-            
-            if action['category'] == 'architecture':
-                points = base_points * 1.5  # Architecture changes are complex
-            elif action['category'] == 'security':
-                points = base_points * 1.2  # Security requires careful work
-            else:
-                points = base_points
-            
-            effort_breakdown[action['category']] = {
-                'story_points': round(points),
-                'sprints': math.ceil(points / (team_size * 20)),  # 20 points per dev per sprint
-                'developers_needed': math.ceil(points / 100)
-            }
-            total_story_points += points
-        
-        return {
-            'total_story_points': round(total_story_points),
-            'estimated_sprints': math.ceil(total_story_points / (team_size * 20)),
-            'recommended_team_size': max(team_size, math.ceil(total_story_points / 200)),
-            'breakdown': effort_breakdown
-        }
-    
-    def _assess_risks(self, debt_score: float, criticality: str) -> Dict:
-        """Assess risks associated with technical debt"""
-        risk_level = 'Low'
-        
-        if debt_score > 70 and criticality == 'high':
-            risk_level = 'Critical'
-        elif debt_score > 60 or criticality == 'high':
-            risk_level = 'High'
-        elif debt_score > 40:
-            risk_level = 'Medium'
-        
-        risks = {
-            'overall_risk': risk_level,
-            'specific_risks': []
-        }
-        
-        if debt_score > 60:
-            risks['specific_risks'].extend([
-                'System failure risk increasing',
-                'Developer productivity declining',
-                'Innovation velocity blocked',
-                'Maintenance costs escalating'
-            ])
-        
-        if debt_score > 80:
-            risks['specific_risks'].extend([
-                'Competitive disadvantage emerging',
-                'Talent retention risk',
-                'Customer satisfaction impact',
-                'Potential data breach vulnerability'
-            ])
-        
-        return risks
-    
-    def _generate_recommendations(self, results: Dict) -> List[str]:
-        """Generate strategic recommendations"""
-        recommendations = []
-        
-        # Overall strategy based on debt level
-        if results['debt_level'] == 'Critical':
-            recommendations.append('🚨 URGENT: Dedicate 40% of engineering capacity to debt reduction')
-            recommendations.append('Create dedicated debt reduction team')
-            recommendations.append('Implement weekly debt reduction reviews')
-            recommendations.append('Consider temporary feature freeze')
-        elif results['debt_level'] in ['Medium-High', 'High']:
-            recommendations.append('Allocate 25-30% of sprints to debt reduction')
-            recommendations.append('Establish technical debt budget')
-            recommendations.append('Implement debt prevention practices')
-        else:
-            recommendations.append('Maintain 15-20% ongoing debt reduction allocation')
-            recommendations.append('Focus on prevention over correction')
-        
-        # Category-specific recommendations
-        for category, scores in results['category_scores'].items():
-            if scores['raw_score'] > 70:
-                if category == 'architecture':
-                    recommendations.append(f'Consider hiring architecture specialist')
-                elif category == 'security':
-                    recommendations.append(f'Engage security audit firm')
-                elif category == 'performance':
-                    recommendations.append(f'Implement performance SLA monitoring')
-        
-        # Team recommendations
-        effort = results.get('estimated_effort', {})
-        if effort.get('recommended_team_size', 0) > effort.get('total_story_points', 0) / 200:
-            recommendations.append(f"Scale team to {effort['recommended_team_size']} engineers")
-        
-        return recommendations
+CATEGORIES = {
+    "architecture": (0.25, ["tight_coupling", "legacy_patterns", "shared_database", "no_api_contracts",
+                            "monolith_scaling_limits", "synchronous_only"]),
+    "code_quality": (0.20, ["low_test_coverage", "high_complexity", "code_duplication", "no_documentation",
+                            "inconsistent_standards", "legacy_language"]),
+    "infrastructure": (0.20, ["manual_deployments", "no_ci_cd", "single_points_failure", "no_monitoring",
+                              "no_auto_scaling", "outdated_servers"]),
+    "security": (0.20, ["outdated_dependencies", "no_security_scans", "plain_text_secrets", "no_encryption",
+                        "missing_auth", "no_audit_logs"]),
+    "performance": (0.15, ["slow_response_times", "no_caching", "inefficient_queries", "memory_leaks",
+                           "no_load_testing", "blocking_operations"]),
+}
+# Internal heuristics on the 0-100 rating scale, not external benchmarks.
+HIGH_DEBT = 60                 # indicator at or above this is a finding
+CRITICAL_DEBT = 80             # ... and at or above this it is critical
+EXPOSURE_INDICATORS = {"plain_text_secrets", "missing_auth", "no_encryption"}
+EXPOSURE_THRESHOLD = 40        # direct-exposure security items are findings from this rating
+TARGET = 40                    # the rating a fix aims to bring an item below
+MIN_CATEGORIES_FOR_SCORE = 3
+# Share of engineering capacity for debt work by overall level (heuristic).
+ALLOCATION = [(80, 40, "Critical"), (60, 30, "Medium-High"), (40, 20, "Medium"), (20, 15, "Medium-Low"), (0, 15, "Low")]
+CONTEXT_BOOST = {"growth_phase": ("rapid", {"performance": 1.5, "architecture": 1.5}),
+                 "compliance_required": (True, {"security": 2.0}),
+                 "cost_pressure": (True, {"infrastructure": 1.3})}
 
-def analyze_technical_debt(system_config: Dict) -> str:
-    """Main function to analyze technical debt"""
-    analyzer = TechDebtAnalyzer()
-    results = analyzer.analyze_system(system_config)
-    
-    # Format output
-    output = [
-        f"=== Technical Debt Analysis Report ===",
-        f"System: {results['system_name']}",
-        f"Analysis Date: {results['timestamp'][:10]}",
-        f"",
-        f"OVERALL DEBT SCORE: {results['debt_score']}/100 ({results['debt_level']})",
-        f"",
-        "Category Breakdown:"
-    ]
-    
-    for category, scores in results['category_scores'].items():
-        output.append(f"  {category.title()}: {scores['raw_score']:.1f} ({scores['level']})")
-    
-    output.extend([
-        f"",
-        "Risk Assessment:",
-        f"  Overall Risk: {results['risk_assessment']['overall_risk']}"
-    ])
-    
-    for risk in results['risk_assessment']['specific_risks']:
-        output.append(f"  • {risk}")
-    
-    output.extend([
-        f"",
-        "Effort Estimation:",
-        f"  Total Story Points: {results['estimated_effort']['total_story_points']}",
-        f"  Estimated Sprints: {results['estimated_effort']['estimated_sprints']}",
-        f"  Recommended Team Size: {results['estimated_effort']['recommended_team_size']}",
-        f"",
-        "Top Priority Actions:"
-    ])
-    
-    for i, action in enumerate(results['prioritized_actions'][:3], 1):
-        output.append(f"\n{i}. {action['category'].title()} (Priority: {action['priority']:.0f})")
-        for item in action['action_items'][:3]:
-            output.append(f"   - {item}")
-    
-    output.extend([
-        f"",
-        "Strategic Recommendations:"
-    ])
-    
-    for rec in results['recommendations']:
-        output.append(f"  • {rec}")
-    
-    return '\n'.join(output)
+FIX = {
+    "tight_coupling": "Pick the two modules that change together most often, put an explicit interface between them, and add a dependency rule to CI that fails on new cross-imports.",
+    "legacy_patterns": "Ban the legacy patterns for new code in the style guide and replace one per sprint where the code is already being changed.",
+    "shared_database": "Give each service ownership of its tables; route other services through an API or read replica, starting with the table that has the most writers.",
+    "no_api_contracts": "Write a schema for the most-called internal API (OpenAPI, protobuf or JSON Schema) and run consumer contract tests in CI.",
+    "monolith_scaling_limits": "Profile which component hits the scaling limit first and extract only that component behind an interface.",
+    "synchronous_only": "Move the slowest non-user-facing call chain (emails, exports, webhooks) onto a queue with retries and a dead-letter queue.",
+    "low_test_coverage": "Fail CI when coverage drops on changed files and add tests to the 10 most-changed files first.",
+    "high_complexity": "Set a cyclomatic-complexity limit (e.g. 15) in the linter for new code and refactor the top 5 functions by complexity x change frequency.",
+    "code_duplication": "Run a duplication check in CI that fails on new duplicate blocks and merge the largest existing duplicate.",
+    "no_documentation": "Add a README and an architecture decision record for each service on the on-call rota; add doc updates to the PR checklist.",
+    "inconsistent_standards": "Adopt one formatter and linter config, apply it in a single formatting commit, and enforce it in CI and pre-commit.",
+    "legacy_language": "Freeze new features in the legacy-language code and plan a strangler migration of its most-changed module with a dated milestone.",
+    "manual_deployments": "Script the deployment end to end and make the pipeline the only path to production.",
+    "no_ci_cd": "Stand up a pipeline that builds and tests every merge to main now, and deploys it within the quarter.",
+    "single_points_failure": "List components with one instance or one owner; add a second instance, or a runbook and a second trained owner, starting with the database.",
+    "no_monitoring": "Set availability and latency SLOs for the top user journey, alert on error-budget burn, and add error-rate and saturation dashboards per service.",
+    "no_auto_scaling": "Enable autoscaling on the stateless tier with CPU or request-rate targets and load-test at 2x peak to confirm it scales.",
+    "outdated_servers": "Inventory OS and runtime versions, upgrade everything past end of support first, and rebuild host images on a schedule.",
+    "outdated_dependencies": "Turn on automated dependency-update pull requests, fail CI on known critical vulnerabilities, and clear the current critical and high backlog.",
+    "no_security_scans": "Add static analysis and dependency scanning to CI with a break-the-build rule for critical findings.",
+    "plain_text_secrets": "Move every secret to a secrets manager, rotate each one that was ever in code or config, and add a pre-commit secret scanner.",
+    "no_encryption": "Enable TLS on every external and internal hop and encryption at rest for every datastore holding customer data.",
+    "missing_auth": "Make authentication deny-by-default on every endpoint and review the list of unauthenticated endpoints this week.",
+    "no_audit_logs": "Log actor, action and time for admin actions, data exports and permission changes to an append-only store with a set retention.",
+    "slow_response_times": "Set a p95 latency target for the top three endpoints, trace them, and fix the largest span in each.",
+    "no_caching": "Cache the most-read, least-changed responses with explicit TTLs and invalidation, and track the hit rate.",
+    "inefficient_queries": "Turn on slow-query logging, index or rewrite the top 10 queries by total time, and catch N+1 queries in tests.",
+    "memory_leaks": "Capture heap profiles before and after a soak test, fix the largest growing allocation, and alert on per-instance memory growth.",
+    "no_load_testing": "Write a load test for the top user journey at 2x peak and run it before every release that touches that path.",
+    "blocking_operations": "Move blocking I/O off request threads (async or a worker pool), starting with the call with the highest p95.",
+}
+
+EPILOG = """\
+input schema (JSON object; every indicator is rated 0 = no debt to 100 = severe debt):
+  system               text, optional
+  system_criticality   optional: "low", "medium" or "high" (raises the risk level)
+  team_size            optional: engineers on the system; turns the capacity share into people
+  business_context     optional {growth_phase: "rapid"|..., compliance_required: bool, cost_pressure: bool}
+                       raises the priority of performance/architecture, security, infrastructure
+  architecture         {tight_coupling, legacy_patterns, shared_database, no_api_contracts,
+                        monolith_scaling_limits, synchronous_only}
+  code_quality         {low_test_coverage, high_complexity, code_duplication, no_documentation,
+                        inconsistent_standards, legacy_language}
+  infrastructure       {manual_deployments, no_ci_cd, single_points_failure, no_monitoring,
+                        no_auto_scaling, outdated_servers}
+  security             {outdated_dependencies, no_security_scans, plain_text_secrets, no_encryption,
+                        missing_auth, no_audit_logs}
+  performance          {slow_response_times, no_caching, inefficient_queries, memory_leaks,
+                        no_load_testing, blocking_operations}
+  At least one indicator is required. Unknown keys are listed as ignored.
+
+thresholds (internal heuristics on the rating scale, not external benchmarks):
+  indicator at or above 60 (critical at 80)                -> finding
+  plain_text_secrets, missing_auth, no_encryption at 40+   -> finding (direct exposure)
+  a category with no rated indicator                       -> finding
+  overall score needs 3 of 5 categories rated
+  capacity for debt work: 40% at 80+, 30% at 60+, 20% at 40+, else 15%
+
+exit codes: 0 no findings, 1 findings to act on, 2 unusable input
+"""
+
+DEMO = {
+    "system": "DEMO DATA - Example e-commerce platform",
+    "system_criticality": "high",
+    "team_size": 8,
+    "business_context": {"growth_phase": "rapid", "compliance_required": True},
+    "architecture": {"tight_coupling": 70, "legacy_patterns": 60, "shared_database": 75},
+    "code_quality": {"low_test_coverage": 75, "high_complexity": 65, "code_duplication": 55},
+    "infrastructure": {"manual_deployments": 70, "no_ci_cd": 60, "no_monitoring": 40},
+    "security": {"outdated_dependencies": 85, "no_security_scans": 70},
+    "performance": {"slow_response_times": 60, "no_caching": 50},
+}
+
+
+class InputError(Exception):
+    """The input cannot be analysed; message is one line for the user."""
+
+
+def load_input(path: str) -> dict:
+    if path == "-":
+        label, text = "stdin", sys.stdin.read()
+    else:
+        p, label = Path(path), path
+        if not p.is_file():
+            raise InputError(f"{path}: file not found")
+        try:
+            text = p.read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeDecodeError) as exc:
+            raise InputError(f"{path}: cannot read ({exc.__class__.__name__})")
+    if not text.strip():
+        raise InputError(f"{label}: input is empty")
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise InputError(f"{label}: not valid JSON (line {exc.lineno}: {exc.msg})")
+    if not isinstance(data, dict):
+        raise InputError(f"{label}: top level must be a JSON object")
+    return data
+
+
+def rating(v, where: str) -> float:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or not 0 <= v <= 100:
+        raise InputError(f"{where} must be a number from 0 to 100, got {json.dumps(v)}")
+    return float(v)
+
+
+def parse(data: dict) -> tuple[dict, list[str], list[str], list[str]]:
+    read, missing, ignored = [], [], []
+    known = set(CATEGORIES) | {"system", "name", "system_criticality", "team_size", "business_context"}
+    ignored += [k for k in data if k not in known]
+    cats = {}
+    for cat, (_, indicators) in CATEGORIES.items():
+        block = data.get(cat) or {}
+        if not isinstance(block, dict):
+            raise InputError(f"{cat} must be an object of indicator ratings")
+        ignored += [f"{cat}.{k} (unknown indicator)" for k in block if k not in indicators]
+        cats[cat] = {i: rating(block[i], f"{cat}.{i}") for i in indicators if block.get(i) is not None}
+        if not cats[cat]:
+            missing.append(f"{cat}: no indicator rated")
+        elif len(cats[cat]) < len(indicators):
+            missing.append(f"{cat}: " + ", ".join(i for i in indicators if i not in cats[cat]))
+    n = sum(len(v) for v in cats.values())
+    if n == 0:
+        raise InputError("no indicator ratings found: add at least one category object (see --help)")
+    read.append(f"{n} of 30 indicators in {sum(1 for v in cats.values() if v)} of 5 categories")
+
+    crit = data.get("system_criticality")
+    if crit is not None and crit not in ("low", "medium", "high"):
+        raise InputError(f"system_criticality must be \"low\", \"medium\" or \"high\", got {json.dumps(crit)}")
+    if crit is None:
+        missing.append("system_criticality: risk level from debt score only")
+    team = data.get("team_size")
+    if team is not None and (isinstance(team, bool) or not isinstance(team, (int, float)) or team < 1):
+        raise InputError(f"team_size must be a number >= 1, got {json.dumps(team)}")
+    if team is None:
+        missing.append("team_size: capacity shown as a percentage only")
+    ctx = data.get("business_context") or {}
+    if not isinstance(ctx, dict):
+        raise InputError("business_context must be an object")
+    boosts = {}
+    for key, (trigger, mult) in CONTEXT_BOOST.items():
+        if ctx.get(key) == trigger:
+            for c, f in mult.items():
+                boosts[c] = boosts.get(c, 1.0) * f
+    if ctx:
+        read.append("business context: " + ", ".join(f"{k}={json.dumps(v)}" for k, v in ctx.items()))
+    return ({"system": str(data.get("system") or data.get("name") or "System"), "cats": cats, "criticality": crit,
+             "team": float(team) if team is not None else None, "boosts": boosts}, read, missing, ignored)
+
+
+def level(score: float) -> tuple[int, str]:
+    for floor, share, name in ALLOCATION:
+        if score >= floor:
+            return share, name
+    return ALLOCATION[-1][1], ALLOCATION[-1][2]
+
+
+def analyse(m: dict) -> dict:
+    rows, findings = {}, []
+    for cat, (weight, _) in CATEGORIES.items():
+        vals = m["cats"][cat]
+        avg = sum(vals.values()) / len(vals) if vals else None
+        rows[cat] = {"score": round(avg, 1) if avg is not None else None, "weight": weight, "rated": len(vals),
+                     "level": level(avg)[1] if avg is not None else "not rated"}
+        boost = m["boosts"].get(cat, 1.0)
+        for ind, v in vals.items():
+            limit = EXPOSURE_THRESHOLD if ind in EXPOSURE_INDICATORS else HIGH_DEBT
+            if v >= limit:
+                sev = "critical" if v >= CRITICAL_DEBT or ind in EXPOSURE_INDICATORS else "high"
+                findings.append({"rule": "high-debt", "severity": sev, "category": cat, "indicator": ind, "rating": v,
+                                 "priority": round(v * weight * boost * (1.5 if sev == "critical" else 1.0), 1),
+                                 "value": f"{cat}.{ind} = {v:g}",
+                                 "threshold": f"rating at or above {limit} (heuristic"
+                                              + (", direct exposure" if ind in EXPOSURE_INDICATORS else "") + ")",
+                                 "fix": FIX[ind], "target": f"below {TARGET}"})
+    unrated = [c for c, r in rows.items() if r["score"] is None]
+    if unrated:
+        findings.append({"rule": "unrated-category", "severity": "high", "priority": 10.0 * len(unrated),
+                         "value": "no indicator rated in: " + ", ".join(unrated),
+                         "threshold": "every category rated (an unrated category can hide the worst debt)",
+                         "fix": "Rate these with the team, 0-100: " + "; ".join(
+                             f"{c}: {', '.join(CATEGORIES[c][1])}" for c in unrated) + "."})
+    findings.sort(key=lambda f: -f["priority"])
+
+    rated = [c for c, r in rows.items() if r["score"] is not None]
+    overall = None
+    if len(rated) >= MIN_CATEGORIES_FOR_SCORE:
+        w = sum(CATEGORIES[c][0] for c in rated)
+        overall = round(sum(CATEGORIES[c][0] * rows[c]["score"] for c in rated) / w, 1)
+    share, lvl = level(overall) if overall is not None else (None, "not scored")
+    crit = m["criticality"]
+    if overall is None:
+        risk = "unknown (too few categories rated)"
+    elif overall > 70 and crit == "high":
+        risk = "Critical"
+    elif overall > 60 or (overall > 40 and crit == "high"):
+        risk = "High"
+    elif overall > 40 or crit == "high":
+        risk = "Medium"
+    else:
+        risk = "Low"
+    capacity = None
+    if share is not None:
+        capacity = {"share_pct": share, "engineers": round(m["team"] * share / 100, 1) if m["team"] else None}
+    return {"debt_score": overall, "debt_level": lvl, "risk": risk, "categories": rows, "capacity": capacity,
+            "register": [f for f in findings if f["rule"] == "high-debt"], "findings": findings,
+            "next_actions": [f"{f['value']}: {f['fix']}" for f in findings[:3]]}
+
+
+def verdict(findings: list) -> str:
+    return "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
+
+
+def render_text(m: dict, res: dict, read: list, missing: list, ignored: list, demo: bool) -> str:
+    out = [f"{verdict(res['findings'])}: {m['system']} technical debt"]
+    if demo:
+        out.append("DEMO DATA - built-in example, not your system")
+    out.append("Read: " + "; ".join(read))
+    if missing:
+        out.append("Missing:")
+        out += [f"  - {x}" for x in missing]
+    if ignored:
+        out.append("Ignored: " + ", ".join(ignored))
+    score = f"{res['debt_score']}/100 ({res['debt_level']})" if res["debt_score"] is not None else "not scored (fewer than 3 categories rated)"
+    out += ["", f"Debt score: {score}; risk: {res['risk']}" + (f" (criticality {m['criticality']})" if m["criticality"] else "")]
+    if res["capacity"]:
+        c = res["capacity"]
+        out.append(f"Capacity for debt work: {c['share_pct']}% of engineering time"
+                   + (f" = {c['engineers']} of {m['team']:g} engineers" if c["engineers"] is not None else "") + " (heuristic)")
+    out += ["| Category | Weight | Score | Level | Rated |", "|---|---|---|---|---|"]
+    out += [f"| {c} | {r['weight']:.0%} | {r['score'] if r['score'] is not None else 'n/a'} | {r['level']} | {r['rated']}/6 |"
+            for c, r in res["categories"].items()]
+    if res["register"]:
+        out += ["", "Debt register (paste-ready)", "| # | Item | Rating | Severity | Priority | Fix | Target |",
+                "|---|---|---|---|---|---|---|"]
+        out += [f"| {i} | {f['category']}.{f['indicator']} | {f['rating']:g} | {f['severity']} | {f['priority']} | {f['fix']} | {f['target']} |"
+                for i, f in enumerate(res["register"], 1)]
+    out += ["", "Findings" if res["findings"] else "Findings: none"]
+    for i, f in enumerate(res["findings"], 1):
+        out += [f"{i}. [{f['rule']}] {f['value']}", f"   Rule: {f['threshold']}", f"   Fix: {f['fix']}"]
+    if res["next_actions"]:
+        out += ["", "Next actions (ranked)"] + [f"{i}. {a}" for i, a in enumerate(res["next_actions"], 1)]
+    return "\n".join(out)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(
+        description="Rank a system's technical debt from 0-100 team ratings: debt register, capacity share, risk level.",
+        epilog=EPILOG, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("input", nargs="?", help="JSON input file ('-' for stdin)")
+    ap.add_argument("--input", dest="input_flag", metavar="FILE", help="same as the positional input")
+    ap.add_argument("--demo", action="store_true", help="run on built-in example data (labelled DEMO DATA)")
+    ap.add_argument("--format", choices=["text", "json"], default="text", help="output format (default text)")
+    ap.add_argument("--json", action="store_true", help="legacy alias for --format json")
+    args = ap.parse_args()
+    fmt = "json" if args.json else args.format
+    src = args.input or args.input_flag
+    try:
+        if args.demo and src:
+            raise InputError("give an input file or --demo, not both")
+        if not args.demo and not src:
+            raise InputError("no input: pass a JSON file (see --help for the schema) or --demo")
+        model, read, missing, ignored = parse(DEMO if args.demo else load_input(src))
+        res = analyse(model)
+    except InputError as exc:
+        if fmt == "json":
+            print(json.dumps({"verdict": "BLOCKED", "error": str(exc)}))
+        print(f"BLOCKED: {exc}", file=sys.stderr)
+        return 2
+    code = 1 if res["findings"] else 0
+    if fmt == "json":
+        print(json.dumps({"verdict": verdict(res["findings"]), "exit_code": code, "demo": args.demo,
+                          "system": model["system"], "read": read, "missing": missing, "ignored": ignored, **res}, indent=2))
+    else:
+        print(render_text(model, res, read, missing, ignored, args.demo))
+    return code
+
 
 if __name__ == "__main__":
-    # Example usage
-    example_system = {
-        'name': 'Legacy E-commerce Platform',
-        'architecture': {
-            'monolithic_design': 80,
-            'tight_coupling': 70,
-            'no_microservices': 90,
-            'legacy_patterns': 60
-        },
-        'code_quality': {
-            'low_test_coverage': 75,
-            'high_complexity': 65,
-            'code_duplication': 55
-        },
-        'infrastructure': {
-            'manual_deployments': 70,
-            'no_ci_cd': 60,
-            'no_monitoring': 40
-        },
-        'security': {
-            'outdated_dependencies': 85,
-            'no_security_scans': 70
-        },
-        'performance': {
-            'slow_response_times': 60,
-            'no_caching': 50
-        },
-        'team_size': 8,
-        'system_criticality': 'high',
-        'business_context': {
-            'growth_phase': 'rapid',
-            'compliance_required': True,
-            'cost_pressure': False
-        }
-    }
-    
-    print(analyze_technical_debt(example_system))
+    sys.exit(main())

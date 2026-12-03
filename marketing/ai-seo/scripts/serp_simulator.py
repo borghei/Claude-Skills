@@ -1,315 +1,168 @@
 #!/usr/bin/env python3
-"""
-AI SERP Simulator
+"""Show which passage of a page best answers a query, as an AI answer engine might lift it.
 
-Simulates how content might appear when extracted by AI search systems.
-Identifies the most likely extractable blocks, previews citation snippets,
-and scores extraction readiness per content section.
+Ranks paragraphs, lists, tables and sections by word overlap with the query plus
+a small block-type bonus. A block with no query-term overlap is never shown.
+This is a term-overlap simulation, not a model of any specific platform.
 
 Usage:
-    python serp_simulator.py --content page.md --query "what is cloud cost optimization"
-    python serp_simulator.py --content page.md --query "how to reduce AWS costs" --json
-    python serp_simulator.py --content page.md --query "best cloud optimization tools" --top 5
-"""
+    python3 scripts/serp_simulator.py --content page.md --query "what is cloud cost optimization"
+    python3 scripts/serp_simulator.py --content page.html --query "how to reduce AWS costs" --format json
 
+Exit codes: 0 a strong extractable answer exists, 1 none (finding + fix), 2 unusable input.
+"""
 import argparse
+import html
 import json
 import re
 import sys
 from pathlib import Path
 
-
-def tokenize(text):
-    """Simple word tokenization."""
-    return re.findall(r'\b[a-z0-9]+\b', text.lower())
+STOP = set("a an the of to in on for and or is are was be it its with by as at from that this what how why when where who which do does can i you your we".split())
+MIN_RELEVANCE = 50  # share of query terms (percent) a block must contain to count as an answer (heuristic)
 
 
-def extract_sections(text):
-    """Split content into sections by headings."""
-    sections = []
-    current_heading = "Introduction"
-    current_level = 0
-    current_content = []
+def die(msg):
+    print(f"ERROR: {msg}", file=sys.stderr)
+    sys.exit(2)
 
-    for line in text.splitlines():
-        heading_match = re.match(r'^(#{1,6})\s+(.+)', line)
-        if heading_match:
-            if current_content:
-                content_text = "\n".join(current_content).strip()
-                if content_text:
-                    sections.append({
-                        "heading": current_heading,
-                        "level": current_level,
-                        "content": content_text,
-                        "word_count": len(content_text.split()),
-                    })
-            current_level = len(heading_match.group(1))
-            current_heading = heading_match.group(2).strip()
-            current_content = []
+
+def read_source(path):
+    """Read a file, or stdin when path is "-"."""
+    if path == "-":
+        try:
+            return sys.stdin.read()
+        except UnicodeDecodeError:
+            die("cannot read stdin as UTF-8 text")
+    p = Path(path)
+    if not p.is_file():
+        die(f"file not found: {path}")
+    try:
+        return p.read_text(encoding="utf-8-sig")
+    except (UnicodeDecodeError, OSError):
+        die(f"cannot read {path} as UTF-8 text")
+
+
+def terms(s):
+    return [t for t in re.findall(r"[a-z0-9]+", s.lower()) if t not in STOP]
+
+
+def to_markdown(raw):
+    if not re.search(r"(?i)<(html|body|h[1-6]|p|article)\b", raw):
+        return raw
+    t = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", raw)
+    for n in range(1, 7):
+        t = re.sub(rf"(?is)<h{n}\b[^>]*>(.*?)</h{n}>", lambda m, n=n: "\n\n" + "#" * n + " " + m.group(1) + "\n\n", t)
+    t = re.sub(r"(?is)<li\b[^>]*>", "\n- ", t)
+    t = re.sub(r"(?is)</?(p|div|section|article|ul|ol|br)\b[^>]*>", "\n\n", t)
+    t = re.sub(r"(?s)<[^>]+>", " ", t)
+    return html.unescape(re.sub(r"[ \t]+", " ", t))
+
+
+def blocks_of(text):
+    """Yield (kind, heading, text) for paragraphs, lists and tables under their nearest heading."""
+    heading, out = "(top of page)", []
+    for chunk in re.split(r"\n\s*\n", text):
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+        m = re.match(r"^#{1,6}\s+(.+?)\s*(\n|$)", chunk)
+        if m:
+            heading = m.group(1)
+            chunk = chunk[m.end():].strip()
+            if not chunk:
+                continue
+        lines = chunk.splitlines()
+        if sum(1 for l in lines if re.match(r"^\s*\d+[.)]\s+", l)) >= 2:
+            kind = "numbered_steps"
+        elif sum(1 for l in lines if re.match(r"^\s*[-*]\s+", l)) >= 2:
+            kind = "bullet_list"
+        elif sum(1 for l in lines if l.strip().startswith("|")) >= 3:
+            kind = "table"
+        elif re.search(r"\b(is an?|is the|refers to|means|is defined as)\b", chunk[:300]):
+            kind = "definition"
         else:
-            current_content.append(line)
-
-    if current_content:
-        content_text = "\n".join(current_content).strip()
-        if content_text:
-            sections.append({
-                "heading": current_heading,
-                "level": current_level,
-                "content": content_text,
-                "word_count": len(content_text.split()),
-            })
-
-    return sections
+            kind = "paragraph"
+        out.append((kind, heading, chunk))
+    return out
 
 
-def extract_paragraphs(text):
-    """Split content into individual paragraphs."""
-    paragraphs = []
-    for block in re.split(r'\n\s*\n', text):
-        block = block.strip()
-        if block and not block.startswith('#') and len(block.split()) >= 10:
-            paragraphs.append(block)
-    return paragraphs
+BONUS = {"definition": 15, "numbered_steps": 12, "table": 10, "bullet_list": 5, "paragraph": 0}
 
 
-def extract_lists(text):
-    """Extract numbered and bulleted lists."""
-    lists = []
-    current_list = []
-    in_list = False
-
-    for line in text.splitlines():
-        is_list_item = bool(re.match(r'^\s*(\d+[\.\)]|\-|\*)\s+', line))
-        if is_list_item:
-            current_list.append(line.strip())
-            in_list = True
-        else:
-            if in_list and current_list:
-                lists.append("\n".join(current_list))
-                current_list = []
-            in_list = False
-
-    if current_list:
-        lists.append("\n".join(current_list))
-
-    return lists
-
-
-def extract_tables(text):
-    """Extract markdown tables."""
-    tables = []
-    current_table = []
-    in_table = False
-
-    for line in text.splitlines():
-        if '|' in line and line.strip().startswith('|'):
-            current_table.append(line.strip())
-            in_table = True
-        else:
-            if in_table and len(current_table) >= 3:
-                tables.append("\n".join(current_table))
-            current_table = []
-            in_table = False
-
-    if in_table and len(current_table) >= 3:
-        tables.append("\n".join(current_table))
-
-    return tables
-
-
-def score_relevance(query, text):
-    """Score relevance of text block to query using term overlap."""
-    query_tokens = set(tokenize(query))
-    text_tokens = tokenize(text)
-    text_token_set = set(text_tokens)
-
-    if not query_tokens:
-        return 0.0
-
-    # Term overlap
-    overlap = query_tokens & text_token_set
-    overlap_ratio = len(overlap) / len(query_tokens)
-
-    # Term frequency boost
-    freq_boost = 0
-    for token in query_tokens:
-        count = text_tokens.count(token)
-        if count > 0:
-            freq_boost += min(count / len(text_tokens) * 100, 5)
-
-    # Position bonus (earlier = better)
-    first_500 = " ".join(text.split()[:500]).lower()
-    position_bonus = 0
-    for token in query_tokens:
-        if token in first_500:
-            position_bonus += 0.1
-
-    score = (overlap_ratio * 60) + (freq_boost * 5) + (position_bonus * 10)
-    return min(round(score, 1), 100)
-
-
-def classify_block_type(text):
-    """Classify an extractable block by type."""
-    if re.search(r'^\s*\d+[\.\)]\s+', text, re.MULTILINE):
-        return "numbered_steps"
-    if re.search(r'^\s*[\-\*]\s+', text, re.MULTILINE):
-        return "bullet_list"
-    if '|' in text and text.strip().startswith('|'):
-        return "table"
-    if re.search(r'\b(is|refers to|means|defined as)\b.*\.', text[:300], re.IGNORECASE):
-        return "definition"
-    if '?' in text.split('\n')[0] if text.split('\n') else False:
-        return "faq_answer"
-    return "paragraph"
-
-
-def generate_snippet(text, max_chars=300):
-    """Generate a citation snippet from a block."""
-    clean = re.sub(r'\s+', ' ', text).strip()
-    if len(clean) <= max_chars:
-        return clean
-    # Cut at sentence boundary
-    truncated = clean[:max_chars]
-    last_period = truncated.rfind('.')
-    if last_period > max_chars * 0.5:
-        return truncated[:last_period + 1]
-    return truncated + "..."
-
-
-def simulate_extraction(content, query, top_n=5):
-    """Simulate AI extraction process on content."""
-    blocks = []
-
-    # Extract different block types
-    paragraphs = extract_paragraphs(content)
-    for p in paragraphs:
-        blocks.append({"text": p, "source": "paragraph"})
-
-    lists = extract_lists(content)
-    for l in lists:
-        blocks.append({"text": l, "source": "list"})
-
-    tables = extract_tables(content)
-    for t in tables:
-        blocks.append({"text": t, "source": "table"})
-
-    sections = extract_sections(content)
-    for s in sections:
-        if s["word_count"] >= 20:
-            blocks.append({"text": s["content"], "source": f"section:{s['heading']}"})
-
-    # Score and rank
-    scored_blocks = []
-    for block in blocks:
-        relevance = score_relevance(query, block["text"])
-        block_type = classify_block_type(block["text"])
-        word_count = len(block["text"].split())
-
-        # Type bonus
-        type_bonus = {
-            "definition": 15,
-            "numbered_steps": 12,
-            "table": 10,
-            "faq_answer": 12,
-            "bullet_list": 5,
-            "paragraph": 0,
-        }.get(block_type, 0)
-
-        # Length penalty (too short or too long)
-        length_penalty = 0
-        if word_count < 20:
-            length_penalty = -20
-        elif word_count > 500:
-            length_penalty = -10
-
-        final_score = min(relevance + type_bonus + length_penalty, 100)
-
-        scored_blocks.append({
-            "text": block["text"],
-            "source": block["source"],
-            "block_type": block_type,
-            "word_count": word_count,
-            "relevance_score": relevance,
-            "type_bonus": type_bonus,
-            "final_score": max(final_score, 0),
-            "snippet": generate_snippet(block["text"]),
-        })
-
-    # Sort by final score
-    scored_blocks.sort(key=lambda x: x["final_score"], reverse=True)
-
-    # Deduplicate (remove blocks with >80% text overlap)
-    deduplicated = []
-    seen_snippets = set()
-    for block in scored_blocks:
-        snippet_key = block["snippet"][:100]
-        if snippet_key not in seen_snippets:
-            deduplicated.append(block)
-            seen_snippets.add(snippet_key)
-
-    return deduplicated[:top_n]
+def simulate(text, query, top):
+    q = set(terms(query))
+    scored = []
+    for kind, heading, chunk in blocks_of(text):
+        words = chunk.split()
+        toks = set(terms(chunk + " " + heading))
+        hit = q & toks
+        if not hit:
+            continue
+        rel = round(len(hit) / len(q) * 100)
+        pen = -20 if len(words) < 15 else (-10 if len(words) > 300 else 0)
+        score = rel + (BONUS[kind] if rel >= MIN_RELEVANCE else 0) + pen  # ordering key only, never shown
+        clean = re.sub(r"\s+", " ", chunk)
+        snip = clean if len(clean) <= 300 else (clean[:300].rsplit(". ", 1)[0] + "." if ". " in clean[:300] else clean[:297] + "...")
+        scored.append({"heading": heading, "block_type": kind, "words": len(words), "query_terms_matched": sorted(hit),
+                       "relevance_pct": rel, "_order": score, "snippet": snip})
+    scored.sort(key=lambda b: -b["_order"])
+    seen, res = set(), []
+    for b in scored:
+        k = b["snippet"][:100]
+        if k not in seen:
+            seen.add(k)
+            res.append(b)
+    for i, b in enumerate(res, 1):
+        b["rank"] = i
+        del b["_order"]
+    return res[:top], len(scored)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Simulate AI search extraction from content"
-    )
-    parser.add_argument(
-        "--content", required=True,
-        help="Path to content file (Markdown or HTML)"
-    )
-    parser.add_argument(
-        "--query", required=True,
-        help="Search query to simulate"
-    )
-    parser.add_argument(
-        "--top", type=int, default=5,
-        help="Number of top extractable blocks to show (default: 5)"
-    )
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    filepath = Path(args.content)
-    if not filepath.exists():
-        print(f"Error: File not found: {filepath}", file=sys.stderr)
-        sys.exit(1)
-
-    content = filepath.read_text(encoding="utf-8", errors="replace")
-    results = simulate_extraction(content, args.query, args.top)
-
-    output = {
-        "query": args.query,
-        "file": str(filepath),
-        "total_word_count": len(content.split()),
-        "top_extractable_blocks": results,
-    }
-
-    if args.json:
-        print(json.dumps(output, indent=2))
+    ap = argparse.ArgumentParser(description="Simulate which passage answers a query (term-overlap heuristic).")
+    ap.add_argument("--content", help="Markdown or HTML file, or - for stdin")
+    ap.add_argument("--input", help="alias for --content")
+    ap.add_argument("--query", required=True)
+    ap.add_argument("--top", type=int, default=3, help="blocks to show (default 3)")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    a = ap.parse_args()
+    fmt = "json" if a.json else a.format
+    path = a.content or a.input
+    if not path:
+        die("give --content FILE")
+    p = Path(path)
+    if not terms(a.query):
+        die("query has no searchable words")
+    if a.top < 1:
+        die("--top must be at least 1")
+    raw = read_source(path)
+    text = to_markdown(raw)
+    if len(text.split()) < 20:
+        die(f"{path} has fewer than 20 words")
+    res, matched = simulate(text, a.query, a.top)
+    best = res[0] if res else None
+    ok = bool(best and best["relevance_pct"] >= MIN_RELEVANCE)
+    fix = None
+    if not ok:
+        fix = (f"No block contains at least {MIN_RELEVANCE}% of the query terms. Add a heading \"{a.query.strip().rstrip('?').capitalize()}\" "
+               "followed by a 40-60 word answer that repeats those terms.")
+    verdict = "PASS" if ok else "FIX 1 issue: page has no extractable answer for this query"
+    if fmt == "json":
+        print(json.dumps({"verdict": verdict, "query": a.query, "file": str(p),
+                          "read": {"words": len(text.split()), "blocks_matching_query": matched},
+                          "blocks": res, "fix": fix, "next_actions": [fix] if fix else []}, indent=2))
     else:
-        print(f"\n{'='*60}")
-        print(f"  AI SERP SIMULATION")
-        print(f"{'='*60}")
-        print(f"  Query: {args.query}")
-        print(f"  File: {filepath}")
-        print(f"  Content: {len(content.split())} words")
-        print()
-
-        if not results:
-            print("  No extractable blocks found matching the query.")
-        else:
-            for i, block in enumerate(results, 1):
-                print(f"  --- Block #{i} (Score: {block['final_score']}/100) ---")
-                print(f"  Type: {block['block_type']} | Words: {block['word_count']} | Source: {block['source']}")
-                print(f"  Snippet preview:")
-                # Wrap snippet for display
-                snippet = block["snippet"]
-                for line in [snippet[j:j+70] for j in range(0, len(snippet), 70)]:
-                    print(f"    {line}")
-                print()
-
-        print(f"  Total blocks analyzed: {len(results)}")
-        print()
+        print(f"Read {p}: {len(text.split())} words, {matched} blocks share terms with the query \"{a.query}\"")
+        for i, b in enumerate(res, 1):
+            print(f"\n#{i} {b['block_type']}, {b['words']} words, under \"{b['heading']}\"")
+            print(f"   matched: {', '.join(b['query_terms_matched'])} ({b['relevance_pct']}% of query terms; ranking is a term-overlap heuristic, not a score)")
+            print(f"   snippet: {b['snippet']}")
+        if fix:
+            print(f"\nFix: {fix}")
+        print(f"\n{verdict}")
+    sys.exit(0 if ok else 1)
 
 
 if __name__ == "__main__":

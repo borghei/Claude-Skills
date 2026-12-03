@@ -19,7 +19,9 @@ License: MIT + Commons Clause
 
 import argparse
 import json
+import math
 import sys
+from pathlib import Path
 from dataclasses import dataclass, asdict, field
 from typing import List, Dict
 
@@ -133,66 +135,139 @@ def build_plan(difficulty: str, steps: int, max_budget_multiplier: float, realti
     )
 
 
-def render_human(plan: LoopPlan) -> str:
-    lines = []
-    lines.append("=" * 68)
-    lines.append("  AGENT-LOOP REASONING ALLOCATION")
-    lines.append("=" * 68)
-    lines.append(f"  Difficulty: {plan.difficulty}   Steps: {plan.steps}   "
-                 f"Realtime: {plan.realtime}   Per-phase cap: {plan.effort_cap}")
-    lines.append("")
-    lines.append(f"  {'Phase':<10} {'Effort':<8} {'Runs':<6} Note")
-    lines.append(f"  {'-'*10} {'-'*8} {'-'*6} {'-'*30}")
+def max_steps_within(difficulty: str, budget: float, realtime: bool) -> int:
+    """Largest step count whose projected spend fits the budget (0 if none)."""
+    best = 0
+    for n in range(1, 501):
+        if build_plan(difficulty, n, budget, realtime).within_budget:
+            best = n
+    return best
+
+
+def render_human(plan: LoopPlan, fixes: List[str]) -> str:
+    lines = [f"Read: difficulty={plan.difficulty}, steps={plan.steps}, "
+             f"max_budget_multiplier={plan.max_budget_multiplier:g}, realtime={plan.realtime}", ""]
+    if plan.within_budget:
+        lines.append(f"PASS: projected ~{plan.projected_cost_multiplier:g}x is within the "
+                     f"{plan.max_budget_multiplier:g}x cap")
+    else:
+        lines.append(f"FIX 1 issue: projected ~{plan.projected_cost_multiplier:g}x exceeds the "
+                     f"{plan.max_budget_multiplier:g}x cap")
+    lines.append(f"Per-phase effort cap: {plan.effort_cap}. Multipliers are heuristic weights "
+                 "(none 1, low 2, medium 5, high 15), not measurements.")
+    lines += ["", f"{'Phase':<10} {'Effort':<8} {'Runs':<6} Note", f"{'-'*10} {'-'*8} {'-'*6} {'-'*30}"]
     for ph in plan.phases:
-        lines.append(f"  {ph.phase:<10} {ph.effort:<8} {ph.invocations:<6} {ph.note}")
-    lines.append("")
-    status = "WITHIN BUDGET" if plan.within_budget else "OVER BUDGET"
-    lines.append(f"  Projected spend : ~{plan.projected_cost_multiplier:g}x one no-thinking call  [{status}]")
-    lines.append(f"  Budget cap      : ~{plan.max_budget_multiplier:g}x")
-    lines.append("")
-    lines.append("  Guardrails:")
-    for g in plan.guardrails:
-        lines.append(f"    * {g}")
+        lines.append(f"{ph.phase:<10} {ph.effort:<8} {ph.invocations:<6} {ph.note}")
+    lines += ["", "Guardrails:"] + [f"  * {g}" for g in plan.guardrails]
     if plan.warnings:
-        lines.append("")
-        lines.append("  Warnings:")
-        for w in plan.warnings:
-            lines.append(f"    ! {w}")
-    lines.append("=" * 68)
+        lines += ["", "Warnings:"] + [f"  ! {w}" for w in plan.warnings]
+    if fixes:
+        lines += ["", "Fix:"] + [f"  {i}. {f}" for i, f in enumerate(fixes[:3], 1)]
     return "\n".join(lines)
 
 
+FIELDS = ["difficulty", "steps", "max_budget_multiplier"]
+
+class _OneLineParser(argparse.ArgumentParser):
+    """argparse that reports a bad argument as one line, exit 2, no usage block."""
+    def error(self, message):
+        print(f"error: {message}", file=sys.stderr)
+        raise SystemExit(2)
+
+
+MAX_STEPS = 500  # above this a loop is not a plan; also the allocator's search limit
+
+
+def _fail(msg: str) -> int:
+    print(f"error: {msg}", file=sys.stderr)
+    return 2
+
+
+def load_input(path: str):
+    try:
+        text = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return None, f"cannot read {path}: {exc}"
+    if not text.strip():
+        return None, f"{path} is empty; expected a JSON object with {', '.join(FIELDS)}"
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        return None, f"{path} is not valid JSON: {exc}"
+    if not isinstance(data, dict):
+        return None, f"{path} must hold a JSON object, got {type(data).__name__}"
+    return {k.replace("-", "_"): v for k, v in data.items()}, None
+
+
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(
-        description="Allocate reasoning effort across the phases of an agent loop, under a total budget cap.",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    p = _OneLineParser(
+        description="Allocate reasoning effort across the phases of an agent loop, under a total budget cap. "
+                    "Give the signals as flags, or as a JSON file (or '-' for stdin). Nothing is assumed.",
+        epilog="Exit codes: 0 plan fits the budget, 1 plan exceeds the budget, 2 unusable input.",
     )
-    p.add_argument("--difficulty", default="medium", choices=sorted(DIFFICULTY_SHIFT.keys()),
+    p.add_argument("input", nargs="?", help="JSON file (or '-') with difficulty, steps, max_budget_multiplier, "
+                   "optional realtime; flags override it.")
+    p.add_argument("--difficulty", choices=sorted(DIFFICULTY_SHIFT),
                    help="Overall task difficulty; shifts every phase up/down the effort ladder.")
-    p.add_argument("--steps", type=int, default=5, help="Expected number of loop steps (act/observe iterations).")
-    p.add_argument("--max-budget-multiplier", type=float, default=30.0,
-                   help="Hard cap on total loop spend, as a multiple of one no-thinking call.")
-    p.add_argument("--realtime", action="store_true", help="Latency-tight loop: cap per-phase effort at 'medium'.")
-    p.add_argument("--json", action="store_true", help="Emit JSON instead of a human-readable report.")
-    args = p.parse_args(argv)
+    p.add_argument("--steps", type=int, help="Expected number of loop steps (1 to 500).")
+    p.add_argument("--max-budget-multiplier", type=float,
+                   help="Hard cap on total loop spend, as a multiple of one no-thinking call (>= 1).")
+    p.add_argument("--realtime", action="store_true", default=None,
+                   help="Latency-tight loop: cap per-phase effort at 'medium'.")
+    p.add_argument("--format", choices=["text", "json"], default="text", help="Output format.")
+    p.add_argument("--json", action="store_true", help="Alias for --format json.")
+    try:
+        args = p.parse_args(argv)
+    except SystemExit as exc:
+        return 0 if exc.code in (0, None) else 2
 
-    if args.steps < 1:
-        p.error("--steps must be >= 1")
-    if args.max_budget_multiplier < 1:
-        p.error("--max-budget-multiplier must be >= 1")
+    vals: Dict = {}
+    if args.input:
+        vals, err = load_input(args.input)
+        if err:
+            return _fail(err)
+    for f in FIELDS + ["realtime"]:
+        v = getattr(args, f)
+        if v is not None:
+            vals[f] = v
+    missing = [f for f in FIELDS if f not in vals]
+    if missing:
+        return _fail("missing " + ", ".join("--" + m.replace("_", "-") for m in missing)
+                     + " (required; none are assumed)")
+    vals.setdefault("realtime", False)  # a switch: absent means not realtime
+    if vals["difficulty"] not in DIFFICULTY_SHIFT:
+        return _fail(f"difficulty={vals['difficulty']!r} is not one of {', '.join(sorted(DIFFICULTY_SHIFT))}")
+    st, bm = vals["steps"], vals["max_budget_multiplier"]
+    if isinstance(st, bool) or not isinstance(st, int) or not 1 <= st <= MAX_STEPS:
+        return _fail(f"steps={st!r} must be an integer from 1 to {MAX_STEPS}")
+    if isinstance(bm, bool) or not isinstance(bm, (int, float)) or not math.isfinite(bm) or bm < 1:
+        return _fail(f"max_budget_multiplier={bm!r} must be a finite number >= 1")
+    if not isinstance(vals["realtime"], bool):
+        return _fail(f"realtime={vals['realtime']!r} must be true or false")
 
-    plan = build_plan(
-        difficulty=args.difficulty,
-        steps=args.steps,
-        max_budget_multiplier=args.max_budget_multiplier,
-        realtime=args.realtime,
-    )
-
-    if args.json:
-        print(json.dumps(asdict(plan), indent=2))
+    plan = build_plan(vals["difficulty"], st, float(bm), vals["realtime"])
+    fixes: List[str] = []
+    if not plan.within_budget:
+        n = max_steps_within(vals["difficulty"], float(bm), vals["realtime"])
+        if n:
+            fixes.append(f"Cut the loop to at most {n} steps (largest that fits {bm:g}x), or split the task into "
+                         f"two loops of about {max(1, st // 2)} steps.")
+        else:
+            fixes.append(f"No step count fits {bm:g}x at difficulty '{vals['difficulty']}'; "
+                         f"raise --max-budget-multiplier to at least {plan.projected_cost_multiplier:g}"
+                         " for the planned loop or lower --difficulty.")
+        if vals["difficulty"] != "low":
+            lower = "medium" if vals["difficulty"] == "high" else "low"
+            fixes.append(f"Or re-run with --difficulty {lower} if the task is easier than assumed.")
+        fixes.append(f"Or raise --max-budget-multiplier to {plan.projected_cost_multiplier:g} if that spend is acceptable.")
+    if args.format == "json" or args.json:
+        out = asdict(plan)
+        out.update({"read": vals, "verdict": "PASS" if plan.within_budget else "FIX",
+                    "next_actions": fixes[:3]})
+        print(json.dumps(out, indent=2))
     else:
-        print(render_human(plan))
-    return 0 if plan.within_budget else 0  # advisory tool: non-zero reserved for usage errors
+        print(render_human(plan, fixes))
+    return 0 if plan.within_budget else 1
 
 
 if __name__ == "__main__":

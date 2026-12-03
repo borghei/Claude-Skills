@@ -1,260 +1,180 @@
 #!/usr/bin/env python3
-"""System Health Checker - Monitor Atlassian instance health metrics.
+"""System Health Checker - compare Atlassian instance metrics to thresholds.
 
-Reads system health data and produces a status report with performance
-indicators, usage trends, and maintenance recommendations.
+Reads a JSON export (see --example). A metric that is absent is listed as
+"not assessed"; it is never treated as 0 and never reported healthy. The
+thresholds are internal heuristics, not Atlassian limits.
 
 Usage:
-    python system_health_checker.py --health health.json
-    python system_health_checker.py --health health.json --json
-    python system_health_checker.py --example
+    python3 system_health_checker.py health.json
+    python3 system_health_checker.py --health health.json --format json
+    python3 system_health_checker.py --example
+    cat file.json | python3 system_health_checker.py -
+
+Exit codes: 0 all assessed metrics OK, 1 warnings or critical, 2 unusable input.
 """
 
 import argparse
 import json
 import sys
-from datetime import datetime
 
-
+# (warning, critical) - internal heuristics
 THRESHOLDS = {
-    "storage_used_pct": {"warning": 75, "critical": 90},
-    "api_rate_used_pct": {"warning": 70, "critical": 90},
-    "avg_response_ms": {"warning": 2000, "critical": 5000},
-    "error_rate_pct": {"warning": 1, "critical": 5},
-    "automation_used_pct": {"warning": 80, "critical": 95},
+    "storage": (75, 90, "%", "Archive inactive projects/spaces and purge large attachments (admin.atlassian.com > Products > Storage), or buy more storage."),
+    "api_rate": (70, 90, "%", "Find the heaviest API consumers in the integration/app logs; add caching or batching, or raise the limit."),
+    "response_time": (2000, 5000, "ms", "Check slow JQL/CQL filters and recently installed apps; disable apps one at a time and re-measure."),
+    "error_rate": (1, 5, "%", "Review the error log for the failing endpoint or app and fix or disable it."),
+    "automation": (80, 95, "%", "Disable or tighten the noisiest automation rules; Cloud allowances are pooled org-wide, so check other apps drawing on the pool."),
 }
 
 
-def load_data(path: str) -> dict:
-    """Load health data from JSON file."""
-    with open(path, "r") as f:
-        return json.load(f)
+class BadInput(Exception):
+    pass
 
 
-def check_metric(name: str, value: float) -> dict:
-    """Check a metric against thresholds."""
-    thresholds = THRESHOLDS.get(name, {})
-    warning = thresholds.get("warning", float("inf"))
-    critical = thresholds.get("critical", float("inf"))
-
-    if value >= critical:
-        return {"status": "CRITICAL", "value": value}
-    elif value >= warning:
-        return {"status": "WARNING", "value": value}
-    return {"status": "OK", "value": value}
+def num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
-def analyze_health(data: dict) -> dict:
-    """Analyze system health and produce report."""
-    org = data.get("organization", "Unknown")
-    products = data.get("products", [])
-
-    product_results = []
-    overall_issues = []
-
-    for product in products:
-        name = product.get("name", "Unknown")
-        metrics = product.get("metrics", {})
-
-        checks = {}
-
-        # Storage
-        storage_total = metrics.get("storage_total_gb", 0)
-        storage_used = metrics.get("storage_used_gb", 0)
-        storage_pct = round(storage_used / storage_total * 100, 1) if storage_total > 0 else 0
-        checks["storage"] = check_metric("storage_used_pct", storage_pct)
-        checks["storage"]["total_gb"] = storage_total
-        checks["storage"]["used_gb"] = storage_used
-        checks["storage"]["pct"] = storage_pct
-
-        # API Rate Limits
-        api_limit = metrics.get("api_rate_limit", 0)
-        api_used = metrics.get("api_rate_used", 0)
-        api_pct = round(api_used / api_limit * 100, 1) if api_limit > 0 else 0
-        checks["api_rate"] = check_metric("api_rate_used_pct", api_pct)
-        checks["api_rate"]["limit"] = api_limit
-        checks["api_rate"]["used"] = api_used
-        checks["api_rate"]["pct"] = api_pct
-
-        # Response Time
-        avg_response = metrics.get("avg_response_ms", 0)
-        checks["response_time"] = check_metric("avg_response_ms", avg_response)
-
-        # Error Rate
-        error_rate = metrics.get("error_rate_pct", 0)
-        checks["error_rate"] = check_metric("error_rate_pct", error_rate)
-
-        # Automation Usage
-        auto_limit = metrics.get("automation_limit_monthly", 0)
-        auto_used = metrics.get("automation_used_monthly", 0)
-        auto_pct = round(auto_used / auto_limit * 100, 1) if auto_limit > 0 else 0
-        checks["automation"] = check_metric("automation_used_pct", auto_pct)
-        checks["automation"]["limit"] = auto_limit
-        checks["automation"]["used"] = auto_used
-        checks["automation"]["pct"] = auto_pct
-
-        # Usage stats
-        usage = {
-            "active_users_daily": metrics.get("active_users_daily", 0),
-            "active_users_monthly": metrics.get("active_users_monthly", 0),
-            "issues_created_30d": metrics.get("issues_created_30d", 0),
-            "pages_created_30d": metrics.get("pages_created_30d", 0),
-        }
-
-        # Product-level status
-        statuses = [c["status"] for c in checks.values()]
-        if "CRITICAL" in statuses:
-            product_status = "CRITICAL"
-        elif "WARNING" in statuses:
-            product_status = "WARNING"
+def load(path):
+    try:
+        if path == "-":
+            data = json.load(sys.stdin)
         else:
-            product_status = "HEALTHY"
-
-        # Collect issues
-        for check_name, check_result in checks.items():
-            if check_result["status"] != "OK":
-                overall_issues.append({
-                    "product": name,
-                    "check": check_name,
-                    "status": check_result["status"],
-                    "value": check_result["value"],
-                })
-
-        product_results.append({
-            "product": name,
-            "status": product_status,
-            "checks": checks,
-            "usage": usage,
-        })
-
-    # Overall health
-    all_statuses = [p["status"] for p in product_results]
-    if "CRITICAL" in all_statuses:
-        overall = "CRITICAL"
-    elif "WARNING" in all_statuses:
-        overall = "WARNING"
-    else:
-        overall = "HEALTHY"
-
-    # Recommendations
-    recs = []
-    for issue in overall_issues:
-        if issue["check"] == "storage" and issue["status"] == "CRITICAL":
-            recs.append(f"{issue['product']}: Storage critical. Archive old projects/spaces and compress attachments immediately.")
-        elif issue["check"] == "storage":
-            recs.append(f"{issue['product']}: Storage warning. Plan cleanup of inactive content within 30 days.")
-        elif issue["check"] == "api_rate" and issue["status"] == "CRITICAL":
-            recs.append(f"{issue['product']}: API rate limit nearly exhausted. Audit integrations and optimize API calls.")
-        elif issue["check"] == "response_time":
-            recs.append(f"{issue['product']}: Response times elevated ({issue['value']}ms). Check for heavy JQL queries or misbehaving apps.")
-        elif issue["check"] == "automation":
-            recs.append(f"{issue['product']}: Automation step usage nearing allowance (pooled org-wide on Cloud). Optimize rules, review other apps drawing on the pool, or change plan tier.")
-
-    if not recs:
-        recs.append("All systems healthy. Continue regular monitoring.")
-
-    return {
-        "organization": org,
-        "check_date": datetime.now().strftime("%Y-%m-%d %H:%M"),
-        "overall_status": overall,
-        "products": product_results,
-        "issues": overall_issues,
-        "recommendations": recs,
-    }
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+    except OSError as exc:
+        raise BadInput(f"cannot read {path}: {exc.strerror or exc}")
+    except ValueError as exc:
+        raise BadInput(f"{path} is not valid JSON: {exc}")
+    if not isinstance(data, dict):
+        raise BadInput("top level must be a JSON object (see --example)")
+    prods = data.get("products")
+    if not isinstance(prods, list) or not prods:
+        raise BadInput("'products' must be a non-empty list (see --example)")
+    for i, p in enumerate(prods):
+        if not isinstance(p, dict) or not isinstance(p.get("metrics"), dict):
+            raise BadInput(f"products[{i}] needs a 'metrics' object (see --example)")
+        for k, v in p["metrics"].items():
+            if not num(v):
+                raise BadInput(f"products[{i}].metrics.{k} must be a number, got {v!r}")
+            if v < 0:
+                raise BadInput(f"products[{i}].metrics.{k} is negative ({v})")
+    return data
 
 
-def print_report(result: dict) -> None:
-    """Print human-readable health report."""
-    print(f"\nSystem Health: {result['organization']}")
-    print(f"Checked: {result['check_date']}")
-    print("=" * 60)
-    print(f"Overall Status: {result['overall_status']}")
-
-    for pr in result["products"]:
-        print(f"\n  [{pr['status']}] {pr['product']}")
-        c = pr["checks"]
-        print(f"    Storage:     {c['storage']['used_gb']:.1f}/{c['storage']['total_gb']:.0f} GB ({c['storage']['pct']:.0f}%)  [{c['storage']['status']}]")
-        print(f"    API Rate:    {c['api_rate']['used']}/{c['api_rate']['limit']} ({c['api_rate']['pct']:.0f}%)  [{c['api_rate']['status']}]")
-        print(f"    Response:    {c['response_time']['value']}ms  [{c['response_time']['status']}]")
-        print(f"    Error Rate:  {c['error_rate']['value']}%  [{c['error_rate']['status']}]")
-        print(f"    Automation:  {c['automation']['used']}/{c['automation']['limit']} ({c['automation']['pct']:.0f}%)  [{c['automation']['status']}]")
-        u = pr["usage"]
-        print(f"    Usage: {u['active_users_daily']} DAU / {u['active_users_monthly']} MAU")
-
-    if result["recommendations"]:
-        print(f"\nRecommendations:")
-        for i, r in enumerate(result["recommendations"], 1):
-            print(f"  {i}. {r}")
-    print()
+def pct(m, used_key, total_key):
+    if used_key in m and m.get(total_key):
+        return round(m[used_key] / m[total_key] * 100, 1)
+    return None
 
 
-def print_example() -> None:
-    """Print example health data JSON.
+def analyze(data):
+    results, findings, na = [], [], []
+    for p in data["products"]:
+        name = p.get("name", "Unnamed product")
+        m = p["metrics"]
+        values = {
+            "storage": pct(m, "storage_used_gb", "storage_total_gb"),
+            "api_rate": pct(m, "api_rate_used", "api_rate_limit"),
+            "response_time": m.get("avg_response_ms"),
+            "error_rate": m.get("error_rate_pct"),
+            "automation": pct(m, "automation_used_monthly", "automation_limit_monthly"),
+        }
+        raw = {
+            "storage": f"{m.get('storage_used_gb')} of {m.get('storage_total_gb')} GB",
+            "api_rate": f"{m.get('api_rate_used')} of {m.get('api_rate_limit')} calls",
+            "response_time": f"avg_response_ms {m.get('avg_response_ms')}",
+            "error_rate": f"error_rate_pct {m.get('error_rate_pct')}",
+            "automation": f"{m.get('automation_used_monthly')} of {m.get('automation_limit_monthly')} steps/month",
+        }
+        checks, status = {}, "HEALTHY"
+        for k, v in values.items():
+            if v is None:
+                checks[k] = {"status": "NOT ASSESSED", "value": None}
+                na.append(f"{name}: {k}")
+                continue
+            w, c, unit, fix = THRESHOLDS[k]
+            st = "CRITICAL" if v >= c else "WARNING" if v >= w else "OK"
+            checks[k] = {"status": st, "value": v, "unit": unit}
+            if st != "OK":
+                findings.append({
+                    "id": f"HEALTH-{k.upper().replace('_', '-')}",
+                    "severity": "High" if st == "CRITICAL" else "Medium",
+                    "where": name,
+                    "found": f"{raw[k]} = {v}{unit}; {st.lower()} at {c if st == 'CRITICAL' else w}{unit} (internal heuristic)",
+                    "fix": fix})
+                if st == "CRITICAL" or status == "HEALTHY":
+                    status = st
+        if all(c["status"] == "NOT ASSESSED" for c in checks.values()):
+            status = "NOT ASSESSED"
+        results.append({"product": name, "status": status, "checks": checks,
+                        "usage": {k: m[k] for k in ("active_users_daily", "active_users_monthly",
+                                                    "issues_created_30d", "pages_created_30d") if k in m}})
+    if all(c["status"] == "NOT ASSESSED" for r_ in results for c in r_["checks"].values()):
+        raise BadInput("no metric could be assessed in any product (see --example for metric names)")
+    findings.sort(key=lambda f: 0 if f["severity"] == "High" else 1)
+    n = len(findings)
+    actions, seen = [], set()
+    for f in findings:
+        if f["fix"] not in seen and len(actions) < 3:
+            seen.add(f["fix"])
+            actions.append(f"{f['where']}: {f['fix']}")
+    return {"organization": data.get("organization"),
+            "verdict": "PASS" if n == 0 else f"FIX {n} issue{'s' if n != 1 else ''}",
+            "read": {"products": len(results)}, "not_assessed": na,
+            "products": results, "findings": findings, "next_actions": actions}
 
-    Automation figures are monthly automation *steps*. As of September 2026,
-    Atlassian Cloud allowances are usage-based and pooled at the organization
-    level (e.g. Jira Standard: 400 steps per user; Confluence Standard: 100 per
-    user) -- see support.atlassian.com/cloud-automation/docs/how-is-my-usage-calculated/.
-    The sample splits the pooled allowance per product for readability.
-    """
-    example = {
-        "organization": "Acme Corp",
-        "products": [
-            {
-                "name": "Jira",
-                "metrics": {
-                    "storage_total_gb": 50, "storage_used_gb": 38,
-                    "api_rate_limit": 100000, "api_rate_used": 72000,
-                    "avg_response_ms": 1200, "error_rate_pct": 0.3,
-                    "automation_limit_monthly": 48000, "automation_used_monthly": 43200,
-                    "active_users_daily": 85, "active_users_monthly": 120,
-                    "issues_created_30d": 450,
-                },
-            },
-            {
-                "name": "Confluence",
-                "metrics": {
-                    "storage_total_gb": 30, "storage_used_gb": 12,
-                    "api_rate_limit": 50000, "api_rate_used": 8000,
-                    "avg_response_ms": 800, "error_rate_pct": 0.1,
-                    "automation_limit_monthly": 9500, "automation_used_monthly": 1900,
-                    "active_users_daily": 45, "active_users_monthly": 95,
-                    "pages_created_30d": 120,
-                },
-            },
-        ],
-    }
-    print(json.dumps(example, indent=2))
+
+def print_report(r):
+    print(f"System Health: {r['organization'] or '(unnamed)'}  ({r['read']['products']} product(s))")
+    for p in r["products"]:
+        print(f"  [{p['status']}] {p['product']}")
+        for k, c in p["checks"].items():
+            v = "-" if c["value"] is None else f"{c['value']}{c['unit']}"
+            print(f"    {k:14} {v:>10}  {c['status']}")
+    if r["not_assessed"]:
+        print("Not assessed (metric absent from file): " + "; ".join(r["not_assessed"]))
+    for f in r["findings"]:
+        print(f"\n[{f['severity']}] {f['id']} ({f['where']})\n  Found: {f['found']}\n  Fix:   {f['fix']}")
+    if r["next_actions"]:
+        print("\nNext actions:")
+        for i, a in enumerate(r["next_actions"], 1):
+            print(f"  {i}. {a}")
+    print(f"\n{r['verdict']}")
+
+
+EXAMPLE = {"organization": "Acme Corp", "products": [{"name": "Jira", "metrics": {
+    "storage_total_gb": 50, "storage_used_gb": 38, "api_rate_limit": 100000, "api_rate_used": 72000,
+    "avg_response_ms": 1200, "error_rate_pct": 0.3, "automation_limit_monthly": 48000,
+    "automation_used_monthly": 43200, "active_users_daily": 85, "active_users_monthly": 120}}]}
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Monitor Atlassian instance health metrics."
-    )
-    parser.add_argument("--health", type=str, help="Path to health data JSON file")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    parser.add_argument("--example", action="store_true", help="Print example health data and exit")
-    args = parser.parse_args()
-
-    if args.example:
-        print_example()
-        return
-
-    if not args.health:
-        parser.error("--health is required (use --example to see the expected format)")
-
-    data = load_data(args.health)
-    result = analyze_health(data)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
+    ap = argparse.ArgumentParser(description="Compare Atlassian instance health metrics to thresholds.")
+    ap.add_argument("input", nargs="?", help="health JSON file")
+    ap.add_argument("--health", dest="health", help="health JSON file (same as positional)")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    ap.add_argument("--example", action="store_true", help="print the input shape and exit")
+    a = ap.parse_args()
+    if a.example:
+        print(json.dumps(EXAMPLE, indent=2))
+        return 0
+    path = a.health or a.input
+    if not path:
+        raise BadInput("no input file given (use --example to see the format)")
+    r = analyze(load(path))
+    if a.json or a.format == "json":
+        print(json.dumps(r, indent=2))
     else:
-        print_report(result)
+        print_report(r)
+    return 0 if not r["findings"] else 1
 
 
 if __name__ == "__main__":
     try:
-        main()
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
-        print(f"error: bad input ({type(exc).__name__}): {exc}", file=sys.stderr)
+        sys.exit(main())
+    except BadInput as exc:
+        print(f"error: {exc}", file=sys.stderr)
         sys.exit(2)

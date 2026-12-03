@@ -1,0 +1,9 @@
+{"topic": "Series B timing", "topic_type": "fundraising", "complexity_score": 9, "activated_roles": ["CEO", "CFO", "CRO"],
+ "phase_status": {
+  "1": {"status": "complete", "agenda": true, "activated_roles": true, "context_loaded": true},
+  "2": {"status": "complete", "isolated_contributions": true},
+  "3": {"status": "in_progress", "consensus_assessment": true}},
+ "contributions": {
+  "CEO": {"key_points": ["Runway is 14 months"], "recommendation": "Raise in Q2", "confidence": "Medium", "key_assumption": "Net revenue retention stays above 100%", "what_would_change_mind": "Two consecutive quarters of churn above plan"},
+  "CFO": {"key_points": ["Burn multiple is rising"], "recommendation": "Raise in Q1", "confidence": "High", "key_assumption": "Bridge terms are unavailable", "what_would_change_mind": "A bridge offer under 15% dilution"},
+  "CRO": {"key_points": ["Pipeline covers 3x plan"], "recommendation": "Raise after Q1 close", "confidence": "Low", "key_assumption": "Q1 deals close on schedule", "what_would_change_mind": "Two enterprise deals slipping to Q2"}}}

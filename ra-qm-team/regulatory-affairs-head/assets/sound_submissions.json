@@ -1,0 +1,5 @@
+{
+  "SUB-2026-001": {"submission_id": "SUB-2026-001", "product_name": "CardioSense ECG Monitor", "submission_type": "FDA_510K", "submission_status": "UNDER_REVIEW", "target_market": "United States", "submission_date": "2026-10-20", "target_approval_date": "2027-02-15", "regulatory_authority": "FDA", "responsible_person": "RA lead", "notes": "", "last_updated": "2026-11-25"},
+  "SUB-2026-002": {"submission_id": "SUB-2026-002", "product_name": "CardioSense ECG Monitor", "submission_type": "EU_MDR_CE", "submission_status": "PLANNING", "target_market": "European Union", "target_approval_date": "2027-09-30", "regulatory_authority": "Notified Body", "responsible_person": "RA lead", "notes": "NB selection in progress", "last_updated": "2026-11-20"},
+  "SUB-2025-004": {"submission_id": "SUB-2025-004", "product_name": "GlucoTrack Patch", "submission_type": "FDA_DE_NOVO", "submission_status": "APPROVED", "target_market": "United States", "submission_date": "2025-12-01", "target_approval_date": "2026-05-01", "actual_approval_date": "2026-04-22", "regulatory_authority": "FDA", "responsible_person": "RA lead", "notes": "Granted", "last_updated": "2026-04-23"}
+}

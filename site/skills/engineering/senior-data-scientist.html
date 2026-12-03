@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Senior Data Scientist - Claude Skills</title>
-  <meta name="description" content="Experiment sizing, feature profiling with leakage checks, and model evaluation from saved predictions, plus causal-inference workflows. Use when sizing an A/B test, vetting features, or scoring a mode">
+  <meta name="description" content="Experiment sizing, feature profiling with leakage checks, and model evaluation from saved predictions, plus causal-inference workflows. Use when sizing an A/B test, checking a CSV for leaky or redunda">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/senior-data-scientist.html">
   <meta property="og:title" content="Senior Data Scientist - Claude Skills">
-  <meta property="og:description" content="Experiment sizing, feature profiling with leakage checks, and model evaluation from saved predictions, plus causal-inference workflows. Use when sizing an A/B test, vetting features, or scoring a mode">
+  <meta property="og:description" content="Experiment sizing, feature profiling with leakage checks, and model evaluation from saved predictions, plus causal-inference workflows. Use when sizing an A/B test, checking a CSV for leaky or redunda">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/senior-data-scientist.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Senior Data Scientist", "description": "Experiment sizing, feature profiling with leakage checks, and model evaluation from saved predictions, plus causal-inference workflows. Use when sizing an A/B test, vetting features, or scoring a model before release.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/senior-data-scientist.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Senior Data Scientist", "description": "Experiment sizing, feature profiling with leakage checks, and model evaluation from saved predictions, plus causal-inference workflows. Use when sizing an A/B test, checking a CSV for leaky or redundant features before modeling, or deciding if a model is ready to release.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/senior-data-scientist.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Senior Data Scientist</h1>
-    <p class="page-subtitle">Experiment sizing, feature profiling with leakage checks, and model evaluation from saved predictions, plus causal-inference workflows. Use when sizing an A/B test, vetting features, or scoring a model before release.</p>
+    <p class="page-subtitle">Experiment sizing, feature profiling with leakage checks, and model evaluation from saved predictions, plus causal-inference workflows. Use when sizing an A/B test, checking a CSV for leaky or redundant features before modeling, or deciding if a model is ready to release.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">data-science</span><span class="tag">ml</span><span class="tag">statistics</span><span class="tag">experimentation</span><span class="tag">python</span><span class="tag">mlops</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Senior Data Scientist (Engineering domain).
 
-Experiment sizing, feature profiling with leakage checks, and model evaluation from saved predictions, plus causal-inference workflows. Use when sizing an A/B test, vetting features, or scoring a model before release.
+Experiment sizing, feature profiling with leakage checks, and model evaluation from saved predictions, plus causal-inference workflows. Use when sizing an A/B test, checking a CSV for leaky or redundant features before modeling, or deciding if a model is ready to release.
 
 Expert data science for statistical modeling, experimentation, ML deployment, and data-driven decision making — A/B test design and analysis, feature engineering, model training/evaluation, production deployment, and causal inference. data-science, machine-learning, statistics, a-b-testing, causal-i
 
@@ -420,7 +422,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Senior Data Scientist (Engineering domain).
 
-Experiment sizing, feature profiling with leakage checks, and model evaluation from saved predictions, plus causal-inference workflows. Use when sizing an A/B test, vetting features, or scoring a model before release.
+Experiment sizing, feature profiling with leakage checks, and model evaluation from saved predictions, plus causal-inference workflows. Use when sizing an A/B test, checking a CSV for leaky or redundant features before modeling, or deciding if a model is ready to release.
 
 Expert data science for statistical modeling, experimentation, ML deployment, and data-driven decision making — A/B test design and analysis, feature engineering, model training/evaluation, production deployment, and causal inference. data-science, machine-learning, statistics, a-b-testing, causal-i
 
@@ -496,11 +498,32 @@ Three standard-library Python tools. Each takes `--format text|json`, prints a s
 
 | Script | Purpose | Example |
 |--------|---------|---------|
-| `scripts/experiment_designer.py` | Per-arm sample size, power and test duration for a two-proportion or difference-in-means A/B test, with Bonferroni adjustment for extra arms and warnings for underpowered or very long designs | `python scripts/experiment_designer.py --baseline 0.10 --mde 0.02 --daily-traffic 5000` |
-| `scripts/feature_engineering_pipeline.py` | Profiles a CSV (types, nulls, cardinality, quantiles, skew), flags constant, ID-like and highly correlated columns, scores features against a target, flags leakage suspects, and drafts a keep/transform/drop plan | `python scripts/feature_engineering_pipeline.py --input assets/customers_sample.csv --target churned` |
-| `scripts/model_evaluation_suite.py` | Scores saved predictions: classification (confusion matrix, precision, recall, F1, ROC AUC, log loss, Brier) or regression (MAE, RMSE, R², MAPE), side by side, with a fold stability check and pass/fail against thresholds | `python scripts/model_evaluation_suite.py --input assets/predictions_sample.csv --folds 5 --config assets/eval_thresholds.json` |
+| `scripts/experiment_designer.py` | Per-arm sample size, power and test duration for a two-proportion or difference-in-means A/B test, with Bonferroni adjustment for extra arms and warnings for underpowered or very long designs | `python3 scripts/experiment_designer.py --baseline 0.10 --mde 0.02 --daily-traffic 5000` |
+| `scripts/feature_engineering_pipeline.py` | Profiles a CSV (types, nulls, cardinality, quantiles, skew), flags constant, ID-like and highly correlated columns, scores features against a target, flags leakage suspects, and drafts a keep/transform/drop plan | `python3 scripts/feature_engineering_pipeline.py --input assets/customers_sample.csv --target churned` |
+| `scripts/model_evaluation_suite.py` | Scores saved predictions: classification (confusion matrix, precision, recall, F1, ROC AUC, log loss, Brier) or regression (MAE, RMSE, R², MAPE), side by side, with a fold stability check and pass/fail against thresholds | `python3 scripts/model_evaluation_suite.py --input assets/predictions_sample.csv --folds 5 --config assets/eval_thresholds.json` |
 
-Exit codes: `0` the run completed (a NOT READY verdict or an underpowered warning is still exit 0; read the verdict); `2` bad input (missing or malformed file, unknown column, invalid value, existing output without `--force`).
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean: design has no warnings other than the Bonferroni and under-7-days notes (both informational); no leakage suspects or correlated pairs; every model meets its thresholds. |
+| `1` | Findings to act on: an underpowered, very long or sub-1%-baseline design (a design that needs under 7 days prints a WARNING to run a full week but still exits 0); leakage suspects or correlated pairs; a model that is NOT READY. A run where no threshold could be evaluated prints `NO VERDICT: no thresholds evaluated` and exits 0; it is not a pass. |
+| `2` | Unusable input: missing or malformed file, unknown column, invalid value, single-class target, existing output without `--force`. One-line message on stderr. |
+
+Text output ends with a verdict line (`PASS: ...` or `FIX n issue(s)`); `--format json` adds `verdict` and the findings list.
+
+Real run (`python3 scripts/feature_engineering_pipeline.py --input assets/customers_sample.csv --target churned`, exit 1):
+
+```
+  Leakage suspects: refund_issued
+  refund_issued     drop      leakage suspect: |association| &gt;= 0.9 with target. confirm it is known before the outcome
+  annual_spend      drop      redundant with monthly_spend (r = 1.0)
+FIX 2 issue(s): drop or review the flagged columns above
+```
+
+`assets/customers_sample.csv` exits 1 even without `--target`: `annual_spend` and `monthly_spend` are a correlated pair, which is a finding in its own right.
+
+Samples in `assets/`: `experiment_design.json` / `clean_customers.csv` (exit 0), `flawed_experiment.json` / `customers_sample.csv` (exit 1), `malformed_*` (exit 2). `predictions_sample.csv` exits 0 with `--predictions gbm_v2` and 1 with all columns (rules_flag fails). `assets/contract.json` lists every run.
 
 &gt; For hypothesis testing, causal inference, and regression analysis, use inline scipy/statsmodels — see [references/statistical_methods_advanced.md](references/statistical_methods_advanced.md).
 
@@ -596,7 +619,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Senior Data Scientist&quot;**
-   - Description: &quot;Experiment sizing, feature profiling with leakage checks, and model evaluation from saved predictions, plus causal-inference workflows. Use when sizing an A/B test, vetting features, or scoring a model before release.&quot;
+   - Description: &quot;Experiment sizing, feature profiling with leakage checks, and model evaluation from saved predictions, plus causal-inference workflows. Use when sizing an A/B test, checking a CSV for leaky or redundant features before modeling, or deciding if a model is ready to release.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -660,11 +683,32 @@ Three standard-library Python tools. Each takes `--format text|json`, prints a s
 
 | Script | Purpose | Example |
 |--------|---------|---------|
-| `scripts/experiment_designer.py` | Per-arm sample size, power and test duration for a two-proportion or difference-in-means A/B test, with Bonferroni adjustment for extra arms and warnings for underpowered or very long designs | `python scripts/experiment_designer.py --baseline 0.10 --mde 0.02 --daily-traffic 5000` |
-| `scripts/feature_engineering_pipeline.py` | Profiles a CSV (types, nulls, cardinality, quantiles, skew), flags constant, ID-like and highly correlated columns, scores features against a target, flags leakage suspects, and drafts a keep/transform/drop plan | `python scripts/feature_engineering_pipeline.py --input assets/customers_sample.csv --target churned` |
-| `scripts/model_evaluation_suite.py` | Scores saved predictions: classification (confusion matrix, precision, recall, F1, ROC AUC, log loss, Brier) or regression (MAE, RMSE, R², MAPE), side by side, with a fold stability check and pass/fail against thresholds | `python scripts/model_evaluation_suite.py --input assets/predictions_sample.csv --folds 5 --config assets/eval_thresholds.json` |
+| `scripts/experiment_designer.py` | Per-arm sample size, power and test duration for a two-proportion or difference-in-means A/B test, with Bonferroni adjustment for extra arms and warnings for underpowered or very long designs | `python3 scripts/experiment_designer.py --baseline 0.10 --mde 0.02 --daily-traffic 5000` |
+| `scripts/feature_engineering_pipeline.py` | Profiles a CSV (types, nulls, cardinality, quantiles, skew), flags constant, ID-like and highly correlated columns, scores features against a target, flags leakage suspects, and drafts a keep/transform/drop plan | `python3 scripts/feature_engineering_pipeline.py --input assets/customers_sample.csv --target churned` |
+| `scripts/model_evaluation_suite.py` | Scores saved predictions: classification (confusion matrix, precision, recall, F1, ROC AUC, log loss, Brier) or regression (MAE, RMSE, R², MAPE), side by side, with a fold stability check and pass/fail against thresholds | `python3 scripts/model_evaluation_suite.py --input assets/predictions_sample.csv --folds 5 --config assets/eval_thresholds.json` |
 
-Exit codes: `0` the run completed (a NOT READY verdict or an underpowered warning is still exit 0; read the verdict); `2` bad input (missing or malformed file, unknown column, invalid value, existing output without `--force`).
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean: design has no warnings other than the Bonferroni and under-7-days notes (both informational); no leakage suspects or correlated pairs; every model meets its thresholds. |
+| `1` | Findings to act on: an underpowered, very long or sub-1%-baseline design (a design that needs under 7 days prints a WARNING to run a full week but still exits 0); leakage suspects or correlated pairs; a model that is NOT READY. A run where no threshold could be evaluated prints `NO VERDICT: no thresholds evaluated` and exits 0; it is not a pass. |
+| `2` | Unusable input: missing or malformed file, unknown column, invalid value, single-class target, existing output without `--force`. One-line message on stderr. |
+
+Text output ends with a verdict line (`PASS: ...` or `FIX n issue(s)`); `--format json` adds `verdict` and the findings list.
+
+Real run (`python3 scripts/feature_engineering_pipeline.py --input assets/customers_sample.csv --target churned`, exit 1):
+
+```
+  Leakage suspects: refund_issued
+  refund_issued     drop      leakage suspect: |association| &gt;= 0.9 with target. confirm it is known before the outcome
+  annual_spend      drop      redundant with monthly_spend (r = 1.0)
+FIX 2 issue(s): drop or review the flagged columns above
+```
+
+`assets/customers_sample.csv` exits 1 even without `--target`: `annual_spend` and `monthly_spend` are a correlated pair, which is a finding in its own right.
+
+Samples in `assets/`: `experiment_design.json` / `clean_customers.csv` (exit 0), `flawed_experiment.json` / `customers_sample.csv` (exit 1), `malformed_*` (exit 2). `predictions_sample.csv` exits 0 with `--predictions gbm_v2` and 1 with all columns (rules_flag fails). `assets/contract.json` lists every run.
 
 &gt; For hypothesis testing, causal inference, and regression analysis, use inline scipy/statsmodels — see [references/statistical_methods_advanced.md](references/statistical_methods_advanced.md).
 
@@ -760,7 +804,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Senior Data Scientist&quot;**
-   - Description: &quot;Experiment sizing, feature profiling with leakage checks, and model evaluation from saved predictions, plus causal-inference workflows. Use when sizing an A/B test, vetting features, or scoring a model before release.&quot;
+   - Description: &quot;Experiment sizing, feature profiling with leakage checks, and model evaluation from saved predictions, plus causal-inference workflows. Use when sizing an A/B test, checking a CSV for leaky or redundant features before modeling, or deciding if a model is ready to release.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -821,7 +865,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python engineering/senior-data-scientist/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/senior-data-scientist/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

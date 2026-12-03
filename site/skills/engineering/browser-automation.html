@@ -10,7 +10,7 @@
   <meta property="og:description" content="Generates polite, rate-limited scraper and form-submission scripts (requests, no JS) and audits automation code for blocking and overload risks. Use when writing a permitted scraper, scripting a form ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/browser-automation.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Browser Automation", "description": "Generates polite, rate-limited scraper and form-submission scripts (requests, no JS) and audits automation code for blocking and overload risks. Use when writing a permitted scraper, scripting a form post, or reviewing a crawler.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/browser-automation.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Browser Automation", "description": "Generates polite, rate-limited scraper and form-submission scripts (requests, no JS) and audits automation code for blocking and overload risks. Use when writing a permitted scraper, scripting a form post from a saved page, or auditing a crawler or automation script before it runs.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/browser-automation.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Browser Automation</h1>
-    <p class="page-subtitle">Generates polite, rate-limited scraper and form-submission scripts (requests, no JS) and audits automation code for blocking and overload risks. Use when writing a permitted scraper, scripting a form post, or reviewing a crawler.</p>
+    <p class="page-subtitle">Generates polite, rate-limited scraper and form-submission scripts (requests, no JS) and audits automation code for blocking and overload risks. Use when writing a permitted scraper, scripting a form post from a saved page, or auditing a crawler or automation script before it runs.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">browser-automation</span><span class="tag">web-scraping</span><span class="tag">rate-limiting</span><span class="tag">form-automation</span><span class="tag">robots-txt</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Browser Automation (Engineering domain).
 
-Generates polite, rate-limited scraper and form-submission scripts (requests, no JS) and audits automation code for blocking and overload risks. Use when writing a permitted scraper, scripting a form post, or reviewing a crawler.
+Generates polite, rate-limited scraper and form-submission scripts (requests, no JS) and audits automation code for blocking and overload risks. Use when writing a permitted scraper, scripting a form post from a saved page, or auditing a crawler or automation script before it runs.
 
 &gt; **Category:** Engineering &gt; **Domain:** Web Automation The agent uses this skill to write automation that a site owner would accept: identified, rate-limited, robots.txt-aware and resilient to errors. The generated code uses Python `requests`, so it handles server-rendered HTML only; for JavaScrip
 
@@ -423,7 +425,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Browser Automation (Engineering domain).
 
-Generates polite, rate-limited scraper and form-submission scripts (requests, no JS) and audits automation code for blocking and overload risks. Use when writing a permitted scraper, scripting a form post, or reviewing a crawler.
+Generates polite, rate-limited scraper and form-submission scripts (requests, no JS) and audits automation code for blocking and overload risks. Use when writing a permitted scraper, scripting a form post from a saved page, or auditing a crawler or automation script before it runs.
 
 &gt; **Category:** Engineering &gt; **Domain:** Web Automation The agent uses this skill to write automation that a site owner would accept: identified, rate-limited, robots.txt-aware and resilient to errors. The generated code uses Python `requests`, so it handles server-rendered HTML only; for JavaScrip
 
@@ -492,15 +494,31 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 # 1. Generate a scraper template: polite strategy, robots.txt check, page cap, JSON output
-python scripts/scraping_toolkit.py --url https://example.com/catalog --strategy polite --output /tmp/scraper.py
+python3 scripts/scraping_toolkit.py --url https://example.com/catalog --strategy polite --output scraper.py
 
 # 2. Generate a form-submission script from a saved page (pages are never fetched)
-python scripts/form_automation_builder.py --html-file assets/sample_contact_form.html \
-    --base-url https://example.com --output /tmp/form.py
+python3 scripts/form_automation_builder.py assets/sample_contact_form.html \
+    --base-url https://example.com --output form.py
 
 # 3. Audit any automation script before it runs
-python scripts/anti_detection_checker.py --file assets/sample_bare_scraper.py   # 68/100, exit 1
-python scripts/anti_detection_checker.py --file /tmp/scraper.py                 # 0/100, exit 0
+python3 scripts/anti_detection_checker.py assets/sample_bare_scraper.py    # FIX, risk 68/100, exit 1
+python3 scripts/anti_detection_checker.py assets/sample_polite_scraper.py  # PASS, risk 0/100, exit 0
+```
+
+Real output of the first audit (excerpt):
+
+```
+File: assets/sample_bare_scraper.py
+Read: 17 lines
+Risky patterns found: 2
+Risk Score: 68/100
+...
+Next actions (ranked):
+  1. add robots.txt compliance: from urllib.robotparser import RobotFileParser; rp.set_url(...)
+  2. add Rate limiting: enforce a minimum gap between requests (for example 3 s) and cap total pages
+  3. line 12: Use an identifying User-Agent: &#x27;MyCrawler/1.0 (+https://example.com/bot; ops@example.com)&#x27;.
+
+FIX 8 issues (risk 68/100, threshold 50)
 ```
 
 ## Tools Overview
@@ -511,9 +529,17 @@ python scripts/anti_detection_checker.py --file /tmp/scraper.py                 
 | `form_automation_builder.py` | Field map (required, CSRF, CAPTCHA, uploads) and a `requests` script for one form | `--html-file`, `--base-url`, `--form-index`, `--output` |
 | `anti_detection_checker.py` | Risk score from concealment (webdriver masking, fingerprint spoofing, browser-impersonating User-Agent, proxies) and load patterns (sub-second or fixed delays), plus missing protections (rate limit, robots.txt, backoff, jitter, identifying User-Agent) | `--file` |
 
-All take `--format human|json`. Default to `--strategy polite`; use `gentle` (5-15 s between requests) for small or fragile sites, and `aggressive` only for targets the user controls or has explicit permission to load-test. Generated scripts send an identifying User-Agent (`ExampleCrawler/1.0 (+URL; contact)`) that you edit before running; they never rotate User-Agents or proxies.
+All take `--format text|json` (`--json` is an alias; `human` is accepted as a synonym for `text`). The checker and form builder also take the file positionally. Default to `--strategy polite`; use `gentle` (5-15 s between requests) for small or fragile sites, and `aggressive` only for targets the user controls or has explicit permission to load-test. Generated scripts send an identifying User-Agent (`ExampleCrawler/1.0 (+URL; contact)`) that you edit before running; they never rotate User-Agents or proxies.
 
-**Exit codes.** `anti_detection_checker.py`: `0` risk below 50, `1` risk 50 or more, `2` missing or unreadable file. The two generators: `0` script generated, `2` missing file, no form found, `--form-index` out of range, or `--url` without a saved page.
+## Exit codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `anti_detection_checker.py` | risk below 50 | risk 50 or more | missing, unreadable or empty file, or text with no HTTP/browser-driver calls (not automation code) |
+| `form_automation_builder.py` | script generated | not used | missing file, no form found, `--form-index` out of range, relative form action without `--base-url` |
+| `scraping_toolkit.py` | script generated | not used | `--url` not an absolute http(s) URL, `--max-pages` below 1 |
+
+The risk score is an internal heuristic, not an industry benchmark: signature weights (critical 25, high 15, medium 8, low 3) plus a weight per missing protection (robots.txt and rate limiting 15; backoff, jitter and identifying User-Agent 8; session 3), capped at 100. The threshold of 50 is a judgment call. A generated scraper scores 0; a generated form script scores about 41 (it has no robots.txt check or backoff, so add them for crawling use).
 
 **Done when:**
 1. Authorization for the target is confirmed and written down.
@@ -554,7 +580,7 @@ All take `--format human|json`. Default to `--strategy polite`; use `gentle` (5-
 ## Files
 
 - `scripts/scraping_toolkit.py`, `scripts/form_automation_builder.py`, `scripts/anti_detection_checker.py` — the three CLIs above.
-- `assets/sample_bare_scraper.py` — careless scraper for the audit (exit 1); `assets/sample_contact_form.html` — form for the builder.
+- `assets/sample_bare_scraper.py` — careless scraper (audit exit 1); `assets/sample_polite_scraper.py` — generated polite scraper (exit 0); `assets/malformed_script.txt` — not code (exit 2); `assets/sample_contact_form.html` — form for the builder; `assets/malformed_page.html` — page without a form (exit 2); `assets/contract.json` — expected runs.
 - `references/browser-automation-guide.md` — rate limiting, backoff and ethical scraping detail.
 
 ## Scope &amp; Limitations
@@ -572,7 +598,7 @@ All take `--format human|json`. Default to `--strategy polite`; use `gentle` (5-
 - Legal review of whether scraping a given site is permitted; terms of service and data-protection questions need a lawyer, and `legal/privacy-compliance/` covers privacy law in general
 
 **Important Caveats:**
-- None of the tools fetch pages. `form_automation_builder.py` needs `--html-file`; passed `--url` alone, it exits with an error.
+- None of the tools fetch pages. `form_automation_builder.py` reads only a saved page through `--html-file`; it has no `--url` option.
 - Generated scripts use the `requests` library and do not run JavaScript. Pages that build forms or content client-side need a real browser tool instead.
 - The audit is a static regex review of script text, comments included. It does not run the script or test it against a live site.
 - Users are responsible for permission to automate a target, for honouring robots.txt and terms of service, and for how they handle any personal data collected.
@@ -616,7 +642,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Browser Automation&quot;**
-   - Description: &quot;Generates polite, rate-limited scraper and form-submission scripts (requests, no JS) and audits automation code for blocking and overload risks. Use when writing a permitted scraper, scripting a form post, or reviewing a crawler.&quot;
+   - Description: &quot;Generates polite, rate-limited scraper and form-submission scripts (requests, no JS) and audits automation code for blocking and overload risks. Use when writing a permitted scraper, scripting a form post from a saved page, or auditing a crawler or automation script before it runs.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -670,15 +696,31 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 # 1. Generate a scraper template: polite strategy, robots.txt check, page cap, JSON output
-python scripts/scraping_toolkit.py --url https://example.com/catalog --strategy polite --output /tmp/scraper.py
+python3 scripts/scraping_toolkit.py --url https://example.com/catalog --strategy polite --output scraper.py
 
 # 2. Generate a form-submission script from a saved page (pages are never fetched)
-python scripts/form_automation_builder.py --html-file assets/sample_contact_form.html \
-    --base-url https://example.com --output /tmp/form.py
+python3 scripts/form_automation_builder.py assets/sample_contact_form.html \
+    --base-url https://example.com --output form.py
 
 # 3. Audit any automation script before it runs
-python scripts/anti_detection_checker.py --file assets/sample_bare_scraper.py   # 68/100, exit 1
-python scripts/anti_detection_checker.py --file /tmp/scraper.py                 # 0/100, exit 0
+python3 scripts/anti_detection_checker.py assets/sample_bare_scraper.py    # FIX, risk 68/100, exit 1
+python3 scripts/anti_detection_checker.py assets/sample_polite_scraper.py  # PASS, risk 0/100, exit 0
+```
+
+Real output of the first audit (excerpt):
+
+```
+File: assets/sample_bare_scraper.py
+Read: 17 lines
+Risky patterns found: 2
+Risk Score: 68/100
+...
+Next actions (ranked):
+  1. add robots.txt compliance: from urllib.robotparser import RobotFileParser; rp.set_url(...)
+  2. add Rate limiting: enforce a minimum gap between requests (for example 3 s) and cap total pages
+  3. line 12: Use an identifying User-Agent: &#x27;MyCrawler/1.0 (+https://example.com/bot; ops@example.com)&#x27;.
+
+FIX 8 issues (risk 68/100, threshold 50)
 ```
 
 ## Tools Overview
@@ -689,9 +731,17 @@ python scripts/anti_detection_checker.py --file /tmp/scraper.py                 
 | `form_automation_builder.py` | Field map (required, CSRF, CAPTCHA, uploads) and a `requests` script for one form | `--html-file`, `--base-url`, `--form-index`, `--output` |
 | `anti_detection_checker.py` | Risk score from concealment (webdriver masking, fingerprint spoofing, browser-impersonating User-Agent, proxies) and load patterns (sub-second or fixed delays), plus missing protections (rate limit, robots.txt, backoff, jitter, identifying User-Agent) | `--file` |
 
-All take `--format human|json`. Default to `--strategy polite`; use `gentle` (5-15 s between requests) for small or fragile sites, and `aggressive` only for targets the user controls or has explicit permission to load-test. Generated scripts send an identifying User-Agent (`ExampleCrawler/1.0 (+URL; contact)`) that you edit before running; they never rotate User-Agents or proxies.
+All take `--format text|json` (`--json` is an alias; `human` is accepted as a synonym for `text`). The checker and form builder also take the file positionally. Default to `--strategy polite`; use `gentle` (5-15 s between requests) for small or fragile sites, and `aggressive` only for targets the user controls or has explicit permission to load-test. Generated scripts send an identifying User-Agent (`ExampleCrawler/1.0 (+URL; contact)`) that you edit before running; they never rotate User-Agents or proxies.
 
-**Exit codes.** `anti_detection_checker.py`: `0` risk below 50, `1` risk 50 or more, `2` missing or unreadable file. The two generators: `0` script generated, `2` missing file, no form found, `--form-index` out of range, or `--url` without a saved page.
+## Exit codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `anti_detection_checker.py` | risk below 50 | risk 50 or more | missing, unreadable or empty file, or text with no HTTP/browser-driver calls (not automation code) |
+| `form_automation_builder.py` | script generated | not used | missing file, no form found, `--form-index` out of range, relative form action without `--base-url` |
+| `scraping_toolkit.py` | script generated | not used | `--url` not an absolute http(s) URL, `--max-pages` below 1 |
+
+The risk score is an internal heuristic, not an industry benchmark: signature weights (critical 25, high 15, medium 8, low 3) plus a weight per missing protection (robots.txt and rate limiting 15; backoff, jitter and identifying User-Agent 8; session 3), capped at 100. The threshold of 50 is a judgment call. A generated scraper scores 0; a generated form script scores about 41 (it has no robots.txt check or backoff, so add them for crawling use).
 
 **Done when:**
 1. Authorization for the target is confirmed and written down.
@@ -732,7 +782,7 @@ All take `--format human|json`. Default to `--strategy polite`; use `gentle` (5-
 ## Files
 
 - `scripts/scraping_toolkit.py`, `scripts/form_automation_builder.py`, `scripts/anti_detection_checker.py` — the three CLIs above.
-- `assets/sample_bare_scraper.py` — careless scraper for the audit (exit 1); `assets/sample_contact_form.html` — form for the builder.
+- `assets/sample_bare_scraper.py` — careless scraper (audit exit 1); `assets/sample_polite_scraper.py` — generated polite scraper (exit 0); `assets/malformed_script.txt` — not code (exit 2); `assets/sample_contact_form.html` — form for the builder; `assets/malformed_page.html` — page without a form (exit 2); `assets/contract.json` — expected runs.
 - `references/browser-automation-guide.md` — rate limiting, backoff and ethical scraping detail.
 
 ## Scope &amp; Limitations
@@ -750,7 +800,7 @@ All take `--format human|json`. Default to `--strategy polite`; use `gentle` (5-
 - Legal review of whether scraping a given site is permitted; terms of service and data-protection questions need a lawyer, and `legal/privacy-compliance/` covers privacy law in general
 
 **Important Caveats:**
-- None of the tools fetch pages. `form_automation_builder.py` needs `--html-file`; passed `--url` alone, it exits with an error.
+- None of the tools fetch pages. `form_automation_builder.py` reads only a saved page through `--html-file`; it has no `--url` option.
 - Generated scripts use the `requests` library and do not run JavaScript. Pages that build forms or content client-side need a real browser tool instead.
 - The audit is a static regex review of script text, comments included. It does not run the script or test it against a live site.
 - Users are responsible for permission to automate a target, for honouring robots.txt and terms of service, and for how they handle any personal data collected.
@@ -794,7 +844,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Browser Automation&quot;**
-   - Description: &quot;Generates polite, rate-limited scraper and form-submission scripts (requests, no JS) and audits automation code for blocking and overload risks. Use when writing a permitted scraper, scripting a form post, or reviewing a crawler.&quot;
+   - Description: &quot;Generates polite, rate-limited scraper and form-submission scripts (requests, no JS) and audits automation code for blocking and overload risks. Use when writing a permitted scraper, scripting a form post from a saved page, or auditing a crawler or automation script before it runs.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -855,17 +905,32 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python engineering/browser-automation/scripts/tool_name.py --help</code></pre>
   
   <h2>Quick Start</h2><pre><code># 1. Generate a scraper template: polite strategy, robots.txt check, page cap, JSON output
-python scripts/scraping_toolkit.py --url https://example.com/catalog --strategy polite --output /tmp/scraper.py
+python3 scripts/scraping_toolkit.py --url https://example.com/catalog --strategy polite --output scraper.py
 
 # 2. Generate a form-submission script from a saved page (pages are never fetched)
-python scripts/form_automation_builder.py --html-file assets/sample_contact_form.html \
-    --base-url https://example.com --output /tmp/form.py
+python3 scripts/form_automation_builder.py assets/sample_contact_form.html \
+    --base-url https://example.com --output form.py
 
 # 3. Audit any automation script before it runs
-python scripts/anti_detection_checker.py --file assets/sample_bare_scraper.py   # 68/100, exit 1
-python scripts/anti_detection_checker.py --file /tmp/scraper.py                 # 0/100, exit 0
+python3 scripts/anti_detection_checker.py assets/sample_bare_scraper.py    # FIX, risk 68/100, exit 1
+python3 scripts/anti_detection_checker.py assets/sample_polite_scraper.py  # PASS, risk 0/100, exit 0
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+
+Real output of the first audit (excerpt):
+
+<pre><code>File: assets/sample_bare_scraper.py
+Read: 17 lines
+Risky patterns found: 2
+Risk Score: 68/100
+...
+Next actions (ranked):
+  1. add robots.txt compliance: from urllib.robotparser import RobotFileParser; rp.set_url(...)
+  2. add Rate limiting: enforce a minimum gap between requests (for example 3 s) and cap total pages
+  3. line 12: Use an identifying User-Agent: &#x27;MyCrawler/1.0 (+https://example.com/bot; ops@example.com)&#x27;.
+
+FIX 8 issues (risk 68/100, threshold 50)
+</code></pre>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/browser-automation/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

@@ -1,285 +1,104 @@
 #!/usr/bin/env python3
 """
-Internal Link Structure Mapper
+Section and hub mapper: groups sitemap URLs by first path segment, checks that each
+real section has a hub page, and prints the hub -> spoke linking plan.
 
-Maps internal linking structure from a sitemap, analyzes hub-spoke
-relationships, identifies potential orphan pages, and scores link
-equity distribution across the site architecture.
+A sitemap lists pages, not links, so this tool cannot detect orphan pages or
+measure link equity; it only checks structure. Crawl data is needed for orphans.
 
 Usage:
-    python link_mapper.py --sitemap sitemap.xml
-    python link_mapper.py --sitemap sitemap.xml --json
-    python link_mapper.py --urls urls.txt --hub-analysis
-"""
+    python3 link_mapper.py sitemap.xml
+    python3 link_mapper.py --urls urls.txt --format json --min-section 3
 
+Exit codes: 0 every section has a hub, 1 hubless sections found, 2 unusable input.
+"min-section" (default 3 pages) is an internal heuristic for "big enough to need a hub".
+"""
 import argparse
 import json
-import re
 import sys
-from collections import Counter, defaultdict
+from collections import defaultdict
 from pathlib import Path
 from urllib.parse import urlparse
 
-try:
-    import xml.etree.ElementTree as ET
-except ImportError:
-    ET = None
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from urlsource import load_urls, UsageError, fail  # noqa: E402
 
 
-SITEMAP_NS = {'sm': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
-
-
-def parse_sitemap(filepath):
-    """Extract URLs from XML sitemap."""
-    if not ET:
-        return [], "XML parser not available"
-    content = filepath.read_text(encoding="utf-8", errors="replace")
-    try:
-        root = ET.fromstring(content)
-    except ET.ParseError as e:
-        return [], f"Parse error: {e}"
-
-    urls = []
-    for loc in root.findall('.//sm:url/sm:loc', SITEMAP_NS):
-        if loc.text:
-            urls.append(loc.text.strip())
-    if not urls:
-        for loc in root.findall('.//url/loc'):
-            if loc.text:
-                urls.append(loc.text.strip())
-    return urls, None
-
-
-def load_urls(filepath):
-    """Load URLs from a text file."""
-    return [l.strip() for l in filepath.read_text().splitlines()
-            if l.strip() and not l.startswith('#')]
-
-
-def build_hierarchy(urls):
-    """Build a hierarchical structure from URLs."""
-    hierarchy = defaultdict(list)
-    url_info = {}
-
-    for url in urls:
-        parsed = urlparse(url)
-        segments = [s for s in parsed.path.split('/') if s]
-        depth = len(segments)
-
-        # Determine parent
-        if depth == 0:
-            parent = None
-        elif depth == 1:
-            parent = "/"
-        else:
-            parent_path = "/" + "/".join(segments[:-1]) + "/"
-            parent = parent_path
-
-        # Determine section (first segment)
-        section = segments[0] if segments else "root"
-
-        url_info[url] = {
-            "url": url,
-            "path": parsed.path,
-            "depth": depth,
-            "section": section,
-            "parent_path": parent,
-            "segments": segments,
-        }
-
-        hierarchy[section].append(url)
-
-    return hierarchy, url_info
-
-
-def identify_hubs(hierarchy, url_info):
-    """Identify potential hub pages in each section."""
-    hubs = []
-
-    for section, urls in hierarchy.items():
-        if section == "root":
-            continue
-
-        # The shallowest page in a section is likely the hub
-        section_urls = sorted(urls, key=lambda u: url_info[u]["depth"])
-        if section_urls:
-            hub_url = section_urls[0]
-            spoke_count = len(section_urls) - 1
-
-            hubs.append({
-                "section": section,
-                "hub_url": hub_url,
-                "hub_depth": url_info[hub_url]["depth"],
-                "spoke_count": spoke_count,
-                "spoke_urls": section_urls[1:],
-            })
-
-    return hubs
-
-
-def analyze_link_equity(url_info, hubs):
-    """Estimate link equity distribution."""
-    total = len(url_info)
-    depth_distribution = Counter()
-    section_distribution = Counter()
-
-    for info in url_info.values():
-        depth_distribution[info["depth"]] += 1
-        section_distribution[info["section"]] += 1
-
-    # Estimate equity concentration
-    # Pages at depth 1-2 get more equity than deep pages
-    equity_estimates = {}
-    for url, info in url_info.items():
-        depth = info["depth"]
-        if depth == 0:
-            equity = 100  # Homepage
-        elif depth == 1:
-            equity = 50
-        elif depth == 2:
-            equity = 25
-        elif depth == 3:
-            equity = 12
-        else:
-            equity = 5
-        equity_estimates[url] = equity
-
-    # Section balance
-    sections = list(section_distribution.keys())
-    if sections:
-        avg_pages = total / len(sections)
-        imbalanced = {s: c for s, c in section_distribution.items()
-                      if c > avg_pages * 3 or (c < avg_pages * 0.2 and c < 3)}
-    else:
-        imbalanced = {}
-
-    return {
-        "depth_distribution": dict(depth_distribution),
-        "section_distribution": dict(section_distribution.most_common(20)),
-        "equity_estimates": equity_estimates,
-        "imbalanced_sections": imbalanced,
-    }
-
-
-def detect_potential_orphans(url_info, hubs):
-    """Identify pages that might be orphans based on structure."""
-    potential_orphans = []
-
-    hub_sections = {h["section"] for h in hubs}
-
-    for url, info in url_info.items():
-        # Deep pages not in any hub section
-        if info["depth"] >= 3 and info["section"] not in hub_sections:
-            potential_orphans.append({
-                "url": url,
-                "reason": "Deep page in section with no hub",
-                "depth": info["depth"],
-            })
-
-        # Pages at unusual depth for their section
-        section_urls = [u for u, i in url_info.items() if i["section"] == info["section"]]
-        section_depths = [url_info[u]["depth"] for u in section_urls]
-        if section_depths:
-            avg_depth = sum(section_depths) / len(section_depths)
-            if info["depth"] > avg_depth + 2:
-                potential_orphans.append({
-                    "url": url,
-                    "reason": "Unusually deep for its section",
-                    "depth": info["depth"],
-                })
-
-    return potential_orphans
+def segs(url):
+    return [s for s in urlparse(url).path.split('/') if s]
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Map internal link structure from sitemap"
-    )
-    group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--sitemap", help="XML sitemap file")
-    group.add_argument("--urls", help="Text file with URLs")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    parser.add_argument("--hub-analysis", action="store_true", help="Show hub-spoke analysis")
-    args = parser.parse_args()
+    ap = argparse.ArgumentParser(description="Map sitemap sections, hubs and the hub-to-spoke linking plan")
+    ap.add_argument("input", nargs="?", help="sitemap.xml or URL list")
+    ap.add_argument("--sitemap", "--urls", "--input", dest="file", help="same as the positional argument")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    ap.add_argument("--hub-analysis", action="store_true", help="list every spoke under each hub (default: first 5)")
+    ap.add_argument("--min-section", type=int, default=3, help="pages a section needs before a missing hub is flagged (default 3)")
+    a = ap.parse_args()
+    fmt = "json" if a.json else a.format
+    path = a.file or a.input
+    if not path:
+        fail("no input: pass a sitemap or URL list")
+    try:
+        urls, notes = load_urls(path)
+    except UsageError as e:
+        fail(str(e))
 
-    urls = []
-    if args.sitemap:
-        fp = Path(args.sitemap)
-        if not fp.exists():
-            print(f"Error: {fp} not found", file=sys.stderr)
-            sys.exit(1)
-        urls, err = parse_sitemap(fp)
-        if err:
-            print(f"Error: {err}", file=sys.stderr)
-            sys.exit(1)
+    sections = defaultdict(list)
+    home = []
+    for u in urls:
+        s = segs(u)
+        if s:
+            sections[s[0].lower()].append(u)
+        else:
+            home.append(u)
+    plan, findings = [], []
+    for name, members in sorted(sections.items(), key=lambda kv: -len(kv[1])):
+        hub = next((u for u in members if len(segs(u)) == 1 and not urlparse(u).query), None)
+        spokes = sorted(u for u in members if u != hub)
+        plan.append({"section": name, "pages": len(members), "hub": hub, "spokes": spokes})
+        if hub is None and len(members) >= a.min_section:
+            host = urlparse(members[0])
+            findings.append({
+                "rule": "missing-hub", "severity": "High", "section": name, "pages": len(members),
+                "quote": members[:3],
+                "detail": f"/{name}/ has {len(members)} pages but no /{name} or /{name}/ page in the sitemap",
+                "fix": f"Publish {host.scheme}://{host.netloc}/{name}/ as a pillar page that links to all {len(members)} pages, "
+                       f"and link each of them back up to it",
+            })
+    if not home:
+        findings.append({"rule": "no-homepage", "severity": "Medium", "quote": [], "detail": "No homepage URL (path '/') in the sitemap",
+                         "fix": "Add the homepage to the sitemap so hub links can start there"})
+    verdict = "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
+    if fmt == "json":
+        print(json.dumps({"verdict": verdict, "read": {"urls": len(urls), "sections": len(sections), "notes": notes},
+                          "linking_plan": plan, "findings": findings,
+                          "next_actions": [f["fix"] for f in findings[:3]]}, indent=2))
     else:
-        fp = Path(args.urls)
-        if not fp.exists():
-            print(f"Error: {fp} not found", file=sys.stderr)
-            sys.exit(1)
-        urls = load_urls(fp)
-
-    if not urls:
-        print("No URLs found.", file=sys.stderr)
-        sys.exit(1)
-
-    hierarchy, url_info = build_hierarchy(urls)
-    hubs = identify_hubs(hierarchy, url_info)
-    equity = analyze_link_equity(url_info, hubs)
-    orphans = detect_potential_orphans(url_info, hubs)
-
-    result = {
-        "total_urls": len(urls),
-        "sections": len(hierarchy),
-        "hubs": hubs,
-        "equity_analysis": {
-            "depth_distribution": equity["depth_distribution"],
-            "section_distribution": equity["section_distribution"],
-            "imbalanced_sections": equity["imbalanced_sections"],
-        },
-        "potential_orphans": orphans,
-    }
-
-    if args.json:
-        print(json.dumps(result, indent=2, default=str))
-    else:
-        print(f"\n{'='*60}")
-        print(f"  LINK STRUCTURE MAP — {len(urls)} URLs, {len(hierarchy)} sections")
-        print(f"{'='*60}")
-
-        print(f"\n  Depth Distribution:")
-        for depth in sorted(equity["depth_distribution"].keys()):
-            count = equity["depth_distribution"][depth]
-            pct = round(count / len(urls) * 100, 1)
-            print(f"    Depth {depth}: {count} pages ({pct}%)")
-
-        print(f"\n  Top Sections:")
-        for section, count in list(equity["section_distribution"].items())[:10]:
-            print(f"    /{section}/: {count} pages")
-
-        if args.hub_analysis and hubs:
-            print(f"\n  Hub-Spoke Analysis:")
-            for hub in sorted(hubs, key=lambda h: h["spoke_count"], reverse=True):
-                print(f"\n    Hub: /{hub['section']}/ ({hub['spoke_count']} spokes)")
-                print(f"    Hub URL: {hub['hub_url']}")
-                for spoke in hub["spoke_urls"][:5]:
-                    print(f"      -> {spoke}")
-                if hub["spoke_count"] > 5:
-                    print(f"      ... and {hub['spoke_count'] - 5} more")
-
-        if equity["imbalanced_sections"]:
-            print(f"\n  Imbalanced Sections:")
-            for section, count in equity["imbalanced_sections"].items():
-                print(f"    /{section}/: {count} pages (check balance)")
-
-        if orphans:
-            print(f"\n  Potential Orphan Pages ({len(orphans)}):")
-            for o in orphans[:10]:
-                print(f"    {o['url']} — {o['reason']} (depth: {o['depth']})")
-            if len(orphans) > 10:
-                print(f"    ... and {len(orphans) - 10} more")
-
-        print()
+        print(f"Read {len(urls)} URL{"" if len(urls) == 1 else "s"} from {path}: {len(sections)} sections")
+        for n in notes:
+            print(f"  note: {n}")
+        print("\nHub -> spoke plan (hub links down to every spoke; each spoke links up to the hub):")
+        for p in plan:
+            print(f"  /{p['section']}/  hub: {p['hub'] or 'MISSING'}  spokes: {len(p['spokes'])}")
+            shown = p["spokes"] if a.hub_analysis else p["spokes"][:5]
+            for sp in shown:
+                print(f"      -> {sp}")
+            if len(shown) < len(p["spokes"]):
+                print(f"      ... {len(p['spokes']) - len(shown)} more (use --hub-analysis)")
+        for f in findings:
+            print(f"\n[{f['severity']}] {f['rule']}: {f['detail']}")
+            for q in f["quote"]:
+                print(f"    {q}")
+            print(f"  Fix: {f['fix']}")
+        if findings:
+            print("\nNext actions:")
+            for i, f in enumerate(findings[:3], 1):
+                print(f"  {i}. {f['fix']}")
+        print(f"\n{verdict}")
+    sys.exit(1 if findings else 0)
 
 
 if __name__ == "__main__":

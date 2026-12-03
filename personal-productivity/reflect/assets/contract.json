@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/calibration_core.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/calibration_scorer.py",
+      "args": [
+        "--input",
+        "assets/sample_predictions.json",
+        "--buckets",
+        "5"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/calibration_scorer.py",
+      "args": [
+        "--input",
+        "assets/flawed_predictions.json",
+        "--buckets",
+        "5"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/calibration_scorer.py",
+      "args": [
+        "--input",
+        "assets/malformed_predictions.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/calibration_scorer.py",
+      "args": [
+        "--input",
+        "assets/flawed_predictions.json",
+        "--domain",
+        "delivery",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/calibration_scorer.py",
+      "args": [
+        "--selftest"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/reflection_prompt_generator.py",
+      "args": [
+        "--input",
+        "assets/sample_commitments.json",
+        "--cadence",
+        "weekly",
+        "--as-of",
+        "2026-07-21"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/reflection_prompt_generator.py",
+      "args": [
+        "--input",
+        "assets/flawed_commitments.json",
+        "--cadence",
+        "weekly",
+        "--as-of",
+        "2026-07-21"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/reflection_prompt_generator.py",
+      "args": [
+        "--input",
+        "assets/flawed_commitments_quarterly.json",
+        "--cadence",
+        "quarterly",
+        "--as-of",
+        "2026-07-21",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/reflection_prompt_generator.py",
+      "args": [
+        "--input",
+        "assets/malformed_commitments.json",
+        "--cadence",
+        "daily"
+      ],
+      "exit": 2
+    }
+  ]
+}

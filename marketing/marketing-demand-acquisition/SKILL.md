@@ -257,7 +257,7 @@ See [attribution-guide.md](references/attribution-guide.md) for detailed setup.
 
 | Script | Purpose | Usage |
 |--------|---------|-------|
-| `calculate_cac.py` | Calculate blended and channel CAC | `python scripts/calculate_cac.py --spend 40000 --customers 50` |
+| `calculate_cac.py` | Per-channel and blended CAC from your spend and conversion CSVs | `python3 scripts/calculate_cac.py spend.csv conversions.csv --max-cac 300` |
 
 ### HubSpot Integration
 
@@ -403,38 +403,74 @@ Required:
 
 ### calculate_cac.py
 
-**Type:** CLI script (runs with example data or edit inline)
+**Type:** CLI script (reads your data; standard library only)
 
-**Usage:**
+**Usage** (run from the skill folder; the sample files ship in `assets/`):
 ```bash
-python calculate_cac.py
+# Two CSVs: spend per channel (rows summed, e.g. one per month) + conversions per channel
+python3 scripts/calculate_cac.py assets/sample_spend.csv assets/sample_conversions.csv --max-cac 300
+
+# One CSV with channel,spend,customers
+python3 scripts/calculate_cac.py assets/sample_channels.csv
+
+# Totals only, for a single blended CAC
+python3 scripts/calculate_cac.py --spend 40000 --customers 50
+
+# Machine-readable output
+python3 scripts/calculate_cac.py assets/flawed_spend.csv assets/flawed_conversions.csv --max-cac 300 --format json
+
+# Illustrative numbers only, labelled DEMO DATA in the output
+python3 scripts/calculate_cac.py --demo
 ```
 
-**Note:** This script uses hardcoded example data. To analyze your own data, edit the `example_data` list in the script with your channel-specific spend and customer counts.
+**Input format:**
+- `spend.csv`: a `channel` column and a spend column (`spend`, `cost`, `amount` or `budget_spent`). Other columns (month, campaign) are ignored. Values may carry `$` and thousands separators.
+- `conversions.csv`: a `channel` column plus a count column (`customers`, `conversions`, `new_customers`, `customers_acquired` or `count`), **or** one row per new customer (e.g. `customer_id,channel,closed_on`), in which case rows are counted per channel.
+- Channel names must match between the two files; a mismatch shows up as spend without customers and customers without spend.
 
-**Input Format (edit in script):**
-```python
-example_data = [
-    {'channel': 'LinkedIn Ads', 'spend': 15000, 'customers': 10},
-    {'channel': 'Google Search', 'spend': 12000, 'customers': 20},
-    {'channel': 'SEO/Organic', 'spend': 5000, 'customers': 15},
-    {'channel': 'Partnerships', 'spend': 3000, 'customers': 5},
-]
+**What it reports:** the rows it read and the rows it could not parse, a markdown table of spend, customers and CAC per channel (highest CAC first) plus the blended line, then findings with a fix each and at most three next actions. A channel with no customers shows CAC `n/a`, never `$0`.
+
+**Findings (exit 1):**
+
+| Rule | Trigger | Fix given |
+|------|---------|-----------|
+| `cac-above-max` | a channel's CAC is above `--max-cac` | the spend that would meet the target at current volume, or the customers needed at current spend |
+| `blended-cac-above-max` | blended CAC is above `--max-cac` | the total spend that would meet the target |
+| `spend-without-customers` | spend recorded, zero customers attributed | check channel tagging, then pause or cap the channel |
+| `conversions-without-spend` | customers recorded, no spend row | add the spend row or fix the channel spelling |
+| `unparsed-row` | a spend or count value that is not a number (e.g. `TBD`) | correct that line; totals exclude it until then |
+
+`--max-cac` is your own target. The channel ranges in this SKILL.md (e.g. Blended <$300) are planning targets for Series A B2B SaaS, not a sourced benchmark; set the threshold from your LTV and payback goals.
+
+**Exit codes:** `0` no findings, `1` findings to act on, `2` unusable input (missing or empty file, no `channel` or spend column, every row unparseable, bad flags). Errors print one `BLOCKED:` line to stderr.
+
+**Example output** (`assets/flawed_spend.csv assets/flawed_conversions.csv --max-cac 300`, excerpt):
+```
+  5 spend row(s), 13 conversion row(s) (counted one row per customer), 4 channel(s), 1 row(s) could not be parsed
+  Threshold: --max-cac $300.00 (your target)
+
+| Channel | Spend | Customers | CAC |
+|---|---:|---:|---:|
+| LinkedIn Ads | $20,000.00 | 3 | $6,666.67 |
+| Google Search | $8,100.00 | 8 | $1,012.50 |
+| Meta Ads | $3,000.00 | none | n/a |
+| Partner Referrals | no spend row | 2 | n/a |
+| **Blended** | $31,100.00 | 13 | $2,392.31 |
+
+Findings
+  1. [unparsed-row] assets/flawed_spend.csv line 7: spend is not a non-negative number (value: 'TBD'); row skipped.
+     Fix: Correct line 7 of assets/flawed_spend.csv so the value is a plain number (e.g. 1200 or 1200.50).
+  2. [cac-above-max] LinkedIn Ads: CAC $6,666.67 ($20,000.00 / 3) is above --max-cac $300.00.
+     Fix: Either cut LinkedIn Ads spend to $900.00 at the current 3 customers (-$19,100.00), or reach 67 customers at the current spend.
+...
+FIX 6 issues
 ```
 
-**Functions:**
+**Functions** (importable):
 
 | Function | Parameters | Returns |
 |----------|-----------|---------|
-| `calculate_cac()` | `total_spend: float`, `customers_acquired: int` | Basic CAC as float. Returns 0.0 if customers is 0 |
+| `calculate_cac()` | `total_spend: float`, `customers_acquired: int` | CAC as float, or `None` when customers is 0 (undefined, not zero) |
 | `calculate_channel_cac()` | `channel_data: List[Dict]` (each dict: channel, spend, customers) | Dict with per-channel breakdown (spend, customers, cac) plus `blended` key with total_spend, total_customers, blended_cac |
-| `print_results()` | `results: Dict` | Prints formatted table to stdout with per-channel and blended CAC |
 
-**Built-in Benchmarks (printed at end of output):**
-- LinkedIn Ads: $150-$400
-- Google Search: $80-$250
-- SEO/Organic: $50-$150
-- Partnerships: $100-$300
-- Blended Target: <$300
-
-**2026 Context:** These benchmarks reflect Series A B2B SaaS. B2B SaaS CAC is widely reported to have risen in recent years and varies widely by motion: self-serve models run far lower than enterprise segments. Re-check the targets against your own trailing data each quarter.
+**2026 Context:** The SKILL.md channel ranges reflect Series A B2B SaaS planning targets. B2B SaaS CAC is widely reported to have risen in recent years and varies widely by motion: self-serve models run far lower than enterprise segments. Re-check the targets against your own trailing data each quarter.

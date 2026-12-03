@@ -354,7 +354,8 @@ Disconnect-ExchangeOnline -Confirm:$false
         else:
             return {
                 'recommended_license': 'Microsoft 365 Business Standard',
-                'justification': 'Standard office worker - full productivity suite',
+                'matched_rule': None,
+                'justification': 'No role/department rule matched; default for a standard office worker (heuristic) - full productivity suite',
                 'features_needed': [
                     'Desktop Office apps',
                     'Teams',
@@ -417,6 +418,13 @@ Disconnect-ExchangeOnline -Confirm:$false
         """
         errors = []
         warnings = []
+
+        if not isinstance(user_data, dict):
+            return {'is_valid': False, 'errors': ['User entry must be an object'], 'warnings': []}
+        for key, val in user_data.items():
+            if val is not None and not isinstance(val, str):
+                errors.append(f"Field {key} must be text, got {type(val).__name__}: {val!r}")
+        user_data = {k: (v if isinstance(v, str) else ('' if v is None else str(v))) for k, v in user_data.items()}
 
         # Required fields
         required_fields = ['first_name', 'last_name', 'username']

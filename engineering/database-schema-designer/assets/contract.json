@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/schema_validator.py", "args": ["assets/sample_schema_sound.sql"], "exit": 0},
+    {"tool": "scripts/schema_validator.py", "args": ["assets/sample_schema_v2.sql"], "exit": 1},
+    {"tool": "scripts/schema_validator.py", "args": ["assets/malformed_schema.sql"], "exit": 2},
+    {"tool": "scripts/schema_validator.py", "args": ["assets/sample_schema_v2.sql", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/migration_diffr.py", "args": ["assets/sample_schema_v1.sql", "assets/sample_schema_v1.sql"], "exit": 0},
+    {"tool": "scripts/migration_diffr.py", "args": ["assets/sample_schema_v1.sql", "assets/sample_schema_v2.sql"], "exit": 1},
+    {"tool": "scripts/migration_diffr.py", "args": ["assets/sample_schema_v1.sql", "assets/malformed_schema.sql"], "exit": 2},
+    {"tool": "scripts/migration_diffr.py", "args": ["assets/sample_schema_v1.sql", "assets/sample_schema_v2.sql", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/erd_generator.py", "args": ["assets/sample_schema_sound.sql"], "exit": 0},
+    {"tool": "scripts/erd_generator.py", "args": ["assets/sample_schema_v2.sql"], "exit": 0},
+    {"tool": "scripts/erd_generator.py", "args": ["assets/malformed_schema.sql"], "exit": 2},
+    {"tool": "scripts/erd_generator.py", "args": ["assets/sample_schema_v2.sql", "--format", "json"], "exit": 0, "json": true}
+  ]
+}

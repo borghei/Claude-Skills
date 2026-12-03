@@ -4,7 +4,9 @@ description: >
   Turns something made for another channel (a thread, a video or talk
   transcript, a blog post, a newsletter) into a post that reads as native to
   LinkedIn, without changing what the source says. Use when existing material
-  should become a LinkedIn post rather than writing one from a blank page.
+  should become a LinkedIn post rather than writing one from a blank page, or
+  when a draft made from a source must be checked for invented figures,
+  altered quotations and leftover channel artefacts.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -111,18 +113,28 @@ python3 tools/linkedin/linkedin-content-repurposer/scripts/repurpose_analyzer.py
 4. Clear the `rework` items: copied sentences, leftover artefacts, an opening
    that talks about where the material came from. Then work through the
    checklist in `references/native-fit-guide.md`.
-5. Validate again with `--fail-on blocker` and hand the draft to the author
-   only when it exits 0.
+5. Validate again and hand the draft to the author only when it exits 0.
 
 ```bash
 python3 tools/linkedin/linkedin-content-repurposer/scripts/draft_fidelity_check.py \
   --source tools/linkedin/linkedin-content-repurposer/assets/sample_thread.txt \
-  --draft tools/linkedin/linkedin-content-repurposer/assets/sample_draft.txt \
-  --fail-on blocker
+  --draft tools/linkedin/linkedin-content-repurposer/assets/sample_draft.txt
+```
+
+Real output (excerpt, exit 1):
+
+```text
+FIX 6 issue(s): do not hand on: the draft says something the source does not
+Draft: 927 characters, 167 words, 8 paragraphs   Source: 1358 characters
+Findings: 2 blocker, 4 rework, 1 note
+[BLOCKER] FD-001  Draft contains a figure the source does not  lines 11
+          evidence: not in source: 9, 71; draft says "Second half of 2024: 9 roadside breakdowns, a 71% drop. ..."
+          do: Replace 9, 71 with the figure the source states (or delete the claim); ...
 ```
 
 The sample draft fails on purpose (exit 1): it changes 12 breakdowns to 9,
-adds a percentage and invents a quotation. `assets/sample_draft_clean.txt` is
+adds a percentage and invents a quotation. A draft that shares under 35% of
+its content words with the source is blocked as FD-009 (internal heuristic). `assets/sample_draft_clean.txt` is
 the same material rebuilt properly and passes with no findings.
 
 ### Workflow 3 — Mine a long source for several posts
@@ -142,9 +154,18 @@ python3 tools/linkedin/linkedin-content-repurposer/scripts/repurpose_analyzer.py
   --format json
 ```
 
-**Exit-code contract.** Both tools: `0` completed; `1` a finding reached the
-`--fail-on` level; `2` a file is missing, unreadable, too short, or (for
-`--story-bank`) not a story bank.
+## Exit codes
+
+Both tools, and `--format text|json` (`--json` is an alias) on both:
+
+| Code | Meaning |
+|------|---------|
+| `0` | No finding at or above `--fail-on` (default `rework`, so blockers and reworks fail; `note` findings alone pass) |
+| `1` | A finding at or above `--fail-on` exists. Use `--fail-on note` to be stricter, `--fail-on none` to always exit 0 |
+| `2` | A file is missing, unreadable, too short (under 40 words for a source, 20 for a draft), or `--story-bank` is not a story bank. One-line `ERROR:` on stderr |
+
+Text output starts with a verdict line (`PASS` or `FIX n issue(s)`).
+`repurpose_rules.py --list-rules` prints the catalogue and exits 0 (2 without the flag).
 
 ## Decision frameworks
 
@@ -232,6 +253,10 @@ Tools overview and reference documentation for this skill:
 | `assets/sample_thread.txt` | Nine-part fictional thread with numbering, a handle, a link, a repost ask and a hashtag cluster |
 | `assets/sample_talk_transcript.txt` | Fictional talk transcript with timestamps, speaker labels, filler and slide references |
 | `assets/sample_article.md` | Fictional four-section article with headings, a table, a footnote and an image, long enough to split |
+| `assets/sample_note_sound.txt` | Short first-person note with no channel artefacts; analyser exits 0 |
+| `assets/malformed_source.txt`, `assets/malformed_draft.txt`, `assets/malformed_story_bank.json` | Unusable inputs; the tools exit 2 |
+| `assets/sample_story_bank.json` | Minimal story bank for `--story-bank` |
+| `assets/contract.json` | Contract runs checked by `scripts/skill_contract_check.py` |
 | `assets/sample_draft.txt` | Draft made from the thread by paste and trim, with a changed figure and an invented quotation; fails the gate |
 | `assets/sample_draft_clean.txt` | The same thread rebuilt properly; passes the gate |
 | `assets/repurposing_brief_template.md` | Fill-in brief agreed with the author before drafting: source, rights, point, reader, ask, carry-over list, cut list |

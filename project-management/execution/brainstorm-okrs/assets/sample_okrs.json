@@ -16,10 +16,11 @@
           "current_value": 52
         },
         {
-          "description": "Improve new user satisfaction score",
-          "metric": "CSAT score (1-5) at day 7",
-          "target_value": 4.5,
-          "current_value": 3.2
+          "description": "Keep support tickets per 100 new users at or below the current level",
+          "metric": "support tickets per 100 new users in first 14 days",
+          "target_value": 9,
+          "current_value": 11,
+          "counter_metric": true
         }
       ]
     },
@@ -56,10 +57,11 @@
           "current_value": 12
         },
         {
-          "description": "Reduce context-switching during collaboration",
-          "metric": "average tool switches per collaboration session",
-          "target_value": 1,
-          "current_value": 4
+          "description": "Hold document save-failure rate down while concurrent editing grows",
+          "metric": "percent of saves that fail",
+          "target_value": 0.2,
+          "current_value": 0.5,
+          "counter_metric": true
         }
       ]
     }

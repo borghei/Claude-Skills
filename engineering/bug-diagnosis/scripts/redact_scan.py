@@ -8,10 +8,11 @@ Findings are printed with a masked preview, never the full value. With
 --write-redacted the tool writes a redacted copy next to each input file.
 
 Usage:
-  python3 redact_scan.py --paths debug.log
-  python3 redact_scan.py --paths logs/ --pii --write-redacted --format json
+  python3 redact_scan.py debug.log
+  python3 redact_scan.py logs/ --pii --out-dir redacted --format json
 
-Exit codes: 0 nothing found, 1 secrets or personal data found, 2 read error.
+Exit codes: 0 nothing found, 1 secrets or personal data found, 2 unusable input
+(missing, empty, binary or unreadable file, or no files in a directory).
 """
 from __future__ import annotations
 
@@ -44,6 +45,21 @@ PII_RULES: List[Tuple[str, str, "re.Pattern[str]", int]] = [
     ("ipv4", "low", re.compile(r"\b((?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3})\b"), 1),
 ]
 BLOB_RE = re.compile(r"(?<![A-Za-z0-9+/_-])([A-Za-z0-9+/_-]{32,}={0,2})")
+FIXES = {
+    "private-key-block": "delete the key from the log, rotate the key pair, and never print key material",
+    "cloud-access-key-id": "rotate the access key in the cloud console and load it from the environment, not the log",
+    "code-host-token": "revoke the token on the code host and issue a new one with the minimum scope",
+    "chat-token": "revoke the token in the chat workspace settings and issue a new one",
+    "payment-key": "roll the key in the payment dashboard; use a restricted key in debug runs",
+    "jwt": "redact the token before sharing; stop logging whole auth headers",
+    "auth-header": "log only the header name, never its value; rotate the credential if it left your machine",
+    "cookie-header": "drop the cookie header from debug output and invalidate the session",
+    "url-credentials": "strip user:password from the URL in the log and rotate that password",
+    "secret-assignment": "log the key name only; read the value from the environment and rotate it if shared",
+    "high-entropy-blob": "check whether it is a credential; if so rotate it, otherwise truncate the blob in the log",
+    "email": "replace with a placeholder such as user@example.com",
+    "ipv4": "replace with a documentation address such as 203.0.113.0",
+}
 SAFE_VALUES = {"<redacted>", "null", "none", "true", "false", "undefined", "******"}
 
 
@@ -92,6 +108,19 @@ def redact_line(line: str, spans: List[Tuple[str, str, int, int]]) -> str:
     return line
 
 
+def read_text(path: Path) -> str:
+    """Read a text file; raise OSError for empty or binary files."""
+    raw = path.read_bytes()
+    if not raw.strip():
+        raise OSError(f"{path}: file is empty")
+    if b"\x00" in raw:
+        raise OSError(f"{path}: binary file, not a text log")
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise OSError(f"{path}: not valid UTF-8 text (binary file?)") from None
+
+
 def collect(paths: List[str]) -> List[Path]:
     """Expand files and directories into a sorted list of text files."""
     files: List[Path] = []
@@ -102,20 +131,21 @@ def collect(paths: List[str]) -> List[Path]:
         elif p.is_file():
             files.append(p)
         else:
-            raise FileNotFoundError(raw)
+            raise FileNotFoundError(f"{raw}: no such file or directory")
+    if not files:
+        raise OSError("no files to scan")
     return files
 
 
-def scan(files: List[Path], pii: bool, min_entropy: float, write: bool) -> Dict[str, object]:
+def scan(files: List[Path], pii: bool, min_entropy: float, out_dir: "Path | None") -> Dict[str, object]:
     """Scan files, optionally write redacted copies, and build the report."""
     rules = RULES + (PII_RULES if pii else [])
     findings: List[Dict[str, object]] = []
     written: List[str] = []
+    lines_read = 0
     for path in files:
-        try:
-            text = path.read_text(encoding="utf-8", errors="replace")
-        except OSError as exc:
-            raise OSError(f"{path}: {exc}") from exc
+        text = read_text(path)
+        lines_read += len(text.splitlines())
         out_lines = []
         in_key_block = False
         for no, line in enumerate(text.splitlines(), 1):
@@ -126,16 +156,18 @@ def scan(files: List[Path], pii: bool, min_entropy: float, write: bool) -> Dict[
             spans = scan_line(line, rules, min_entropy)
             for kind, sev, s, e in spans:
                 findings.append({"file": str(path), "line": no, "kind": kind,
-                                 "severity": sev, "preview": mask(line[s:e])})
+                                 "severity": sev, "preview": mask(line[s:e]),
+                                 "context": redact_line(line, spans).strip()[:140], "fix": FIXES[kind]})
                 if kind == "private-key-block":
                     in_key_block = True
             out_lines.append(redact_line(line, spans) if spans else line)
-        if write:
-            target = path.with_name(path.stem + ".redacted" + path.suffix)
+        if out_dir is not None:
+            out_dir.mkdir(parents=True, exist_ok=True)
+            target = out_dir / (path.stem + ".redacted" + path.suffix)
             target.write_text("\n".join(out_lines) + "\n", encoding="utf-8")
             written.append(str(target))
     by_sev = {s: sum(f["severity"] == s for f in findings) for s in ("high", "medium", "low")}
-    return {"files_scanned": len(files), "findings": findings, "by_severity": by_sev,
+    return {"files_scanned": len(files), "lines_scanned": lines_read, "findings": findings, "by_severity": by_sev,
             "redacted_copies": written, "verdict": "UNSAFE TO SHARE" if findings else "CLEAN"}
 
 
@@ -145,30 +177,43 @@ def output(report: Dict[str, object], fmt: str) -> None:
         print(json.dumps(report, indent=2))
         return
     sev = report["by_severity"]
-    print(f"Scanned {report['files_scanned']} file(s): {report['verdict']}")
+    print(f"Scanned {report['files_scanned']} file(s), {report['lines_scanned']} line(s): {report['verdict']}")
     print(f"  high {sev['high']}  medium {sev['medium']}  low {sev['low']}")
     for f in report["findings"]:
         print(f"  [{f['severity'].upper():6}] {f['file']}:{f['line']}  {f['kind']:<20} {f['preview']}")
+        print(f"           line: {f['context']}")
+        print(f"           fix:  {f['fix']}")
     for path in report["redacted_copies"]:
         print(f"Redacted copy written: {path}")
     if report["findings"] and not report["redacted_copies"]:
-        print("Re-run with --write-redacted, review the copy by eye, and share only that.")
+        print("Next: re-run with --out-dir redacted, read the copy by eye, and share only that; rotate any high-severity credential.")
 
 
 def main() -> None:
     """Parse arguments, scan inputs, and exit with the gate result."""
     p = argparse.ArgumentParser(description="Find and redact secrets in logs before sharing them.")
-    p.add_argument("--paths", nargs="+", required=True, help="files or directories to scan")
+    p.add_argument("paths_pos", nargs="*", metavar="PATH", help="files or directories to scan")
+    p.add_argument("--paths", nargs="+", default=[], help="files or directories to scan (same as positional)")
     p.add_argument("--pii", action="store_true", help="also flag email addresses and IPv4 addresses")
     p.add_argument("--min-entropy", type=float, default=4.3,
                    help="bits/char above which a 32+ char blob is flagged (default 4.3)")
-    p.add_argument("--write-redacted", action="store_true", help="write <name>.redacted<ext> beside each file")
+    p.add_argument("--out-dir", help="write <name>.redacted<ext> copies into this directory")
+    p.add_argument("--write-redacted", action="store_true",
+                   help="write redacted copies into ./redacted (or --out-dir)")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     p.add_argument("--format", choices=("text", "json"), default="text", help="output format (default text)")
     args = p.parse_args()
+    if args.json:
+        args.format = "json"
+    paths = args.paths_pos + args.paths
+    if not paths:
+        print("error: give at least one file or directory to scan", file=sys.stderr)
+        sys.exit(2)
+    out_dir = Path(args.out_dir) if args.out_dir else (Path("redacted") if args.write_redacted else None)
     try:
-        report = scan(collect(args.paths), args.pii, args.min_entropy, args.write_redacted)
-    except (OSError, FileNotFoundError) as exc:
-        print(f"error: cannot read input: {exc}", file=sys.stderr)
+        report = scan(collect(paths), args.pii, args.min_entropy, out_dir)
+    except OSError as exc:
+        print(f"error: cannot scan input: {exc}", file=sys.stderr)
         sys.exit(2)
     output(report, args.format)
     sys.exit(1 if report["findings"] else 0)

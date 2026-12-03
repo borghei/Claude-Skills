@@ -110,7 +110,7 @@ The **infrastructure-compliance-auditor** skill provides Vanta-level automated c
 
 ## Compliance Agent
 
-The **cs-compliance-auditor** agent (`agents/compliance/cs-compliance-auditor.md`) orchestrates all 20 compliance skills for comprehensive multi-framework audits. It:
+The **cs-compliance-officer** agent (`ra-qm-team/agents/cs-compliance-officer.md`) preloads the compliance-readiness, SOC 2, GDPR and EU AI Act skills for gap assessments and audit prep, citing a control ID for every finding. It:
 
 1. **Identifies applicable frameworks** based on industry, region, data types, and company size
 2. **Scans infrastructure** (code, configs, cloud, DNS, TLS, access controls)
@@ -126,7 +126,7 @@ The **cs-compliance-auditor** agent (`agents/compliance/cs-compliance-auditor.md
 3. GDPR Compliance Check → gdpr-dsgvo-expert
 4. ISO 27001 Gap Analysis → information-security-manager-iso27001
 5. Cross-Framework Control Mapping → nist-csf-specialist
-6. Remediation Planning → cs-compliance-auditor (agent)
+6. Remediation Planning → cs-compliance-officer (agent)
 ```
 
 ### Workflow 2: Medical Device Development (MDR + FDA + ISO 13485)
@@ -213,7 +213,7 @@ The **cs-compliance-auditor** agent (`agents/compliance/cs-compliance-auditor.md
 
 ## Additional Resources
 
-- **Compliance Agent:** `agents/compliance/cs-compliance-auditor.md`
+- **Compliance Agent:** `ra-qm-team/agents/cs-compliance-officer.md`
 - **Main Documentation:** `../CLAUDE.md`
 - **Standards Library:** `../standards/`
 

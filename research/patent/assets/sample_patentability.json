@@ -1,0 +1,15 @@
+{
+  "invention_title": "Adaptive cache eviction using learned reuse distance",
+  "novel_elements": ["learned reuse-distance predictor", "per-tenant eviction budget", "online retraining on cache misses"],
+  "closest_prior_art": [
+    {"reference": "Lee 2019", "discloses_elements": ["learned reuse-distance predictor"], "publication_date": "2019-05-02"},
+    {"reference": "Ortiz 2021", "discloses_elements": ["learned reuse-distance predictor"], "publication_date": "2021-11-30"}
+  ],
+  "filing_jurisdiction": "EP",
+  "filing_date": "2027-02-15",
+  "subject_matter_category": "system",
+  "would_be_obvious_to_skilled_artisan": false,
+  "useful_for_stated_purpose": true,
+  "specification_enables_construction": true,
+  "long_felt_need_evidence": "medium"
+}

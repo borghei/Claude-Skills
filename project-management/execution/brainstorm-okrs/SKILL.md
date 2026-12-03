@@ -6,7 +6,7 @@ description: >
   before they are committed, or when KRs read like a task list.
 license: MIT + Commons Clause
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   author: borghei
   category: project-management
   domain: pm-execution
@@ -60,9 +60,33 @@ python3 project-management/execution/brainstorm-okrs/scripts/okr_validator.py \
 3. Revise any set below the threshold (default 80, the tool's "Strong" line) and re-run. The score checks structure: numbers in the objective, KR count, a metric and target on each KR, task verbs ("launch", "build") in KR position. It cannot judge whether the goal is the right one, so read each passing set against the theme yourself.
 4. **Done when** the validator exits 0 and the team states a 60-70% confidence for each KR.
 
-`--threshold N` changes the bar; `--format json` for pipelines; `--demo` runs the built-in mix.
+`--threshold N` changes the bar; `--format json` (alias `--json`) for pipelines; `--demo` runs a built-in mix and labels it `DEMO DATA`.
 
-**Exit codes:** 0 every set scores at or above the threshold, 1 at least one below (`assets/sample_okrs.json` exits 1 by design: "Increase revenue by 25%" with two task KRs scores 75), 2 missing file, invalid JSON or wrong shape.
+Mark the KR that guards against gaming with `"counter_metric": true` (or word it with "while", "hold", "at most", "no increase"); a set with no counter-metric is an error. Every finding quotes the input and gives a fix.
+
+Real output (`assets/sample_okrs.json`, set 2, excerpt):
+
+```text
+--- OKR Set 2 (Score: 60/100) ---
+Objective: "Increase revenue by 25%"
+    [WARN]  Objective contains numbers (internal heuristic: objectives are qualitative).
+           input: "Increase revenue by 25%"
+           fix:   Remove the number from the objective and put it in a key result ...
+    [ERROR] No counter-metric found (a KR that would expose gaming the others).
+...
+Read: 3 OKR set(s), 8 key result(s).
+FIX 1 of 3 set(s)
+```
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | every set scores at or above the threshold and has no error-level finding |
+| 1 | a set is below the threshold or has an error (non-numeric target, duplicate KRs, no counter-metric, objective under 5 words); `assets/sample_okrs.json` exits 1 by design |
+| 2 | missing file, invalid JSON or wrong shape (`assets/sample_okrs_malformed.json`) |
+
+The score is a structural heuristic, capped at 60 when any error is present.
 
 ## Anti-Patterns
 
@@ -89,6 +113,8 @@ Nine more, each with a bad and a good example: `references/red-flags.md`.
 |---|---|
 | `scripts/okr_validator.py` | Structural OKR scorer and gate |
 | `assets/sample_okrs.json` | Three sets incl. a flawed one (exit 1) |
+| `assets/sample_okrs_malformed.json` | Wrong shape (exit 2) |
+| `assets/contract.json` | Contract runs for the checker |
 | `assets/sample_okrs_clean.json` | Two strong sets (exit 0) |
 | `assets/okr_template.md` | OKR document and quarterly review template |
 | `examples/q3-okrs-shared-dashboards-launch.md` | Worked quarter |

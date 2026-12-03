@@ -3,7 +3,8 @@ name: marketing-analyst
 description: >
   Marketing analytics covering campaign analysis, attribution and marketing mix
   modeling, ROI measurement, and performance reporting. Use when analyzing
-  campaign ROI, comparing attribution models, or optimizing budget allocation.
+  campaign ROI, comparing attribution models, judging channel efficiency from a
+  spend/revenue file, checking cohort retention, or forecasting leads and revenue.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -41,7 +42,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### Acquisition Metrics
 
-| Metric | Formula | Benchmark |
+| Metric | Formula | Rule of thumb (heuristic, not a sourced benchmark; use your own history) |
 |--------|---------|-----------|
 | CPL | Spend / Leads | Varies by industry |
 | CAC | S&M Spend / New Customers | LTV/CAC > 3:1 |
@@ -50,7 +51,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### Engagement Metrics
 
-| Metric | Formula | Benchmark |
+| Metric | Formula | Rule of thumb (heuristic, not a sourced benchmark; use your own history) |
 |--------|---------|-----------|
 | Engagement Rate | Engagements / Impressions | 1-5% |
 | CTR | Clicks / Impressions | 0.5-2% |
@@ -59,7 +60,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### Retention Metrics
 
-| Metric | Formula | Benchmark |
+| Metric | Formula | Rule of thumb (heuristic, not a sourced benchmark; use your own history) |
 |--------|---------|-----------|
 | Churn Rate | Lost Customers / Total | < 5% monthly |
 | NRR | (MRR - Churn + Expansion) / MRR | > 100% |
@@ -128,6 +129,8 @@ def calculate_attribution(touchpoints, model='position'):
 
 ## Example: Campaign Analysis Report
 
+Illustrative layout only. All numbers below are made up to show the format; they are not tool output.
+
 ```markdown
 # Campaign Analysis: Q1 2026 Product Launch
 
@@ -156,6 +159,8 @@ Email delivers lowest CPL ($13) and strong pipeline. Recommend shifting
 
 ## Budget Optimization Framework
 
+Illustrative layout only. The percentages and ROI multiples are made-up placeholders, not tool output or benchmarks; run `scripts/channel_mix_optimizer.py` on your own data for real figures.
+
 ```
 Budget Allocation Recommendation
   Channel        Current    Optimal    Change    Expected ROI
@@ -166,39 +171,30 @@ Budget Allocation Recommendation
   Content        10%        12%        +2%       5.2x
   Events         10%        8%         -2%       2.2x
 
-  Projected Impact: +15% pipeline with same budget
+  Projected Impact: <computed from your data>
 ```
 
 ## A/B Test Statistical Analysis
 
 ```python
-from scipy import stats
-import numpy as np
+import math
 
 def analyze_ab_test(control_conv, control_total, treatment_conv, treatment_total, alpha=0.05):
-    """Analyze A/B test for statistical significance.
+    """Two-proportion z-test (standard library only).
 
-    Example:
-        >>> result = analyze_ab_test(150, 5000, 195, 5000)
-        >>> result['significant']
-        True
-        >>> f"{result['lift_pct']:.1f}%"
-        '30.0%'
+    >>> r = analyze_ab_test(150, 5000, 195, 5000)
+    >>> r['significant'], round(r['lift_pct'], 1)
+    (True, 30.0)
     """
     p_c = control_conv / control_total
     p_t = treatment_conv / treatment_total
     p_pool = (control_conv + treatment_conv) / (control_total + treatment_total)
-    se = np.sqrt(p_pool * (1 - p_pool) * (1/control_total + 1/treatment_total))
+    se = math.sqrt(p_pool * (1 - p_pool) * (1 / control_total + 1 / treatment_total))
     z = (p_t - p_c) / se
-    p_value = 2 * (1 - stats.norm.cdf(abs(z)))
-
-    return {
-        'control_rate': p_c,
-        'treatment_rate': p_t,
-        'lift_pct': ((p_t - p_c) / p_c) * 100,
-        'p_value': p_value,
-        'significant': p_value < alpha,
-    }
+    p_value = math.erfc(abs(z) / math.sqrt(2))  # two-sided
+    return {'control_rate': p_c, 'treatment_rate': p_t,
+            'lift_pct': (p_t - p_c) / p_c * 100, 'p_value': p_value,
+            'significant': p_value < alpha}
 ```
 
 ---
@@ -240,8 +236,49 @@ def analyze_ab_test(control_conv, control_total, treatment_conv, treatment_total
 
 ## Scripts
 
-| Script | Purpose | Usage |
-|--------|---------|-------|
-| `scripts/channel_mix_optimizer.py` | Analyze channel performance and recommend optimal budget allocation | `python scripts/channel_mix_optimizer.py channels.json --budget 100000 --demo` |
-| `scripts/cohort_analyzer.py` | Analyze user retention by cohort, identify trends and best/worst performers | `python scripts/cohort_analyzer.py cohort_data.json --demo` |
-| `scripts/marketing_forecast_generator.py` | Generate marketing forecasts using linear, growth rate, and ensemble methods | `python scripts/marketing_forecast_generator.py historical.json --periods 6` |
+Three stdlib-only tools read your JSON, judge it, and exit non-zero when something needs action. Each takes a file (positional or `--input`), `--format text|json` (`--json` is an alias) and `--demo` (labelled `DEMO DATA`). Ready-made inputs are in `assets/`.
+
+| Script | Input | What it judges |
+|--------|-------|----------------|
+| `scripts/channel_mix_optimizer.py` | channels: name, spend, revenue (+ leads, customers, clicks, impressions) | Channels losing money, far below or above blended ROAS; proposes a capped same-total reallocation |
+| `scripts/cohort_analyzer.py` | cohorts: name, initial_users, retention list | Cohorts worse than the oldest at the same period, retention that rises, cohorts with too few periods |
+| `scripts/marketing_forecast_generator.py` | period list or `{metric: [numbers]}` | Ensemble forecast plus hold-out backtest error, noise, short history |
+
+Real run:
+
+```bash
+python3 scripts/channel_mix_optimizer.py assets/flawed_channels.json
+```
+
+```
+FIX 2 issue(s)
+Read 4 channels | spend 77,000 | revenue 339,000 | blended ROAS 4.4x
+...
+2. [revenue below spend] Display: spend 15,000, revenue 9,000, ROAS 0.60x
+   Rule: ROAS < 1.0x (break-even on attributed revenue; internal heuristic)
+   Fix: Cut Display by 20% (3,000) now and re-test; ...
+Projected revenue 360,616 (+6.4%) - treat as an estimate; run the shift as a test.
+```
+
+Other commands:
+
+```bash
+python3 scripts/cohort_analyzer.py assets/flawed_cohorts.json
+python3 scripts/marketing_forecast_generator.py assets/sample_history.json --periods 6 --metric leads
+python3 scripts/channel_mix_optimizer.py assets/sample_channels.json --budget 120000 --max-shift 0.1 --format json
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings |
+| 1 | Findings to act on (each quotes your value, the rule, and a fix) |
+| 2 | Unusable input: missing file, invalid JSON, wrong shape, non-numeric or negative values, too few periods. One-line message on stderr |
+
+### Honesty notes
+
+- Thresholds (ROAS vs blended, 15% cohort gap, 20% backtest error, 25% noise) are internal heuristics, printed with each finding. Tune them to your own history.
+- Projected revenue in the optimizer assumes revenue scales with spend^0.7 (`--elasticity`); it is an estimate, not a measurement. Run the reallocation as a test.
+- Forecast weights (0.4 / 0.4 / 0.2) are fixed heuristics. The backtest error is the number to trust; if it is high, the forecast says so and tells you to use a flat baseline.
+- Missing metrics are reported as missing, never scored as zero.

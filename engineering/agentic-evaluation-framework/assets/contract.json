@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/rubric_scorer.py",
+      "args": [
+        "assets/sample_rubric_scores.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/rubric_scorer.py",
+      "args": [
+        "assets/flawed_rubric_scores.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/rubric_scorer.py",
+      "args": [
+        "assets/malformed_rubric_scores.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/rubric_scorer.py",
+      "args": [
+        "assets/flawed_rubric_scores.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/pairwise_ranking.py",
+      "args": [
+        "assets/sample_pairwise_matches.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/pairwise_ranking.py",
+      "args": [
+        "assets/flawed_pairwise_matches.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/pairwise_ranking.py",
+      "args": [
+        "assets/malformed_pairwise_matches.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/pairwise_ranking.py",
+      "args": [
+        "assets/flawed_pairwise_matches.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

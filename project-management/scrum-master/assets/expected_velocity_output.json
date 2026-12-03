@@ -1,4 +1,10 @@
 {
+  "verdict": "PASS",
+  "data_read": {
+    "sprints_in_file": 6,
+    "sprints_used": 6,
+    "skipped": []
+  },
   "summary": {
     "total_sprints": 6,
     "velocity_stats": {
@@ -15,6 +21,7 @@
       "sprints_over_committed": 2
     },
     "scope_change_analysis": {
+      "sprints_with_scope_data": 6,
       "average_scope_change": 0.22586752619361317,
       "scope_change_volatility": 0.1828476660567787
     },
@@ -69,17 +76,23 @@
     "historical_sprints_used": 6,
     "mean_velocity": 20.166666666666668,
     "velocity_std_dev": 2.6394443859772205,
+    "seed": 42,
+    "model": "normal distribution on the last 6 velocities (heuristic)",
     "forecasted_totals": {
-      "50%": 121.00756172377734,
-      "70%": 124.35398229685968,
-      "85%": 127.68925669583572,
-      "95%": 131.66775744677182
+      "50%": 121.0525505080667,
+      "70%": 117.67136523414563,
+      "85%": 114.2634315249887,
+      "95%": 110.37146079377345
     },
     "average_per_sprint": 20.166666666666668,
     "expected_total": 121.0
   },
+  "next_commitment": {
+    "points": 17.0,
+    "confidence": "85% chance to deliver at least this many points",
+    "basis": "normal distribution on the last 6 velocities (heuristic)"
+  },
   "anomalies": [],
-  "recommendations": [
-    "Good velocity stability. Continue current practices."
-  ]
+  "findings": [],
+  "next_actions": []
 }

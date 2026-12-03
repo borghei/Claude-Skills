@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/aims_readiness_checker.py",
+      "args": [
+        "assets/sample_aims_profile.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/aims_readiness_checker.py",
+      "args": [
+        "assets/flawed_aims_profile.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/aims_readiness_checker.py",
+      "args": [
+        "assets/malformed_aims_profile.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/aims_readiness_checker.py",
+      "args": [
+        "assets/flawed_aims_profile.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/ai_impact_assessor.py",
+      "args": [
+        "assets/sample_ai_system.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ai_impact_assessor.py",
+      "args": [
+        "assets/flawed_ai_system.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ai_impact_assessor.py",
+      "args": [
+        "assets/malformed_ai_system.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ai_impact_assessor.py",
+      "args": [
+        "assets/flawed_ai_system.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/ai_impact_assessor.py",
+      "args": [
+        "assets/flawed_ai_system.json",
+        "--format",
+        "markdown"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/aims_readiness_checker.py",
+      "args": [
+        "--template"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

@@ -10,8 +10,11 @@ that cost more than the decision is worth, are surfaced explicitly rather than
 being ranked low and quietly funded anyway.
 
 Stdlib only. Deterministic. Text (default) or JSON output.
+Exit codes: 0 clean, 1 findings (fail or warn), 2 unusable input.
+The reversibility multipliers are internal heuristics, not published figures.
 
 Usage:
+    python3 portfolio_prioritizer.py portfolio.json
     python3 portfolio_prioritizer.py --input portfolio.json
     python3 portfolio_prioritizer.py --input portfolio.json --format json
     python3 portfolio_prioritizer.py --input portfolio.json --budget 400000
@@ -33,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any
@@ -50,23 +54,30 @@ REVERSIBILITY_MULTIPLIER = {
 CONCENTRATION_WARN = 0.40
 
 
-def score_study(study: dict[str, Any]) -> dict[str, Any]:
+def score_study(study: Any) -> dict[str, Any]:
     """Compute expected decision value and value per unit cost for one study."""
+    if not isinstance(study, dict):
+        raise ValueError("every study must be an object")
     study_id = str(study.get("id", "?"))
-    cost = float(study.get("cost", 0) or 0)
+    for key in ("cost", "decision_value", "probability_changes_decision",
+                "decision_reversibility", "months_to_answer"):
+        if key not in study:
+            raise ValueError(f"study {study_id}: missing '{key}'")
+    cost = _num(study["cost"], f"study {study_id} cost")
     if cost <= 0:
         raise ValueError(f"study {study_id}: cost must be a positive number")
 
-    decision_value = float(study.get("decision_value", 0) or 0)
+    decision_value = _num(study["decision_value"], f"study {study_id} decision_value")
     if decision_value < 0:
         raise ValueError(f"study {study_id}: decision_value cannot be negative")
 
-    p_change = float(study.get("probability_changes_decision", 0) or 0)
+    p_change = _num(study["probability_changes_decision"],
+                    f"study {study_id} probability_changes_decision")
     if not 0 <= p_change <= 1:
         raise ValueError(
             f"study {study_id}: probability_changes_decision must be in [0, 1]")
 
-    reversibility = str(study.get("decision_reversibility", "costly")).lower()
+    reversibility = str(study["decision_reversibility"]).lower()
     if reversibility not in REVERSIBILITY_MULTIPLIER:
         raise ValueError(
             f"study {study_id}: decision_reversibility '{reversibility}'; expected "
@@ -74,14 +85,16 @@ def score_study(study: dict[str, Any]) -> dict[str, Any]:
 
     # Expected value of the information: the decision value at stake, weighted
     # by the chance the study actually changes the choice, discounted by how
-    # cheaply a wrong choice could be undone anyway.
+    # cheaply a wrong choice could be undone anyway (multipliers are heuristics).
     expected_value = (decision_value * p_change
                       * REVERSIBILITY_MULTIPLIER[reversibility])
 
     # A study that lands after the decision has to be made buys nothing.
-    months = float(study.get("months_to_answer", 0) or 0)
+    months = _num(study["months_to_answer"], f"study {study_id} months_to_answer")
     deadline = study.get("decision_deadline_months")
-    too_late = deadline is not None and months > float(deadline)
+    deadline_n = (_num(deadline, f"study {study_id} decision_deadline_months")
+                  if deadline is not None else None)
+    too_late = deadline_n is not None and months > deadline_n
     if too_late:
         expected_value = 0.0
 
@@ -97,6 +110,7 @@ def score_study(study: dict[str, Any]) -> dict[str, Any]:
         "probability_changes_decision": p_change,
         "reversibility": reversibility,
         "months_to_answer": months,
+        "decision_deadline_months": deadline_n,
         "expected_decision_value": round(expected_value, 2),
         "value_per_unit_cost": round(expected_value / cost, 2),
         "net_value": round(expected_value - cost, 2),
@@ -134,74 +148,100 @@ def allocate(scored: list[dict[str, Any]], budget: float) -> dict[str, Any]:
 
 def review(scored: list[dict[str, Any]], allocation: dict[str, Any],
            budget: float) -> list[dict[str, str]]:
-    """Flag portfolio-level problems that ranking alone does not surface."""
+    """Flag portfolio-level problems that ranking alone does not surface.
+
+    Reversibility multipliers and the concentration limit are internal
+    heuristics, not published benchmarks.
+    """
     findings: list[dict[str, str]] = []
+    by_id = {s["id"]: s for s in scored}
 
-    already = [s["id"] for s in scored if s["decision_already_made"]]
-    if already:
-        findings.append({"severity": "fail", "message":
-                         f"studies informing decisions already made: {already} — "
-                         "these are documentation, not research; cut them"})
-
-    late = [s["id"] for s in scored if s["arrives_too_late"]]
-    if late:
-        findings.append({"severity": "fail", "message":
-                         f"studies answering after the decision deadline: {late} — "
-                         "compress the method or accept the decision goes unevidenced"})
-
-    upside_down = [s["id"] for s in scored
-                   if s["expected_decision_value"] < s["cost"]
-                   and not s["decision_already_made"] and not s["arrives_too_late"]]
-    if upside_down:
-        findings.append({"severity": "fail", "message":
-                         f"studies costing more than their expected decision value: "
-                         f"{upside_down} — the evidence is not worth what it costs"})
-
-    reversible = [s["id"] for s in scored if s["reversibility"] == "sprint"]
-    if reversible:
-        findings.append({"severity": "warn", "message":
-                         f"studies on sprint-reversible decisions: {reversible} — ship "
-                         "an experiment instead; it is faster and yields better evidence"})
+    for s in scored:
+        if s["decision_already_made"]:
+            findings.append({"severity": "fail", "message":
+                             f"{s['id']} '{s['name']}' (cost {s['cost']:,.0f}) informs "
+                             "a decision already made",
+                             "fix": f"cut {s['id']} from the portfolio or re-label it "
+                             "as documentation"})
+    for s in scored:
+        if s["arrives_too_late"]:
+            findings.append({"severity": "fail", "message":
+                             f"{s['id']} answers in {s['months_to_answer']:g} months, "
+                             f"after the {s['decision_deadline_months']:g}-month "
+                             "decision deadline",
+                             "fix": f"compress {s['id']} to under "
+                             f"{s['decision_deadline_months']:g} months (cheaper "
+                             "method) or accept the decision goes unevidenced"})
+    for s in scored:
+        if (s["expected_decision_value"] < s["cost"] and not s["decision_already_made"]
+                and not s["arrives_too_late"]):
+            findings.append({"severity": "fail", "message":
+                             f"{s['id']} costs {s['cost']:,.0f} but its expected "
+                             f"decision value is {s['expected_decision_value']:,.0f}",
+                             "fix": f"cut {s['id']}, or find a method costing under "
+                             f"{s['expected_decision_value']:,.0f}"})
+    for s in scored:
+        if s["reversibility"] == "sprint":
+            findings.append({"severity": "warn", "message":
+                             f"{s['id']} informs a sprint-reversible decision "
+                             f"(cost {s['cost']:,.0f})",
+                             "fix": f"ship {s['id']} as an experiment instead; it is "
+                             "faster and yields better evidence"})
+    for s in scored:
+        if s["decision_deadline_months"] is None and not s["decision_already_made"]:
+            findings.append({"severity": "warn", "message":
+                             f"{s['id']} has no decision_deadline_months; lateness "
+                             "was not checked",
+                             "fix": f"add decision_deadline_months to {s['id']}"})
 
     total_cost = sum(s["cost"] for s in scored)
     if total_cost > budget:
         findings.append({"severity": "warn", "message":
                          f"portfolio asks {total_cost:,.0f} against a budget of "
-                         f"{budget:,.0f} — {allocation['budget_used'] / budget:.0%} "
-                         "of budget allocated to the highest-value subset"})
+                         f"{budget:,.0f}; {allocation['budget_used'] / budget:.0%} of "
+                         "budget is allocated to the highest-value subset",
+                         "fix": "drop the deferred studies or raise the budget by "
+                         f"{total_cost - budget:,.0f}"})
 
-    funded_studies = [s for s in scored if s["id"] in allocation["funded"]]
-    if funded_studies and allocation["budget_used"] > 0:
+    funded_studies = [by_id[i] for i in allocation["funded"]]
+    if len(funded_studies) > 1 and allocation["budget_used"] > 0:
         top = max(funded_studies, key=lambda s: s["cost"])
         share = top["cost"] / allocation["budget_used"]
         if share > CONCENTRATION_WARN:
             findings.append({"severity": "warn", "message":
-                             f"{top['id']} consumes {share:.0%} of allocated spend — "
-                             "a single study carrying the portfolio means one delay "
-                             "stalls all evidence delivery"})
+                             f"{top['id']} consumes {share:.0%} of allocated spend "
+                             f"(limit {CONCENTRATION_WARN:.0%}, internal heuristic)",
+                             "fix": f"stage {top['id']} with a go/no-go gate so one "
+                             "delay does not stall all evidence delivery"})
 
-    unfunded_valuable = [s["id"] for s in scored
-                         if s["fundable"] and s["id"] in allocation["deferred"]]
-    if unfunded_valuable:
-        findings.append({"severity": "warn", "message":
-                         f"value-positive studies left unfunded: {unfunded_valuable} — "
-                         "these are the case for a budget increase"})
+    for sid in allocation["deferred"]:
+        s = by_id[sid]
+        if s["fundable"]:
+            findings.append({"severity": "warn", "message":
+                             f"{sid} is value-positive (expected value "
+                             f"{s['expected_decision_value']:,.0f} vs cost "
+                             f"{s['cost']:,.0f}) but left unfunded",
+                             "fix": f"use {sid} as the case for a budget increase of "
+                             f"at least {s['cost']:,.0f}"})
 
     return findings
 
 
 def analyse(payload: dict[str, Any], budget_override: float | None = None) -> dict[str, Any]:
     """Score every study, allocate the budget, and review the portfolio."""
-    studies = payload.get("studies") or []
-    if not studies:
+    studies = payload.get("studies")
+    if not isinstance(studies, list) or not studies:
         raise ValueError("payload must contain a non-empty 'studies' list")
-    budget = float(budget_override
-                   if budget_override is not None
-                   else payload.get("available_budget", 0) or 0)
+    budget = _num(budget_override if budget_override is not None
+                  else payload.get("available_budget", 0), "available_budget")
     if budget <= 0:
         raise ValueError("available_budget must be positive (or pass --budget)")
 
     scored = [score_study(s) for s in studies]
+    ids = [s["id"] for s in scored]
+    dupes = sorted({i for i in ids if ids.count(i) > 1})
+    if dupes:
+        raise ValueError(f"duplicate study ids: {dupes}")
     allocation = allocate(scored, budget)
     findings = review(scored, allocation, budget)
 
@@ -222,7 +262,7 @@ def render_text(r: dict[str, Any]) -> str:
     a = r["allocation"]
     lines = [f"Research portfolio — {r['portfolio']}",
              f"Budget: {r['available_budget']:,.0f} {cur} | "
-             f"Studies: {r['study_count']}", "",
+             f"Read {r['study_count']} studies.", "",
              f"  {'ID':5} {'COST':>10} {'EDV':>12} {'EDV/COST':>9} "
              f"{'NET':>12} {'FUND':>5}  NAME"]
     for s in r["studies"]:
@@ -237,10 +277,7 @@ def render_text(r: dict[str, Any]) -> str:
     lines.append(f"Budget used {a['budget_used']:,.0f} of {r['available_budget']:,.0f} "
                  f"{cur} | expected value captured {a['expected_value_captured']:,.0f} {cur}")
     lines.append("")
-    fails = sum(1 for f in r["findings"] if f["severity"] == "fail")
-    lines.append(f"Findings: {fails} fail, {len(r['findings']) - fails} warn")
-    for f in sorted(r["findings"], key=lambda x: 0 if x["severity"] == "fail" else 1):
-        lines.append(f"  [{f['severity'].upper():4}] {f['message']}")
+    lines.extend(render_findings(r["findings"]))
     return "\n".join(lines)
 
 
@@ -251,43 +288,108 @@ def parse_args() -> argparse.Namespace:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
-    parser.add_argument("--input", required=True, help="Path to the JSON portfolio")
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT",
+                        help="Path to the JSON portfolio (or use --input)")
+    parser.add_argument("--input", dest="input_opt", help="Path to the JSON portfolio")
     parser.add_argument("--budget", type=float,
                         help="Override the available_budget in the payload")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="Output format; text is the default")
+    parser.add_argument("--json", action="store_true",
+                        help="Alias for --format json")
     parser.add_argument("--output", help="Write output to this file instead of stdout")
-    parser.add_argument("--strict", action="store_true",
-                        help="Exit non-zero if any finding has severity 'fail'")
-    return parser.parse_args()
+    args = parser.parse_args()
+    args.input = args.input_opt or args.input_pos
+    if not args.input:
+        parser.error("an input file is required (positional or --input)")
+    if args.json:
+        args.format = "json"
+    return args
+
+
+def _load(path: str) -> Any:
+    """Read the JSON input; exit 2 with a one-line message when unusable."""
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"error: cannot read input '{path}': {exc}", file=sys.stderr)
+        raise SystemExit(2)
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        print(f"error: input is not valid JSON: {exc}", file=sys.stderr)
+        raise SystemExit(2)
+    if not isinstance(data, dict):
+        print("error: input must be a JSON object", file=sys.stderr)
+        raise SystemExit(2)
+    return data
+
+
+def _verdict(findings: list[dict[str, str]]) -> tuple[str, int]:
+    """One verdict line and the matching exit code (1 when any fail/warn)."""
+    act = [f for f in findings if f["severity"] in ("fail", "warn")]
+    if not act:
+        return "PASS", 0
+    return f"FIX {len(act)} issue{'s' if len(act) != 1 else ''}", 1
+
+def render_findings(findings: list[dict[str, str]]) -> list[str]:
+    """Render findings with their fixes, a verdict and at most three next actions."""
+    order = {"fail": 0, "warn": 1, "info": 2}
+    ranked = sorted(findings, key=lambda x: order.get(x["severity"], 9))
+    verdict, _ = _verdict(findings)
+    out = [f"Findings: {sum(1 for f in findings if f['severity'] == 'fail')} fail, "
+           f"{sum(1 for f in findings if f['severity'] == 'warn')} warn"]
+    for f in ranked:
+        out.append(f"  [{f['severity'].upper():4}] {f['message']}")
+        if f.get("fix"):
+            out.append(f"         fix: {f['fix']}")
+    actions = [f["fix"] for f in ranked if f["severity"] in ("fail", "warn") and f.get("fix")][:3]
+    if actions:
+        out.append("")
+        out.append("Next actions:")
+        out.extend(f"  {i}. {a}" for i, a in enumerate(actions, 1))
+    out.append("")
+    out.append(verdict)
+    return out
+
+def _num(value: Any, label: str) -> float:
+    """Parse a finite number or raise ValueError naming the field and value."""
+    if isinstance(value, bool) or value is None:
+        raise ValueError(f"{label} must be a number, got {value!r}")
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{label} must be a number, got {value!r}") from None
+    if not math.isfinite(number):
+        raise ValueError(f"{label} must be a finite number, got {value!r}")
+    return number
 
 
 def main() -> int:
     """CLI entry point."""
     args = parse_args()
+    payload = _load(args.input)
     try:
-        payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
         report = analyse(payload, args.budget)
-        out = (json.dumps(report, indent=2) if args.format == "json"
-               else render_text(report))
+        findings = report["findings"]
+    except (ValueError, KeyError, TypeError, AttributeError, ZeroDivisionError) as exc:
+        print(f"error: invalid portfolio: {exc}", file=sys.stderr)
+        return 2
+    verdict, code = _verdict(findings)
+    if args.format == "json":
+        out = json.dumps({**report, "findings": findings, "verdict": verdict}, indent=2)
+    else:
+        out = render_text(report)
+    try:
         if args.output:
             Path(args.output).write_text(out, encoding="utf-8")
             print(f"wrote {args.output}", file=sys.stderr)
         else:
             print(out)
     except OSError as exc:
-        print(f"error: cannot read or write file: {exc}", file=sys.stderr)
-        return 1
-    except json.JSONDecodeError as exc:
-        print(f"error: --input is not valid JSON: {exc}", file=sys.stderr)
-        return 1
-    except (ValueError, KeyError, TypeError, ZeroDivisionError) as exc:
-        print(f"error: invalid portfolio: {exc}", file=sys.stderr)
-        return 1
-
-    if args.strict and any(f["severity"] == "fail" for f in report["findings"]):
-        return 1
-    return 0
+        print(f"error: cannot write --output '{args.output}': {exc}", file=sys.stderr)
+        return 2
+    return code
 
 
 if __name__ == "__main__":

@@ -1,0 +1,99 @@
+{
+  "competitors": [
+    {
+      "name": "Acme",
+      "scores": {
+        "features": 4,
+        "pricing": 3,
+        "ux_design": 4,
+        "performance": 4,
+        "documentation": 3,
+        "support": 4,
+        "integrations": 3,
+        "security": 4,
+        "scalability": 3,
+        "brand": 3,
+        "community": 2,
+        "innovation": 4
+      },
+      "evidence": {
+        "features": "Product tour lists 14 modules (fictional)",
+        "pricing": "Public page shows three tiers, annual discount (fictional)",
+        "ux_design": "Onboarding takes 4 steps in demo video (fictional)",
+        "performance": "Status page shows no incidents in 90 days (fictional)",
+        "documentation": "Docs have search and examples per endpoint (fictional)",
+        "support": "Chat and email listed, 24h target (fictional)",
+        "integrations": "Lists 30 connectors on integrations page (fictional)",
+        "security": "Trust page lists SOC 2 report on request (fictional)",
+        "scalability": "Case study mentions 500-seat rollout (fictional)",
+        "brand": "Mentioned in two analyst roundups (fictional)",
+        "community": "Small forum, about weekly posts (fictional)",
+        "innovation": "Changelog shows monthly releases (fictional)"
+      },
+      "you": true
+    },
+    {
+      "name": "Rivalo",
+      "scores": {
+        "features": 3,
+        "pricing": 4,
+        "ux_design": 3,
+        "performance": 4,
+        "documentation": 4,
+        "support": 3,
+        "integrations": 5,
+        "security": 4,
+        "scalability": 4,
+        "brand": 4,
+        "community": 4,
+        "innovation": 3
+      },
+      "evidence": {
+        "features": "Tour shows 9 modules, no workflow builder (fictional)",
+        "pricing": "Two tiers, per-seat, audit features gated (fictional)",
+        "ux_design": "Dense menus in demo video, 7 steps (fictional)",
+        "performance": "Status page shows two incidents last quarter (fictional)",
+        "documentation": "Docs are thorough but no examples (fictional)",
+        "support": "Email only on lower plan (fictional)",
+        "integrations": "Marketplace page lists a large catalogue (fictional)",
+        "security": "Trust page mentions SSO on top plan (fictional)",
+        "scalability": "Docs mention rate limits of 1000 req/min (fictional)",
+        "brand": "Heavy ad presence in search (fictional)",
+        "community": "Active Slack community linked in footer (fictional)",
+        "innovation": "Changelog shows two releases this year (fictional)"
+      }
+    },
+    {
+      "name": "Zeta",
+      "scores": {
+        "features": 2,
+        "pricing": 3,
+        "ux_design": 2,
+        "performance": 3,
+        "documentation": 2,
+        "support": 2,
+        "integrations": 2,
+        "security": 3,
+        "scalability": 2,
+        "brand": 2,
+        "community": 1,
+        "innovation": 3
+      },
+      "evidence": {
+        "features": "Docs list 6 core modules (fictional)",
+        "pricing": "Single flat plan, no free tier (fictional)",
+        "ux_design": "Plain UI, no onboarding in demo (fictional)",
+        "performance": "No public status page found (fictional)",
+        "documentation": "Docs are a single README (fictional)",
+        "support": "Community forum only (fictional)",
+        "integrations": "Lists 5 connectors, webhook only (fictional)",
+        "security": "No trust page found (fictional)",
+        "scalability": "No scale claims published (fictional)",
+        "brand": "Little visible presence (fictional)",
+        "community": "No community link found (fictional)",
+        "innovation": "Last release more than a year old (fictional)"
+      }
+    }
+  ],
+  "sample": true
+}

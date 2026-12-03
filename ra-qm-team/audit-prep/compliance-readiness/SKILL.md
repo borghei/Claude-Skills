@@ -1,10 +1,11 @@
 ---
 name: compliance-readiness
 description: >
-  Cross-framework compliance readiness orchestrator. Use when preparing for
-  multi-framework certification (SOC 2 + ISO 27001 + NIST CSF), building a
-  shared-evidence strategy, sequencing certifications, or mapping a control across
-  frameworks.
+  Cross-framework compliance readiness: scores readiness from a controls YAML you
+  fill in, finds shared evidence across frameworks, and builds a sequenced roadmap
+  from your current scores. Use when preparing for multi-framework certification
+  (SOC 2 + ISO 27001 + NIST CSF), building a shared-evidence strategy, sequencing
+  certifications, or mapping a control across frameworks.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -94,7 +95,7 @@ Which framework to pursue first?
 2. **Regulatory mandate** — what's required by law?
 3. **Time to certify** — SOC 2 Type I (3-6 mo) vs ISO 27001 (6-12 mo)
 4. **Shared-evidence opportunity** — frameworks that overlap (SOC 2 + ISO 27001)
-5. **Cost** — certification + ongoing surveillance
+5. **Cost** — get assessor quotes (no figures here)
 
 ---
 
@@ -182,10 +183,40 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick start
 
-1. **Score multi-framework readiness**: `python3 scripts/multi_framework_scorer.py --config controls.yaml`
-2. **Find shared evidence opportunities**: `python3 scripts/shared_evidence_finder.py --frameworks SOC2,ISO27001`
-3. **Generate roadmap**: `python3 scripts/readiness_roadmap_generator.py --target-frameworks SOC2,ISO27001,GDPR`
+1. **Score readiness** (from a YAML you mark yourself, see `assets/sample_controls.yaml`):
+   `python3 scripts/multi_framework_scorer.py assets/flawed_controls.yaml --frameworks SOC2,ISO27001`
+2. **Find shared evidence**: `python3 scripts/shared_evidence_finder.py --frameworks SOC2,ISO27001`
+3. **Generate a roadmap** from your current scores (JSON string or file, see `assets/sample_scores.json`):
+   `python3 scripts/readiness_roadmap_generator.py --target-frameworks SOC2_TYPE_I,ISO27001,GDPR --current-scores assets/sample_scores.json --start-date 2027-01-11`
 4. **Execute sprint** per [references/multi-framework-readiness-matrix.md](references/multi-framework-readiness-matrix.md)
+
+All three accept `--format text|json` (`--json` is an alias) and `--output FILE`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: scorer found no gaps; finder found shared controls; roadmap produced |
+| 1 | Findings: scorer has controls marked false or not stated; finder's frameworks share no catalogued control |
+| 2 | Unusable input (one-line message): unknown framework, missing/empty/malformed file, non-boolean control, missing or out-of-range score |
+
+The roadmap is a plan, so it only returns 0 or 2.
+
+### Example (real output, abridged)
+
+```
+$ python3 scripts/multi_framework_scorer.py assets/flawed_controls.yaml --frameworks SOC2,ISO27001
+FIX 7 gaps (13 framework-level findings)
+
+Read: 9 controls from assets/flawed_controls.yaml; frameworks SOC2, ISO27001
+
+| Framework | Score | Answered | Failed | Not stated |
+|---|---|---|---|---|
+| SOC2 | 55/100 | 9/11 | 4 | 2 |
+| ISO27001 | 54/100 | 9/12 | 4 | 3 |
+```
+
+Each gap quotes the control name, says whether it was marked false or not stated, and gives a concrete fix. Scores cover answered controls only; unanswered ones are listed, not counted as zero.
 
 ---
 
@@ -207,7 +238,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 |--------|---------|
 | `scripts/multi_framework_scorer.py` | Score readiness across multiple frameworks |
 | `scripts/shared_evidence_finder.py` | Identify shared controls; map evidence to frameworks |
-| `scripts/readiness_roadmap_generator.py` | Generate multi-framework readiness roadmap |
+| `scripts/readiness_roadmap_generator.py` | Sequenced roadmap from your scores (frameworks: SOC2_TYPE_I, SOC2_TYPE_II, ISO27001, NIST_CSF, GDPR, HIPAA, PCI_DSS, NIS2, DORA, ISO42001) |
 
 ---
 
@@ -217,7 +248,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 - Sequencing and shared-evidence strategy when two or more frameworks are pursued in parallel (SOC 2, ISO 27001, NIST CSF, GDPR, HIPAA, PCI-DSS, DORA, NIS2, ISO 42001)
 - Per-framework readiness scores and a cross-framework efficiency analysis from `multi_framework_scorer.py`
 - A shared-control catalog showing which evidence satisfies several frameworks at once from `shared_evidence_finder.py`
-- A quarter-by-quarter roadmap with milestones and cumulative cost estimates from `readiness_roadmap_generator.py`
+- A dated, sequenced roadmap with milestones, built from the scores you supply, from `readiness_roadmap_generator.py`
 - 16-week initial and 12-week surveillance sprint plans for SOC 2 plus ISO 27001
 
 **Out of Scope:**
@@ -227,15 +258,15 @@ Ask about the two or three inputs that matter most for this request, not the who
 - Configuring a GRC platform or collecting evidence automatically
 
 **Important Caveats:**
-- The scorer reads a YAML of controls you mark yourself, and the roadmap uses current scores you supply. Neither checks evidence.
-- Control mappings, weeks-to-certify and audit cost figures are fixed values built into the scripts. They are planning estimates, not auditor quotes, and can go stale as frameworks are revised.
+- The scorer reads a YAML of controls you mark yourself, and the roadmap requires a current score (0-100) for every target framework. Neither checks evidence.
+- Control mappings, requirement weights and weeks-to-certify are internal heuristics built into the scripts, not sourced from a standard or an audit firm, and can go stale as frameworks are revised. The roadmap deliberately gives no audit costs; get assessor quotes.
 - Whether an auditor accepts evidence from one framework for another is the auditor's decision. The output is not an attestation, certification or legal advice.
 
 ---
 
 ## References
 
-- [multi-framework-readiness-matrix.md](references/multi-framework-readiness-matrix.md) — per-framework requirements + cadences + cost
+- [multi-framework-readiness-matrix.md](references/multi-framework-readiness-matrix.md) — per-framework requirements + cadences (no cost figures; get assessor quotes)
 - [shared-evidence-strategy.md](references/shared-evidence-strategy.md) — implementation patterns for shared evidence
 - [control-mapping-soc2-iso27001-nist.md](references/control-mapping-soc2-iso27001-nist.md) — detailed control mapping
 

@@ -82,17 +82,30 @@ python3 project-management/execution/job-stories/scripts/invest_validator.py \
 
 The second command exits 1 by design: its sample includes a 40-point "platform redesign" that fails all six criteria.
 
+Real output of the first gate on the mixed sample (`assets/sample_job_stories.json`, exit 1):
+
+```
+  [Not Ready] Bad Example Story (Score: 50)
+    When I use the app, I want to click the dropdown to select a report, so I can be productive.
+    ! Situation 'I use the app' is generic (heuristic: matches a known vague opener)
+      Fix: Rewrite as an observable moment: who is doing what, where and why now
+    ! Motivation 'click the dropdown to select a report' names a solution ('dropdown')
+      Fix: Describe the capability without 'dropdown', e.g. 'select a report' instead of 'click the dropdown'
+...
+FIX 1 of 2 stories
+```
+
 ## Tools
 
 | Tool | Input | What it does |
 |---|---|---|
-| `story_quality_checker.py --stories F` | `{"stories": [{title, situation, motivation, outcome, acceptance_criteria}]}` | Scores each story 0-100: all three clauses present, situation not generic ("I use the app"), no UI/solution words in the motivation, outcome not vague ("be productive"), at least 4 ACs, no ACs naming APIs, status codes or components. Ready at 85+ |
-| `invest_validator.py --items F` | `{"items": [{title, description, outcome, acceptance_criteria, dependencies, story_points}]}` | The six INVEST criteria as heuristics: dependencies, prescriptive wording, stated value, enough detail, ≤8 points, testable ACs. Sprint Ready only at 6/6 |
+| `story_quality_checker.py --stories F` | `{"stories": [{title, situation, motivation, outcome, acceptance_criteria}]}` | Scores each story 0-100: all three clauses present, situation not generic ("I use the app") and at least 4 words, motivation at least 3 words, outcome at least 3 words, no UI/solution words in the motivation, outcome not vague ("be productive"), at least 4 ACs, no ACs naming APIs, status codes or components. Ready at 85+ |
+| `invest_validator.py --items F` | `{"items": [{title, description, outcome, acceptance_criteria, dependencies, story_points}]}` | The six INVEST criteria as heuristics: dependencies, prescriptive wording, stated value, enough detail, ≤8 points, testable ACs. Sprint Ready only at 6/6. A missing `story_points`/`fits_in_sprint` fails SMALL as "not assessed" |
 | `story_converter.py --stories F` | `{"stories": [{title, role, want, so_that}]}` | Drafts a job story from an "As a..." story: keeps motivation and outcome, leaves a marked `[SITUATION: ...]` placeholder with a hint, warns on generic roles, UI words and system-state outcomes. Never gates |
 
 All three take `--format text|json` and `--example` (prints a valid input file). The checks are keyword heuristics: they catch common failures, not a wrong situation.
 
-**Exit codes:** 0 every story or item ready (converter: converted), 1 at least one not ready, 2 missing file, invalid JSON or wrong shape.
+**Exit codes:** 0 every story or item ready (converter: converted), 1 at least one not ready, 2 missing file, invalid JSON, wrong shape, or (converter) a story with no `role` or `want`. Word-count minimums and keyword lists are internal heuristics, not published benchmarks. Text output ends with a verdict line (`PASS: ...`, `FIX n of m ...`, `DONE: ...`); every finding quotes the input and gives a fix. The converter always exits 0 on valid input because its `[SITUATION]` placeholders are by design the user's job to fill.
 
 ## Anti-Patterns
 
@@ -121,6 +134,8 @@ Nine more, each with a bad and a good example: `references/red-flags.md`.
 | `assets/sample_job_stories.json`, `sample_job_stories_clean.json` | Mixed (exit 1) and clean (exit 0) input for the quality checker |
 | `assets/sample_invest_items.json`, `sample_invest_items_clean.json` | Mixed (exit 1) and clean (exit 0) input for the INVEST validator |
 | `assets/sample_user_stories.json` | User stories for the converter |
+| `assets/malformed_*.json` | Unusable input (exit 2) for each tool |
+| `assets/contract.json` | Command contract run by `scripts/skill_contract_check.py` |
 | `assets/job_story_template.md` | Story card template |
 | `examples/wayfinder-onboarding-job-stories.md` | Worked set of job stories |
 

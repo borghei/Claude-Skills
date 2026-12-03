@@ -233,7 +233,7 @@ risks = analyzer.assess_risks()
 
 ## report_generator.py
 
-**Purpose:** Generate context-aware evaluation reports with progressive disclosure. Auto-detects output context (Claude Desktop vs CLI) and renders rich markdown tables or ASCII-formatted output accordingly. Supports selective section generation.
+**Purpose:** Generate context-aware evaluation reports with progressive disclosure. From the shell, `python scripts/evaluate.py <command> <input> --format markdown` uses it. Auto-detects output context (Claude Desktop vs CLI) and renders rich markdown tables or ASCII-formatted output accordingly. Supports selective section generation.
 
 **Usage:**
 ```python

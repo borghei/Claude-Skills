@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""Context Completeness Checker - Audit marketing context document for gaps.
+"""Context Completeness Checker - audit a marketing context document.
 
-Checks a marketing context document for completeness across all required
-sections, flags missing or thin sections, and scores overall readiness.
+Reads a markdown (headed sections) or JSON (one key per section) context
+document and reports which of the 12 context sections are missing, still
+template placeholders, or too thin to use. Words inside [bracketed
+placeholders] never count as content.
 
 Usage:
-    python context_completeness_checker.py context.md
-    python context_completeness_checker.py context.json --json
+    python3 context_completeness_checker.py context.md
+    python3 context_completeness_checker.py context.json --format json
+
+Exit codes: 0 every section present and substantive, 1 findings,
+2 unusable input (missing, empty, unreadable, wrong shape).
 """
 
 import argparse
@@ -14,274 +19,173 @@ import json
 import re
 import sys
 
-
-REQUIRED_SECTIONS = {
-    "product_overview": {
-        "weight": 10,
-        "required_fields": ["description", "category", "product_type", "business_model", "pricing"],
-        "min_words": 50,
-    },
-    "target_audience": {
-        "weight": 10,
-        "required_fields": ["company_type", "decision_makers", "primary_use_case", "jobs_to_be_done"],
-        "min_words": 75,
-    },
-    "buyer_personas": {
-        "weight": 8,
-        "required_fields": ["title", "role_in_purchase", "what_they_care_about", "language_they_use"],
-        "min_words": 100,
-    },
-    "problems_pain_points": {
-        "weight": 9,
-        "required_fields": ["core_challenge", "why_current_solutions_fail", "cost_of_problem"],
-        "min_words": 75,
-    },
-    "competitive_landscape": {
-        "weight": 8,
-        "required_fields": ["direct_competitors", "secondary_competitors"],
-        "min_words": 75,
-    },
-    "differentiation": {
-        "weight": 9,
-        "required_fields": ["key_differentiators", "how_we_solve_differently", "why_customers_choose_us"],
-        "min_words": 50,
-    },
-    "objections": {
-        "weight": 7,
-        "required_fields": ["objection", "response"],
-        "min_words": 50,
-    },
-    "customer_language": {
-        "weight": 8,
-        "required_fields": ["how_they_describe_problem", "how_they_describe_solution"],
-        "min_words": 50,
-    },
-    "brand_voice": {
-        "weight": 7,
-        "required_fields": ["tone", "communication_style", "personality"],
-        "min_words": 40,
-    },
-    "proof_points": {
-        "weight": 7,
-        "required_fields": ["key_metrics", "testimonials"],
-        "min_words": 40,
-    },
-    "content_seo_context": {
-        "weight": 5,
-        "required_fields": ["target_keywords"],
-        "min_words": 30,
-    },
-    "goals": {
-        "weight": 5,
-        "required_fields": ["primary_goal", "key_conversion_action"],
-        "min_words": 30,
-    },
+# Minimum word counts are an internal heuristic (not an industry benchmark):
+# enough room for the required fields listed, nothing more.
+SECTIONS = {
+    "product_overview": {"min_words": 50, "heading": r"product\s+overview|about\s+the\s+product|what\s+(?:it|we)\s+(?:is|do|are)",
+        "fields": "description, category, product type, business model, pricing",
+        "starter": "## Product Overview\n- One-line description: <what it is>\n- Category: <the shelf customers search>\n- Business model / pricing: <model, starting price>"},
+    "target_audience": {"min_words": 75, "heading": r"target\s+audience|ideal\s+customer|icp\b",
+        "fields": "company type, decision makers, primary use case, jobs to be done",
+        "starter": "## Target Audience\n- Company type: <industry, size, stage>\n- Decision makers: <roles>\n- Jobs to be done: <3 jobs>"},
+    "buyer_personas": {"min_words": 100, "heading": r"personas?\b|buyer\s+profiles?",
+        "fields": "title, role in purchase, what they care about, language they use",
+        "starter": "## Persona: <role>\n- Role in purchase: <champion / decision maker>\n- Cares about: <top 3>\n- Their words: \"<verbatim>\""},
+    "problems_pain_points": {"min_words": 75, "heading": r"problems?|pain\s+points?|challenges?",
+        "fields": "core challenge, why current solutions fail, cost of the problem",
+        "starter": "## Problems & Pain Points\n- Core challenge: <before they find you>\n- Why alternatives fail: <specific>\n- Cost: <hours or money per week>"},
+    "competitive_landscape": {"min_words": 75, "heading": r"competitive\s+landscape|competitors?|alternatives",
+        "fields": "direct competitors, secondary competitors",
+        "starter": "## Competitive Landscape\n| Competitor | Positioning | Weakness for our ICP |\n|---|---|---|"},
+    "differentiation": {"min_words": 50, "heading": r"differentiat\w*|unique\s+(?:value|approach)",
+        "fields": "key differentiators, how we solve it differently, why customers choose us",
+        "starter": "## Differentiation\n1. <capability>: <what alternatives cannot do>\n- Why customers choose us: <from feedback>"},
+    "objections": {"min_words": 50, "heading": r"objections?|anti.?personas?",
+        "fields": "objection and response",
+        "starter": "## Objections\n| Objection | Response |\n|---|---|\n| \"<quote>\" | <answer> |"},
+    "customer_language": {"min_words": 50, "heading": r"customer\s+language|verbatim|voice\s+of\s+(?:the\s+)?customer",
+        "fields": "how they describe the problem and the solution",
+        "starter": "## Customer Language (Verbatim)\n- Problem: \"<exact quote>\"\n- Solution: \"<exact quote>\""},
+    "brand_voice": {"min_words": 40, "heading": r"brand\s+voice|tone\s+(?:and|&)\s+voice",
+        "fields": "tone, communication style, personality",
+        "starter": "## Brand Voice\n- Tone: <...>\n- Style: <...>\n- Personality: <3 adjectives>"},
+    "proof_points": {"min_words": 40, "heading": r"proof\s+points?|testimonials?|social\s+proof",
+        "fields": "key metrics, testimonials",
+        "starter": "## Proof Points\n- Metric: <number, source, year>\n- \"<quote>\" - <name>, <title>"},
+    "content_seo_context": {"min_words": 30, "heading": r"content\s*(?:&|and)\s*seo|keywords?|seo",
+        "fields": "target keywords",
+        "starter": "## Content & SEO Context\n- Cluster 1: <keyword>, <keyword>"},
+    "goals": {"min_words": 30, "heading": r"goals?|objectives?|kpis?",
+        "fields": "primary goal, key conversion action",
+        "starter": "## Goals\n- Primary goal: <measurable>\n- Conversion action: <what people do>"},
 }
-
-# Patterns to detect sections in markdown
-SECTION_PATTERNS = {
-    "product_overview": [r"product\s+overview", r"what\s+(it|we)\s+(is|do|are)"],
-    "target_audience": [r"target\s+audience", r"ideal\s+customer", r"icp"],
-    "buyer_personas": [r"persona", r"buyer\s+profile"],
-    "problems_pain_points": [r"problems?", r"pain\s+points?", r"challenges?"],
-    "competitive_landscape": [r"competitive?\s+landscape", r"competitors?"],
-    "differentiation": [r"differenti", r"unique\s+(value|approach)"],
-    "objections": [r"objections?", r"anti.?persona"],
-    "customer_language": [r"customer\s+language", r"verbatim"],
-    "brand_voice": [r"brand\s+voice", r"tone\s+(and|&)\s+voice"],
-    "proof_points": [r"proof\s+points?", r"testimonial", r"social\s+proof"],
-    "content_seo_context": [r"content\s+(&|and)\s+seo", r"keywords?"],
-    "goals": [r"goals?", r"objectives?", r"kpis?"],
-}
+# Weights: internal heuristic, higher = more downstream skills read it first.
+WEIGHT = {"product_overview": 10, "target_audience": 10, "problems_pain_points": 9, "differentiation": 9,
+          "buyer_personas": 8, "competitive_landscape": 8, "customer_language": 8, "objections": 7,
+          "brand_voice": 7, "proof_points": 7, "content_seo_context": 5, "goals": 5}
 
 
-def check_markdown(filepath):
-    """Check a markdown context document for completeness."""
-    with open(filepath, "r", encoding="utf-8") as f:
-        content = f.read()
-
-    sections_found = {}
-    content_lower = content.lower()
-
-    for section, patterns in SECTION_PATTERNS.items():
-        found = False
-        section_content = ""
-        for pattern in patterns:
-            match = re.search(pattern, content_lower)
-            if match:
-                found = True
-                # Extract content after the heading until next heading
-                pos = match.start()
-                next_heading = re.search(r"\n#{1,3}\s", content[pos + 10:])
-                if next_heading:
-                    section_content = content[pos:pos + 10 + next_heading.start()]
-                else:
-                    section_content = content[pos:]
-                break
-
-        word_count = len(section_content.split()) if section_content else 0
-        min_words = REQUIRED_SECTIONS[section]["min_words"]
-
-        sections_found[section] = {
-            "found": found,
-            "word_count": word_count,
-            "meets_minimum": word_count >= min_words,
-            "min_words": min_words,
-        }
-
-    return _compile_results(sections_found)
+class InputError(Exception):
+    pass
 
 
-def check_json(filepath):
-    """Check a JSON context document for completeness."""
-    with open(filepath, "r", encoding="utf-8") as f:
-        data = json.load(f)
-
-    sections_found = {}
-    data_lower = {k.lower().replace(" ", "_"): v for k, v in data.items()}
-
-    for section, config in REQUIRED_SECTIONS.items():
-        # Check if section key exists
-        section_data = data_lower.get(section, data_lower.get(section.replace("_", ""), None))
-        found = section_data is not None
-
-        if found and isinstance(section_data, dict):
-            word_count = sum(len(str(v).split()) for v in section_data.values())
-        elif found and isinstance(section_data, str):
-            word_count = len(section_data.split())
-        elif found and isinstance(section_data, list):
-            word_count = sum(len(str(item).split()) for item in section_data)
-        else:
-            word_count = 0
-
-        min_words = config["min_words"]
-        sections_found[section] = {
-            "found": found,
-            "word_count": word_count,
-            "meets_minimum": word_count >= min_words,
-            "min_words": min_words,
-        }
-
-    return _compile_results(sections_found)
+def words(text):
+    text = re.sub(r"\[[^\]\n]*\]", " ", text)  # unfilled [placeholders]
+    text = re.sub(r"[#|*>`_-]+", " ", text)
+    return len(re.findall(r"[A-Za-z0-9][\w'.%$-]*", text))
 
 
-def _compile_results(sections_found):
-    """Compile analysis results from section findings."""
-    total_weight = sum(REQUIRED_SECTIONS[s]["weight"] for s in REQUIRED_SECTIONS)
-    earned_weight = 0
-    missing = []
-    thin = []
-    complete = []
-
-    for section, result in sections_found.items():
-        weight = REQUIRED_SECTIONS[section]["weight"]
-        if not result["found"]:
-            missing.append({"section": section, "weight": weight})
-        elif not result["meets_minimum"]:
-            earned_weight += weight * 0.5
-            thin.append({
-                "section": section,
-                "word_count": result["word_count"],
-                "min_words": result["min_words"],
-                "weight": weight,
-            })
-        else:
-            earned_weight += weight
-            complete.append({"section": section, "weight": weight})
-
-    score = (earned_weight / max(total_weight, 1)) * 100
-
-    # Readiness assessment
-    if score >= 80 and not missing:
-        readiness = "READY"
-        message = "Context is comprehensive. Ready for marketing execution."
-    elif score >= 60:
-        readiness = "MOSTLY READY"
-        message = "Core context exists. Fill gaps before major campaigns."
-    elif score >= 40:
-        readiness = "PARTIAL"
-        message = "Significant gaps remain. Complete critical sections first."
-    else:
-        readiness = "NOT READY"
-        message = "Major sections missing. Build context before marketing work."
-
-    # Priority order for missing sections (by weight)
-    priority_order = sorted(missing + thin, key=lambda x: x["weight"], reverse=True)
-
-    return {
-        "score": round(score, 1),
-        "readiness": readiness,
-        "message": message,
-        "sections": sections_found,
-        "complete": complete,
-        "thin": thin,
-        "missing": missing,
-        "priority_to_fill": [p["section"] for p in priority_order],
-        "stats": {
-            "total_sections": len(REQUIRED_SECTIONS),
-            "complete": len(complete),
-            "thin": len(thin),
-            "missing": len(missing),
-        },
-    }
+def parse_markdown(text):
+    """Return {section: (heading_text, body_text)} using headings only."""
+    blocks = []  # (level, title, body_lines)
+    for line in text.splitlines():
+        m = re.match(r"^(#{1,6})\s+(.*)$", line)
+        if m:
+            blocks.append([len(m.group(1)), m.group(2).strip(), []])
+        elif blocks:
+            blocks[-1][2].append(line)
+    if not blocks:
+        raise InputError("no markdown headings found; context sections need '## Heading' lines")
+    found = {}
+    for i, (level, title, body) in enumerate(blocks):
+        for sec, cfg in SECTIONS.items():
+            if sec in found or not re.search(cfg["heading"], title, re.I):
+                continue
+            chunks = list(body)
+            for lvl2, _t2, body2 in blocks[i + 1:]:  # include deeper subsections
+                if lvl2 <= level:
+                    break
+                chunks += body2
+            found[sec] = (title, "\n".join(chunks))
+    return found
 
 
-def format_report(analysis):
-    """Format human-readable report."""
-    lines = []
-    lines.append("=" * 60)
-    lines.append("MARKETING CONTEXT COMPLETENESS CHECK")
-    lines.append("=" * 60)
-    lines.append(f"Score:       {analysis['score']:.0f}/100")
-    lines.append(f"Readiness:   {analysis['readiness']}")
-    lines.append(f"Assessment:  {analysis['message']}")
-    lines.append(f"Sections:    {analysis['stats']['complete']}/{analysis['stats']['total_sections']} complete, "
-                 f"{analysis['stats']['thin']} thin, {analysis['stats']['missing']} missing")
-    lines.append("")
-
-    # Section status
-    lines.append("--- SECTION STATUS ---")
-    for section, data in analysis["sections"].items():
-        label = section.replace("_", " ").title()
-        if not data["found"]:
-            lines.append(f"  [MISSING]  {label}")
-        elif not data["meets_minimum"]:
-            lines.append(f"  [THIN]     {label} ({data['word_count']}/{data['min_words']} words)")
-        else:
-            lines.append(f"  [OK]       {label} ({data['word_count']} words)")
-    lines.append("")
-
-    # Priority
-    if analysis["priority_to_fill"]:
-        lines.append("--- FILL PRIORITY ---")
-        for i, section in enumerate(analysis["priority_to_fill"], 1):
-            lines.append(f"  {i}. {section.replace('_', ' ').title()}")
-
-    return "\n".join(lines)
-
-
-def main():
-    parser = argparse.ArgumentParser(description="Audit marketing context document for gaps")
-    parser.add_argument("input", help="Markdown (.md) or JSON (.json) context file")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output JSON")
-    args = parser.parse_args()
-
+def parse_json(text):
     try:
-        if args.input.endswith(".json"):
-            analysis = check_json(args.input)
+        data = json.loads(text)
+    except ValueError as e:
+        raise InputError(f"invalid JSON: {e}")
+    if not isinstance(data, dict) or not data:
+        raise InputError("JSON context must be a non-empty object with one key per section")
+    found = {}
+    for k, v in data.items():
+        key = re.sub(r"[\s&-]+", "_", str(k).strip().lower())
+        for sec in SECTIONS:
+            if key in (sec, sec.replace("_", "")):
+                found[sec] = (str(k), json.dumps(v) if not isinstance(v, str) else v)
+    return found
+
+
+def analyze(found):
+    results = {}
+    for sec, cfg in SECTIONS.items():
+        if sec not in found:
+            results[sec] = {"status": "missing", "words": 0, "min_words": cfg["min_words"]}
+            continue
+        n = words(re.sub(r'[{}\[\]":,]', " ", found[sec][1]) if found[sec][1].lstrip().startswith(("{", "[")) else found[sec][1])
+        status = "ok" if n >= cfg["min_words"] else ("placeholder" if n == 0 else "thin")
+        results[sec] = {"status": status, "words": n, "min_words": cfg["min_words"], "heading": found[sec][0]}
+    return results
+
+
+def build(results, source):
+    findings = []
+    for sec, r in results.items():
+        if r["status"] == "ok":
+            continue
+        cfg = SECTIONS[sec]
+        if r["status"] == "missing":
+            msg = f"section absent; no heading matches /{cfg['heading']}/"
+        elif r["status"] == "placeholder":
+            msg = f"heading \"{r['heading']}\" has no content outside [placeholders]"
         else:
-            analysis = check_markdown(args.input)
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
+            msg = f"heading \"{r['heading']}\" has {r['words']} words, minimum {cfg['min_words']} (internal heuristic)"
+        findings.append({"section": sec, "status": r["status"], "weight": WEIGHT[sec], "problem": msg,
+                         "fix": f"Add {cfg['fields']} using real customer or product facts. Starter:\n{cfg['starter']}"})
+    findings.sort(key=lambda f: -f["weight"])
+    ok = [s for s, r in results.items() if r["status"] == "ok"]
+    return {"source": source, "sections_checked": len(results), "sections_ok": len(ok),
+            "verdict": "PASS" if not findings else f"FIX {len(findings)} sections",
+            "sections": results, "findings": findings,
+            "next_actions": [f"Fill {f['section'].replace('_', ' ')}: {f['problem']}" for f in findings[:3]]}
 
-    if args.json_output:
-        print(json.dumps(analysis, indent=2))
-    else:
-        print(format_report(analysis))
 
-    sys.exit(0 if analysis["readiness"] in ("READY", "MOSTLY READY") else 1)
+def render(rep):
+    L = [f"Read {rep['source']}: {rep['sections_ok']}/{rep['sections_checked']} sections substantive", ""]
+    for sec, r in rep["sections"].items():
+        tag = {"ok": "OK", "thin": "THIN", "missing": "MISSING", "placeholder": "EMPTY"}[r["status"]]
+        L.append(f"  [{tag:<7}] {sec} ({r['words']}/{r['min_words']} words)")
+    if rep["findings"]:
+        L += ["", "Findings (highest weight first):"]
+        for f in rep["findings"]:
+            L += [f"- {f['section']}: {f['problem']}", "  Fix: " + f["fix"].replace("\n", "\n       ")]
+        L += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(rep["next_actions"], 1)]
+    L += ["", rep["verdict"]]
+    return "\n".join(L)
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description="Audit a marketing context document (.md or .json) for missing, empty or thin sections")
+    p.add_argument("input", help="context file (.md or .json)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", dest="json_alias", help="alias for --format json")
+    a = p.parse_args(argv)
+    try:
+        try:
+            with open(a.input, encoding="utf-8") as f:
+                text = f.read()
+        except (OSError, UnicodeDecodeError) as e:
+            raise InputError(f"cannot read {a.input}: {e}")
+        if not text.strip():
+            raise InputError(f"{a.input} is empty")
+        found = parse_json(text) if a.input.lower().endswith(".json") else parse_markdown(text)
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    rep = build(analyze(found), a.input)
+    print(json.dumps(rep, indent=2) if (a.format == "json" or a.json_alias) else render(rep))
+    return 0 if not rep["findings"] else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

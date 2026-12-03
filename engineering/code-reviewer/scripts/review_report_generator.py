@@ -1,510 +1,196 @@
 #!/usr/bin/env python3
-"""
-Review Report Generator
+"""Review Report Generator
 
-Generates comprehensive code review reports by combining PR analysis
-and code quality findings into structured, actionable reports.
+Merges a pr_analyzer.py result and a code_quality_checker.py result into one review report with a
+verdict, grounded findings (file:line, quoted line, fix) and at most three next actions.
 
 Usage:
-    python review_report_generator.py /path/to/repo
-    python review_report_generator.py . --pr-analysis pr_results.json --quality-analysis quality_results.json
-    python review_report_generator.py /path/to/repo --format markdown --output review.md
+    python3 review_report_generator.py --pr-analysis pr.json --quality-analysis quality.json
+    python3 review_report_generator.py path/to/repo --format markdown --output review.md
+
+Give pre-computed JSON (the --format json output of the two tools) or a repository/directory path,
+in which case the missing analyses are run for you (pr_analyzer on base...HEAD, quality on the tree).
+
+Verdict (counts, no score): any critical -> block; any high -> request_changes; any medium or low ->
+approve_with_suggestions; none -> approve.
+Exit codes: 0 approve, 1 anything else, 2 unusable input (nothing could be analysed, unreadable JSON).
 """
 
 import argparse
 import json
-import os
 import subprocess
 import sys
-from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-
-# Severity weights for prioritization
-SEVERITY_WEIGHTS = {
-    "critical": 100,
-    "high": 75,
-    "medium": 50,
-    "low": 25,
-    "info": 10
-}
-
-# Review verdict thresholds
-VERDICT_THRESHOLDS = {
-    "approve": {"max_critical": 0, "max_high": 0, "max_score": 100},
-    "approve_with_suggestions": {"max_critical": 0, "max_high": 2, "max_score": 85},
-    "request_changes": {"max_critical": 0, "max_high": 5, "max_score": 70},
-    "block": {"max_critical": float("inf"), "max_high": float("inf"), "max_score": 0}
-}
+SEV_ORDER = ["critical", "high", "medium", "low"]
+HERE = Path(__file__).parent
 
 
-def load_json_file(filepath: str) -> Optional[Dict]:
-    """Load JSON file if it exists."""
+def die(msg: str) -> None:
+    print(f"error: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+def load_json(path: str, label: str) -> Dict:
     try:
-        with open(filepath, "r") as f:
-            return json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
-        return None
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        die(f"{label} file not found: {path}")
+    except (OSError, ValueError) as exc:
+        die(f"{label} file is not valid JSON: {path} ({exc})")
+    if not isinstance(data, dict) or data.get("status") not in ("analyzed", "no_changes", "unusable"):
+        die(f"{label} file does not look like tool output (missing 'status'): {path}")
+    if data["status"] == "analyzed":
+        key = "risks" if label.startswith("PR") else "findings"
+        want = dict if key == "risks" else list
+        if not isinstance(data.get(key), want):
+            die(f"{label} file has status 'analyzed' but no valid '{key}' field: {path}")
+    return data
 
 
-def run_pr_analyzer(repo_path: Path) -> Dict:
-    """Run pr_analyzer.py and return results."""
-    script_path = Path(__file__).parent / "pr_analyzer.py"
-    if not script_path.exists():
-        return {"status": "error", "message": "pr_analyzer.py not found"}
-
+def run_tool(script: str, args: List[str]) -> Dict:
     try:
-        result = subprocess.run(
-            [sys.executable, str(script_path), str(repo_path), "--json"],
-            capture_output=True,
-            text=True,
-            timeout=120
-        )
-        if result.returncode == 0:
-            return json.loads(result.stdout)
-        return {"status": "error", "message": result.stderr}
-    except Exception as e:
-        return {"status": "error", "message": str(e)}
+        r = subprocess.run([sys.executable, str(HERE / script)] + args + ["--format", "json"],
+                           capture_output=True, text=True, timeout=300)
+        return json.loads(r.stdout) if r.stdout.strip() else {"status": "unusable", "message": r.stderr.strip() or "no output"}
+    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+        return {"status": "unusable", "message": str(exc)}
 
 
-def run_quality_checker(repo_path: Path) -> Dict:
-    """Run code_quality_checker.py and return results."""
-    script_path = Path(__file__).parent / "code_quality_checker.py"
-    if not script_path.exists():
-        return {"status": "error", "message": "code_quality_checker.py not found"}
-
-    try:
-        result = subprocess.run(
-            [sys.executable, str(script_path), str(repo_path), "--json"],
-            capture_output=True,
-            text=True,
-            timeout=300
-        )
-        if result.returncode == 0:
-            return json.loads(result.stdout)
-        return {"status": "error", "message": result.stderr}
-    except Exception as e:
-        return {"status": "error", "message": str(e)}
+def flatten(pr: Optional[Dict], quality: Optional[Dict]) -> List[Dict]:
+    out: List[Dict] = []
+    if pr and pr.get("status") == "analyzed":
+        for sev in SEV_ORDER:
+            for r in pr["risks"].get(sev, []):
+                out.append({"source": "pr_analyzer", "severity": sev, "rule": r["rule"], "file": r["file"],
+                            "line": r.get("line"), "quote": r.get("quote", ""), "message": r["message"], "fix": r["fix"]})
+    if quality and quality.get("status") == "analyzed":
+        for f in quality["findings"]:
+            sev = "high" if f["severity"] == "high" else f["severity"]
+            out.append({"source": "code_quality_checker", "severity": sev, "rule": f["type"], "file": f["file"],
+                        "line": f.get("line"), "quote": f.get("quote", ""), "message": f["message"], "fix": f["fix"]})
+    out.sort(key=lambda x: (SEV_ORDER.index(x["severity"]), x["file"], x["line"] or 0))
+    return out
 
 
-def calculate_review_score(pr_analysis: Dict, quality_analysis: Dict) -> int:
-    """Calculate overall review score (0-100)."""
-    score = 100
-
-    # Deduct for PR risks
-    if "risks" in pr_analysis:
-        risks = pr_analysis["risks"]
-        score -= len(risks.get("critical", [])) * 15
-        score -= len(risks.get("high", [])) * 10
-        score -= len(risks.get("medium", [])) * 5
-        score -= len(risks.get("low", [])) * 2
-
-    # Deduct for code quality issues
-    if "issues" in quality_analysis:
-        issues = quality_analysis["issues"]
-        score -= len([i for i in issues if i.get("severity") == "critical"]) * 12
-        score -= len([i for i in issues if i.get("severity") == "high"]) * 8
-        score -= len([i for i in issues if i.get("severity") == "medium"]) * 4
-        score -= len([i for i in issues if i.get("severity") == "low"]) * 1
-
-    # Deduct for complexity
-    if "summary" in pr_analysis:
-        complexity = pr_analysis["summary"].get("complexity_score", 0)
-        if complexity > 7:
-            score -= 10
-        elif complexity > 5:
-            score -= 5
-
-    return max(0, min(100, score))
+def verdict_for(counts: Dict[str, int]) -> Tuple[str, str]:
+    if counts["critical"]:
+        return "block", f"{counts['critical']} critical finding(s) must be fixed before merge"
+    if counts["high"]:
+        return "request_changes", f"{counts['high']} high-severity finding(s) need changes"
+    if counts["medium"] or counts["low"]:
+        return "approve_with_suggestions", f"{counts['medium']} medium and {counts['low']} low finding(s); none blocking"
+    return "approve", "no findings from the analyses that ran"
 
 
-def determine_verdict(score: int, critical_count: int, high_count: int) -> Tuple[str, str]:
-    """Determine review verdict based on score and issue counts."""
-    if critical_count > 0:
-        return "block", "Critical issues must be resolved before merge"
-
-    if score >= 90 and high_count == 0:
-        return "approve", "Code meets quality standards"
-
-    if score >= 75 and high_count <= 2:
-        return "approve_with_suggestions", "Minor improvements recommended"
-
-    if score >= 50:
-        return "request_changes", "Several issues need to be addressed"
-
-    return "block", "Significant issues prevent approval"
+def next_actions(findings: List[Dict]) -> List[Dict]:
+    groups: Dict[str, Dict] = {}
+    for f in findings:
+        g = groups.setdefault(f["rule"], {"rule": f["rule"], "severity": f["severity"], "count": 0, "fix": f["fix"], "files": []})
+        g["count"] += 1
+        if f["file"] not in g["files"]:
+            g["files"].append(f["file"])
+    ranked = sorted(groups.values(), key=lambda g: (SEV_ORDER.index(g["severity"]), -g["count"]))
+    return [{"priority": f"P{min(i, 2)}", **g, "files": g["files"][:3]} for i, g in enumerate(ranked[:3])]
 
 
-def generate_findings_list(pr_analysis: Dict, quality_analysis: Dict) -> List[Dict]:
-    """Combine and prioritize all findings."""
-    findings = []
-
-    # Add PR risk findings
-    if "risks" in pr_analysis:
-        for severity, items in pr_analysis["risks"].items():
-            for item in items:
-                findings.append({
-                    "source": "pr_analysis",
-                    "severity": severity,
-                    "category": item.get("name", "unknown"),
-                    "message": item.get("message", ""),
-                    "file": item.get("file", ""),
-                    "count": item.get("count", 1)
-                })
-
-    # Add code quality findings
-    if "issues" in quality_analysis:
-        for issue in quality_analysis["issues"]:
-            findings.append({
-                "source": "quality_analysis",
-                "severity": issue.get("severity", "medium"),
-                "category": issue.get("type", "unknown"),
-                "message": issue.get("message", ""),
-                "file": issue.get("file", ""),
-                "line": issue.get("line", 0)
-            })
-
-    # Sort by severity weight
-    findings.sort(
-        key=lambda x: -SEVERITY_WEIGHTS.get(x["severity"], 0)
-    )
-
-    return findings
-
-
-def generate_action_items(findings: List[Dict]) -> List[Dict]:
-    """Generate prioritized action items from findings."""
-    action_items = []
-    seen_categories = set()
-
-    for finding in findings:
-        category = finding["category"]
-        severity = finding["severity"]
-
-        # Group similar issues
-        if category in seen_categories and severity not in ["critical", "high"]:
-            continue
-
-        action = {
-            "priority": "P0" if severity == "critical" else "P1" if severity == "high" else "P2",
-            "action": get_action_for_category(category, finding),
-            "severity": severity,
-            "files_affected": [finding["file"]] if finding.get("file") else []
-        }
-        action_items.append(action)
-        seen_categories.add(category)
-
-    return action_items[:15]  # Top 15 actions
-
-
-def get_action_for_category(category: str, finding: Dict) -> str:
-    """Get actionable recommendation for issue category."""
-    actions = {
-        "hardcoded_secrets": "Remove hardcoded credentials and use environment variables or a secrets manager",
-        "sql_concatenation": "Use parameterized queries to prevent SQL injection",
-        "debugger": "Remove debugger statements before merging",
-        "console_log": "Remove or replace console statements with proper logging",
-        "todo_fixme": "Address TODO/FIXME comments or create tracking issues",
-        "disable_eslint": "Address the underlying issue instead of disabling lint rules",
-        "any_type": "Replace 'any' types with proper type definitions",
-        "long_function": "Break down function into smaller, focused units",
-        "god_class": "Split class into smaller, single-responsibility classes",
-        "too_many_params": "Use parameter objects or builder pattern",
-        "deep_nesting": "Refactor using early returns, guard clauses, or extraction",
-        "high_complexity": "Reduce cyclomatic complexity through refactoring",
-        "missing_error_handling": "Add proper error handling and recovery logic",
-        "duplicate_code": "Extract duplicate code into shared functions",
-        "magic_numbers": "Replace magic numbers with named constants",
-        "large_file": "Consider splitting into multiple smaller modules"
-    }
-    return actions.get(category, f"Review and address: {finding.get('message', category)}")
-
-
-def format_markdown_report(report: Dict) -> str:
-    """Generate markdown-formatted report."""
-    lines = []
-
-    # Header
-    lines.append("# Code Review Report")
-    lines.append("")
-    lines.append(f"**Generated:** {report['metadata']['generated_at']}")
-    lines.append(f"**Repository:** {report['metadata']['repository']}")
-    lines.append("")
-
-    # Executive Summary
-    lines.append("## Executive Summary")
-    lines.append("")
-    summary = report["summary"]
-    verdict = summary["verdict"]
-    verdict_emoji = {
-        "approve": "✅",
-        "approve_with_suggestions": "✅",
-        "request_changes": "⚠️",
-        "block": "❌"
-    }.get(verdict, "❓")
-
-    lines.append(f"**Verdict:** {verdict_emoji} {verdict.upper().replace('_', ' ')}")
-    lines.append(f"**Score:** {summary['score']}/100")
-    lines.append(f"**Rationale:** {summary['rationale']}")
-    lines.append("")
-
-    # Issue Counts
-    lines.append("### Issue Summary")
-    lines.append("")
-    lines.append("| Severity | Count |")
-    lines.append("|----------|-------|")
-    for severity in ["critical", "high", "medium", "low"]:
-        count = summary["issue_counts"].get(severity, 0)
-        lines.append(f"| {severity.capitalize()} | {count} |")
-    lines.append("")
-
-    # PR Statistics (if available)
-    if "pr_summary" in report:
-        pr = report["pr_summary"]
-        lines.append("### Change Statistics")
-        lines.append("")
-        lines.append(f"- **Files Changed:** {pr.get('files_changed', 'N/A')}")
-        lines.append(f"- **Lines Added:** +{pr.get('total_additions', 0)}")
-        lines.append(f"- **Lines Removed:** -{pr.get('total_deletions', 0)}")
-        lines.append(f"- **Complexity:** {pr.get('complexity_label', 'N/A')}")
-        lines.append("")
-
-    # Action Items
-    if report.get("action_items"):
-        lines.append("## Action Items")
-        lines.append("")
-        for i, item in enumerate(report["action_items"], 1):
-            priority = item["priority"]
-            emoji = "🔴" if priority == "P0" else "🟠" if priority == "P1" else "🟡"
-            lines.append(f"{i}. {emoji} **[{priority}]** {item['action']}")
-            if item.get("files_affected"):
-                lines.append(f"   - Files: {', '.join(item['files_affected'][:3])}")
-        lines.append("")
-
-    # Critical Findings
-    critical_findings = [f for f in report.get("findings", []) if f["severity"] == "critical"]
-    if critical_findings:
-        lines.append("## Critical Issues (Must Fix)")
-        lines.append("")
-        for finding in critical_findings:
-            lines.append(f"- **{finding['category']}** in `{finding.get('file', 'unknown')}`")
-            lines.append(f"  - {finding['message']}")
-        lines.append("")
-
-    # High Priority Findings
-    high_findings = [f for f in report.get("findings", []) if f["severity"] == "high"]
-    if high_findings:
-        lines.append("## High Priority Issues")
-        lines.append("")
-        for finding in high_findings[:10]:
-            lines.append(f"- **{finding['category']}** in `{finding.get('file', 'unknown')}`")
-            lines.append(f"  - {finding['message']}")
-        lines.append("")
-
-    # Review Order (if available)
-    if "review_order" in report:
-        lines.append("## Suggested Review Order")
-        lines.append("")
-        for i, filepath in enumerate(report["review_order"][:10], 1):
-            lines.append(f"{i}. `{filepath}`")
-        lines.append("")
-
-    # Footer
-    lines.append("---")
-    lines.append("*Generated by Code Reviewer*")
-
-    return "\n".join(lines)
-
-
-def format_text_report(report: Dict) -> str:
-    """Generate plain text report."""
-    lines = []
-
-    lines.append("=" * 60)
-    lines.append("CODE REVIEW REPORT")
-    lines.append("=" * 60)
-    lines.append("")
-    lines.append(f"Generated: {report['metadata']['generated_at']}")
-    lines.append(f"Repository: {report['metadata']['repository']}")
-    lines.append("")
-
-    summary = report["summary"]
-    verdict = summary["verdict"].upper().replace("_", " ")
-    lines.append(f"VERDICT: {verdict}")
-    lines.append(f"SCORE: {summary['score']}/100")
-    lines.append(f"RATIONALE: {summary['rationale']}")
-    lines.append("")
-
-    lines.append("--- ISSUE SUMMARY ---")
-    for severity in ["critical", "high", "medium", "low"]:
-        count = summary["issue_counts"].get(severity, 0)
-        lines.append(f"  {severity.capitalize()}: {count}")
-    lines.append("")
-
-    if report.get("action_items"):
-        lines.append("--- ACTION ITEMS ---")
-        for i, item in enumerate(report["action_items"][:10], 1):
-            lines.append(f"  {i}. [{item['priority']}] {item['action']}")
-        lines.append("")
-
-    critical = [f for f in report.get("findings", []) if f["severity"] == "critical"]
-    if critical:
-        lines.append("--- CRITICAL ISSUES ---")
-        for f in critical:
-            lines.append(f"  [{f.get('file', 'unknown')}] {f['message']}")
-        lines.append("")
-
-    lines.append("=" * 60)
-
-    return "\n".join(lines)
-
-
-def generate_report(
-    repo_path: Path,
-    pr_analysis: Optional[Dict] = None,
-    quality_analysis: Optional[Dict] = None
-) -> Dict:
-    """Generate comprehensive review report."""
-    # Run analyses if not provided
-    if pr_analysis is None:
-        pr_analysis = run_pr_analyzer(repo_path)
-
-    if quality_analysis is None:
-        quality_analysis = run_quality_checker(repo_path)
-
-    # Generate findings
-    findings = generate_findings_list(pr_analysis, quality_analysis)
-
-    # Count issues by severity
-    issue_counts = {
-        "critical": len([f for f in findings if f["severity"] == "critical"]),
-        "high": len([f for f in findings if f["severity"] == "high"]),
-        "medium": len([f for f in findings if f["severity"] == "medium"]),
-        "low": len([f for f in findings if f["severity"] == "low"])
-    }
-
-    # Calculate score and verdict
-    score = calculate_review_score(pr_analysis, quality_analysis)
-    verdict, rationale = determine_verdict(
-        score,
-        issue_counts["critical"],
-        issue_counts["high"]
-    )
-    # No diff (or a failed diff analysis) is not a clean bill of health
-    pr_status = pr_analysis.get("status")
-    if pr_status == "no_changes":
-        verdict, rationale = "nothing_to_review", "No changes between base and HEAD; nothing was reviewed"
-    elif pr_status != "analyzed":
-        verdict, rationale = "incomplete", f"Diff analysis did not run ({pr_analysis.get('message', pr_status)})"
-
-    # Generate action items
-    action_items = generate_action_items(findings)
-
-    # Build report
-    report = {
-        "metadata": {
-            "generated_at": datetime.now().isoformat(),
-            "repository": str(repo_path),
-            "version": "1.0.0"
-        },
-        "summary": {
-            "score": score,
-            "verdict": verdict,
-            "rationale": rationale,
-            "issue_counts": issue_counts
-        },
-        "findings": findings,
-        "action_items": action_items
-    }
-
-    # Add PR summary if available
-    if pr_analysis.get("status") == "analyzed":
-        report["pr_summary"] = pr_analysis.get("summary", {})
-        report["review_order"] = pr_analysis.get("review_order", [])
-
-    # Add quality summary if available
-    if quality_analysis.get("status") == "analyzed":
-        report["quality_summary"] = quality_analysis.get("summary", {})
-
+def build(pr: Optional[Dict], quality: Optional[Dict], not_run: List[str], target: str) -> Dict:
+    findings = flatten(pr, quality)
+    counts = {s: sum(1 for f in findings if f["severity"] == s) for s in SEV_ORDER}
+    verdict, why = verdict_for(counts)
+    ran = [n for n, d in (("pr_analyzer", pr), ("code_quality_checker", quality)) if d and d.get("status") == "analyzed"]
+    report = {"status": "analyzed", "target": target,
+              "summary": {"verdict": verdict, "rationale": why, "issue_counts": counts,
+                          "analyses_run": ran, "analyses_not_run": not_run,
+                          "partial": bool(not_run)},
+              "findings": findings, "next_actions": next_actions(findings)}
+    if pr and pr.get("status") == "analyzed":
+        report["pr_summary"] = pr["summary"]
+        report["review_order"] = pr.get("review_order", [])
+    if quality and quality.get("status") == "analyzed":
+        report["quality_read"] = quality["read"]
     return report
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="Generate comprehensive code review reports"
-    )
-    parser.add_argument(
-        "repo_path",
-        nargs="?",
-        default=".",
-        help="Path to repository (default: current directory)"
-    )
-    parser.add_argument(
-        "--pr-analysis",
-        help="Path to pre-computed PR analysis JSON"
-    )
-    parser.add_argument(
-        "--quality-analysis",
-        help="Path to pre-computed quality analysis JSON"
-    )
-    parser.add_argument(
-        "--format", "-f",
-        choices=["text", "markdown", "json"],
-        default="text",
-        help="Output format (default: text)"
-    )
-    parser.add_argument(
-        "--output", "-o",
-        help="Write output to file"
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        help="Output as JSON (shortcut for --format json)"
-    )
+def render_text(r: Dict) -> str:
+    s = r["summary"]
+    head = f"VERDICT: {s['verdict'].upper()}  ({s['rationale']})"
+    out = [f"CODE REVIEW REPORT  target: {r['target']}", head,
+           "Analyses run: " + (", ".join(s["analyses_run"]) or "none")]
+    if s["analyses_not_run"]:
+        out.append("PARTIAL: not run: " + "; ".join(s["analyses_not_run"]))
+    out.append("Findings: " + ", ".join(f"{s['issue_counts'][k]} {k}" for k in SEV_ORDER))
+    for f in r["findings"][:30]:
+        loc = f"{f['file']}:{f['line']}" if f["line"] else f["file"]
+        out += [f"[{f['severity'].upper()}] {loc}  {f['rule']}: {f['message']}", f"    > {f['quote']}", f"    fix: {f['fix']}"]
+    if len(r["findings"]) > 30:
+        out.append(f"... {len(r['findings']) - 30} more in --format json")
+    if r["next_actions"]:
+        out.append("Next actions:")
+        out += [f"  {i}. [{a['priority']}] {a['fix']} ({a['rule']} x{a['count']}: {', '.join(a['files'])})" for i, a in enumerate(r["next_actions"], 1)]
+    return "\n".join(out)
 
-    args = parser.parse_args()
 
-    repo_path = Path(args.repo_path).resolve()
-    if not repo_path.exists():
-        print(f"Error: Path does not exist: {repo_path}", file=sys.stderr)
+def render_markdown(r: Dict) -> str:
+    s = r["summary"]
+    o = ["# Code Review Report", "", f"**Target:** `{r['target']}`", f"**Verdict:** {s['verdict'].replace('_', ' ').upper()}: {s['rationale']}",
+         f"**Analyses run:** {', '.join(s['analyses_run']) or 'none'}"]
+    if s["analyses_not_run"]:
+        o.append("**Partial:** not run: " + "; ".join(s["analyses_not_run"]))
+    o += ["", "| Severity | Count |", "|---|---|"] + [f"| {k} | {s['issue_counts'][k]} |" for k in SEV_ORDER]
+    if r["next_actions"]:
+        o += ["", "## Next actions", ""]
+        o += [f"{i}. **[{a['priority']}]** {a['fix']} (`{a['rule']}` x{a['count']})" for i, a in enumerate(r["next_actions"], 1)]
+    if r["findings"]:
+        o += ["", "## Findings", ""]
+        for f in r["findings"]:
+            loc = f"{f['file']}:{f['line']}" if f["line"] else f["file"]
+            o += [f"- **{f['severity']}** `{loc}` {f['rule']}: {f['message']}", f"  - quote: `{f['quote']}`", f"  - fix: {f['fix']}"]
+    if r.get("review_order"):
+        o += ["", "## Suggested review order", ""] + [f"{i}. `{p}`" for i, p in enumerate(r["review_order"][:10], 1)]
+    return "\n".join(o)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Merge PR analysis and code-quality results into a review report")
+    ap.add_argument("repo_path", nargs="?", default=None, help="repository or source directory; runs the analyses not supplied as JSON")
+    ap.add_argument("--pr-analysis", help="pr_analyzer.py --format json output")
+    ap.add_argument("--quality-analysis", help="code_quality_checker.py --format json output")
+    ap.add_argument("--base", default="main", help="base ref for the automatic PR analysis (default: main)")
+    ap.add_argument("--format", "-f", choices=["text", "markdown", "json"], default="text", help="output format (default: text)")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    ap.add_argument("--output", "-o", help="write the report to this file")
+    args = ap.parse_args()
+
+    if not (args.repo_path or args.pr_analysis or args.quality_analysis):
+        args.repo_path = "."
+    pr = load_json(args.pr_analysis, "PR analysis") if args.pr_analysis else None
+    quality = load_json(args.quality_analysis, "quality analysis") if args.quality_analysis else None
+    target = args.repo_path
+    not_run: List[str] = []
+    if target:
+        if not Path(target).exists():
+            die(f"path does not exist: {target}")
+        if pr is None:
+            pr = run_tool("pr_analyzer.py", [target, "--base", args.base])
+        if quality is None:
+            quality = run_tool("code_quality_checker.py", [target])
+    for name, d in (("pr_analyzer", pr), ("code_quality_checker", quality)):
+        if d is not None and d.get("status") != "analyzed":
+            not_run.append(f"{name} ({d.get('message', d.get('status'))})")
+    if not any(d and d.get("status") == "analyzed" for d in (pr, quality)):
+        print("BLOCKED: nothing could be analysed: " + ("; ".join(not_run) or "no input"), file=sys.stderr)
         sys.exit(2)
-
-    # Load pre-computed analyses if provided
-    pr_analysis = None
-    quality_analysis = None
-
-    if args.pr_analysis:
-        pr_analysis = load_json_file(args.pr_analysis)
-        if not pr_analysis:
-            print(f"Warning: Could not load PR analysis from {args.pr_analysis}")
-
-    if args.quality_analysis:
-        quality_analysis = load_json_file(args.quality_analysis)
-        if not quality_analysis:
-            print(f"Warning: Could not load quality analysis from {args.quality_analysis}")
-
-    # Generate report
-    report = generate_report(repo_path, pr_analysis, quality_analysis)
-
-    # Format output
-    output_format = "json" if args.json else args.format
-
-    if output_format == "json":
-        output = json.dumps(report, indent=2)
-    elif output_format == "markdown":
-        output = format_markdown_report(report)
-    else:
-        output = format_text_report(report)
-
-    # Write or print output
+    report = build(pr, quality, not_run, target or args.pr_analysis or args.quality_analysis)
+    fmt = "json" if args.json else args.format
+    out = json.dumps(report, indent=2) if fmt == "json" else render_markdown(report) if fmt == "markdown" else render_text(report)
     if args.output:
-        with open(args.output, "w") as f:
-            f.write(output)
-        print(f"Report written to {args.output}")
+        Path(args.output).write_text(out + "\n", encoding="utf-8")
+        print(f"report written to {args.output}")
     else:
-        print(output)
+        print(out)
+    sys.exit(0 if report["summary"]["verdict"] == "approve" else 1)
 
 
 if __name__ == "__main__":

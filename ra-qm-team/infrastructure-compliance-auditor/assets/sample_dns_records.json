@@ -1,0 +1,50 @@
+{
+  "domain": "example.com",
+  "records": {
+    "example.com": {
+      "TXT": [
+        "v=spf1 include:_spf.google.com -all"
+      ],
+      "CAA": [
+        "0 issue \"letsencrypt.org\"",
+        "0 issuewild \";\"",
+        "0 iodef \"mailto:security@example.com\""
+      ],
+      "DS": [
+        "12345 13 2 49FD46E6C4B45C55D4AC49FD46E6C4B45C55D4AC49FD46E6C4B45C55D4AC1234"
+      ],
+      "DNSKEY": [
+        "257 3 13 mdsswUyr3DPW132mOi8V9xESWE8jTo0dxCjjnopKl+GqJxpVXckHAeF+"
+      ],
+      "RRSIG": true
+    },
+    "google._domainkey.example.com": {
+      "TXT": [
+        "v=DKIM1; k=rsa; p=nUeoo87p6Up2G0sy29vSPivWSN0gpMuMrOB7mCjCqkxGd8ewLnUG3K8Xz395y1p3hLYA3P+fIFePXfwxbTr7vruIngANZqFIV6ij9Xn88uxSykH+oJNelIBDUcp88gvoeXXQGkNjUpTxzqW4BINYy96LUzoFQ6cNsAlXddA2BsSD6bNzmS5PkD3ZfEWbmZwuvE7IzPzwEM3qYjvW1lZnPFwEj88s5UViyQhscF18rRvibKUxq2tZ5SJ1NWpNimANB6PXi/+r/wmSYww35uWu9UNmTtGBM+Y9M1XFVS45Gd3aNWay/7n+qjG0lqmCXGDYdsLJha3+4nQJmdUvSDxbSNVtELLrZ2/gKVVOLJQt6CDHwbkDJng/soX+fwsHTre2+bwxeuCd"
+      ]
+    },
+    "_dmarc.example.com": {
+      "TXT": [
+        "v=DMARC1; p=reject; sp=reject; rua=mailto:dmarc@example.com; ruf=mailto:dmarc@example.com; adkim=s; aspf=s; pct=100"
+      ]
+    },
+    "_mta-sts.example.com": {
+      "TXT": [
+        "v=STSv1; id=20260101"
+      ]
+    },
+    "_smtp._tls.example.com": {
+      "TXT": [
+        "v=TLSRPTv1; rua=mailto:tls@example.com"
+      ]
+    },
+    "www.example.com": {
+      "CNAME": [
+        "lb.example.net."
+      ]
+    }
+  },
+  "resolvable": [
+    "lb.example.net"
+  ]
+}

@@ -11,12 +11,13 @@ Usage:
     python3 engager_segmenter.py --input engagers.csv --target target_audience.json
     python3 engager_segmenter.py --input post1.csv post2.csv post3.csv --target target.json
     python3 engager_segmenter.py --input engagers.json --target target.json \
-        --format json --fail-on-miss
+        --format json
 
 Exit codes:
-    0  readout produced (and the post did not miss, if --fail-on-miss is set)
-    1  --fail-on-miss is set and the core share is below the goal or baseline
-    2  bad input: file missing, unreadable, wrong columns, empty, or bad target
+    0  readout produced and the post did not miss
+    1  the core share is below the goal (or baseline) on an adequate sample
+    2  bad input: file missing, unreadable, wrong columns, empty, no headline
+       classifiable, or bad target
 """
 
 import argparse
@@ -215,6 +216,12 @@ def render(report: Dict[str, Any]) -> None:
             print(f"  Core share {pooled['core_share']:.0%} is {words[judge[key]]} your {label} of {ref:.0%}.")
     for note in judge["notes"]:
         print(f"  Note: {note}")
+    if judge["missed"]:
+        print("  FIX: below reference on an adequate sample. Rewrite the opening for the target "
+              "readers, then compare the next post against this baseline.")
+    else:
+        print("  PASS: no miss against the reference" + ("" if judge["sample_ok"] else
+              " (sample too small to count as a finding)") + ".")
 
 
 def main() -> None:
@@ -223,7 +230,7 @@ def main() -> None:
         description="Segment post engagers from CSV or JSON exports by seniority, function and "
                     "company, and compare the mix with a stated target audience. Aggregate "
                     "output only. Offline: reads only the files you supply.",
-        epilog="Exit codes: 0 readout produced, 1 --fail-on-miss and the post missed, 2 bad input.")
+        epilog="Exit codes: 0 readout produced, 1 the post missed its goal/baseline, 2 bad input.")
     parser.add_argument("--input", required=True, nargs="+",
                         help="One or more engagement exports (.csv or .json). Several files are "
                              "pooled, which is how a trailing baseline is built.")
@@ -234,9 +241,6 @@ def main() -> None:
     parser.add_argument("--min-sample", type=int, default=None,
                         help="Classified external engagers needed before a verdict counts "
                              "(default: the target file's min_sample, else 30).")
-    parser.add_argument("--fail-on-miss", action="store_true",
-                        help="Exit 1 when the core share is below the goal (or the baseline "
-                             "if no goal is set) on an adequate sample.")
     args = parser.parse_args()
 
     try:
@@ -272,6 +276,10 @@ def main() -> None:
         everyone.extend(rows)
     repeat = sum(1 for key in set().union(*seen) if sum(key in s for s in seen) > 1)
     pooled = analyse(everyone, spec)
+    if pooled["classified"] == 0:
+        fail(f"none of the {pooled['external']} external headlines could be classified "
+             "(no recognisable seniority or function), so no share can be computed. "
+             "Check the headline column, or run segment_rules.py --classify \"<headline>\".")
     goal: Optional[float] = spec.get("goal_core_share")
     baseline: Optional[float] = (spec.get("baseline") or {}).get("core_share")
     report = {"post": str((spec.get("post") or {}).get("title") or "untitled post"),
@@ -283,7 +291,10 @@ def main() -> None:
         print(json.dumps(report, indent=2))
     else:
         render(report)
-    if args.fail_on_miss and report["verdict"]["missed"]:
+    if report["verdict"]["missed"]:
+        print("FIX: core share is below your reference on an adequate sample. Next: rewrite the "
+              "opening for the target readers and re-check against your trailing baseline.",
+              file=sys.stderr)
         sys.exit(1)
 
 

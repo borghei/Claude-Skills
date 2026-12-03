@@ -6,13 +6,13 @@ Read this when running the API scaffolder, database migration tool, or load test
 
 ```bash
 # Generate API routes from OpenAPI spec
-python scripts/api_scaffolder.py openapi.yaml --framework express --output src/routes/
+python3 scripts/api_scaffolder.py openapi.yaml --framework express --output src/routes/
 
 # Analyze database schema and generate migrations
-python scripts/database_migration_tool.py --connection postgres://localhost/mydb --analyze
+python3 scripts/database_migration_tool.py schema.sql --analyze
 
 # Load test an API endpoint
-python scripts/api_load_tester.py https://api.example.com/users --concurrency 50 --duration 30
+python3 scripts/api_load_tester.py https://api.example.com/users --concurrency 50 --duration 30
 ```
 
 ## Tools Overview
@@ -27,7 +27,7 @@ Generates API route handlers, middleware, and OpenAPI specifications from schema
 **Usage:**
 ```bash
 # Generate Express routes from OpenAPI spec
-python scripts/api_scaffolder.py openapi.yaml --framework express --output src/routes/
+python3 scripts/api_scaffolder.py openapi.yaml --framework express --output src/routes/
 
 # Output:
 # Generated 12 route handlers in src/routes/
@@ -40,11 +40,8 @@ python scripts/api_scaffolder.py openapi.yaml --framework express --output src/r
 # Created validation middleware: src/middleware/validators.ts
 # Created TypeScript types: src/types/api.ts
 
-# Generate from database schema
-python scripts/api_scaffolder.py --from-db postgres://localhost/mydb --output src/routes/
-
-# Generate OpenAPI spec from existing routes
-python scripts/api_scaffolder.py src/routes/ --generate-spec --output openapi.yaml
+# Types only
+python3 scripts/api_scaffolder.py openapi.json --types-only --output src/types/
 ```
 
 **Supported Frameworks:**
@@ -56,43 +53,34 @@ python scripts/api_scaffolder.py src/routes/ --generate-spec --output openapi.ya
 
 Analyzes database schemas, detects changes, and generates migration files with rollback support.
 
-**Input:** Database connection string or schema files
-**Output:** Migration files, schema diff report, optimization suggestions
+**Input:** A SQL schema file (CREATE TABLE statements). It never connects to a database and never times queries.
+**Output:** Findings on the schema (missing keys, unindexed foreign keys, naming), index suggestions, and migration plus rollback SQL when comparing two schema files.
 
 **Usage:**
 ```bash
-# Analyze current schema and suggest optimizations
-python scripts/database_migration_tool.py --connection postgres://localhost/mydb --analyze
+# Analyze a schema file
+python3 scripts/database_migration_tool.py schema.sql --analyze
 
-# Output:
-# === Database Analysis Report ===
-# Tables: 24
-# Total rows: 1,247,832
-#
-# MISSING INDEXES (5 found):
-#   orders.user_id - 847ms avg query time, ADD INDEX recommended
-#   products.category_id - 234ms avg query time, ADD INDEX recommended
-#
-# N+1 QUERY RISKS (3 found):
-#   users -> orders relationship (no eager loading)
-#
-# SUGGESTED MIGRATIONS:
-#   1. Add index on orders(user_id)
-#   2. Add index on products(category_id)
-#   3. Add composite index on order_items(order_id, product_id)
+# Output (excerpt, from assets/flawed_schema.sql):
+# Database Migration Tool
+# Schema: assets/flawed_schema.sql
+# --------------------------------------------------
+# Analysis Results:
+#   Tables: 2
+#   Errors: 1
+# ERRORS:
+#   [Customer] Table 'Customer' has no primary key
+#     Suggestion: Add a primary key column (e.g., 'id SERIAL PRIMARY KEY')
+# FIX 4 issues
 
-# Generate migration from schema diff
-python scripts/database_migration_tool.py --connection postgres://localhost/mydb \
-  --compare schema/v2.sql --output migrations/
+# Generate migration and rollback SQL from a schema diff
+python3 scripts/database_migration_tool.py old.sql --compare new.sql --output migrations/
 
-# Output:
-# Generated migration: migrations/20240115_add_user_indexes.sql
-# Generated rollback: migrations/20240115_add_user_indexes_rollback.sql
-
-# Dry-run a migration
-python scripts/database_migration_tool.py --connection postgres://localhost/mydb \
-  --migrate migrations/20240115_add_user_indexes.sql --dry-run
+# Index suggestions only
+python3 scripts/database_migration_tool.py schema.sql --suggest-indexes
 ```
+
+Apply generated migrations yourself with your own migration runner; the tool only writes files.
 
 ### 3. API Load Tester
 
@@ -104,36 +92,14 @@ Performs HTTP load testing with configurable concurrency, measuring latency perc
 **Usage:**
 ```bash
 # Basic load test
-python scripts/api_load_tester.py https://api.example.com/users --concurrency 50 --duration 30
+python3 scripts/api_load_tester.py https://api.example.com/users --concurrency 50 --duration 30
 
-# Output:
-# === Load Test Results ===
-# Target: https://api.example.com/users
-# Duration: 30s | Concurrency: 50
-#
-# THROUGHPUT:
-#   Total requests: 15,247
-#   Requests/sec: 508.2
-#   Successful: 15,102 (99.0%)
-#   Failed: 145 (1.0%)
-#
-# LATENCY (ms):
-#   Min: 12
-#   Avg: 89
-#   P50: 67
-#   P95: 198
-#   P99: 423
-#   Max: 1,247
-#
-# ERRORS:
-#   Connection timeout: 89
-#   HTTP 503: 56
-#
-# RECOMMENDATION: P99 latency (423ms) exceeds 200ms target.
-# Consider: connection pooling, query optimization, or horizontal scaling.
+# Prints THROUGHPUT, LATENCY (min/avg/P50/P90/P95/P99/max), ERRORS and
+# RECOMMENDATIONS sections; see the Example under Tool Reference for the layout.
+# Warnings fire at P95 > 200 ms, P99 > 500 ms, success rate < 99%.
 
 # Test with custom headers and body
-python scripts/api_load_tester.py https://api.example.com/orders \
+python3 scripts/api_load_tester.py https://api.example.com/orders \
   --method POST \
   --header "Authorization: Bearer token123" \
   --body '{"product_id": 1, "quantity": 2}' \
@@ -141,7 +107,7 @@ python scripts/api_load_tester.py https://api.example.com/orders \
   --duration 60
 
 # Compare two endpoints
-python scripts/api_load_tester.py https://api.example.com/v1/users https://api.example.com/v2/users \
+python3 scripts/api_load_tester.py https://api.example.com/v1/users https://api.example.com/v2/users \
   --compare --concurrency 50 --duration 30
 ```
 
@@ -149,16 +115,16 @@ python scripts/api_load_tester.py https://api.example.com/v1/users https://api.e
 
 ```bash
 # API Development
-python scripts/api_scaffolder.py openapi.yaml --framework express
-python scripts/api_scaffolder.py src/routes/ --generate-spec
+python3 scripts/api_scaffolder.py openapi.yaml --framework express --output src/routes/
+python3 scripts/api_scaffolder.py openapi.json --types-only --output src/types/
 
 # Database Operations
-python scripts/database_migration_tool.py --connection $DATABASE_URL --analyze
-python scripts/database_migration_tool.py --connection $DATABASE_URL --migrate file.sql
+python3 scripts/database_migration_tool.py schema.sql --analyze
+python3 scripts/database_migration_tool.py old.sql --compare new.sql --output migrations/
 
 # Performance Testing
-python scripts/api_load_tester.py https://api.example.com/endpoint --concurrency 50
-python scripts/api_load_tester.py https://api.example.com/endpoint --compare baseline.json
+python3 scripts/api_load_tester.py https://api.example.com/endpoint --concurrency 50
+python3 scripts/api_load_tester.py https://api.example.com/v1/endpoint https://api.example.com/v2/endpoint --compare
 ```
 
 ## Tool Reference
@@ -169,7 +135,7 @@ python scripts/api_load_tester.py https://api.example.com/endpoint --compare bas
 
 **Usage:**
 ```bash
-python scripts/api_scaffolder.py <spec> [flags]
+python3 scripts/api_scaffolder.py <spec> [flags]
 ```
 
 **Flags:**
@@ -177,7 +143,7 @@ python scripts/api_scaffolder.py <spec> [flags]
 | Flag | Short | Type | Default | Description |
 |------|-------|------|---------|-------------|
 | `spec` | | positional | *(required)* | Path to OpenAPI specification file (YAML or JSON) |
-| `--output` | `-o` | string | `./generated` | Output directory for generated files |
+| `--output` | `-o` | string | required | Output directory for generated files |
 | `--framework` | `-f` | choice | `express` | Target framework: `express`, `fastify`, or `koa` |
 | `--types-only` | | flag | `false` | Generate only TypeScript type definitions, skip routes and validators |
 | `--verbose` | `-v` | flag | `false` | Enable verbose output (shows spec title/version) |
@@ -185,7 +151,7 @@ python scripts/api_scaffolder.py <spec> [flags]
 
 **Example:**
 ```bash
-python scripts/api_scaffolder.py openapi.yaml --framework express --output src/routes/ --verbose
+python3 scripts/api_scaffolder.py openapi.yaml --framework express --output src/routes/ --verbose
 ```
 ```
 API Scaffolder - Express
@@ -203,7 +169,7 @@ Generated 3 type definitions
 Output: src/routes/
 ```
 
-**Output Formats:** Human-readable console output by default. Add `--json` for machine-readable JSON with `status`, `generated_files`, `routes_count`, and `types_count` fields.
+**Output Formats:** Human-readable console output by default. Add `--format json` (alias `--json`) for machine-readable JSON with `status`, `generated_files`, `routes_count`, and `types_count` fields.
 
 ### database_migration_tool.py
 
@@ -211,7 +177,7 @@ Output: src/routes/
 
 **Usage:**
 ```bash
-python scripts/database_migration_tool.py <schema> [flags]
+python3 scripts/database_migration_tool.py <schema> [flags]
 ```
 
 **Flags:**
@@ -228,7 +194,7 @@ python scripts/database_migration_tool.py <schema> [flags]
 
 **Example:**
 ```bash
-python scripts/database_migration_tool.py schema.sql --analyze --verbose
+python3 scripts/database_migration_tool.py schema.sql --analyze --verbose
 ```
 ```
 Database Migration Tool
@@ -251,7 +217,7 @@ WARNINGS:
     Suggestion: CREATE INDEX idx_orders_user_id ON orders(user_id);
 ```
 
-**Output Formats:** Human-readable console output by default. Add `--json` for structured JSON with `issues_detail` array containing severity, category, table, message, and suggestion for each finding. When using `--compare --output`, generates timestamped `_migration.sql` and `_migration_rollback.sql` files.
+**Output Formats:** Human-readable console output by default. Add `--format json` (alias `--json`) for structured JSON with `issues_detail` array containing severity, category, table, message, and suggestion for each finding. When using `--compare --output`, generates timestamped `_migration.sql` and `_migration_rollback.sql` files.
 
 ### api_load_tester.py
 
@@ -259,7 +225,7 @@ WARNINGS:
 
 **Usage:**
 ```bash
-python scripts/api_load_tester.py <urls...> [flags]
+python3 scripts/api_load_tester.py <urls...> [flags]
 ```
 
 **Flags:**
@@ -279,9 +245,9 @@ python scripts/api_load_tester.py <urls...> [flags]
 | `--json` | | flag | `false` | Output results as JSON |
 | `--output` | `-o` | string | | File path to write JSON results |
 
-**Example:**
+**Example** (illustrative layout; the numbers below are made up, not a measurement):
 ```bash
-python scripts/api_load_tester.py https://api.example.com/users \
+python3 scripts/api_load_tester.py https://api.example.com/users \
   --method GET \
   --header "Authorization: Bearer tok_abc123" \
   --concurrency 50 \
@@ -310,7 +276,7 @@ LATENCY (ms):
   P50: 71.2
   P90: 165.8
   P95: 201.3
-  P99: 387.6
+  P99: 612.4
   Max: 1,102.5
   StdDev: 89.2
 
@@ -319,10 +285,10 @@ TRANSFER:
   Throughput: 12.01 Mbps
 
 RECOMMENDATIONS:
-  Warning: P99 latency (388ms) exceeds 500ms
+  Warning: P99 latency (612ms) exceeds 500ms
     Consider: Connection pooling, query optimization, caching
   Performance looks good for this load level
 ============================================================
 ```
 
-**Output Formats:** Human-readable console report by default with latency distribution and recommendations. Add `--json` for structured JSON output. Use `--output results.json` to write results to a file. When using `--compare` with two URLs, outputs a side-by-side metric comparison table.
+**Output Formats:** Human-readable console report by default with latency distribution and recommendations. Add `--format json` (alias `--json`) for structured JSON output. Use `--output results.json` to write results to a file. When using `--compare` with two URLs, outputs a side-by-side metric comparison table.

@@ -15,6 +15,7 @@ Usage:
 
 import argparse
 import json
+import re
 import sys
 import textwrap
 from datetime import datetime, timezone
@@ -375,24 +376,35 @@ def generate_plan(project_type_key, environment_names, strategy_key, output_form
     if not strategy:
         return {"error": f"Unsupported strategy: {strategy_key}. Supported: {', '.join(STRATEGIES)}"}
 
-    env_names = [e.strip() for e in environment_names.split(",")]
+    if strategy_key not in project_type["recommended_strategies"]:
+        return {"error": f"Strategy '{strategy_key}' does not fit project type '{project_type_key}'. "
+                         f"Use one of: {', '.join(project_type['recommended_strategies'])}"}
+
+    env_names = [e.strip().lower() for e in environment_names.split(",")]
+    for n in env_names:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,31}", n):
+            return {"error": f"Invalid environment name {n!r} in --environments {environment_names!r}. "
+                             "Use comma-separated names of letters, digits, '-' or '_' (e.g. dev,staging,prod)."}
+    dupes = sorted({n for n in env_names if env_names.count(n) > 1})
+    if dupes:
+        return {"error": f"Duplicate environment name(s): {', '.join(dupes)}"}
     environments = {}
     for name in env_names:
         if name in ENVIRONMENT_DEFAULTS:
             environments[name] = ENVIRONMENT_DEFAULTS[name].copy()
         else:
-            # Custom environment with sensible defaults
+            # Custom environment: nothing is known about it, so do not invent settings.
             environments[name] = {
                 "label": name.capitalize(),
-                "deploy_trigger": "Manual",
+                "deploy_trigger": "not set (custom environment)",
                 "approval_required": False,
-                "replicas": 1,
+                "replicas": "not set",
                 "auto_scale": False,
-                "monitoring_level": "Basic",
+                "monitoring_level": "not set",
                 "alerting": False,
-                "data": "Custom data",
-                "secrets_source": "Environment secrets",
-                "retention_days": 14,
+                "data": "not set",
+                "secrets_source": "not set",
+                "retention_days": "not set",
             }
 
     plan = {
@@ -415,6 +427,9 @@ def generate_plan(project_type_key, environment_names, strategy_key, output_form
             "phases": strategy["phases"],
             "rollback_time": strategy["rollback_time"],
         },
+        "custom_environments": [n for n in environments if n not in ENVIRONMENT_DEFAULTS],
+        "notes": ["Replica counts, retention, health-check endpoints and rollback triggers are template "
+                  "defaults (internal heuristics, not benchmarks); replace them with your service's values."],
         "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
     }
 
@@ -434,6 +449,12 @@ def _format_plan_markdown(plan):
     lines.append(f"**Project Type:** {plan['project_label']}")
     lines.append(f"**Strategy:** {plan['strategy_label']}")
     lines.append(f"**Environments:** {', '.join(plan['environments'].keys())}")
+    lines.append("")
+    for note in plan["notes"]:
+        lines.append(f"> Note: {note}")
+    if plan["custom_environments"]:
+        lines.append(f"> Custom environment(s) with no settings known to this tool: "
+                     f"{', '.join(plan['custom_environments'])}. Fill in the 'not set' rows.")
     lines.append("")
     lines.append(f"> {plan['description']}")
     lines.append("")
@@ -570,7 +591,7 @@ def _format_plan_markdown(plan):
         lines.append(f"{i}. {step}")
     lines.append("")
 
-    lines.append("**Rollback triggers (auto-rollback if any are met):**")
+    lines.append("**Rollback triggers (starting thresholds, internal heuristics; tune to your SLOs):**")
     lines.append("")
     lines.append("- Error rate exceeds 1% for 2+ minutes")
     lines.append("- P99 latency exceeds 2x baseline for 5+ minutes")
@@ -592,6 +613,8 @@ def _format_plan_markdown(plan):
     lines.append(" -> ".join(flow_parts))
     lines.append("```")
     lines.append("")
+    lines.append(f"PLAN READY: {plan['strategy_label']} rollout of a {plan['project_label']} "
+                 f"across {len(env_keys)} environment(s)")
 
     return "\n".join(lines)
 

@@ -1,0 +1,7 @@
+{"platform": "linkedin", "posts": [
+ {"id": "1", "type": "carousel", "impressions": 8500, "likes": 280, "comments": 45, "shares": 32, "saves": 18, "clicks": 95, "date": "2026-03-01"},
+ {"id": "2", "type": "text", "impressions": 3200, "likes": 85, "comments": 22, "shares": 8, "saves": 5, "clicks": 30, "date": "2026-03-03"},
+ {"id": "3", "type": "text", "impressions": 4100, "likes": 110, "comments": 35, "shares": 12, "saves": 10, "clicks": 55, "date": "2026-03-05"},
+ {"id": "4", "type": "carousel", "impressions": 9200, "likes": 320, "comments": 55, "shares": 40, "saves": 25, "clicks": 110, "date": "2026-03-15"},
+ {"id": "5", "type": "text", "impressions": 3900, "likes": 100, "comments": 30, "shares": 10, "saves": 7, "clicks": 42, "date": "2026-03-17"}
+]}

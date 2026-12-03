@@ -1,0 +1,3 @@
+customer_name,arr,renewal_date,health_score,previous_health,active_users,previous_usage,licensed_seats,open_tickets,escalations,avg_resolution_days,nps,meetings_attended,meetings_scheduled,avg_response_days,executive_change
+Acme Corp,120000,2027-06-30,86,84,92,90,100,1,0,1,9,4,4,1,false
+Birch Logistics,64000,2027-08-15,82,80,70,68,80,2,0,2,8,3,3,2,false

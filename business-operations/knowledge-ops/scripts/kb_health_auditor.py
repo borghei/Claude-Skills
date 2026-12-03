@@ -2,7 +2,7 @@
 """Audit an internal knowledge base for staleness, ownership gaps, and duplication.
 
 Usage:
-    python3 kb_health_auditor.py --input kb.json --as-of 2026-07-21 [--format text|json]
+    python3 kb_health_auditor.py kb.json --as-of 2026-07-21 [--format text|json]
     python3 kb_health_auditor.py --root ./docs --as-of 2026-07-21 [--format text|json]
 
 Input JSON shape:
@@ -11,6 +11,9 @@ Input JSON shape:
                "word_count": 1250, "views_90d": 940}]}
 
 With --root, each markdown file's YAML frontmatter supplies owner, updated, and tier.
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
+SLA days and score weights are internal heuristics, not published benchmarks.
 """
 
 import argparse
@@ -22,7 +25,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-# tier -> (review SLA days, stale threshold days)
+# tier -> (review SLA days, stale threshold days). Internal heuristic defaults.
 TIER_SLA: Dict[str, Any] = {
     "critical": (90, 120),
     "core": (180, 270),
@@ -30,24 +33,30 @@ TIER_SLA: Dict[str, Any] = {
     "archive": (None, None),
 }
 
-TIER_WEIGHT = {"critical": 4.0, "core": 2.0, "reference": 1.0, "archive": 0.0}
-
 THIN_WORD_COUNT = 250
 
-# Owner values that are technically present but operationally absent.
-ALIAS_PATTERN = re.compile(r"(team|group|squad|helpdesk|support|ops|desk|alias|@)", re.I)
+# Whole-word tokens that mark an owner as a group rather than a person.
+ALIAS_TOKENS = {"team", "group", "squad", "helpdesk", "support", "ops", "desk", "alias",
+                "guild", "everyone", "all", "admins", "admin", "docs", "info", "help"}
 
 
-def parse_date(value: str, field: str) -> date:
-    """Parse an ISO-8601 date string, raising a clear error on bad input."""
+class InputError(ValueError):
+    """Unusable input (exit 2)."""
+
+
+def looks_like_alias(owner: str) -> bool:
+    tokens = set(re.split(r"[^a-z0-9]+", owner.lower()))
+    return bool(tokens & ALIAS_TOKENS)
+
+
+def parse_date(value: Any, field: str) -> date:
     try:
         return datetime.strptime(str(value).strip(), "%Y-%m-%d").date()
     except (ValueError, TypeError):
-        raise ValueError(f"{field} must be an ISO date (YYYY-MM-DD), got: {value!r}")
+        raise InputError(f"{field} must be an ISO date (YYYY-MM-DD), got: {value!r}")
 
 
 def read_frontmatter(path: Path) -> Dict[str, str]:
-    """Extract simple key: value pairs from a markdown file's YAML frontmatter."""
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -66,200 +75,240 @@ def read_frontmatter(path: Path) -> Dict[str, str]:
 
 
 def load_from_root(root: Path) -> List[Dict[str, Any]]:
-    """Build a doc inventory by scanning a directory tree of markdown files."""
     if not root.is_dir():
-        raise ValueError(f"--root is not a directory: {root}")
+        raise InputError(f"--root is not a directory: {root}")
     docs: List[Dict[str, Any]] = []
     for path in sorted(root.rglob("*.md")):
         fm = read_frontmatter(path)
-        try:
-            words = len(path.read_text(encoding="utf-8", errors="replace").split())
-        except OSError:
-            words = 0
-        docs.append({
+        text = path.read_text(encoding="utf-8", errors="replace")
+        doc = {
             "path": str(path.relative_to(root)),
             "title": fm.get("title") or path.stem.replace("-", " ").replace("_", " "),
             "owner": fm.get("owner", ""),
             "updated": fm.get("updated", ""),
-            "tier": (fm.get("tier") or "reference").lower(),
-            "word_count": words,
-            "views_90d": 0,
-        })
+            "word_count": len(text.split()),
+        }
+        if fm.get("tier"):
+            doc["tier"] = fm["tier"].lower()
+        docs.append(doc)
     if not docs:
-        raise ValueError(f"no markdown files found under {root}")
+        raise InputError(f"no markdown files found under {root}")
     return docs
 
 
 def audit_doc(doc: Dict[str, Any], as_of: date) -> Dict[str, Any]:
-    """Evaluate one document against its tier SLA and return its findings."""
-    tier = str(doc.get("tier", "reference")).lower()
-    if tier not in TIER_SLA:
+    """Evaluate one document. Each issue is {rule, evidence, fix}."""
+    path = str(doc.get("path", "(no path)"))
+    raw_tier = str(doc.get("tier", "") or "").strip().lower()
+    issues: List[Dict[str, str]] = []
+
+    def add(rule: str, evidence: str, fix: str) -> None:
+        issues.append({"rule": rule, "evidence": evidence, "fix": fix})
+
+    if not raw_tier:
         tier = "reference"
+        add("missing-tier", f"{path}: no tier set; treated as reference",
+            f"Set tier: critical|core|reference|archive in {path}")
+    elif raw_tier not in TIER_SLA:
+        tier = "reference"
+        add("unknown-tier", f"tier {raw_tier!r}; treated as reference",
+            "Use one of critical, core, reference, archive")
+    else:
+        tier = raw_tier
     sla_days, stale_days = TIER_SLA[tier]
-    owner = str(doc.get("owner", "")).strip()
-    issues: List[str] = []
+    owner = str(doc.get("owner", "") or "").strip()
 
     age: Optional[int] = None
-    raw_updated = str(doc.get("updated", "")).strip()
+    raw_updated = str(doc.get("updated", "") or "").strip()
     if not raw_updated:
-        issues.append("no last-updated date")
+        add("no-date", "updated is empty",
+            "Backfill the last-updated date from version history")
     else:
-        age = (as_of - parse_date(raw_updated, f"{doc.get('path')} updated")).days
+        age = (as_of - parse_date(raw_updated, f"{path} updated")).days
         if age < 0:
-            issues.append("last-updated date is in the future")
+            add("future-date", f"updated {raw_updated} is after as-of {as_of}",
+                "Correct the date or the --as-of value")
         elif stale_days is not None:
             if age > stale_days:
-                issues.append(f"stale: {age}d old, {tier} threshold is {stale_days}d")
+                add("stale", f"{age}d old; {tier} stale threshold is {stale_days}d",
+                    "Owner re-reads and re-dates it, or archive/delete it"
+                    + (" (page the owner: critical tier)" if tier == "critical" else ""))
             elif age > sla_days:
-                issues.append(f"review overdue: {age}d old, {tier} SLA is {sla_days}d")
+                add("review-overdue", f"{age}d old; {tier} review SLA is {sla_days}d",
+                    "Owner confirms it is still accurate and bumps the date")
 
     if not owner:
-        issues.append("no owner")
-    elif ALIAS_PATTERN.search(owner):
-        issues.append(f"owner '{owner}' looks like a team alias, not a person")
+        add("no-owner", "owner is empty", "Assign a named person, not a team alias")
+    elif looks_like_alias(owner):
+        add("alias-owner", f"owner {owner!r} looks like a group alias",
+            f"Replace {owner!r} with one named person (team goes in a fallback field)")
 
-    if int(doc.get("word_count", 0)) < THIN_WORD_COUNT and tier != "archive":
-        issues.append(f"thin: {doc.get('word_count', 0)} words")
+    wc = doc.get("word_count")
+    if wc is None or wc == "":
+        add("no-word-count", "word_count missing; thin-page check skipped",
+            "Add word_count to the inventory export")
+    elif tier != "archive":
+        try:
+            wc = int(wc)
+        except (TypeError, ValueError):
+            raise InputError(f"{path}: word_count must be an integer, got {wc!r}")
+        if wc < THIN_WORD_COUNT:
+            add("thin", f"{wc} words; threshold is {THIN_WORD_COUNT}",
+                "Expand until it answers its own question, or merge into a parent page")
 
-    return {
-        "path": doc.get("path", "(no path)"),
-        "title": doc.get("title", ""),
-        "tier": tier,
-        "owner": owner,
-        "age_days": age,
-        "views_90d": int(doc.get("views_90d", 0) or 0),
-        "issues": issues,
-        "severity": "critical" if tier == "critical" and any(
-            i.startswith("stale") or i == "no owner" for i in issues) else (
-            "high" if issues and tier in ("critical", "core") else
-            ("medium" if issues else "none")),
-    }
+    names = {i["rule"] for i in issues}
+    informational = {"no-word-count", "missing-tier", "unknown-tier"}
+    real = [i for i in issues if i["rule"] not in informational]
+    if tier == "critical" and ({"stale", "no-owner"} & names):
+        severity = "critical"
+    elif real and tier in ("critical", "core"):
+        severity = "high"
+    elif issues:
+        severity = "medium"
+    else:
+        severity = "none"
+    return {"path": path, "title": doc.get("title", ""), "tier": tier, "owner": owner,
+            "age_days": age, "views_90d": doc.get("views_90d"),
+            "issues": issues, "severity": severity}
 
 
 def audit(docs: List[Dict[str, Any]], as_of: date) -> Dict[str, Any]:
-    """Audit the full inventory and compute a 0-100 health score."""
     if not docs:
-        raise ValueError("inventory contains no documents")
+        raise InputError("inventory contains no documents")
+    for i, d in enumerate(docs):
+        if not isinstance(d, dict):
+            raise InputError(f"docs[{i}] must be an object, got {type(d).__name__}")
     results = [audit_doc(d, as_of) for d in docs]
     scored = [r for r in results if r["tier"] != "archive"]
     total = len(scored) or 1
 
+    def has(r: Dict[str, Any], rule: str) -> bool:
+        return any(i["rule"] == rule for i in r["issues"])
+
     titles = Counter(str(d.get("title", "")).strip().lower() for d in docs
                      if str(d.get("title", "")).strip())
-    duplicates = {t: c for t, c in titles.items() if c > 1}
-    dup_paths = {
-        t: sorted(d.get("path", "") for d in docs
-                  if str(d.get("title", "")).strip().lower() == t)
-        for t in duplicates
-    }
+    dup_paths = {t: sorted(str(d.get("path", "")) for d in docs
+                           if str(d.get("title", "")).strip().lower() == t)
+                 for t, c in titles.items() if c > 1}
 
-    stale = [r for r in scored if any(i.startswith("stale") for i in r["issues"])]
-    overdue = [r for r in scored if any(i.startswith("review overdue") for i in r["issues"])]
-    unowned = [r for r in scored if any(i.startswith("no owner") or "alias" in i
-                                        for i in r["issues"])]
-    thin = [r for r in scored if any(i.startswith("thin") for i in r["issues"])]
+    stale = [r for r in scored if has(r, "stale")]
+    overdue = [r for r in scored if has(r, "review-overdue")]
+    unowned = [r for r in scored if has(r, "no-owner") or has(r, "alias-owner")]
+    thin = [r for r in scored if has(r, "thin")]
 
+    # Heuristic weights: staleness and ownership dominate; this is a trend
+    # indicator, not a benchmark.
     score = 100.0
-    score -= 45.0 * (len(stale) / total)
-    score -= 15.0 * (len(overdue) / total)
-    score -= 25.0 * (len(unowned) / total)
-    score -= 8.0 * (len(thin) / total)
-    score -= 7.0 * min(len(duplicates) / total * 3, 1.0)
+    score -= 45.0 * len(stale) / total
+    score -= 15.0 * len(overdue) / total
+    score -= 25.0 * len(unowned) / total
+    score -= 8.0 * len(thin) / total
+    score -= 7.0 * min(len(dup_paths) / total * 3, 1.0)
     score = round(max(score, 0.0), 1)
+    band = ("healthy" if score >= 80 else "degrading" if score >= 60
+            else "distrusted" if score >= 40 else "failed")
 
-    if score >= 80:
-        band = "healthy - maintenance mode"
-    elif score >= 60:
-        band = "degrading - run one debt sprint on critical-tier staleness"
-    elif score >= 40:
-        band = "distrusted - assign owners before writing anything"
-    else:
-        band = "failed - rebuild the top 20 pages by traffic, archive the rest"
-
+    findings = sorted([r for r in results if r["issues"]],
+                      key=lambda r: ({"critical": 0, "high": 1, "medium": 2, "none": 3}[r["severity"]],
+                                     -(r["views_90d"] or 0), r["path"]))
+    actions: List[str] = []
+    crit = [r for r in findings if r["severity"] == "critical"]
+    if crit:
+        actions.append(f"Page the owners of {len(crit)} critical-tier doc(s) first: "
+                       + ", ".join(r["path"] for r in crit[:3]))
+    if unowned:
+        actions.append(f"Assign a named person to {len(unowned)} doc(s) with no/alias owner")
+    if dup_paths:
+        actions.append(f"Merge {len(dup_paths)} duplicate-title group(s) into the most-linked page")
+    if not actions and stale:
+        actions.append(f"Review or archive {len(stale)} stale doc(s)")
     return {
         "as_of": as_of.isoformat(),
-        "total_docs": len(docs),
+        "docs_read": len(docs),
         "scored_docs": len(scored),
         "archived_docs": len(docs) - len(scored),
         "health_score": score,
         "band": band,
-        "counts": {
-            "stale": len(stale), "review_overdue": len(overdue),
-            "unowned_or_alias": len(unowned), "thin": len(thin),
-            "duplicate_titles": len(duplicates),
-        },
-        "duplicate_titles": dup_paths,
-        "findings": sorted(
-            [r for r in results if r["issues"]],
-            key=lambda r: ({"critical": 0, "high": 1, "medium": 2, "none": 3}[r["severity"]],
-                           -(r["views_90d"]), r["path"])),
+        "score_note": "heuristic weights; compare across runs with the same --as-of convention",
+        "counts": {"stale": len(stale), "review_overdue": len(overdue),
+                   "unowned_or_alias": len(unowned), "thin": len(thin),
+                   "duplicate_titles": len(dup_paths)},
+        "duplicate_titles": {t: {"paths": p, "fix": "Merge into the most-linked path; redirect the others"}
+                             for t, p in dup_paths.items()},
+        "findings": findings,
+        "next_actions": actions[:3],
+        "verdict": "PASS" if not findings and not dup_paths else
+                   f"FIX {len(findings)} docs with issues, {len(dup_paths)} duplicate title group(s)",
     }
 
 
 def output(result: Dict[str, Any], fmt: str) -> None:
-    """Print the audit as JSON or human-readable text."""
     if fmt == "json":
         print(json.dumps(result, indent=2))
         return
-
     print(f"KB health audit as of {result['as_of']}")
-    print(f"  {result['total_docs']} docs ({result['archived_docs']} archived, "
+    print(f"  read {result['docs_read']} docs ({result['archived_docs']} archived, "
           f"{result['scored_docs']} scored)")
-    counts = result["counts"]
-    print(f"  stale={counts['stale']}  review_overdue={counts['review_overdue']}  "
-          f"unowned/alias={counts['unowned_or_alias']}  thin={counts['thin']}  "
-          f"duplicate_titles={counts['duplicate_titles']}")
-    print(f"\nHealth score: {result['health_score']}/100 - {result['band']}")
-
-    if result["duplicate_titles"]:
-        print("\nDuplicate titles (merge into the most-linked path):")
-        for title, paths in sorted(result["duplicate_titles"].items()):
-            print(f"  '{title}': {', '.join(paths)}")
-
-    print(f"\nFindings ({len(result['findings'])} docs with issues):")
+    c = result["counts"]
+    print(f"  stale={c['stale']}  review_overdue={c['review_overdue']}  "
+          f"unowned/alias={c['unowned_or_alias']}  thin={c['thin']}  "
+          f"duplicate_titles={c['duplicate_titles']}")
+    print(f"  health score {result['health_score']}/100 ({result['band']}; {result['score_note']})")
+    for title, d in sorted(result["duplicate_titles"].items()):
+        print(f"\nDuplicate title '{title}': {', '.join(d['paths'])}\n  fix: {d['fix']}")
+    print(f"\nFindings ({len(result['findings'])} docs):")
     for f in result["findings"]:
         age = f"{f['age_days']}d" if f["age_days"] is not None else "unknown age"
-        print(f"  [{f['severity'].upper():>8}] {f['path']}  ({f['tier']}, {age}, "
-              f"{f['views_90d']} views)")
-        for issue in f["issues"]:
-            print(f"             - {issue}")
+        print(f"  [{f['severity'].upper()}] {f['path']}  ({f['tier']}, {age}, "
+              f"{f['views_90d'] if f['views_90d'] is not None else 'views unknown'} views)")
+        for i in f["issues"]:
+            print(f"      - {i['rule']}: {i['evidence']}\n        fix: {i['fix']}")
+    if result["next_actions"]:
+        print("\nNext actions:")
+        for n, a in enumerate(result["next_actions"], 1):
+            print(f"  {n}. {a}")
+    print(f"\n{result['verdict']}")
 
 
 def main() -> None:
-    """Parse arguments, run the audit, and emit the report."""
     parser = argparse.ArgumentParser(
-        description="Audit a knowledge base for staleness, ownership gaps, and duplication.")
-    source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("--input", help="Path to a JSON inventory with a 'docs' array")
-    source.add_argument("--root", help="Directory of markdown files to scan for frontmatter")
+        description="Audit a knowledge base for staleness, ownership gaps, and duplication. "
+                    "Exit 0 clean, 1 findings, 2 unusable input.")
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="JSON inventory (same as --input)")
+    parser.add_argument("--input", help="Path to a JSON inventory with a 'docs' array")
+    parser.add_argument("--root", help="Directory of markdown files to scan for frontmatter")
     parser.add_argument("--as-of", required=True,
                         help="Audit date as YYYY-MM-DD; required so runs are reproducible")
-    parser.add_argument("--format", choices=["text", "json"], default="text",
-                        help="Output format (default: text)")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
+    fmt = "json" if args.json else args.format
+    src = args.input or args.input_pos
 
     try:
+        if bool(src) == bool(args.root):
+            raise InputError("give exactly one of INPUT/--input or --root")
         as_of = parse_date(args.as_of, "--as-of")
         if args.root:
             docs = load_from_root(Path(args.root))
         else:
-            with open(args.input, "r", encoding="utf-8") as fh:
-                payload = json.load(fh)
-            docs = payload.get("docs")
-            if not isinstance(docs, list):
-                raise ValueError("input JSON must contain a 'docs' array")
+            try:
+                with open(src, "r", encoding="utf-8") as fh:
+                    payload = json.load(fh)
+            except FileNotFoundError:
+                raise InputError(f"input file not found: {src}")
+            except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+                raise InputError(f"{src} is not valid JSON ({exc})")
+            if not isinstance(payload, dict) or not isinstance(payload.get("docs"), list):
+                raise InputError("input JSON must be an object with a 'docs' array")
+            docs = payload["docs"]
         result = audit(docs, as_of)
-    except FileNotFoundError:
-        print(f"Error: input file not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as exc:
-        print(f"Error: {args.input} is not valid JSON ({exc})", file=sys.stderr)
-        sys.exit(1)
-    except (ValueError, TypeError, OSError) as exc:
+    except (InputError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
 
-    output(result, args.format)
+    output(result, fmt)
+    sys.exit(1 if result["verdict"] != "PASS" else 0)
 
 
 if __name__ == "__main__":

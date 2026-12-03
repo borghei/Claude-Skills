@@ -1,31 +1,25 @@
 #!/usr/bin/env python3
 """
-Compensation Analyzer - Analyze compensation data for pay equity and band alignment.
+Compensation Analyzer - band alignment, compa-ratio and pay-gap checks.
 
-Reads employee compensation data and performs compa-ratio analysis, pay gap
-calculations by demographic group, band positioning analysis, and outlier detection.
-Uses standard library only -- no statsmodels or scipy required.
+Reads an employee compensation CSV and flags employees below/above their pay
+band, compa-ratios outside 0.85-1.15 and within-level pay gaps between groups.
+Rows with an unreadable salary or no usable band are reported as skipped; they
+are never counted as zero. Equity output is descriptive (group averages within
+a level), not a statistical test. Gaps are not controlled for tenure or
+performance. Use it to decide where to look, then review cases with Legal.
 
 Usage:
-    python compensation_analyzer.py --file comp_data.csv
-    python compensation_analyzer.py --file comp_data.csv --json
-    python compensation_analyzer.py --file comp_data.csv --group gender
+    python compensation_analyzer.py comp_data.csv
+    python compensation_analyzer.py --file comp_data.csv --group gender --format json
 
 Input CSV columns:
-    employee_id     - Unique employee identifier
-    department      - Department name
-    level           - Job level (e.g., IC1, IC2, IC3, M1)
-    salary          - Current annual base salary
-    band_min        - Compensation band minimum for role/level
-    band_max        - Compensation band maximum for role/level
-    band_midpoint   - Compensation band midpoint (optional, calculated if absent)
-    gender          - Gender (optional, for equity analysis)
-    ethnicity       - Ethnicity (optional, for equity analysis)
-    tenure_years    - Years of tenure (optional, for controlled analysis)
-    performance     - Last performance rating 1-5 (optional, for controlled analysis)
-    location        - Location (optional, for segmentation)
+    employee_id, level, salary          (required)
+    band_min, band_max                  (needed to judge band position)
+    band_midpoint                       (optional; midpoint of min/max if absent)
+    department, gender, ethnicity, location   (optional)
 
-Output: Compa-ratio analysis, pay equity gaps, band positioning, outliers, and recommendations.
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 """
 
 import argparse
@@ -36,384 +30,269 @@ import os
 import sys
 from collections import defaultdict
 
+MIN_GROUP_SIZE = 5       # smallest group reported (privacy and noise heuristic)
+CR_LOW, CR_HIGH = 0.85, 1.15   # compa-ratio review range (heuristic)
+GAP_PCT = 5.0            # within-level gap that triggers review (heuristic)
+BELOW_BAND_SHARE = 5.0   # % of staff below band that is a systemic issue (heuristic)
 
-MIN_GROUP_SIZE = 5  # Minimum group size for equity analysis
+
+class InputError(Exception):
+    pass
 
 
-def read_csv(path: str) -> list:
+def num(val):
+    try:
+        v = float(str(val).replace(",", "").replace("$", "").strip())
+    except (ValueError, TypeError):
+        return None
+    return v if math.isfinite(v) else None
+
+
+def peek_header(path):
+    try:
+        with open(path, "r", encoding="utf-8-sig", newline="") as f:
+            return [h.strip() for h in (csv.DictReader(f).fieldnames or [])]
+    except (OSError, UnicodeDecodeError, csv.Error):
+        return []
+
+
+def read_rows(path, group):
     if not os.path.isfile(path):
-        print(f"Error: File not found: {path}", file=sys.stderr)
-        sys.exit(1)
-    with open(path, "r", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        rows = list(reader)
-    required = {"employee_id", "salary", "level"}
-    if rows:
-        missing = required - set(rows[0].keys())
-        if missing:
-            print(f"Error: Missing required columns: {', '.join(missing)}", file=sys.stderr)
-            sys.exit(1)
+        raise InputError(f"file not found: {path}")
+    try:
+        with open(path, "r", encoding="utf-8-sig", newline="") as f:
+            reader = csv.DictReader(f)
+            rows = list(reader)
+            header = [h.strip() for h in (reader.fieldnames or [])]
+    except (UnicodeDecodeError, csv.Error) as e:
+        raise InputError(f"cannot read {path} as CSV: {e}")
+    missing = {"employee_id", "salary", "level"} - set(header)
+    if missing:
+        raise InputError("missing required columns: " + ", ".join(sorted(missing)))
+    if group is not None and group not in header:
+        raise InputError(f"--group column '{group}' not in file (columns: {', '.join(header)})")
+    rows = [{(k or "").strip(): (v or "").strip() for k, v in r.items()} for r in rows]
+    rows = [r for r in rows if any(r.values())]
+    if not rows:
+        raise InputError("no data rows")
     return rows
 
 
-def safe_float(val: str, default: float = 0.0) -> float:
-    try:
-        return float(val)
-    except (ValueError, TypeError):
-        return default
-
-
-def compute_compa_ratios(rows: list) -> list:
-    """Compute compa-ratio for each employee."""
-    results = []
-    for row in rows:
-        salary = safe_float(row.get("salary"))
-        band_min = safe_float(row.get("band_min"))
-        band_max = safe_float(row.get("band_max"))
-        midpoint = safe_float(row.get("band_midpoint"))
-
-        if not midpoint and band_min and band_max:
-            midpoint = (band_min + band_max) / 2
-
-        compa_ratio = salary / midpoint if midpoint > 0 else 0
-        # Band position: 0% = at min, 100% = at max
-        band_range = band_max - band_min if band_max > band_min else 1
-        band_position = (salary - band_min) / band_range * 100 if band_range > 0 else 50
-
-        # Outlier flags
-        below_band = salary < band_min if band_min > 0 else False
-        above_band = salary > band_max if band_max > 0 else False
-
-        results.append({
-            "employee_id": row["employee_id"],
-            "department": row.get("department", ""),
-            "level": row.get("level", ""),
-            "salary": salary,
-            "band_min": band_min,
-            "band_midpoint": round(midpoint, 2),
-            "band_max": band_max,
-            "compa_ratio": round(compa_ratio, 3),
-            "band_position_pct": round(band_position, 1),
-            "below_band": below_band,
-            "above_band": above_band,
-            "gender": row.get("gender", ""),
-            "ethnicity": row.get("ethnicity", ""),
-            "tenure_years": safe_float(row.get("tenure_years")),
-            "performance": safe_float(row.get("performance")),
-            "location": row.get("location", ""),
+def prepare(rows):
+    emps, skipped = [], []
+    for i, r in enumerate(rows, 2):
+        eid = r.get("employee_id") or f"row{i}"
+        sal = num(r.get("salary"))
+        if sal is None or sal <= 0:
+            skipped.append({"employee_id": eid, "reason": f"salary '{r.get('salary','')}' is not a positive number"})
+            continue
+        lo, hi, mid = num(r.get("band_min")), num(r.get("band_max")), num(r.get("band_midpoint"))
+        if lo is not None and hi is not None and (lo <= 0 or hi < lo):
+            lo = hi = None
+        if mid is None and lo is not None and hi is not None:
+            mid = (lo + hi) / 2
+        has_band = lo is not None and hi is not None and mid is not None and mid > 0
+        emps.append({
+            "employee_id": eid, "level": r.get("level", ""), "department": r.get("department", ""),
+            "salary": sal, "band_min": lo if has_band else None, "band_max": hi if has_band else None,
+            "midpoint": mid if has_band else None,
+            "compa_ratio": round(sal / mid, 3) if has_band else None,
+            "group_row": r,
         })
-
-    return results
-
-
-def compute_summary_stats(employees: list) -> dict:
-    """Compute overall summary statistics."""
-    salaries = [e["salary"] for e in employees if e["salary"] > 0]
-    compa_ratios = [e["compa_ratio"] for e in employees if e["compa_ratio"] > 0]
-
-    def percentile(values, pct):
-        if not values:
-            return 0
-        s = sorted(values)
-        k = (len(s) - 1) * pct / 100
-        f = math.floor(k)
-        c = math.ceil(k)
-        if f == c:
-            return s[int(k)]
-        return s[f] * (c - k) + s[c] * (k - f)
-
-    below = sum(1 for e in employees if e["below_band"])
-    above = sum(1 for e in employees if e["above_band"])
-
-    return {
-        "total_employees": len(employees),
-        "avg_salary": round(sum(salaries) / max(1, len(salaries)), 2),
-        "median_salary": round(percentile(salaries, 50), 2),
-        "avg_compa_ratio": round(sum(compa_ratios) / max(1, len(compa_ratios)), 3),
-        "median_compa_ratio": round(percentile(compa_ratios, 50), 3),
-        "p25_compa_ratio": round(percentile(compa_ratios, 25), 3),
-        "p75_compa_ratio": round(percentile(compa_ratios, 75), 3),
-        "below_band_count": below,
-        "above_band_count": above,
-        "within_band_count": len(employees) - below - above,
-        "below_band_pct": round(below / max(1, len(employees)) * 100, 1),
-        "above_band_pct": round(above / max(1, len(employees)) * 100, 1),
-    }
+    return emps, skipped
 
 
-def compute_level_analysis(employees: list) -> list:
-    """Analyze compensation by level."""
-    level_data = defaultdict(list)
-    for e in employees:
-        if e["level"]:
-            level_data[e["level"]].append(e)
-
-    results = []
-    for level, emps in sorted(level_data.items()):
-        salaries = [e["salary"] for e in emps]
-        compa_ratios = [e["compa_ratio"] for e in emps if e["compa_ratio"] > 0]
-        below = sum(1 for e in emps if e["below_band"])
-        above = sum(1 for e in emps if e["above_band"])
-
-        results.append({
-            "level": level,
-            "count": len(emps),
-            "avg_salary": round(sum(salaries) / max(1, len(salaries))),
-            "avg_compa_ratio": round(sum(compa_ratios) / max(1, len(compa_ratios)), 3),
-            "below_band": below,
-            "above_band": above,
-        })
-
-    return results
+def avg(xs):
+    return sum(xs) / len(xs) if xs else 0.0
 
 
-def compute_equity_analysis(employees: list, group_field: str) -> dict:
-    """Compute pay equity analysis by demographic group."""
+def band_findings(emps):
+    out = []
+    for e in emps:
+        if e["band_min"] is None:
+            continue
+        s, lo, hi, cr = e["salary"], e["band_min"], e["band_max"], e["compa_ratio"]
+        if s < lo:
+            out.append({"kind": "below_band", "employee_id": e["employee_id"], "value": f"salary {s:,.0f}",
+                        "rule": f"below band minimum {lo:,.0f} (level {e['level']})",
+                        "fix": f"Raise {e['employee_id']} from {s:,.0f} to at least {lo:,.0f} (+{lo - s:,.0f}) at the next cycle.",
+                        "cost": lo - s})
+        elif s > hi:
+            out.append({"kind": "above_band", "employee_id": e["employee_id"], "value": f"salary {s:,.0f}",
+                        "rule": f"above band maximum {hi:,.0f} (level {e['level']})",
+                        "fix": f"Hold base for {e['employee_id']} ({s:,.0f}, {s - hi:,.0f} over max); pay further growth as bonus or review the level or band.",
+                        "cost": 0})
+        if cr < CR_LOW or cr > CR_HIGH:
+            out.append({"kind": "compa_ratio", "employee_id": e["employee_id"], "value": f"compa-ratio {cr:.3f}",
+                        "rule": f"outside {CR_LOW}-{CR_HIGH} (heuristic review range)",
+                        "fix": (f"Review {e['employee_id']} for a market adjustment toward midpoint {e['midpoint']:,.0f}."
+                                if cr < CR_LOW else
+                                f"Review {e['employee_id']}: {s:,.0f} is {cr:.2f}x midpoint {e['midpoint']:,.0f}; confirm level or performance justifies it."),
+                        "cost": 0})
+    return out
+
+
+def equity(emps, group):
+    if group is None:
+        return {"field": None, "groups_seen": {}, "suppressed_groups": {}, "sufficient_data": False,
+                "reason": "no gender column in file and no --group given; equity analysis skipped",
+                "findings": []}
     groups = defaultdict(list)
-    for e in employees:
-        group_val = e.get(group_field, "").strip()
-        if group_val:
-            groups[group_val].append(e)
-
-    # Filter groups below minimum size
-    valid_groups = {k: v for k, v in groups.items() if len(v) >= MIN_GROUP_SIZE}
+    for e in emps:
+        v = e["group_row"].get(group, "")
+        if v:
+            groups[v].append(e)
+    valid = {k: v for k, v in groups.items() if len(v) >= MIN_GROUP_SIZE}
     suppressed = {k: len(v) for k, v in groups.items() if len(v) < MIN_GROUP_SIZE}
+    res = {"field": group, "groups_seen": {k: len(v) for k, v in groups.items()},
+           "suppressed_groups": suppressed, "sufficient_data": len(valid) >= 2,
+           "overall": [], "within_level": [], "findings": []}
+    if not res["sufficient_data"]:
+        res["reason"] = f"need 2 or more '{group}' groups with {MIN_GROUP_SIZE}+ people each"
+        return res
+    ref = max(valid, key=lambda g: avg([e["salary"] for e in valid[g]]))
+    ref_avg = avg([e["salary"] for e in valid[ref]])
+    for g, es in sorted(valid.items()):
+        a = avg([e["salary"] for e in es])
+        res["overall"].append({"group": g, "count": len(es), "avg_salary": round(a),
+                               "gap_vs_reference_pct": round((a - ref_avg) / ref_avg * 100, 1),
+                               "reference": g == ref})
+    by_level = defaultdict(lambda: defaultdict(list))
+    for g, es in valid.items():
+        for e in es:
+            by_level[e["level"]][g].append(e["salary"])
+    for level, gs in sorted(by_level.items()):
+        sized = {g: s for g, s in gs.items() if len(s) >= MIN_GROUP_SIZE}
+        if len(sized) < 2:
+            continue
+        top = max(sized, key=lambda g: avg(sized[g]))
+        top_avg = avg(sized[top])
+        for g, s in sorted(sized.items()):
+            if g == top:
+                continue
+            gap = (avg(s) - top_avg) / top_avg * 100
+            row = {"level": level, "group": g, "reference": top, "count": len(s),
+                   "avg_salary": round(avg(s)), "reference_avg_salary": round(top_avg),
+                   "gap_pct": round(gap, 1)}
+            res["within_level"].append(row)
+            if abs(gap) > GAP_PCT:
+                cost = (top_avg - avg(s)) * len(s)
+                res["findings"].append({
+                    "kind": "pay_gap", "employee_id": f"{level}/{g}",
+                    "value": f"{g} avg {avg(s):,.0f} vs {top} avg {top_avg:,.0f} ({gap:+.1f}%)",
+                    "rule": f"within-level gap beyond {GAP_PCT:g}% (heuristic), n={len(s)} vs {len(sized[top])}",
+                    "fix": (f"Review each {g} salary at {level} against role scope, tenure and performance with Legal; "
+                            f"closing the whole average gap would cost about {cost:,.0f}."),
+                    "cost": 0})
+    return res
 
-    if len(valid_groups) < 2:
-        return {
-            "field": group_field,
-            "sufficient_data": False,
-            "reason": f"Need at least 2 groups with {MIN_GROUP_SIZE}+ members for equity analysis",
-            "suppressed_groups": suppressed,
-        }
 
-    # Raw gap analysis
-    group_stats = {}
-    for group, emps in valid_groups.items():
-        salaries = [e["salary"] for e in emps]
-        compa_ratios = [e["compa_ratio"] for e in emps if e["compa_ratio"] > 0]
-        group_stats[group] = {
-            "group": group,
-            "count": len(emps),
-            "avg_salary": round(sum(salaries) / len(salaries)),
-            "avg_compa_ratio": round(sum(compa_ratios) / max(1, len(compa_ratios)), 3),
-        }
-
-    # Calculate gaps relative to highest-paid group
-    max_salary_group = max(group_stats.values(), key=lambda x: x["avg_salary"])
-    ref_salary = max_salary_group["avg_salary"]
-
-    gaps = []
-    for group, stats in group_stats.items():
-        gap_pct = round((stats["avg_salary"] - ref_salary) / ref_salary * 100, 1) if ref_salary > 0 else 0
-        gaps.append({
-            **stats,
-            "raw_gap_pct": gap_pct,
-            "is_reference": group == max_salary_group["group"],
-        })
-
-    gaps.sort(key=lambda x: x["raw_gap_pct"])
-
-    # Controlled gap: group by level, then compute within-level gaps
-    level_gaps = []
-    level_groups = defaultdict(lambda: defaultdict(list))
-    for e in employees:
-        group_val = e.get(group_field, "").strip()
-        if group_val and group_val in valid_groups:
-            level_groups[e["level"]][group_val].append(e["salary"])
-
-    for level, grps in level_groups.items():
-        if len(grps) >= 2:
-            grp_avgs = {}
-            for g, sals in grps.items():
-                if len(sals) >= MIN_GROUP_SIZE:
-                    grp_avgs[g] = sum(sals) / len(sals)
-            if len(grp_avgs) >= 2:
-                max_avg = max(grp_avgs.values())
-                for g, avg in grp_avgs.items():
-                    gap = round((avg - max_avg) / max_avg * 100, 1) if max_avg > 0 else 0
-                    if gap != 0:
-                        level_gaps.append({
-                            "level": level,
-                            "group": g,
-                            "avg_salary": round(avg),
-                            "controlled_gap_pct": gap,
-                        })
-
+def run(emps, skipped, group):
+    findings = band_findings(emps)
+    eq = equity(emps, group)
+    findings += eq["findings"]
+    with_band = [e for e in emps if e["band_min"] is not None]
+    below = [e for e in with_band if e["salary"] < e["band_min"]]
+    if with_band and len(below) / len(with_band) * 100 > BELOW_BAND_SHARE:
+        findings.insert(0, {
+            "kind": "systemic_below_band", "employee_id": "ALL",
+            "value": f"{len(below)} of {len(with_band)} below band ({len(below)/len(with_band)*100:.1f}%)",
+            "rule": f"more than {BELOW_BAND_SHARE:g}% of staff below minimum (heuristic)",
+            "fix": f"Fund a band-minimum correction: {sum(e['band_min'] - e['salary'] for e in below):,.0f} total, or refresh the bands if market data is stale.",
+            "cost": 0})
+    crs = [e["compa_ratio"] for e in with_band]
+    summary = {
+        "employees_analyzed": len(emps), "with_band": len(with_band),
+        "avg_salary": round(avg([e["salary"] for e in emps])),
+        "avg_compa_ratio": round(avg(crs), 3) if crs else None,
+        "below_band": len(below),
+        "above_band": sum(1 for e in with_band if e["salary"] > e["band_max"]),
+    }
+    if skipped:
+        findings.append({"kind": "data", "employee_id": f"{len(skipped)} rows", "value": "; ".join(f"{s['employee_id']}: {s['reason']}" for s in skipped[:5]),
+                         "rule": "rows skipped (not counted as zero)", "fix": "Correct the salary values and rerun."})
+    if len(with_band) < len(emps):
+        findings.append({"kind": "data", "employee_id": f"{len(emps) - len(with_band)} rows",
+                         "value": "no usable band_min/band_max", "rule": "band position and compa-ratio not computed",
+                         "fix": "Add band_min and band_max for those employees' level."})
+    order = {"systemic_below_band": 0, "below_band": 1, "pay_gap": 2, "above_band": 3, "compa_ratio": 4, "data": 5}
+    findings.sort(key=lambda f: order[f["kind"]])
+    actions = []
+    for f in findings:
+        if f["kind"] == "compa_ratio" and any(g["employee_id"] == f["employee_id"] and g["kind"] == "below_band" for g in findings):
+            continue
+        actions.append(f["fix"])
+        if len(actions) == 3:
+            break
+    levels = defaultdict(list)
+    for e in with_band:
+        levels[e["level"]].append(e)
     return {
-        "field": group_field,
-        "sufficient_data": True,
-        "reference_group": max_salary_group["group"],
-        "group_comparison": gaps,
-        "controlled_gaps_by_level": level_gaps,
-        "suppressed_groups": suppressed,
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issues",
+        "read": {"rows_read": len(emps) + len(skipped), "analyzed": len(emps), "skipped": skipped},
+        "summary": summary,
+        "by_level": [{"level": l, "count": len(es), "avg_salary": round(avg([e["salary"] for e in es])),
+                      "avg_compa_ratio": round(avg([e["compa_ratio"] for e in es]), 3)} for l, es in sorted(levels.items())],
+        "equity": {k: v for k, v in eq.items() if k != "findings"},
+        "findings": findings,
+        "next_actions": actions,
+        "basis": "Thresholds are internal heuristics. Gaps are group averages within a level, not controlled for tenure or performance.",
     }
 
 
-def find_outliers(employees: list) -> list:
-    """Find compensation outliers."""
-    outliers = []
-    for e in employees:
-        reasons = []
-        if e["below_band"]:
-            reasons.append(f"Below band minimum (salary ${e['salary']:,.0f} vs min ${e['band_min']:,.0f})")
-        if e["above_band"]:
-            reasons.append(f"Above band maximum (salary ${e['salary']:,.0f} vs max ${e['band_max']:,.0f})")
-        if e["compa_ratio"] > 0 and (e["compa_ratio"] < 0.85 or e["compa_ratio"] > 1.15):
-            reasons.append(f"Compa-ratio {e['compa_ratio']:.3f} outside 0.85-1.15 range")
-
-        if reasons:
-            outliers.append({
-                "employee_id": e["employee_id"],
-                "department": e["department"],
-                "level": e["level"],
-                "salary": e["salary"],
-                "compa_ratio": e["compa_ratio"],
-                "reasons": reasons,
-            })
-
-    outliers.sort(key=lambda x: abs(x["compa_ratio"] - 1.0), reverse=True)
-    return outliers
-
-
-def build_recommendations(summary: dict, equity: dict, outliers: list) -> list:
-    """Generate recommendations."""
-    recs = []
-
-    if summary["below_band_pct"] > 5:
-        recs.append(
-            f"{summary['below_band_count']} employees ({summary['below_band_pct']}%) are below band minimum. "
-            "Prioritize market adjustments to bring these employees to at least band minimum within the next review cycle."
-        )
-
-    if summary["avg_compa_ratio"] < 0.93:
-        recs.append(
-            f"Average compa-ratio is {summary['avg_compa_ratio']:.3f}, indicating the organization is paying "
-            "below band midpoints. Review market data currency and consider whether bands need updating or salaries need adjusting."
-        )
-
-    if equity.get("sufficient_data") and equity.get("controlled_gaps_by_level"):
-        significant_gaps = [g for g in equity["controlled_gaps_by_level"] if abs(g["controlled_gap_pct"]) > 5]
-        if significant_gaps:
-            recs.append(
-                f"Found {len(significant_gaps)} level-controlled pay gaps exceeding 5%. "
-                "Conduct a detailed pay equity review with Legal and Total Rewards to determine root causes and remediation."
-            )
-
-    if len(outliers) > 0:
-        recs.append(
-            f"{len(outliers)} employees flagged as compensation outliers. "
-            "Review each case with the relevant HRBP and manager to determine if adjustments are needed."
-        )
-
-    if not recs:
-        recs.append("Compensation is well-aligned across the organization. Continue monitoring quarterly.")
-
-    return recs
-
-
-def format_human(summary: dict, levels: list, equity: dict, outliers: list, recommendations: list) -> str:
-    """Format results for human-readable output."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("COMPENSATION ANALYSIS REPORT")
-    lines.append("=" * 70)
-    lines.append("")
-    lines.append(f"  Total Employees:       {summary['total_employees']}")
-    lines.append(f"  Average Salary:        ${summary['avg_salary']:,.0f}")
-    lines.append(f"  Median Salary:         ${summary['median_salary']:,.0f}")
-    lines.append(f"  Average Compa-Ratio:   {summary['avg_compa_ratio']:.3f}")
-    lines.append(f"  Median Compa-Ratio:    {summary['median_compa_ratio']:.3f}")
-    lines.append(f"  Below Band:            {summary['below_band_count']} ({summary['below_band_pct']}%)")
-    lines.append(f"  Above Band:            {summary['above_band_count']} ({summary['above_band_pct']}%)")
-    lines.append(f"  Within Band:           {summary['within_band_count']}")
-
-    lines.append("")
-    lines.append("-" * 70)
-    lines.append("BY LEVEL")
-    lines.append("-" * 70)
-    lines.append(f"  {'Level':<10} {'Count':>6} {'Avg Salary':>12} {'Avg CR':>8} {'Below':>6} {'Above':>6}")
-    lines.append(f"  {'-'*10} {'-'*6} {'-'*12} {'-'*8} {'-'*6} {'-'*6}")
-    for lv in levels:
-        lines.append(
-            f"  {lv['level']:<10} {lv['count']:>6} ${lv['avg_salary']:>10,} {lv['avg_compa_ratio']:>8.3f} "
-            f"{lv['below_band']:>6} {lv['above_band']:>6}"
-        )
-
-    if equity.get("sufficient_data"):
-        lines.append("")
-        lines.append("-" * 70)
-        lines.append(f"PAY EQUITY ANALYSIS (by {equity['field']})")
-        lines.append("-" * 70)
-        lines.append(f"  Reference group: {equity['reference_group']}")
-        lines.append(f"  {'Group':<20} {'Count':>6} {'Avg Salary':>12} {'Avg CR':>8} {'Raw Gap':>8}")
-        lines.append(f"  {'-'*20} {'-'*6} {'-'*12} {'-'*8} {'-'*8}")
-        for g in equity["group_comparison"]:
-            ref = " (ref)" if g["is_reference"] else ""
-            lines.append(
-                f"  {g['group']:<20} {g['count']:>6} ${g['avg_salary']:>10,} {g['avg_compa_ratio']:>8.3f} "
-                f"{g['raw_gap_pct']:>+7.1f}%{ref}"
-            )
-
-        if equity.get("controlled_gaps_by_level"):
-            lines.append("\n  Controlled gaps (within-level):")
-            for g in equity["controlled_gaps_by_level"]:
-                lines.append(f"    {g['level']}: {g['group']} gap = {g['controlled_gap_pct']:+.1f}% (avg ${g['avg_salary']:,})")
-
-    if outliers:
-        lines.append("")
-        lines.append("-" * 70)
-        lines.append(f"OUTLIERS ({len(outliers)} flagged)")
-        lines.append("-" * 70)
-        for o in outliers[:15]:
-            lines.append(f"  {o['employee_id']} | {o['department']} | {o['level']} | ${o['salary']:,.0f} | CR: {o['compa_ratio']:.3f}")
-            for r in o["reasons"]:
-                lines.append(f"    - {r}")
-
-    lines.append("")
-    lines.append("-" * 70)
-    lines.append("RECOMMENDATIONS")
-    lines.append("-" * 70)
-    for i, rec in enumerate(recommendations, 1):
-        lines.append(f"  {i}. {rec}")
-
-    lines.append("")
-    return "\n".join(lines)
+def text(res):
+    r, s = res["read"], res["summary"]
+    L = ["COMPENSATION CHECK", "",
+         f"Read: {r['rows_read']} rows, {r['analyzed']} analyzed, {len(r['skipped'])} skipped; {s['with_band']} with a usable band"]
+    L.append(f"Avg salary {s['avg_salary']:,}; avg compa-ratio {s['avg_compa_ratio'] if s['avg_compa_ratio'] is not None else 'n/a'}; "
+             f"below band {s['below_band']}; above band {s['above_band']}")
+    if res["by_level"]:
+        L += ["", f"{'Level':<8}{'N':>4}{'Avg salary':>13}{'Avg CR':>8}"]
+        L += [f"{b['level']:<8}{b['count']:>4}{b['avg_salary']:>13,}{b['avg_compa_ratio']:>8.3f}" for b in res["by_level"]]
+    eq = res["equity"]
+    L += ["", f"Equity by {eq['field'] or '(none)'}:"]
+    if not eq["sufficient_data"]:
+        L.append(f"  not assessed: {eq['reason']} (seen: {eq['groups_seen']})")
+    else:
+        for g in eq["overall"]:
+            L.append(f"  {g['group']:<14} n={g['count']:<4} avg {g['avg_salary']:>9,}  {g['gap_vs_reference_pct']:+.1f}%" + (" (reference)" if g["reference"] else ""))
+        for g in eq["within_level"]:
+            L.append(f"  {g['level']}: {g['group']} {g['gap_pct']:+.1f}% vs {g['reference']}")
+    if res["findings"]:
+        L += ["", "Findings:"]
+        for i, f in enumerate(res["findings"], 1):
+            L.append(f"  {i}. {f['employee_id']}: {f['value']}; rule: {f['rule']}")
+            L.append(f"     fix: {f['fix']}")
+        L += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(res["next_actions"], 1)]
+    L += ["", res["basis"], res["verdict"]]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Analyze compensation data for pay equity and band alignment."
-    )
-    parser.add_argument("--file", required=True, help="Path to compensation data CSV")
-    parser.add_argument("--group", default="gender", help="Demographic field for equity analysis (default: gender)")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    args = parser.parse_args()
-
-    rows = read_csv(args.file)
-    if not rows:
-        print("Error: No data found in CSV file.", file=sys.stderr)
-        sys.exit(1)
-
-    employees = compute_compa_ratios(rows)
-    summary = compute_summary_stats(employees)
-    levels = compute_level_analysis(employees)
-    equity = compute_equity_analysis(employees, args.group)
-    outliers = find_outliers(employees)
-    recommendations = build_recommendations(summary, equity, outliers)
-
-    if args.json:
-        output = {
-            "summary": summary,
-            "level_analysis": levels,
-            "equity_analysis": equity,
-            "outliers": outliers,
-            "recommendations": recommendations,
-        }
-        print(json.dumps(output, indent=2))
-    else:
-        print(format_human(summary, levels, equity, outliers, recommendations))
+    p = argparse.ArgumentParser(description="Check compensation data for band alignment and pay gaps.")
+    p.add_argument("input", nargs="?", help="compensation CSV (or use --file)")
+    p.add_argument("--file", help="compensation CSV")
+    p.add_argument("--group", default=None, help="column for equity analysis (default: gender if present, else skipped)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    path = a.file or a.input
+    try:
+        if not path:
+            raise InputError("no input file given (pass a CSV path or --file)")
+        group = a.group
+        if group is None:
+            group = "gender" if "gender" in peek_header(path) else None
+        emps, skipped = prepare(read_rows(path, group))
+        if not emps:
+            raise InputError("no row has a usable salary")
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 2
+    res = run(emps, skipped, group)
+    print(json.dumps(res, indent=2) if (a.json or a.format == "json") else text(res))
+    return 0 if not res["findings"] else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

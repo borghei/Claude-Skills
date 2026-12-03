@@ -2,8 +2,10 @@
 name: mdr-745-specialist
 description: >
   EU MDR 2017/745 compliance specialist for medical device classification,
-  technical documentation, clinical evidence, and post-market surveillance. Use for
-  Annex VIII classification, GSPR, clinical evaluation, EUDAMED, and UDI.
+  technical documentation, clinical evidence, and post-market surveillance. Use when
+  classifying a device under Annex VIII, building a GSPR matrix, planning a clinical
+  evaluation, preparing EUDAMED/UDI, or checking a status file for MDR gaps with
+  mdr_gap_analyzer.py.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -300,24 +302,40 @@ Required elements per Article 13:
 
 ### MDR Gap Analyzer
 
+Reads a JSON status file you maintain (one entry per requirement: status plus the evidence on file)
+and reports open, unassessed, and "complete but unsupported" requirements, each with the input quoted
+and the evidence to produce. It never invents a status: a requirement missing from the file is
+reported as "not assessed", not scored as zero.
+
 ```bash
-# Quick gap analysis
-python scripts/mdr_gap_analyzer.py --device "Device Name" --class IIa
-
-# JSON output for integration
-python scripts/mdr_gap_analyzer.py --device "Device Name" --class III --output json
-
-# Interactive assessment
-python scripts/mdr_gap_analyzer.py --interactive
+python3 scripts/mdr_gap_analyzer.py --template --class IIa --device "Acme Pump" > status.json
+python3 scripts/mdr_gap_analyzer.py --list-ids --class IIa        # ids and expected evidence
+python3 scripts/mdr_gap_analyzer.py status.json                   # text report
+python3 scripts/mdr_gap_analyzer.py status.json --format json     # machine-readable
 ```
 
-Analyzes device against MDR requirements, identifies compliance gaps, generates prioritized recommendations.
+Status values: `not started`, `in progress`, `complete`, `n/a` (an `n/a` needs a `"notes"` rationale).
+A `complete` requirement must list the expected evidence items by name.
 
-**Output includes:**
-- Requirements checklist by category
-- Gap identification with priorities
-- Critical gap highlighting
-- Compliance roadmap recommendations
+Real output (`assets/flawed_status.json`, excerpt):
+
+```
+MDR 2017/745 gap analysis: Acme Infusion Pump (class IIa)
+Read 14 of 15 requirements (1 not assessed, 1 N/A); 10 complete with evidence.
+
+[Critical] clin-cer - complete without evidence
+  input: status: "complete", evidence: ['Clinical evaluation report']
+  problem: Annex XIV Part A - Clinical Evaluation is marked complete but evidence is missing for: Literature search protocol, Data appraisal.
+  fix: File and list: Literature search protocol; Data appraisal
+...
+FIX 5 issues
+```
+
+**Exit codes:** `0` every applicable requirement complete with evidence; `1` findings; `2` unusable
+input (missing/empty/invalid file, unknown class, bad status), message prefixed `BLOCKED:`.
+Samples: `assets/sample_status.json` (exit 0), `assets/flawed_status.json` (1),
+`assets/malformed_status.json` (2). The requirement catalogue is a working checklist of MDR
+obligations, not an exhaustive legal list; plain Class I has no Notified Body items, Is/Im/Ir do.
 
 ---
 
@@ -624,7 +642,7 @@ Healthcare organizations manufacturing or deploying medical devices may be class
 - **Clinical evaluation report meets Annex XIV requirements** -- literature search methodology documented, data appraised and analyzed, safety and performance conclusions stated, benefit-risk determined, and PMCF plan included
 - **PMS system operational** -- PMS plan per Article 84, complaint handling procedures, vigilance reporting process, PSUR schedule defined by class, and PMCF activities integrated with CER
 - **UDI system fully implemented** -- UDI-DI assigned per device variant, UDI-PI applied (lot/serial/dates), AIDC and HRI carriers on all packaging levels, EUDAMED registration complete (when applicable)
-- **MDR gap analysis shows zero critical gaps** -- as measured by `mdr_gap_analyzer.py`, with all requirements addressed or in-progress with documented timeline
+- **MDR gap analysis shows zero critical gaps** -- `mdr_gap_analyzer.py` on your status file reports no Critical findings (exit 0 once all are complete with evidence)
 
 ---
 
@@ -674,15 +692,11 @@ Healthcare organizations manufacturing or deploying medical devices may be class
 
 ### mdr_gap_analyzer.py
 
-Analyzes device against MDR requirements, identifies compliance gaps, and generates prioritized recommendations.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--device <name>` | Yes (unless `--interactive`) | Device name for gap analysis |
-| `--class <class>` | Yes (unless `--interactive`) | Device classification: `I`, `Is`, `Im`, `IIa`, `IIb`, `III` |
-| `--output <format>` | No | Output format: `json` for machine-readable output; default is human-readable text |
-| `--interactive` | No | Launch interactive assessment mode with guided questions |
-
-**Analysis Categories:** Technical documentation (Annex II), GSPR compliance, clinical evidence (Annex XIV), post-market surveillance (Chapter VII), UDI/EUDAMED, labeling (Article 13), quality management system, risk management, and conformity assessment route.
-
-**Output:** Requirements checklist with per-item status (Not Started/In Progress/Complete/N/A), gap identification with priority (Critical/High/Medium/Low), critical gap highlighting, completion percentage, and compliance roadmap recommendations.
+| Flag | Description |
+|------|-------------|
+| `input` / `--input` | Status JSON (`-` for stdin) |
+| `--class` | `I`, `Is`, `Im`, `Ir`, `IIa`, `IIb`, `III`; overrides the file; required for `--template`/`--list-ids` |
+| `--device` | Overrides the device name in the file |
+| `--format text\|json` | Output format (`--json` is an alias) |
+| `--template` | Print a blank status file for the class |
+| `--list-ids` | Print requirement ids, priority and expected evidence |

@@ -23,7 +23,7 @@ Collect application specifications:
 Run the architecture designer to get pattern recommendations:
 
 ```bash
-python scripts/architecture_designer.py --input requirements.json
+python3 scripts/architecture_designer.py --input requirements.json
 ```
 
 Select from recommended patterns:
@@ -40,7 +40,7 @@ Create infrastructure-as-code for the selected pattern:
 
 ```bash
 # Serverless stack (CloudFormation)
-python scripts/serverless_stack.py --app-name my-app --region us-east-1
+python3 scripts/serverless_stack.py --app-name my-app --region us-east-1
 
 # Output: CloudFormation YAML template ready to deploy
 ```
@@ -50,7 +50,7 @@ python scripts/serverless_stack.py --app-name my-app --region us-east-1
 Analyze estimated costs and optimization opportunities:
 
 ```bash
-python scripts/cost_optimizer.py --resources current_setup.json --monthly-spend 2000
+python3 scripts/cost_optimizer.py --resources current_setup.json --monthly-spend 2000
 ```
 
 Output includes:

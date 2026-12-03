@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
-"""Template Usage Analyzer - Analyze template adoption and effectiveness.
-
-Reads template usage data and produces adoption metrics, quality scores,
-and recommendations for template optimization.
+"""Template Usage Analyzer - adoption, completeness and freshness per template.
 
 Usage:
-    python template_usage_analyzer.py --usage usage.json
-    python template_usage_analyzer.py --usage usage.json --json
-    python template_usage_analyzer.py --example
+    template_usage_analyzer.py usage.json
+    template_usage_analyzer.py --usage usage.json --format json
+    template_usage_analyzer.py --example          # prints the input shape
+
+Exit codes: 0 no findings, 1 at least one finding (unused, stale, ownerless or
+incomplete template, or adoption below target), 2 unusable input (missing file,
+invalid JSON, no templates, a template without a name, bad counts).
+
+Heuristics (internal, not external benchmarks): adoption target 70% of new pages,
+stale after 365 days, completeness score weights below. Fields a template does not
+report are excluded from its completeness score and listed as "not reported" - they
+are never counted as zero. Adoption is only computed when total_pages_created is given.
 """
 
 import argparse
@@ -15,177 +21,180 @@ import json
 import sys
 from datetime import datetime
 
+ADOPTION_TARGET = 70.0   # heuristic
+STALE_DAYS = 365         # heuristic
+FLAGS = [("has_instructions", 20, "add inline instructions"), ("has_example", 20, "add a completed example"),
+         ("has_owner", 15, "assign an owner"), ("has_dynamic_content", 15, "add a macro or Jira query")]
 
-def load_data(path: str) -> dict:
-    with open(path, "r") as f:
-        return json.load(f)
+
+class InputError(Exception):
+    pass
 
 
-def analyze_usage(data: dict) -> dict:
-    org = data.get("organization", "Unknown")
-    templates = data.get("templates", [])
-    # Reference date: the file's "as_of", else the latest last_updated, so demos do not drift
-    stamps = sorted(str(t.get("last_updated")) for t in templates if str(t.get("last_updated", ""))[:2] in ("19", "20"))
-    as_of = datetime.strptime(data.get("as_of") or (stamps[-1] if stamps else datetime.now().strftime("%Y-%m-%d")), "%Y-%m-%d")
-    total_pages = data.get("total_pages_created", 0)
+def load_data(path):
+    try:
+        text = sys.stdin.read() if path == "-" else open(path, "r", encoding="utf-8").read()
+    except UnicodeDecodeError:
+        raise InputError(f"{path} is not UTF-8 text (binary input?)")
+    except OSError as exc:
+        raise InputError(f"cannot read {path}: {exc.strerror or exc}")
+    try:
+        data = json.loads(text)
+    except ValueError as exc:
+        raise InputError(f"{path} is not valid JSON ({exc})")
+    if not isinstance(data, dict):
+        raise InputError("usage data must be a JSON object with a 'templates' list")
+    ts = data.get("templates")
+    if not isinstance(ts, list) or not ts:
+        raise InputError("no 'templates' found (a non-empty list is required); run --example")
+    for i, t in enumerate(ts, 1):
+        if not isinstance(t, dict) or not str(t.get("name", "")).strip():
+            raise InputError(f"template {i} has no 'name'")
+        u = t.get("uses_30d")
+        if not isinstance(u, int) or isinstance(u, bool) or u < 0:
+            raise InputError(f"template '{t['name']}' needs an integer uses_30d >= 0 (got {u!r})")
+    tp = data.get("total_pages_created")
+    if tp is not None:
+        if not isinstance(tp, int) or isinstance(tp, bool) or tp < 0:
+            raise InputError(f"total_pages_created must be an integer >= 0 (got {tp!r})")
+        if sum(t["uses_30d"] for t in ts) > tp:
+            raise InputError(f"templates report {sum(t['uses_30d'] for t in ts)} uses but total_pages_created is {tp}")
+    return data
 
-    results = []
-    total_from_template = 0
 
-    for t in templates:
-        name = t.get("name", "Unknown")
-        uses = t.get("uses_30d", 0)
-        total_from_template += uses
-        created_date = t.get("created_date", "Unknown")
-        last_updated = t.get("last_updated", "Unknown")
-        quality_score = 0
+def parse_date(s):
+    try:
+        return datetime.strptime(str(s), "%Y-%m-%d")
+    except ValueError:
+        return None
 
-        # Quality checks
-        has_instructions = t.get("has_instructions", False)
-        has_example = t.get("has_example", False)
-        has_owner = t.get("has_owner", False)
-        section_count = t.get("section_count", 0)
-        has_dynamic_content = t.get("has_dynamic_content", False)
 
-        if has_instructions:
-            quality_score += 20
-        if has_example:
-            quality_score += 20
-        if has_owner:
-            quality_score += 15
-        if section_count >= 3:
-            quality_score += 15
-        elif section_count >= 1:
-            quality_score += 10
-        if has_dynamic_content:
-            quality_score += 15
-        # Version freshness
-        if last_updated != "Unknown":
-            try:
-                updated_dt = datetime.strptime(last_updated, "%Y-%m-%d")
-                days_since = (as_of - updated_dt).days
-                if days_since <= 90:
-                    quality_score += 15
-                elif days_since <= 180:
-                    quality_score += 10
-                elif days_since <= 365:
-                    quality_score += 5
-            except ValueError:
-                pass
-
-        if quality_score >= 80:
-            quality_rating = "Excellent"
-        elif quality_score >= 60:
-            quality_rating = "Good"
-        elif quality_score >= 40:
-            quality_rating = "Fair"
+def analyze_usage(data):
+    ts = data["templates"]
+    stamps = sorted(d for d in (parse_date(t.get("last_updated")) for t in ts) if d)
+    as_of = parse_date(data.get("as_of")) if data.get("as_of") else None
+    as_of = as_of or (stamps[-1] if stamps else datetime.now())
+    total_pages = data.get("total_pages_created")
+    rows, findings = [], []
+    for t in ts:
+        name, uses = t["name"], t["uses_30d"]
+        earned = possible = 0
+        missing, todo = [], []
+        for key, pts, fix in FLAGS:
+            if key not in t:
+                missing.append(key)
+                continue
+            possible += pts
+            if t[key]:
+                earned += pts
+            else:
+                todo.append(fix)
+        sc = t.get("section_count")
+        if isinstance(sc, int) and not isinstance(sc, bool):
+            possible += 15
+            earned += 15 if sc >= 3 else (10 if sc >= 1 else 0)
+            if sc < 3:
+                todo.append(f"grow from {sc} to 3+ sections")
         else:
-            quality_rating = "Poor"
-
-        results.append({
-            "name": name,
-            "uses_30d": uses,
-            "created_date": created_date,
-            "last_updated": last_updated,
-            "quality_score": quality_score,
-            "quality_rating": quality_rating,
-            "has_instructions": has_instructions,
-            "has_example": has_example,
-            "has_owner": has_owner,
-            "section_count": section_count,
-            "has_dynamic_content": has_dynamic_content,
-        })
-
-    results.sort(key=lambda x: x["uses_30d"], reverse=True)
-
-    adoption_rate = round(total_from_template / total_pages * 100, 1) if total_pages > 0 else 0
-    avg_quality = round(sum(r["quality_score"] for r in results) / len(results), 1) if results else 0
-
-    # Recommendations
-    recs = []
-    unused = [r for r in results if r["uses_30d"] == 0]
-    if unused:
-        recs.append(f"{len(unused)} template(s) with zero usage in 30 days. Review for deprecation or promotion.")
-    low_quality = [r for r in results if r["quality_rating"] == "Poor"]
-    if low_quality:
-        names = ", ".join(r["name"] for r in low_quality[:3])
-        recs.append(f"Low quality templates: {names}. Add instructions, examples, and assign owners.")
-    if adoption_rate < 50:
-        recs.append(f"Template adoption is {adoption_rate:.0f}% (target: 70%+). Promote templates in team channels and pin to space sidebars.")
-    no_owner = [r for r in results if not r["has_owner"]]
-    if no_owner:
-        recs.append(f"{len(no_owner)} template(s) without an owner. Assign owners for maintenance accountability.")
-
+            missing.append("section_count")
+        lu = t.get("last_updated")
+        d = parse_date(lu) if lu else None
+        days = (as_of - d).days if d else None
+        if d:
+            possible += 15
+            earned += 15 if days <= 90 else 10 if days <= 180 else 5 if days <= 365 else 0
+        else:
+            missing.append("last_updated" if not lu else "last_updated (not YYYY-MM-DD)")
+        score = round(earned / possible * 100) if possible else None
+        rows.append({"name": name, "uses_30d": uses, "last_updated": lu, "days_since_update": days,
+                     "completeness_score": score, "not_reported": missing})
+        if uses == 0:
+            findings.append((3, f"'{name}': uses_30d = 0.", f"Archive '{name}', or merge it into the most-used template of the same purpose."))
+        if days is not None and days > STALE_DAYS:
+            findings.append((2, f"'{name}': last_updated {lu} is {days} days before {as_of:%Y-%m-%d} (limit {STALE_DAYS}, heuristic).",
+                             f"Review '{name}' and set last_updated, or retire it."))
+        if todo:
+            findings.append((2, f"'{name}': completeness {score}/100 (heuristic weights); gaps: {', '.join(todo)}.",
+                             f"For '{name}': " + "; ".join(todo) + "."))
+    rows.sort(key=lambda r: -r["uses_30d"])
+    total_uses = sum(r["uses_30d"] for r in rows)
+    adoption = None
+    if total_pages:
+        adoption = round(total_uses / total_pages * 100, 1)
+        if adoption < ADOPTION_TARGET:
+            top = rows[0]
+            findings.append((4, f"Adoption {adoption}% ({total_uses} of {total_pages} new pages used a template; target {ADOPTION_TARGET:.0f}%, heuristic).",
+                             f"Make '{top['name']}' ({top['uses_30d']} uses) the default for new pages and pin it in the space sidebar."))
+    findings.sort(key=lambda f: -f[0])
+    scored = [r["completeness_score"] for r in rows if r["completeness_score"] is not None]
     return {
-        "organization": org,
-        "analysis_date": as_of.strftime("%Y-%m-%d"),
-        "total_templates": len(results),
-        "total_pages_created": total_pages,
-        "pages_from_templates": total_from_template,
-        "adoption_rate_pct": adoption_rate,
-        "avg_quality_score": avg_quality,
-        "templates": results,
-        "recommendations": recs,
+        "organization": data.get("organization"), "analysis_date": f"{as_of:%Y-%m-%d}",
+        "templates_read": len(rows), "total_pages_created": total_pages,
+        "pages_from_templates": total_uses, "adoption_rate_pct": adoption,
+        "adoption_note": None if total_pages else "total_pages_created not reported; adoption not computed",
+        "avg_completeness_score": round(sum(scored) / len(scored)) if scored else None,
+        "templates": rows,
+        "findings": [{"finding": f, "fix": x} for _, f, x in findings],
+        "next_actions": [x for _, _, x in findings[:3]],
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issues",
     }
 
 
-def print_report(result: dict) -> None:
-    print(f"\nTemplate Usage Analysis: {result['organization']}")
-    print(f"Date: {result['analysis_date']}")
-    print("=" * 65)
-    print(f"Templates: {result['total_templates']}  |  Adoption: {result['adoption_rate_pct']:.0f}%  |  Avg Quality: {result['avg_quality_score']:.0f}/100")
+def print_report(r):
+    print(f"Template usage: {r['organization'] or '(organization not given)'}  as of {r['analysis_date']}")
+    print("=" * 70)
+    ad = f"{r['adoption_rate_pct']:.0f}%" if r["adoption_rate_pct"] is not None else "not computed"
+    print(f"Templates read: {r['templates_read']}   adoption: {ad}   avg completeness: {r['avg_completeness_score']}/100 (heuristic)")
+    if r["adoption_note"]:
+        print(f"Note: {r['adoption_note']}")
+    print(f"\n  {'Template':<30} {'Uses':>5} {'Complete':>9}  {'Updated':<11} Not reported")
+    for t in r["templates"]:
+        sc = "n/a" if t["completeness_score"] is None else f"{t['completeness_score']}/100"
+        print(f"  {t['name'][:30]:<30} {t['uses_30d']:>5} {sc:>9}  {str(t['last_updated'] or '-'):<11} {', '.join(t['not_reported']) or '-'}")
+    if r["findings"]:
+        print("\nFindings:")
+        for i, f in enumerate(r["findings"], 1):
+            print(f"  {i}. {f['finding']}\n     fix: {f['fix']}")
+        print("\nNext actions:")
+        for i, a in enumerate(r["next_actions"], 1):
+            print(f"  {i}. {a}")
+    print(f"\n{r['verdict']}")
 
-    print(f"\nTemplate Details:")
-    print(f"  {'Template':<30} {'Uses':>6} {'Quality':>8} {'Rating':<12} {'Updated'}")
-    print(f"  {'-'*30} {'-'*6} {'-'*8} {'-'*12} {'-'*12}")
-    for t in result["templates"]:
-        name = t["name"][:28] + ".." if len(t["name"]) > 30 else t["name"]
-        print(f"  {name:<30} {t['uses_30d']:>6} {t['quality_score']:>7}% {t['quality_rating']:<12} {t['last_updated']}")
 
-    if result["recommendations"]:
-        print(f"\nRecommendations:")
-        for i, r in enumerate(result["recommendations"], 1):
-            print(f"  {i}. {r}")
-    print()
-
-
-def print_example() -> None:
-    example = {
-        "organization": "Acme Corp",
-        "total_pages_created": 150,
-        "templates": [
-            {"name": "Meeting Notes", "uses_30d": 45, "created_date": "2025-06-01", "last_updated": "2026-02-15", "has_instructions": True, "has_example": True, "has_owner": True, "section_count": 5, "has_dynamic_content": True},
-            {"name": "Sprint Retrospective", "uses_30d": 12, "created_date": "2025-08-01", "last_updated": "2026-01-10", "has_instructions": True, "has_example": False, "has_owner": True, "section_count": 4, "has_dynamic_content": False},
-            {"name": "Old Project Template", "uses_30d": 0, "created_date": "2024-03-01", "last_updated": "2024-06-01", "has_instructions": False, "has_example": False, "has_owner": False, "section_count": 2, "has_dynamic_content": False},
-        ],
-    }
-    print(json.dumps(example, indent=2))
+def print_example():
+    print(json.dumps({
+        "organization": "Your Org", "as_of": "2026-03-21", "total_pages_created": 100,
+        "templates": [{"name": "Meeting Notes", "uses_30d": 40, "last_updated": "2026-02-15",
+                       "has_instructions": True, "has_example": True, "has_owner": True,
+                       "section_count": 5, "has_dynamic_content": True}],
+    }, indent=2))
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Analyze template adoption and effectiveness.")
-    parser.add_argument("--usage", type=str, help="Path to usage data JSON file")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    parser.add_argument("--example", action="store_true", help="Print example data and exit")
-    args = parser.parse_args()
-
-    if args.example:
+    p = argparse.ArgumentParser(description="Analyze template adoption, completeness and freshness.")
+    p.add_argument("input", nargs="?", help="usage JSON file ('-' for stdin)")
+    p.add_argument("--usage", "--input", dest="usage", help="usage JSON file (same as the positional argument)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--example", action="store_true", help="print the input shape and exit")
+    a = p.parse_args()
+    if a.example:
         print_example()
-        return
-    if not args.usage:
-        parser.error("--usage is required (use --example to see the expected format)")
-
-    data = load_data(args.usage)
-    result = analyze_usage(data)
-    if args.json:
-        print(json.dumps(result, indent=2))
+        return 0
+    path = a.usage or a.input
+    if not path:
+        p.error("a usage file is required (positional or --usage)")
+    r = analyze_usage(load_data(path))
+    if a.json or a.format == "json":
+        print(json.dumps(r, indent=2))
     else:
-        print_report(result)
+        print_report(r)
+    return 1 if r["findings"] else 0
 
 
 if __name__ == "__main__":
     try:
-        main()
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
-        print(f"error: bad input ({type(exc).__name__}): {exc}", file=sys.stderr)
+        sys.exit(main())
+    except InputError as exc:
+        print(f"error: {exc}", file=sys.stderr)
         sys.exit(2)

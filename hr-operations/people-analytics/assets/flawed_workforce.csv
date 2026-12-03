@@ -1,0 +1,4 @@
+department,current_headcount,open_roles,attrition_rate,growth_rate,hiring_capacity,avg_cost_per_hire,avg_salary
+Engineering,40,6,0.20,0.40,4,6000,120000
+Sales,20,4,0.25,0.30,10,4500,90000
+Support,12,0,0.12,0.00,10,3000,55000

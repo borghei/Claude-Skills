@@ -3,7 +3,8 @@ name: jira-expert
 description: >
   Configures Jira projects, workflows, boards, JQL, automation and dashboards, and
   audits board, issue and workflow exports. Use when setting up or fixing Jira,
-  writing or debugging JQL, or designing automation rules.
+  writing or debugging JQL, designing automation rules, or auditing a board,
+  issue or transition export for WIP limits, missing fields and rework.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.1
@@ -42,29 +43,35 @@ Jira advice depends most on which Jira the user runs, what they are allowed to c
 - **Cloud or Data Center, and plan:** Plans (formerly Advanced Roadmaps) needs Premium or Enterprise. Cloud automation is metered in usage-based steps pooled across the organization, which limits how many rules a design can afford. Data Center reaches end of life on 28 Mar 2029, so long-lived configuration work there should assume a Cloud move.
 - **Querying or configuring:** JQL, saved filters and dashboards need little more than browse access and affect nobody else. Workflow schemes, permission schemes, custom fields and org-wide automation need project or Jira admin rights, and some go to `atlassian-admin/`. A workflow change on an active project needs a migration plan, because in-flight issues are not changed retroactively.
 - **Read-only or writing through the API or MCP:** A JQL search is safe to run. Creating, editing, transitioning or bulk-changing work items alters shared data and notifies people, so confirm the scope before any write. Workflow schemes, automation rules, permission schemes and custom-field configuration are not exposed as MCP tools and have to be done in Jira admin or the REST API.
-- **Instance size and current setup:** JQL on instances above about 100K issues can hit performance ceilings, and more than five active workflows across the org is a signal to consolidate rather than add another. `workflow_analyzer.py`, `board_optimizer.py` and `issue_quality_checker.py` need an export of issues or the board config to say anything specific.
+- **Instance size and current setup:** JQL on instances above about 100K issues can hit performance ceilings, and more than five active workflows across the org is a signal to consolidate rather than add another. The three audit scripts need an export of issues or the board config to say anything specific.
 
 Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
 
 ## Tools
 
-Three offline audits of Jira exports (they never call Jira). Each prints text or `--format json` (`--json` is the same); `--example` prints a valid input, and the files in `assets/` are those examples.
+Three offline audits of Jira exports (they never call Jira). Each takes the file as a positional argument or `--board` / `--issues` / `--input`, prints text or `--format json` (`--json` is the same), and `--example` prints a valid input. Every finding quotes the value found, the threshold and a fix. Scores and thresholds are internal heuristics, labelled as such in the output.
 
 | Tool | Input | Reports |
 |------|-------|---------|
-| `board_optimizer.py --board FILE` | Board config: `name`, `type`, `team_size`, `filter_jql`, `columns[]` (`name`, `wip_limit`, `statuses`), card fields | 0-100 score, active columns without WIP limits, missing card fields, suggested WIP (about 1.5x team size) |
-| `issue_quality_checker.py --issues FILE` | `issues[]` with `key`, `type`, `summary`, `description`, `assignee`, `priority`, `story_points`, `labels`, `epic_link`, `sprint` | Per-issue score against summary, description, acceptance-criteria, assignee and estimate checks; most common gaps |
-| `workflow_analyzer.py --issues FILE` | `issues[]` each with `transitions[]` (`from_status`, `to_status`, `entered`, `exited`) | Time in status (avg/median/P90), bottleneck status, rework rate (backward moves) |
+| `board_optimizer.py` | Board config: `columns[]` (required), `type`, `team_size`, `filter_jql`, `swimlanes`, `card_fields` | Column count, active columns without WIP limits, WIP above 2x team size, filter, Done auto-resolution, card fields; a heuristic 0-100 score |
+| `issue_quality_checker.py` | `issues[]` (required) with `key`, `type`, `summary`, `description`, `assignee`, `priority`, `story_points`, `labels`, `epic_link`, `sprint` | Failed checks per issue with the fix, most common gaps |
+| `workflow_analyzer.py` | `issues[]` each with `transitions[]` (`from_status`, `to_status`, `entered`, `exited`); `--flow "A,B,C"` sets the status order | Time in status (avg/median/P90), slowest active status, rework rate (backward moves in the flow order) |
 
 ```bash
-python3 project-management/jira-expert/scripts/board_optimizer.py --board project-management/jira-expert/assets/sample_board.json
-python3 project-management/jira-expert/scripts/issue_quality_checker.py --issues project-management/jira-expert/assets/sample_issues.json --format json
-python3 project-management/jira-expert/scripts/workflow_analyzer.py --issues project-management/jira-expert/assets/sample_transitions.json
+python3 project-management/jira-expert/scripts/board_optimizer.py project-management/jira-expert/assets/flawed_board.json
 ```
 
-On the samples: the board scores 80 with "In Review" missing a WIP limit; PROJ-102 scores 11% (no description, no criteria, unassigned); the workflow shows a 12.5% rework rate from one review bounce.
+```
+Board: Team Alpha Board  |  type: kanban  |  team size: 6
+Read 5 columns.  Score 80/100 (internal heuristic: ...)
+1. wip-limit-missing: found no WIP limit on: In Review (want every active column has a limit)
+   Fix: Set the column's maximum to 9 (about 1.5x team size, heuristic) in Board settings > Columns, ...
+FIX 2 issues
+```
 
-**Exit codes:** `0` report produced · `2` missing or unreadable file, invalid JSON, or the wrong shape. They report; none of them gates.
+Other runs: `issue_quality_checker.py assets/flawed_issues.json --format json`, `workflow_analyzer.py assets/flawed_transitions.json --flow "To Do,In Progress,In Review,Done"`. Samples: `assets/sound_*`, `flawed_*`, `malformed_*` for each tool.
+
+**Exit codes:** `0` no findings, `1` findings to act on, `2` unusable input (missing file, invalid JSON, empty `columns` or `issues`, no parseable dates), with a one-line message and no traceback. Missing optional fields (for example `team_size`) are reported as notes, not defaulted.
 
 ## Anti-Patterns
 
@@ -120,5 +127,5 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/board_optimizer.py` | Board configuration audit |
 | `scripts/issue_quality_checker.py` | Issue description and field quality |
 | `scripts/workflow_analyzer.py` | Time in status, bottleneck, rework |
-| `assets/sample_board.json`, `assets/sample_issues.json`, `assets/sample_transitions.json` | Inputs for the three tools |
+| `assets/sound_*.json`, `flawed_*.json`, `malformed_*.json`, `contract.json` | Samples (exit 0 / 1 / 2) and the contract; `sample_*.json` are the original examples |
 | `examples/acme-50-person-eng-setup.md` | Worked Jira setup for a 50-person org |

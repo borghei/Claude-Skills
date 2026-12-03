@@ -12,7 +12,7 @@ Read this for the three core validation workflows, the tier/scoring tables, CI/C
 4. **Validation checkpoint:** Score >= 60; zero errors; all scripts pass `ast.parse()`
 
 ```bash
-python skill_validator.py engineering/my-skill --tier STANDARD --json
+python3 skill_validator.py engineering/my-skill --tier STANDARD --json
 ```
 
 ### Workflow 2: Test Skill Scripts
@@ -23,7 +23,7 @@ python skill_validator.py engineering/my-skill --tier STANDARD --json
 4. **Validation checkpoint:** All scripts pass syntax; zero external imports; `--help` exits cleanly
 
 ```bash
-python script_tester.py engineering/my-skill --timeout 60 --json
+python3 script_tester.py engineering/my-skill --timeout 60 --json
 ```
 
 ### Workflow 3: Score and Improve Quality
@@ -35,7 +35,7 @@ python script_tester.py engineering/my-skill --timeout 60 --json
 5. **Validation checkpoint:** Overall score >= 75; no dimension below 50%
 
 ```bash
-python quality_scorer.py engineering/my-skill --detailed --minimum-score 75 --json
+python3 quality_scorer.py engineering/my-skill --detailed --minimum-score 75 --json
 ```
 
 ## Tier Requirements
@@ -57,7 +57,7 @@ python quality_scorer.py engineering/my-skill --detailed --minimum-score 75 --js
 | Completeness | 25% | Required files, sample data, expected outputs |
 | Usability | 25% | Argparse help text, example clarity, ease of setup |
 
-**Grades:** A+ (97+) through F (<40). Exit code 0 for A+ through C-, exit code 2 for D, exit code 1 for F.
+**Grades:** A+ (97+) through F (<40). Exit code 0 when the score meets the bar (default 60, or `--minimum-score`), 1 below it, 2 for an unusable path.
 
 ## CI/CD Integration
 
@@ -66,9 +66,9 @@ python quality_scorer.py engineering/my-skill --detailed --minimum-score 75 --js
 - name: Validate Changed Skills
   run: |
     for skill in $(git diff --name-only | grep -E '^engineering/[^/]+/' | cut -d'/' -f1-2 | sort -u); do
-      python engineering/skill-tester/scripts/skill_validator.py $skill --json
-      python engineering/skill-tester/scripts/script_tester.py $skill
-      python engineering/skill-tester/scripts/quality_scorer.py $skill --minimum-score 75
+      python3 engineering/skill-tester/scripts/skill_validator.py $skill --json
+      python3 engineering/skill-tester/scripts/script_tester.py $skill
+      python3 engineering/skill-tester/scripts/quality_scorer.py $skill --minimum-score 75
     done
 ```
 

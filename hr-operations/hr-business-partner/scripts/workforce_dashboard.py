@@ -1,32 +1,25 @@
 #!/usr/bin/env python3
 """
-Workforce Dashboard - Generate HR metrics dashboard from workforce data.
+Workforce Dashboard - headcount, attrition, tenure and calibration flags from an HRIS export.
 
-Reads a workforce CSV and produces a comprehensive dashboard covering
-headcount, attrition, tenure distribution, performance distribution,
-diversity metrics, and department-level breakdowns.
+Reads one row per employee (active and former) and builds a markdown dashboard
+plus findings. Attrition is computed over an explicit window (default: the 12
+months ending --as-of, which defaults to today): exits dated inside the window
+divided by the average of start-of-window and end-of-window headcount. Exits
+without a term_date cannot be placed in a window and are reported, not guessed.
+Missing columns are reported as "not provided", never as zero.
 
 Usage:
-    python workforce_dashboard.py --file workforce.csv
-    python workforce_dashboard.py --file workforce.csv --json
-    python workforce_dashboard.py --file workforce.csv --period Q1-2026
+    python workforce_dashboard.py workforce.csv
+    python workforce_dashboard.py --file workforce.csv --as-of 2026-03-31 --period Q1-2026 --format json
 
 Input CSV columns:
-    employee_id     - Unique employee identifier
-    department      - Department name
-    level           - Job level
-    status          - Employment status (Active, Terminated, Resigned, etc.)
-    hire_date       - Date of hire (YYYY-MM-DD)
-    term_date       - Termination date if applicable (YYYY-MM-DD)
-    term_type       - Termination type (Voluntary, Involuntary, blank if active)
-    salary          - Current annual salary
-    performance     - Last performance rating (1-5)
-    gender          - Gender (optional)
-    ethnicity       - Ethnicity (optional)
-    location        - Office location (optional)
-    manager_id      - Manager's employee ID (optional)
+    employee_id, department, status      (required; status: Active, Terminated, Resigned)
+    hire_date, term_date                 (YYYY-MM-DD, MM/DD/YYYY or DD/MM/YYYY)
+    term_type                            (Voluntary | Involuntary)
+    level, salary, performance (1-5), gender, ethnicity, location, manager_id   (optional)
 
-Output: Workforce dashboard with headcount, attrition, tenure, performance, diversity metrics.
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 """
 
 import argparse
@@ -35,421 +28,326 @@ import json
 import os
 import sys
 from collections import defaultdict
-from datetime import datetime, date
+from datetime import date, datetime, timedelta
+
+ATTRITION_FLAG = 15.0   # department voluntary attrition %, heuristic
+CAL_TOP, CAL_BOTTOM = 40.0, 20.0  # calibration outlier shares from SKILL.md guide
+MIN_DEPT_HC = 5         # departments smaller than this are not rate-flagged (noisy)
+SPAN_LOW, SPAN_HIGH = 3, 12   # heuristic
+
+ACTIVE = {"active"}
+EXITED = {"terminated", "resigned"}
 
 
-def read_csv(path: str) -> list:
-    if not os.path.isfile(path):
-        print(f"Error: File not found: {path}", file=sys.stderr)
-        sys.exit(1)
-    with open(path, "r", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        rows = list(reader)
-    required = {"employee_id", "department", "status"}
-    if rows:
-        missing = required - set(rows[0].keys())
-        if missing:
-            print(f"Error: Missing required columns: {', '.join(missing)}", file=sys.stderr)
-            sys.exit(1)
-    return rows
+class InputError(Exception):
+    pass
 
 
-def parse_date(val: str) -> date:
-    if not val or not val.strip():
-        return None
+def parse_date(v):
+    v = (v or "").strip()
     for fmt in ("%Y-%m-%d", "%m/%d/%Y", "%d/%m/%Y"):
         try:
-            return datetime.strptime(val.strip(), fmt).date()
+            return datetime.strptime(v, fmt).date()
         except ValueError:
-            continue
+            pass
     return None
 
 
-def safe_float(val: str, default: float = 0.0) -> float:
+def num(v):
     try:
-        return float(val)
+        return float(str(v).replace(",", "").strip())
     except (ValueError, TypeError):
-        return default
+        return None
 
 
-def compute_headcount(rows: list) -> dict:
-    """Compute headcount metrics."""
-    active = [r for r in rows if r.get("status", "").strip().lower() == "active"]
-    terminated = [r for r in rows if r.get("status", "").strip().lower() in ("terminated", "resigned")]
+def read_rows(path):
+    if not os.path.isfile(path):
+        raise InputError(f"file not found: {path}")
+    try:
+        with open(path, "r", encoding="utf-8-sig", newline="") as f:
+            rd = csv.DictReader(f)
+            rows = list(rd)
+            header = [h.strip() for h in (rd.fieldnames or [])]
+    except (UnicodeDecodeError, csv.Error) as e:
+        raise InputError(f"cannot read {path} as CSV: {e}")
+    miss = {"employee_id", "department", "status"} - set(header)
+    if miss:
+        raise InputError("missing required columns: " + ", ".join(sorted(miss)))
+    rows = [{(k or "").strip(): (v or "").strip() for k, v in r.items()} for r in rows]
+    rows = [r for r in rows if any(r.values())]
+    if not rows:
+        raise InputError("no data rows")
+    return rows, header
 
-    dept_counts = defaultdict(int)
-    level_counts = defaultdict(int)
-    location_counts = defaultdict(int)
 
+def months_between(a, b):
+    return (b.year - a.year) * 12 + (b.month - a.month) - (1 if b.day < a.day else 0)
+
+
+def avg_hc(rows, start, end):
+    """Average of headcount at window start and end. Needs hire dates; returns None if absent."""
+    def at(d):
+        n = 0
+        for r in rows:
+            h = r["_hire"]
+            if h is None or h > d:
+                continue
+            t = r["_term"]
+            if t is not None and t <= d:
+                continue
+            if r["_st"] in EXITED and t is None:
+                continue
+            n += 1
+        return n
+    return at(start), at(end)
+
+
+def build(rows, header, as_of, months, period):
+    start = as_of - timedelta(days=round(months * 30.4375))
+    for r in rows:
+        r["_st"] = r["status"].lower()
+        r["_hire"] = parse_date(r.get("hire_date"))
+        r["_term"] = parse_date(r.get("term_date"))
+    findings = []
+
+    def add(kind, where, value, rule, fix):
+        findings.append({"kind": kind, "where": where, "value": value, "rule": rule, "fix": fix})
+
+    known = ACTIVE | EXITED
+    odd = [r for r in rows if r["_st"] not in known]
+    if odd:
+        vals = sorted({r["status"] for r in odd})
+        add("data", f"{len(odd)} rows", "status = " + ", ".join(repr(v) for v in vals),
+            "status must be Active, Terminated or Resigned; other rows are excluded from counts",
+            "Map these statuses (e.g. leave of absence) to Active or Terminated in the export and rerun.")
+    active = [r for r in rows if r["_st"] in ACTIVE]
+    exited = [r for r in rows if r["_st"] in EXITED]
+    if not active and not exited:
+        raise InputError("no row has status Active, Terminated or Resigned")
+
+    # exit typing
+    def kind(r):
+        t = r.get("term_type", "").lower()
+        if t in ("voluntary", "involuntary"):
+            return t
+        return "voluntary" if r["_st"] == "resigned" else None
+    untyped = [r for r in exited if kind(r) is None]
+    if untyped:
+        add("data", ", ".join(r["employee_id"] for r in untyped[:5]) + (" ..." if len(untyped) > 5 else ""),
+            f"{len(untyped)} exits with no term_type",
+            "voluntary and involuntary exits cannot be separated",
+            "Fill term_type (Voluntary or Involuntary) for these employees.")
+    undated = [r for r in exited if r["_term"] is None]
+    if exited and undated:
+        add("data", ", ".join(r["employee_id"] for r in undated[:5]) + (" ..." if len(undated) > 5 else ""),
+            f"{len(undated)} of {len(exited)} exits have no usable term_date",
+            "exits cannot be placed in the attrition window",
+            "Add term_date (YYYY-MM-DD) for these employees.")
+    for r in rows:
+        if r["_hire"] and r["_term"] and r["_term"] < r["_hire"]:
+            add("data", r["employee_id"], f"term_date {r['_term']} before hire_date {r['_hire']}",
+                "dates out of order", f"Correct the dates for {r['employee_id']}.")
+    hired = sum(1 for r in rows if r["_hire"])
+    no_hire = len(rows) - hired
+
+    # headcount
+    by_dept = defaultdict(int)
     for r in active:
-        dept_counts[r.get("department", "Unknown")] += 1
-        level_counts[r.get("level", "Unknown")] += 1
-        loc = r.get("location", "Unknown") or "Unknown"
-        location_counts[loc] += 1
+        by_dept[r["department"] or "(blank)"] += 1
 
-    return {
-        "total_active": len(active),
-        "total_terminated": len(terminated),
-        "total_records": len(rows),
-        "by_department": dict(sorted(dept_counts.items(), key=lambda x: -x[1])),
-        "by_level": dict(sorted(level_counts.items())),
-        "by_location": dict(sorted(location_counts.items(), key=lambda x: -x[1])),
-    }
+    # attrition in window
+    window_exits = [r for r in exited if r["_term"] and start < r["_term"] <= as_of]
+    attr = {"window_start": str(start), "window_end": str(as_of), "exits_in_window": len(window_exits),
+            "available": False, "by_department": []}
+    if hired >= len(rows) * 0.5 and not (exited and len(undated) == len(exited)):
+        s_hc, e_hc = avg_hc(rows, start, as_of)
+        mean = (s_hc + e_hc) / 2
+        attr.update(available=True, start_headcount=s_hc, end_headcount=e_hc, average_headcount=mean)
+        if mean > 0:
+            vol = [r for r in window_exits if kind(r) == "voluntary"]
+            inv = [r for r in window_exits if kind(r) == "involuntary"]
+            attr.update(total_pct=round(len(window_exits) / mean * 100, 1),
+                        voluntary_pct=round(len(vol) / mean * 100, 1),
+                        involuntary_pct=round(len(inv) / mean * 100, 1),
+                        voluntary_exits=len(vol), involuntary_exits=len(inv))
+            for d in sorted({r["department"] for r in rows}):
+                sub = [r for r in rows if r["department"] == d]
+                a, b = avg_hc(sub, start, as_of)
+                m = (a + b) / 2
+                v = [r for r in window_exits if r["department"] == d and kind(r) == "voluntary"]
+                if m > 0:
+                    pct = round(len(v) / m * 100, 1)
+                    attr["by_department"].append({"department": d, "avg_headcount": m,
+                                                  "voluntary_exits": len(v), "voluntary_pct": pct})
+                    if pct > ATTRITION_FLAG and m >= MIN_DEPT_HC:
+                        add("attrition", d, f"{len(v)} voluntary exits on average headcount {m:g} = {pct}%",
+                            f"voluntary attrition above {ATTRITION_FLAG:g}% over {months} months (heuristic)",
+                            f"Pull exit reasons and manager for the {len(v)} {d} leavers and run stay interviews with {d} high performers this month.")
+    else:
+        add("data", "all rows", f"hire_date present on {hired} of {len(rows)} rows" if hired < len(rows) * 0.5 else "exit dates missing",
+            "attrition rate needs hire_date and term_date to compute window headcount",
+            "Add hire_date and term_date columns; the attrition rate is not shown until then.")
 
+    # tenure
+    ten = [months_between(r["_hire"], as_of) for r in active if r["_hire"] and r["_hire"] <= as_of]
+    tenure = {"available": bool(ten), "active_with_hire_date": len(ten), "active_without": len(active) - len(ten)}
+    if ten:
+        s = sorted(ten)
+        tenure.update(avg_months=round(sum(ten) / len(ten), 1),
+                      median_months=s[len(s) // 2] if len(s) % 2 else (s[len(s) // 2 - 1] + s[len(s) // 2]) / 2)
 
-def compute_attrition(rows: list) -> dict:
-    """Compute attrition metrics."""
-    today = date.today()
-    active = [r for r in rows if r.get("status", "").strip().lower() == "active"]
-    terminated = [r for r in rows if r.get("status", "").strip().lower() in ("terminated", "resigned")]
+    # performance + calibration
+    perf = {"available": False}
+    rated = [(r, num(r.get("performance"))) for r in active]
+    rated = [(r, v) for r, v in rated if v is not None and 1 <= v <= 5]
+    if rated:
+        dist = defaultdict(int)
+        for _, v in rated:
+            dist[int(v + 0.5)] += 1
+        perf = {"available": True, "rated": len(rated), "unrated_active": len(active) - len(rated),
+                "distribution": {k: dist.get(k, 0) for k in range(1, 6)},
+                "top_pct": round(sum(1 for _, v in rated if v >= 4) / len(rated) * 100, 1),
+                "bottom_pct": round(sum(1 for _, v in rated if v <= 2) / len(rated) * 100, 1)}
+        by = defaultdict(list)
+        for r, v in rated:
+            by[r["department"]].append(v)
+        for d, vs in sorted(by.items()):
+            if len(vs) < MIN_DEPT_HC:
+                continue
+            top = sum(1 for v in vs if v >= 4) / len(vs) * 100
+            bot = sum(1 for v in vs if v <= 2) / len(vs) * 100
+            if top > CAL_TOP:
+                add("calibration", d, f"{top:.0f}% rated 4-5 ({sum(1 for v in vs if v >= 4)} of {len(vs)})",
+                    f"more than {CAL_TOP:g}% top-tier in one team (calibration guide)",
+                    f"Before finalizing {d} ratings, require two behavioral examples per 4-5 rating and re-run calibration.")
+            if bot > CAL_BOTTOM:
+                add("calibration", d, f"{bot:.0f}% rated 1-2 ({sum(1 for v in vs if v <= 2)} of {len(vs)})",
+                    f"more than {CAL_BOTTOM:g}% bottom-tier in one team (calibration guide)",
+                    f"Check {d} for role-fit or manager-expectation problems before issuing performance plans.")
 
-    voluntary = [r for r in terminated if r.get("term_type", "").strip().lower() == "voluntary"]
-    involuntary = [r for r in terminated if r.get("term_type", "").strip().lower() == "involuntary"]
-
-    avg_hc = (len(active) + len(active) + len(terminated)) / 2  # Approximation
-
-    total_rate = round(len(terminated) / max(1, avg_hc) * 100, 1)
-    voluntary_rate = round(len(voluntary) / max(1, avg_hc) * 100, 1)
-    involuntary_rate = round(len(involuntary) / max(1, avg_hc) * 100, 1)
-
-    # Attrition by department
-    dept_attrition = defaultdict(lambda: {"active": 0, "terminated": 0})
+    # span
+    cnt = defaultdict(int)
     for r in active:
-        dept_attrition[r.get("department", "Unknown")]["active"] += 1
-    for r in terminated:
-        dept_attrition[r.get("department", "Unknown")]["terminated"] += 1
+        if r.get("manager_id"):
+            cnt[r["manager_id"]] += 1
+    spans = {"available": bool(cnt)}
+    if cnt:
+        vs = list(cnt.values())
+        spans.update(managers=len(vs), avg=round(sum(vs) / len(vs), 1), min=min(vs), max=max(vs))
+        for m, n in sorted(cnt.items()):
+            if n > SPAN_HIGH:
+                add("span", m, f"{n} direct reports", f"more than {SPAN_HIGH} (heuristic)",
+                    f"Split manager {m}'s team or add a team lead; target 5-8 reports.")
 
-    dept_rates = {}
-    for dept, counts in dept_attrition.items():
-        total = counts["active"] + counts["terminated"]
-        dept_rates[dept] = round(counts["terminated"] / max(1, total) * 100, 1)
+    # comp summary
+    sal = sorted(v for v in (num(r.get("salary")) for r in active) if v and v > 0)
+    comp = {"available": bool(sal)}
+    if sal:
+        comp.update(count=len(sal), median=sal[len(sal) // 2] if len(sal) % 2 else (sal[len(sal) // 2 - 1] + sal[len(sal) // 2]) / 2,
+                    total=sum(sal))
 
+    # diversity
+    div = {}
+    for col in ("gender", "ethnicity"):
+        if col in header:
+            c = defaultdict(int)
+            for r in active:
+                if r.get(col):
+                    c[r[col]] += 1
+            n = sum(c.values())
+            div[col] = {"reported": n, "share_pct": {k: round(v / n * 100, 1) for k, v in sorted(c.items(), key=lambda x: -x[1])}} if n else None
+
+    order = {"attrition": 0, "calibration": 1, "span": 2, "data": 3}
+    findings.sort(key=lambda f: order[f["kind"]])
+    actions = []
+    for f in findings:
+        if f["fix"] not in actions:
+            actions.append(f["fix"])
+        if len(actions) == 3:
+            break
     return {
-        "total_exits": len(terminated),
-        "voluntary_exits": len(voluntary),
-        "involuntary_exits": len(involuntary),
-        "total_attrition_rate": total_rate,
-        "voluntary_attrition_rate": voluntary_rate,
-        "involuntary_attrition_rate": involuntary_rate,
-        "by_department": dict(sorted(dept_rates.items(), key=lambda x: -x[1])),
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issues",
+        "period": period,
+        "as_of": str(as_of),
+        "read": {"rows": len(rows), "active": len(active), "exited": len(exited), "other_status": len(odd),
+                 "without_hire_date": no_hire},
+        "headcount": {"active": len(active), "by_department": dict(sorted(by_dept.items(), key=lambda x: -x[1]))},
+        "attrition": attr, "tenure": tenure, "performance": perf, "span_of_control": spans,
+        "compensation": comp, "diversity": div,
+        "findings": findings, "next_actions": actions,
     }
 
 
-def compute_tenure(rows: list) -> dict:
-    """Compute tenure distribution."""
-    today = date.today()
-    active = [r for r in rows if r.get("status", "").strip().lower() == "active"]
-
-    tenures = []
-    for r in active:
-        hire = parse_date(r.get("hire_date", ""))
-        if hire:
-            months = (today.year - hire.year) * 12 + (today.month - hire.month)
-            tenures.append(months)
-
-    if not tenures:
-        return {"avg_tenure_months": 0, "distribution": {}}
-
-    bands = {
-        "< 6 months": 0,
-        "6-12 months": 0,
-        "1-2 years": 0,
-        "2-5 years": 0,
-        "5-10 years": 0,
-        "10+ years": 0,
-    }
-
-    for t in tenures:
-        if t < 6:
-            bands["< 6 months"] += 1
-        elif t < 12:
-            bands["6-12 months"] += 1
-        elif t < 24:
-            bands["1-2 years"] += 1
-        elif t < 60:
-            bands["2-5 years"] += 1
-        elif t < 120:
-            bands["5-10 years"] += 1
-        else:
-            bands["10+ years"] += 1
-
-    avg_tenure = sum(tenures) / len(tenures)
-    sorted_t = sorted(tenures)
-    median_tenure = sorted_t[len(sorted_t) // 2]
-
-    return {
-        "avg_tenure_months": round(avg_tenure, 1),
-        "median_tenure_months": median_tenure,
-        "distribution": bands,
-    }
-
-
-def compute_performance(rows: list) -> dict:
-    """Compute performance distribution."""
-    active = [r for r in rows if r.get("status", "").strip().lower() == "active"]
-
-    ratings = []
-    for r in active:
-        perf = safe_float(r.get("performance"))
-        if 1 <= perf <= 5:
-            ratings.append(perf)
-
-    if not ratings:
-        return {"avg_rating": 0, "distribution": {}}
-
-    dist = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
-    for r in ratings:
-        dist[int(round(r))] += 1
-
-    total = len(ratings)
-    dist_pct = {k: round(v / total * 100, 1) for k, v in dist.items()}
-
-    high_performers = sum(1 for r in ratings if r >= 4) / total * 100
-    low_performers = sum(1 for r in ratings if r <= 2) / total * 100
-
-    return {
-        "avg_rating": round(sum(ratings) / total, 2),
-        "rated_count": total,
-        "distribution": dist,
-        "distribution_pct": dist_pct,
-        "high_performer_pct": round(high_performers, 1),
-        "low_performer_pct": round(low_performers, 1),
-    }
-
-
-def compute_diversity(rows: list) -> dict:
-    """Compute diversity metrics."""
-    active = [r for r in rows if r.get("status", "").strip().lower() == "active"]
-
-    gender_counts = defaultdict(int)
-    ethnicity_counts = defaultdict(int)
-    gender_by_level = defaultdict(lambda: defaultdict(int))
-
-    for r in active:
-        gender = r.get("gender", "").strip()
-        ethnicity = r.get("ethnicity", "").strip()
-        level = r.get("level", "Unknown")
-
-        if gender:
-            gender_counts[gender] += 1
-            gender_by_level[level][gender] += 1
-        if ethnicity:
-            ethnicity_counts[ethnicity] += 1
-
-    total = len(active)
-
-    def to_pct(counts):
-        return {k: round(v / max(1, total) * 100, 1) for k, v in sorted(counts.items(), key=lambda x: -x[1])}
-
-    return {
-        "gender_distribution": to_pct(gender_counts),
-        "ethnicity_distribution": to_pct(ethnicity_counts),
-        "gender_by_level": {level: dict(genders) for level, genders in sorted(gender_by_level.items())},
-    }
-
-
-def compute_compensation_summary(rows: list) -> dict:
-    """Compute basic compensation summary."""
-    active = [r for r in rows if r.get("status", "").strip().lower() == "active"]
-    salaries = [safe_float(r.get("salary")) for r in active if safe_float(r.get("salary")) > 0]
-
-    if not salaries:
-        return {"avg_salary": 0, "total_payroll": 0}
-
-    s = sorted(salaries)
-    n = len(s)
-
-    return {
-        "avg_salary": round(sum(s) / n),
-        "median_salary": round(s[n // 2]),
-        "min_salary": round(s[0]),
-        "max_salary": round(s[-1]),
-        "total_payroll": round(sum(s)),
-        "employee_count": n,
-    }
-
-
-def compute_manager_spans(rows: list) -> dict:
-    """Compute span of control metrics."""
-    active = [r for r in rows if r.get("status", "").strip().lower() == "active"]
-
-    manager_counts = defaultdict(int)
-    for r in active:
-        mgr = r.get("manager_id", "").strip()
-        if mgr:
-            manager_counts[mgr] += 1
-
-    if not manager_counts:
-        return {"avg_span": 0, "managers": 0}
-
-    spans = list(manager_counts.values())
-    avg_span = sum(spans) / len(spans)
-
-    span_dist = {"1-3": 0, "4-6": 0, "7-9": 0, "10-12": 0, "13+": 0}
-    for s in spans:
-        if s <= 3:
-            span_dist["1-3"] += 1
-        elif s <= 6:
-            span_dist["4-6"] += 1
-        elif s <= 9:
-            span_dist["7-9"] += 1
-        elif s <= 12:
-            span_dist["10-12"] += 1
-        else:
-            span_dist["13+"] += 1
-
-    return {
-        "total_managers": len(manager_counts),
-        "avg_span_of_control": round(avg_span, 1),
-        "max_span": max(spans),
-        "min_span": min(spans),
-        "span_distribution": span_dist,
-    }
-
-
-def format_human(headcount: dict, attrition: dict, tenure: dict, performance: dict,
-                 diversity: dict, comp: dict, spans: dict, period: str) -> str:
-    """Format dashboard for human-readable output."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append(f"WORKFORCE DASHBOARD{' - ' + period if period else ''}")
-    lines.append("=" * 70)
-
-    # Headcount
-    lines.append("")
-    lines.append("-" * 70)
-    lines.append("HEADCOUNT")
-    lines.append("-" * 70)
-    lines.append(f"  Active Employees:  {headcount['total_active']}")
-    lines.append(f"  Total Records:     {headcount['total_records']}")
-    lines.append("")
-    lines.append("  By Department:")
-    for dept, count in headcount["by_department"].items():
-        pct = round(count / max(1, headcount["total_active"]) * 100, 1)
-        bar = "#" * int(pct / 2)
-        lines.append(f"    {dept:<25} {count:>5} ({pct:>5.1f}%)  {bar}")
-
-    lines.append("")
-    lines.append("  By Level:")
-    for level, count in headcount["by_level"].items():
-        lines.append(f"    {level:<15} {count:>5}")
-
-    # Attrition
-    lines.append("")
-    lines.append("-" * 70)
-    lines.append("ATTRITION")
-    lines.append("-" * 70)
-    lines.append(f"  Total Exits:       {attrition['total_exits']}")
-    lines.append(f"  Voluntary:         {attrition['voluntary_exits']} ({attrition['voluntary_attrition_rate']}%)")
-    lines.append(f"  Involuntary:       {attrition['involuntary_exits']} ({attrition['involuntary_attrition_rate']}%)")
-    lines.append(f"  Total Rate:        {attrition['total_attrition_rate']}%")
-    if attrition["by_department"]:
-        lines.append("")
-        lines.append("  By Department:")
-        for dept, rate in attrition["by_department"].items():
-            flag = " <<<" if rate > 15 else ""
-            lines.append(f"    {dept:<25} {rate:>5.1f}%{flag}")
-
-    # Tenure
-    lines.append("")
-    lines.append("-" * 70)
-    lines.append("TENURE DISTRIBUTION")
-    lines.append("-" * 70)
-    lines.append(f"  Average Tenure:    {tenure['avg_tenure_months']:.1f} months ({tenure['avg_tenure_months']/12:.1f} years)")
-    lines.append(f"  Median Tenure:     {tenure.get('median_tenure_months', 0)} months")
-    if tenure.get("distribution"):
-        for band, count in tenure["distribution"].items():
-            lines.append(f"    {band:<20} {count:>5}")
-
-    # Performance
-    lines.append("")
-    lines.append("-" * 70)
-    lines.append("PERFORMANCE DISTRIBUTION")
-    lines.append("-" * 70)
-    lines.append(f"  Average Rating:    {performance.get('avg_rating', 0):.2f}/5.0")
-    lines.append(f"  High Performers:   {performance.get('high_performer_pct', 0):.1f}%")
-    lines.append(f"  Low Performers:    {performance.get('low_performer_pct', 0):.1f}%")
-    if performance.get("distribution_pct"):
-        for rating, pct in performance["distribution_pct"].items():
-            bar = "#" * int(pct / 2)
-            lines.append(f"    Rating {rating}: {pct:>5.1f}%  {bar}")
-
-    # Compensation
-    if comp.get("avg_salary"):
-        lines.append("")
-        lines.append("-" * 70)
-        lines.append("COMPENSATION SUMMARY")
-        lines.append("-" * 70)
-        lines.append(f"  Average Salary:    ${comp['avg_salary']:,}")
-        lines.append(f"  Median Salary:     ${comp['median_salary']:,}")
-        lines.append(f"  Salary Range:      ${comp['min_salary']:,} - ${comp['max_salary']:,}")
-        lines.append(f"  Total Payroll:     ${comp['total_payroll']:,}")
-
-    # Diversity
-    if diversity.get("gender_distribution"):
-        lines.append("")
-        lines.append("-" * 70)
-        lines.append("DIVERSITY METRICS")
-        lines.append("-" * 70)
-        lines.append("  Gender:")
-        for gender, pct in diversity["gender_distribution"].items():
-            lines.append(f"    {gender:<20} {pct:>5.1f}%")
-        if diversity.get("ethnicity_distribution"):
-            lines.append("  Ethnicity:")
-            for eth, pct in diversity["ethnicity_distribution"].items():
-                lines.append(f"    {eth:<20} {pct:>5.1f}%")
-
-    # Span of control
-    if spans.get("total_managers"):
-        lines.append("")
-        lines.append("-" * 70)
-        lines.append("SPAN OF CONTROL")
-        lines.append("-" * 70)
-        lines.append(f"  Total Managers:    {spans['total_managers']}")
-        lines.append(f"  Avg Span:          {spans['avg_span_of_control']:.1f}")
-        lines.append(f"  Range:             {spans['min_span']} - {spans['max_span']}")
-
-    lines.append("")
-    return "\n".join(lines)
+def md(res):
+    L = [f"# Workforce dashboard{' - ' + res['period'] if res['period'] else ''}", "",
+         f"Read: {res['read']['rows']} rows ({res['read']['active']} active, {res['read']['exited']} exited, "
+         f"{res['read']['other_status']} other status), as of {res['as_of']}", ""]
+    L += ["## Headcount", "", "| Department | Active |", "|---|---|"]
+    L += [f"| {d} | {n} |" for d, n in res["headcount"]["by_department"].items()]
+    a = res["attrition"]
+    L += ["", f"## Attrition ({a['window_start']} to {a['window_end']})", ""]
+    if a["available"] and "total_pct" in a:
+        L += [f"- Exits in window: {a['exits_in_window']} on average headcount {a['average_headcount']:g} "
+              f"(start {a['start_headcount']}, end {a['end_headcount']})",
+              f"- Total {a['total_pct']}%, voluntary {a['voluntary_pct']}%, involuntary {a['involuntary_pct']}%"]
+        L += ["", "| Department | Avg HC | Voluntary exits | Voluntary % |", "|---|---|---|---|"]
+        L += [f"| {d['department']} | {d['avg_headcount']:g} | {d['voluntary_exits']} | {d['voluntary_pct']}% |" for d in a["by_department"]]
+    else:
+        L.append("Not available: needs hire_date and term_date (see findings).")
+    t = res["tenure"]
+    L += ["", "## Tenure", "", (f"Average {t['avg_months']} months, median {t['median_months']:g} months ({t['active_with_hire_date']} active with hire_date)"
+                               if t["available"] else "Not provided: no active employee has a hire_date.")]
+    p = res["performance"]
+    L += ["", "## Performance", ""]
+    if p["available"]:
+        L += [f"Rated {p['rated']} (unrated active: {p['unrated_active']}). Ratings 4-5: {p['top_pct']}%, 1-2: {p['bottom_pct']}%.",
+              "Distribution: " + ", ".join(f"{k}: {v}" for k, v in p["distribution"].items())]
+    else:
+        L.append("Not provided: no performance values between 1 and 5.")
+    s = res["span_of_control"]
+    L += ["", "## Span of control", "", (f"{s['managers']} managers, average {s['avg']}, range {s['min']}-{s['max']}" if s["available"] else "Not provided: no manager_id values.")]
+    c = res["compensation"]
+    L += ["", "## Compensation", "", (f"{c['count']} salaries, median {c['median']:,.0f}, payroll {c['total']:,.0f}" if c["available"] else "Not provided: no positive salary values.")]
+    for col, d in res["diversity"].items():
+        L += ["", f"## {col.title()}", "", ("Not provided." if not d else f"{d['reported']} reported: " + ", ".join(f"{k} {v}%" for k, v in d["share_pct"].items()))]
+    if res["findings"]:
+        L += ["", "## Findings", ""]
+        for i, f in enumerate(res["findings"], 1):
+            L += [f"{i}. **{f['where']}**: {f['value']}. Rule: {f['rule']}.", f"   Fix: {f['fix']}"]
+        L += ["", "## Next actions", ""] + [f"{i}. {x}" for i, x in enumerate(res["next_actions"], 1)]
+    L += ["", "Thresholds marked heuristic are internal, not published benchmarks.", "", res["verdict"]]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Generate workforce metrics dashboard from HR data."
-    )
-    parser.add_argument("--file", required=True, help="Path to workforce data CSV")
-    parser.add_argument("--period", default=None, help="Reporting period label (e.g., Q1-2026)")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    args = parser.parse_args()
-
-    rows = read_csv(args.file)
-    if not rows:
-        print("Error: No data found in CSV file.", file=sys.stderr)
-        sys.exit(1)
-
-    headcount = compute_headcount(rows)
-    attrition = compute_attrition(rows)
-    tenure = compute_tenure(rows)
-    performance = compute_performance(rows)
-    diversity = compute_diversity(rows)
-    comp = compute_compensation_summary(rows)
-    spans = compute_manager_spans(rows)
-
-    if args.json:
-        output = {
-            "period": args.period,
-            "headcount": headcount,
-            "attrition": attrition,
-            "tenure": tenure,
-            "performance": performance,
-            "diversity": diversity,
-            "compensation": comp,
-            "span_of_control": spans,
-        }
-        print(json.dumps(output, indent=2))
-    else:
-        print(format_human(headcount, attrition, tenure, performance, diversity, comp, spans, args.period))
+    p = argparse.ArgumentParser(description="Build a workforce dashboard and findings from an HRIS export.")
+    p.add_argument("input", nargs="?", help="workforce CSV (or use --file)")
+    p.add_argument("--file", help="workforce CSV")
+    p.add_argument("--period", default=None, help="label for the report, e.g. Q1-2026")
+    p.add_argument("--as-of", default=None, help="end of the reporting window, YYYY-MM-DD (default: today)")
+    p.add_argument("--months", type=int, default=12, help="attrition window length in months (default: 12)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    path = a.file or a.input
+    try:
+        if not path:
+            raise InputError("no input file given (pass a CSV path or --file)")
+        if a.months < 1:
+            raise InputError("--months must be 1 or more")
+        as_of = date.today()
+        if a.as_of:
+            as_of = parse_date(a.as_of)
+            if as_of is None:
+                raise InputError(f"--as-of '{a.as_of}' is not a date (use YYYY-MM-DD)")
+        rows, header = read_rows(path)
+        res = build(rows, header, as_of, a.months, a.period)
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(res, indent=2, default=str) if (a.json or a.format == "json") else md(res))
+    return 0 if not res["findings"] else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

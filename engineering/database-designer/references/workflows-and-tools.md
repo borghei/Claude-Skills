@@ -51,7 +51,7 @@ python3 scripts/migration_generator.py -c current.json -t target.json -z --inclu
 2. Run `index_optimizer.py` with `--analyze-existing` to find redundancies
 3. Review composite index column ordering (most selective first)
 4. Check for covering index opportunities
-5. **Validation checkpoint:** Query patterns covered; no overlapping indexes; estimated 40%+ query time reduction
+5. **Validation checkpoint:** Query patterns covered; no overlapping indexes; confirm gains with EXPLAIN ANALYZE before/after
 
 ---
 
@@ -110,7 +110,7 @@ python3 scripts/index_optimizer.py --schema schema.json --queries queries.json -
 | `--queries` | `-q` | Yes | Query patterns JSON file |
 | `--output` | `-o` | No | Output file path (default: stdout) |
 | `--format` | `-f` | No | Output format: `json` or `text` (default: `text`) |
-| `--analyze-existing` | `-e` | No | Include analysis of existing indexes for redundancy |
+| `--analyze-existing` | `-e` | No | Add a review of every declared index (query patterns that use its leading column, redundancy issues that name it, verdict `KEEP` / `REVIEW` / `NOT USED BY ANY PATTERN` / `NO DATA`) and list every redundancy issue instead of the first 5 |
 | `--min-priority` | `-p` | No | Minimum priority level to include: 1=highest, 4=lowest (default: `4`) |
 
 **Example:**
@@ -120,7 +120,7 @@ python3 scripts/index_optimizer.py -s schema.json -q queries.json -f json -e -p 
 
 **Output Formats:**
 - `text` -- Human-readable report with analysis summary, high-priority recommendations, redundancy issues, performance impact analysis, and CREATE INDEX statements
-- `json` -- Structured JSON with `analysis_summary`, `index_recommendations` (by priority), `redundancy_analysis`, `size_estimates`, `sql_statements`, and `performance_impact` fields
+- `json` -- Structured JSON with `analysis_summary`, `index_recommendations` (by priority), `redundancy_analysis`, `unmatched_queries`, `sql_statements`, and `performance_impact` fields, plus `existing_index_review` with `--analyze-existing`
 
 ---
 

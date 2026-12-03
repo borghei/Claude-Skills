@@ -2,8 +2,9 @@
 name: pr-description-writer
 description: >
   Write PR descriptions with evidence, verification steps and a one-way/two-way
-  merge-risk call. Use when opening a PR, when asked to write or fix a PR body,
-  or when checking a description before requesting review.
+  merge-risk call, and lint the body against the real changed files. Use when
+  opening a PR, when asked to write or fix a PR body, when a PR touches a
+  migration, API contract or deletion, or before requesting review.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -85,10 +86,36 @@ gh pr create --base main --body-file pr.md
 
 | Tool | Purpose | Exit codes |
 |------|---------|------------|
-| `scripts/risk_classifier.py` | Classify each changed path (schema migration, public API, persisted format, data deletion, infra, auth, deps, CI, config, code, tests/docs), scan the diff for destructive SQL and removed contract fields, compute door and blast radius, and draft a Merge risk section (`--emit-section`) | `0` classified, `1` door at or above `--fail-on`, `2` usage error |
-| `scripts/pr_body_lint.py` | Check the five sections exist and are filled, evidence is concrete, verification is runnable, the door is stated with a rollback for one-way, no credentials leaked, and (with `--files`) that the claimed door matches the files | `0` pass, `1` errors (or warnings with `--strict`), `2` usage error |
+| `scripts/risk_classifier.py` | Classify each changed path (schema migration, public API, persisted format, data deletion, infra, auth, deps, CI, config, code, tests/docs), scan the diff for destructive SQL and removed contract fields, compute door and blast radius, and draft a Merge risk section (`--emit-section`) | `0` classified, `1` door at or above `--fail-on`, `2` unusable input |
+| `scripts/pr_body_lint.py` | Check the five sections exist and are filled, evidence is concrete, verification is runnable, the door is stated with a rollback for one-way, no credentials leaked, and (with `--files`) that the claimed door matches the files | `0` pass, `1` errors (or warnings with `--strict`), `2` unusable input |
 
-Both take `--format text|json`. Both read `-` as stdin, so they chain with
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean: body lints with no errors, or the change was classified (below `--fail-on`) |
+| `1` | Findings to fix (lint errors, or warnings under `--strict`), or door at or above `--fail-on` |
+| `2` | Unusable input: missing or unreadable file, empty body, empty or non-path file list, JSON of the wrong shape. One-line message on stderr |
+
+Text output ends with one verdict line (`PASS`, `FIX 3 issues`, `CLASSIFIED: ...`,
+`BLOCKED: ...`). Every lint finding quotes the offending text and gives a fix.
+There is no numeric score: the pass/fail verdict and the findings are the signal.
+
+Real run on the bundled flawed sample (excerpt):
+
+```
+$ python3 engineering/pr-description-writer/scripts/pr_body_lint.py \
+    --body engineering/pr-description-writer/assets/sample_pr_body_flawed.md \
+    --files engineering/pr-description-writer/assets/sample_changed_files.json
+PR body lint: 88 words read, sections found: evidence, risk, summary, verify, why
+  door claimed: two-way   door from files: one-way (7 files)
+  ERROR  [verify] verification is a claim, not steps a reviewer can repeat: 'Tested locally.'
+         fix: write numbered steps with the exact command and the expected result
+  ERROR  [risk] claims two-way/reversible ('Low risk, fully reversible.') but the change is one-way: ...
+FIX 3 issues
+```
+
+Both take `--format text|json` (`--json` is an alias). Both read `-` as stdin, so they chain with
 `git diff --name-only` and `gh pr view --json body`.
 
 ## Workflows
@@ -232,6 +259,9 @@ Over-classifying is cheap. Under-classifying is the expensive mistake.
 | `assets/sample_pr_body_good.md` | Passing one-way example (expand-phase migration) |
 | `assets/sample_pr_body_flawed.md` | Deliberately failing example (exit 1) |
 | `assets/sample_changed_files.json` | File list for the sample PR |
+| `assets/sample_pr_body_twoway.md`, `assets/sample_changed_files.txt` | Passing two-way example and its file list |
+| `assets/malformed_*` | Unusable inputs (empty body, non-path list, wrong JSON shape): exit 2 |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/sample_migration.diff` | Diff for the sample PR (migration with a downgrade, removed OpenAPI field) |
 
 ## Scope & Limitations

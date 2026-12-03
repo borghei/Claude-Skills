@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/meeting_notes_parser.py",
+      "args": [
+        "assets/sample_notes_transcript.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/meeting_notes_parser.py",
+      "args": [
+        "assets/sample_notes.md"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/meeting_notes_parser.py",
+      "args": [
+        "assets/malformed_notes.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/meeting_notes_parser.py",
+      "args": [
+        "assets/sample_notes.md",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/commitment_tracker.py",
+      "args": [
+        "assets/sound_commitments.json",
+        "--as-of",
+        "2026-07-20"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/commitment_tracker.py",
+      "args": [
+        "assets/sample_commitments.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/commitment_tracker.py",
+      "args": [
+        "assets/malformed_commitments.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/commitment_tracker.py",
+      "args": [
+        "assets/sample_commitments.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/meeting_series_diagnostic.py",
+      "args": [
+        "assets/sound_series.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/meeting_series_diagnostic.py",
+      "args": [
+        "assets/sample_series.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/meeting_series_diagnostic.py",
+      "args": [
+        "assets/malformed_series.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/meeting_series_diagnostic.py",
+      "args": [
+        "assets/sample_series.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/deck_structure_scorer.py", "args": ["assets/sample_deck_seed.md"], "exit": 0},
+    {"tool": "scripts/deck_structure_scorer.py", "args": ["assets/sample_deck_series_a.md", "--stage", "series-a"], "exit": 0},
+    {"tool": "scripts/deck_structure_scorer.py", "args": ["assets/flawed_deck_seed.md"], "exit": 1},
+    {"tool": "scripts/deck_structure_scorer.py", "args": ["assets/malformed_deck.md"], "exit": 2},
+    {"tool": "scripts/deck_structure_scorer.py", "args": ["assets/flawed_deck_seed.md", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

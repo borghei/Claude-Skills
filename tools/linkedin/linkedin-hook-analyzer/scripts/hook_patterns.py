@@ -174,7 +174,9 @@ def main() -> None:
                         help="Output format (default: text).")
     args = parser.parse_args()
 
-    if args.show:
+    if args.list and args.show:
+        fail("use either --list or --show SLUG, not both.")
+    if args.show is not None:
         pattern = PATTERNS.get(args.show.strip().lower())
         if pattern is None:
             fail(f"unknown pattern '{args.show}'. Valid slugs: {', '.join(PATTERNS)}.")

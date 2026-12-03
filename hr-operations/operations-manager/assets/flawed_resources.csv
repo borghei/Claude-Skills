@@ -1,0 +1,4 @@
+team,role,headcount,hours_per_day,days_per_week,productivity
+Support,Agent,4,8,5,0.8
+Fulfilment,Picker,6,8,5,0.85
+Finance Ops,Analyst,5,8,5,0.8

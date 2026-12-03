@@ -16,7 +16,7 @@ Usage:
 Exit codes:
   0  script written (and bash -n passed, when bash is available)
   1  spec has validation errors, or the generated script failed bash -n
-  2  usage error (unreadable spec or runtime, output path problem)
+  2  unusable input (unreadable or non-spec JSON, runtime missing, output path problem)
 """
 
 from __future__ import annotations
@@ -126,15 +126,22 @@ def main() -> None:
     target.add_argument("--stdout", action="store_true", help="print the script instead of writing a file")
     p.add_argument("--force", action="store_true", help="overwrite --out if it already exists")
     p.add_argument("--format", choices=["text", "json"], default="text", help="summary format (default: text)")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     args = p.parse_args()
+    if args.json:
+        args.format = "json"
 
     validator = _load_validator()
     spec = validator.load_spec(args.spec)
+    reason = validator.is_unusable(spec)
+    if reason:
+        print(f"error: unusable input: {reason}", file=sys.stderr)
+        sys.exit(2)
     report = validator.validate(spec)
     if report["errors"]:
-        print(f"error: spec has {len(report['errors'])} validation error(s); no script generated", file=sys.stderr)
+        print(f"BLOCKED: spec has {len(report['errors'])} validation error(s); no script generated")
         for e in report["errors"]:
-            print(f"  - {e}", file=sys.stderr)
+            print(f"  - {e}")
         sys.exit(1)
     try:
         runtime = RUNTIME.read_text(encoding="utf-8")
@@ -174,6 +181,7 @@ def main() -> None:
               + ("" if check["ran"] else " (skipped)"))
         for w in summary["warnings"]:
             print(f"  warn: {w}")
+        print("PASS: wizard written")
         print(f"\nRun it in a terminal: ./{out.name}   (--list for progress, --help for options)")
     sys.exit(0 if check["ok"] else 1)
 

@@ -5,6 +5,36 @@ All notable changes to the Claude Skills Library will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.0.0] - 2026-12-03
+
+### Changed
+
+- **All 403 skills now meet one output standard** ([standards/output-standard.md](standards/output-standard.md)). Every tool reads your file and says what it read, ends in a verdict (`PASS`, `FIX n issues`, or `BLOCKED` with what is missing) and exits 0 clean, 1 findings, 2 unusable input. Each finding quotes your input, names the rule (labelled "heuristic" unless it cites a source), and gives a fix. Missing data is reported as missing, never scored as zero. Different input gives different output: canned demo data only runs behind `--demo`. Output is `--format text|json`.
+- Every skill ships a sound, a flawed and a malformed sample plus `assets/contract.json`, and `python3 scripts/skill_contract_check.py --all` replays them: 403 of 403 pass (48 did at the start of this release). An adversarial sweep that fed every tool an empty, `{}`, nonsense or missing input found no tracebacks.
+- Every SKILL.md shows one real command with an excerpt of its real output. The most-visited pages (landing-page-generator, social-media-manager, cold-email, copywriting, product-designer, data-scientist) gained a "What you get" section with a before and after.
+- **68 agents and 8 personas became 16 agents**, each shipped in its domain plugin with the skills it preloads: `cs-content-strategist`, `cs-growth-marketer`, `cs-marketing-lead`, `cs-product-manager`, `cs-ux-researcher`, `cs-design-lead`, `cs-data-analyst`, `cs-data-scientist`, `cs-tech-lead`, `cs-security-engineer`, `cs-platform-engineer`, `cs-ai-engineer`, `cs-ceo-advisor`, `cs-cto-advisor`, `cs-compliance-officer` and `cs-revenue-lead`. Each runs its tools in order, re-checks what it rewrites and answers with one verdict, grounded findings and at most three next actions. `scripts/agent_check.py` validates them against the real tool flags. The [migration table](agents/README.md#migration) maps every retired name to its replacement.
+- The `marketings` plugin is now `marketing-skills`: reinstall with `/plugin install marketing-skills@claude-code-skills`.
+- `data-analytics/CLAUDE.md`, `marketing/README.md` and the root README lead with commands you can run and their real output. The marketing README dropped its invented ROI figures and success stories.
+- Domain guides and docs: about 100 stale commands fixed, and every documented command uses `python3`.
+
+### Added
+
+- CLI: `npx @borghei/claude-skills agents` lists the agents and `add-agent <name>` installs one with the skills it uses.
+
+### Fixed
+
+- `incident_classifier --interactive` no longer loops forever when input ends.
+- `evals/run.py` exits 2 with one line when `--artifact` does not exist, and accepts artifacts outside the repository.
+- The Windsurf and Cline install steps used installer targets that do not exist.
+- The project-management guide told you to `add pm-starter-pack`, which the CLI cannot install; it now gives the plugin install and a loop over the pack's skills.
+
+### Changed behaviour to check if you gate on these tools
+
+- Tools that used to exit 0 while reporting problems now exit 1, and unusable input exits 2 instead of 1 or a traceback.
+- Tools that printed sample numbers when given no input now exit 2 and say what is missing; pass `--demo` for the illustration.
+- `debt_dashboard` exits 2 when any snapshot you name cannot be read, instead of trending the ones it could.
+- The old agent files under `agents/<domain>/` and `agents/personas/` are gone; install the new agents from their domain plugin or with `add-agent`.
+
 ## [4.17.1] - 2026-12-03
 
 ### Fixed

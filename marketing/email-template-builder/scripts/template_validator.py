@@ -1,210 +1,95 @@
 #!/usr/bin/env python3
-"""
-Email Template Validator
-
-Validates email HTML templates for client compatibility, accessibility,
-responsive design, and deliverability best practices.
+"""Email template validator: client compatibility, responsiveness, accessibility.
 
 Usage:
-    python template_validator.py template.html
-    python template_validator.py template.html --json
-"""
+    python3 scripts/template_validator.py template.html [--format text|json]
 
+Exit codes: 0 no findings, 1 findings, 2 unusable input (missing, empty, not HTML).
+"""
 import argparse
-import json
 import re
 import sys
-from pathlib import Path
+
+import emailkit as ek
+
+OUTLOOK = "Outlook (Windows) renders with the Word engine, no flex/grid (long-documented client behavior)"
 
 
-def validate_template(html: str) -> dict:
-    result = {
-        "valid": True,
-        "score": 100,
-        "errors": [],
-        "warnings": [],
-        "info": [],
-        "compatibility": {},
-        "accessibility": {},
-    }
+def line_of(html, m):
+    return f"line {html.count(chr(10), 0, m.start()) + 1}: " + ek.snippet(html[m.start(): m.start() + 80].split("\n")[0], 70)
 
-    # --- Structure checks ---
-    has_html_tag = bool(re.search(r"<html", html, re.IGNORECASE))
-    has_head = bool(re.search(r"<head", html, re.IGNORECASE))
-    has_body = bool(re.search(r"<body", html, re.IGNORECASE))
-    has_doctype = bool(re.search(r"<!doctype", html, re.IGNORECASE))
-    has_meta_viewport = bool(re.search(r'name\s*=\s*"viewport"', html, re.IGNORECASE))
-    has_charset = bool(re.search(r'charset\s*=\s*"?utf-8', html, re.IGNORECASE))
-    has_lang = bool(re.search(r'<html[^>]+lang\s*=', html, re.IGNORECASE))
 
-    if not has_html_tag:
-        result["errors"].append("Missing <html> tag")
-        result["score"] -= 10
-    if not has_head:
-        result["warnings"].append("Missing <head> tag")
-        result["score"] -= 5
-    if not has_body:
-        result["errors"].append("Missing <body> tag")
-        result["score"] -= 10
-    if has_meta_viewport:
-        result["info"].append("Viewport meta tag present (good for mobile)")
-    if has_charset:
-        result["info"].append("UTF-8 charset declared")
-    if has_lang:
-        result["info"].append("Language attribute set on <html>")
-    else:
-        result["warnings"].append("Missing lang attribute on <html> tag (accessibility)")
-        result["score"] -= 3
-
-    # --- Outlook compatibility ---
-    uses_flexbox = bool(re.search(r"display\s*:\s*flex", html, re.IGNORECASE))
-    uses_grid = bool(re.search(r"display\s*:\s*grid", html, re.IGNORECASE))
-    uses_tables = bool(re.search(r"<table", html, re.IGNORECASE))
-    uses_css_vars = bool(re.search(r"var\(--", html))
-    uses_calc = bool(re.search(r"calc\(", html, re.IGNORECASE))
-
-    compat = {}
-    compat["outlook_safe"] = not uses_flexbox and not uses_grid and uses_tables
-    compat["uses_tables"] = uses_tables
-    compat["uses_flexbox"] = uses_flexbox
-    compat["uses_grid"] = uses_grid
-
-    if uses_flexbox:
-        result["warnings"].append("CSS flexbox detected -- breaks in Outlook (Windows). Use table layout.")
-        result["score"] -= 8
-    if uses_grid:
-        result["warnings"].append("CSS grid detected -- breaks in Outlook (Windows). Use table layout.")
-        result["score"] -= 8
-    if uses_css_vars:
-        result["warnings"].append("CSS custom properties (variables) not supported in many email clients.")
-        result["score"] -= 5
-    if uses_calc:
-        result["warnings"].append("calc() not supported in Outlook. Use fixed values.")
-        result["score"] -= 3
-    if not uses_tables:
-        result["warnings"].append("No <table> elements found. Table-based layout is most compatible for email.")
-        result["score"] -= 5
-
-    result["compatibility"] = compat
-
-    # --- Inline styles check ---
-    style_blocks = len(re.findall(r"<style", html, re.IGNORECASE))
-    inline_styles = len(re.findall(r'style\s*=\s*"', html, re.IGNORECASE))
-
-    if style_blocks > 0 and inline_styles == 0:
-        result["warnings"].append("Styles in <style> blocks only -- Gmail strips <head> styles. Use inline styles.")
-        result["score"] -= 10
-    elif inline_styles > 0:
-        result["info"].append(f"Inline styles detected ({inline_styles} elements) -- good for email client compatibility.")
-
-    # --- Image checks ---
-    images = re.findall(r"<img[^>]*>", html, re.IGNORECASE)
-    images_no_alt = [img for img in images if not re.search(r'alt\s*=\s*"[^"]+', img, re.IGNORECASE)]
-    images_no_dims = [img for img in images if not (re.search(r'width', img, re.IGNORECASE) and re.search(r'height', img, re.IGNORECASE))]
-
-    acc = {}
-    acc["total_images"] = len(images)
-    acc["images_missing_alt"] = len(images_no_alt)
-    acc["images_missing_dimensions"] = len(images_no_dims)
-
-    if images_no_alt:
-        result["warnings"].append(f"{len(images_no_alt)} image(s) missing alt text (accessibility + deliverability)")
-        result["score"] -= len(images_no_alt) * 2
-    if images_no_dims:
-        result["warnings"].append(f"{len(images_no_dims)} image(s) missing width/height (causes CLS)")
-        result["score"] -= len(images_no_dims)
-
-    result["accessibility"] = acc
-
-    # --- Responsive check ---
-    has_media_queries = bool(re.search(r"@media", html, re.IGNORECASE))
-    has_max_width = bool(re.search(r"max-width", html, re.IGNORECASE))
-
-    if has_media_queries:
-        result["info"].append("Media queries detected (responsive design)")
-    else:
-        result["warnings"].append("No media queries found. Template may not be responsive on mobile.")
-        result["score"] -= 5
-
-    # --- Container width ---
-    containers = re.findall(r'(?:max-)?width\s*[:=]\s*"?(\d+)(?:px)?', html)
-    wide = [int(w) for w in containers if int(w) > 600]
+def validate(html):
+    out = []
+    for pat, rule, fix in [
+        (r"<!doctype", "missing-doctype", "start the file with <!DOCTYPE html>"),
+        (r"<html\b", "missing-html-tag", 'wrap the document in <html lang="en">'),
+        (r"<body\b", "missing-body-tag", "wrap the content in <body>"),
+    ]:
+        if not re.search(pat, html, re.I):
+            out.append(ek.finding(rule, "not present in file", "required document structure", fix, "HTML spec", "error"))
+    if re.search(r"<html\b", html, re.I) and not re.search(r"<html[^>]+\blang\s*=", html, re.I):
+        out.append(ek.finding("missing-lang", ek.snippet(re.search(r"<html[^>]*>", html, re.I).group(0)),
+                              "lang attribute on <html>", 'use <html lang="en"> (your language code)', "WCAG 3.1.1"))
+    if not re.search(r'name\s*=\s*["\']viewport', html, re.I):
+        out.append(ek.finding("missing-viewport", "no viewport meta tag", "present for mobile scaling",
+                              'add <meta name="viewport" content="width=device-width, initial-scale=1">'))
+    if not re.search(r"charset\s*=\s*[\"']?utf-8", html, re.I):
+        out.append(ek.finding("missing-charset", "no UTF-8 charset declared", "UTF-8 declared",
+                              'add <meta charset="utf-8"> inside <head>'))
+    for pat, rule, why, fix in [
+        (r"display\s*:\s*flex", "css-flexbox", OUTLOOK, "replace with a <table role=\"presentation\"> layout"),
+        (r"display\s*:\s*grid", "css-grid", OUTLOOK, "replace with a <table role=\"presentation\"> layout"),
+        (r"var\(\s*--", "css-variables", "custom properties are unsupported in many clients (heuristic)", "inline the literal value"),
+        (r"calc\(", "css-calc", "calc() is unsupported in Outlook (Windows)", "use a fixed px or % value"),
+    ]:
+        m = re.search(pat, html, re.I)
+        if m:
+            out.append(ek.finding(rule, line_of(html, m), why, fix))
+    if not re.search(r"<table\b", html, re.I):
+        out.append(ek.finding("no-table-layout", "no <table> element", "table layout for broad client support (heuristic)",
+                              'build the layout from <table role="presentation" width="100%" cellpadding="0" cellspacing="0">'))
+    if re.search(r"<style\b", html, re.I) and not re.search(r'\bstyle\s*=\s*"', html, re.I):
+        out.append(ek.finding("no-inline-styles", "<style> block(s) and zero inline style attributes",
+                              "critical styles inlined (some clients drop <style>; heuristic)",
+                              "run the HTML through a CSS inliner (e.g. juice) or use MJML/React Email, which inline for you"))
+    imgs = re.findall(r"<img\b[^>]*>", html, re.I)
+    for i in imgs:
+        if not re.search(r'\balt\s*=\s*["\'][^"\']+', i, re.I):
+            out.append(ek.finding("image-missing-alt", ek.snippet(i), "non-empty alt on content images",
+                                  'add alt="<what the image shows>"', "WCAG 1.1.1"))
+        if not (re.search(r"\bwidth\s*=", i, re.I) and re.search(r"\bheight\s*=", i, re.I)):
+            out.append(ek.finding("image-missing-size", ek.snippet(i), "width and height attributes on every <img>",
+                                  "add width=\"N\" height=\"N\" so layout holds while images load"))
+    if not re.search(r"@media", html, re.I):
+        out.append(ek.finding("no-media-query", "no @media rule", "a mobile breakpoint (heuristic)",
+                              "add @media (max-width:600px){ .container{width:100%!important} }"))
+    wide = [(m, int(m.group(1))) for m in re.finditer(r'(?<![-\w])(?:max-)?width\s*[:=]\s*"?(\d{3,4})(?:px)?', html, re.I) if int(m.group(1)) > 600]
     if wide:
-        result["warnings"].append(f"Container wider than 600px detected ({max(wide)}px). Breaks on Gmail mobile.")
-        result["score"] -= 5
-
-    # --- Dark mode ---
-    has_dark = bool(re.search(r"prefers-color-scheme:\s*dark", html, re.IGNORECASE))
-    if has_dark:
-        result["info"].append("Dark mode support detected")
-    else:
-        result["warnings"].append("No dark mode support. 30%+ of users use dark mode.")
-        result["score"] -= 3
-
-    # --- Size check ---
-    size_kb = len(html.encode()) / 1024
-    if size_kb > 102:
-        result["errors"].append(f"Template is {size_kb:.0f}KB. Gmail clips emails over 102KB.")
-        result["score"] -= 15
-    elif size_kb > 80:
-        result["warnings"].append(f"Template is {size_kb:.0f}KB. Approaching Gmail's 102KB clip threshold.")
-        result["score"] -= 5
-    else:
-        result["info"].append(f"Template size: {size_kb:.1f}KB (under 102KB Gmail limit)")
-
-    result["score"] = max(0, min(100, result["score"]))
-    result["valid"] = result["score"] >= 50 and not result["errors"]
-    result["grade"] = "A" if result["score"] >= 90 else "B" if result["score"] >= 75 else "C" if result["score"] >= 60 else "D" if result["score"] >= 40 else "F"
-
-    return result
-
-
-def format_human(result: dict) -> str:
-    lines = ["\n" + "=" * 55, "  EMAIL TEMPLATE VALIDATOR", "=" * 55]
-    lines.append(f"\n  Score: {result['score']}/100 (Grade: {result['grade']})")
-    lines.append(f"  Valid: {'Yes' if result['valid'] else 'No'}")
-
-    c = result["compatibility"]
-    lines.append(f"\n  Compatibility:")
-    lines.append(f"    Outlook Safe: {'Yes' if c.get('outlook_safe') else 'No'}")
-    lines.append(f"    Uses Tables: {'Yes' if c.get('uses_tables') else 'No'}")
-
-    if result["errors"]:
-        lines.append(f"\n  Errors:")
-        for e in result["errors"]:
-            lines.append(f"    X {e}")
-
-    if result["warnings"]:
-        lines.append(f"\n  Warnings:")
-        for w in result["warnings"]:
-            lines.append(f"    ! {w}")
-
-    if result["info"]:
-        lines.append(f"\n  Info:")
-        for i in result["info"]:
-            lines.append(f"    + {i}")
-
-    lines.append("")
-    return "\n".join(lines)
+        m, w = max(wide, key=lambda x: x[1])
+        out.append(ek.finding("container-too-wide", f"{w}px: {line_of(html, m)}", "600px or less (common convention)",
+                              "set the outer container to width=\"600\" and max-width:600px"))
+    if not re.search(r"prefers-color-scheme\s*:\s*dark", html, re.I):
+        out.append(ek.finding("no-dark-mode", "no prefers-color-scheme: dark rule", "dark-mode styles present (heuristic)",
+                              "add @media (prefers-color-scheme: dark){ body{background:#111!important;color:#eee!important} }"))
+    kb = len(html.encode()) / 1024
+    if kb > 102:
+        out.append(ek.finding("gmail-clip", f"{kb:.0f} KB of HTML", "under 102 KB", "run render_size_analyzer.py for a breakdown and trim",
+                              "Gmail clipping behavior (long-documented)", "error"))
+    read = {"bytes": len(html.encode()), "images": len(imgs), "tables": len(re.findall(r"<table\b", html, re.I)),
+            "inline_styles": len(re.findall(r'\bstyle\s*=\s*"', html, re.I))}
+    return out, read
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Validate email HTML template for compatibility and deliverability.")
-    parser.add_argument("file", help="HTML template file")
-    parser.add_argument("--json", action="store_true", dest="json_output")
-    args = parser.parse_args()
-
-    try:
-        html = Path(args.file).read_text()
-    except FileNotFoundError:
-        print(f"Error: {args.file} not found", file=sys.stderr)
-        sys.exit(1)
-
-    result = validate_template(html)
-    if args.json_output:
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_human(result))
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ek.add_common(ap)
+    args = ap.parse_args()
+    path = args.input or args.file
+    if not path:
+        ap.error("give a template file (positional or --input)")
+    findings, read = validate(ek.load_html(path))
+    sys.exit(ek.report("template_validator", read, findings, ek.fmt_of(args)))
 
 
 if __name__ == "__main__":

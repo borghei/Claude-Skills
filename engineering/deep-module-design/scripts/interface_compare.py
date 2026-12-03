@@ -13,7 +13,8 @@ Usage:
   python3 interface_compare.py --input designs.json
   python3 interface_compare.py --input designs.json --format json
 
-Exit codes: 0 all designs valid, 1 rule violations found, 2 input error.
+Exit codes: 0 all designs valid, 1 rule violations found, 2 unusable input (missing file, not JSON,
+no designs, wrong shape).
 """
 from __future__ import annotations
 
@@ -57,15 +58,17 @@ def evaluate(design: Dict[str, Any], required: List[str]) -> Dict[str, Any]:
     placed = {r.lower() for r in hides + leaks}
     for req in required:
         if req.lower() not in placed:
-            problems.append(f"responsibility '{req}' is neither hidden nor handed to callers")
+            problems.append(f"responsibility '{req}' is neither hidden nor handed to callers. Fix: add it to "
+                            f"'hides' (preferred) or 'leaks' of design '{name}'")
     for dup in sorted({h for h in hides if h in leaks}):
-        problems.append(f"'{dup}' is listed as both hidden and leaked")
+        problems.append(f"'{dup}' is listed as both hidden and leaked. Fix: keep it in only one of the two lists")
     for seam, adapters in (design.get("seams") or {}).items():
         if as_count(adapters) < 2:
             problems.append(f"seam '{seam}' has {as_count(adapters)} adapter(s); a seam with one adapter is "
-                            f"indirection, not a seam")
+                            f"indirection, not a seam. Fix: name a second adapter (usually the in-memory fake) or "
+                            f"remove the seam")
     if not design.get("entry_points"):
-        problems.append("no entry points described")
+        problems.append("no entry points described. Fix: list each entry point with params, errors, ordering")
     for ep in design.get("entry_points", []):
         if as_count(ep.get("params")) > 5:
             notes.append(f"{ep.get('name')}: {as_count(ep.get('params'))} parameters; consider a single "
@@ -91,7 +94,8 @@ def compare(data: Dict[str, Any], similarity: float) -> Dict[str, Any]:
     results = [evaluate(d, required) for d in designs]
     global_problems: List[str] = []
     if len(results) < 2:
-        global_problems.append(f"{len(results)} design(s); compare at least two genuinely different shapes")
+        global_problems.append(f"{len(results)} design(s); compare at least two genuinely different shapes. Fix: add a design "
+            f"under a different constraint (minimal surface, common-caller-first, flexible, port-based)")
     for i, a in enumerate(results):
         for b in results[i + 1:]:
             same_names = a["signature"] == b["signature"]
@@ -109,7 +113,8 @@ def compare(data: Dict[str, Any], similarity: float) -> Dict[str, Any]:
     return {"module": data.get("module", ""), "designs": results, "global_problems": global_problems,
             "recommendation": pick, "runner_up": runner, "margin": margin,
             "close_call": margin is not None and margin < 1.0, "errors": errors,
-            "verdict": "FAIL" if errors else "PASS"}
+            "designs_read": len(results),
+            "verdict": f"FIX {errors} issue(s)" if errors else f"PASS {len(results)} designs valid"}
 
 
 def output(report: Dict[str, Any], fmt: str) -> None:
@@ -117,7 +122,8 @@ def output(report: Dict[str, Any], fmt: str) -> None:
     if fmt == "json":
         print(json.dumps(report, indent=2))
         return
-    print(f"Interface comparison: {report['module'] or '(module)'}")
+    print(f"Interface comparison: {report['module'] or '(module)'} ({report['designs_read']} design(s) read; "
+          f"score is an internal heuristic: depth x 10 - caller burden)")
     print(f"{'design':<24}{'entries':>8}{'cost':>7}{'hidden':>8}{'leaked':>8}{'depth':>7}{'burden':>8}{'score':>8}")
     for r in report["designs"]:
         print(f"{r['name'][:23]:<24}{r['entry_points']:>8}{r['interface_cost']:>7g}{r['hidden']:>8}"
@@ -147,13 +153,24 @@ def main() -> None:
     p.add_argument("--input", required=True, help="JSON file with 'designs' and 'required_responsibilities'")
     p.add_argument("--similarity", type=float, default=0.1,
                    help="interface-cost difference (fraction) under which designs count as near-identical")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     p.add_argument("--format", choices=("text", "json"), default="text", help="output format (default text)")
     args = p.parse_args()
+    if args.json:
+        args.format = "json"
     try:
         data = json.loads(Path(args.input).read_text(encoding="utf-8"))
-        if not isinstance(data, dict) or not isinstance(data.get("designs", []), list):
-            raise ValueError("expected an object with a 'designs' list")
-    except (OSError, ValueError) as exc:
+        if not isinstance(data, dict) or not isinstance(data.get("designs"), list) or not data["designs"]:
+            raise ValueError("expected an object with a non-empty 'designs' list")
+        for d in data["designs"]:
+            if not isinstance(d, dict):
+                raise ValueError("every design must be an object")
+            if not isinstance(d.get("entry_points", []), list) or not all(
+                    isinstance(e, dict) for e in d.get("entry_points", [])):
+                raise ValueError(f"design {d.get('name', '?')!r}: entry_points must be a list of objects")
+            if not isinstance(d.get("seams") or {}, dict):
+                raise ValueError(f"design {d.get('name', '?')!r}: seams must be an object")
+    except (OSError, ValueError, UnicodeDecodeError) as exc:
         print(f"error: cannot read designs file {args.input}: {exc}", file=sys.stderr)
         sys.exit(2)
     report = compare(data, args.similarity)

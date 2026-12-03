@@ -1,0 +1,9 @@
+{
+  "description": "Sound sample: one deep module (one public entry point, validation/pricing/dedupe/publishing hidden); nothing should be flagged.",
+  "files": {
+    "orders/intake.py": "\"\"\"Order intake: validates, prices, stores and announces an order.\"\"\"\nimport json\n\n\nclass DuplicateOrder(Exception):\n    pass\n\n\ndef _validate(draft):\n    problems = []\n    if not draft.get(\"customer_id\"):\n        problems.append(\"customer_id missing\")\n    if not draft.get(\"lines\"):\n        problems.append(\"no lines\")\n    for line in draft.get(\"lines\", []):\n        if line.get(\"quantity\", 0) <= 0:\n            problems.append(\"bad quantity for \" + str(line.get(\"sku\")))\n    return problems\n\n\ndef _price(draft, prices):\n    total = 0\n    for line in draft[\"lines\"]:\n        total += prices[line[\"sku\"]] * line[\"quantity\"]\n    return round(total, 2)\n\n\ndef place_order(draft, store, prices, publish):\n    \"\"\"Place an order; callers never see validation, pricing, dedupe or publishing.\"\"\"\n    problems = _validate(draft)\n    if problems:\n        raise ValueError(\"; \".join(problems))\n    key = json.dumps(draft, sort_keys=True)\n    if key in store:\n        raise DuplicateOrder(key)\n    total = _price(draft, prices)\n    store[key] = {\"draft\": draft, \"total\": total}\n    publish({\"event\": \"order-placed\", \"total\": total})\n    return store[key]\n"
+  },
+  "churn": {
+    "orders/intake.py": 6
+  }
+}

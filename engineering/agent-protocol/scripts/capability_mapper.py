@@ -27,6 +27,8 @@ from typing import Any
 
 def detect_protocol(data: dict) -> str:
     """Detect which agent protocol a JSON document belongs to."""
+    if not isinstance(data, dict):
+        return "unknown"
     if data.get("type") == "function" and isinstance(data.get("function"), dict):
         return "openai"  # single OpenAI tool object, as schema_generator.py --protocol openai writes
     if "inputSchema" in data:
@@ -37,6 +39,8 @@ def detect_protocol(data: dict) -> str:
         return "openai"
     if "tools" in data and isinstance(data["tools"], list):
         sample = data["tools"][0] if data["tools"] else {}
+        if not isinstance(sample, dict):
+            return "unknown"
         if "inputSchema" in sample:
             return "mcp"
         if "function" in sample:
@@ -60,7 +64,7 @@ def extract_capabilities(filepath: str) -> list[dict]:
     try:
         with open(filepath, "r", encoding="utf-8") as f:
             data = json.load(f)
-    except (json.JSONDecodeError, OSError) as exc:
+    except (json.JSONDecodeError, OSError, UnicodeDecodeError) as exc:
         return [{"source_file": filepath, "error": str(exc)}]
     if isinstance(data, list):  # a bare list of tool definitions
         data = {"tools": data}
@@ -96,7 +100,7 @@ def extract_capabilities(filepath: str) -> list[dict]:
         caps_section = data.get("capabilities", {})
         streaming = caps_section.get("streaming", False)
 
-        for skill in data.get("skills", []):
+        for skill in [k for k in data.get("skills", []) if isinstance(k, dict)]:
             caps.append({
                 "source_file": filepath,
                 "protocol": "a2a",
@@ -136,11 +140,13 @@ def extract_capabilities(filepath: str) -> list[dict]:
         elif "functions" in data:
             funcs = data["functions"]
         elif "tools" in data:
-            funcs = [t.get("function", t) for t in data["tools"]]
+            funcs = [t.get("function", t) for t in data["tools"] if isinstance(t, dict)]
         elif "name" in data:
             funcs = [data]
 
         for func in funcs:
+            if not isinstance(func, dict):
+                continue
             params = func.get("parameters", {})
             props = list(params.get("properties", {}).keys())
             required = params.get("required", [])
@@ -157,7 +163,7 @@ def extract_capabilities(filepath: str) -> list[dict]:
             })
 
     else:
-        caps.append({"source_file": filepath, "error": f"Unknown protocol format"})
+        caps.append({"source_file": filepath, "error": "no MCP, OpenAI or A2A definition found (expected inputSchema, parameters or skills)"})
 
     return caps
 
@@ -198,7 +204,9 @@ def detect_conflicts(capabilities: list[dict]) -> list[dict]:
                 "count": len(entries),
                 "sources": sources,
                 "description_similarity": round(avg_overlap, 2),
-                "likely_duplicate": avg_overlap > 0.5,
+                # Same name in different protocols is a normal mirror; same name twice
+                # in one protocol is a clash a model cannot disambiguate.
+                "likely_duplicate": avg_overlap > 0.5 and len({e["protocol"] for e in entries}) < len(entries),
                 "protocols": list(set(e["protocol"] for e in entries)),
             })
 
@@ -303,12 +311,6 @@ def run_gap_analysis(capabilities: list[dict]) -> dict:
             "items": entries,
         }
 
-    total_caps = sum(1 for c in capabilities if "error" not in c)
-    total_issues = sum(len(v) for v in gaps.values())
-    summary["quality_score"] = round(
-        max(0, (1 - total_issues / max(total_caps * 5, 1))) * 100, 1
-    )
-
     return summary
 
 
@@ -388,6 +390,8 @@ def format_human_conflicts(conflicts: list[dict]) -> str:
     for conf in conflicts:
         dup_flag = " ** LIKELY DUPLICATE **" if conf["likely_duplicate"] else ""
         lines.append(f"  Name: {conf['name']}{dup_flag}")
+        if conf["likely_duplicate"]:
+            lines.append("  fix: delete or rename one of the same-protocol copies (the model sees two tools with one name)")
         lines.append(f"  Occurrences: {conf['count']} across protocols: {', '.join(conf['protocols'])}")
         lines.append(f"  Description similarity: {conf['description_similarity']:.0%}")
         for src in conf["sources"]:
@@ -448,7 +452,7 @@ def format_human_gaps(gaps: dict) -> str:
     lines: list[str] = []
     lines.append("GAP ANALYSIS REPORT")
     lines.append("=" * 60)
-    lines.append(f"Quality Score: {gaps.get('quality_score', 0)}%\n")
+    lines.append("")
 
     gap_labels = {
         "missing_description": "Missing Description (critical for LLM tool selection)",
@@ -457,6 +461,13 @@ def format_human_gaps(gaps: dict) -> str:
         "no_required_params": "No Required Parameters",
         "no_auth": "No Authentication (A2A agents)",
     }
+    gap_fix = {
+        "missing_description": "write what it does, when to use it and what it returns",
+        "short_description": "expand to a full sentence plus a 'Use when ...' clause",
+        "no_parameters": "declare typed parameters, or confirm the tool takes none",
+        "no_required_params": "list the mandatory parameters in required",
+        "no_auth": "declare authentication.schemes in the agent card",
+    }
 
     for gap_key, label in gap_labels.items():
         info = gaps.get(gap_key, {"count": 0, "items": []})
@@ -464,6 +475,7 @@ def format_human_gaps(gaps: dict) -> str:
         status = "PASS" if count == 0 else "FAIL"
         lines.append(f"  [{status}] {label}: {count}")
         if count > 0:
+            lines.append(f"        fix: {gap_fix[gap_key]}")
             for item in info["items"][:5]:
                 lines.append(f"        - {item['name']} ({item['protocol']}) in {item['file']}")
             if count > 5:
@@ -514,10 +526,14 @@ def main() -> int:
                         help="Generate cross-protocol compatibility matrix")
     parser.add_argument("--gap-analysis", action="store_true",
                         help="Run quality gap analysis across all capabilities")
+    parser.add_argument("--format", choices=["text", "json"], default="text",
+                        help="Output format (default: text)")
     parser.add_argument("--json", dest="json_output", action="store_true",
-                        help="Output results as JSON")
+                        help="Alias for --format json")
 
     args = parser.parse_args()
+    if args.format == "json":
+        args.json_output = True
 
     # Collect files
     all_files: list[str] = list(args.files)
@@ -528,12 +544,15 @@ def main() -> int:
         all_files.extend(find_json_files(args.scan_dir))
 
     if not all_files:
-        parser.print_help()
-        print("\nError: No input files specified. Provide files or use --scan-dir.", file=sys.stderr)
+        print("Error: no input files. Provide FILE... or --scan-dir DIR.", file=sys.stderr)
         return 2
 
     # Extract capabilities from all files
     all_capabilities: list[dict] = []
+    dirs = [f for f in all_files if os.path.isdir(f)]
+    if dirs:
+        print(f"Error: {', '.join(dirs)} is a directory; use --scan-dir for directories", file=sys.stderr)
+        return 2
     missing = [f for f in all_files if not os.path.isfile(f)]
     if missing:
         print(f"Error: file not found: {', '.join(missing)}", file=sys.stderr)
@@ -543,9 +562,11 @@ def main() -> int:
 
     valid_caps = [c for c in all_capabilities if "error" not in c]
 
-    if not valid_caps and not any("error" in c for c in all_capabilities):
-        print("No capabilities found in the provided files.", file=sys.stderr)
-        return 1
+    if not valid_caps:
+        for c in all_capabilities:
+            print(f"Error: {c.get('source_file')}: {c.get('error', 'no capabilities found')}", file=sys.stderr)
+        print("Error: no capabilities could be read from the input", file=sys.stderr)
+        return 2
 
     # Determine which analyses to run
     run_conflicts = args.detect_conflicts
@@ -569,6 +590,17 @@ def main() -> int:
     if run_gaps:
         results["gap_analysis"] = run_gap_analysis(valid_caps)
 
+    # Verdict
+    has_errors = bool(results["inventory"].get("errors"))
+    dupes = [c for c in results.get("conflicts", []) if c.get("likely_duplicate")]
+    gap_hits = 0
+    if "gap_analysis" in results:
+        gap_hits = sum(results["gap_analysis"][k]["count"]
+                       for k in ("missing_description", "short_description"))
+    n_findings = len(results["inventory"].get("errors", [])) + len(dupes) + gap_hits
+    results["verdict"] = "PASS" if n_findings == 0 else f"FIX {n_findings} issue(s)"
+    results["files_read"] = len(all_files)
+
     # Output
     if args.json_output:
         print(json.dumps(results, indent=2))
@@ -583,11 +615,11 @@ def main() -> int:
         if run_gaps:
             print("\n")
             print(format_human_gaps(results["gap_analysis"]))
+        print(f"\nRead {len(all_files)} file(s), {len(valid_caps)} capability(ies).")
+        print(results["verdict"])
 
-    # Exit code: 1 if there are errors or likely duplicates
-    has_errors = bool(results["inventory"].get("errors"))
-    has_dupes = any(c.get("likely_duplicate") for c in results.get("conflicts", []))
-    return 1 if (has_errors or has_dupes) else 0
+    # Exit code: 1 on unreadable files, likely duplicates, or missing/short descriptions
+    return 1 if n_findings else 0
 
 
 if __name__ == "__main__":

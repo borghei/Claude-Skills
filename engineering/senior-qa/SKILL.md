@@ -1,9 +1,9 @@
 ---
 name: senior-qa
 description: >
-  Testing for React/Next.js with Jest, React Testing Library, and Playwright. Use when
-  generating tests, writing unit tests, analyzing coverage, scaffolding E2E tests, configuring
-  Jest, or improving test quality.
+  Generates Jest + React Testing Library stubs, gates Istanbul/LCOV coverage by threshold with
+  per-file gaps, and scaffolds Playwright specs from Next.js routes. Use when you need unit test
+  stubs for React components, a coverage gate for CI, or an E2E scaffold for an App/Pages Router app.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -47,24 +47,45 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 | Tool | Purpose | Example (runs as written) |
 |------|---------|---------|
-| `test_suite_generator.py` | Jest + RTL stubs from React components; reads the `XProps` interface to build typed `mockProps` for required props (`--output`, `--include-a11y`, `--scan-only`, `--json`) | `python scripts/test_suite_generator.py assets/sample_components --output /tmp/qa/tests` |
-| `coverage_analyzer.py` | Istanbul JSON / LCOV gap analysis with critical-path weighting (`--threshold`, `--strict`, `--critical-paths`, `--format text/html/json`, `--json`) | `python scripts/coverage_analyzer.py assets/sample_lcov.info --threshold 80 --strict` |
-| `e2e_test_scaffolder.py` | Playwright specs, page objects, fixtures and `playwright.config.ts` from Next.js routes, all written under `--output` | `python scripts/e2e_test_scaffolder.py assets/sample_app/app --output /tmp/qa/e2e` |
+| `test_suite_generator.py` | Jest + RTL stubs from React components; reads the `XProps` interface to build typed `mockProps` for required props (`--output`, `--include-a11y`, `--scan-only`, `--format text/json`) | `python3 scripts/test_suite_generator.py assets/sample_components --output out/tests` |
+| `coverage_analyzer.py` | Istanbul JSON / LCOV gap analysis with critical-path weighting (`--threshold`, `--critical-paths`, `--format text/html/json`) | `python3 scripts/coverage_analyzer.py assets/sample_lcov.info --threshold 80` |
+| `e2e_test_scaffolder.py` | Playwright specs, page objects, fixtures and `playwright.config.ts` from Next.js routes, all written under `--output` | `python3 scripts/e2e_test_scaffolder.py assets/sample_app/app --output out/e2e` |
 
-Exit codes: `0` ok; `1` coverage below `--threshold` when `--strict` is set (without
-`--strict` the analyzer always reports and exits 0, so use `--strict` in CI); `2` bad input
-(path not found, unparseable report). With `--json` the report goes to stderr and stdout is
-pure JSON.
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean: coverage meets `--threshold`, or stubs/specs were generated |
+| `1` | `coverage_analyzer.py` only: line coverage is below `--threshold` (`--strict` is accepted but no longer needed) |
+| `2` | Unusable input: path missing, no coverage records (empty `{}`, non-report text), or no components/routes found. One-line `error:` on stderr, no traceback |
+
+`--format json` (alias `--json`) prints pure JSON on stdout; progress text goes to stderr.
+The coverage JSON carries `verdict`, per-file `files`, `gaps` (each with `finding` and `fix`) and at most three `next_actions`.
+
+## Example
+
+```
+$ python3 scripts/coverage_analyzer.py assets/sample_lcov.info --threshold 80
+Threshold (80%): FAIL
+CRITICAL GAPS (requires immediate attention):
+  - src/lib/payment/charge.ts
+    Line coverage at 37.5% (target: 95%)
+    Uncovered lines: 6, 7, 20, 21, 22
+...
+FIX line coverage 64.3% is below the 80% threshold
+$ echo $?
+1
+```
 
 Generated stubs are a starting point: they render with valid required props and leave
 `TODO` assertions, so they compile but assert nothing until you write the checks. The
-sample LCOV has a payment file at 37.5% line coverage, so `--strict --threshold 80` exits 1.
+sample LCOV has a payment file at 37.5% line coverage, so `--threshold 80` exits 1 (`assets/sound_lcov.info` exits 0).
 
 ## Workflow
 
 1. Generate stubs or scaffold E2E specs into the project's test folder (always pass `--output`).
 2. Replace every `TODO` with an assertion on behaviour the user can see (role, text, called handler); delete stubs that test nothing useful.
-3. Run the project's tests with coverage, then `coverage_analyzer.py <report> --threshold <n> --strict`.
+3. Run the project's tests with coverage, then `coverage_analyzer.py <report> --threshold <n>`.
 4. Done when the suite passes, the analyzer exits 0, and no generated test is still assertion-free.
 
 ## References
@@ -117,5 +138,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/e2e_test_scaffolder.py` | Playwright scaffolder for Next.js routes |
 | `assets/sample_components/Button.tsx` | Component with a typed props interface for the generator |
 | `assets/sample_app/app/` | Two-route Next.js App Router tree for the scaffolder |
-| `assets/sample_lcov.info` | LCOV report with an under-tested payment file (strict gate exits 1 at 80) |
+| `assets/sample_lcov.info` | LCOV report with an under-tested payment file (exits 1 at 80) |
+| `assets/sound_lcov.info`, `assets/malformed_*`, `assets/empty_*` | Passing, unparseable and empty inputs (exits 0 / 2 / 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `references/*.md` | Workflows, CLI reference, strategies, automation patterns, best practices |

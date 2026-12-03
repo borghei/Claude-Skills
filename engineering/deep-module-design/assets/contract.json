@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/module_depth.py",
+      "args": [
+        "--input",
+        "assets/sound_codebase.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/module_depth.py",
+      "args": [
+        "--input",
+        "assets/sample_codebase.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/module_depth.py",
+      "args": [
+        "--input",
+        "assets/malformed_codebase.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/module_depth.py",
+      "args": [
+        "--input",
+        "assets/sample_codebase.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/interface_compare.py",
+      "args": [
+        "--input",
+        "assets/sound_designs.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/interface_compare.py",
+      "args": [
+        "--input",
+        "assets/sample_designs.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/interface_compare.py",
+      "args": [
+        "--input",
+        "assets/malformed_designs.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/interface_compare.py",
+      "args": [
+        "--input",
+        "assets/sample_designs.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

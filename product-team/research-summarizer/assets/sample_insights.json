@@ -1,0 +1,34 @@
+{
+  "as_of": "2026-05-27",
+  "study_name": "Onboarding interviews Q2",
+  "insights": [
+    {
+      "id": "INS-001",
+      "statement": "Trial users abandon onboarding when the import option is hidden.",
+      "actor": "trial users on web",
+      "behavior_or_need": "abandon onboarding",
+      "explanation": "import sits two clicks deep and is not visible on step one",
+      "evidence_source_count": 6,
+      "evidence_segment_count": 2,
+      "evidence_recent": true,
+      "disconfirming_evidence_checked": true,
+      "second_coder_used": true,
+      "decision_change": "move the change into the next sprint",
+      "decision_impact_high": true
+    },
+    {
+      "id": "INS-002",
+      "statement": "Admins delay inviting teammates until their own data is imported.",
+      "actor": "team admins",
+      "behavior_or_need": "delay invites",
+      "explanation": "they want to show a populated workspace before inviting others",
+      "evidence_source_count": 6,
+      "evidence_segment_count": 2,
+      "evidence_recent": true,
+      "disconfirming_evidence_checked": true,
+      "second_coder_used": true,
+      "decision_change": "move the change into the next sprint",
+      "decision_impact_high": true
+    }
+  ]
+}

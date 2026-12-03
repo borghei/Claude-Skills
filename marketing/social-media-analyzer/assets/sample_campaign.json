@@ -1,0 +1,127 @@
+{
+  "platform": "instagram",
+  "total_spend": 900,
+  "value_per_engagement": 0.8,
+  "posts": [
+    {
+      "post_id": "ig_001",
+      "content_type": "image",
+      "likes": 473,
+      "comments": 25,
+      "shares": 19,
+      "saves": 45,
+      "reach": 6452,
+      "impressions": 9797,
+      "clicks": 101,
+      "posted_at": "2026-10-02T17:00:00Z"
+    },
+    {
+      "post_id": "ig_002",
+      "content_type": "video",
+      "likes": 391,
+      "comments": 32,
+      "shares": 24,
+      "saves": 57,
+      "reach": 8189,
+      "impressions": 12896,
+      "clicks": 222,
+      "posted_at": "2026-10-04T17:00:00Z"
+    },
+    {
+      "post_id": "ig_003",
+      "content_type": "carousel",
+      "likes": 256,
+      "comments": 22,
+      "shares": 16,
+      "saves": 38,
+      "reach": 5558,
+      "impressions": 8504,
+      "clicks": 89,
+      "posted_at": "2026-10-06T17:00:00Z"
+    },
+    {
+      "post_id": "ig_004",
+      "content_type": "reel",
+      "likes": 279,
+      "comments": 18,
+      "shares": 13,
+      "saves": 31,
+      "reach": 4543,
+      "impressions": 6440,
+      "clicks": 93,
+      "posted_at": "2026-10-08T17:00:00Z"
+    },
+    {
+      "post_id": "ig_005",
+      "content_type": "carousel",
+      "likes": 359,
+      "comments": 22,
+      "shares": 16,
+      "saves": 39,
+      "reach": 5628,
+      "impressions": 8863,
+      "clicks": 93,
+      "posted_at": "2026-10-10T17:00:00Z"
+    },
+    {
+      "post_id": "ig_006",
+      "content_type": "image",
+      "likes": 489,
+      "comments": 34,
+      "shares": 25,
+      "saves": 60,
+      "reach": 8596,
+      "impressions": 14551,
+      "clicks": 150,
+      "posted_at": "2026-10-12T17:00:00Z"
+    },
+    {
+      "post_id": "ig_007",
+      "content_type": "video",
+      "likes": 262,
+      "comments": 19,
+      "shares": 14,
+      "saves": 34,
+      "reach": 4890,
+      "impressions": 7057,
+      "clicks": 77,
+      "posted_at": "2026-10-14T17:00:00Z"
+    },
+    {
+      "post_id": "ig_008",
+      "content_type": "reel",
+      "likes": 391,
+      "comments": 25,
+      "shares": 18,
+      "saves": 44,
+      "reach": 6327,
+      "impressions": 10152,
+      "clicks": 109,
+      "posted_at": "2026-10-16T17:00:00Z"
+    },
+    {
+      "post_id": "ig_009",
+      "content_type": "carousel",
+      "likes": 544,
+      "comments": 33,
+      "shares": 25,
+      "saves": 59,
+      "reach": 8479,
+      "impressions": 12817,
+      "clicks": 184,
+      "posted_at": "2026-10-18T17:00:00Z"
+    },
+    {
+      "post_id": "ig_010",
+      "content_type": "image",
+      "likes": 267,
+      "comments": 17,
+      "shares": 12,
+      "saves": 30,
+      "reach": 4314,
+      "impressions": 6840,
+      "clicks": 95,
+      "posted_at": "2026-10-20T17:00:00Z"
+    }
+  ]
+}

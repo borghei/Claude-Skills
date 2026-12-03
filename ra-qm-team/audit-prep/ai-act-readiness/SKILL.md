@@ -1,9 +1,10 @@
 ---
 name: ai-act-readiness
 description: >
-  EU AI Act readiness assessment and sprint playbook. Use when preparing for the
-  high-risk AI system deadlines (Dec 2027 / Aug 2028), when a notified-body conformity assessment
-  is scheduled, or when GPAI (general-purpose AI) obligations apply.
+  Checks a declared EU AI Act readiness file article by article (high-risk Arts. 4, 9-17, 72-73) and
+  GPAI provider obligations (Arts. 53, 55), with a fix per gap and an exit code. Use when preparing
+  for the high-risk deadlines (Dec 2027 / Aug 2028), a notified-body conformity assessment, or GPAI
+  obligations.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -138,10 +139,55 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick start
 
-1. **Run readiness score**: `python3 scripts/ai_act_readiness_score.py --config ai-system.yaml`
-2. **Check GPAI obligations (if applicable)**: `python3 scripts/gpai_obligation_checker.py --model model.yaml`
-3. **Pick sprint length** based on score + system risk class
+1. **Check high-risk readiness**: `python3 scripts/ai_act_readiness_score.py assets/flawed_ai_system.yaml`
+   (copy `assets/sample_ai_system.yaml` as your template; use `--format json` for machine output)
+2. **Check GPAI obligations (if applicable)**: `python3 scripts/gpai_obligation_checker.py assets/flawed_gpai_model.yaml`
+3. **Pick sprint length** from the findings and risk class (8-week high-risk / 4-week GPAI playbooks above)
 4. **Execute sprint** per [references/ai-act-readiness-checklist.md](references/ai-act-readiness-checklist.md)
+
+Each control is `true` (evidence exists), `false` (known gap) or absent (reported as unanswered, never
+scored as done). The tools produce no percentage score or letter grade: they list confirmed / gap /
+unanswered counts and one finding per control, quoting your input and giving the fix.
+
+Real output (`python3 scripts/gpai_obligation_checker.py assets/flawed_gpai_model.yaml`, excerpt):
+
+```
+# GPAI obligations: Atlas-XL
+
+Systemic risk (Art. 55): yes (training_compute_flops: 3e+25 >= 1e25 (Art. 51(2) presumption))
+Read: 3/10 obligations complete.
+...
+- [missing] `obligations.copyright_policy: declared false`
+  Fix: Write and publish a copyright policy that states how machine-readable opt-outs are detected and respected.
+...
+FIX 7 issues (declared answers only; not legal advice)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Every applicable control confirmed (or GPAI rules declared not applicable) |
+| 1 | Gaps, unanswered controls, a classification conflict, or undeterminable systemic-risk status |
+| 2 | Unusable input: missing/unreadable/empty file, no recognisable keys, or `is_general_purpose` not declared |
+
+Text output ends with a verdict line (`PASS` or `FIX n issues`). Both tools accept `--format text|json`
+(`--json` is an alias) and `--output FILE`.
+
+### Input shape
+
+```yaml
+system_name: CV screening assistant
+risk_class: high-risk            # or limited-risk / minimal-risk
+annex_iii_areas: [employment]    # if listed while risk_class is not high-risk, a conflict is reported
+articles:
+  Art9_Risk_Management:
+    risk_management_system_documented: true
+```
+
+If the declared class is not high-risk and no Annex III area is listed, only Art. 4 (AI literacy) is checked.
+GPAI files use `model_name`, `is_general_purpose`, `training_compute_flops` (or `declared_systemic_risk`) and an
+`obligations:` map. Control names are listed in `assets/sample_ai_system.yaml` and in the script.
 
 ---
 
@@ -162,7 +208,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 | Script | Purpose |
 |--------|---------|
-| `scripts/ai_act_readiness_score.py` | Score current AI Act readiness per system |
+| `scripts/ai_act_readiness_score.py` | Per-article readiness check for one system (counts and findings, no grade) |
 | `scripts/gpai_obligation_checker.py` | Validate GPAI provider obligations (Article 53+) |
 
 ---
@@ -171,7 +217,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 **In Scope:**
 - Short-runway EU AI Act readiness sprints: 8 weeks for a high-risk system before conformity assessment, 4 weeks for GPAI provider obligations
-- Per-article readiness scoring for one AI system, with Annex III classification warnings and a sprint recommendation, from `ai_act_readiness_score.py`
+- Per-article readiness check for one AI system, with Annex III classification conflicts, from `ai_act_readiness_score.py`
 - GPAI applicability, per-obligation completion (Article 53+) and the Article 55 systemic-risk check from `gpai_obligation_checker.py`
 - Punch lists for high-risk requirements (Articles 9-15, 17, 43, 71-73) and common readiness failures
 
@@ -183,8 +229,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 **Important Caveats:**
 - Both tools read a YAML file you fill in. They check declared answers; they do not inspect the system, its data or its documentation.
-- The readiness score uses the risk class you declare and only warns when the Annex III areas you list conflict with it. The systemic-risk check uses the training compute figure you enter.
-- A high score is not a conformity assessment, a notified body opinion or legal advice.
+- The readiness check uses the risk class you declare and only warns when the Annex III areas you list conflict with it. The systemic-risk check uses the training compute figure you enter.
+- A clean result is not a conformity assessment, a notified body opinion or legal advice.
 - The timeline table reflects dates set when the skill was written. Application dates can be amended, so check the current text before planning around a deadline.
 
 ---

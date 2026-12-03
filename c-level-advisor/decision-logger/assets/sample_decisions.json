@@ -1,0 +1,6 @@
+{"analysis_date": "2026-06-01", "decisions": [
+ {"title": "Adopt usage-based pricing for the API", "date": "2026-04-10", "status": "active", "owner": "CPO", "review_date": "2026-09-01", "last_updated": "2026-05-20", "tags": ["pricing", "api"],
+  "action_items": [{"description": "Publish new price page", "owner": "Marketing lead", "due_date": "2026-05-15", "completed": true}, {"description": "Migrate top 20 accounts", "owner": "CS lead", "due_date": "2026-07-01", "completed": false}]},
+ {"title": "Hire a second backend engineer", "date": "2026-05-02", "status": "approved", "owner": "CTO", "review_date": "2026-08-01", "last_updated": "2026-05-25", "tags": ["hiring"],
+  "action_items": [{"description": "Open the role", "owner": "Recruiter", "due_date": "2026-06-10", "completed": false}]}
+]}

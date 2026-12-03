@@ -1,0 +1,13 @@
+{
+  "platform": "linkedin",
+  "targeting": "Heads of procurement at mid-market dental labs in US",
+  "platform_estimate": 9000,
+  "base_population": 2000000,
+  "filters": [
+    {"name": "procurement function", "pct": 20},
+    {"name": "dental labs", "pct": 10}
+  ],
+  "daily_budget": 400,
+  "cpm": 40,
+  "flight_days": 30
+}

@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/reasoning_budget_advisor.py", "args": ["assets/sound_task.json"], "exit": 0},
+    {"tool": "scripts/reasoning_budget_advisor.py", "args": ["assets/flawed_task.json"], "exit": 1},
+    {"tool": "scripts/reasoning_budget_advisor.py", "args": ["assets/malformed_task.json"], "exit": 2},
+    {"tool": "scripts/reasoning_budget_advisor.py", "args": ["assets/flawed_task.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/reasoning_budget_advisor.py", "args": ["--task-type", "classification", "--error-cost", "low", "--steps", "1", "--ambiguity", "low", "--latency-budget", "realtime", "--verifiable"], "exit": 0},
+    {"tool": "scripts/reasoning_budget_advisor.py", "args": [], "exit": 2},
+    {"tool": "scripts/reasoning_loop_allocator.py", "args": ["assets/sound_loop.json"], "exit": 0},
+    {"tool": "scripts/reasoning_loop_allocator.py", "args": ["assets/flawed_loop.json"], "exit": 1},
+    {"tool": "scripts/reasoning_loop_allocator.py", "args": ["assets/malformed_loop.json"], "exit": 2},
+    {"tool": "scripts/reasoning_loop_allocator.py", "args": ["assets/sound_loop.json", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/reasoning_loop_allocator.py", "args": ["--difficulty", "low", "--steps", "3", "--max-budget-multiplier", "40", "--realtime"], "exit": 0}
+  ]
+}

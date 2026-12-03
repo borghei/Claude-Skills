@@ -147,7 +147,7 @@ Estimated Points = Historical Velocity x (Current Capacity / Typical Capacity)
 
 Use `sprint_capacity_calculator.py` to automate this calculation:
 ```bash
-python scripts/sprint_capacity_calculator.py team_data.json --format text
+python3 scripts/sprint_capacity_calculator.py assets/sample_team_data.json --format text
 ```
 
 ### Capacity Planning Example
@@ -374,10 +374,10 @@ Use before sprint planning to understand velocity trends:
 
 ```bash
 # Analyze recent velocity data
-python scripts/velocity_analyzer.py sprint_data.json --format text
+python3 scripts/velocity_analyzer.py assets/sample_sprint_data.json --format text
 
 # Get JSON output for dashboards
-python scripts/velocity_analyzer.py sprint_data.json --format json
+python3 scripts/velocity_analyzer.py assets/sample_sprint_data.json --format json
 ```
 
 **Key outputs for sprint planning:**
@@ -393,13 +393,13 @@ Use to calculate team capacity for the upcoming sprint:
 
 ```bash
 # Calculate capacity from team data
-python scripts/sprint_capacity_calculator.py team_data.json --format text
+python3 scripts/sprint_capacity_calculator.py assets/sample_team_data.json --format text
 
 # Demo mode to see expected output
-python scripts/sprint_capacity_calculator.py --demo
+python3 scripts/sprint_capacity_calculator.py --demo
 
 # JSON output for integration
-python scripts/sprint_capacity_calculator.py team_data.json --format json
+python3 scripts/sprint_capacity_calculator.py assets/sample_team_data.json --format json
 ```
 
 **Input JSON format:**

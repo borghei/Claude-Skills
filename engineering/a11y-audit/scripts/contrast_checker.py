@@ -76,6 +76,16 @@ def parse_color(color_str: str) -> Optional[Tuple[int, int, int]]:
     if rgb_match:
         return (int(rgb_match.group(1)), int(rgb_match.group(2)), int(rgb_match.group(3)))
 
+    # hsl(h, s%, l%) / hsla(...)
+    hsl = re.match(r'hsla?\(\s*(-?[\d.]+)(?:deg)?\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%', color_str)
+    if hsl:
+        import colorsys
+        h = (float(hsl.group(1)) % 360) / 360.0
+        sat = min(float(hsl.group(2)), 100) / 100.0
+        lig = min(float(hsl.group(3)), 100) / 100.0
+        r, g, b = colorsys.hls_to_rgb(h, lig, sat)
+        return (round(r * 255), round(g * 255), round(b * 255))
+
     return None
 
 
@@ -173,14 +183,18 @@ def check_contrast(fg_str: str, bg_str: str) -> Optional[ContrastResult]:
     )
 
 
-def extract_css_colors(css_content: str) -> List[Tuple[str, str, str]]:
-    """Extract color/background-color pairs from CSS."""
+def extract_css_colors(css_content: str) -> List[Tuple[str, Optional[str], Optional[str]]]:
+    """Extract (selector, color, background) from rules declaring color or background.
+
+    Either side may be None; callers report those as unchecked.
+    """
     pairs = []
-    # Parse CSS rules (simplified)
-    rule_pattern = re.compile(r'([^{]+)\{([^}]+)\}')
+    css_content = re.sub(r'/\*.*?\*/', '', css_content, flags=re.S)
+    # Innermost rules only, so rules nested in @media are read with their own selector
+    rule_pattern = re.compile(r'([^{}]+)\{([^{}]*)\}')
 
     for match in rule_pattern.finditer(css_content):
-        selector = match.group(1).strip()
+        selector = match.group(1).strip().split(";")[-1].strip()
         body = match.group(2)
 
         color = None
@@ -205,7 +219,7 @@ def extract_css_colors(css_content: str) -> List[Tuple[str, str, str]]:
                 if parse_color(val.split()[0]) is not None:
                     bg_color = val.split()[0]
 
-        if color and bg_color:
+        if color or bg_color:
             pairs.append((selector, color, bg_color))
 
     return pairs
@@ -231,10 +245,11 @@ def format_text_single(result: ContrastResult) -> str:
         lines.append(f"\nSuggested foreground for AA compliance: {result.suggestion}")
 
     lines.append("=" * 50)
+    lines.append("PASS: meets AA normal text" if result.aa_normal else "FIX: below AA 4.5:1 for normal text")
     return "\n".join(lines)
 
 
-def format_text_css(results: List[Tuple[str, ContrastResult]]) -> str:
+def format_text_css(results: List[Tuple[str, ContrastResult]], skipped=()) -> str:
     """Format CSS contrast results as text."""
     lines = []
     lines.append("=" * 60)
@@ -262,7 +277,16 @@ def format_text_css(results: List[Tuple[str, ContrastResult]]) -> str:
         for selector, r in passes:
             lines.append(f"  {selector}: {r.ratio}:1")
 
+    if skipped:
+        lines.append(f"\n[NOT CHECKED: {len(skipped)} rule(s); confirm visually]")
+        for sel, reason, val in skipped:
+            lines.append(f"  {sel} ({val}): {reason}")
+
     lines.append("=" * 60)
+    if failures:
+        lines.append(f"FIX {len(failures)} pair(s) below AA 4.5:1 (suggested colours above)")
+    else:
+        lines.append(f"PASS: {len(results)} pair(s) meet AA normal text")
     return "\n".join(lines)
 
 
@@ -274,7 +298,10 @@ def main():
     parser.add_argument("--background", "--bg", help="Background color (hex, rgb, or name)")
     parser.add_argument("--css", help="Path to CSS file to analyze")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
 
     if args.css:
         path = Path(args.css)
@@ -282,27 +309,50 @@ def main():
             print(f"Error: File not found: {args.css}", file=sys.stderr)
             sys.exit(2)
 
-        content = path.read_text()
-        pairs = extract_css_colors(content)
+        if not path.is_file():
+            print(f"Error: Not a file: {args.css}", file=sys.stderr)
+            sys.exit(2)
+        content = path.read_text(errors="replace")
+        if not content.strip():
+            print(f"Error: {args.css} is empty", file=sys.stderr)
+            sys.exit(2)
+        rules = extract_css_colors(content)
+        if not rules:
+            print(f"Error: no CSS rules with color or background found in {args.css}", file=sys.stderr)
+            sys.exit(2)
 
         results = []
-        for selector, fg, bg in pairs:
+        skipped = []  # (selector, reason, quoted value)
+        for selector, fg, bg in rules:
+            if not fg or not bg:
+                have = f"color: {fg}" if fg else f"background: {bg}"
+                skipped.append((selector, "only one side declared in this rule (inherited or set elsewhere)", have))
+                continue
             result = check_contrast(fg, bg)
             if result:
                 results.append((selector, result))
+            else:
+                skipped.append((selector, "colour value not resolvable (var(), gradient, keyword or unsupported function)",
+                                f"color: {fg}; background: {bg}"))
+        if not results:
+            print(f"Error: no checkable colour pairs in {args.css}; "
+                  f"{len(skipped)} rule(s) skipped (e.g. {skipped[0][0]!r}: {skipped[0][1]})", file=sys.stderr)
+            sys.exit(2)
 
+        failures = sum(1 for _, r in results if not r.aa_normal)
         if args.format == "json":
             data = []
             for selector, r in results:
                 entry = asdict(r)
                 entry["selector"] = selector
                 data.append(entry)
-            print(json.dumps({"pairs": data, "total": len(data),
-                             "failures": sum(1 for _, r in results if not r.aa_normal)}, indent=2))
+            print(json.dumps({"pairs": data, "total": len(data), "failures": failures,
+                              "skipped": [{"selector": a, "reason": b, "value": c} for a, b, c in skipped]},
+                             indent=2))
         else:
-            print(format_text_css(results))
+            print(format_text_css(results, skipped))
 
-        if any(not r.aa_normal for _, r in results):
+        if failures:
             sys.exit(1)
 
     elif args.foreground and args.background:
@@ -319,7 +369,8 @@ def main():
         if not result.aa_normal:
             sys.exit(1)
     else:
-        parser.error("Provide either --foreground and --background, or --css")
+        print("Error: provide --foreground and --background, or --css FILE", file=sys.stderr)
+        sys.exit(2)
 
 
 if __name__ == "__main__":

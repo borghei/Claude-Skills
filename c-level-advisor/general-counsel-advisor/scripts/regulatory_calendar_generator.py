@@ -1,248 +1,186 @@
 #!/usr/bin/env python3
 """
-regulatory_calendar_generator.py — Build a date-ordered regulatory calendar
-from a JSON of regimes, applicable jurisdictions, and known dates.
+regulatory_calendar_generator.py - date-ordered regulatory calendar from the items you supply.
 
-Reads a JSON of regulatory items (filings, notification windows, renewals,
-effective dates, audits); orders by date; computes "days until"; produces
-calendar with owner, action, and urgency tag.
+The tool knows no regime or deadline of its own: every date comes from the input.
+Items with a bad date, no owner, or no action are reported, not defaulted.
 
-Stdlib only. JSON or markdown output.
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 
 Usage:
-    python3 regulatory_calendar_generator.py --input regulatory_inputs.json
-    python3 regulatory_calendar_generator.py --input regulatory_inputs.json --format markdown
-    python3 regulatory_calendar_generator.py --input regulatory_inputs.json --horizon-days 365
+    python3 scripts/regulatory_calendar_generator.py assets/sample_regulatory.json
+    python3 scripts/regulatory_calendar_generator.py --input items.json --horizon-days 180 --format json
 
-Input schema:
-{
-  "as_of": "2026-05-27",
-  "org_name": "Acme",
-  "items": [
-      {
-          "id": "REG-001",
-          "regime": "EU AI Act",
-          "jurisdiction": "EU",
-          "item_type": "effective_date",      # filing|notification_window|renewal|effective_date|audit|internal_deadline
-          "title": "High-risk AI obligations apply",
-          "date": "2027-12-02",
-          "owner": "GC + CAIO",
-          "action_required": "Complete conformity assessment for in-scope systems",
-          "criticality": "high",              # low|medium|high|critical
-          "recurring": false,
-          "recurrence_months": 0,
-          "notes": "Annex III high-risk obligations effective (moved from 2026-08-02 by Reg. 2026/1744)"
-      }
-  ]
-}
+Input: {"as_of": "YYYY-MM-DD", "org_name": "...", "items": [{"id", "regime", "jurisdiction",
+  "item_type" (filing|notification_window|renewal|effective_date|audit|internal_deadline|examination),
+  "title", "date": "YYYY-MM-DD", "owner", "action_required", "criticality" (low|medium|high|critical),
+  "recurring": bool, "recurrence_months": int, "notes"}]}
 """
-
 from __future__ import annotations
 
 import argparse
-import json
 import sys
-from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
-from pathlib import Path
+from datetime import date, timedelta
 from typing import Any
 
+from gc_common import (InputError, add_common_args, finding, finish, load_object, next_actions,
+                       parse_date, render_findings, resolve_args, resolve_as_of)
 
-VALID_TYPES = {
-    "filing", "notification_window", "renewal", "effective_date",
-    "audit", "internal_deadline", "examination",
-}
-
-
-def parse_date(s: str | None) -> date | None:
-    if not s:
-        return None
-    try:
-        return datetime.strptime(s, "%Y-%m-%d").date()
-    except ValueError:
-        return None
+VALID_TYPES = {"filing", "notification_window", "renewal", "effective_date", "audit",
+               "internal_deadline", "examination"}
+CRITS = ("low", "medium", "high", "critical")
+IMMINENT_DAYS = 14   # internal heuristic urgency cut-offs
 
 
-def days_until(target: date | None, today: date) -> int | None:
-    return (target - today).days if target else None
-
-
-def urgency_for(days: int | None, criticality: str) -> str:
-    if days is None:
-        return "unknown"
+def urgency_for(days: int, crit: str) -> str:
     if days < 0:
         return "overdue"
-    crit = criticality.lower()
-    if days <= 14:
+    if days <= IMMINENT_DAYS:
         return "imminent"
     if days <= 60:
-        return "near-term" if crit != "critical" else "imminent"
+        return "imminent" if crit == "critical" else "near-term"
     if days <= 180:
-        return "mid-term" if crit not in ("high", "critical") else "near-term"
+        return "near-term" if crit in ("high", "critical") else "mid-term"
     return "long-term"
 
 
-def expand_recurring(item: dict[str, Any], today: date, horizon: date) -> list[dict[str, Any]]:
-    if not item.get("recurring"):
-        return [item]
-    months = int(item.get("recurrence_months", 0) or 0)
-    if months <= 0:
-        return [item]
-    d = parse_date(item.get("date"))
-    if not d:
-        return [item]
-    out = []
-    current = d
-    # Skip past dates entirely if first occurrence is older than 30 days
-    iterations = 0
-    while current <= horizon and iterations < 60:
-        if current >= today - timedelta(days=30):
-            out.append({**item, "date": current.isoformat()})
-        # Approximate month addition
-        new_month = current.month + months
-        new_year = current.year + (new_month - 1) // 12
-        new_month = ((new_month - 1) % 12) + 1
+def add_months(d: date, months: int) -> date:
+    m = d.month - 1 + months
+    y, m = d.year + m // 12, m % 12 + 1
+    for day in (d.day, 28):
         try:
-            current = current.replace(year=new_year, month=new_month)
+            return d.replace(year=y, month=m, day=day)
         except ValueError:
-            # Day doesn't exist in target month (e.g., Jan 31 + 1 month)
-            current = current.replace(year=new_year, month=new_month, day=28)
-        iterations += 1
-    return out or [item]
+            continue
+    return d
 
 
-def build_calendar(state: dict[str, Any], horizon_days: int) -> dict[str, Any]:
-    as_of_str = state.get("as_of", "")
-    today = parse_date(as_of_str) or date.today()
+def occurrences(item: dict[str, Any], d: date, today: date, horizon: date) -> list[date]:
+    months = item.get("recurrence_months")
+    if item.get("recurring") is not True or not isinstance(months, int) or isinstance(months, bool) or months <= 0:
+        return [d]
+    out, cur, n = [], d, 0
+    while cur <= horizon and n < 120:
+        if cur >= today - timedelta(days=30):
+            out.append(cur)
+        n += 1
+        cur = add_months(d, months * n)
+    return out
+
+
+def build(data: dict[str, Any], horizon_days: int) -> dict[str, Any]:
+    notes: list[str] = []
+    today = resolve_as_of(data, notes)
     horizon = today + timedelta(days=horizon_days)
-    raw_items = state.get("items", [])
-
-    expanded: list[dict[str, Any]] = []
-    for item in raw_items:
-        expanded.extend(expand_recurring(item, today, horizon))
-
-    out: list[dict[str, Any]] = []
-    overdue: list[dict[str, Any]] = []
-    upcoming: list[dict[str, Any]] = []
-    by_regime: dict[str, int] = {}
-
-    for it in expanded:
+    findings: list[dict[str, str]] = []
+    unparsed: list[dict[str, str]] = []
+    cal: list[dict[str, Any]] = []
+    for i, it in enumerate(data["items"], 1):
+        iid = str(it.get("id") or f"row {i}")
+        title = str(it.get("title") or "").strip()
         d = parse_date(it.get("date"))
-        days = days_until(d, today)
-        crit = (it.get("criticality") or "medium").lower()
-        urgency = urgency_for(days, crit)
-        itype = it.get("item_type", "filing").lower()
+        if d is None:
+            why = f"date={it.get('date')!r}"
+            unparsed.append({"id": iid, "reason": why})
+            findings.append(finding("date missing or not YYYY-MM-DD", f"{iid} {title}: {why}",
+                                    "every item needs a date", f"enter the real date for {iid} (YYYY-MM-DD)",
+                                    "high", iid))
+            continue
+        crit = str(it.get("criticality") or "").lower()
+        if crit not in CRITS:
+            findings.append(finding("criticality missing or invalid", f"{iid}: criticality={it.get('criticality')!r}",
+                                    "one of low|medium|high|critical; treated as medium",
+                                    f"set criticality on {iid}", "low", iid))
+            crit = "medium"
+        itype = str(it.get("item_type") or "").lower()
         if itype not in VALID_TYPES:
-            itype = "filing"
-        row = {
-            "id": it.get("id", ""),
-            "regime": it.get("regime", ""),
-            "jurisdiction": it.get("jurisdiction", ""),
-            "item_type": itype,
-            "title": it.get("title", ""),
-            "date": d.isoformat() if d else "",
-            "days_until": days,
-            "owner": it.get("owner", "GC"),
-            "action_required": it.get("action_required", ""),
-            "criticality": crit,
-            "urgency": urgency,
-            "notes": it.get("notes", ""),
-        }
-        out.append(row)
-        by_regime[row["regime"]] = by_regime.get(row["regime"], 0) + 1
-        if days is not None and days < 0:
-            overdue.append(row)
-        elif d and d <= horizon:
-            upcoming.append(row)
-
-    out.sort(key=lambda x: (x["days_until"] if x["days_until"] is not None else 99999))
-    upcoming.sort(key=lambda x: x["days_until"] if x["days_until"] is not None else 99999)
-
-    return {
-        "as_of": as_of_str,
-        "org_name": state.get("org_name", ""),
-        "horizon_days": horizon_days,
-        "total_items": len(out),
-        "overdue_count": len(overdue),
-        "by_regime": by_regime,
-        "calendar": out,
-        "overdue": overdue,
-        "upcoming": upcoming,
-    }
-
-
-def render_markdown(report: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# Regulatory Calendar — {report.get('org_name','(unnamed)')}")
-    lines.append(f"_as of {report['as_of']} | horizon {report['horizon_days']} days_\n")
-    lines.append(f"Total items: {report['total_items']} | Overdue: {report['overdue_count']}")
-    lines.append("\nBy regime: " + ", ".join(f"{k} ({v})" for k, v in sorted(report["by_regime"].items())))
-    lines.append("")
-
-    if report["overdue"]:
-        lines.append("## Overdue (immediate action)")
-        lines.append("| Date | Regime | Item | Owner | Action |")
-        lines.append("|------|--------|------|-------|--------|")
-        for r in report["overdue"]:
-            lines.append(f"| {r['date']} ({r['days_until']}d) | {r['regime']} | "
-                        f"{r['title']} | {r['owner']} | {r['action_required']} |")
-        lines.append("")
-
-    lines.append("## Upcoming items (date-ordered)")
-    lines.append("| Days | Date | Urgency | Regime | Item | Owner |")
-    lines.append("|------|------|---------|--------|------|-------|")
-    for r in report["upcoming"]:
-        lines.append(f"| {r['days_until']} | {r['date']} | {r['urgency']} | {r['regime']} | "
-                    f"{r['title']} | {r['owner']} |")
-    lines.append("")
-
-    lines.append("## Item detail (top 20 nearest)")
-    for r in report["upcoming"][:20]:
-        lines.append(f"### {r['title']} ({r['id']})")
-        lines.append(f"_{r['regime']} | {r['jurisdiction']} | {r['item_type']} | "
-                    f"due {r['date']} ({r['days_until']}d) | urgency: {r['urgency']}_")
-        if r["action_required"]:
-            lines.append(f"\n**Action:** {r['action_required']}")
-        lines.append(f"**Owner:** {r['owner']}")
-        if r["notes"]:
-            lines.append(f"**Notes:** {r['notes']}")
-        lines.append("")
-    return "\n".join(lines)
+            findings.append(finding("item_type missing or invalid", f"{iid}: item_type={it.get('item_type')!r}",
+                                    "one of " + "|".join(sorted(VALID_TYPES)),
+                                    f"set item_type on {iid}", "low", iid))
+            itype = "unspecified"
+        owner = str(it.get("owner") or "").strip()
+        action = str(it.get("action_required") or "").strip()
+        for occ in occurrences(it, d, today, horizon):
+            days = (occ - today).days
+            urg = urgency_for(days, crit)
+            row = {"id": iid, "regime": str(it.get("regime") or ""), "jurisdiction": str(it.get("jurisdiction") or ""),
+                   "item_type": itype, "title": title, "date": occ.isoformat(), "days_until": days,
+                   "owner": owner or None, "action_required": action or None, "criticality": crit,
+                   "urgency": urg, "notes": str(it.get("notes") or "")}
+            cal.append(row)
+            q = f"{iid} \"{title}\" ({row['regime']}): due {occ.isoformat()}, {days}d"
+            if days < 0:
+                findings.append(finding("overdue", q, "date before as_of",
+                                        f"ask {owner or 'the owner'} for status on {iid}; if missed, take counsel's advice on "
+                                        f"late filing or notification today, then record the outcome or remove the item",
+                                        "critical", iid))
+            elif days <= horizon_days and urg == "imminent":
+                findings.append(finding("imminent deadline", q,
+                                        f"within {IMMINENT_DAYS} days, or critical within 60 (internal heuristic)",
+                                        f"confirm {owner or 'an owner'} is on {iid} this week: "
+                                        f"{action or 'define the action_required'}", "high", iid))
+            if days <= horizon_days:
+                if not owner:
+                    findings.append(finding("no owner", q, "every in-horizon item needs a named owner",
+                                            f"assign an owner to {iid}", "high", iid))
+                if not action:
+                    findings.append(finding("no action_required", q, "every in-horizon item needs an action",
+                                            f"state what must be done for {iid} (file, notify, renew, assess)",
+                                            "medium", iid))
+    cal.sort(key=lambda r: r["days_until"])
+    by_regime: dict[str, int] = {}
+    for r in cal:
+        by_regime[r["regime"] or "(none)"] = by_regime.get(r["regime"] or "(none)", 0) + 1
+    # de-duplicate findings (recurring expansion can repeat owner/action findings)
+    seen, uniq = set(), []
+    for f in findings:
+        k = (f["rule"], f["quote"])
+        if k not in seen:
+            seen.add(k)
+            uniq.append(f)
+    return {"as_of": today.isoformat(), "notes": notes, "org_name": str(data.get("org_name", "")),
+            "horizon_days": horizon_days,
+            "read": {"items_in_file": len(data["items"]), "dated_rows": len(cal), "unparsed": unparsed},
+            "by_regime": by_regime, "findings": uniq, "next_actions": next_actions(uniq),
+            "overdue": [r for r in cal if r["days_until"] < 0],
+            "calendar": [r for r in cal if r["days_until"] <= horizon_days]}
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Build a date-ordered regulatory calendar",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--input", required=True, help="JSON of regulatory items")
-    p.add_argument("--horizon-days", type=int, default=365)
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
+def render_text(rep: dict[str, Any]) -> str:
+    f = rep["findings"]
+    L = [f"Regulatory calendar - {rep['org_name'] or '(unnamed)'} (as of {rep['as_of']}, horizon {rep['horizon_days']}d)",
+         *[f"Note: {n}" for n in rep["notes"]],
+         f"Read: {rep['read']['dated_rows']} dated row(s) from {rep['read']['items_in_file']} item(s); "
+         f"{len(rep['read']['unparsed'])} without a usable date; overdue {len(rep['overdue'])}",
+         "Only the regimes and dates you supplied are covered.",
+         f"VERDICT: {'FIX ' + str(len(f)) + ' issue(s)' if f else 'PASS: no findings'}", ""]
+    if f:
+        L += ["Findings", *render_findings(f), ""]
+        L += ["Next actions"] + [f"{i}. {a}" for i, a in enumerate(rep["next_actions"], 1)] + [""]
+    L += ["Calendar", "", "| Days | Date | Urgency | Regime | Item | Owner | Action |", "|---|---|---|---|---|---|---|"]
+    for r in rep["calendar"]:
+        L.append(f"| {r['days_until']} | {r['date']} | {r['urgency']} | {r['regime']} | {r['title']} | "
+                 f"{r['owner'] or 'UNASSIGNED'} | {r['action_required'] or 'NONE STATED'} |")
+    return "\n".join(L)
 
 
 def main() -> int:
-    args = parse_args()
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    add_common_args(p, "JSON file with an 'items' array")
+    p.add_argument("--horizon-days", type=int, default=365, help="include items due within N days (default 365)")
+    args = p.parse_args()
+    path, fmt = resolve_args(args)
     try:
-        state = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    except OSError as e:
-        print(f"error: cannot read input: {e}", file=sys.stderr)
+        if not path:
+            raise InputError("no input given (pass a JSON file or --input FILE)")
+        rep = build(load_object(path, "items"), args.horizon_days)
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
         return 2
-    except json.JSONDecodeError as e:
-        print(f"error: invalid JSON: {e}", file=sys.stderr)
+    if rep["read"]["dated_rows"] == 0:
+        print("error: no item has a usable YYYY-MM-DD date", file=sys.stderr)
         return 2
-
-    report = build_calendar(state, args.horizon_days)
-    out = render_markdown(report) if args.format == "markdown" else json.dumps(report, indent=2)
-
-    if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
-        print(f"wrote {args.output}", file=sys.stderr)
-    else:
-        print(out)
-    return 0
+    return finish(fmt, rep, render_text(rep), args.output)
 
 
 if __name__ == "__main__":

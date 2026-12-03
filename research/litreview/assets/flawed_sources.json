@@ -1,0 +1,5 @@
+{"as_of": "2026-05-27", "research_question": "Does time-restricted eating lower HbA1c?",
+ "sources": [
+  {"id": "S-001", "title": "Time-restricted eating and HbA1c: a randomised trial", "year": 2024, "peer_reviewed": true, "preprint": false, "retracted": true, "method_described": true, "sample_size_adequate": true, "data_or_code_available": true, "citation_count": 40, "study_type": "RCT", "relevance_to_question": "high"},
+  {"id": "S-002", "title": "Blog post on fasting", "year": 2009, "peer_reviewed": false, "preprint": false, "method_described": false, "sample_size_adequate": false, "data_or_code_available": false, "citation_count": 1, "study_type": "other", "relevance_to_question": "medium"},
+  {"id": "S-003", "title": "Untitled import with no metadata"}]}

@@ -626,7 +626,8 @@ def main():
         "--features",
         help="Comma-separated list of features to generate (checkout,webhooks,subscriptions,portal,usage)",
     )
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_const", const="json", dest="format", help="Alias for --format json")
     parser.add_argument("--list-frameworks", action="store_true", help="List available frameworks")
     parser.add_argument("--list-features", action="store_true", help="List available features")
     parser.add_argument("--all", action="store_true", help="Generate all features for the selected framework")
@@ -634,7 +635,7 @@ def main():
     args = parser.parse_args()
 
     if args.list_frameworks:
-        if args.json_output:
+        if args.format == "json":
             print(json.dumps(FRAMEWORKS, indent=2))
         else:
             print("Available frameworks:")
@@ -643,7 +644,7 @@ def main():
         sys.exit(0)
 
     if args.list_features:
-        if args.json_output:
+        if args.format == "json":
             print(json.dumps(FEATURES, indent=2))
         else:
             print("Available features:")
@@ -666,10 +667,11 @@ def main():
 
     output = generate_scaffold(args.framework, features)
 
-    if args.json_output:
+    if args.format == "json":
         print(json.dumps(output, indent=2))
     else:
         print(format_human(output))
+        print(f"DONE: generated {len(output['files'])} files for {args.framework}")
 
     sys.exit(0)
 

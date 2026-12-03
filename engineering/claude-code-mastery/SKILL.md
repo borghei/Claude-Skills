@@ -6,7 +6,7 @@ description: >
   or hook, or auditing token usage.
 license: MIT
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   author: borghei
   category: engineering
   domain: development-tools
@@ -45,23 +45,45 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Workflow
 
 ```bash
-# Score a CLAUDE.md for structure, token cost and redundancy (default budget 6000 tokens)
-python scripts/claudemd_optimizer.py CLAUDE.md --token-limit 4000
+# Audit a CLAUDE.md: missing sections, generic or duplicated lines, token cost (default limit 6000)
+python3 scripts/claudemd_optimizer.py CLAUDE.md --token-limit 4000
 
 # Estimate how much of the context window a project's files would take, by category
-python scripts/context_analyzer.py . --max-depth 4 --context-window 200000
+python3 scripts/context_analyzer.py . --max-depth 4 --context-window 200000
 
-# Scaffold a skill package into an existing parent directory
-python scripts/skill_scaffolder.py my-skill -d engineering -o /tmp --description "Scores API specs for breaking changes"
+# Scaffold a skill package into an existing parent directory (-o is required)
+python3 scripts/skill_scaffolder.py my-skill -d engineering -o /tmp --description "Scores API specs for breaking changes. Use when reviewing an OpenAPI diff."
 ```
 
-All three accept `--json`. Full flags and output fields: [references/tool-reference.md](references/tool-reference.md).
+All three accept `--format text|json` (`--json` is a legacy alias). Full flags and output fields: [references/tool-reference.md](references/tool-reference.md).
 
-- `claudemd_optimizer.py` reports a 0–100 score, the token estimate against `--token-limit`, duplicated or vague sections, and concrete cuts.
-- `context_analyzer.py` defaults to a 200K window as a conservative floor. Pass the real window of the model you run, or the percentages will overstate the pressure.
-- `skill_scaffolder.py` creates `<-o DIR>/<skill-name>/` with `SKILL.md`, `scripts/`, `references/` and `assets/`. `-o` (`--output`) is the parent directory, which must already exist; it defaults to the current directory, so pass `-o` to keep the scaffold out of the repo you are standing in. If the description has no "Use when" clause it appends a placeholder so you fill in the triggers before shipping.
+Real output (`python3 scripts/claudemd_optimizer.py assets/flawed_claude.md`, abridged):
 
-**Exit codes (all three):** `0` report or scaffold written; `2` missing file or path, output directory that does not exist, or a skill folder that already exists. They are advisory, not gates: an over-budget CLAUDE.md still exits 0.
+```text
+Tokens: ~132 (heuristic, 3.5 characters per token), within the 6000 limit
+Findings:
+  [HIGH] missing-section (file): no heading matching: project purpose, project overview, about
+      fix: add a '## Project Purpose' section: One paragraph explaining what the project is and who it serves
+  [MEDIUM] generic-instruction (line 5): Please make sure to follow best practices when working here. ...
+      fix: name the practice and its check, e.g. 'run `make lint` before every commit'
+Next actions:
+  1. add a '## Project Purpose' section: One paragraph explaining what the project is and who it serves
+FIX 18 issues
+```
+
+- `claudemd_optimizer.py` quotes each finding with its line number and a fix: missing sections, generic or verbose phrasing (with a rewritten line), duplicate sentences, token budget (with which sections to move). It prints no score. Token counts use 3.5 characters per token, a heuristic; section and size thresholds are internal heuristics.
+- `context_analyzer.py` counts 4 bytes per token (heuristic) and defaults to a 200K window as a conservative floor. Pass the real window of the model you run, or the percentages will overstate the pressure. It does not guess the system-prompt size.
+- `skill_scaffolder.py` creates `<-o DIR>/<skill-name>/` with `SKILL.md`, `scripts/`, `references/` and `assets/`. The starter script reads a file and reports lines and words; replace it with the real analysis. If the description has no "Use when" clause it appends a placeholder so you fill in the triggers before shipping.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | `claudemd_optimizer.py` / `context_analyzer.py`: no findings (`PASS`). `skill_scaffolder.py`: skill written. |
+| `1` | The optimizer or analyzer found issues; the last line reads `FIX <n> issues`. |
+| `2` | Unusable input: missing, empty or non-text CLAUDE.md; a path that is not a directory, or a directory with no files; non-positive `--context-window` or `--token-limit`; an invalid skill name, a missing `-o` directory, or a skill folder that already exists. |
+
+Samples for each outcome are in `assets/` and listed in `assets/contract.json`; check them with `python3 scripts/skill_contract_check.py --skill engineering/claude-code-mastery` from the repo root.
 
 **Done when:** the CLAUDE.md fits its budget and every line is something the model could not infer from the code; a new skill's description says what it does and when to use it in under 240 characters; a hook has been triggered once on purpose and blocked or passed as intended.
 
@@ -85,6 +107,7 @@ All three accept `--json`. Full flags and output fields: [references/tool-refere
 ## Files
 
 - `scripts/claudemd_optimizer.py`, `scripts/context_analyzer.py`, `scripts/skill_scaffolder.py` — the three CLIs above.
+- `assets/sample_claude.md`, `flawed_claude.md`, `malformed_claude.md`, `sample_project/`, `flawed_project/`, `contract.json` — samples (exit 0, 1, 2) and the contract.
 - `assets/skill-template.md`, `assets/agent-template.md` — starting files for a skill and a subagent.
 - `references/` — playbooks, quick reference, tool reference, skill authoring, subagent patterns, hooks cookbook.
 

@@ -1,0 +1,23 @@
+{
+  "scan_metadata": {
+    "directory": "/repo/src",
+    "scan_date": "2024-04-01T09:00:00",
+    "scanner_version": "1.0.0"
+  },
+  "summary": {
+    "total_files_scanned": 40,
+    "total_lines_scanned": 9100,
+    "total_debt_items": 1
+  },
+  "debt_items": [
+    {
+      "id": "DEBT-0001",
+      "type": "todo_comment",
+      "description": "TODO: rename helper",
+      "file_path": "src/util.py",
+      "severity": "low",
+      "detected_date": "2024-04-01T09:00:00",
+      "status": "identified"
+    }
+  ]
+}

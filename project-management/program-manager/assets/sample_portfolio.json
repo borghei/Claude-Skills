@@ -5,9 +5,9 @@
       "name": "Customer Platform Modernization",
       "phase": "Execution",
       "budget": 2000000,
-      "spent": 1400000,
+      "spent": 1000000,
       "schedule_variance_days": -3,
-      "high_risks": 1,
+      "high_risks": 0,
       "benefits_target": 5000000,
       "benefits_realized": 1200000,
       "projects": [
@@ -49,5 +49,6 @@
         }
       ]
     }
-  ]
+  ],
+  "as_of": "2026-03-25"
 }

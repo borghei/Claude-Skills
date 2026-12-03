@@ -1,0 +1,4 @@
+{"organization":"Acme Corp","global_settings":{"mfa_enforced":true,"sso_enabled":true,"audit_logging":true},
+"users":[{"name":"Alice","role":"admin","status":"active","mfa_enabled":true,"has_access":true},
+{"name":"Dave","role":"user","status":"active","mfa_enabled":true,"has_access":true}],
+"projects":[{"name":"PROJ-A","public_access":false,"individual_permissions":[],"group_permissions":{"engineering":["view","edit","create"],"everyone":["view"]}}]}

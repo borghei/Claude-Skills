@@ -1,0 +1,6 @@
+{"fields": [{"label": "Email", "type": "email", "required": true},
+            {"label": "Phone", "type": "phone", "required": true},
+            {"label": "Company", "type": "company", "required": true},
+            {"label": "Job title", "type": "job_title", "required": true},
+            {"label": "Budget", "type": "budget", "required": true},
+            {"label": "Message", "type": "message", "required": true}]}

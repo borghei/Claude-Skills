@@ -1,178 +1,176 @@
 #!/usr/bin/env python3
-"""Span of Control Analyzer - Analyze manager-to-IC ratios across the organization.
+"""Span of Control Analyzer - count direct reports per manager and flag unusual spans.
 
-Reads an organization structure (CSV or inline) and calculates span of control
-metrics, flagging unhealthy ratios. Healthy range: 1:5 to 1:8 for most roles.
+Input is either a CSV (columns employee_name, manager_name, optional manager_role) or an inline
+list "Manager:reports,Manager:reports". Managers are classified by role from the optional
+manager_role column, else from keywords in the manager's name/title. The 5-8 default range and
+the per-role ranges are internal heuristics, not published statistics.
 
 Usage:
-    python span_of_control_analyzer.py --org-file org_structure.csv
-    python span_of_control_analyzer.py --managers "CEO:5,VP Eng:8,VP Sales:12,Eng Manager:3,Sales Manager:15" --json
+    python span_of_control_analyzer.py --org-file assets/flawed_org.csv
+    python span_of_control_analyzer.py --managers "VP Eng:8,Sales Manager:15" --format json
+
+Exit codes:
+    0  every manager within range
+    1  at least one span too wide or too narrow
+    2  unusable input (missing file, no rows, missing columns, bad inline pair)
 """
 
 import argparse
 import csv
 import json
-import os
+import math
+import statistics
 import sys
 from datetime import datetime
 
-HEALTHY_RANGE = {"min": 5, "max": 8}
-ROLE_ADJUSTMENTS = {
-    "engineering": {"min": 5, "max": 9, "notes": "Engineering managers can handle slightly larger spans with senior ICs"},
-    "sales": {"min": 6, "max": 10, "notes": "Sales managers can manage larger teams with clear metrics"},
-    "support": {"min": 8, "max": 15, "notes": "Support teams can have larger spans with process-driven work"},
-    "executive": {"min": 4, "max": 7, "notes": "Executives need smaller spans for strategic leadership"},
-    "default": {"min": 5, "max": 8, "notes": "Standard management span"}
+RANGES = {
+    "engineering": (5, 9), "sales": (6, 10), "support": (8, 15), "executive": (4, 7), "default": (5, 8),
 }
+KEYWORDS = [
+    ("engineering", ["eng", "tech", "cto", "dev"]),
+    ("sales", ["sale", "cro", "revenue"]),
+    ("support", ["support", "cs ", "service"]),
+    ("executive", ["ceo", "coo", "cfo", "vp", "chief", "svp"]),
+]
 
 
-def classify_span(direct_reports, role_type="default"):
-    adj = ROLE_ADJUSTMENTS.get(role_type, ROLE_ADJUSTMENTS["default"])
-    if direct_reports < adj["min"]:
-        return {"status": "TOO_NARROW", "color": "YELLOW", "issue": f"Span too narrow ({direct_reports}); healthy range: {adj['min']}-{adj['max']}. Risk: management overhead, micromanagement"}
-    elif direct_reports > adj["max"]:
-        return {"status": "TOO_WIDE", "color": "RED" if direct_reports > adj["max"] * 1.5 else "YELLOW", "issue": f"Span too wide ({direct_reports}); healthy range: {adj['min']}-{adj['max']}. Risk: insufficient coaching, burnout"}
-    return {"status": "HEALTHY", "color": "GREEN", "issue": None}
+def die(msg):
+    print(f"BLOCKED: {msg}", file=sys.stderr)
+    sys.exit(2)
 
 
-def analyze_from_managers(managers_data):
-    """Analyze from a dictionary of manager: direct_reports."""
-    results = []
-    for manager, reports in managers_data.items():
-        role_type = "default"
-        lower = manager.lower()
-        if any(k in lower for k in ["eng", "tech", "cto"]):
-            role_type = "engineering"
-        elif any(k in lower for k in ["sale", "cro", "revenue"]):
-            role_type = "sales"
-        elif any(k in lower for k in ["support", "cs ", "service"]):
-            role_type = "support"
-        elif any(k in lower for k in ["ceo", "coo", "cfo", "vp", "chief", "svp"]):
-            role_type = "executive"
-
-        classification = classify_span(reports, role_type)
-        results.append({
-            "manager": manager,
-            "direct_reports": reports,
-            "role_type": role_type,
-            "status": classification["status"],
-            "color": classification["color"],
-            "issue": classification["issue"]
-        })
-    return results
+def role_for(text):
+    t = (text or "").lower().strip()
+    if t in RANGES:
+        return t
+    for role, keys in KEYWORDS:
+        if any(k in t for k in keys):
+            return role
+    return "default"
 
 
-def analyze_from_csv(filepath):
-    """Read CSV with columns: employee_name, manager_name, role."""
-    if not os.path.exists(filepath):
-        print(f"Error: File not found: {filepath}", file=sys.stderr)
-        sys.exit(1)
-
-    manager_counts = {}
-    manager_roles = {}
-    with open(filepath, "r") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            mgr = row.get("manager_name", row.get("manager", "")).strip()
-            if mgr:
-                manager_counts[mgr] = manager_counts.get(mgr, 0) + 1
-                if mgr not in manager_roles:
-                    manager_roles[mgr] = row.get("manager_role", row.get("role", "default"))
-
-    managers_data = {}
-    for mgr, count in manager_counts.items():
-        managers_data[mgr] = count
-    return analyze_from_managers(managers_data)
-
-
-def generate_report(results):
-    total_managers = len(results)
-    healthy = [r for r in results if r["status"] == "HEALTHY"]
-    too_narrow = [r for r in results if r["status"] == "TOO_NARROW"]
-    too_wide = [r for r in results if r["status"] == "TOO_WIDE"]
-
-    avg_span = round(sum(r["direct_reports"] for r in results) / total_managers, 1) if total_managers > 0 else 0
-    median_span = sorted(r["direct_reports"] for r in results)[total_managers // 2] if total_managers > 0 else 0
-
-    health_pct = round(len(healthy) / total_managers * 100) if total_managers > 0 else 0
-
-    recommendations = []
-    for r in too_wide:
-        if r["direct_reports"] > 12:
-            recommendations.append(f"URGENT: {r['manager']} has {r['direct_reports']} reports -- split team or add manager layer")
+def analyze(counts, roles=None):
+    roles = roles or {}
+    out = []
+    for mgr, n in counts.items():
+        role = role_for(roles.get(mgr) or mgr)
+        lo, hi = RANGES[role]
+        if n < lo:
+            status, color = "TOO_NARROW", "YELLOW"
+            fix = (f"{mgr} has {n} reports (range {lo}-{hi} for {role}, heuristic): "
+                   f"merge with a peer team or add {lo - n} direct report(s) to their scope")
+        elif n > hi:
+            status = "TOO_WIDE"
+            color = "RED" if n > hi * 1.5 else "YELLOW"
+            need = math.ceil(n / hi)
+            fix = (f"{mgr} has {n} reports (range {lo}-{hi} for {role}, heuristic): "
+                   f"split into {need} teams of about {math.ceil(n / need)} by adding {need - 1} lead(s)")
         else:
-            recommendations.append(f"{r['manager']} has {r['direct_reports']} reports -- consider adding team lead")
-    for r in too_narrow:
-        if r["direct_reports"] < 3:
-            recommendations.append(f"{r['manager']} has only {r['direct_reports']} reports -- consider merging teams or expanding scope")
+            status, color, fix = "HEALTHY", "GREEN", None
+        out.append({"manager": mgr, "direct_reports": n, "role_type": role, "range": f"{lo}-{hi}",
+                    "status": status, "color": color, "fix": fix})
+    return out
 
+
+def read_csv(path):
+    try:
+        with open(path, newline="", encoding="utf-8-sig") as f:
+            reader = csv.DictReader(f)
+            fields = [h.strip() for h in (reader.fieldnames or [])]
+            if "manager_name" not in fields and "manager" not in fields:
+                die(f"{path} needs a manager_name (or manager) column; found: {', '.join(fields) or 'none'}")
+            rows = [{(k or "").strip(): (v or "").strip() for k, v in r.items()} for r in reader]
+    except (OSError, UnicodeDecodeError, csv.Error) as e:
+        die(f"cannot read {path}: {e}")
+    counts, roles, employees = {}, {}, 0
+    for r in rows:
+        employees += 1
+        mgr = r.get("manager_name") or r.get("manager") or ""
+        if mgr:
+            counts[mgr] = counts.get(mgr, 0) + 1
+            roles.setdefault(mgr, r.get("manager_role") or r.get("role") or "")
+    if not counts:
+        die(f"{path} has no rows with a manager; nothing to analyse")
+    return counts, roles, employees
+
+
+def read_inline(text):
+    counts = {}
+    for pair in text.split(","):
+        pair = pair.strip()
+        if not pair:
+            continue
+        name, sep, num = pair.rpartition(":")
+        if not sep or not name.strip() or not num.strip().isdigit() or int(num) < 1:
+            die(f"bad pair {pair!r}; expected Manager:reports with reports a whole number >= 1")
+        counts[name.strip()] = int(num)
+    if not counts:
+        die("no manager:reports pairs found")
+    return counts
+
+
+def report(results, employees):
+    spans = [r["direct_reports"] for r in results]
+    findings = sorted((r for r in results if r["status"] != "HEALTHY"),
+                      key=lambda r: (r["color"] != "RED", -abs(r["direct_reports"] - 6.5)))
+    healthy = len(results) - len(findings)
     return {
         "analysis_date": datetime.now().strftime("%Y-%m-%d"),
-        "total_managers": total_managers,
-        "average_span": avg_span,
-        "median_span": median_span,
-        "healthy_percentage": health_pct,
-        "summary": {
-            "healthy": len(healthy),
-            "too_narrow": len(too_narrow),
-            "too_wide": len(too_wide)
-        },
+        "employees_read": employees,
+        "total_managers": len(results),
+        "average_span": round(statistics.mean(spans), 1),
+        "median_span": statistics.median(spans),
+        "healthy_percentage": round(healthy / len(results) * 100),
+        "summary": {"healthy": healthy,
+                    "too_narrow": sum(r["status"] == "TOO_NARROW" for r in results),
+                    "too_wide": sum(r["status"] == "TOO_WIDE" for r in results)},
         "managers": sorted(results, key=lambda r: -r["direct_reports"]),
-        "recommendations": recommendations
+        "next_actions": [f["fix"] for f in findings[:3]],
+        "verdict": "PASS" if not findings else "FIX",
     }
 
 
-def print_human(report):
-    print(f"\n{'='*70}")
-    print(f"SPAN OF CONTROL ANALYSIS")
-    print(f"Date: {report['analysis_date']}")
-    print(f"{'='*70}\n")
-
-    print(f"Managers Analyzed: {report['total_managers']}")
-    print(f"Average Span: {report['average_span']}")
-    print(f"Median Span: {report['median_span']}")
-    print(f"Healthy: {report['healthy_percentage']}%")
-    print(f"  Green: {report['summary']['healthy']}  |  Narrow: {report['summary']['too_narrow']}  |  Wide: {report['summary']['too_wide']}\n")
-
-    print("MANAGER DETAILS:")
+def print_human(r):
+    emp = f", {r['employees_read']} employees" if r["employees_read"] else ""
+    print(f"SPAN OF CONTROL -- {r['analysis_date']}  ({r['total_managers']} managers{emp})")
+    print(f"Average {r['average_span']}  Median {r['median_span']}  Healthy {r['healthy_percentage']}%")
     print("-" * 70)
-    for m in report["managers"]:
-        status_icon = {"GREEN": "+", "YELLOW": "~", "RED": "!"}[m["color"]]
-        print(f"  [{status_icon}] {m['manager']:<30s} {m['direct_reports']:>3} reports  ({m['role_type']})  {m['status']}")
-
-    if report["recommendations"]:
-        print(f"\nRECOMMENDATIONS:")
-        for r in report["recommendations"]:
-            print(f"  -> {r}")
-    print()
+    for m in r["managers"]:
+        print(f"  [{m['color'][0]}] {m['manager']:<28s} {m['direct_reports']:>3} reports  "
+              f"({m['role_type']}, {m['range']})  {m['status']}")
+    if r["next_actions"]:
+        print("\nNEXT ACTIONS (max 3, worst first)")
+        for i, a in enumerate(r["next_actions"], 1):
+            print(f"  {i}. {a}")
+    s = r["summary"]
+    if r["verdict"] == "PASS":
+        print("\nPASS: all spans within range")
+    else:
+        print(f"\nFIX {s['too_wide'] + s['too_narrow']} manager(s): {s['too_wide']} too wide, {s['too_narrow']} too narrow")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Analyze manager-to-IC span of control ratios")
-    parser.add_argument("--org-file", help="CSV file with employee_name, manager_name columns")
-    parser.add_argument("--managers", help="Inline format: 'Manager1:reports,Manager2:reports'")
-    parser.add_argument("--json", action="store_true")
-    args = parser.parse_args()
+    p = argparse.ArgumentParser(description="Analyze manager span of control")
+    p.add_argument("--org-file", help="CSV with employee_name, manager_name[, manager_role]")
+    p.add_argument("--managers", help="Inline: 'Manager1:reports,Manager2:reports'")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
 
-    if args.org_file:
-        results = analyze_from_csv(args.org_file)
-    elif args.managers:
-        managers_data = {}
-        for pair in args.managers.split(","):
-            parts = pair.strip().rsplit(":", 1)
-            if len(parts) == 2:
-                managers_data[parts[0].strip()] = int(parts[1].strip())
-        results = analyze_from_managers(managers_data)
+    if a.org_file:
+        counts, roles, employees = read_csv(a.org_file)
+    elif a.managers:
+        counts, roles, employees = read_inline(a.managers), {}, 0
     else:
-        print("Error: Provide either --org-file or --managers", file=sys.stderr)
-        sys.exit(1)
+        die("provide --org-file or --managers")
 
-    report = generate_report(results)
-
-    if args.json:
-        print(json.dumps(report, indent=2))
+    r = report(analyze(counts, roles), employees)
+    if a.json or a.format == "json":
+        print(json.dumps(r, indent=2))
     else:
-        print_human(report)
+        print_human(r)
+    sys.exit(0 if r["verdict"] == "PASS" else 1)
 
 
 if __name__ == "__main__":

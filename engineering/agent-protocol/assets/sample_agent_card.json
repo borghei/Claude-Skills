@@ -1,0 +1,38 @@
+{
+  "name": "Research Agent",
+  "description": "Finds and summarises sources for a research question.",
+  "url": "https://agents.acme.test/research",
+  "provider": {
+    "organization": "Acme"
+  },
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "stateTransitionHistory": false
+  },
+  "authentication": {
+    "schemes": [
+      "Bearer"
+    ]
+  },
+  "defaultInputModes": [
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "text/plain"
+  ],
+  "skills": [
+    {
+      "id": "research",
+      "name": "Research",
+      "description": "Find sources and summarise them.",
+      "tags": [
+        "research"
+      ],
+      "examples": [
+        "Summarise recent work on X"
+      ]
+    }
+  ],
+  "version": "1.0.0"
+}

@@ -2,8 +2,10 @@
 name: chro-advisor
 description: >
   People leadership for scaling companies: hiring, compensation, org structure,
-  performance, and retention. Use when building hiring plans, designing comp
-  frameworks, restructuring teams, or managing performance.
+  performance, and retention. Runs three offline tools on your JSON: retention
+  risk scoring, comp band analysis, headcount cost planning. Use when building
+  hiring plans, checking pay against bands, finding flight risks, restructuring
+  teams, or managing performance.
 license: MIT + Commons Clause
 metadata:
   version: 2.0.0
@@ -167,6 +169,8 @@ Level Framework:
 
 #### Equity Grant Guidelines by Stage
 
+Illustrative rules of thumb, not a sourced benchmark: check against current Carta/Pave/Option Impact data for your stage and geography before quoting an offer.
+
 | Stage | IC Hire (L2-L3) | Senior Hire (L4-L5) | VP/C-Level |
 |-------|-----------------|---------------------|------------|
 | Seed | 0.25-1.0% | 1.0-2.5% | 2.0-5.0% |
@@ -285,6 +289,8 @@ Risk Level: HIGH (14-18)
 
 ## People Metrics Dashboard
 
+Targets and red flags below are internal heuristics, not sourced industry benchmarks; replace them with your own benchmark data and its source.
+
 ### Tier 1: Board-Level Metrics (Monthly)
 
 | Metric | Target | Red Flag | Data Source |
@@ -380,50 +386,55 @@ Surface these without being asked when detected:
 
 ## Tool Reference
 
+All three tools take a JSON file (positional or `--input`), print `--format text` by default or `--format json` (`--json` is a legacy alias), use only the standard library and make no network calls. There is no demo mode: every number comes from your file, and a missing field is reported, never defaulted.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: nothing to act on |
+| 1 | Findings (each quotes the input and gives a fix) |
+| 2 | Unusable input: missing, unreadable, empty, invalid JSON or wrong shape (one-line message on stderr) |
+
 ### retention_risk_scorer.py
 
-Scores employee retention risk across 6 factors (comp, manager, career, engagement, tenure, market demand). Generates prioritized intervention plans and identifies org-level patterns.
+Sums six 1-3 factor ratings per employee (`comp_competitiveness`, `manager_relationship`, `career_growth`, `engagement`, `tenure_risk`, `external_demand`). Bands 6-8 low, 9-13 medium, 14-18 high are an internal heuristic. An employee with a missing or out-of-range rating is listed as unscored, not given a default. Also flags a manager rated 3 on `manager_relationship` by two or more reports, and departments with two or more high-risk people.
 
 ```bash
-# Run with demo data
-python scripts/retention_risk_scorer.py
+python3 scripts/retention_risk_scorer.py assets/flawed_employees.json
+```
 
-# From JSON with employee data
-python scripts/retention_risk_scorer.py --input employees.json
+Real output (excerpt):
 
-# JSON output
-python scripts/retention_risk_scorer.py --json
+```
+FIX 6 issues: 2 high, 1 medium, 1 unscored
+Read 4 employees, scored 3.
+
+  Cy Dahl            17/18 high   *
+- Cy Dahl: high retention risk (sum 17/18; band 9-13 medium, 14-18 high; internal heuristic)
+    input: comp_competitiveness=3, manager_relationship=3, career_growth=3, ...
+    fix:   act within 7 days with CEO involvement: comp_competitiveness: run a comp review ...
+```
+
+Input: `{"employees": [{"name", "role", "department", "manager", "key_person", <six factors>}]}`.
+
+### comp_band_analyzer.py
+
+Compa-ratio (salary / band midpoint), position against band, adjustment cost, and an M vs F average compa-ratio gap per level (threshold 0.05, small-sample heuristic). Employees whose level has no valid band are reported. Input: `{"bands": {"L3": {"min", "mid", "max"}}, "employees": [{"name", "level", "base_salary", "performance_rating", "gender"}]}`.
+
+```bash
+python3 scripts/comp_band_analyzer.py assets/flawed_comp.json
 ```
 
 ### headcount_planner.py
 
-Models hiring plans with fully-loaded cost projections, ramp timelines, ROI per role, and quarterly budget impact.
+Fully-loaded cost per hire (`base_salary * (1 + benefits_pct/100) + equity_annual + overhead_annual`), quarterly spend (hire starts on day one of `target_quarter`), budget check, and ARR per employee. Input: `{"current_headcount", "current_arr", "hiring_budget_quarterly", "planned_hires": [{"title", "base_salary", "target_quarter", "equity_annual", "benefits_pct", "overhead_annual", "expected_revenue_impact", "business_case"}]}`. A hire missing a cost field is flagged as understated.
 
 ```bash
-# Run with demo plan
-python scripts/headcount_planner.py
-
-# From JSON hiring plan
-python scripts/headcount_planner.py --input hiring_plan.json
-
-# JSON output
-python scripts/headcount_planner.py --json
+python3 scripts/headcount_planner.py assets/sample_plan.json --format json
 ```
 
-### comp_band_analyzer.py
-
-Analyzes compensation equity: compa-ratios, band positioning, pay equity flags, and adjustment recommendations with budget impact.
-
-```bash
-# Run with demo data
-python scripts/comp_band_analyzer.py
-
-# From JSON with bands and employees
-python scripts/comp_band_analyzer.py --input comp_data.json
-
-# JSON output
-python scripts/comp_band_analyzer.py --json
-```
+Samples (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2) live in `assets/`; `assets/contract.json` lists every run.
 
 ---
 
@@ -458,7 +469,7 @@ python scripts/comp_band_analyzer.py --json
 
 **Out of Scope**: Employment law advice, immigration processing, payroll operations, benefits administration, workers' compensation claims, union negotiations, individual employee counseling.
 
-**Limitations**: Retention risk scoring relies on manager assessments which may have bias. Comp band analysis uses provided market data -- accuracy depends on benchmark quality. Headcount planner uses linear cost projections that don't account for signing bonuses, relocation, or variable compensation. Pay equity analysis requires gender/demographic data which may not be available.
+**Limitations**: Retention risk scoring relies on manager assessments which may have bias. Comp band analysis uses provided market data -- accuracy depends on benchmark quality. Headcount planner uses linear cost projections that don't account for signing bonuses, relocation, or variable compensation. The pay-gap check needs `gender` M/F on employees and is a heuristic on small groups, not a legal pay-equity audit.
 
 ---
 

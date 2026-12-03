@@ -203,6 +203,7 @@ def fmt_num(v: Any) -> str:
 def output(rep: Dict[str, Any], fmt: str) -> None:
     """Print the report as JSON or as a side-by-side text table."""
     if fmt == "json":
+        rep = {**rep, "not_ready": [n for n, m in rep["models"].items() if m["ready"] is False]}
         print(json.dumps(rep, indent=2))
         return
     names = list(rep["models"])
@@ -243,9 +244,20 @@ def output(rep: Dict[str, Any], fmt: str) -> None:
     if rep["ignored_config_keys"]:
         print(f"  Ignored (not measurable from predictions): {', '.join(rep['ignored_config_keys'])}")
     print(f"  {rep['note']}")
+    bad = [n for n in names if rep["models"][n]["ready"] is False]
+    judged = [n for n in names if rep["models"][n]["ready"] is True]
+    if bad:
+        line = 'FIX ' + str(len(bad)) + ' model(s) NOT READY: ' + ', '.join(bad)
+    elif not judged:
+        line = 'NO VERDICT: no thresholds evaluated (pass --config with a measurable threshold)'
+    else:
+        skipped = [n for n in names if rep["models"][n]["ready"] is None]
+        line = 'PASS: every evaluated model meets its thresholds' + (
+            f" ({', '.join(skipped)}: NO VERDICT, not evaluated)" if skipped else "")
+    print(f"\n{line}")
 
 
-def main() -> None:
+def main() -> int:
     """Parse arguments, evaluate, print, and optionally write the report."""
     p = argparse.ArgumentParser(description="Evaluate saved predictions: metrics, folds, readiness.")
     p.add_argument("--input", "-i", help="CSV with an actual column and prediction columns")
@@ -264,7 +276,7 @@ def main() -> None:
     args = p.parse_args()
     if args.example:
         print(EXAMPLE)
-        return
+        return 0
     if not args.input:
         p.error("--input is required (or use --example)")
     config = None
@@ -294,7 +306,8 @@ def main() -> None:
         except OSError as exc:
             fail(f"ERROR: cannot write {target}: {exc}")
         print(f"Wrote {target}", file=sys.stderr)
+    return 1 if any(m["ready"] is False for m in rep["models"].values()) else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

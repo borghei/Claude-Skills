@@ -7,9 +7,18 @@ potential, SEO compliance, and thin content risk. Evaluates template
 structure and sample rendered pages.
 
 Usage:
-    python template_scorer.py --template template.html
-    python template_scorer.py --pages page1.html page2.html page3.html --json
-    python template_scorer.py --directory ./generated_pages/ --similarity-check
+    python3 scripts/template_scorer.py template.html
+    python3 scripts/template_scorer.py --template template.html --format json
+    python3 scripts/template_scorer.py --pages page1.html page2.html page3.html --similarity-check
+    python3 scripts/template_scorer.py --directory ./generated_pages/ --similarity-check
+
+Checks and thresholds are this skill's internal heuristics: 500+ words, 30%+ unique words, exactly
+one H1, title 30-60 characters, meta description 120-160 characters, schema markup, 3+ internal
+links, breadcrumbs, and (templates only) 5+ template variables. Pages more than 80% similar
+(Jaccard on word sets) are flagged. The score is the share of checks passed.
+
+Exit codes: 0 every check passes, 1 findings, 2 unusable input (missing or empty file, binary
+file, directory with no pages).
 """
 
 import argparse
@@ -46,8 +55,32 @@ def jaccard_similarity(text1, text2):
     return round(len(intersection) / len(union), 3)
 
 
-def score_template(content):
-    """Score a single template or page."""
+MIN_WORDS = 500
+
+
+class InputError(Exception):
+    """Unusable input: exit 2."""
+
+
+def read_page(fp):
+    """Read one template or page, or raise InputError."""
+    fp = Path(fp)
+    if not fp.is_file():
+        raise InputError(f"file not found: {fp}")
+    try:
+        raw = fp.read_bytes()
+    except OSError as exc:
+        raise InputError(f"cannot read {fp}: {exc.strerror}")
+    if b"\x00" in raw:
+        raise InputError(f"{fp} is a binary file, not HTML or markdown")
+    text = raw.decode("utf-8", errors="replace")
+    if not text.strip():
+        raise InputError(f"{fp} is empty")
+    return text
+
+
+def score_template(content, is_template=True, min_words=MIN_WORDS):
+    """Score a single template or page. Template-variable count is only checked for templates."""
     text = extract_text(content) if '<' in content else content
     word_count = len(text.split())
     unique_words = count_unique_words(text)
@@ -57,8 +90,8 @@ def score_template(content):
     # Word count
     checks["word_count"] = {
         "value": word_count,
-        "pass": word_count >= 500,
-        "detail": f"{word_count} words (500+ required for pSEO pages in 2026)",
+        "pass": word_count >= min_words,
+        "detail": f"{word_count} words ({min_words}+ target, internal heuristic)",
     }
 
     # Unique word ratio
@@ -72,9 +105,11 @@ def score_template(content):
 
     # H1 presence
     h1_count = len(re.findall(r'<h1[^>]*>|^#\s+', content, re.IGNORECASE | re.MULTILINE))
+    h1s = [extract_text(h) for h in re.findall(r'<h1[^>]*>(.*?)</h1>', content, re.IGNORECASE | re.DOTALL)]
     checks["h1_present"] = {
         "pass": h1_count == 1,
         "count": h1_count,
+        "values": h1s,
         "detail": f"{h1_count} H1 tag(s) — should be exactly 1",
     }
 
@@ -85,7 +120,8 @@ def score_template(content):
         checks["meta_title"] = {
             "pass": 30 <= len(title) <= 60,
             "length": len(title),
-            "detail": f"Title: {len(title)} chars (target 50-60)",
+            "value": title,
+            "detail": f"Title: {len(title)} chars (target 30-60)",
         }
     else:
         checks["meta_title"] = {
@@ -100,7 +136,8 @@ def score_template(content):
         checks["meta_description"] = {
             "pass": 120 <= len(desc) <= 160,
             "length": len(desc),
-            "detail": f"Description: {len(desc)} chars (target 140-160)",
+            "value": desc,
+            "detail": f"Description: {len(desc)} chars (target 120-160)",
         }
     else:
         checks["meta_description"] = {
@@ -121,16 +158,18 @@ def score_template(content):
     checks["internal_links"] = {
         "pass": len(internal) >= 3,
         "count": len(internal),
+        "values": internal[:10],
         "detail": f"{len(internal)} internal links (3+ required)",
     }
 
     # Conditional content markers (template variables)
     template_vars = len(re.findall(r'\{\{.*?\}\}|\{%.*?%\}|\$\{.*?\}|<%.*?%>', content))
-    checks["template_variables"] = {
-        "value": template_vars,
-        "pass": template_vars >= 5,
-        "detail": f"{template_vars} template variables (5+ indicates good uniqueness potential)",
-    }
+    if is_template:
+        checks["template_variables"] = {
+            "value": template_vars,
+            "pass": template_vars >= 5,
+            "detail": f"{template_vars} template variables (5+ indicates good uniqueness potential)",
+        }
 
     # Breadcrumbs
     has_breadcrumb = bool(re.search(r'breadcrumb|BreadcrumbList|aria-label=["\']breadcrumb', content, re.IGNORECASE))
@@ -151,11 +190,11 @@ def score_template(content):
     }
 
 
-def check_similarity(pages):
+def check_similarity(pages, contents=None):
     """Check content similarity across multiple pages."""
     texts = {}
     for fp in pages:
-        content = fp.read_text(encoding="utf-8", errors="replace")
+        content = contents[str(fp)] if contents else fp.read_text(encoding="utf-8", errors="replace")
         texts[str(fp)] = extract_text(content) if '<' in content else content
 
     pairs = []
@@ -182,101 +221,189 @@ def check_similarity(pages):
     }
 
 
+def _trim(text, limit):
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    cut = text[:limit].rsplit(" ", 1)[0]
+    for sep in (" - ", " | ", ": "):
+        if sep in cut:
+            return cut.rsplit(sep, 1)[0].strip()
+    return cut.rstrip(",;:- ")
+
+
+def check_findings(name, content, result):
+    """One finding per failed check, quoting the value and giving the fix (often paste-ready)."""
+    c, out = result["checks"], []
+    text = extract_text(content) if '<' in content else content
+    h1 = (c["h1_present"].get("values") or [""])[0]
+
+    def add(rule, quote, message, fix):
+        out.append({"file": name, "rule": rule, "quote": quote, "message": message, "fix": fix})
+
+    if not c["word_count"]["pass"]:
+        need = c["word_count"]["detail"].split("(")[1].split("+")[0]
+        add("word_count", f"{c['word_count']['value']} words", c["word_count"]["detail"],
+            f"Add {int(need) - c['word_count']['value']} words of record-specific content (data table, local "
+            f"details, FAQ answers drawn from the data source), not boilerplate.")
+    if "unique_word_ratio" in c and not c["unique_word_ratio"]["pass"]:
+        add("unique_word_ratio", f"{c['unique_word_ratio']['value']}", c["unique_word_ratio"]["detail"],
+            "Cut repeated boilerplate sentences and add data-driven sentences that differ per page.")
+    if not c["h1_present"]["pass"]:
+        vals = c["h1_present"].get("values") or []
+        add("h1_present", "; ".join(vals) or "none", c["h1_present"]["detail"],
+            f"Keep one H1 (\"{vals[0]}\") and change the others to <h2>." if len(vals) > 1 else
+            "Add one <h1> that names the page's keyword, e.g. <h1>{{ keyword }}</h1>.")
+    mt = c["meta_title"]
+    if not mt["pass"]:
+        if mt.get("value"):
+            fix = (f"Use: <title>{_trim(mt['value'], 60)}</title>" if mt["length"] > 60 else
+                   f"Lengthen to 30-60 characters, e.g. <title>{_trim(mt['value'] + ' | ' + (h1 or 'Guide'), 60)}</title>")
+            add("meta_title", mt["value"], mt["detail"], fix)
+        else:
+            add("meta_title", "no <title>", mt["detail"], f"Add <title>{_trim(h1 or text, 60)}</title> in <head>.")
+    md = c["meta_description"]
+    if not md["pass"]:
+        paras = [extract_text(p) for p in re.findall(r'<p[^>]*>(.*?)</p>', content, re.IGNORECASE | re.DOTALL)]
+        draft = _trim(" ".join(paras) if paras else text, 155)
+        add("meta_description", md.get("value") or "no meta description", md["detail"],
+            f"Use: <meta name=\"description\" content=\"{draft}\"> (edit to 120-160 characters).")
+    if not c["schema_markup"]["pass"]:
+        add("schema_markup", "none", c["schema_markup"]["detail"],
+            'Add in <head>: <script type="application/ld+json">{"@context": "https://schema.org", '
+            f'"@type": "WebPage", "name": "{_trim(h1 or "page title", 60)}"}}</script>, plus a BreadcrumbList.')
+    il = c["internal_links"]
+    if not il["pass"]:
+        add("internal_links", ", ".join(il.get("values") or []) or "none", il["detail"],
+            f"Add {3 - il['count']} more links to sibling and hub pages, e.g. <a href=\"/{{{{ category }}}}/\">All "
+            f"{{{{ category }}}}</a> and two related {{{{ item }}}} pages.")
+    if "template_variables" in c and not c["template_variables"]["pass"]:
+        add("template_variables", f"{c['template_variables']['value']} variables", c["template_variables"]["detail"],
+            f"Add {5 - c['template_variables']['value']} more data fields to the body (e.g. {{{{ price }}}}, "
+            f"{{{{ rating }}}}, {{{{ updated }}}}) so pages differ beyond the keyword.")
+    if not c["breadcrumbs"]["pass"]:
+        add("breadcrumbs", "none", c["breadcrumbs"]["detail"],
+            'Add <nav aria-label="breadcrumb"><a href="/">Home</a> / <a href="/{{ category }}/">{{ category }}</a>'
+            " / {{ name }}</nav>.")
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="Score pSEO templates and page quality"
+        description="Score pSEO templates and page quality",
+        epilog="Exit codes: 0 every check passes, 1 findings, 2 unusable input."
     )
-    group = parser.add_mutually_exclusive_group(required=True)
+    parser.add_argument("inputs", nargs="*", help="one template, or several rendered pages (same as --template / --pages)")
+    group = parser.add_mutually_exclusive_group()
     group.add_argument("--template", help="Single template file to score")
     group.add_argument("--pages", nargs="+", help="Multiple rendered pages to score and compare")
     group.add_argument("--directory", help="Directory of generated pages")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="output format (default text)")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     parser.add_argument("--similarity-check", action="store_true", help="Check cross-page similarity")
+    parser.add_argument("--min-words", type=int, default=MIN_WORDS,
+                        help=f"word target per page (default {MIN_WORDS}, internal heuristic)")
     args = parser.parse_args()
+    fmt = "json" if args.json else args.format
 
-    if args.template:
-        fp = Path(args.template)
-        if not fp.exists():
-            print(f"Error: {fp} not found", file=sys.stderr)
-            sys.exit(1)
-        content = fp.read_text(encoding="utf-8", errors="replace")
-        result = score_template(content)
-        result["file"] = str(fp)
-
-        if args.json:
-            print(json.dumps(result, indent=2))
+    try:
+        given = sum(bool(x) for x in (args.inputs, args.template, args.pages, args.directory))
+        if given != 1:
+            raise InputError("give one template, several pages (--pages), or --directory")
+        if args.min_words < 1:
+            raise InputError("--min-words must be 1 or more")
+        template = args.template or (args.inputs[0] if len(args.inputs) == 1 else None)
+        if template:
+            mode, files = "template", [Path(template)]
+        elif args.directory:
+            d = Path(args.directory)
+            if not d.is_dir():
+                raise InputError(f"directory not found: {d}")
+            files = sorted(d.glob("*.html")) + sorted(d.glob("*.htm")) + sorted(d.glob("*.md"))
+            if not files:
+                raise InputError(f"{d} has no .html, .htm or .md pages")
+            mode = "pages"
         else:
-            print(f"\n{'='*55}")
-            print(f"  TEMPLATE SCORE: {result['score']}/100")
-            print(f"{'='*55}")
-            print(f"  File: {fp}")
-            print(f"  Words: {result['word_count']} | Unique: {result['unique_words']}")
-            for key, check in result["checks"].items():
-                status = "PASS" if check.get("pass") else "FAIL"
-                print(f"  [{status}] {key}: {check['detail']}")
-            print()
-        return
+            mode, files = "pages", [Path(p) for p in (args.pages or args.inputs)]
+        contents = {str(fp): read_page(fp) for fp in files}
+    except InputError as exc:
+        print(f"BLOCKED: {exc}", file=sys.stderr)
+        return 2
 
-    # Multi-page mode
-    pages = []
-    if args.pages:
-        pages = [Path(p) for p in args.pages]
-    elif args.directory:
-        dirpath = Path(args.directory)
-        pages = sorted(dirpath.glob("*.html")) + sorted(dirpath.glob("*.htm")) + sorted(dirpath.glob("*.md"))
-
-    if not pages:
-        print("No pages found.", file=sys.stderr)
-        sys.exit(1)
-
-    results = []
-    for fp in pages:
-        if fp.exists():
-            content = fp.read_text(encoding="utf-8", errors="replace")
-            result = score_template(content)
-            result["file"] = str(fp)
-            results.append(result)
-
-    avg_score = round(sum(r["score"] for r in results) / max(len(results), 1), 1)
-    avg_words = round(sum(r["word_count"] for r in results) / max(len(results), 1))
-    thin_pages = sum(1 for r in results if r["word_count"] < 500)
+    results, findings = [], []
+    for fp in files:
+        content = contents[str(fp)]
+        result = score_template(content, is_template=(mode == "template"), min_words=args.min_words)
+        result["file"] = str(fp)
+        result["failed"] = [k for k, v in result["checks"].items() if not v.get("pass")]
+        results.append(result)
+        findings += check_findings(str(fp), content, result)
 
     similarity = None
-    if args.similarity_check and len(pages) >= 2:
-        similarity = check_similarity([p for p in pages if p.exists()])
+    if args.similarity_check and len(files) >= 2:
+        similarity = check_similarity(files, contents)
+        for pair in similarity["pairs"]:
+            if pair["risk"] == "High":
+                findings.append({
+                    "file": pair["page_b"], "rule": "near_duplicate",
+                    "quote": f"{pair['page_a']} <-> {pair['page_b']}: {pair['similarity']}",
+                    "message": f"Word-set similarity {pair['similarity']} is above 0.8 (internal heuristic).",
+                    "fix": f"Add data-driven sections that only {pair['page_b']} can have (its own numbers, "
+                           f"locations, reviews), or noindex it until it differs.",
+                })
 
+    counts = {}
+    for f in findings:
+        counts[f["rule"]] = counts.get(f["rule"], 0) + 1
+    seen, actions = set(), []
+    for f in sorted(findings, key=lambda f: -counts[f["rule"]]):
+        if f["rule"] not in seen:
+            seen.add(f["rule"])
+            prefix = f"{counts[f['rule']]} file(s): " if counts[f["rule"]] > 1 else ""
+            actions.append(f"{prefix}{f['fix']}")
+    n = len(findings)
     output = {
+        "verdict": "PASS" if n == 0 else f"FIX {n} issue{'s' if n != 1 else ''}",
+        "mode": mode,
+        "parsed": {"files": [str(f) for f in files]},
+        "score_note": "share of checks passed; checks and thresholds are internal heuristics",
         "total_pages": len(results),
-        "average_score": avg_score,
-        "average_word_count": avg_words,
-        "thin_pages": thin_pages,
+        "average_score": round(sum(r["score"] for r in results) / len(results), 1),
+        "average_word_count": round(sum(r["word_count"] for r in results) / len(results)),
+        "thin_pages": sum(1 for r in results if r["word_count"] < args.min_words),
         "pages": results,
         "similarity": similarity,
+        "findings": findings,
+        "next_actions": actions[:3],
     }
 
-    if args.json:
+    if fmt == "json":
         print(json.dumps(output, indent=2))
-    else:
-        print(f"\n{'='*60}")
-        print(f"  pSEO PAGE SET ANALYSIS — {len(results)} pages")
-        print(f"{'='*60}")
-        print(f"  Average score: {avg_score}/100")
-        print(f"  Average words: {avg_words}")
-        print(f"  Thin pages (<500 words): {thin_pages}")
+        return 1 if findings else 0
 
-        for r in results:
-            status = "OK" if r["score"] >= 70 else "WARN" if r["score"] >= 50 else "FAIL"
-            print(f"  [{status}] {r['file']}: {r['score']}/100 ({r['word_count']} words)")
-
-        if similarity:
-            print(f"\n  Similarity Analysis:")
-            print(f"  Average similarity: {similarity['average_similarity']}")
-            print(f"  High-risk pairs (>80%): {similarity['high_risk_pairs']}")
-            for pair in similarity["pairs"][:5]:
-                print(f"    {pair['page_a']} <-> {pair['page_b']}: {pair['similarity']} [{pair['risk']}]")
-
-        print()
+    print("pSEO TEMPLATE SCORE" if mode == "template" else f"pSEO PAGE SET: {len(results)} pages")
+    for r in results:
+        print(f"Read: {r['file']}: {r['word_count']} words, {r['unique_words']} unique; "
+              f"{len(r['checks']) - len(r['failed'])}/{len(r['checks'])} checks pass "
+              f"(score {r['score']}/100, internal heuristic)")
+        for key, check in r["checks"].items():
+            print(f"  [{'PASS' if check.get('pass') else 'FAIL'}] {key}: {check['detail']}")
+    if similarity:
+        print(f"\nSimilarity: average {similarity['average_similarity']}, "
+              f"{similarity['high_risk_pairs']} pair(s) above 0.8")
+    if findings:
+        print("\nFindings")
+        for i, f in enumerate(findings, 1):
+            where = f"{f['file']}: " if len(files) > 1 else ""
+            print(f"  {i}. [{f['rule']}] {where}{f['message']}")
+            print(f"     Found: {f['quote']}")
+            print(f"     Fix: {f['fix']}")
+        print("\nNext actions")
+        for i, a in enumerate(output["next_actions"], 1):
+            print(f"  {i}. {a}")
+    print(f"\n{output['verdict']}")
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

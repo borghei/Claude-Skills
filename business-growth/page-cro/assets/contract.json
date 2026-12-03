@@ -1,0 +1,144 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/headline_scorer.py",
+      "args": [
+        "--headline",
+        "Save agency owners 10 hours a week on reporting",
+        "--audience",
+        "agency owners"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/headline_scorer.py",
+      "args": [
+        "--input",
+        "assets/sample_headlines.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/headline_scorer.py",
+      "args": [
+        "--headline",
+        "Powerful Marketing Automation Software",
+        "--audience",
+        "agency owners"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/headline_scorer.py",
+      "args": [
+        "--input",
+        "assets/flawed_headlines.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/headline_scorer.py",
+      "args": [
+        "--input",
+        "assets/malformed_headlines.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/headline_scorer.py",
+      "args": [
+        "--headline",
+        "Powerful Marketing Automation Software",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/page_cro_scorer.py",
+      "args": [
+        "assets/sample_audit.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/page_cro_scorer.py",
+      "args": [
+        "assets/flawed_audit.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/page_cro_scorer.py",
+      "args": [
+        "assets/malformed_audit.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/page_cro_scorer.py",
+      "args": [
+        "assets/flawed_audit.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/conversion_benchmark_calculator.py",
+      "args": [
+        "--page-type",
+        "landing-page",
+        "--traffic",
+        "organic",
+        "--current-rate",
+        "12"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/conversion_benchmark_calculator.py",
+      "args": [
+        "--page-type",
+        "landing-page",
+        "--traffic",
+        "paid",
+        "--current-rate",
+        "4.2"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/conversion_benchmark_calculator.py",
+      "args": [
+        "--page-type",
+        "pricing",
+        "--traffic",
+        "organic",
+        "--current-rate",
+        "150"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/conversion_benchmark_calculator.py",
+      "args": [
+        "--page-type",
+        "pricing",
+        "--traffic",
+        "organic",
+        "--visitors",
+        "8200",
+        "--conversions",
+        "230",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

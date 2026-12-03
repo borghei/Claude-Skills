@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Outcome Roadmap - Claude Skills</title>
-  <meta name="description" content="Turn a feature-list roadmap into outcome statements placed in Now/Next/Later, and check each has a measure. Use when converting a feature-list roadmap, reviewing a roadmap before it goes to leadership">
+  <meta name="description" content="Turn a feature-list roadmap into outcome statements placed in Now/Next/Later, and check each has a measure (metric with baseline and target). Use when converting a feature-list roadmap, reviewing a ro">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/project-management/outcome-roadmap.html">
   <meta property="og:title" content="Outcome Roadmap - Claude Skills">
-  <meta property="og:description" content="Turn a feature-list roadmap into outcome statements placed in Now/Next/Later, and check each has a measure. Use when converting a feature-list roadmap, reviewing a roadmap before it goes to leadership">
+  <meta property="og:description" content="Turn a feature-list roadmap into outcome statements placed in Now/Next/Later, and check each has a measure (metric with baseline and target). Use when converting a feature-list roadmap, reviewing a ro">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/project-management/outcome-roadmap.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Outcome Roadmap", "description": "Turn a feature-list roadmap into outcome statements placed in Now/Next/Later, and check each has a measure. Use when converting a feature-list roadmap, reviewing a roadmap before it goes to leadership, or quarterly planning.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/outcome-roadmap.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Outcome Roadmap", "description": "Turn a feature-list roadmap into outcome statements placed in Now/Next/Later, and check each has a measure (metric with baseline and target). Use when converting a feature-list roadmap, reviewing a roadmap before it goes to leadership, or quarterly planning.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/outcome-roadmap.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Outcome Roadmap</h1>
-    <p class="page-subtitle">Turn a feature-list roadmap into outcome statements placed in Now/Next/Later, and check each has a measure. Use when converting a feature-list roadmap, reviewing a roadmap before it goes to leadership, or quarterly planning.</p>
+    <p class="page-subtitle">Turn a feature-list roadmap into outcome statements placed in Now/Next/Later, and check each has a measure (metric with baseline and target). Use when converting a feature-list roadmap, reviewing a roadmap before it goes to leadership, or quarterly planning.</p>
     <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">roadmap</span><span class="tag">outcomes</span><span class="tag">now-next-later</span><span class="tag">product-strategy</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Outcome Roadmap (Project Management domain).
 
-Turn a feature-list roadmap into outcome statements placed in Now/Next/Later, and check each has a measure. Use when converting a feature-list roadmap, reviewing a roadmap before it goes to leadership, or quarterly planning.
+Turn a feature-list roadmap into outcome statements placed in Now/Next/Later, and check each has a measure (metric with baseline and target). Use when converting a feature-list roadmap, reviewing a roadmap before it goes to leadership, or quarterly planning.
 
 The agent transforms output-based roadmaps (&quot;build feature X&quot;) into outcome-driven roadmaps (&quot;enable customers to achieve Y&quot;) using the &quot;so what?&quot; technique and Now/Next/Later framing. It produces roadmaps that communicate strategy and measurable impact, not just feature lists and dates. - **Output 
 
@@ -423,7 +425,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Outcome Roadmap (Project Management domain).
 
-Turn a feature-list roadmap into outcome statements placed in Now/Next/Later, and check each has a measure. Use when converting a feature-list roadmap, reviewing a roadmap before it goes to leadership, or quarterly planning.
+Turn a feature-list roadmap into outcome statements placed in Now/Next/Later, and check each has a measure (metric with baseline and target). Use when converting a feature-list roadmap, reviewing a roadmap before it goes to leadership, or quarterly planning.
 
 The agent transforms output-based roadmaps (&quot;build feature X&quot;) into outcome-driven roadmaps (&quot;enable customers to achieve Y&quot;) using the &quot;so what?&quot; technique and Now/Next/Later framing. It produces roadmaps that communicate strategy and measurable impact, not just feature lists and dates. - **Output 
 
@@ -498,16 +500,40 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 python3 project-management/execution/outcome-roadmap/scripts/roadmap_transformer.py \
-  --input project-management/execution/outcome-roadmap/assets/sample_roadmap_clean.json --as-of &quot;Q3 2026&quot;
+  project-management/execution/outcome-roadmap/assets/flawed_roadmap.json
 ```
 
-4. **Fix every error and re-run.** Done when the tool exits 0 and three outcome statements read aloud could not be swapped between items.
+Real output (excerpt):
 
-**What the tool checks:** horizon from quarter vs `--as-of` (default: earliest quarter in the file, so samples read the same on any day; pass the current quarter for a live roadmap); more than 3 Now items; Now/Next items with no outcome, an outcome that starts with an output verb (build, launch, migrate...), no &quot;so that&quot;, no metric, or a metric without baseline or target; Now items with no counter-metric; quarters already past. Items without an outcome get the &quot;so what?&quot; prompts for their type.
+```
+Outcome roadmap check (as of Q3 2026)
+  Now: 4 | Next: 1 | Later: 0
+  Read 5 initiatives. Errors: 9, warnings: 7
 
-Input per initiative: `title`, `description`, `quarter` (&quot;Q3 2026&quot;), `type` (feature, improvement, infrastructure), and the fields you write: `outcome`, `metric {name, baseline, target}`, `counter_metric`. Flags: `--input F` or `--demo`, `--as-of`, `--format text|json|markdown`, `--output`.
+  [ERROR] roadmap: 4 Now items [...] (cap 3); fix: move the 1 lowest-priority to Next
+Now
+  - Improve onboarding flow (Q3 2026)
+      [ERROR] outcome &#x27;Redesign onboarding with a checklist&#x27; starts with &#x27;redesign&#x27;, which reads like an output; fix: start with &#x27;Enable [segment] to ...&#x27; ...
+      [ERROR] metric &#x27;Day-7 activation&#x27; has no baseline; fix: measure it today or set &quot;baseline&quot; to a number ...
+...
+FIX 9 issues
+```
 
-**Exit codes:** 0 no errors, 1 at least one error (`assets/sample_roadmap.json` and `--demo` exit 1 by design: a feature list with 4 Now items), 2 missing file, invalid JSON, wrong shape or bad `--as-of`.
+4. **Fix every error and re-run.** Done when the tool prints `PASS` and three outcome statements read aloud could not be swapped between items (the tool flags only exact duplicates and a few vague phrases; swap-testing is your job).
+
+**What the tool checks:** horizon from quarter vs `--as-of` (default: earliest quarter in the file, so samples read the same on any day; pass the current quarter for a live roadmap); more than 3 Now items (heuristic cap, not a standard); Now/Next items with no outcome, an outcome that starts with an output verb (build, launch, migrate...), no &quot;so that&quot;, a few vague phrases, duplicate outcomes across items, no metric, or a metric without baseline or target; Now items with no counter-metric; quarters before the as-of quarter. Each finding quotes the input and gives a fix. Items without an outcome get the &quot;so what?&quot; prompts for their type. It reports no score.
+
+Input per initiative: `title`, `description`, `quarter` (&quot;Q3 2026&quot;), `type` (feature, improvement, infrastructure), and the fields you write: `outcome`, `metric {name, baseline, target}`, `counter_metric`.
+
+Usage: `roadmap_transformer.py [INPUT | --input F | --demo] [--as-of &quot;Q3 2026&quot;] [--format text|json|markdown] [--output FILE]` (`--json` is an alias for `--format json`). `--demo` runs a built-in output-style roadmap labelled DEMO DATA.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | PASS: no error findings (warnings may remain) |
+| 1 | FIX n issues: at least one error (`assets/flawed_roadmap.json`, `assets/sample_roadmap.json` and `--demo` exit 1 by design) |
+| 2 | Unusable input: missing file, invalid JSON, no non-empty `initiatives` list, bad `--as-of`; one-line message on stderr |
 
 ## Anti-Patterns
 
@@ -541,6 +567,9 @@ Nine more, each with a bad and a good example: `references/red-flags.md`.
 | `scripts/roadmap_transformer.py` | Horizon placement and outcome-readiness check |
 | `assets/sample_roadmap_clean.json` | Outcome roadmap that passes (exit 0) |
 | `assets/sample_roadmap.json` | Output-style feature list (exit 1) |
+| `assets/flawed_roadmap.json` | Mixed roadmap with output verbs, duplicates, missing metrics (exit 1) |
+| `assets/malformed_roadmap.json` | Wrong shape (exit 2) |
+| `assets/contract.json` | Sample runs checked by `scripts/skill_contract_check.py` |
 | `assets/outcome_roadmap_template.md` | Roadmap document template |
 | `examples/output-to-outcome-transformation.md` | Worked transformation |
 
@@ -589,7 +618,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Outcome Roadmap&quot;**
-   - Description: &quot;Turn a feature-list roadmap into outcome statements placed in Now/Next/Later, and check each has a measure. Use when converting a feature-list roadmap, reviewing a roadmap before it goes to leadership, or quarterly planning.&quot;
+   - Description: &quot;Turn a feature-list roadmap into outcome statements placed in Now/Next/Later, and check each has a measure (metric with baseline and target). Use when converting a feature-list roadmap, reviewing a roadmap before it goes to leadership, or quarterly planning.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -649,16 +678,40 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 python3 project-management/execution/outcome-roadmap/scripts/roadmap_transformer.py \
-  --input project-management/execution/outcome-roadmap/assets/sample_roadmap_clean.json --as-of &quot;Q3 2026&quot;
+  project-management/execution/outcome-roadmap/assets/flawed_roadmap.json
 ```
 
-4. **Fix every error and re-run.** Done when the tool exits 0 and three outcome statements read aloud could not be swapped between items.
+Real output (excerpt):
 
-**What the tool checks:** horizon from quarter vs `--as-of` (default: earliest quarter in the file, so samples read the same on any day; pass the current quarter for a live roadmap); more than 3 Now items; Now/Next items with no outcome, an outcome that starts with an output verb (build, launch, migrate...), no &quot;so that&quot;, no metric, or a metric without baseline or target; Now items with no counter-metric; quarters already past. Items without an outcome get the &quot;so what?&quot; prompts for their type.
+```
+Outcome roadmap check (as of Q3 2026)
+  Now: 4 | Next: 1 | Later: 0
+  Read 5 initiatives. Errors: 9, warnings: 7
 
-Input per initiative: `title`, `description`, `quarter` (&quot;Q3 2026&quot;), `type` (feature, improvement, infrastructure), and the fields you write: `outcome`, `metric {name, baseline, target}`, `counter_metric`. Flags: `--input F` or `--demo`, `--as-of`, `--format text|json|markdown`, `--output`.
+  [ERROR] roadmap: 4 Now items [...] (cap 3); fix: move the 1 lowest-priority to Next
+Now
+  - Improve onboarding flow (Q3 2026)
+      [ERROR] outcome &#x27;Redesign onboarding with a checklist&#x27; starts with &#x27;redesign&#x27;, which reads like an output; fix: start with &#x27;Enable [segment] to ...&#x27; ...
+      [ERROR] metric &#x27;Day-7 activation&#x27; has no baseline; fix: measure it today or set &quot;baseline&quot; to a number ...
+...
+FIX 9 issues
+```
 
-**Exit codes:** 0 no errors, 1 at least one error (`assets/sample_roadmap.json` and `--demo` exit 1 by design: a feature list with 4 Now items), 2 missing file, invalid JSON, wrong shape or bad `--as-of`.
+4. **Fix every error and re-run.** Done when the tool prints `PASS` and three outcome statements read aloud could not be swapped between items (the tool flags only exact duplicates and a few vague phrases; swap-testing is your job).
+
+**What the tool checks:** horizon from quarter vs `--as-of` (default: earliest quarter in the file, so samples read the same on any day; pass the current quarter for a live roadmap); more than 3 Now items (heuristic cap, not a standard); Now/Next items with no outcome, an outcome that starts with an output verb (build, launch, migrate...), no &quot;so that&quot;, a few vague phrases, duplicate outcomes across items, no metric, or a metric without baseline or target; Now items with no counter-metric; quarters before the as-of quarter. Each finding quotes the input and gives a fix. Items without an outcome get the &quot;so what?&quot; prompts for their type. It reports no score.
+
+Input per initiative: `title`, `description`, `quarter` (&quot;Q3 2026&quot;), `type` (feature, improvement, infrastructure), and the fields you write: `outcome`, `metric {name, baseline, target}`, `counter_metric`.
+
+Usage: `roadmap_transformer.py [INPUT | --input F | --demo] [--as-of &quot;Q3 2026&quot;] [--format text|json|markdown] [--output FILE]` (`--json` is an alias for `--format json`). `--demo` runs a built-in output-style roadmap labelled DEMO DATA.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | PASS: no error findings (warnings may remain) |
+| 1 | FIX n issues: at least one error (`assets/flawed_roadmap.json`, `assets/sample_roadmap.json` and `--demo` exit 1 by design) |
+| 2 | Unusable input: missing file, invalid JSON, no non-empty `initiatives` list, bad `--as-of`; one-line message on stderr |
 
 ## Anti-Patterns
 
@@ -692,6 +745,9 @@ Nine more, each with a bad and a good example: `references/red-flags.md`.
 | `scripts/roadmap_transformer.py` | Horizon placement and outcome-readiness check |
 | `assets/sample_roadmap_clean.json` | Outcome roadmap that passes (exit 0) |
 | `assets/sample_roadmap.json` | Output-style feature list (exit 1) |
+| `assets/flawed_roadmap.json` | Mixed roadmap with output verbs, duplicates, missing metrics (exit 1) |
+| `assets/malformed_roadmap.json` | Wrong shape (exit 2) |
+| `assets/contract.json` | Sample runs checked by `scripts/skill_contract_check.py` |
 | `assets/outcome_roadmap_template.md` | Roadmap document template |
 | `examples/output-to-outcome-transformation.md` | Worked transformation |
 
@@ -740,7 +796,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Outcome Roadmap&quot;**
-   - Description: &quot;Turn a feature-list roadmap into outcome statements placed in Now/Next/Later, and check each has a measure. Use when converting a feature-list roadmap, reviewing a roadmap before it goes to leadership, or quarterly planning.&quot;
+   - Description: &quot;Turn a feature-list roadmap into outcome statements placed in Now/Next/Later, and check each has a measure (metric with baseline and target). Use when converting a feature-list roadmap, reviewing a roadmap before it goes to leadership, or quarterly planning.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 

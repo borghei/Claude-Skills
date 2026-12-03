@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/launch_readiness_checker.py",
+      "args": [
+        "assets/sample_checklist.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/launch_readiness_checker.py",
+      "args": [
+        "assets/flawed_checklist.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/launch_readiness_checker.py",
+      "args": [
+        "assets/malformed_checklist.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/launch_readiness_checker.py",
+      "args": [
+        "assets/flawed_checklist.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/launch_metrics_tracker.py",
+      "args": [
+        "assets/sample_metrics.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/launch_metrics_tracker.py",
+      "args": [
+        "assets/flawed_metrics.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/launch_metrics_tracker.py",
+      "args": [
+        "assets/malformed_metrics.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/launch_metrics_tracker.py",
+      "args": [
+        "assets/flawed_metrics.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/launch_timeline_generator.py",
+      "args": [
+        "assets/sample_timeline_config.json",
+        "--today",
+        "2027-01-01"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/launch_timeline_generator.py",
+      "args": [
+        "--date",
+        "2027-04-14",
+        "--tier",
+        "2",
+        "--today",
+        "2027-04-01",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/launch_timeline_generator.py",
+      "args": [
+        "assets/malformed_timeline_config.json"
+      ],
+      "exit": 2
+    }
+  ]
+}

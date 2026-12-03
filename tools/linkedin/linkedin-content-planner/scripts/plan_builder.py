@@ -14,9 +14,12 @@ Usage:
         --story-bank story_bank.json --fail-on error
 
 Exit codes:
-    0  plan built (and no flag reached the --fail-on level)
-    1  gate failed: a flag at or above --fail-on exists
+    0  plan built and no error or warn flag (info flags do not count)
+    1  findings: a flag at or above --fail-on (default warn) exists
     2  bad input: file missing, not JSON, or config invalid
+
+The plan is always printed, so exit 1 still gives a usable plan plus the
+flags to resolve. Use --fail-on none to always exit 0 after a built plan.
 """
 
 import argparse
@@ -28,7 +31,7 @@ from typing import Any, Dict, List, NoReturn, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from plan_rules import (  # noqa: E402
-    DEFAULT_LIMITS, PILLAR_SETS, SEVERITY_RANK, WEEKDAYS, check_plan,
+    ASKS, DEFAULT_LIMITS, PILLAR_SETS, SEVERITY_RANK, WEEKDAYS, check_plan,
     deficit_pick, largest_remainder, percent)
 
 
@@ -74,6 +77,10 @@ def share_items(raw: Any, key: str) -> List[Dict[str, Any]]:
         if isinstance(item.get("share"), bool) or not isinstance(
                 item.get("share"), (int, float)) or item["share"] <= 0:
             fail(f"'{key}' item '{item.get('name')}' needs a 'share' above 0.")
+    for item in raw:
+        if "ask" in item and item["ask"] not in ASKS:
+            fail(f"'{key}' item '{item.get('name')}' has ask '{item['ask']}'. "
+                 f"Use one of: {', '.join(ASKS)}.")
     total = sum(i["share"] for i in raw)
     if abs(total - 100) > 0.5:
         fail(f"'{key}' shares sum to {total:g}, not 100. Adjust the shares; "
@@ -113,7 +120,7 @@ def load_config(path: Path) -> Dict[str, Any]:
                  f"number. Known limits: {', '.join(DEFAULT_LIMITS)}.")
         limits[key] = value
     return {
-        "owner": str(config.get("owner", "unknown")), "start": start, "weeks": weeks,
+        "owner": str(config.get("owner") or "(no owner set)"), "start": start, "weeks": weeks,
         "posting": weekday_list(config, "posting_weekdays", True),
         "conversation": weekday_list(config, "conversation_weekdays", False),
         "pillars": share_items(pillars, "pillars"),
@@ -182,13 +189,14 @@ def allocate(slots: List[Dict[str, Any]], cfg: Dict[str, Any]) -> List[int]:
         if formats[choice].get("produced"):
             made_in_week[week] = made_in_week.get(week, 0) + 1
         slot.update({"pillar": pillar["name"], "format": formats[choice]["name"],
-                     "ask": str(pillar.get("ask", "reply")),
+                     "ask": str(pillar.get("ask") or "unset"),
                      "promotional": bool(pillar.get("promotional")),
                      "entry_id": None, "entry_title": None})
     return f_quota
 
 
-def attach_bank(slots: List[Dict[str, Any]], path: Path) -> None:
+def attach_bank(slots: List[Dict[str, Any]], path: Path,
+                pillar_names: List[str]) -> Dict[str, Any]:
     """Bind each slot to a ready story bank entry for its pillar, unused first."""
     bank = read_json(path, "story bank")
     if not isinstance(bank, dict) or not isinstance(bank.get("entries"), list):
@@ -204,6 +212,10 @@ def attach_bank(slots: List[Dict[str, Any]], path: Path) -> None:
                 taken.add(index)
                 slot["entry_id"], slot["entry_title"] = entry.get("id"), entry.get("title")
                 break
+    stray = sorted({n for e in ready for n in (e.get("pillars") or [])
+                    if n not in pillar_names})
+    return {"entries": len(bank["entries"]), "ready": len(ready),
+            "pillars_not_in_plan": stray}
 
 
 def build(cfg: Dict[str, Any], bank_path: Optional[Path]) -> Dict[str, Any]:
@@ -211,8 +223,9 @@ def build(cfg: Dict[str, Any], bank_path: Optional[Path]) -> Dict[str, Any]:
     calendar = build_calendar(cfg)
     slots = calendar["slots"]
     format_targets = allocate(slots, cfg)
+    bank_read = None
     if bank_path:
-        attach_bank(slots, bank_path)
+        bank_read = attach_bank(slots, bank_path, [p["name"] for p in cfg["pillars"]])
     flags = check_plan({
         "slots": slots, "limits": cfg["limits"], "pillars": cfg["pillars"],
         "formats": cfg["formats"], "weeks": cfg["weeks"],
@@ -226,12 +239,23 @@ def build(cfg: Dict[str, Any], bank_path: Optional[Path]) -> Dict[str, Any]:
         "owner": cfg["owner"], "start_date": cfg["start"].isoformat(),
         "end_date": (cfg["start"] + timedelta(days=cfg["weeks"] * 7 - 1)).isoformat(),
         "weeks": cfg["weeks"], "posts": len(slots), "limits": cfg["limits"],
+        "read": {"posting_weekdays": [WEEKDAYS[d] for d in cfg["posting"]],
+                 "conversation_weekdays": [WEEKDAYS[d] for d in cfg["conversation"]],
+                 "pillars": len(cfg["pillars"]), "formats": len(cfg["formats"]),
+                 "skip_dates": len(cfg["skip"]), "story_bank": bank_read},
         "pillar_mix": mix,
         "format_mix": {f["name"]: sum(1 for s in slots if s["format"] == f["name"])
                        for f in cfg["formats"]},
         "counts": {s: sum(1 for f in flags if f["severity"] == s) for s in SEVERITY_RANK},
         "slots": slots, "conversation_days": calendar["conversation"], "flags": flags,
     }
+
+
+def verdict(report: Dict[str, Any], fail_on: str) -> str:
+    """One verdict line: PASS, or FIX n issues at or above the gate level."""
+    level = SEVERITY_RANK.get(fail_on, -1)
+    n = sum(1 for f in report["flags"] if SEVERITY_RANK[f["severity"]] <= level)
+    return f"FIX {n} issue(s)" if n else "PASS"
 
 
 def output(report: Dict[str, Any], fmt: str) -> None:
@@ -262,7 +286,16 @@ def output(report: Dict[str, Any], fmt: str) -> None:
         print(f"{item['pillar']:<16}{item['target_share']:>7g}%"
               f"{item['planned_share']:>8g}%{item['posts']:>7}")
     print("Formats: " + ", ".join(f"{k} x{v}" for k, v in report["format_mix"].items()))
-    print("-" * 78 + "\nFlags: " + ", ".join(f"{n} {s}" for s, n in report["counts"].items()))
+    r = report["read"]
+    bank = r["story_bank"]
+    print("-" * 78 + f"\nRead: {r['pillars']} pillars, {r['formats']} formats, posting "
+          f"{'/'.join(r['posting_weekdays'])}, conversation "
+          f"{'/'.join(r['conversation_weekdays']) or 'none'}, {r['skip_dates']} skip date(s)"
+          + (f", story bank {bank['ready']} ready of {bank['entries']} entries" if bank else ""))
+    if bank and bank["pillars_not_in_plan"]:
+        print("Bank pillars not in this plan (never used): "
+              + ", ".join(bank["pillars_not_in_plan"]))
+    print("Flags: " + ", ".join(f"{n} {s}" for s, n in report["counts"].items()))
     for item in report["flags"]:
         print(f"[{item['severity'].upper():<5}] {item['id']}  {item['where']}: "
               f"{item['title']}\n        evidence: {item['evidence']}"
@@ -281,8 +314,11 @@ def main() -> None:
                         help="Optional story bank JSON; binds slots to ready entries.")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="Output format (default: text).")
-    parser.add_argument("--fail-on", choices=["error", "warn"], default=None,
-                        help="Exit 1 if any flag at or above this level exists.")
+    parser.add_argument("--fail-on", choices=["error", "warn", "none"], default="warn",
+                        help="Exit 1 if any flag at or above this level exists "
+                             "(default: warn; 'none' always exits 0 after a built plan).")
+    parser.add_argument("--json", dest="format", action="store_const", const="json",
+                        help="Alias for --format json.")
     args = parser.parse_args()
     try:
         report = build(load_config(Path(args.input)),
@@ -290,9 +326,11 @@ def main() -> None:
     except (AttributeError, KeyError, TypeError) as exc:
         fail(f"the config or story bank has a field of the wrong type ({exc}). Compare it "
              "with assets/plan_config_template.json.")
+    report["verdict"] = verdict(report, args.fail_on)
     output(report, args.format)
-    if args.fail_on and any(SEVERITY_RANK[f["severity"]] <= SEVERITY_RANK[args.fail_on]
-                            for f in report["flags"]):
+    if args.format == "text":
+        print(report["verdict"])
+    if report["verdict"] != "PASS":
         sys.exit(1)
 
 

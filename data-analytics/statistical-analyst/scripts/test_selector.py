@@ -234,6 +234,9 @@ def output(report: Dict[str, Any], fmt: str) -> None:
         print(json.dumps(report, indent=2))
         return
     rec = report["recommendation"]
+    warnings = report["warnings"]
+    print(f"FIX {len(warnings)} design warning(s) before collecting data" if warnings
+          else "PASS: design is sized and has no warning")
     if report["question"]:
         print(f"Question: {report['question']}")
     print("=" * 68)
@@ -273,26 +276,30 @@ def main() -> None:
     args = parser.parse_args()
 
     if not 0 < args.alpha < 1 or not 0 < args.power < 1:
-        print("ERROR: --alpha and --power must be between 0 and 1.", file=sys.stderr)
-        sys.exit(1)
+        print(f"BLOCKED: --alpha and --power must be between 0 and 1.", file=sys.stderr)
+        sys.exit(2)
     try:
         with Path(args.input).open(encoding="utf-8") as handle:
             spec = json.load(handle)
     except FileNotFoundError:
-        print(f"ERROR: file not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as exc:
-        print(f"ERROR: {args.input} is not valid JSON (line {exc.lineno}): "
-              f"{exc.msg}", file=sys.stderr)
-        sys.exit(1)
+        print(f"BLOCKED: file not found: {args.input}", file=sys.stderr)
+        sys.exit(2)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        print(f"BLOCKED: {args.input} is not valid JSON: {exc}", file=sys.stderr)
+        sys.exit(2)
 
+    if not isinstance(spec, dict):
+        print(f"BLOCKED: {args.input} must be a JSON object; see assets/sample_question.json.",
+              file=sys.stderr)
+        sys.exit(2)
     try:
         report = assess(spec, args.alpha, args.power)
     except (ValueError, TypeError, KeyError) as exc:
-        print(f"ERROR: could not build a recommendation: {exc}. Check the input "
+        print(f"BLOCKED: could not build a recommendation: {exc}. Check the input "
               "against assets/sample_question.json.", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     output(report, args.format)
+    sys.exit(1 if report["warnings"] else 0)
 
 
 if __name__ == "__main__":

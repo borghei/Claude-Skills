@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/test_analyzer.py", "args": ["assets/tests"], "exit": 0},
+    {"tool": "scripts/test_analyzer.py", "args": ["assets/flawed_tests"], "exit": 1},
+    {"tool": "scripts/test_analyzer.py", "args": ["assets/malformed/empty.spec.ts"], "exit": 2},
+    {"tool": "scripts/test_analyzer.py", "args": ["assets/flawed_tests", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/coverage_mapper.py", "args": ["--tests", "assets/tests", "--flows", "assets/sound_flows.json"], "exit": 0},
+    {"tool": "scripts/coverage_mapper.py", "args": ["--tests", "assets/tests", "--flows", "assets/sample_flows.json"], "exit": 1},
+    {"tool": "scripts/coverage_mapper.py", "args": ["--tests", "assets/tests", "--flows", "assets/malformed/flows.json"], "exit": 2},
+    {"tool": "scripts/coverage_mapper.py", "args": ["--tests", "assets/tests", "--flows", "assets/sample_flows.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/flaky_detector.py", "args": ["--results-dir", "assets/stable_reports"], "exit": 0},
+    {"tool": "scripts/flaky_detector.py", "args": ["--results-dir", "assets/reports"], "exit": 1},
+    {"tool": "scripts/flaky_detector.py", "args": ["--results-dir", "assets/malformed/reports"], "exit": 2},
+    {"tool": "scripts/flaky_detector.py", "args": ["--results-dir", "assets/reports", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/test_report_parser.py", "args": ["assets/stable_reports/run1.json"], "exit": 0},
+    {"tool": "scripts/test_report_parser.py", "args": ["assets/reports/run3.json"], "exit": 1},
+    {"tool": "scripts/test_report_parser.py", "args": ["assets/malformed/report.json"], "exit": 2},
+    {"tool": "scripts/test_report_parser.py", "args": ["assets/reports/run3.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/page_object_generator.py", "args": ["--html", "assets/sample_login.html", "--name", "LoginPage", "--route", "/login"], "exit": 0},
+    {"tool": "scripts/page_object_generator.py", "args": ["--selectors", "assets/sample_selectors.txt", "--name", "CheckoutPage", "--route", "/checkout"], "exit": 0},
+    {"tool": "scripts/page_object_generator.py", "args": ["--html", "assets/malformed/empty.html", "--name", "EmptyPage"], "exit": 2},
+    {"tool": "scripts/page_object_generator.py", "args": ["--html", "assets/sample_login.html", "--name", "LoginPage", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/test_generator.py", "args": ["--story", "User can log in with email and password", "--page", "LoginPage", "--route", "/login"], "exit": 0},
+    {"tool": "scripts/test_generator.py", "args": ["--stories", "assets/sample_stories.json"], "exit": 0},
+    {"tool": "scripts/test_generator.py", "args": ["--stories", "assets/malformed/stories.json"], "exit": 2},
+    {"tool": "scripts/test_generator.py", "args": ["--story", "login", "--page", "LoginPage"], "exit": 2},
+    {"tool": "scripts/test_generator.py", "args": ["--story", "User can log in with email and password", "--page", "LoginPage", "--format", "json"], "exit": 0, "json": true}
+  ]
+}

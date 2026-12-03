@@ -43,6 +43,7 @@ Input JSON schema:
 
 import argparse
 import json
+import re
 import sys
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
@@ -116,28 +117,28 @@ ANNEX_III_CATEGORIES = {
         "number": 3,
         "title": "Education and vocational training",
         "description": "AI systems determining access/admission to educational institutions, evaluating learning outcomes, assessing appropriate education level, or monitoring prohibited behaviour during tests.",
-        "domains": ["education", "training", "academic"],
-        "keywords": ["education", "admission", "grading", "assessment", "exam", "proctoring", "student", "learning"],
+        "domains": ["education", "academic"],
+        "keywords": ["education", "admission", "admissions", "grading", "student assessment", "exam", "proctoring", "student", "learning outcomes"],
     },
     "employment": {
         "number": 4,
         "title": "Employment, workers management, and access to self-employment",
         "description": "AI systems for recruitment, screening, filtering, or evaluating candidates; making decisions on promotion, termination, task allocation, or performance monitoring.",
         "domains": ["employment", "hr", "recruitment", "workforce"],
-        "keywords": ["recruitment", "hiring", "screening", "resume", "cv", "candidate", "employee", "performance", "promotion", "termination", "task_allocation"],
+        "keywords": ["recruitment", "hiring", "screening", "resume", "cv", "candidate", "employee", "performance evaluation", "promotion", "termination", "task_allocation"],
     },
     "essential_services": {
         "number": 5,
         "title": "Access to and enjoyment of essential private services and essential public services and benefits",
         "description": "AI systems evaluating creditworthiness, risk assessment and pricing in life/health insurance, evaluating eligibility for public assistance, or prioritizing emergency dispatch.",
         "domains": ["finance", "insurance", "credit", "public_services", "emergency"],
-        "keywords": ["credit", "creditworthiness", "insurance", "risk_assessment", "benefits", "eligibility", "emergency", "dispatch", "scoring", "loan"],
+        "keywords": ["credit", "creditworthiness", "insurance", "public benefits", "benefit eligibility", "emergency", "dispatch", "credit scoring", "loan"],
     },
     "law_enforcement": {
         "number": 6,
         "title": "Law enforcement",
         "description": "AI systems used by law enforcement for individual risk assessment, polygraph or emotional state detection, deepfake detection in investigations, crime analytics, or profiling.",
-        "domains": ["law_enforcement", "police", "security"],
+        "domains": ["law_enforcement", "police"],
         "keywords": ["law_enforcement", "police", "polygraph", "crime", "investigation", "profiling", "surveillance"],
     },
     "migration": {
@@ -152,7 +153,7 @@ ANNEX_III_CATEGORIES = {
         "title": "Administration of justice and democratic processes",
         "description": "AI systems assisting judicial authorities in fact-finding and law interpretation, or intended to influence election/referendum outcomes.",
         "domains": ["justice", "legal", "democracy", "elections"],
-        "keywords": ["justice", "judicial", "court", "legal", "election", "referendum", "voting", "democracy"],
+        "keywords": ["justice", "judicial", "court", "election", "referendum", "voting", "democracy"],
     },
 }
 
@@ -562,25 +563,35 @@ def check_prohibited_practices(system: Dict[str, Any]) -> List[Dict[str, str]]:
     return violations
 
 
+def _norm(text: Any) -> str:
+    return str(text or "").lower().replace("_", " ").replace("-", " ").strip()
+
+
+def _has_term(term: str, text: str) -> bool:
+    """Whole-word match (optional plural) so 'cv' does not match 'recovery'."""
+    pattern = r"\b" + re.escape(_norm(term)) + r"(?:s|es)?\b"
+    return re.search(pattern, text) is not None
+
+
 def check_annex_iii(system: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Check if the AI system falls under any Annex III high-risk category."""
     matches = []
-    domain = system.get("domain", "").lower()
-    description = system.get("description", "").lower()
-    sub_domain = system.get("sub_domain", "").lower()
+    domain = _norm(system.get("domain", ""))
+    description = _norm(system.get("description", ""))
+    sub_domain = _norm(system.get("sub_domain", ""))
 
     for cat_id, cat in ANNEX_III_CATEGORIES.items():
         matched = False
         match_reason = []
 
         # Check domain match
-        if domain in cat["domains"]:
+        if domain and domain.replace(" ", "_") in cat["domains"]:
             matched = True
             match_reason.append(f"Domain '{domain}' matches category")
 
         # Check keyword match in description
         for kw in cat["keywords"]:
-            if kw.lower() in description or kw.lower() in sub_domain:
+            if _has_term(kw, description) or _has_term(kw, sub_domain):
                 matched = True
                 match_reason.append(f"Keyword '{kw}' found in description/sub_domain")
                 break
@@ -953,61 +964,153 @@ def format_text_report(result: Dict[str, Any]) -> str:
 # CLI
 # ---------------------------------------------------------------------------
 
+BOOL_FIELDS = [
+    "uses_biometrics", "interacts_with_persons", "generates_content", "is_safety_component",
+    "eu_deployment", "social_scoring", "manipulates_behavior", "targets_vulnerable_groups",
+    "predictive_policing_individual", "untargeted_scraping", "is_gpai", "critical_infrastructure",
+]
+STR_FIELDS = [
+    "name", "description", "domain", "sub_domain", "biometric_type", "biometric_context",
+    "content_type", "decision_type", "affected_persons", "product_legislation", "infrastructure_type",
+]
+NUM_FIELDS = ["training_compute_flops"]
+# Fields that actually drive classification (everything except name/affected_persons/decision_type).
+SIGNAL_FIELDS = [f for f in BOOL_FIELDS + STR_FIELDS + NUM_FIELDS
+                 if f not in ("name", "affected_persons", "decision_type", "eu_deployment")]
+
+
+def validate_system(system: Any) -> Tuple[List[str], List[str]]:
+    """Return (errors, fields_read). Errors mean the input is unusable (exit 2)."""
+    if not isinstance(system, dict):
+        return ["input must be a JSON object describing one AI system"], []
+    errors = []
+    for f in BOOL_FIELDS:
+        if f in system and not isinstance(system[f], bool):
+            errors.append(f"'{f}' must be true or false, got {system[f]!r}")
+    for f in STR_FIELDS:
+        if f in system and system[f] is not None and not isinstance(system[f], str):
+            errors.append(f"'{f}' must be a string, got {system[f]!r}")
+    for f in NUM_FIELDS:
+        if f in system and (isinstance(system[f], bool) or not isinstance(system[f], (int, float))):
+            errors.append(f"'{f}' must be a number, got {system[f]!r}")
+    read = [f for f in SIGNAL_FIELDS if system.get(f) not in (None, "", False)]
+    supplied = [f for f in SIGNAL_FIELDS if f in system]
+    if not errors and not supplied:
+        errors.append(
+            "no classification fields found; provide at least one of: description, domain, "
+            "sub_domain, or a flag such as uses_biometrics / social_scoring / is_gpai"
+        )
+    if not errors and not read and not any(str(system.get(f) or "").strip() for f in ("description", "domain")):
+        errors.append("every classification field is empty or false; describe the system in 'description' or 'domain'")
+    return errors, read
+
+
+FIXES = {
+    "UNACCEPTABLE": "Stop or redesign: remove the prohibited capability (Art. 5) before any EU placement or use.",
+    "HIGH": "Open the Art. 9-15 workstream: risk management, data governance, technical documentation, logging, human oversight, accuracy; then conformity assessment (Art. 43).",
+    "LIMITED": "Add the Art. 50 disclosure to the product (AI-interaction notice and/or machine-readable labelling of generated content).",
+}
+
+
+def next_actions(result: Dict[str, Any]) -> List[str]:
+    acts = []
+    lvl = result["risk_level"]
+    if lvl in FIXES:
+        acts.append(FIXES[lvl])
+    if lvl == "HIGH":
+        acts.append("Check whether an Art. 6(3) derogation applies; if you rely on it, document the assessment and register the system (Art. 49(2)).")
+    if result["gpai_assessment"]["is_gpai"]:
+        acts.append("Prepare GPAI model documentation, training-data summary and copyright policy (Art. 53).")
+    if any(p["severity"] == "REVIEW_REQUIRED" for p in result["prohibited_practices"]):
+        acts.append("Have counsel review the manipulation flag against Art. 5(1)(a) and set 'manipulates_behavior' accordingly.")
+    return acts[:3]
+
+
+def verdict_line(result: Dict[str, Any]) -> str:
+    lvl = result["risk_level"]
+    if lvl == "MINIMAL" and not result["gpai_assessment"]["is_gpai"]:
+        return "PASS: no Art. 5, Annex III or Art. 50 trigger found in the fields supplied"
+    if lvl == "UNACCEPTABLE":
+        return "BLOCKED: prohibited practice (Art. 5) detected"
+    return f"FIX: classified {lvl}; obligations apply (see below)"
+
+
+def exit_code(result: Dict[str, Any]) -> int:
+    return 0 if verdict_line(result).startswith("PASS") else 1
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="EU AI Act Risk Classifier — Classify AI systems under Regulation (EU) 2024/1689",
+        description="EU AI Act Risk Classifier: classify AI systems under Regulation (EU) 2024/1689",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
+Exit codes: 0 no trigger found, 1 obligations or prohibition found, 2 unusable input.
+
 Examples:
-  %(prog)s --input system.json
-  %(prog)s --input system.json --json
+  %(prog)s system.json
+  %(prog)s --input system.json --format json
   %(prog)s --input system.json --output report.json
   %(prog)s --inline '{"name": "Resume Screener", "domain": "employment", "description": "screens job applications"}'
         """,
     )
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="Path to JSON file describing the AI system")
     parser.add_argument("--input", "-i", help="Path to JSON file describing the AI system")
     parser.add_argument("--inline", help="Inline JSON string describing the AI system")
     parser.add_argument("--output", "-o", help="Path to write output report (default: stdout)")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
 
     args = parser.parse_args()
+    path = args.input or args.input_pos
+    if not path and not args.inline:
+        print("Error: provide an input file (positional or --input) or --inline JSON", file=sys.stderr)
+        sys.exit(2)
 
-    if not args.input and not args.inline:
-        parser.error("Either --input or --inline is required")
-
-    # Load system description
-    if args.inline:
-        try:
+    try:
+        if args.inline:
             system = json.loads(args.inline)
-        except json.JSONDecodeError as e:
-            print(f"Error: Invalid inline JSON — {e}", file=sys.stderr)
-            sys.exit(1)
-    else:
-        try:
-            with open(args.input, "r", encoding="utf-8") as f:
+        else:
+            with open(path, "r", encoding="utf-8") as f:
                 system = json.load(f)
-        except FileNotFoundError:
-            print(f"Error: File not found — {args.input}", file=sys.stderr)
-            sys.exit(1)
-        except json.JSONDecodeError as e:
-            print(f"Error: Invalid JSON in {args.input} — {e}", file=sys.stderr)
-            sys.exit(1)
+    except FileNotFoundError:
+        print(f"Error: file not found: {path}", file=sys.stderr)
+        sys.exit(2)
+    except (json.JSONDecodeError, UnicodeDecodeError, OSError) as e:
+        print(f"Error: input is not valid JSON ({e})", file=sys.stderr)
+        sys.exit(2)
 
-    # Classify
+    errors, read = validate_system(system)
+    if errors:
+        print("Error: " + "; ".join(errors), file=sys.stderr)
+        sys.exit(2)
+
     result = classify_system(system)
+    result["fields_read"] = read
+    result["fields_not_supplied"] = [f for f in SIGNAL_FIELDS if f not in system]
+    result["next_actions"] = next_actions(result)
+    result["verdict"] = verdict_line(result)
+    code = exit_code(result)
 
-    # Output
-    if args.json:
+    if args.json or args.format == "json":
         output = json.dumps(result, indent=2, ensure_ascii=False)
     else:
-        output = format_text_report(result)
+        output = result["verdict"] + "\n\n" + format_text_report(result)
+        output += "\nFields read: " + ", ".join(read) + "\n"
+        if result["risk_level"] == "MINIMAL":
+            output += ("Fields not supplied (a MINIMAL result only covers what was given): "
+                       + ", ".join(result["fields_not_supplied"]) + "\n")
+        if result["next_actions"]:
+            output += "\nNEXT ACTIONS\n" + "\n".join(f"  {i}. {a}" for i, a in enumerate(result["next_actions"], 1)) + "\n"
+        output += "\n" + result["verdict"]
 
     if args.output:
         with open(args.output, "w", encoding="utf-8") as f:
             f.write(output)
         print(f"Report written to {args.output}")
+        print(result["verdict"])
     else:
         print(output)
+    sys.exit(code)
 
 
 if __name__ == "__main__":

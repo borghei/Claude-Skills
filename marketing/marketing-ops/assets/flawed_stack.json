@@ -1,0 +1,6 @@
+[
+ {"name":"HubSpot","category":"marketing_automation","annual_cost":14400,"utilization_pct":85,"crm_connected":true,"owner":"Marketing Ops","active_users":12},
+ {"name":"Ahrefs","category":"seo","annual_cost":2388,"utilization_pct":45,"crm_connected":false,"owner":"Content Lead","active_users":3},
+ {"name":"SEMrush","category":"seo","annual_cost":2400,"utilization_pct":20,"crm_connected":false,"owner":"unassigned","active_users":1},
+ {"name":"Buffer","category":"social_management","annual_cost":600,"utilization_pct":60,"crm_connected":false,"active_users":3}
+]

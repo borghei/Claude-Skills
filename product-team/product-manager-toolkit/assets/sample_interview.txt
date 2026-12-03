@@ -1,0 +1,10 @@
+Interviewer: Tell me about the last time you prepared the monthly board report.
+Dana: It was last Thursday. I pulled numbers from three dashboards and pasted them into a spreadsheet by hand. It took about 6 hours, and I always find a mismatch between the billing export and the CRM.
+Interviewer: What happened when you found the mismatch?
+Dana: I had to email finance and wait two days for an answer. That delay is really frustrating because the board deck is due on the 5th.
+Interviewer: What did you try to fix it?
+Dana: We tried Looker for a quarter, but nobody maintained the models, so we went back to spreadsheets. I'm trying to get one number everyone trusts. It would help if the export kept the same column order every month.
+Interviewer: What did that cost you?
+Dana: Roughly 6 hours a month for me and another 3 hours for our analyst. My goal is to send the deck a day early instead of the night before.
+Interviewer: Tell me more about the night before.
+Dana: I re-check every chart manually. Last month a currency field was wrong and the CFO caught it in the meeting, which was painful.

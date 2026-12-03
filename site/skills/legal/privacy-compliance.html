@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Privacy Compliance - Claude Skills</title>
-  <meta name="description" content="Multi-regulation privacy compliance navigator. Use for GDPR, CCPA, LGPD, POPIA, PIPEDA, PDPA, Privacy Act, PIPL, UK GDPR compliance assessments, DPA reviews, and data subject request management.">
+  <meta name="description" content="Multi-regulation privacy compliance navigator (GDPR, CCPA, LGPD, POPIA, PIPEDA, PDPA, Privacy Act AU, PIPL, UK GDPR). Use when you need to know which privacy laws apply to an organization and which pr">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/legal/privacy-compliance.html">
   <meta property="og:title" content="Privacy Compliance - Claude Skills">
-  <meta property="og:description" content="Multi-regulation privacy compliance navigator. Use for GDPR, CCPA, LGPD, POPIA, PIPEDA, PDPA, Privacy Act, PIPL, UK GDPR compliance assessments, DPA reviews, and data subject request management.">
+  <meta property="og:description" content="Multi-regulation privacy compliance navigator (GDPR, CCPA, LGPD, POPIA, PIPEDA, PDPA, Privacy Act AU, PIPL, UK GDPR). Use when you need to know which privacy laws apply to an organization and which pr">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/legal/privacy-compliance.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Privacy Compliance", "description": "Multi-regulation privacy compliance navigator. Use for GDPR, CCPA, LGPD, POPIA, PIPEDA, PDPA, Privacy Act, PIPL, UK GDPR compliance assessments, DPA reviews, and data subject request management.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/privacy-compliance.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Privacy Compliance", "description": "Multi-regulation privacy compliance navigator (GDPR, CCPA, LGPD, POPIA, PIPEDA, PDPA, Privacy Act AU, PIPL, UK GDPR). Use when you need to know which privacy laws apply to an organization and which practices are missing, to log data subject requests and track their deadlines, or to review a DPA.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/privacy-compliance.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Privacy Compliance</h1>
-    <p class="page-subtitle">Multi-regulation privacy compliance navigator. Use for GDPR, CCPA, LGPD, POPIA, PIPEDA, PDPA, Privacy Act, PIPL, UK GDPR compliance assessments, DPA reviews, and data subject request management.</p>
+    <p class="page-subtitle">Multi-regulation privacy compliance navigator (GDPR, CCPA, LGPD, POPIA, PIPEDA, PDPA, Privacy Act AU, PIPL, UK GDPR). Use when you need to know which privacy laws apply to an organization and which practices are missing, to log data subject requests and track their deadlines, or to review a DPA.</p>
     <div class="badge-bar"><span class="badge badge-domain">Legal</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">privacy</span><span class="tag">gdpr</span><span class="tag">ccpa</span><span class="tag">data-protection</span><span class="tag">compliance</span></div>
   </div>
@@ -393,17 +395,17 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Privacy Compliance (Legal domain).
 
-Multi-regulation privacy compliance navigator. Use for GDPR, CCPA, LGPD, POPIA, PIPEDA, PDPA, Privacy Act, PIPL, UK GDPR compliance assessments, DPA reviews, and data subject request management.
+Multi-regulation privacy compliance navigator (GDPR, CCPA, LGPD, POPIA, PIPEDA, PDPA, Privacy Act AU, PIPL, UK GDPR). Use when you need to know which privacy laws apply to an organization and which practices are missing, to log data subject requests and track their deadlines, or to review a DPA.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Tools and guidance for multi-regulation privacy co
 
 ## Your Key Capabilities
 - Privacy Regulation Checker
+- Exit codes
 - DSR Tracker
 - Global Privacy Regulations
 - DPA Review Checklist
 - DSR Handling Guide
-- Regulation Applicability Assessment
 
 ## How to Help
 When the user asks for help in this domain:
@@ -423,17 +425,17 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Privacy Compliance (Legal domain).
 
-Multi-regulation privacy compliance navigator. Use for GDPR, CCPA, LGPD, POPIA, PIPEDA, PDPA, Privacy Act, PIPL, UK GDPR compliance assessments, DPA reviews, and data subject request management.
+Multi-regulation privacy compliance navigator (GDPR, CCPA, LGPD, POPIA, PIPEDA, PDPA, Privacy Act AU, PIPL, UK GDPR). Use when you need to know which privacy laws apply to an organization and which practices are missing, to log data subject requests and track their deadlines, or to review a DPA.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Tools and guidance for multi-regulation privacy co
 
 ## Your Key Capabilities
 - Privacy Regulation Checker
+- Exit codes
 - DSR Tracker
 - Global Privacy Regulations
 - DPA Review Checklist
 - DSR Handling Guide
-- Regulation Applicability Assessment
 
 ## How to Help
 When the user asks for help in this domain:
@@ -503,14 +505,14 @@ Determines which privacy regulations apply to an organization based on its locat
 
 ```bash
 # Basic check — organization in Germany processing EU and US data
-python scripts/privacy_regulation_checker.py \
+python3 scripts/privacy_regulation_checker.py \
   --org-location DE \
   --data-subjects EU,US \
   --data-types personal,sensitive,financial \
   --processing-activities marketing,analytics,hr
 
 # JSON output for integration
-python scripts/privacy_regulation_checker.py \
+python3 scripts/privacy_regulation_checker.py \
   --org-location SG \
   --data-subjects SG,AU,CN \
   --data-types personal,health \
@@ -518,7 +520,7 @@ python scripts/privacy_regulation_checker.py \
   --json
 
 # Include gap analysis against current practices
-python scripts/privacy_regulation_checker.py \
+python3 scripts/privacy_regulation_checker.py \
   --org-location US-CA \
   --data-subjects EU,US,BR \
   --data-types personal,biometric \
@@ -526,18 +528,31 @@ python scripts/privacy_regulation_checker.py \
   --current-practices consent_mechanism,breach_process,retention_policy
 ```
 
-**Determines:**
-- Which of 9 regulations apply based on territorial scope rules
-- Key obligations per applicable regulation
-- Data subject rights required per regulation
-- Response timelines per regulation
-- Gap analysis when current practices are provided
+Input: flags, or a JSON profile as the positional argument (`assets/flawed_profile.json` shows the keys). Flags override the profile. Unknown locations, data types, activities or practices are rejected (exit 2) rather than silently ignored.
 
-**Output:**
-- Applicable regulations list with confidence level
-- Per-regulation obligations matrix
-- Gap analysis with risk ratings
-- Recommended priority actions
+Real output (`python3 scripts/privacy_regulation_checker.py assets/flawed_profile.json`, excerpt):
+
+```
+PRIVACY REGULATION CHECK: org in US-CA, subjects in EU, US, BR; read 2 data type(s), 2 activity(ies)
+...
+GAPS (risk = how many applicable regulations require it; internal heuristic)
+  [CRITICAL] Breach notification process: MISSING, required by GDPR (EU), CCPA/CPRA (California), LGPD (Brazil)
+    Fix: Write a breach runbook: triage owner, 72-hour regulator clock (GDPR/UK GDPR/PDPA) and a notification template
+...
+FIX 8 gap(s)
+```
+
+Without `--current-practices` the tool prints the obligations matrix only and says the gap analysis was not run. Scope thresholds (CCPA revenue, AU turnover) are not tested; each regulation prints its &quot;Verify scope&quot; line. Penalty and deadline figures are statutory summaries to verify against current law.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no gaps (checker) / no overdue requests (tracker), or an obligations-only run |
+| 1 | Findings: gaps found (checker) / overdue requests (tracker `list`, `dashboard`) |
+| 2 | Unusable input: unknown code or practice, unreadable or wrong-shape JSON, missing data file, unknown request id, bad email, extension not allowed |
+
+Both tools accept `--format text|json` (`--json` is an alias) and end text output with a verdict line.
 
 ---
 
@@ -547,30 +562,42 @@ Manages Data Subject Request lifecycle across multiple regulations with deadline
 
 ```bash
 # Add a new GDPR access request
-python scripts/dsr_tracker.py add \
+python3 scripts/dsr_tracker.py add \
   --type access --regulation gdpr \
   --subject &quot;Jane Smith&quot; --email &quot;jane@example.com&quot;
 
 # Add CCPA deletion request
-python scripts/dsr_tracker.py add \
+python3 scripts/dsr_tracker.py add \
   --type deletion --regulation ccpa \
   --subject &quot;John Doe&quot; --email &quot;john@example.com&quot;
 
 # List all open requests
-python scripts/dsr_tracker.py list
+python3 scripts/dsr_tracker.py list
 
 # List overdue requests only
-python scripts/dsr_tracker.py list --overdue
+python3 scripts/dsr_tracker.py list --overdue
 
 # Update request status
-python scripts/dsr_tracker.py update --id DSR-0001 --status verified
+python3 scripts/dsr_tracker.py update --id DSR-0001 --status verified
 
 # Dashboard view with time remaining
-python scripts/dsr_tracker.py dashboard
+python3 scripts/dsr_tracker.py dashboard
 
-# Export as JSON
-python scripts/dsr_tracker.py dashboard --json
+# Export as JSON; --today pins the clock for repeatable runs
+python3 scripts/dsr_tracker.py dashboard --format json --today 2026-12-03
 ```
+
+Real output (`python3 scripts/dsr_tracker.py dashboard --data-file assets/flawed_dsr.json --today 2026-12-03`, excerpt):
+
+```
+DSR DASHBOARD as of 2026-12-03: read 4 request(s), 4 open
+  Overdue: 2   Urgent (&lt;=7d): 1   Completed: 0   Denied: 0
+OVERDUE DSR-0001 access (GDPR) for Ana Rivera: due 2026-10-20, 44 day(s) late, status processing
+  Fix: Answer Ana Rivera today, then run: dsr_tracker.py update --id DSR-0001 --status completed ...
+FIX 2 overdue
+```
+
+The data file (default `dsr_requests.json` in the current directory) is created by `add`; `list`, `dashboard` and `update` need it to exist. The tracker stores personal data (names, emails): keep the file access-controlled and delete it per your retention policy. `update --status extended` is refused when the regulation has no extension or the initial period has already passed.
 
 **Supported Request Types:**
 
@@ -585,7 +612,7 @@ python scripts/dsr_tracker.py dashboard --json
 | Automated Decision Opt-Out | Art. 22 | §1798.185 | Art. 20 |
 | Withdraw Consent | Art. 7(3) | — | Art. 18(IX) |
 
-**Deadline Calculation:**
+**Deadline Calculation** (each request records its basis: &quot;statutory&quot; or &quot;heuristic&quot;; POPIA, Privacy Act AU and PIPL set only &quot;reasonable/timely&quot;, so their day counts are internal heuristics):
 
 | Regulation | Initial Deadline | Extension | Extension Deadline |
 |-----------|-----------------|-----------|-------------------|
@@ -650,7 +677,7 @@ Step 1: Identify organization parameters
         → Location, data subjects, data types, processing activities
 
 Step 2: Run regulation checker
-        → python scripts/privacy_regulation_checker.py --org-location [LOC] ...
+        → python3 scripts/privacy_regulation_checker.py --org-location [LOC] ...
 
 Step 3: Review applicable regulations and obligations
         → Prioritize by risk (penalties, data volume, enforcement activity)
@@ -666,23 +693,23 @@ Step 5: Build remediation roadmap
 
 ```
 Step 1: Receive and log request
-        → python scripts/dsr_tracker.py add --type [type] --regulation [reg] ...
+        → python3 scripts/dsr_tracker.py add --type [type] --regulation [reg] ...
 
 Step 2: Verify identity (proportionate to sensitivity)
         → See references/dsr_handling_guide.md for methods
-        → python scripts/dsr_tracker.py update --id [ID] --status verified
+        → python3 scripts/dsr_tracker.py update --id [ID] --status verified
 
 Step 3: Gather data from all systems
-        → python scripts/dsr_tracker.py update --id [ID] --status processing
+        → python3 scripts/dsr_tracker.py update --id [ID] --status processing
 
 Step 4: Apply exemptions if applicable
         → Check references/dsr_handling_guide.md exemptions table
 
 Step 5: Prepare and send response within deadline
-        → python scripts/dsr_tracker.py update --id [ID] --status completed
+        → python3 scripts/dsr_tracker.py update --id [ID] --status completed
 
 Step 6: Monitor dashboard for overdue requests
-        → python scripts/dsr_tracker.py dashboard
+        → python3 scripts/dsr_tracker.py dashboard
 ```
 
 ### Workflow 3: DPA Review
@@ -709,7 +736,7 @@ Step 5: Document findings and negotiate amendments
 
 ```
 Step 1: Run regulation checker for full scope
-        → python scripts/privacy_regulation_checker.py [params]
+        → python3 scripts/privacy_regulation_checker.py [params]
 
 Step 2: Map overlapping obligations across regulations
         → Use references/global_privacy_regulations.md comparison matrix
@@ -788,12 +815,13 @@ Determines applicable privacy regulations and maps obligations based on organiza
 
 | Flag | Required | Description |
 |------|----------|-------------|
-| `--org-location &lt;code&gt;` | Yes | Organization headquarters (ISO country code, e.g., DE, US-CA, SG) |
-| `--data-subjects &lt;list&gt;` | Yes | Comma-separated locations of data subjects (EU, US, BR, ZA, CA, SG, AU, CN, UK) |
+| `--org-location &lt;code&gt;` | Yes (or profile) | Organization headquarters (ISO country code, e.g., DE, US-CA, SG) |
+| `--data-subjects &lt;list&gt;` | Yes | Comma-separated locations of data subjects (EU or an EU/EEA country code, US, US-CA, BR, ZA, CA, SG, AU, CN, UK/GB) |
 | `--data-types &lt;list&gt;` | Yes | Comma-separated data types (personal, sensitive, financial, health, biometric, children) |
 | `--processing-activities &lt;list&gt;` | Yes | Comma-separated activities (marketing, analytics, hr, ecommerce, profiling, healthcare, research) |
 | `--current-practices &lt;list&gt;` | No | Comma-separated current practices for gap analysis |
-| `--json` | No | Output in JSON format |
+| `--format text\|json` | No | Output format (`--json` alias) |
+| `&lt;profile.json&gt;` | No | Positional JSON profile; flags override it |
 
 ### dsr_tracker.py
 
@@ -815,7 +843,9 @@ Tracks Data Subject Request lifecycle with multi-regulation deadline calculation
 | `--id &lt;id&gt;` | Request ID (e.g., DSR-0001) |
 | `--status &lt;status&gt;` | Status: received, verified, processing, completed, denied, extended |
 | `--overdue` | Filter to overdue requests only |
-| `--json` | Output in JSON format |
+| `--format text\|json` | Output format (`--json` alias) |
+| `--today &lt;YYYY-MM-DD&gt;` | Treat this date as today (default: system date) |
+| `--note &lt;text&gt;` | Note stored with a status change |
 | `--data-file &lt;path&gt;` | Custom data file path (default: dsr_requests.json) |
 
 ---
@@ -844,7 +874,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Privacy Compliance&quot;**
-   - Description: &quot;Multi-regulation privacy compliance navigator. Use for GDPR, CCPA, LGPD, POPIA, PIPEDA, PDPA, Privacy Act, PIPL, UK GDPR compliance assessments, DPA reviews, and data subject request management.&quot;
+   - Description: &quot;Multi-regulation privacy compliance navigator (GDPR, CCPA, LGPD, POPIA, PIPEDA, PDPA, Privacy Act AU, PIPL, UK GDPR). Use when you need to know which privacy laws apply to an organization and which practices are missing, to log data subject requests and track their deadlines, or to review a DPA.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -909,14 +939,14 @@ Determines which privacy regulations apply to an organization based on its locat
 
 ```bash
 # Basic check — organization in Germany processing EU and US data
-python scripts/privacy_regulation_checker.py \
+python3 scripts/privacy_regulation_checker.py \
   --org-location DE \
   --data-subjects EU,US \
   --data-types personal,sensitive,financial \
   --processing-activities marketing,analytics,hr
 
 # JSON output for integration
-python scripts/privacy_regulation_checker.py \
+python3 scripts/privacy_regulation_checker.py \
   --org-location SG \
   --data-subjects SG,AU,CN \
   --data-types personal,health \
@@ -924,7 +954,7 @@ python scripts/privacy_regulation_checker.py \
   --json
 
 # Include gap analysis against current practices
-python scripts/privacy_regulation_checker.py \
+python3 scripts/privacy_regulation_checker.py \
   --org-location US-CA \
   --data-subjects EU,US,BR \
   --data-types personal,biometric \
@@ -932,18 +962,31 @@ python scripts/privacy_regulation_checker.py \
   --current-practices consent_mechanism,breach_process,retention_policy
 ```
 
-**Determines:**
-- Which of 9 regulations apply based on territorial scope rules
-- Key obligations per applicable regulation
-- Data subject rights required per regulation
-- Response timelines per regulation
-- Gap analysis when current practices are provided
+Input: flags, or a JSON profile as the positional argument (`assets/flawed_profile.json` shows the keys). Flags override the profile. Unknown locations, data types, activities or practices are rejected (exit 2) rather than silently ignored.
 
-**Output:**
-- Applicable regulations list with confidence level
-- Per-regulation obligations matrix
-- Gap analysis with risk ratings
-- Recommended priority actions
+Real output (`python3 scripts/privacy_regulation_checker.py assets/flawed_profile.json`, excerpt):
+
+```
+PRIVACY REGULATION CHECK: org in US-CA, subjects in EU, US, BR; read 2 data type(s), 2 activity(ies)
+...
+GAPS (risk = how many applicable regulations require it; internal heuristic)
+  [CRITICAL] Breach notification process: MISSING, required by GDPR (EU), CCPA/CPRA (California), LGPD (Brazil)
+    Fix: Write a breach runbook: triage owner, 72-hour regulator clock (GDPR/UK GDPR/PDPA) and a notification template
+...
+FIX 8 gap(s)
+```
+
+Without `--current-practices` the tool prints the obligations matrix only and says the gap analysis was not run. Scope thresholds (CCPA revenue, AU turnover) are not tested; each regulation prints its &quot;Verify scope&quot; line. Penalty and deadline figures are statutory summaries to verify against current law.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no gaps (checker) / no overdue requests (tracker), or an obligations-only run |
+| 1 | Findings: gaps found (checker) / overdue requests (tracker `list`, `dashboard`) |
+| 2 | Unusable input: unknown code or practice, unreadable or wrong-shape JSON, missing data file, unknown request id, bad email, extension not allowed |
+
+Both tools accept `--format text|json` (`--json` is an alias) and end text output with a verdict line.
 
 ---
 
@@ -953,30 +996,42 @@ Manages Data Subject Request lifecycle across multiple regulations with deadline
 
 ```bash
 # Add a new GDPR access request
-python scripts/dsr_tracker.py add \
+python3 scripts/dsr_tracker.py add \
   --type access --regulation gdpr \
   --subject &quot;Jane Smith&quot; --email &quot;jane@example.com&quot;
 
 # Add CCPA deletion request
-python scripts/dsr_tracker.py add \
+python3 scripts/dsr_tracker.py add \
   --type deletion --regulation ccpa \
   --subject &quot;John Doe&quot; --email &quot;john@example.com&quot;
 
 # List all open requests
-python scripts/dsr_tracker.py list
+python3 scripts/dsr_tracker.py list
 
 # List overdue requests only
-python scripts/dsr_tracker.py list --overdue
+python3 scripts/dsr_tracker.py list --overdue
 
 # Update request status
-python scripts/dsr_tracker.py update --id DSR-0001 --status verified
+python3 scripts/dsr_tracker.py update --id DSR-0001 --status verified
 
 # Dashboard view with time remaining
-python scripts/dsr_tracker.py dashboard
+python3 scripts/dsr_tracker.py dashboard
 
-# Export as JSON
-python scripts/dsr_tracker.py dashboard --json
+# Export as JSON; --today pins the clock for repeatable runs
+python3 scripts/dsr_tracker.py dashboard --format json --today 2026-12-03
 ```
+
+Real output (`python3 scripts/dsr_tracker.py dashboard --data-file assets/flawed_dsr.json --today 2026-12-03`, excerpt):
+
+```
+DSR DASHBOARD as of 2026-12-03: read 4 request(s), 4 open
+  Overdue: 2   Urgent (&lt;=7d): 1   Completed: 0   Denied: 0
+OVERDUE DSR-0001 access (GDPR) for Ana Rivera: due 2026-10-20, 44 day(s) late, status processing
+  Fix: Answer Ana Rivera today, then run: dsr_tracker.py update --id DSR-0001 --status completed ...
+FIX 2 overdue
+```
+
+The data file (default `dsr_requests.json` in the current directory) is created by `add`; `list`, `dashboard` and `update` need it to exist. The tracker stores personal data (names, emails): keep the file access-controlled and delete it per your retention policy. `update --status extended` is refused when the regulation has no extension or the initial period has already passed.
 
 **Supported Request Types:**
 
@@ -991,7 +1046,7 @@ python scripts/dsr_tracker.py dashboard --json
 | Automated Decision Opt-Out | Art. 22 | §1798.185 | Art. 20 |
 | Withdraw Consent | Art. 7(3) | — | Art. 18(IX) |
 
-**Deadline Calculation:**
+**Deadline Calculation** (each request records its basis: &quot;statutory&quot; or &quot;heuristic&quot;; POPIA, Privacy Act AU and PIPL set only &quot;reasonable/timely&quot;, so their day counts are internal heuristics):
 
 | Regulation | Initial Deadline | Extension | Extension Deadline |
 |-----------|-----------------|-----------|-------------------|
@@ -1056,7 +1111,7 @@ Step 1: Identify organization parameters
         → Location, data subjects, data types, processing activities
 
 Step 2: Run regulation checker
-        → python scripts/privacy_regulation_checker.py --org-location [LOC] ...
+        → python3 scripts/privacy_regulation_checker.py --org-location [LOC] ...
 
 Step 3: Review applicable regulations and obligations
         → Prioritize by risk (penalties, data volume, enforcement activity)
@@ -1072,23 +1127,23 @@ Step 5: Build remediation roadmap
 
 ```
 Step 1: Receive and log request
-        → python scripts/dsr_tracker.py add --type [type] --regulation [reg] ...
+        → python3 scripts/dsr_tracker.py add --type [type] --regulation [reg] ...
 
 Step 2: Verify identity (proportionate to sensitivity)
         → See references/dsr_handling_guide.md for methods
-        → python scripts/dsr_tracker.py update --id [ID] --status verified
+        → python3 scripts/dsr_tracker.py update --id [ID] --status verified
 
 Step 3: Gather data from all systems
-        → python scripts/dsr_tracker.py update --id [ID] --status processing
+        → python3 scripts/dsr_tracker.py update --id [ID] --status processing
 
 Step 4: Apply exemptions if applicable
         → Check references/dsr_handling_guide.md exemptions table
 
 Step 5: Prepare and send response within deadline
-        → python scripts/dsr_tracker.py update --id [ID] --status completed
+        → python3 scripts/dsr_tracker.py update --id [ID] --status completed
 
 Step 6: Monitor dashboard for overdue requests
-        → python scripts/dsr_tracker.py dashboard
+        → python3 scripts/dsr_tracker.py dashboard
 ```
 
 ### Workflow 3: DPA Review
@@ -1115,7 +1170,7 @@ Step 5: Document findings and negotiate amendments
 
 ```
 Step 1: Run regulation checker for full scope
-        → python scripts/privacy_regulation_checker.py [params]
+        → python3 scripts/privacy_regulation_checker.py [params]
 
 Step 2: Map overlapping obligations across regulations
         → Use references/global_privacy_regulations.md comparison matrix
@@ -1194,12 +1249,13 @@ Determines applicable privacy regulations and maps obligations based on organiza
 
 | Flag | Required | Description |
 |------|----------|-------------|
-| `--org-location &lt;code&gt;` | Yes | Organization headquarters (ISO country code, e.g., DE, US-CA, SG) |
-| `--data-subjects &lt;list&gt;` | Yes | Comma-separated locations of data subjects (EU, US, BR, ZA, CA, SG, AU, CN, UK) |
+| `--org-location &lt;code&gt;` | Yes (or profile) | Organization headquarters (ISO country code, e.g., DE, US-CA, SG) |
+| `--data-subjects &lt;list&gt;` | Yes | Comma-separated locations of data subjects (EU or an EU/EEA country code, US, US-CA, BR, ZA, CA, SG, AU, CN, UK/GB) |
 | `--data-types &lt;list&gt;` | Yes | Comma-separated data types (personal, sensitive, financial, health, biometric, children) |
 | `--processing-activities &lt;list&gt;` | Yes | Comma-separated activities (marketing, analytics, hr, ecommerce, profiling, healthcare, research) |
 | `--current-practices &lt;list&gt;` | No | Comma-separated current practices for gap analysis |
-| `--json` | No | Output in JSON format |
+| `--format text\|json` | No | Output format (`--json` alias) |
+| `&lt;profile.json&gt;` | No | Positional JSON profile; flags override it |
 
 ### dsr_tracker.py
 
@@ -1221,7 +1277,9 @@ Tracks Data Subject Request lifecycle with multi-regulation deadline calculation
 | `--id &lt;id&gt;` | Request ID (e.g., DSR-0001) |
 | `--status &lt;status&gt;` | Status: received, verified, processing, completed, denied, extended |
 | `--overdue` | Filter to overdue requests only |
-| `--json` | Output in JSON format |
+| `--format text\|json` | Output format (`--json` alias) |
+| `--today &lt;YYYY-MM-DD&gt;` | Treat this date as today (default: system date) |
+| `--note &lt;text&gt;` | Note stored with a status change |
 | `--data-file &lt;path&gt;` | Custom data file path (default: dsr_requests.json) |
 
 ---
@@ -1250,7 +1308,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Privacy Compliance&quot;**
-   - Description: &quot;Multi-regulation privacy compliance navigator. Use for GDPR, CCPA, LGPD, POPIA, PIPEDA, PDPA, Privacy Act, PIPL, UK GDPR compliance assessments, DPA reviews, and data subject request management.&quot;
+   - Description: &quot;Multi-regulation privacy compliance navigator (GDPR, CCPA, LGPD, POPIA, PIPEDA, PDPA, Privacy Act AU, PIPL, UK GDPR). Use when you need to know which privacy laws apply to an organization and which practices are missing, to log data subject requests and track their deadlines, or to review a DPA.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1311,7 +1369,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python legal/privacy-compliance/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Contract review assistant analyzing agreements against playbooks. GREEN/YELLOW/RED severity. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Data breach incident response with ENISA severity scoring, notification timelines, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk registers, and EDPB...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Generate templated responses for common legal inquiries with escalation detection. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Prepare structured briefings for meetings with legal relevance and track action items. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Adversarial verification for AI-generated legal content. Use when fact-checking legal documents,...</p></a></div>
+  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Scans a contract text file for risky clauses (uncapped liability, one-sided indemnity, broad IP...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Scores a personal data breach with the ENISA severity formula, lists the notification duties for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 DPIA toolkit: screens a processing description against the Art. 35(3) triggers and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Builds a legal meeting briefing from a meeting file, lists every unfilled section as a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Pattern-screens AI-generated legal text for out-of-range article numbers, guidance stated as...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/legal/privacy-compliance/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

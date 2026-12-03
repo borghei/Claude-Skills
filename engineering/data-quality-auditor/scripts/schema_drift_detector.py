@@ -62,11 +62,15 @@ def load_schema(path: Path) -> list[Column]:
     """
     data = json.loads(path.read_text())
     if isinstance(data, dict):
-        cols_raw = data.get("columns", [])
+        cols_raw = data.get("columns")
     else:
         cols_raw = data
+    if not isinstance(cols_raw, list) or not cols_raw:
+        raise ValueError(f"{path.name}: expected a non-empty column list or {{\"columns\": [...]}}")
     cols: list[Column] = []
     for i, c in enumerate(cols_raw):
+        if not isinstance(c, dict) or not c.get("name"):
+            raise ValueError(f"{path.name}: column {i + 1} has no 'name'")
         cols.append(Column(
             name=str(c.get("name", "")),
             type=str(c.get("type", "")).lower(),
@@ -149,13 +153,15 @@ def infer_schema_from_data(path: Path) -> list[Column]:
             rows = list(reader)
     elif suffix == ".json":
         data = json.loads(path.read_text())
-        rows = data if isinstance(data, list) else data.get("data", [])
+        rows = data if isinstance(data, list) else data.get("data", []) if isinstance(data, dict) else []
+        if not all(isinstance(r, dict) for r in rows):
+            raise ValueError("JSON must be a list of row objects")
     else:
         raise ValueError(f"Unsupported format: {suffix}")
     if not rows:
-        return []
+        raise ValueError("no rows to infer a schema from")
     cols: list[Column] = []
-    for i, col_name in enumerate(rows[0].keys()):
+    for i, col_name in enumerate(dict.fromkeys(k for r in rows for k in r)):
         values = [r.get(col_name) for r in rows]
         nullable = any(v in (None, "", "null") for v in values)
         # type inference
@@ -176,9 +182,9 @@ def infer_schema_from_data(path: Path) -> list[Column]:
     return cols
 
 
-def render_markdown(findings: list[DriftFinding], min_sev: str) -> str:
+def render_markdown(findings: list[DriftFinding], min_sev: str, nb: int = 0, nc: int = 0) -> str:
     rel = [f for f in findings if SEVERITY_LEVEL[f.severity] >= SEVERITY_LEVEL[min_sev]]
-    out = ["# Schema Drift Report", ""]
+    out = ["# Schema Drift Report", "", f"Read {nb} baseline columns and {nc} current columns.", ""]
     out.append(f"_Total drift findings (>= {min_sev}): {len(rel)}_")
     out.append("")
     if not rel:
@@ -196,7 +202,7 @@ def render_markdown(findings: list[DriftFinding], min_sev: str) -> str:
         out.append("| Change | Column | Detail | Recommendation |")
         out.append("|--------|--------|--------|----------------|")
         for f in items:
-            out.append(f"| {f.change_type} | `{f.column}` | {f.detail} | {f.recommendation[:80]} |")
+            out.append(f"| {f.change_type} | `{f.column}` | {f.detail} | {f.recommendation} |")
         out.append("")
     return "\n".join(out)
 
@@ -213,17 +219,20 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--severity", choices=["info", "warning", "critical"], default="info")
     p.add_argument("--fail-on", choices=["info", "warning", "critical"], default="critical",
                    help="Exit 1 when any finding is at or above this severity (default: critical)")
-    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     p.add_argument("--output", help="Output file path")
     return p.parse_args()
 
 
 def main() -> int:
     args = parse_args()
+    if args.json:
+        args.format = "json"
     if args.snapshot:
         try:
             cols = infer_schema_from_data(Path(args.snapshot))
-        except (OSError, ValueError, AttributeError) as e:
+        except (OSError, ValueError, AttributeError, UnicodeDecodeError, csv.Error) as e:
             print(f"error: cannot snapshot {args.snapshot}: {e}", file=sys.stderr)
             return 2
         out = json.dumps({"columns": [asdict(c) for c in cols]}, indent=2)
@@ -241,31 +250,35 @@ def main() -> int:
     try:
         baseline = load_schema(Path(args.baseline))
         current = load_schema(Path(args.current))
-    except (OSError, ValueError, AttributeError, TypeError) as e:
+    except (OSError, ValueError, AttributeError, TypeError, UnicodeDecodeError) as e:
         print(f"error: cannot load schema: {e}", file=sys.stderr)
         return 2
 
     findings = diff_schemas(baseline, current)
+    gate = SEVERITY_LEVEL[args.fail_on]
+    blocking = [f for f in findings if SEVERITY_LEVEL[f.severity] >= gate]
+    verdict = (f"FIX {len(blocking)} drift finding(s) at or above {args.fail_on}" if blocking
+               else f"PASS no drift at or above {args.fail_on}")
 
     if args.format == "json":
         out = json.dumps(
             {
                 "baseline_column_count": len(baseline),
                 "current_column_count": len(current),
+                "verdict": verdict,
                 "findings": [asdict(f) for f in findings],
             },
             indent=2,
         )
     else:
-        out = render_markdown(findings, args.severity)
+        out = render_markdown(findings, args.severity, len(baseline), len(current)) + "\n\n" + verdict
 
     if args.output:
         Path(args.output).write_text(out)
         print(f"wrote {args.output}", file=sys.stderr)
     else:
         print(out)
-    gate = SEVERITY_LEVEL[args.fail_on]
-    return 1 if any(SEVERITY_LEVEL[f.severity] >= gate for f in findings) else 0
+    return 1 if blocking else 0
 
 
 if __name__ == "__main__":

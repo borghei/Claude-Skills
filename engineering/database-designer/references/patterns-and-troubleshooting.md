@@ -38,10 +38,10 @@ output, or checking work against the quality bar.
 
 ## Success Criteria
 
-- Schema analysis detects 90%+ of normalization violations (1NF through BCNF) when provided complete DDL input
-- Index recommendations reduce query execution time by 40%+ for analyzed query patterns (measured via EXPLAIN ANALYZE before/after)
+- Schema analysis flags the normalization and design issues its rules cover (heuristic name/type checks; not a complete 1NF-BCNF proof) when provided complete DDL input
+- Index recommendations are candidates only; confirm each with EXPLAIN ANALYZE before/after on real data (the tool reports no estimated speedup)
 - Migration scripts execute with zero data loss and include verified rollback for every forward step
 - ERD generation produces valid Mermaid diagrams that render correctly for schemas with up to 50 tables
-- Redundant index detection identifies 95%+ of duplicate and overlapping indexes with less than 5% false positive rate
+- Redundant index detection reports exact-duplicate and prefix-overlapping indexes; review each finding before dropping anything
 - Zero-downtime migrations maintain full application availability during schema changes on tables with 10M+ rows
 - Generated SQL statements are syntactically valid and compatible with PostgreSQL 14+ and MySQL 8.0+

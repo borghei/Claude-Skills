@@ -15,6 +15,7 @@ Usage:
 
 import argparse
 import json
+import re
 import sys
 from collections import OrderedDict
 from datetime import date
@@ -63,6 +64,9 @@ def read_input(args):
             sys.exit(2)
     except OSError as e:
         print(f"Error: cannot read {args.file}: {e.strerror}", file=sys.stderr)
+        sys.exit(2)
+    except UnicodeDecodeError:
+        print("Error: input is not UTF-8 text.", file=sys.stderr)
         sys.exit(2)
     except json.JSONDecodeError:
         print("Error: input is not JSON. Pipe it through 'commit_parser.py --json' first.", file=sys.stderr)
@@ -265,8 +269,9 @@ def main():
         description="Format parsed conventional commits into Keep a Changelog markdown.",
         epilog="Reads JSON output from commit_parser.py via stdin or --file.",
     )
+    parser.add_argument("input", nargs="?", help="Input file (same as --file)")
     parser.add_argument(
-        "--file", "-f",
+        "--file", "-f", "--input",
         help="Path to JSON file from commit_parser.py (default: read from stdin)",
     )
     parser.add_argument(
@@ -288,9 +293,16 @@ def main():
     )
     parser.add_argument(
         "--format",
+        choices=["text", "json", "keepachangelog", "github"],
+        default="text",
+        help="text (Keep a Changelog markdown, default) or json; "
+             "keepachangelog and github are accepted for backwards compatibility",
+    )
+    parser.add_argument(
+        "--style",
         choices=["keepachangelog", "github"],
-        default="keepachangelog",
-        help="Output format (default: keepachangelog)",
+        default=None,
+        help="Markdown style (default: keepachangelog)",
     )
     parser.add_argument(
         "--unreleased",
@@ -316,7 +328,7 @@ def main():
         "--json", "-j",
         action="store_true",
         dest="json_output",
-        help="Output as JSON instead of markdown",
+        help="Alias for --format json",
     )
     parser.add_argument(
         "--indent",
@@ -326,12 +338,22 @@ def main():
     )
 
     args = parser.parse_args()
+    if args.input and not args.file:
+        args.file = args.input
 
     data = read_input(args)
     commits = extract_commits(data)
 
-    if not commits:
-        print("Warning: No commits found in input.", file=sys.stderr)
+    if not isinstance(commits, list) or not commits:
+        print("Error: no commits in the input, nothing to render.", file=sys.stderr)
+        sys.exit(2)
+    for i, c in enumerate(commits):
+        if not isinstance(c, dict) or not c.get("description") or not c.get("type"):
+            print(f"Error: commit #{i + 1} lacks 'type' or 'description'; "
+                  "input must be commit_parser.py --json output.", file=sys.stderr)
+            sys.exit(2)
+    style = args.style or (args.format if args.format in ("keepachangelog", "github") else "keepachangelog")
+    as_json = args.json_output or args.format == "json"
 
     # Determine version
     release_date = args.date or date.today().isoformat()
@@ -340,13 +362,20 @@ def main():
         version = "Unreleased"
     elif args.auto_version:
         bump_level = determine_bump(commits)
+        if not re.fullmatch(r"v?\d+\.\d+\.\d+", args.auto_version):
+            print(f"Error: --auto-version '{args.auto_version}' is not MAJOR.MINOR.PATCH.", file=sys.stderr)
+            sys.exit(2)
         version = bump_version(args.auto_version, bump_level)
+        if bump_level == "none":
+            print("Note: no feat/fix/perf/security/refactor/breaking commits; version left at "
+                  f"{version}.", file=sys.stderr)
         if not args.previous_version:
             args.previous_version = args.auto_version.lstrip("v")
     elif args.version:
         version = args.version
     else:
         version = "Unreleased"
+        print("Note: no --version/--auto-version given; rendering as [Unreleased].", file=sys.stderr)
 
     repo_url = args.repo_url.rstrip("/") if args.repo_url else None
 
@@ -355,13 +384,17 @@ def main():
 
     stats = data.get("stats") if isinstance(data, dict) else None
 
-    if args.json_output:
+    omitted = sum(1 for c in commits if c.get("type") not in TYPE_TO_SECTION and not c.get("breaking"))
+    if omitted:
+        print(f"Note: {omitted} commit(s) of type docs/test/build/ci/chore left out of the changelog.",
+              file=sys.stderr)
+    if as_json:
         output = build_json_output(version, release_date, sections, stats)
         if args.auto_version:
             output["bump_level"] = determine_bump(commits)
             output["previous_version"] = args.auto_version
         print(json.dumps(output, indent=args.indent, default=str))
-    elif args.format == "github":
+    elif style == "github":
         print(render_github_release(
             version, sections,
             repo_url=repo_url,

@@ -14,7 +14,7 @@
         "mission_clarity": 4,
         "autonomy": 3,
         "support": 3,
-        "sustainable_pace": 2
+        "sustainable_pace": 3
       }
     },
     {
@@ -23,11 +23,11 @@
         "psychological_safety": 3,
         "delivery_pace": 4,
         "code_quality": 3,
-        "learning": 2,
+        "learning": 3,
         "collaboration": 4,
         "fun": 3,
         "mission_clarity": 3,
-        "autonomy": 2,
+        "autonomy": 3,
         "support": 4,
         "sustainable_pace": 3
       }
@@ -44,7 +44,7 @@
         "mission_clarity": 5,
         "autonomy": 4,
         "support": 3,
-        "sustainable_pace": 2
+        "sustainable_pace": 3
       }
     }
   ]

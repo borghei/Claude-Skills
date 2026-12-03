@@ -40,7 +40,32 @@ def load_spec(spec_path: str) -> dict:
     if not isinstance(spec, dict) or ("openapi" not in spec and "swagger" not in spec):
         print("Error: file does not appear to be an OpenAPI or Swagger spec", file=sys.stderr)
         sys.exit(2)
+    _check_structure(spec)
     return spec
+
+
+def _check_structure(spec: dict) -> None:
+    """Exit 2 with one line when paths/operations/responses are not objects."""
+    def bad(where):
+        print(f"Error: malformed spec: {where} must be an object", file=sys.stderr)
+        sys.exit(2)
+    paths = spec.get("paths", {})
+    if not isinstance(paths, dict):
+        bad("paths")
+    for p, item in paths.items():
+        if not isinstance(item, dict):
+            bad(f"paths[{p}]")
+        for m, op in item.items():
+            if m not in ("get", "post", "put", "patch", "delete", "head", "options"):
+                continue
+            if not isinstance(op, dict):
+                bad(f"paths[{p}].{m}")
+            resps = op.get("responses", {})
+            if not isinstance(resps, dict):
+                bad(f"paths[{p}].{m}.responses")
+            for s, r in resps.items():
+                if not isinstance(r, dict):
+                    bad(f"paths[{p}].{m}.responses[{s}]")
 
 
 def extract_endpoints(spec: dict) -> list:
@@ -427,13 +452,11 @@ def main():
         default=None,
         help="Output directory for generated test files (default: stdout preview)",
     )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="json_output",
-        help="Output generation report as JSON",
-    )
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", dest="json_output", help="Alias for --format json")
     args = parser.parse_args()
+    if args.format == "json":
+        args.json_output = True
 
     spec = load_spec(args.spec)
     endpoints = extract_endpoints(spec)
@@ -452,12 +475,17 @@ def main():
     # Write files or preview
     if args.output:
         out_dir = Path(args.output)
-        out_dir.mkdir(parents=True, exist_ok=True)
-        for filename, content in files.items():
-            filepath = out_dir / filename
-            filepath.write_text(content, encoding="utf-8")
+        try:
+            out_dir.mkdir(parents=True, exist_ok=True)
+            for filename, content in files.items():
+                filepath = out_dir / filename
+                filepath.write_text(content, encoding="utf-8")
+        except OSError as e:
+            print(f"Error: cannot write to output directory {args.output}: {e.strerror or e}", file=sys.stderr)
+            sys.exit(2)
 
     if args.json_output:
+        report["verdict"] = "PASS"
         print(json.dumps(report, indent=2))
     else:
         print(f"=== API Test Generator Report ===")
@@ -468,6 +496,7 @@ def main():
         print(f"  Mutation (POST+): {report['mutation_endpoints']}")
         print(f"Files generated:    {report['files_generated']}")
         print(f"Total test cases:   {report['total_test_cases']}")
+        print("PASS: skeletons generated; replace every TODO with a body assertion before trusting them")
         print()
         if args.output:
             print(f"Output directory: {args.output}")

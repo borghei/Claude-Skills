@@ -1,0 +1,379 @@
+{
+ "team": "Payments Platform",
+ "as_of": "2026-09-21",
+ "period": {
+  "start": "2026-08-03",
+  "end": "2026-08-31"
+ },
+ "prs": [
+  {
+   "id": "H-1",
+   "author_type": "human",
+   "state": "merged",
+   "opened_at": "2026-08-04T09:00:00Z",
+   "first_review_at": "2026-08-04T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 30,
+   "merged_at": "2026-08-05T09:00:00Z"
+  },
+  {
+   "id": "H-2",
+   "author_type": "human",
+   "state": "merged",
+   "opened_at": "2026-08-05T09:00:00Z",
+   "first_review_at": "2026-08-05T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 30,
+   "merged_at": "2026-08-06T09:00:00Z"
+  },
+  {
+   "id": "H-3",
+   "author_type": "human",
+   "state": "merged",
+   "opened_at": "2026-08-06T09:00:00Z",
+   "first_review_at": "2026-08-06T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 30,
+   "merged_at": "2026-08-07T09:00:00Z"
+  },
+  {
+   "id": "H-4",
+   "author_type": "human",
+   "state": "merged",
+   "opened_at": "2026-08-07T09:00:00Z",
+   "first_review_at": "2026-08-07T12:00:00Z",
+   "changes_requested": 1,
+   "review_minutes": 30,
+   "merged_at": "2026-08-08T09:00:00Z"
+  },
+  {
+   "id": "H-5",
+   "author_type": "human",
+   "state": "merged",
+   "opened_at": "2026-08-08T09:00:00Z",
+   "first_review_at": "2026-08-08T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 30,
+   "merged_at": "2026-08-09T09:00:00Z"
+  },
+  {
+   "id": "H-6",
+   "author_type": "human",
+   "state": "merged",
+   "opened_at": "2026-08-09T09:00:00Z",
+   "first_review_at": "2026-08-09T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 30,
+   "merged_at": "2026-08-10T09:00:00Z"
+  },
+  {
+   "id": "H-7",
+   "author_type": "human",
+   "state": "merged",
+   "opened_at": "2026-08-10T09:00:00Z",
+   "first_review_at": "2026-08-10T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 30,
+   "merged_at": "2026-08-11T09:00:00Z"
+  },
+  {
+   "id": "H-8",
+   "author_type": "human",
+   "state": "merged",
+   "opened_at": "2026-08-11T09:00:00Z",
+   "first_review_at": "2026-08-11T12:00:00Z",
+   "changes_requested": 1,
+   "review_minutes": 30,
+   "merged_at": "2026-08-12T09:00:00Z"
+  },
+  {
+   "id": "H-9",
+   "author_type": "human",
+   "state": "merged",
+   "opened_at": "2026-08-12T09:00:00Z",
+   "first_review_at": "2026-08-12T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 30,
+   "merged_at": "2026-08-13T09:00:00Z"
+  },
+  {
+   "id": "H-10",
+   "author_type": "human",
+   "state": "merged",
+   "opened_at": "2026-08-13T09:00:00Z",
+   "first_review_at": "2026-08-13T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 30,
+   "merged_at": "2026-08-14T09:00:00Z"
+  },
+  {
+   "id": "H-11",
+   "author_type": "human",
+   "state": "merged",
+   "opened_at": "2026-08-14T09:00:00Z",
+   "first_review_at": "2026-08-14T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 30,
+   "merged_at": "2026-08-15T09:00:00Z"
+  },
+  {
+   "id": "H-12",
+   "author_type": "human",
+   "state": "merged",
+   "opened_at": "2026-08-15T09:00:00Z",
+   "first_review_at": "2026-08-15T12:00:00Z",
+   "changes_requested": 1,
+   "review_minutes": 30,
+   "merged_at": "2026-08-16T09:00:00Z"
+  },
+  {
+   "id": "H-13",
+   "author_type": "human",
+   "state": "closed",
+   "opened_at": "2026-08-16T09:00:00Z",
+   "first_review_at": "2026-08-16T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 30
+  },
+  {
+   "id": "A-1",
+   "author_type": "agent",
+   "state": "merged",
+   "opened_at": "2026-08-04T09:00:00Z",
+   "first_review_at": "2026-08-04T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 28,
+   "merged_at": "2026-08-05T09:00:00Z"
+  },
+  {
+   "id": "A-2",
+   "author_type": "agent",
+   "state": "merged",
+   "opened_at": "2026-08-05T09:00:00Z",
+   "first_review_at": "2026-08-05T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 28,
+   "merged_at": "2026-08-06T09:00:00Z"
+  },
+  {
+   "id": "A-3",
+   "author_type": "agent",
+   "state": "merged",
+   "opened_at": "2026-08-06T09:00:00Z",
+   "first_review_at": "2026-08-06T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 28,
+   "merged_at": "2026-08-07T09:00:00Z"
+  },
+  {
+   "id": "A-4",
+   "author_type": "agent",
+   "state": "merged",
+   "opened_at": "2026-08-07T09:00:00Z",
+   "first_review_at": "2026-08-07T12:00:00Z",
+   "changes_requested": 1,
+   "review_minutes": 28,
+   "merged_at": "2026-08-08T09:00:00Z"
+  },
+  {
+   "id": "A-5",
+   "author_type": "agent",
+   "state": "merged",
+   "opened_at": "2026-08-08T09:00:00Z",
+   "first_review_at": "2026-08-08T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 28,
+   "merged_at": "2026-08-09T09:00:00Z"
+  },
+  {
+   "id": "A-6",
+   "author_type": "agent",
+   "state": "merged",
+   "opened_at": "2026-08-09T09:00:00Z",
+   "first_review_at": "2026-08-09T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 28,
+   "merged_at": "2026-08-10T09:00:00Z"
+  },
+  {
+   "id": "A-7",
+   "author_type": "agent",
+   "state": "merged",
+   "opened_at": "2026-08-10T09:00:00Z",
+   "first_review_at": "2026-08-10T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 28,
+   "merged_at": "2026-08-11T09:00:00Z"
+  },
+  {
+   "id": "A-8",
+   "author_type": "agent",
+   "state": "merged",
+   "opened_at": "2026-08-11T09:00:00Z",
+   "first_review_at": "2026-08-11T12:00:00Z",
+   "changes_requested": 1,
+   "review_minutes": 28,
+   "merged_at": "2026-08-12T09:00:00Z"
+  },
+  {
+   "id": "A-9",
+   "author_type": "agent",
+   "state": "merged",
+   "opened_at": "2026-08-12T09:00:00Z",
+   "first_review_at": "2026-08-12T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 28,
+   "merged_at": "2026-08-13T09:00:00Z"
+  },
+  {
+   "id": "A-10",
+   "author_type": "agent",
+   "state": "merged",
+   "opened_at": "2026-08-13T09:00:00Z",
+   "first_review_at": "2026-08-13T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 28,
+   "merged_at": "2026-08-14T09:00:00Z"
+  },
+  {
+   "id": "A-11",
+   "author_type": "agent",
+   "state": "merged",
+   "opened_at": "2026-08-14T09:00:00Z",
+   "first_review_at": "2026-08-14T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 28,
+   "merged_at": "2026-08-15T09:00:00Z"
+  },
+  {
+   "id": "A-12",
+   "author_type": "agent",
+   "state": "merged",
+   "opened_at": "2026-08-15T09:00:00Z",
+   "first_review_at": "2026-08-15T12:00:00Z",
+   "changes_requested": 1,
+   "review_minutes": 28,
+   "merged_at": "2026-08-16T09:00:00Z"
+  },
+  {
+   "id": "A-13",
+   "author_type": "agent",
+   "state": "closed",
+   "opened_at": "2026-08-16T09:00:00Z",
+   "first_review_at": "2026-08-16T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 30
+  },
+  {
+   "id": "H-14",
+   "author_type": "human",
+   "state": "merged",
+   "opened_at": "2026-08-17T09:00:00Z",
+   "first_review_at": "2026-08-17T12:00:00Z",
+   "changes_requested": 0,
+   "review_minutes": 30,
+   "merged_at": "2026-08-18T09:00:00Z",
+   "fix_of": "H-3"
+  }
+ ],
+ "deployments": [
+  {
+   "id": "D-1",
+   "at": "2026-08-06T10:00:00Z",
+   "prs": [
+    "H-1"
+   ],
+   "failed": false,
+   "unplanned": false
+  },
+  {
+   "id": "D-2",
+   "at": "2026-08-07T10:00:00Z",
+   "prs": [
+    "A-2"
+   ],
+   "failed": false,
+   "unplanned": false
+  },
+  {
+   "id": "D-3",
+   "at": "2026-08-08T10:00:00Z",
+   "prs": [
+    "H-3"
+   ],
+   "failed": true,
+   "unplanned": true,
+   "recovered_at": "2026-08-08T12:00:00Z"
+  },
+  {
+   "id": "D-4",
+   "at": "2026-08-09T10:00:00Z",
+   "prs": [
+    "A-4"
+   ],
+   "failed": false,
+   "unplanned": false
+  },
+  {
+   "id": "D-5",
+   "at": "2026-08-10T10:00:00Z",
+   "prs": [
+    "H-5"
+   ],
+   "failed": false,
+   "unplanned": false
+  },
+  {
+   "id": "D-6",
+   "at": "2026-08-11T10:00:00Z",
+   "prs": [
+    "A-6"
+   ],
+   "failed": false,
+   "unplanned": false
+  },
+  {
+   "id": "D-7",
+   "at": "2026-08-12T10:00:00Z",
+   "prs": [
+    "H-7"
+   ],
+   "failed": false,
+   "unplanned": false
+  },
+  {
+   "id": "D-8",
+   "at": "2026-08-13T10:00:00Z",
+   "prs": [
+    "A-8"
+   ],
+   "failed": false,
+   "unplanned": false
+  },
+  {
+   "id": "D-9",
+   "at": "2026-08-14T10:00:00Z",
+   "prs": [
+    "H-9"
+   ],
+   "failed": false,
+   "unplanned": false
+  },
+  {
+   "id": "D-10",
+   "at": "2026-08-15T10:00:00Z",
+   "prs": [
+    "A-10"
+   ],
+   "failed": false,
+   "unplanned": false
+  }
+ ],
+ "defects": [
+  {
+   "id": "BUG-1",
+   "found_in": "production",
+   "caused_by_pr": "H-5"
+  }
+ ]
+}

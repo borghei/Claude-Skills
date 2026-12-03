@@ -1,0 +1,5 @@
+{"product": "DataFlow Analytics", "market": "Mid-market SaaS product teams",
+ "average_contract_value": 12000, "target_arr": 2000000, "has_free_tier": true,
+ "product_complexity": "medium", "buyer_type": "technical", "has_community": false,
+ "launch_date": "2027-04-01", "win_rate_pct": 25, "mql_to_opp_pct": 20, "cost_per_mql": 90,
+ "motion": "marketing_led"}

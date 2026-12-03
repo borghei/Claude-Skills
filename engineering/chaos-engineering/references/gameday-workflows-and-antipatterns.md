@@ -77,7 +77,7 @@ See [gameday-playbook.md](gameday-playbook.md) for 12 scenario templates by doma
 ### Workflow: Plan a gameday
 
 1. Identify the scenario — "What happens if our primary region degrades?"
-2. Generate agenda with `scripts/gameday_planner.py --service search-api --duration 4h --scenarios region-failover,dep-outage,cache-flush`.
+2. Generate agenda with `scripts/gameday_planner.py --service search-api --duration half --scenarios az-degraded,dep-timeout,cache-flush`.
 3. Brief the team 2 days ahead.
 4. Rehearse the scenarios in staging.
 5. Run the gameday with full roster.

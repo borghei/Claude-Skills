@@ -1,0 +1,44 @@
+{
+  "next_id": 4,
+  "stakeholders": [
+    {
+      "id": 1,
+      "name": "Board of Directors",
+      "role": "Governance",
+      "influence": "high",
+      "interest": "high",
+      "frequency": "monthly",
+      "quadrant": "manage_closely",
+      "quadrant_label": "High Influence / High Interest",
+      "strategy": "Manage closely",
+      "notes": "",
+      "last_communication": "2026-11-20"
+    },
+    {
+      "id": 2,
+      "name": "Key customers",
+      "role": "Top 10 accounts",
+      "influence": "medium",
+      "interest": "high",
+      "frequency": "monthly",
+      "quadrant": "manage_closely",
+      "quadrant_label": "High Influence / High Interest",
+      "strategy": "Manage closely",
+      "notes": "",
+      "last_communication": "2026-11-25"
+    },
+    {
+      "id": 3,
+      "name": "Industry press",
+      "role": "",
+      "influence": "low",
+      "interest": "low",
+      "frequency": "quarterly",
+      "quadrant": "monitor",
+      "quadrant_label": "Low Influence / Low Interest",
+      "strategy": "Monitor",
+      "notes": "",
+      "last_communication": "2026-12-01"
+    }
+  ]
+}

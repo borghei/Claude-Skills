@@ -1,9 +1,11 @@
 ---
 name: paywall-upgrade-cro
 description: >
-  In-app paywall and upgrade screen optimization covering feature gate design,
-  usage limit UX, trial expiration flows, upgrade trigger timing, save offer
-  strategy, and ethical monetization patterns.
+  Audits in-app paywall and upgrade screens: checks trigger rules (cooldowns,
+  frequency caps, value-first timing), paywall copy (headline, CTA, decline text,
+  dark patterns) and upgrade-funnel drop-off from JSON files. Use when designing
+  or reviewing a paywall, feature gate, usage-limit or trial-expiration flow, or
+  when free-to-paid conversion is low.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -367,10 +369,12 @@ User cannot access the feature at all. Show the value clearly.
 
 ### Key Metrics
 
+Ranges below are rough heuristics, not sourced benchmarks. Replace them with your own baseline.
+
 | Metric | Formula | Benchmark |
 |--------|---------|-----------|
 | Paywall impression rate | Users who see paywall / Active users | Track, no universal benchmark |
-| Paywall CTR | Upgrade clicks / Paywall impressions | 5-15% |
+| Paywall CTR | Upgrade clicks / Paywall impressions | 5-15% (rough heuristic; use your own history) |
 | Upgrade completion rate | Completed upgrades / Upgrade clicks | 30-60% |
 | Free-to-paid conversion | Paid users / Total free users | 2-5% for freemium, 15-30% for trial |
 | Revenue per user (ARPU) | Total revenue / Active users | Segment-dependent |
@@ -421,47 +425,51 @@ User cannot access the feature at all. Show the value clearly.
 
 ## Tool Reference
 
+All three tools read a JSON file (or `-` for stdin), accept `--format text|json` (`--json` is an alias), and use the exit codes below. Sample inputs are in `assets/`.
+
+| Exit | Meaning |
+|------|---------|
+| 0 | No findings |
+| 1 | Findings to act on (each quotes the input, names the rule, gives a fix) |
+| 2 | Unusable input: missing, empty, invalid JSON or wrong shape (one-line `ERROR:` on stderr) |
+
+Thresholds are internal heuristics and are labelled as such in the output; none is a published benchmark. Fields you leave out are reported as "not set", never assumed.
+
 ### 1. paywall_trigger_auditor.py
 
-Audits paywall trigger configuration for timing, frequency, and coverage issues. Reads a JSON file of trigger rules and user event data, then flags misconfigured triggers, missing cooldowns, and dark-pattern risks.
+Input: `{"triggers": [{"id", "type", "timing", "cooldown_days", "max_per_month", "max_per_session", "has_escape_hatch", "fires_before_activation", "fires_during_active_task", "decline_text"}]}`.
 
 ```bash
-python scripts/paywall_trigger_auditor.py triggers.json --format text
-python scripts/paywall_trigger_auditor.py triggers.json --format json
+python3 scripts/paywall_trigger_auditor.py assets/flawed_triggers.json
 ```
-
-| Flag | Type | Description |
-|------|------|-------------|
-| `triggers.json` | positional | Path to JSON file with trigger rules and event data |
-| `--format` | optional | Output format: `text` (default) or `json` |
 
 ### 2. upgrade_funnel_analyzer.py
 
-Analyzes upgrade funnel step-by-step conversion from paywall impression through payment completion. Identifies the highest-drop steps, calculates stage-over-stage conversion, and benchmarks against industry targets.
+Input: `{"steps": [{"name", "users"}, ...], "avg_revenue_per_upgrade": 12, "period_days": 30}` (last two optional). Step names such as `Paywall Impression`, `Click`, `Plan Select`, `Payment Start`, `Complete` get a reference-range check; other names get conversion and drop-off only. Annual revenue is shown only when `period_days` is given.
 
 ```bash
-python scripts/upgrade_funnel_analyzer.py funnel.json --format text
-python scripts/upgrade_funnel_analyzer.py funnel.json --format json
+python3 scripts/upgrade_funnel_analyzer.py assets/flawed_funnel.json
 ```
-
-| Flag | Type | Description |
-|------|------|-------------|
-| `funnel.json` | positional | Path to JSON file with funnel step data |
-| `--format` | optional | Output format: `text` (default) or `json` |
 
 ### 3. paywall_copy_scorer.py
 
-Scores paywall screen copy against proven conversion patterns. Evaluates headline structure, benefit clarity, CTA strength, social proof presence, and dark-pattern risk. Outputs a 0-100 score with itemized feedback.
+Input: `{"headline", "benefits": [...], "cta", "social_proof", "escape_hatch", "price_display"}` plus optional `feature`, `plan`, `close_button_visible`, `has_countdown_timer`, `countdown_is_genuine`, `pre_selected_most_expensive`. It reports findings, not a numeric score.
 
 ```bash
-python scripts/paywall_copy_scorer.py copy.json --format text
-python scripts/paywall_copy_scorer.py copy.json --format json
+python3 scripts/paywall_copy_scorer.py assets/flawed_copy.json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `copy.json` | positional | Path to JSON file with paywall copy elements |
-| `--format` | optional | Output format: `text` (default) or `json` |
+Real output (excerpt):
+
+```
+Paywall copy check
+Read: headline, benefits, cta, social_proof, escape_hatch, price_display
+[ERROR] escape_hatch: No, I don't want to grow my business
+  Rule: Shame language in the decline text (dark pattern)
+  Fix: Replace with "Not now" or "Maybe later"
+...
+FIX 15 issues
+```
 
 ---
 
@@ -469,7 +477,7 @@ python scripts/paywall_copy_scorer.py copy.json --format json
 
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
-| Paywall CTR below 3% | Trigger fires before user reaches aha moment or copy is feature-focused instead of benefit-focused | Delay trigger until after activation event; rewrite headline to outcome-based messaging (lifts CTR up to 23% per Strava case study) |
+| Paywall CTR below 3% | Trigger fires before user reaches aha moment or copy is feature-focused instead of benefit-focused | Delay trigger until after activation event; rewrite headline to outcome-based messaging |
 | Upgrade completion below 20% | Too much friction in payment flow (redirects, missing payment methods, surprise charges) | Keep flow in-context (modal/slide-out), pre-fill known info, show price before payment step |
 | Post-upgrade churn above 15% | Value expectation mismatch -- paid experience does not match what the paywall promised | Audit feature access post-upgrade, add guided tour of newly unlocked features, align copy with actual capabilities |
 | Free-to-paid conversion below 1% | Paywall appears before value is delivered or free tier is too generous | Map activation events and ensure paywall only fires after aha moment; review free vs paid feature boundary |
@@ -487,7 +495,7 @@ python scripts/paywall_copy_scorer.py copy.json --format json
 - Post-upgrade 30-day retention exceeds 90% (churn below 10%)
 - Paywall annoyance signals (sub-1-second dismissals) decrease to below 5% of impressions
 - Zero dark patterns present in paywall audit (no shame copy, no hidden close buttons, no fake urgency)
-- Annual plan adoption reaches 40%+ of new upgrades when annual toggle defaults are implemented (benchmark: 20-40% lift)
+- Annual plan adoption reaches 40%+ of new upgrades when annual toggle defaults are implemented (target, not a sourced benchmark)
 
 ---
 
@@ -497,7 +505,7 @@ python scripts/paywall_copy_scorer.py copy.json --format json
 
 **Out of scope:** Public-facing pricing pages (use page-cro), the pricing model itself (use pricing-strategy), post-signup onboarding before the aha moment (use onboarding-cro), initial registration flows (use signup-flow-cro), and post-upgrade churn intervention (use churn-prevention). This skill does not cover App Store Optimization (ASO) or paid acquisition strategies. Scripts operate on local data only -- no integrations with payment processors, analytics platforms, or A/B testing tools.
 
-**Limitations:** Conversion benchmarks are based on aggregate SaaS/app industry data and may vary significantly by vertical, price point, and audience. Mobile paywall performance is highly dependent on platform-specific IAP requirements (Apple 30% commission, Google Play billing). Scripts analyze static snapshots; real-time paywall optimization requires integration with analytics and experimentation platforms not provided here.
+**Limitations:** Conversion ranges are rough heuristics, not sourced benchmarks, and vary significantly by vertical, price point, and audience. Mobile paywall performance is highly dependent on platform-specific IAP requirements (Apple 30% commission, Google Play billing). Scripts analyze static snapshots; real-time paywall optimization requires integration with analytics and experimentation platforms not provided here.
 
 ---
 

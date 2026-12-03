@@ -1,0 +1,5 @@
+[
+  {"market": "Netherlands", "market_size": 4, "competition": 3, "regulatory": 4, "cultural_distance": 4, "traction": 4, "operational": 4,
+   "evidence": {"traction": "3 inbound demos and 2 paying customers in Q3"}},
+  {"market": "Ireland", "market_size": 3, "competition": 4, "regulatory": 4, "cultural_distance": 5, "traction": 3, "operational": 4}
+]

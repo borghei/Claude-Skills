@@ -13,13 +13,16 @@ Usage:
     python3 advocacy_planner.py --input roster.json --fail-on blocker
 
 Exit codes:
-    0  plan produced (and no finding at or above --fail-on, if given)
-    1  a finding at or above --fail-on exists
+    0  plan produced and no finding at or above --fail-on (default: any finding)
+    1  at least one finding at or above --fail-on (default warning = any finding;
+       use --fail-on blocker to gate on blockers only, --fail-on never to always exit 0)
+    --json is accepted as an alias for --format json
     2  bad input: file missing, not valid JSON, or a roster field is invalid
 """
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any, Dict, List
@@ -60,7 +63,7 @@ def load_roster(path: Path) -> Dict[str, Any]:
             if str(member.get(key) or "").lower() not in allowed:
                 fail(f"member '{label}': {key} is {member.get(key)!r}; use one of: " + ", ".join(allowed))
         hours = member.get("hours_per_week")
-        if not isinstance(hours, (int, float)) or isinstance(hours, bool) or hours < 0:
+        if not isinstance(hours, (int, float)) or isinstance(hours, bool) or hours < 0 or not math.isfinite(hours):
             fail(f"member '{label}': hours_per_week must be a number of hours, zero or more.")
     return data
 
@@ -190,13 +193,16 @@ def render(report: Dict[str, Any], fmt: str) -> None:
     for topic, owners in report["topic_coverage"].items():
         print(f"  {topic:<34} {', '.join(owners)}")
     counts = report["counts"]
-    print(f"\nFindings: {counts['blocker']} blocker, {counts['warning']} warning")
+    verdict = ("PASS: no findings" if not report["findings"] else
+               f"FIX {len(report['findings'])} issues ({counts['blocker']} blocker, {counts['warning']} warning)")
+    print("\nFindings")
     for item in report["findings"]:
         print(f"[{item['severity'].upper():<7}] {item['id']}  {item['subject']}: {item['problem']}")
         print(f"          evidence: {item['evidence']}")
         print(f"          fix: {item['fix']}")
     if not report["findings"]:
         print("  None. Re-read the charter with the team before launch anyway.")
+    print(verdict)
 
 
 def main() -> None:
@@ -215,8 +221,11 @@ def main() -> None:
                         help="Minutes to write and publish one original post (default: %(default)s).")
     parser.add_argument("--minutes-per-comment", type=int, default=MINUTES["comment"],
                         help="Minutes per considered comment (default: %(default)s).")
-    parser.add_argument("--fail-on", choices=list(SEVERITY_RANK), default=None,
-                        help="Exit 1 if any finding at or above this severity exists.")
+    parser.add_argument("--json", dest="format", action="store_const", const="json",
+                        help="Alias for --format json.")
+    parser.add_argument("--fail-on", choices=list(SEVERITY_RANK) + ["never"], default="warning",
+                        help="Exit 1 if any finding at or above this severity exists "
+                             "(default: warning, i.e. any finding; 'never' always exits 0).")
     args = parser.parse_args()
 
     roster = load_roster(Path(args.input))
@@ -232,7 +241,7 @@ def main() -> None:
     except (TypeError, ValueError, AttributeError) as exc:
         fail(f"a roster field has the wrong type ({exc}). Compare with assets/roster_template.json.")
     render(report, args.format)
-    if args.fail_on:
+    if args.fail_on != "never":
         limit = SEVERITY_RANK[args.fail_on]
         if any(SEVERITY_RANK[f["severity"]] <= limit for f in report["findings"]):
             sys.exit(1)

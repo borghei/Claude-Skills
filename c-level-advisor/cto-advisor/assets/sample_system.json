@@ -1,0 +1,16 @@
+{
+  "system": "Northwind Billing Service",
+  "system_criticality": "high",
+  "team_size": 6,
+  "business_context": {"growth_phase": "steady", "compliance_required": true, "cost_pressure": false},
+  "architecture": {"tight_coupling": 35, "legacy_patterns": 30, "shared_database": 45, "no_api_contracts": 20,
+                   "monolith_scaling_limits": 25, "synchronous_only": 40},
+  "code_quality": {"low_test_coverage": 30, "high_complexity": 45, "code_duplication": 25, "no_documentation": 35,
+                   "inconsistent_standards": 15, "legacy_language": 10},
+  "infrastructure": {"manual_deployments": 10, "no_ci_cd": 5, "single_points_failure": 40, "no_monitoring": 20,
+                     "no_auto_scaling": 35, "outdated_servers": 30},
+  "security": {"outdated_dependencies": 35, "no_security_scans": 15, "plain_text_secrets": 5, "no_encryption": 5,
+               "missing_auth": 0, "no_audit_logs": 30},
+  "performance": {"slow_response_times": 30, "no_caching": 25, "inefficient_queries": 45, "memory_leaks": 15,
+                  "no_load_testing": 50, "blocking_operations": 20}
+}

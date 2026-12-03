@@ -7,7 +7,7 @@ Sign off on this checklist before sending the `.docx` externally.
 ## Document Info
 
 - **File:** [filename]
-- **Audit run:** `python scripts/docx_auditor.py [filename]`
+- **Audit run:** `python3 scripts/docx_auditor.py [filename]`
 - **Recipient:** [name / org]
 - **Sender:** [name]
 - **Date:** [YYYY-MM-DD]

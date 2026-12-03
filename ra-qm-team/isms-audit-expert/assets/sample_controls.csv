@@ -1,0 +1,94 @@
+control_id,name,risk
+A.5.1,Policies for information security,medium
+A.5.2,Information security roles and responsibilities,medium
+A.5.3,Segregation of duties,medium
+A.5.4,Management responsibilities,medium
+A.5.5,Contact with authorities,medium
+A.5.6,Contact with special interest groups,medium
+A.5.7,Threat intelligence,medium
+A.5.8,Information security in project management,medium
+A.5.9,Inventory of information and other associated assets,medium
+A.5.10,Acceptable use of information and other associated assets,medium
+A.5.11,Return of assets,medium
+A.5.12,Classification of information,medium
+A.5.13,Labelling of information,medium
+A.5.14,Information transfer,medium
+A.5.15,Access control,high
+A.5.16,Identity management,medium
+A.5.17,Authentication information,medium
+A.5.18,Access rights,medium
+A.5.19,Information security in supplier relationships,medium
+A.5.20,Addressing information security within supplier agreements,medium
+A.5.21,Managing information security in the ICT supply chain,medium
+A.5.22,"Monitoring, review and change management of supplier services",medium
+A.5.23,Information security for use of cloud services,medium
+A.5.24,Incident management planning and preparation,high
+A.5.25,Assessment and decision on information security events,high
+A.5.26,Response to information security incidents,medium
+A.5.27,Learning from information security incidents,medium
+A.5.28,Collection of evidence,medium
+A.5.29,Information security during disruption,medium
+A.5.30,ICT readiness for business continuity,medium
+A.5.31,"Legal, statutory, regulatory and contractual requirements",medium
+A.5.32,Intellectual property rights,medium
+A.5.33,Protection of records,medium
+A.5.34,Privacy and protection of PII,medium
+A.5.35,Independent review of information security,medium
+A.5.36,"Compliance with policies, rules and standards",medium
+A.5.37,Documented operating procedures,medium
+A.6.1,Screening,medium
+A.6.2,Terms and conditions of employment,medium
+A.6.3,"Information security awareness, education and training",medium
+A.6.4,Disciplinary process,medium
+A.6.5,Responsibilities after termination or change of employment,medium
+A.6.6,Confidentiality or non-disclosure agreements,medium
+A.6.7,Remote working,high
+A.6.8,Information security event reporting,medium
+A.7.1,Physical security perimeters,medium
+A.7.2,Physical entry,medium
+A.7.3,"Securing offices, rooms and facilities",medium
+A.7.4,Physical security monitoring,medium
+A.7.5,Protecting against physical and environmental threats,medium
+A.7.6,Working in secure areas,medium
+A.7.7,Clear desk and clear screen,medium
+A.7.8,Equipment siting and protection,medium
+A.7.9,Security of assets off-premises,medium
+A.7.10,Storage media,medium
+A.7.11,Supporting utilities,medium
+A.7.12,Cabling security,medium
+A.7.13,Equipment maintenance,medium
+A.7.14,Secure disposal or re-use of equipment,medium
+A.8.1,User endpoint devices,medium
+A.8.2,Privileged access rights,critical
+A.8.3,Information access restriction,medium
+A.8.4,Access to source code,medium
+A.8.5,Secure authentication,critical
+A.8.6,Capacity management,medium
+A.8.7,Protection against malware,high
+A.8.8,Management of technical vulnerabilities,critical
+A.8.9,Configuration management,medium
+A.8.10,Information deletion,medium
+A.8.11,Data masking,medium
+A.8.12,Data leakage prevention,medium
+A.8.13,Information backup,high
+A.8.14,Redundancy of information processing facilities,medium
+A.8.15,Logging,critical
+A.8.16,Monitoring activities,medium
+A.8.17,Clock synchronization,medium
+A.8.18,Use of privileged utility programs,medium
+A.8.19,Installation of software on operational systems,medium
+A.8.20,Networks security,high
+A.8.21,Security of network services,medium
+A.8.22,Segregation of networks,medium
+A.8.23,Web filtering,medium
+A.8.24,Use of cryptography,high
+A.8.25,Secure development life cycle,medium
+A.8.26,Application security requirements,medium
+A.8.27,Secure system architecture and engineering principles,medium
+A.8.28,Secure coding,medium
+A.8.29,Security testing in development and acceptance,medium
+A.8.30,Outsourced development,medium
+A.8.31,"Separation of development, test and production environments",medium
+A.8.32,Change management,medium
+A.8.33,Test information,medium
+A.8.34,Protection of information systems during audit testing,medium

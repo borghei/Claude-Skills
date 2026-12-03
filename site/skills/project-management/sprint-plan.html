@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sprint Plan - Claude Skills</title>
-  <meta name="description" content="Build and audit the plan for one iteration: goal, real capacity, commit vs stretch, dependencies, risks and definition of done. Use when planning the next sprint or auditing a plan for a team that kee">
+  <meta name="description" content="Build and audit the plan for one iteration: goal, real capacity, commit vs stretch, dependencies, risks and definition of done. Use when planning the next sprint, or when auditing a JSON sprint plan (">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/project-management/sprint-plan.html">
   <meta property="og:title" content="Sprint Plan - Claude Skills">
-  <meta property="og:description" content="Build and audit the plan for one iteration: goal, real capacity, commit vs stretch, dependencies, risks and definition of done. Use when planning the next sprint or auditing a plan for a team that kee">
+  <meta property="og:description" content="Build and audit the plan for one iteration: goal, real capacity, commit vs stretch, dependencies, risks and definition of done. Use when planning the next sprint, or when auditing a JSON sprint plan (">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/project-management/sprint-plan.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sprint Plan", "description": "Build and audit the plan for one iteration: goal, real capacity, commit vs stretch, dependencies, risks and definition of done. Use when planning the next sprint or auditing a plan for a team that keeps missing its sprints.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/sprint-plan.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sprint Plan", "description": "Build and audit the plan for one iteration: goal, real capacity, commit vs stretch, dependencies, risks and definition of done. Use when planning the next sprint, or when auditing a JSON sprint plan (capacity, commits, dependencies, DoD) for a team that keeps missing its sprints.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/sprint-plan.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Sprint Plan</h1>
-    <p class="page-subtitle">Build and audit the plan for one iteration: goal, real capacity, commit vs stretch, dependencies, risks and definition of done. Use when planning the next sprint or auditing a plan for a team that keeps missing its sprints.</p>
+    <p class="page-subtitle">Build and audit the plan for one iteration: goal, real capacity, commit vs stretch, dependencies, risks and definition of done. Use when planning the next sprint, or when auditing a JSON sprint plan (capacity, commits, dependencies, DoD) for a team that keeps missing its sprints.</p>
     <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">sprint-planning</span><span class="tag">capacity</span><span class="tag">commitment</span><span class="tag">scrum</span><span class="tag">risk</span></div>
   </div>
@@ -393,9 +395,9 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Sprint Plan (Project Management domain).
 
-Build and audit the plan for one iteration: goal, real capacity, commit vs stretch, dependencies, risks and definition of done. Use when planning the next sprint or auditing a plan for a team that keeps missing its sprints.
+Build and audit the plan for one iteration: goal, real capacity, commit vs stretch, dependencies, risks and definition of done. Use when planning the next sprint, or when auditing a JSON sprint plan (capacity, commits, dependencies, DoD) for a team that keeps missing its sprints.
 
-The goal is a plan the team actually finishes: one sentence of purpose, commits sized to real capacity, a small stretch nothing depends on, and every dependency and risk owned before day 1. Done means `sprint_planner.py` reports no `fail` findings and every `warn` is either fixed or
+The goal is a plan the team actually finishes: one sentence of purpose, commits sized to real capacity, a small stretch nothing depends on, and every dependency and risk owned before day 1. Done means `sprint_planner.py` prints `PASS`; every `fail` and `warn` is fixed, or accepted out loud.
 
 ## Your Key Capabilities
 - Filling to 100%
@@ -426,9 +428,9 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Sprint Plan (Project Management domain).
 
-Build and audit the plan for one iteration: goal, real capacity, commit vs stretch, dependencies, risks and definition of done. Use when planning the next sprint or auditing a plan for a team that keeps missing its sprints.
+Build and audit the plan for one iteration: goal, real capacity, commit vs stretch, dependencies, risks and definition of done. Use when planning the next sprint, or when auditing a JSON sprint plan (capacity, commits, dependencies, DoD) for a team that keeps missing its sprints.
 
-The goal is a plan the team actually finishes: one sentence of purpose, commits sized to real capacity, a small stretch nothing depends on, and every dependency and risk owned before day 1. Done means `sprint_planner.py` reports no `fail` findings and every `warn` is either fixed or
+The goal is a plan the team actually finishes: one sentence of purpose, commits sized to real capacity, a small stretch nothing depends on, and every dependency and risk owned before day 1. Done means `sprint_planner.py` prints `PASS`; every `fail` and `warn` is fixed, or accepted out loud.
 
 ## Your Key Capabilities
 - Filling to 100%
@@ -471,8 +473,7 @@ I want you to help me set up a reusable AI skill that I can use in future conver
 
 The goal is a plan the team actually finishes: one sentence of purpose, commits sized to real
 capacity, a small stretch nothing depends on, and every dependency and risk owned before day 1.
-Done means `sprint_planner.py` reports no `fail` findings and every `warn` is either fixed or
-accepted out loud.
+Done means `sprint_planner.py` prints `PASS`; every `fail` and `warn` is fixed, or accepted out loud.
 
 ## When to Use
 
@@ -502,18 +503,32 @@ Ask about the two or three inputs that matter most for this request, not the who
 5. **Dependencies.** Each one has an owner, a needed-by date and the owner&#x27;s confirmation. Unconfirmed is a risk, not a plan.
 6. **Risks.** One or two per commit item (technical, dependency, estimate, key person), each with mitigation and owner.
 7. **Definition of done.** Per item; the default set the audit checks is code reviewed, tests, telemetry, docs. Add a11y, QA or flag configuration where they apply.
-8. **Audit and fix** until there are no `fail` findings:
+8. **Audit and fix** until it prints PASS:
 
 ```bash
 python3 project-management/execution/sprint-plan/scripts/sprint_planner.py \
-  --input project-management/execution/sprint-plan/assets/sample_sprint_plan.json --format markdown
+  project-management/execution/sprint-plan/assets/flawed_sprint_plan.json
+```
+
+Real output (excerpt):
+
+```text
+# Sprint plan audit: Sprint 24 (flawed)
+
+Read: 5 items, 4 team members, 3 velocity sprints.
+Capacity 180h | commits 3 items / 158h | stretch 2 items / 52h | fill 116.7%
+
+| fail | (capacity) | commit + stretch = 210h = 117% of 180h capacity | cut at least 48h to get to 90% |
+| warn | (capacity) | team_members sum to 144h but total_available_hours is 180h (tolerance 5%) | set total_available_hours to 144 or correct the member hours |
+...
+FIX 10 issues (1 fail, 9 warn)
 ```
 
 Mid-sprint, when commits turn out too big: drop stretch first, then descope a commit early and tell stakeholders. Adding hours is rarely real capacity.
 
 ## Tool: `sprint_planner.py`
 
-Reads a JSON plan (shape in `--help` and `assets/sample_sprint_plan.json`) and reports findings by severity.
+Reads a JSON plan (shape in `--help` and `assets/sound_sprint_plan.json`) and reports findings by severity.
 
 | Severity | Checks |
 |---|---|
@@ -521,9 +536,9 @@ Reads a JSON plan (shape in `--help` and `assets/sample_sprint_plan.json`) and r
 | warn | Commit + stretch over 90%; commits over 1.1 × commit target; per-member hours not matching the total (±5%); commit target over 90%; commit points over average velocity; unrefined items; items ≥13 points; no assignee; dependencies without owner or confirmation |
 | info | Stretch well over its target; commit items with no risks; missing default DoD items |
 
-Flags: `--input FILE` (required), `--format json|markdown` (default json), `--output FILE`.
+Flags: plan file as positional argument or `--input FILE`, `--format text|json` (default text; `markdown` and `--json` are aliases), `--output FILE`.
 
-**Exit codes:** 0 no `fail` findings, 1 at least one `fail` (`assets/sample_sprint_plan_flawed.json` exits 1 by design: 117% fill), 2 missing file, invalid JSON or wrong shape.
+**Exit codes:** 0 no `fail` or `warn` findings (info only), 1 at least one `fail` or `warn` (`assets/flawed_sprint_plan.json`: 117% fill), 2 unusable input (missing or unreadable file, invalid JSON, wrong shape, non-numeric hours or points; one-line message). Items missing `estimated_hours` or a valid `type` are reported, not counted as zero.
 
 ## Anti-Patterns
 
@@ -559,8 +574,8 @@ More, with fixes and a bad-to-good worked plan: `references/sprint-anti-patterns
 | File | Purpose |
 |---|---|
 | `scripts/sprint_planner.py` | Plan audit (above) |
-| `assets/sample_sprint_plan.json` | Sound plan: 86% fill, exits 0 |
-| `assets/sample_sprint_plan_flawed.json` | Over-filled plan with mismatched capacity, unrefined items, unowned dependency; exits 1 |
+| `assets/sound_sprint_plan.json` | Sound plan: 86% fill, exits 0 |
+| `assets/flawed_sprint_plan.json` | Over-filled plan with mismatched capacity, unrefined items, unowned dependency; exits 1 |
 | `assets/sprint_plan_template.md` | Plan document template |
 
 ## References
@@ -605,7 +620,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Sprint Plan&quot;**
-   - Description: &quot;Build and audit the plan for one iteration: goal, real capacity, commit vs stretch, dependencies, risks and definition of done. Use when planning the next sprint or auditing a plan for a team that keeps missing its sprints.&quot;
+   - Description: &quot;Build and audit the plan for one iteration: goal, real capacity, commit vs stretch, dependencies, risks and definition of done. Use when planning the next sprint, or when auditing a JSON sprint plan (capacity, commits, dependencies, DoD) for a team that keeps missing its sprints.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -632,8 +647,7 @@ I want you to help me set up a reusable AI skill that I can use in future conver
 
 The goal is a plan the team actually finishes: one sentence of purpose, commits sized to real
 capacity, a small stretch nothing depends on, and every dependency and risk owned before day 1.
-Done means `sprint_planner.py` reports no `fail` findings and every `warn` is either fixed or
-accepted out loud.
+Done means `sprint_planner.py` prints `PASS`; every `fail` and `warn` is fixed, or accepted out loud.
 
 ## When to Use
 
@@ -663,18 +677,32 @@ Ask about the two or three inputs that matter most for this request, not the who
 5. **Dependencies.** Each one has an owner, a needed-by date and the owner&#x27;s confirmation. Unconfirmed is a risk, not a plan.
 6. **Risks.** One or two per commit item (technical, dependency, estimate, key person), each with mitigation and owner.
 7. **Definition of done.** Per item; the default set the audit checks is code reviewed, tests, telemetry, docs. Add a11y, QA or flag configuration where they apply.
-8. **Audit and fix** until there are no `fail` findings:
+8. **Audit and fix** until it prints PASS:
 
 ```bash
 python3 project-management/execution/sprint-plan/scripts/sprint_planner.py \
-  --input project-management/execution/sprint-plan/assets/sample_sprint_plan.json --format markdown
+  project-management/execution/sprint-plan/assets/flawed_sprint_plan.json
+```
+
+Real output (excerpt):
+
+```text
+# Sprint plan audit: Sprint 24 (flawed)
+
+Read: 5 items, 4 team members, 3 velocity sprints.
+Capacity 180h | commits 3 items / 158h | stretch 2 items / 52h | fill 116.7%
+
+| fail | (capacity) | commit + stretch = 210h = 117% of 180h capacity | cut at least 48h to get to 90% |
+| warn | (capacity) | team_members sum to 144h but total_available_hours is 180h (tolerance 5%) | set total_available_hours to 144 or correct the member hours |
+...
+FIX 10 issues (1 fail, 9 warn)
 ```
 
 Mid-sprint, when commits turn out too big: drop stretch first, then descope a commit early and tell stakeholders. Adding hours is rarely real capacity.
 
 ## Tool: `sprint_planner.py`
 
-Reads a JSON plan (shape in `--help` and `assets/sample_sprint_plan.json`) and reports findings by severity.
+Reads a JSON plan (shape in `--help` and `assets/sound_sprint_plan.json`) and reports findings by severity.
 
 | Severity | Checks |
 |---|---|
@@ -682,9 +710,9 @@ Reads a JSON plan (shape in `--help` and `assets/sample_sprint_plan.json`) and r
 | warn | Commit + stretch over 90%; commits over 1.1 × commit target; per-member hours not matching the total (±5%); commit target over 90%; commit points over average velocity; unrefined items; items ≥13 points; no assignee; dependencies without owner or confirmation |
 | info | Stretch well over its target; commit items with no risks; missing default DoD items |
 
-Flags: `--input FILE` (required), `--format json|markdown` (default json), `--output FILE`.
+Flags: plan file as positional argument or `--input FILE`, `--format text|json` (default text; `markdown` and `--json` are aliases), `--output FILE`.
 
-**Exit codes:** 0 no `fail` findings, 1 at least one `fail` (`assets/sample_sprint_plan_flawed.json` exits 1 by design: 117% fill), 2 missing file, invalid JSON or wrong shape.
+**Exit codes:** 0 no `fail` or `warn` findings (info only), 1 at least one `fail` or `warn` (`assets/flawed_sprint_plan.json`: 117% fill), 2 unusable input (missing or unreadable file, invalid JSON, wrong shape, non-numeric hours or points; one-line message). Items missing `estimated_hours` or a valid `type` are reported, not counted as zero.
 
 ## Anti-Patterns
 
@@ -720,8 +748,8 @@ More, with fixes and a bad-to-good worked plan: `references/sprint-anti-patterns
 | File | Purpose |
 |---|---|
 | `scripts/sprint_planner.py` | Plan audit (above) |
-| `assets/sample_sprint_plan.json` | Sound plan: 86% fill, exits 0 |
-| `assets/sample_sprint_plan_flawed.json` | Over-filled plan with mismatched capacity, unrefined items, unowned dependency; exits 1 |
+| `assets/sound_sprint_plan.json` | Sound plan: 86% fill, exits 0 |
+| `assets/flawed_sprint_plan.json` | Over-filled plan with mismatched capacity, unrefined items, unowned dependency; exits 1 |
 | `assets/sprint_plan_template.md` | Plan document template |
 
 ## References
@@ -766,7 +794,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Sprint Plan&quot;**
-   - Description: &quot;Build and audit the plan for one iteration: goal, real capacity, commit vs stretch, dependencies, risks and definition of done. Use when planning the next sprint or auditing a plan for a team that keeps missing its sprints.&quot;
+   - Description: &quot;Build and audit the plan for one iteration: goal, real capacity, commit vs stretch, dependencies, risks and definition of done. Use when planning the next sprint, or when auditing a JSON sprint plan (capacity, commits, dependencies, DoD) for a team that keeps missing its sprints.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 

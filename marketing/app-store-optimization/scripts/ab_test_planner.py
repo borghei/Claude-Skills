@@ -1,9 +1,28 @@
+#!/usr/bin/env python3
 """
-A/B testing module for App Store Optimization.
-Plans and tracks A/B tests for metadata and visual assets.
+A/B test planning for App Store Optimization.
+Sizes a store-listing test from your baseline conversion and traffic, and judges results you
+supply (two-proportion z-test).
+
+Usage:
+    python3 ab_test_planner.py test.json
+    python3 ab_test_planner.py test.json --format json
+    python3 ab_test_planner.py --cvr 0.05 --lift 0.10 --daily-visitors 1500
+
+Input (JSON):
+    {"test_type": "icon" | "screenshot" | "title" | "description",
+     "hypothesis": "...", "variant_a": {...}, "variant_b": {...},
+     "baseline_conversion": 0.05, "minimum_detectable_effect": 0.10,   # relative lift
+     "confidence_level": "standard" | "high" | "exploratory", "power": 0.8,
+     "daily_visitors": 1500,                                        # product-page views per day
+     "results": {"variant_a": {"conversions": 260, "visitors": 5200},
+                 "variant_b": {"conversions": 320, "visitors": 5150}}}   # optional
+
+Exit codes: 0 plan fits your traffic and results (if given) are conclusive, 1 findings
+(test too long for the traffic, no hypothesis, underpowered or inconclusive result), 2 unusable input.
 """
 
-from typing import Dict, List, Any, Optional
+from typing import Dict, List, Any, Optional, Tuple
 import math
 
 
@@ -435,7 +454,11 @@ class ABTestPlanner:
             0.975: 1.96,
             0.99: 2.33
         }
-        return z_scores.get(percentile, 1.96)
+        if percentile in z_scores:
+            return z_scores[percentile]
+        # Any other percentile: exact inverse of the standard normal (was a silent 1.96 fallback)
+        from statistics import NormalDist
+        return NormalDist().inv_cdf(percentile)
 
     def _standard_normal_cdf(self, z: float) -> float:
         """Approximate standard normal cumulative distribution function."""
@@ -660,3 +683,186 @@ def plan_ab_test(
         'test_design': test_design,
         'sample_size_requirements': sample_size
     }
+
+
+# --------------------------------------------------------------------------- command line
+
+MAX_DAYS = 30  # the planner's own "long test duration" threshold
+
+
+def _days(planner: 'ABTestPlanner', baseline: float, mde: float, confidence: str, power: float,
+          daily: float) -> Tuple[Dict[str, Any], int]:
+    plan = planner.calculate_sample_size(baseline, mde, confidence, power)
+    return plan, math.ceil(plan['total_sample_size'] / daily)
+
+
+def main() -> int:
+    from aso_cli import InputError, base_parser, build_report, emit, finding, is_blank, load_input, number, require_object
+
+    parser = base_parser(
+        "Size an app-store A/B test from your baseline and traffic, and judge the results you supply.",
+        "test JSON (see module docstring); optional when --cvr and --lift are given",
+    )
+    for action in parser._actions:
+        if action.dest == 'input':
+            action.nargs = '?'
+    parser.add_argument('--cvr', type=float, help='baseline conversion rate (0-1), instead of an input file')
+    parser.add_argument('--lift', type=float, help='minimum detectable relative lift (e.g. 0.10 for +10%%)')
+    parser.add_argument('--daily-visitors', type=float, help='product-page views per day across both variants')
+    args = parser.parse_args()
+
+    if args.input:
+        data = require_object(load_input(args.input), 'test')
+        source = args.input
+    elif args.cvr is not None and args.lift is not None:
+        data = {'baseline_conversion': args.cvr, 'minimum_detectable_effect': args.lift}
+        source = 'command line'
+    else:
+        raise InputError("give a test JSON file, or both --cvr and --lift")
+    if args.cvr is not None:
+        data['baseline_conversion'] = args.cvr
+    if args.lift is not None:
+        data['minimum_detectable_effect'] = args.lift
+    if args.daily_visitors is not None:
+        data['daily_visitors'] = args.daily_visitors
+
+    planner = ABTestPlanner()
+    findings: List[Dict[str, Any]] = []
+    not_read: List[str] = []
+    test_type = str(data.get('test_type') or '').strip().lower() or None
+    if test_type and test_type not in planner.MIN_EFFECT_SIZES:
+        raise InputError(f"test_type must be one of {', '.join(planner.MIN_EFFECT_SIZES)}, got {test_type!r}")
+    confidence = str(data.get('confidence_level') or 'standard').lower()
+    if confidence not in planner.CONFIDENCE_LEVELS:
+        raise InputError(f"confidence_level must be one of {', '.join(planner.CONFIDENCE_LEVELS)}, got {confidence!r}")
+    try:
+        baseline = number(data.get('baseline_conversion'), 'baseline_conversion', float, 0.0001, 0.9999)
+        mde_raw = data.get('minimum_detectable_effect')
+        if is_blank(mde_raw):
+            if not test_type:
+                raise ValueError('minimum_detectable_effect is missing (or give test_type to use its default)')
+            mde = planner.MIN_EFFECT_SIZES[test_type]
+            not_read.append(f"minimum_detectable_effect not given: used the {test_type} default {mde}")
+        else:
+            mde = number(mde_raw, 'minimum_detectable_effect', float, 0.001, 10)
+        power = number(data.get('power', 0.8), 'power', float, 0.5, 0.99)
+        daily = None if is_blank(data.get('daily_visitors')) else number(data.get('daily_visitors'), 'daily_visitors', float, 1)
+    except ValueError as exc:
+        raise InputError(str(exc))
+    if baseline * (1 + mde) >= 1:
+        raise InputError(f"baseline_conversion {baseline} x (1 + {mde}) reaches 100%; lower the lift")
+
+    plan = planner.calculate_sample_size(baseline, mde, confidence, power)
+    result: Dict[str, Any] = {
+        'test_type': test_type, 'baseline_conversion': baseline, 'minimum_detectable_effect': mde,
+        'confidence_level': f"{confidence} ({planner.CONFIDENCE_LEVELS[confidence]:.0%})", 'power': power,
+        'sample_size_per_variant': plan['sample_size_per_variant'], 'total_sample_size': plan['total_sample_size'],
+    }
+    if args.input and test_type:
+        design = planner.design_test(test_type, data.get('variant_a') or {}, data.get('variant_b') or {},
+                                     str(data.get('hypothesis') or ''))
+        result['secondary_metrics'] = design['secondary_metrics']
+        result['best_practices'] = design['best_practices']
+    if args.input and is_blank(data.get('hypothesis')):
+        findings.append(finding(
+            'no-hypothesis', 'hypothesis', 'missing', 'a test needs a written, falsifiable hypothesis',
+            f"Add: \"Changing the {test_type or 'element'} from A to B raises install conversion from "
+            f"{baseline:.1%} to {baseline * (1 + mde):.1%} because <reason>.\"", impact=2))
+
+    if daily is None:
+        result['duration_days'] = {k: v['estimated_days'] for k, v in plan['duration_estimates'].items()}
+        not_read.append('daily_visitors not given: duration shown for the planner\'s assumed 100/1,000/10,000 '
+                        'daily views (internal heuristic)')
+    else:
+        days = math.ceil(plan['total_sample_size'] / daily)
+        result['duration_days'] = days
+        if days > MAX_DAYS:
+            needed = None
+            m = mde
+            while m < 2:
+                m = round(m + 0.01, 2)
+                if baseline * (1 + m) >= 1:
+                    break
+                if _days(planner, baseline, m, confidence, power, daily)[1] <= MAX_DAYS:
+                    needed = m
+                    break
+            fix = (f"Raise minimum_detectable_effect from {mde} to {needed} (test a bolder change) to finish in "
+                   f"{MAX_DAYS} days at {daily:,.0f} views/day" if needed else
+                   f"Run for {days} days, or test a much bolder change; {daily:,.0f} views/day cannot detect "
+                   f"+{mde:.0%} within {MAX_DAYS} days")
+            findings.append(finding(
+                'test-too-long', 'duration', f"{days} days for {plan['total_sample_size']:,} visitors at "
+                f"{daily:,.0f}/day", f"over {MAX_DAYS} days (the planner's long-test threshold)",
+                fix + '.', impact=4, heuristic=True))
+
+    res = data.get('results')
+    if res is not None:
+        if not isinstance(res, dict) or not all(isinstance(res.get(v), dict) for v in ('variant_a', 'variant_b')):
+            raise InputError("'results' needs variant_a and variant_b objects with conversions and visitors")
+        nums = {}
+        try:
+            for v in ('variant_a', 'variant_b'):
+                visitors = number(res[v].get('visitors'), f"results.{v}.visitors", int, 1)
+                conv = number(res[v].get('conversions'), f"results.{v}.conversions", int, 0)
+                if conv > visitors:
+                    raise ValueError(f"results.{v}: conversions {conv} exceed visitors {visitors}")
+                nums[v] = (conv, visitors)
+        except ValueError as exc:
+            raise InputError(str(exc))
+        sig = planner.calculate_significance(nums['variant_a'][0], nums['variant_a'][1],
+                                             nums['variant_b'][0], nums['variant_b'][1])
+        result['results'] = sig
+        decision = sig['decision']['decision']
+        per_variant_needed = plan['sample_size_per_variant']
+        short = [v for v in nums if nums[v][1] < per_variant_needed]
+        quoted = (f"A {nums['variant_a'][0]}/{nums['variant_a'][1]} ({sig['variant_a']['conversion_rate']:.2%}) vs "
+                  f"B {nums['variant_b'][0]}/{nums['variant_b'][1]} ({sig['variant_b']['conversion_rate']:.2%}), "
+                  f"p = {sig['statistical_analysis']['p_value'] if sig['statistical_analysis']['p_value'] >= 0.0001 else '< 0.0001'}")
+        if short:
+            findings.append(finding(
+                'underpowered', 'results', quoted,
+                f"{per_variant_needed:,} visitors per variant needed for this plan",
+                f"Keep the test running until each variant has {per_variant_needed:,} visitors; "
+                f"do not call a winner before then.", impact=5))
+        elif decision in ('inconclusive', 'continue'):
+            findings.append(finding(
+                'inconclusive', 'results', quoted, 'p < 0.05 to call a winner',
+                "Keep variant A live and test a bolder variant B; this difference is not significant.", impact=3))
+        elif decision == 'implement_b_cautiously':
+            findings.append(finding(
+                'weak-evidence', 'results', quoted, 'p < 0.05 to call a winner (this is only < 0.10)',
+                f"Extend the test to {2 * per_variant_needed:,} visitors per variant before switching to B.",
+                impact=3))
+
+    parsed = {'baseline': baseline, 'lift': mde}
+    if 'results' in result:
+        parsed['results'] = 'A and B'
+    report = build_report('ab_test_planner', source, parsed, not_read, findings, result)
+
+    def render(r: Dict[str, Any]) -> List[str]:
+        out = ['Test plan (paste-ready):', '', '| Item | Value |', '|---|---|']
+        if r.get('test_type'):
+            out.append(f"| Element | {r['test_type']} |")
+        out += [f"| Baseline conversion | {r['baseline_conversion']:.2%} |",
+                f"| Minimum detectable lift | +{r['minimum_detectable_effect']:.0%} relative "
+                f"({r['baseline_conversion'] * (1 + r['minimum_detectable_effect']):.2%}) |",
+                f"| Confidence / power | {r['confidence_level']} / {r['power']:.0%} |",
+                f"| Visitors per variant | {r['sample_size_per_variant']:,} |",
+                f"| Total visitors | {r['total_sample_size']:,} |"]
+        d = r['duration_days']
+        out.append(f"| Duration | {d} days |" if isinstance(d, int) else
+                   '| Duration | ' + ', '.join(f"{k} traffic {v} days" for k, v in d.items()) + ' |')
+        if 'results' in r:
+            x = r['results']
+            out += ['', f"Result: A {x['variant_a']['conversion_rate']:.2%} vs B {x['variant_b']['conversion_rate']:.2%} "
+                        f"({x['improvement']['relative_percentage']:+}% relative), z = {x['statistical_analysis']['z_score']}, "
+                        f"p = {x['statistical_analysis']['p_value'] if x['statistical_analysis']['p_value'] >= 0.0001 else '< 0.0001'}"
+                        f" -> {x['decision']['action']}"]
+        return out
+
+    return emit(report, args.format, render)
+
+
+if __name__ == '__main__':
+    from aso_cli import run
+    run(main)

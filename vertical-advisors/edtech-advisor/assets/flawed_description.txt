@@ -1,0 +1,1 @@
+ReadWell is a reading app for kids in elementary school. Teachers upload student records and grades from the district LMS. Students in the EU and in California use it too. We keep all student data forever and may use it to improve products.

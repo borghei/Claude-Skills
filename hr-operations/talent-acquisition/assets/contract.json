@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/job_posting_analyzer.py",
+      "args": [
+        "assets/sample_job_posting.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/job_posting_analyzer.py",
+      "args": [
+        "assets/flawed_job_posting.md"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/job_posting_analyzer.py",
+      "args": [
+        "assets/malformed_job_posting.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/job_posting_analyzer.py",
+      "args": [
+        "assets/flawed_job_posting.md",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/candidate_pipeline_tracker.py",
+      "args": [
+        "assets/sample_pipeline.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/candidate_pipeline_tracker.py",
+      "args": [
+        "assets/flawed_pipeline.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/candidate_pipeline_tracker.py",
+      "args": [
+        "assets/malformed_pipeline.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/candidate_pipeline_tracker.py",
+      "args": [
+        "assets/flawed_pipeline.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/interview_scorecard.py",
+      "args": [
+        "--role",
+        "Senior Engineer",
+        "--level",
+        "IC3"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/interview_scorecard.py",
+      "args": [
+        "--role",
+        "Product Manager",
+        "--level",
+        "M1",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/interview_scorecard.py",
+      "args": [
+        "--role",
+        "Sales Manager",
+        "--level",
+        "M2",
+        "--format",
+        "markdown"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/interview_scorecard.py",
+      "args": [
+        "--role",
+        "Senior Engineer",
+        "--level",
+        "L99"
+      ],
+      "exit": 2
+    }
+  ]
+}

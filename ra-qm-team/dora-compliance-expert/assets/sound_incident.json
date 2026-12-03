@@ -1,0 +1,1 @@
+{"incident_description":"Brief reporting-portal slowdown, one region","clients_affected":120,"clients_affected_pct":0.4,"duration_hours":1.5,"service_downtime_hours":0.5,"geographic_spread":"local","data_loss":"none","services_critical":"non_critical","economic_impact_eur":12000,"detection_time":"2026-11-02T09:00:00"}

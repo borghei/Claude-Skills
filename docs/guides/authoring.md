@@ -100,7 +100,7 @@ Templates in `assets/` are ready-to-use deliverable templates that users customi
 Use the skill-tester to validate your package:
 
 ```bash
-python engineering/skill-tester/scripts/skill_validator.py path/to/your-skill/
+python3 engineering/skill-tester/scripts/skill_validator.py path/to/your-skill/
 ```
 
 This checks:

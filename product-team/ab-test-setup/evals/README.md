@@ -15,10 +15,10 @@ Drop-in eval harness for the `ab-test-setup` skill. See `../../../templates/eval
 
 ```bash
 # Static validation (no model needed)
-python evals/runner.py --skill ../
+python3 evals/runner.py --skill ../
 
 # Graded mode (after an external harness captures outputs)
-python evals/grader.py --candidate candidate.json --format text
+python3 evals/grader.py --candidate candidate.json --format text
 ```
 
 `runner.py` and `grader.py` are copied from `templates/evals-template/evals/` and not modified for this skill — keep them in sync with the template.

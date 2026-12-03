@@ -4,7 +4,8 @@ description: >
   Apple Human Interface Guidelines expert across iOS, iPadOS, macOS, watchOS,
   tvOS, and visionOS. Use when designing or reviewing an Apple-platform app,
   auditing for HIG compliance, picking native components, or validating
-  accessibility.
+  accessibility. Use when you have a screen inventory (JSON of true/false
+  flags per screen) to audit, or a UX goal to map to a native pattern.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -63,8 +64,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 3. Address findings by category (navigation, typography, controls, spacing, motion).
 
 ```bash
-python3 apple-hig-expert/scripts/hig_compliance_checker.py \
-  --input screens.json --format markdown
+python3 scripts/hig_compliance_checker.py \
+  --input assets/flawed_screens.json
 ```
 
 ### Workflow 2 — Pick the right component for a flow
@@ -74,8 +75,8 @@ python3 apple-hig-expert/scripts/hig_compliance_checker.py \
    trade-offs, and platform-specific guidance.
 
 ```bash
-python3 apple-hig-expert/scripts/component_pattern_lookup.py \
-  --platform ios --goal "show options without leaving context" --format markdown
+python3 scripts/component_pattern_lookup.py \
+  --platform ios --goal "show options without leaving context"
 ```
 
 ### Workflow 3 — Audit accessibility against Apple expectations
@@ -85,9 +86,39 @@ python3 apple-hig-expert/scripts/component_pattern_lookup.py \
 3. Use Apple Accessibility Inspector to validate.
 
 ```bash
-python3 apple-hig-expert/scripts/accessibility_auditor.py \
-  --input a11y_state.json --format markdown
+python3 scripts/accessibility_auditor.py \
+  --input assets/flawed_a11y.json
 ```
+
+### Real output
+
+```bash
+python3 scripts/hig_compliance_checker.py --input assets/flawed_screens.json
+```
+
+```
+HIG compliance: Trailhead | platforms: ios, ipados | screens read: 3
+fail 4 | warn 4 | info 0 (info = heuristic polish, not counted)
+
+[fail] Home / touch-targets: smallest touch target 32pt is below 44pt (smallest_touch_target_pt: 32)  [HIG Layout (44x44pt minimum)]
+    fix: Enlarge the hit area to 44x44pt (.frame(minWidth: 44, minHeight: 44) or contentShape) without changing the artwork.
+...
+Not reported (not scored):
+  Settings: uses_semantic_colors, respects_safe_area, ...
+
+FIX 8 issues
+```
+
+### Exit codes and input rules
+
+All three scripts: `0` clean (no fail or warn findings, or a pattern matched), `1` findings (or, for the
+lookup, patterns exist only on other platforms), `2` unusable input (unreadable file, invalid JSON, empty
+`screens` list, a flag that is not `true`/`false`, a non-numeric touch target, an empty goal, or a goal with
+no recognised keyword, or a missing or invalid `--platform`/`--goal`; `--platform` is required). Formats: `--format text|json` (`--json` is an alias; `markdown` is accepted and
+prints the text report). `--input -` reads stdin. A field you leave out is listed under "Not reported" and
+never scored. `info` findings are this skill's heuristics (haptics, RTL, SF Symbols, Voice/Switch Control)
+and do not affect the verdict. Hard rules cite the HIG (44x44pt targets, Dynamic Type, safe areas, system
+gestures). Sample inputs live in `assets/` (`sample_*` pass, `flawed_*` fail, `malformed_*` exit 2).
 
 ## Decision frameworks
 

@@ -6,16 +6,24 @@ Read this when invoking the skill's Python scripts — full CLI/library usage, c
 
 ## Scripts
 
-| Script | Purpose | Usage |
-|--------|---------|-------|
-| [keyword_analyzer.py](../scripts/keyword_analyzer.py) | Analyze keywords for volume and competition | `python keyword_analyzer.py --keywords "todo,task,planner"` |
-| [metadata_optimizer.py](../scripts/metadata_optimizer.py) | Validate metadata character limits and density | `python metadata_optimizer.py --platform ios --title "App Title"` |
-| [competitor_analyzer.py](../scripts/competitor_analyzer.py) | Extract and compare competitor keywords | `python competitor_analyzer.py --competitors "App1,App2,App3"` |
-| [aso_scorer.py](../scripts/aso_scorer.py) | Calculate overall ASO health score | `python aso_scorer.py --app-id com.example.app` |
-| [ab_test_planner.py](../scripts/ab_test_planner.py) | Plan tests and calculate sample sizes | `python ab_test_planner.py --cvr 0.05 --lift 0.10` |
-| [review_analyzer.py](../scripts/review_analyzer.py) | Analyze review sentiment and themes | `python review_analyzer.py --app-id com.example.app` |
-| [launch_checklist.py](../scripts/launch_checklist.py) | Generate platform-specific launch checklists | `python launch_checklist.py --platform ios` |
-| [localization_helper.py](../scripts/localization_helper.py) | Manage multi-language metadata | `python localization_helper.py --locales "en,es,de,ja"` |
+Every script is a command-line tool over its analysis class: positional input file, `--format text|json`,
+exit `0` clean / `1` findings / `2` unusable input (one `BLOCKED:` line on stderr). Run from the skill folder.
+`aso_cli.py` is shared plumbing (input loading, report format), imported by each tool; not a command.
+
+| Script | Purpose | Input | Usage |
+|--------|---------|-------|-------|
+| [keyword_analyzer.py](../scripts/keyword_analyzer.py) | Rank your keywords by potential and difficulty; flag low relevance, missing values, duplicates | CSV `keyword,search_volume,competing_apps,relevance_score` or JSON list | `python3 scripts/keyword_analyzer.py assets/sample_keywords.csv` |
+| [metadata_optimizer.py](../scripts/metadata_optimizer.py) | Character limits, Apple keyword-field rules, target-keyword coverage, stuffing; writes a corrected keyword field and title options | JSON `{platform, app_name, metadata, target_keywords}` | `python3 scripts/metadata_optimizer.py assets/sample_listing.json` |
+| [competitor_analyzer.py](../scripts/competitor_analyzer.py) | Title keywords 2+ competitors share that you lack, rating gap, description gap | JSON `{your_app, competitors[]}` | `python3 scripts/competitor_analyzer.py assets/sample_competitors.json` |
+| [aso_scorer.py](../scripts/aso_scorer.py) | Health score from your metrics; every metric below its minimum | JSON `{metadata, ratings, keyword_performance, conversion}` | `python3 scripts/aso_scorer.py assets/sample_metrics.json` |
+| [ab_test_planner.py](../scripts/ab_test_planner.py) | Sample size and duration for your traffic; significance of results you supply | JSON test file, or `--cvr`/`--lift` | `python3 scripts/ab_test_planner.py --cvr 0.05 --lift 0.10 --daily-visitors 1500` |
+| [review_analyzer.py](../scripts/review_analyzer.py) | Sentiment, issue categories, feature requests, monthly trend, reply templates | CSV `id,date,rating,text` or JSON list | `python3 scripts/review_analyzer.py assets/sample_reviews.csv` |
+| [launch_checklist.py](../scripts/launch_checklist.py) | Submission basics per store, checklist with your done items ticked, milestone timeline, update plan | JSON `{platform, app, launch_date, as_of, completed, update_plan}` | `python3 scripts/launch_checklist.py assets/sample_launch.json` |
+| [localization_helper.py](../scripts/localization_helper.py) | Per-locale limits, placeholders, untranslated fields; translator brief for planned locales | JSON `{platform, source, locales, planned_locales}` | `python3 scripts/localization_helper.py assets/sample_locales.json` |
+
+Full input formats are in each script's docstring (`python3 scripts/<tool>.py --help`). Sample inputs:
+`assets/sample_*` (exit 0), `assets/flawed_*` (exit 1), `assets/malformed_*` (exit 2); `assets/contract.json`
+declares every run.
 
 ### Assets
 
@@ -27,7 +35,7 @@ Read this when invoking the skill's Python scripts — full CLI/library usage, c
 
 ## keyword_analyzer.py
 
-**Type:** Python library (imported, not CLI)
+**Type:** command-line tool (see the Scripts table); the class below is also importable
 
 **Classes:**
 - `KeywordAnalyzer` -- Core analysis class
@@ -46,7 +54,7 @@ Read this when invoking the skill's Python scripts — full CLI/library usage, c
 
 ## metadata_optimizer.py
 
-**Type:** Python library (imported, not CLI)
+**Type:** command-line tool (see the Scripts table); the class below is also importable
 
 **Classes:**
 - `MetadataOptimizer(platform: str = 'apple')` -- Platform must be `'apple'` or `'google'`
@@ -65,7 +73,7 @@ Read this when invoking the skill's Python scripts — full CLI/library usage, c
 
 ## competitor_analyzer.py
 
-**Type:** Python library (imported, not CLI)
+**Type:** command-line tool (see the Scripts table); the class below is also importable
 
 **Classes:**
 - `CompetitorAnalyzer(category: str, platform: str = 'apple')`
@@ -82,7 +90,7 @@ Read this when invoking the skill's Python scripts — full CLI/library usage, c
 
 ## aso_scorer.py
 
-**Type:** Python library (imported, not CLI)
+**Type:** command-line tool (see the Scripts table); the class below is also importable
 
 **Classes:**
 - `ASOScorer` -- Calculates weighted ASO health score (0-100)
@@ -103,7 +111,7 @@ Read this when invoking the skill's Python scripts — full CLI/library usage, c
 
 ## ab_test_planner.py
 
-**Type:** Python library (imported, not CLI)
+**Type:** command-line tool (see the Scripts table); the class below is also importable
 
 **Classes:**
 - `ABTestPlanner`
@@ -122,7 +130,7 @@ Read this when invoking the skill's Python scripts — full CLI/library usage, c
 
 ## review_analyzer.py
 
-**Type:** Python library (imported, not CLI)
+**Type:** command-line tool (see the Scripts table); the class below is also importable
 
 **Classes:**
 - `ReviewAnalyzer(app_name: str)`
@@ -142,7 +150,7 @@ Read this when invoking the skill's Python scripts — full CLI/library usage, c
 
 ## launch_checklist.py
 
-**Type:** Python library (imported, not CLI)
+**Type:** command-line tool (see the Scripts table); the class below is also importable
 
 **Classes:**
 - `LaunchChecklistGenerator(platform: str = 'both')` -- Platform: `'apple'`, `'google'`, or `'both'`
@@ -161,7 +169,7 @@ Read this when invoking the skill's Python scripts — full CLI/library usage, c
 
 ## localization_helper.py
 
-**Type:** Python library (imported, not CLI)
+**Type:** command-line tool (see the Scripts table); the class below is also importable
 
 **Classes:**
 - `LocalizationHelper(app_category: str = 'general')`

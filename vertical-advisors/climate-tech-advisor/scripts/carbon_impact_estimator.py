@@ -1,185 +1,191 @@
 #!/usr/bin/env python3
-"""
-Carbon Impact Estimator — classify a climate-tech business description into
-climate categories and provide order-of-magnitude impact ranges and verification
-considerations.
+"""Carbon Impact Estimator: check a climate-tech business description.
+
+Classifies the description into climate categories from the mechanism words it
+contains, then checks the impact claim: vague claims, tonnage without a basis,
+and missing physical mechanism. It is a categorization and claim-quality check,
+not GHG accounting.
 
 Usage:
-    python carbon_impact_estimator.py description.txt
-    python carbon_impact_estimator.py description.txt --json
+    carbon_impact_estimator.py description.txt
+    carbon_impact_estimator.py --input description.txt --format json
+    cat description.txt | carbon_impact_estimator.py -
 
-This is a CATEGORIZATION tool, not a verified carbon-accounting calculator.
-Real GHG accounting requires methodology selection, data collection, and
-(for credit issuance) third-party verification.
+Exit codes: 0 clean, 1 findings, 2 unusable input.
 """
-
 import argparse
 import json
 import re
 import sys
-from pathlib import Path
 
-
+I = re.IGNORECASE
+# Sector shares of 2019 global GHG: IPCC AR6 WGIII Summary for Policymakers, 2022
+# (energy supply 34%, industry 24%, AFOLU 22%, transport 15%, buildings 6% direct / 16% incl. indirect).
 CATEGORIES = [
-    {
-        "name": "Energy generation",
-        "patterns": [
-            r"\b(solar|wind|geothermal|hydroelectric|hydropower|nuclear|fission|fusion)\b",
-            r"\b(renewable energy|clean energy|grid scale|utility scale)\b",
-            r"\b(power plant|generation|electricity (?:generation|production))\b",
-        ],
-        "scope_typically_affected": "Scope 2 (purchased electricity) for end users; Scope 1 for grid operators; large absolute Mt CO2e potential",
-        "verification": "Verra VCS, Gold Standard, ACR, CAR for credits. IRA Section 45 / 48 tax credits in US. CSRD eligibility.",
-        "magnitude_intuition": "Utility-scale projects: 100k-10M+ tons CO2e/year displaceable. Distributed: smaller per-asset, larger in aggregate.",
-    },
-    {
-        "name": "Energy storage",
-        "patterns": [
-            r"\b(battery|batteries|storage|grid storage|energy storage|long[- ]duration|LDES)\b",
-            r"\b(hydrogen|electrolyzer|electrolysis)\b",
-            r"\b(thermal storage|pumped hydro)\b",
-        ],
-        "scope_typically_affected": "Indirect — enables higher renewable penetration; impact via avoided fossil generation",
-        "verification": "Difficult to credit directly (additionality challenges); usually monetized via grid services + IRA credits.",
-        "magnitude_intuition": "GWh-scale storage projects shift millions of tons CO2e/year by enabling renewables.",
-    },
-    {
-        "name": "Transport (vehicles, fuels, mobility)",
-        "patterns": [
-            r"\b(electric vehicle|EV|EVs|battery electric|fuel cell vehicle)\b",
-            r"\b(SAF|sustainable aviation fuel|hydrogen aviation|biofuel|biodiesel|renewable diesel|e[- ]fuel)\b",
-            r"\b(charging infrastructure|EV charging|charging network)\b",
-            r"\b(electric fleet|fleet electrification|electric truck)\b",
-        ],
-        "scope_typically_affected": "Scope 1 for fleet operators (direct fuel emissions); Scope 3 for OEMs and supply chain",
-        "verification": "EU/UK/CA fuel programs (LCFS), CORSIA for aviation, IRA credits, carbon credits via 'fuel switching' methodologies",
-        "magnitude_intuition": "Transport is ~25% of US emissions. Even niche transport solutions can target Mt-CO2e categories.",
-    },
-    {
-        "name": "Industry (cement, steel, chemicals, manufacturing)",
-        "patterns": [
-            r"\b(cement|concrete|steel|iron|aluminum|chemicals|fertilizer|ammonia|glass)\b",
-            r"\b(industrial decarbonization|hard[- ]to[- ]abate|process emissions|heat decarbonization)\b",
-            r"\b(green steel|green hydrogen|CCUS|carbon capture|industrial heat)\b",
-        ],
-        "scope_typically_affected": "Scope 1 for the producer (process and combustion emissions); Scope 3 for downstream users",
-        "verification": "Industry-specific protocols (ISO standards), product environmental declarations (EPDs), tax credits (45Q for sequestration in US)",
-        "magnitude_intuition": "Industry is ~30% of global emissions. Single facility decarbonization can shift Mt-scale CO2e.",
-    },
-    {
-        "name": "Buildings (efficiency, HVAC, materials)",
-        "patterns": [
-            r"\b(building efficiency|building decarbonization|heat pump|HVAC|insulation)\b",
-            r"\b(green building|net zero building|passive house|LEED)\b",
-            r"\b(retrofit|electrification of buildings)\b",
-        ],
-        "scope_typically_affected": "Scope 1 for buildings burning fossil fuels (gas heating); Scope 2 for electricity",
-        "verification": "Building certifications (LEED, Passive House), utility programs, IRA Section 25C / 25D for residential efficiency",
-        "magnitude_intuition": "Buildings are ~30% of US emissions. Per-building impact small; aggregated, very large.",
-    },
-    {
-        "name": "Food and agriculture",
-        "patterns": [
-            r"\b(alternative protein|alt protein|plant[- ]based|cultivated meat|cellular agriculture|fermentation)\b",
-            r"\b(regenerative agriculture|cover crop|no[- ]till|soil carbon)\b",
-            r"\b(precision (?:agriculture|farming)|methane reduction|enteric fermentation)\b",
-            r"\b(food waste|food loss|supply chain emissions)\b",
-        ],
-        "scope_typically_affected": "Scope 1 (livestock methane, fertilizer), Scope 3 (food supply chain emissions)",
-        "verification": "Soil carbon protocols (Verra, CAR, others), enteric fermentation methodologies, dietary-shift modeling",
-        "magnitude_intuition": "Food systems ~30% of global emissions. Verification of soil-sequestration is contested.",
-    },
-    {
-        "name": "Carbon removal (CDR)",
-        "patterns": [
-            r"\b(carbon removal|CDR|direct air capture|DAC|negative emissions|engineered removal)\b",
-            r"\b(biochar|enhanced weathering|ERW|ocean alkalinity|mineralization)\b",
-            r"\b(reforestation|afforestation|forest carbon|nature[- ]based)\b",
-        ],
-        "scope_typically_affected": "Generates removal credits (durability matters: nature-based often <100yr; engineered 1000+yr)",
-        "verification": "Specialized registries (Puro.earth, Isometric, CarbonPlan rated). 45Q tax credit in US for engineered removal. Durability and additionality contested for nature-based.",
-        "magnitude_intuition": "Per-project: 1k-100k+ tons CO2/year. Industry needs to scale to gigaton/year by 2050 per IPCC.",
-    },
-    {
-        "name": "Software / data / measurement (climate-tech B2B SaaS)",
-        "patterns": [
-            r"\b(carbon accounting|GHG accounting|emissions tracking|sustainability software)\b",
-            r"\b(MRV|measurement reporting verification|ESG reporting|CSRD reporting)\b",
-            r"\b(climate data|emissions data|supply chain emissions|scope 3)\b",
-            r"\b(net zero (?:roadmap|planning|software))\b",
-        ],
-        "scope_typically_affected": "Indirect — enables others to measure and reduce their emissions",
-        "verification": "Aligns to GHG Protocol, ISO 14064, sector-specific frameworks. Customer-side reporting drives requirements.",
-        "magnitude_intuition": "Direct impact small; leverage via large customers' reduction targets.",
-    },
+    {"name": "Energy generation", "share": "energy supply ~34% of 2019 global GHG (IPCC AR6 WGIII, 2022)",
+     "patterns": [(r"\b(solar|wind turbines?|wind farms?|geothermal|hydroelectric|hydropower|nuclear|fission|fusion)\b", I),
+                  (r"\b(renewable energy|clean energy|utility[- ]scale|power plants?|electricity generation)\b", I)],
+     "scope": "Scope 2 for electricity buyers; Scope 1 for grid operators",
+     "verification": "Grid emission factor and displacement baseline; credits via Verra VCS, Gold Standard; US IRA 45/48 tax credits"},
+    {"name": "Energy storage", "share": "indirect: enables renewables; no direct sector share",
+     "patterns": [(r"\b(battery|batteries|grid storage|energy storage|long[- ]duration storage|LDES|thermal storage|pumped hydro)\b", I),
+                  (r"\b(hydrogen|electrolyzers?|electrolysis)\b", I)],
+     "scope": "Indirect: impact comes from avoided fossil generation",
+     "verification": "Hard to credit directly (additionality); usually monetised through grid services and IRA credits"},
+    {"name": "Transport", "share": "transport ~15% of 2019 global GHG (IPCC AR6 WGIII, 2022)",
+     "patterns": [(r"\b(electric vehicles?|battery electric|fuel cell vehicles?|EVs?|EV charging|charging network|charging infrastructure)\b", 0),
+                  (r"\b(SAF|sustainable aviation fuel|biofuels?|biodiesel|renewable diesel|e[- ]fuels?)\b", I),
+                  (r"\b(electric fleet|fleet electrification|electric trucks?)\b", I)],
+     "scope": "Scope 1 for fleet operators; Scope 3 for OEMs and suppliers",
+     "verification": "Fuel-switching methodologies, LCFS (CA), CORSIA (aviation), IRA credits"},
+    {"name": "Industry", "share": "industry ~24% of 2019 global GHG (IPCC AR6 WGIII, 2022)",
+     "patterns": [(r"\b(cement|concrete|steelmaking|green steel|aluminium|aluminum|ammonia|fertili[sz]er|industrial heat|hard[- ]to[- ]abate|process emissions)\b", I),
+                  (r"\b(carbon capture|CCUS|CCS|industrial decarbonization)\b", I)],
+     "scope": "Scope 1 for the producer; Scope 3 for downstream users",
+     "verification": "ISO 14064 / product EPDs; 45Q credit for US sequestration"},
+    {"name": "Buildings", "share": "buildings ~6% direct, ~16% incl. indirect (IPCC AR6 WGIII, 2022)",
+     "patterns": [(r"\b(heat pumps?|HVAC|insulation|building efficiency|building decarbonization|passive house|LEED|retrofits?)\b", I)],
+     "scope": "Scope 1 for gas heating; Scope 2 for electricity",
+     "verification": "LEED / Passive House, utility programs, IRA 25C/25D (US residential)"},
+    {"name": "Food and agriculture", "share": "AFOLU ~22% of 2019 global GHG (IPCC AR6 WGIII, 2022)",
+     "patterns": [(r"\b(alternative protein|plant[- ]based|cultivated meat|precision fermentation|regenerative agriculture|cover crops?|no[- ]till|soil carbon)\b", I),
+                  (r"\b(precision (?:agriculture|farming)|enteric methane|methane reduction|food waste|food loss)\b", I)],
+     "scope": "Scope 1 (livestock, fertilizer); Scope 3 (food supply chain)",
+     "verification": "Soil-carbon and enteric-methane methodologies (Verra, CAR); soil sequestration measurement is contested"},
+    {"name": "Carbon removal", "share": "removal volume is a project claim; no sector share",
+     "patterns": [(r"\b(carbon removal|CDR|direct air capture|DAC|negative emissions|biochar|enhanced weathering|ocean alkalinity|mineralization)\b", I),
+                  (r"\b(reforestation|afforestation|forest carbon)\b", I)],
+     "scope": "Issues removal credits; durability matters (nature-based vs engineered storage)",
+     "verification": "Puro.earth, Isometric, Verra; 45Q for engineered removal; additionality and durability must be shown"},
+    {"name": "Software, data and measurement", "share": "indirect: leverage through customers' reduction targets",
+     "patterns": [(r"\b(carbon accounting|GHG accounting|emissions tracking|sustainability software|MRV|ESG reporting|CSRD reporting|scope 3 data|emissions data|net[- ]zero planning)\b", I)],
+     "scope": "Indirect: helps others measure and reduce",
+     "verification": "GHG Protocol, ISO 14064; customer-side reporting (CSRD, SEC rule status) sets the data bar"},
 ]
 
+VAGUE = [
+    (r"significant (?:climate|environmental|carbon) impact", "name the tonnes: e.g. \"abates 40,000 t CO2e/yr vs a diesel baseline (method: ...)\""),
+    (r"carbon[- ]neutral", "state scope and method: \"net-zero Scope 1+2 by 2030 under SBTi\" or drop the claim"),
+    (r"climate[- ]positive", "state the removal tonnes, durability and registry, or drop the claim"),
+    (r"eco[- ]friendly", "replace with the measured change: \"X% lower kg CO2e per unit vs <named baseline>\""),
+    (r"(?:save|saving) the planet", "replace with the tonnes abated per year and the basis"),
+    (r"\bsustainable\b", "say what is reduced and by how much, or remove the word"),
+    (r"\b100% (?:green|clean|renewable)\b", "give the boundary (scope, hours matched) and the certificate type"),
+]
+QTY = re.compile(r"\b\d[\d,.]*\s*(?:k|m|g)?(?:t|tons?|tonnes?|mt|kt|gt)\b(?:\s*of)?\s*(?:co2e?|co2-?eq|ghg|carbon)?(?:\s*(?:per|/|a)\s*(?:year|yr))?", I)
+CO2_QTY = re.compile(r"\b\d[\d,.]*\s*(?:k|m|g)?(?:t|tons?|tonnes?|mt|kt|gt)?\s*(?:of\s*)?co2e?\b|\b\d[\d,.]*\s*(?:tons?|tonnes?|mt|kt|gt)\b[^.\n]{0,40}\b(?:abate|avoid|remov|captur|reduc)", I)
+BASIS = re.compile(r"\b(baseline|LCA|life[- ]cycle|ISO 14064|ISO 14067|GHG Protocol|Verra|Gold Standard|Puro|Isometric|EPD|metered|measured|methodology|emission factor|SBTi)\b", I)
+MECH = re.compile(r"\b(replaces?|displaces?|captures?|stores?|converts?|reduces?|removes?|generates?|cuts?|avoids?|electrifies|measures?|tracks?|abates?)\b", I)
 
-def classify(text):
-    text_lower = text.lower()
-    matched = []
-    for category in CATEGORIES:
+
+def fail(msg):
+    print(f"BLOCKED: {msg}")
+    sys.exit(2)
+
+
+def read(arg):
+    try:
+        raw = sys.stdin.buffer.read() if arg == "-" else open(arg, "rb").read()
+    except OSError as e:
+        fail(f"cannot read {arg}: {e.strerror}")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        fail("input is not UTF-8 text")
+    if "\x00" in text:
+        fail("input looks binary")
+    return text
+
+
+def sentence_of(text, start):
+    a = max(text.rfind(".", 0, start), text.rfind("\n", 0, start)) + 1
+    b = min([i for i in (text.find(".", start), text.find("\n", start)) if i != -1] or [len(text)])
+    return text[a:b].strip()
+
+
+def analyze(text):
+    cats = []
+    first = None
+    for c in CATEGORIES:
         terms = []
-        for pattern in category["patterns"]:
-            for m in re.finditer(pattern, text_lower, re.IGNORECASE):
+        for pat, fl in c["patterns"]:
+            for m in re.finditer(pat, text, fl):
                 terms.append(m.group(0))
+                first = m.start() if first is None else min(first, m.start())
         if terms:
-            matched.append({
-                "category": category["name"],
-                "matched_terms": list(set(terms))[:5],
-                "scope_affected": category["scope_typically_affected"],
-                "verification_landscape": category["verification"],
-                "magnitude_intuition": category["magnitude_intuition"],
-            })
-    return matched
-
-
-def render_human(categories):
-    lines = []
-    lines.append("Climate-Tech Category Classification")
-    lines.append("=" * 60)
-    if not categories:
-        lines.append("No clear climate-tech category detected from the description.")
-        lines.append("Re-describe with explicit category language and re-run.")
-        return "\n".join(lines)
-    lines.append(f"Detected {len(categories)} category(ies):")
-    lines.append("")
-    for i, c in enumerate(categories, 1):
-        lines.append(f"{i}. {c['category']}")
-        lines.append(f"   Matched terms: {', '.join(c['matched_terms'])}")
-        lines.append(f"   Scope affected: {c['scope_affected']}")
-        lines.append(f"   Verification: {c['verification_landscape']}")
-        lines.append(f"   Magnitude intuition: {c['magnitude_intuition']}")
-        lines.append("")
-    lines.append("=" * 60)
-    lines.append("REMINDER: Categorization tool, not a carbon-accounting calculator.")
-    lines.append("Real GHG accounting requires qualified methodology and verification.")
-    return "\n".join(lines)
+            seen = list(dict.fromkeys(t.lower() if len(t) > 4 else t for t in terms))
+            cats.append({"category": c["name"], "matched_terms": seen[:5], "sector_share": c["share"],
+                         "scope_affected": c["scope"], "verification_landscape": c["verification"]})
+    findings = []
+    if not cats:
+        findings.append({"rule": "no-category", "quote": sentence_of(text, 0)[:160] or text.strip()[:160],
+                         "fix": "Describe what the product physically changes using category words (e.g. \"heat pump\", \"direct air capture\", \"carbon accounting\")."})
+    groups = {}
+    for pat, fix in VAGUE:
+        for m in re.finditer(pat, text, I):
+            sent = sentence_of(text, m.start())
+            fixes = groups.setdefault(sent, [])
+            if fix not in fixes:
+                fixes.append(fix)
+    for sent, fixes in groups.items():
+        findings.append({"rule": "vague-claim", "quote": sent[:160], "fix": "; ".join(fixes)})
+    anchor = sentence_of(text, first)[:160] if first is not None else ""
+    has_qty = bool(CO2_QTY.search(text))
+    if cats and not has_qty:
+        findings.append({"rule": "no-quantity", "quote": anchor,
+                         "fix": "Add a tonnage: \"<N> t CO2e abated per year at <scale>\" (heuristic: an impact claim needs a number)."})
+    if has_qty and not BASIS.search(text):
+        m = CO2_QTY.search(text)
+        findings.append({"rule": "no-basis", "quote": sentence_of(text, m.start())[:160],
+                         "fix": "Name the baseline and method behind the number (GHG Protocol, ISO 14067 LCA, Verra/Isometric methodology)."})
+    if cats and not MECH.search(text):
+        findings.append({"rule": "no-mechanism", "quote": anchor,
+                         "fix": "State the physical mechanism with a verb: what it replaces, captures or measures."})
+    return cats, findings, has_qty
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Classify a climate-tech business description.")
-    parser.add_argument("description", help="Path to a text file describing the business")
-    parser.add_argument("--json", action="store_true", help="JSON output")
-    args = parser.parse_args()
-
-    path = Path(args.description)
-    if not path.exists():
-        print(f"Error: file not found: {path}", file=sys.stderr)
-        return 1
-
-    text = path.read_text(encoding="utf-8")
-    cats = classify(text)
-
-    if args.json:
-        print(json.dumps({
-            "description_excerpt": text[:200].strip(),
-            "categories": cats,
-            "disclaimer": "Categorization only. Not verified GHG accounting.",
-        }, indent=2))
+    ap = argparse.ArgumentParser(description="Classify a climate-tech description and check its impact claim.")
+    ap.add_argument("description", nargs="?", help="text file, or - for stdin")
+    ap.add_argument("--input", help="text file (alternative to the positional argument)")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    a = ap.parse_args()
+    src = a.input or a.description
+    if not src:
+        fail("no input: give a description file, --input FILE, or - for stdin")
+    text = read(src)
+    words = re.findall(r"[A-Za-z]{2,}", text)
+    if len(words) < 8:
+        fail(f"only {len(words)} words read; need a description of at least 8 words")
+    cats, findings, has_qty = analyze(text)
+    verdict = "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
+    actions = []
+    for rule in ("no-category", "no-mechanism", "vague-claim", "no-quantity", "no-basis"):
+        for f in findings:
+            if f["rule"] == rule and f["fix"] not in actions:
+                actions.append(f["fix"])
+    actions = actions[:3]
+    if a.format == "json" or a.json:
+        print(json.dumps({"verdict": verdict, "words_read": len(words), "categories": cats,
+                          "findings": findings, "next_actions": actions,
+                          "note": "Categorization and claim check only; not verified GHG accounting."}, indent=2))
     else:
-        print(render_human(cats))
-    return 0
+        print(f"Read {len(words)} words; {len(cats)} categor{'y' if len(cats) == 1 else 'ies'} detected.")
+        for c in cats:
+            print(f"- {c['category']} (matched: {', '.join(c['matched_terms'])})")
+            print(f"    share: {c['sector_share']}")
+            print(f"    scope: {c['scope_affected']}")
+            print(f"    verification: {c['verification_landscape']}")
+        for f in findings:
+            print(f"[{f['rule']}] \"{f['quote']}\"\n    fix: {f['fix']}")
+        if actions:
+            print("Next actions:")
+            for i, x in enumerate(actions, 1):
+                print(f"  {i}. {x}")
+        print("Categorization and claim check only; not verified GHG accounting.")
+        print(verdict)
+    return 0 if not findings else 1
 
 
 if __name__ == "__main__":

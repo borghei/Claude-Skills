@@ -1,0 +1,25 @@
+{
+  "files_scanned": 6,
+  "source": {
+    "REQ-REQUEST-01": [
+      "src/auth/reset.py"
+    ],
+    "REQ-REQUEST-02": [
+      "src/auth/reset.py"
+    ],
+    "REQ-ABUSE-LIMITS-01": [
+      "src/auth/reset.py"
+    ]
+  },
+  "tests": {
+    "REQ-REQUEST-01": [
+      "tests/test_reset.py"
+    ],
+    "REQ-REQUEST-02": [
+      "tests/test_reset.py"
+    ],
+    "REQ-ABUSE-LIMITS-01": [
+      "tests/test_reset.py"
+    ]
+  }
+}

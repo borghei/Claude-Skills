@@ -1,0 +1,12 @@
+{
+  "launch_date": "2027-04-14",
+  "tier": 1,
+  "custom_tasks": [
+    {
+      "task": "Record founder demo video",
+      "owner": "Founder",
+      "week_offset": -5,
+      "priority": "high"
+    }
+  ]
+}

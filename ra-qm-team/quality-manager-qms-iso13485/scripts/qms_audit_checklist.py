@@ -589,8 +589,17 @@ PROCESS_MAPPING = {
 
 def get_clause_checklist(clause: str) -> dict:
     """Get audit checklist for a specific clause."""
+    clause = (clause or "").strip()
     if clause not in ISO13485_CLAUSES:
-        return {"error": f"Clause {clause} not found"}
+        subs = sorted(c for c in ISO13485_CLAUSES if c.startswith(clause + "."))
+        if clause and subs:
+            questions = []
+            for c in subs:
+                for q in ISO13485_CLAUSES[c]["questions"]:
+                    questions.append({"clause": c, "clause_title": ISO13485_CLAUSES[c]["title"], "question": q})
+            return {"process": f"clause {clause}", "clauses_covered": subs,
+                    "questions": questions, "question_count": len(questions)}
+        return {"error": f"Clause '{clause}' not found. Use --list-clauses (e.g. 7.3.1 or the group 7.3)"}
 
     clause_data = ISO13485_CLAUSES[clause]
     return {
@@ -657,7 +666,6 @@ def format_checklist_text(checklist: dict) -> str:
 
     lines.append("=" * 70)
     lines.append("ISO 13485:2016 INTERNAL AUDIT CHECKLIST")
-    lines.append(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
     lines.append("=" * 70)
 
     if "clause" in checklist:
@@ -715,8 +723,18 @@ def format_checklist_text(checklist: dict) -> str:
     return "\n".join(lines)
 
 
+def _ask(prompt: str) -> str:
+    try:
+        return input(prompt).strip()
+    except EOFError:
+        print()
+        fail("no input available (stdin closed); use --clause/--process/--audit-type instead")
+
+
 def interactive_mode():
     """Run interactive audit checklist generator."""
+    if not sys.stdin.isatty():
+        fail("--interactive needs a terminal; use --clause/--process/--audit-type instead")
     print("\n" + "=" * 50)
     print("QMS INTERNAL AUDIT CHECKLIST GENERATOR")
     print("=" * 50)
@@ -729,7 +747,7 @@ def interactive_mode():
     print("5. List all clauses")
     print("6. Exit")
 
-    choice = input("\nEnter choice (1-6): ").strip()
+    choice = _ask("\nEnter choice (1-6): ")
 
     if choice == "1":
         print("\nAvailable clause sections:")
@@ -739,7 +757,7 @@ def interactive_mode():
         print("  7.x - Product Realization")
         print("  8.x - Measurement, Analysis, Improvement")
 
-        clause = input("\nEnter clause number (e.g., 7.3.1): ").strip()
+        clause = _ask("\nEnter clause number (e.g., 7.3.1): ").strip()
         checklist = get_clause_checklist(clause)
         print(format_checklist_text(checklist))
 
@@ -750,7 +768,7 @@ def interactive_mode():
             clauses = PROCESS_MAPPING[p]
             print(f"  {i}. {p} (clauses: {', '.join(clauses)})")
 
-        process = input("\nEnter process name: ").strip().lower()
+        process = _ask("\nEnter process name: ").strip().lower()
         checklist = get_process_checklist(process)
         print(format_checklist_text(checklist))
 
@@ -782,57 +800,122 @@ def interactive_mode():
         print("Invalid choice.")
 
 
+RESULTS = {"C", "NC", "OBS", "NA", "N/A"}
+
+
+def scope_clauses(args) -> list:
+    """Clauses the audit was meant to cover (default: all)."""
+    if args.clause:
+        cl = get_clause_checklist(args.clause)
+        if "error" in cl:
+            return []
+        return cl.get("clauses_covered") or [cl["clause"]]
+    if args.process:
+        return list(PROCESS_MAPPING.get(args.process, []))
+    return sorted(ISO13485_CLAUSES)
+
+
+def _weak_evidence(text: str) -> bool:
+    """Evidence too thin to be objective: no digit (doc no./ID/date) and under three words, or very short."""
+    t = text.strip()
+    if len(t) < 8:
+        return True
+    return not any(ch.isdigit() for ch in t) and len(t.split()) < 3
+
+
+def evaluate_results(path: str, scope: list) -> tuple:
+    """Check a completed audit record. Returns (report dict, exit code)."""
+    try:
+        with open(path, encoding="utf-8-sig") as fh:
+            raw = fh.read()
+    except (OSError, UnicodeDecodeError) as exc:
+        return {"error": f"cannot read {path}: {exc}"}, 2
+    if not raw.strip():
+        return {"error": f"{path} is empty"}, 2
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        return {"error": f"{path} is not valid JSON: {exc}"}, 2
+    entries = data.get("entries") if isinstance(data, dict) else data
+    if not isinstance(entries, list) or not entries or not all(isinstance(e, dict) for e in entries):
+        return {"error": "expected a non-empty list of entries (or {\"entries\": [...]}) with clause/result/evidence"}, 2
+    findings, seen, counts = [], set(), {"C": 0, "NC": 0, "OBS": 0, "NA": 0}
+    out_of_scope = 0
+    for n, e in enumerate(entries, 1):
+        clause = str(e.get("clause", "")).strip()
+        result = str(e.get("result", "")).strip().upper()
+        evidence = str(e.get("evidence", "")).strip()
+        if clause not in ISO13485_CLAUSES:
+            findings.append({"rule": "unknown-clause", "quote": f"entry {n}: clause '{clause}'",
+                             "fix": "use a clause from --list-clauses (e.g. 7.3.2)"})
+            continue
+        if result not in RESULTS:
+            findings.append({"rule": "bad-result", "quote": f"entry {n} ({clause}): result '{e.get('result')}'",
+                             "fix": "set result to one of C, NC, OBS, NA"})
+            continue
+        result = "NA" if result == "N/A" else result
+        if clause not in scope:
+            out_of_scope += 1
+            continue
+        seen.add(clause)
+        counts[result] += 1
+        if result in ("C", "NC", "OBS") and not evidence:
+            findings.append({"rule": "no-evidence", "quote": f"{clause} {ISO13485_CLAUSES[clause]['title']}: {result} with no evidence",
+                             "fix": "record objective evidence (document number, record ID, person interviewed, date) per 8.2.4; a result without evidence is not auditable"})
+        elif _weak_evidence(evidence):
+            findings.append({"rule": "weak-evidence", "quote": f"{clause} {ISO13485_CLAUSES[clause]['title']}: {result} with evidence '{evidence}'",
+                             "fix": "replace with objective evidence: a document number, record ID, person interviewed or date (e.g. 'CAPA-2024-012 reviewed 2024-03-05')"})
+        if result == "NC":
+            findings.append({"rule": "nonconformity", "quote": f"{clause} {ISO13485_CLAUSES[clause]['title']}: NC - {evidence or '(no evidence)'}",
+                             "fix": "state the requirement not met, open a correction and a CAPA decision under 8.5.2, and set a due date"})
+    for c in scope:
+        if c not in seen:
+            findings.append({"rule": "not-covered", "quote": f"clause {c} {ISO13485_CLAUSES[c]['title']}: no entry",
+                             "fix": f"audit clause {c} or record NA with the justification as evidence"})
+    return {"read": {"entries": len(entries) - out_of_scope, "ignored_out_of_scope": out_of_scope, "clauses_recorded": len(seen), "clauses_in_scope": len(scope)},
+            "tally": counts, "findings": findings}, (1 if findings else 0)
+
+
+def fail(msg: str, as_json: bool = False):
+    print(json.dumps({"error": msg}) if as_json else f"BLOCKED: {msg}")
+    sys.exit(2)
+
+
+class _OneLineParser(argparse.ArgumentParser):
+    def error(self, message):
+        fail(message.replace("\n", " "), "--format" in sys.argv and "json" in sys.argv)
+
+
 def main():
-    parser = argparse.ArgumentParser(
-        description="Generate ISO 13485:2016 internal audit checklists",
+    parser = _OneLineParser(
+        description="Generate ISO 13485:2016 internal audit checklists, or check a completed audit record (--results)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
+Exit codes: 0 done/clean, 1 findings in --results, 2 unusable input.
+
 Examples:
   python qms_audit_checklist.py --clause 7.3
   python qms_audit_checklist.py --process design-control
-  python qms_audit_checklist.py --audit-type system --output json
+  python qms_audit_checklist.py --audit-type system --format json
+  python qms_audit_checklist.py --process capa --results assets/sample_audit_results.json
   python qms_audit_checklist.py --list-processes
-  python qms_audit_checklist.py --list-clauses
-  python qms_audit_checklist.py --interactive
         """
     )
-
-    parser.add_argument(
-        "--clause",
-        help="Generate checklist for specific clause (e.g., 7.3.1, 8.5.2)"
-    )
-    parser.add_argument(
-        "--process",
-        help="Generate checklist for process (e.g., design-control, capa)"
-    )
-    parser.add_argument(
-        "--audit-type",
-        choices=["clause", "process", "system"],
-        help="Audit type for checklist generation"
-    )
-    parser.add_argument(
-        "--output",
-        choices=["text", "json"],
-        default="text",
-        help="Output format (default: text)"
-    )
-    parser.add_argument(
-        "--list-processes",
-        action="store_true",
-        help="List available QMS processes"
-    )
-    parser.add_argument(
-        "--list-clauses",
-        action="store_true",
-        help="List all ISO 13485 clauses"
-    )
-    parser.add_argument(
-        "--interactive",
-        action="store_true",
-        help="Run in interactive mode"
-    )
+    parser.add_argument("--clause", help="checklist for a clause (7.3.1) or a group (7.3)")
+    parser.add_argument("--process", help="checklist for a process (see --list-processes)")
+    parser.add_argument("--audit-type", choices=["clause", "process", "system"],
+                        help="'system' = every clause")
+    parser.add_argument("--results", metavar="FILE",
+                        help="completed audit record (JSON list of {clause, result C|NC|OBS|NA, evidence}); "
+                             "checked for evidence, NCs and clauses in scope left unaudited")
+    parser.add_argument("--format", "--output", dest="format", choices=["text", "json"], default="text",
+                        help="output format (default: text; --output is a legacy alias)")
+    parser.add_argument("--list-processes", action="store_true", help="list available QMS processes")
+    parser.add_argument("--list-clauses", action="store_true", help="list all ISO 13485 clauses")
+    parser.add_argument("--interactive", action="store_true", help="interactive menu")
 
     args = parser.parse_args()
+    js = args.format == "json"
 
     if args.interactive:
         interactive_mode()
@@ -840,46 +923,64 @@ Examples:
 
     if args.list_processes:
         processes = sorted(PROCESS_MAPPING.keys())
-        if args.output == "json":
-            result = {p: PROCESS_MAPPING[p] for p in processes}
-            print(json.dumps(result, indent=2))
+        if js:
+            print(json.dumps({p: PROCESS_MAPPING[p] for p in processes}, indent=2))
         else:
-            print("\nAvailable QMS Processes:")
-            print("-" * 50)
+            print("Available QMS processes:")
             for p in processes:
-                clauses = PROCESS_MAPPING[p]
-                print(f"  {p}: {', '.join(clauses)}")
+                print(f"  {p}: {', '.join(PROCESS_MAPPING[p])}")
         return
 
     if args.list_clauses:
-        if args.output == "json":
-            result = {c: {"title": d["title"], "question_count": len(d["questions"])}
-                     for c, d in sorted(ISO13485_CLAUSES.items())}
-            print(json.dumps(result, indent=2))
+        if js:
+            print(json.dumps({c: {"title": d["title"], "question_count": len(d["questions"])}
+                              for c, d in sorted(ISO13485_CLAUSES.items())}, indent=2))
         else:
-            print("\nISO 13485:2016 Clauses:")
-            print("-" * 50)
+            print("ISO 13485:2016 clauses:")
             for clause, data in sorted(ISO13485_CLAUSES.items()):
                 print(f"  {clause}: {data['title']} ({len(data['questions'])} questions)")
         return
-
-    checklist = None
 
     if args.clause:
         checklist = get_clause_checklist(args.clause)
     elif args.process:
         checklist = get_process_checklist(args.process)
-    elif args.audit_type == "system":
+    elif args.audit_type == "system" or (args.results and not args.audit_type):
         checklist = get_system_audit_checklist()
+    elif args.audit_type in ("clause", "process"):
+        fail(f"--audit-type {args.audit_type} needs --{args.audit_type} <value>", js)
     else:
-        parser.print_help()
-        return
+        fail("nothing to do: give --clause, --process, --audit-type system, --results, or --list-*", js)
 
-    if checklist:
-        if args.output == "json":
-            print(json.dumps(checklist, indent=2))
+    if "error" in checklist:
+        fail(checklist["error"], js)
+
+    if args.results:
+        report, code = evaluate_results(args.results, scope_clauses(args))
+        if code == 2:
+            fail(report["error"], js)
+        n = len(report["findings"])
+        if js:
+            print(json.dumps({"verdict": "PASS" if n == 0 else f"FIX {n} issues", **report}, indent=2))
         else:
-            print(format_checklist_text(checklist))
+            r = report["read"]
+            print(f"Read {r['entries']} entries covering {r['clauses_recorded']} of {r['clauses_in_scope']} clauses in scope.")
+            if r["ignored_out_of_scope"]:
+                print(f"Ignored {r['ignored_out_of_scope']} entries outside the selected scope.")
+            t = report["tally"]
+            print(f"Tally: C={t['C']} NC={t['NC']} OBS={t['OBS']} NA={t['NA']}")
+            for f in report["findings"]:
+                print(f"- [{f['rule']}] {f['quote']}\n    fix: {f['fix']}")
+            if n:
+                print("Next: 1) close NCs with CAPA decisions  2) add missing evidence  3) audit uncovered clauses")
+            print("PASS" if n == 0 else f"FIX {n} issues")
+        sys.exit(code)
+
+    if js:
+        print(json.dumps(checklist, indent=2))
+    else:
+        print(format_checklist_text(checklist))
+        print("GENERATED")
 
 
 if __name__ == "__main__":

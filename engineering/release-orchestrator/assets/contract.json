@@ -1,0 +1,190 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/release_readiness_scorer.py",
+      "args": [
+        "assets/sample_release_data.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/release_readiness_scorer.py",
+      "args": [
+        "assets/flawed_release_data.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/release_readiness_scorer.py",
+      "args": [
+        "assets/incomplete_release_data.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/release_readiness_scorer.py",
+      "args": [
+        "assets/malformed_release_data.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/release_readiness_scorer.py",
+      "args": [
+        "assets/flawed_release_data.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/make_sample_repo.py",
+      "args": [
+        "--kind",
+        "sound",
+        "--out-dir",
+        "repos"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/make_sample_repo.py",
+      "args": [
+        "--kind",
+        "flawed",
+        "--out-dir",
+        "repos"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/preflight_checker.py",
+      "args": [
+        "--repo",
+        "repos/sound"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/preflight_checker.py",
+      "args": [
+        "--repo",
+        "repos/flawed"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/preflight_checker.py",
+      "args": [
+        "--repo",
+        "assets"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/preflight_checker.py",
+      "args": [
+        "--repo",
+        "repos/flawed",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/version_bumper.py",
+      "args": [
+        "--repo",
+        "repos/sound",
+        "--dry-run"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/version_bumper.py",
+      "args": [
+        "--repo",
+        "repos/flawed",
+        "--dry-run"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/version_bumper.py",
+      "args": [
+        "--repo",
+        "assets",
+        "--dry-run"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/version_bumper.py",
+      "args": [
+        "--repo",
+        "repos/sound",
+        "--dry-run",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/changelog_generator.py",
+      "args": [
+        "--repo",
+        "repos/sound",
+        "--from",
+        "latest"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/changelog_generator.py",
+      "args": [
+        "--repo",
+        "repos/flawed",
+        "--from",
+        "latest"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/changelog_generator.py",
+      "args": [
+        "--repo",
+        "repos/sound",
+        "--from",
+        "HEAD"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/changelog_generator.py",
+      "args": [
+        "--repo",
+        "repos/sound",
+        "--from",
+        "no-such-tag"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/changelog_generator.py",
+      "args": [
+        "--repo",
+        "repos/sound",
+        "--from",
+        "latest",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

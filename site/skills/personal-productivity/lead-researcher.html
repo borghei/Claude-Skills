@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Lead Researcher - Claude Skills</title>
-  <meta name="description" content="Qualify and prioritize sales leads against an ICP, score lead lists, and draft personalized outreach hooks. Use when building a target account list, qualifying inbound leads, prepping for outreach, or">
+  <meta name="description" content="Scores a leads CSV against an ICP JSON file, tiers each lead (A/B/C, unscored, disqualified), reports missing data and drafts an opener from the strongest matched signal. Use when building a target ac">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/lead-researcher.html">
   <meta property="og:title" content="Lead Researcher - Claude Skills">
-  <meta property="og:description" content="Qualify and prioritize sales leads against an ICP, score lead lists, and draft personalized outreach hooks. Use when building a target account list, qualifying inbound leads, prepping for outreach, or">
+  <meta property="og:description" content="Scores a leads CSV against an ICP JSON file, tiers each lead (A/B/C, unscored, disqualified), reports missing data and drafts an opener from the strongest matched signal. Use when building a target ac">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/personal-productivity/lead-researcher.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Lead Researcher", "description": "Qualify and prioritize sales leads against an ICP, score lead lists, and draft personalized outreach hooks. Use when building a target account list, qualifying inbound leads, prepping for outreach, or scoring prospects.", "applicationCategory": "Personal Productivity", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/personal-productivity/lead-researcher.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Lead Researcher", "description": "Scores a leads CSV against an ICP JSON file, tiers each lead (A/B/C, unscored, disqualified), reports missing data and drafts an opener from the strongest matched signal. Use when building a target account list, qualifying inbound leads, prepping for outreach, or scoring prospects.", "applicationCategory": "Personal Productivity", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/personal-productivity/lead-researcher.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Lead Researcher</h1>
-    <p class="page-subtitle">Qualify and prioritize sales leads against an ICP, score lead lists, and draft personalized outreach hooks. Use when building a target account list, qualifying inbound leads, prepping for outreach, or scoring prospects.</p>
+    <p class="page-subtitle">Scores a leads CSV against an ICP JSON file, tiers each lead (A/B/C, unscored, disqualified), reports missing data and drafts an opener from the strongest matched signal. Use when building a target account list, qualifying inbound leads, prepping for outreach, or scoring prospects.</p>
     <div class="badge-bar"><span class="badge badge-domain">Personal Productivity</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">lead-research</span><span class="tag">icp</span><span class="tag">lead-scoring</span><span class="tag">outreach</span><span class="tag">prospecting</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Lead Researcher (Personal Productivity domain).
 
-Qualify and prioritize sales leads against an ICP, score lead lists, and draft personalized outreach hooks. Use when building a target account list, qualifying inbound leads, prepping for outreach, or scoring prospects.
+Scores a leads CSV against an ICP JSON file, tiers each lead (A/B/C, unscored, disqualified), reports missing data and drafts an opener from the strongest matched signal. Use when building a target account list, qualifying inbound leads, prepping for outreach, or scoring prospects.
 
 Score and qualify sales leads against an Ideal Customer Profile (ICP) definition, then draft outreach hooks tied to specific ICP signals. - [Keywords](#keywords) - [Quick Start](#quick-start)
 
@@ -428,7 +430,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Lead Researcher (Personal Productivity domain).
 
-Qualify and prioritize sales leads against an ICP, score lead lists, and draft personalized outreach hooks. Use when building a target account list, qualifying inbound leads, prepping for outreach, or scoring prospects.
+Scores a leads CSV against an ICP JSON file, tiers each lead (A/B/C, unscored, disqualified), reports missing data and drafts an opener from the strongest matched signal. Use when building a target account list, qualifying inbound leads, prepping for outreach, or scoring prospects.
 
 Score and qualify sales leads against an Ideal Customer Profile (ICP) definition, then draft outreach hooks tied to specific ICP signals. - [Keywords](#keywords) - [Quick Start](#quick-start)
 
@@ -516,7 +518,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 2. Save your lead list as a CSV with columns: `company,industry,size,country,website,signals`
 3. Run the qualifier:
    ```bash
-   python scripts/lead_qualifier.py icp.json leads.csv
+   python3 scripts/lead_qualifier.py icp.json leads.csv
    ```
 4. Review the ranked output — top 20% is your A-tier outreach list
 
@@ -531,9 +533,9 @@ Ask about the two or three inputs that matter most for this request, not the who
 **Steps:**
 1. Build your ICP in `icp.json` — see `assets/icp_schema.json` for the full schema
 2. Capture leads in a CSV with at minimum: `company,industry,size,country`
-3. Run: `python scripts/lead_qualifier.py icp.json leads.csv`
+3. Run: `python3 scripts/lead_qualifier.py icp.json leads.csv`
 4. Sort the result by `score` (highest first); the top 20% is your A-tier
-5. Discard everything below the disqualification threshold rather than mass-emailing
+5. Drop disqualified and C-tier leads, and fill missing data on unscored ones, rather than mass-emailing
 
 **Expected Output:** Ranked list with score, tier (A/B/C/disqualified), and reason per lead.
 
@@ -575,22 +577,36 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### lead_qualifier.py
 
-Reads an ICP JSON file and a leads CSV, returns a scored &amp; tiered list.
+Reads an ICP JSON file and a leads CSV, returns a scored and tiered list.
 
 ```bash
-# Human-readable
-python scripts/lead_qualifier.py icp.json leads.csv
+python3 scripts/lead_qualifier.py assets/sample_icp.json assets/flawed_leads.csv
+python3 scripts/lead_qualifier.py assets/sample_icp.json assets/flawed_leads.csv --format json
+```
 
-# JSON for programmatic use
-python scripts/lead_qualifier.py icp.json leads.csv --json
+Real output (excerpt):
+
+```
+Read 4 leads; columns: company, industry, size, country, signals
+[C] Tiny Tools  score 40.0
+    why: fails: size=12 (needs size in [100, 2000]); country=Australia (needs country in [&#x27;US&#x27;, &#x27;UK&#x27;, &#x27;DE&#x27;])
+[disqualified] Fedline  score -
+    why: industry=Government contractor hits disqualifier industry in [&#x27;government&#x27;, &#x27;defense&#x27;]
+[unscored] Mystery Co  score -
+    why: missing data for must-have field(s): country, industry, size
+FIX 3 lead(s)  (A 1, B 0, C 1, unscored 1, disqualified 1)
 ```
 
 **Scoring model:**
-- Each ICP attribute has a weight (default 10) and direction (must / nice / disqualify)
-- Must-have hits: full weight
-- Nice-to-have hits: half weight
-- Disqualifier hits: lead drops out of consideration entirely
-- Score is normalized to 0-100
+- Rules carry a weight (default 10 must-have, 5 nice-to-have, which counts at half weight). A rule with `min`/`max` is a numeric band on any field; otherwise `value` is matched as a whole word or phrase, case-insensitive (&quot;us&quot; does not match &quot;Australia&quot;).
+- Disqualifier hit: the lead is `disqualified` with no score.
+- Blank cells are missing data, not misses: they are excluded from the score and listed per lead. If more than half of the must-have weight is missing, the lead is `unscored`.
+- Score is 0-100. Tier cut-offs A &gt;= 75 and B &gt;= 50 are internal heuristics, not benchmarks; tune them against your own closed-won and closed-lost accounts.
+- A-tier leads get a paste-ready opener built from the strongest matched nice-to-have value. Verify that signal before sending.
+
+**Exit codes:** `0` every lead is A or B with no missing data; `1` at least one lead is C, unscored, disqualified or has missing data; `2` unusable input (invalid ICP, ICP without `must_have`, empty or unreadable CSV, CSV with none of the ICP&#x27;s fields). `--json` is kept as an alias for `--format json`.
+
+Samples: `assets/sample_icp.json` with `sample_leads.csv` (exit 0), `flawed_leads.csv` (exit 1), `malformed_leads.csv` (exit 2); `assets/malformed_icp.json` (exit 2).
 
 ---
 
@@ -602,6 +618,7 @@ python scripts/lead_qualifier.py icp.json leads.csv --json
 
 ## Templates
 
+- **`assets/sample_icp.json`** — working ICP used by the samples
 - **`assets/icp_schema.json`** — JSON schema for an ICP definition file
 - **`assets/outreach_template.md`** — Cold-touch email template with placeholder slots tied to ICP signals
 
@@ -670,7 +687,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Lead Researcher&quot;**
-   - Description: &quot;Qualify and prioritize sales leads against an ICP, score lead lists, and draft personalized outreach hooks. Use when building a target account list, qualifying inbound leads, prepping for outreach, or scoring prospects.&quot;
+   - Description: &quot;Scores a leads CSV against an ICP JSON file, tiers each lead (A/B/C, unscored, disqualified), reports missing data and drafts an opener from the strongest matched signal. Use when building a target account list, qualifying inbound leads, prepping for outreach, or scoring prospects.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -738,7 +755,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 2. Save your lead list as a CSV with columns: `company,industry,size,country,website,signals`
 3. Run the qualifier:
    ```bash
-   python scripts/lead_qualifier.py icp.json leads.csv
+   python3 scripts/lead_qualifier.py icp.json leads.csv
    ```
 4. Review the ranked output — top 20% is your A-tier outreach list
 
@@ -753,9 +770,9 @@ Ask about the two or three inputs that matter most for this request, not the who
 **Steps:**
 1. Build your ICP in `icp.json` — see `assets/icp_schema.json` for the full schema
 2. Capture leads in a CSV with at minimum: `company,industry,size,country`
-3. Run: `python scripts/lead_qualifier.py icp.json leads.csv`
+3. Run: `python3 scripts/lead_qualifier.py icp.json leads.csv`
 4. Sort the result by `score` (highest first); the top 20% is your A-tier
-5. Discard everything below the disqualification threshold rather than mass-emailing
+5. Drop disqualified and C-tier leads, and fill missing data on unscored ones, rather than mass-emailing
 
 **Expected Output:** Ranked list with score, tier (A/B/C/disqualified), and reason per lead.
 
@@ -797,22 +814,36 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### lead_qualifier.py
 
-Reads an ICP JSON file and a leads CSV, returns a scored &amp; tiered list.
+Reads an ICP JSON file and a leads CSV, returns a scored and tiered list.
 
 ```bash
-# Human-readable
-python scripts/lead_qualifier.py icp.json leads.csv
+python3 scripts/lead_qualifier.py assets/sample_icp.json assets/flawed_leads.csv
+python3 scripts/lead_qualifier.py assets/sample_icp.json assets/flawed_leads.csv --format json
+```
 
-# JSON for programmatic use
-python scripts/lead_qualifier.py icp.json leads.csv --json
+Real output (excerpt):
+
+```
+Read 4 leads; columns: company, industry, size, country, signals
+[C] Tiny Tools  score 40.0
+    why: fails: size=12 (needs size in [100, 2000]); country=Australia (needs country in [&#x27;US&#x27;, &#x27;UK&#x27;, &#x27;DE&#x27;])
+[disqualified] Fedline  score -
+    why: industry=Government contractor hits disqualifier industry in [&#x27;government&#x27;, &#x27;defense&#x27;]
+[unscored] Mystery Co  score -
+    why: missing data for must-have field(s): country, industry, size
+FIX 3 lead(s)  (A 1, B 0, C 1, unscored 1, disqualified 1)
 ```
 
 **Scoring model:**
-- Each ICP attribute has a weight (default 10) and direction (must / nice / disqualify)
-- Must-have hits: full weight
-- Nice-to-have hits: half weight
-- Disqualifier hits: lead drops out of consideration entirely
-- Score is normalized to 0-100
+- Rules carry a weight (default 10 must-have, 5 nice-to-have, which counts at half weight). A rule with `min`/`max` is a numeric band on any field; otherwise `value` is matched as a whole word or phrase, case-insensitive (&quot;us&quot; does not match &quot;Australia&quot;).
+- Disqualifier hit: the lead is `disqualified` with no score.
+- Blank cells are missing data, not misses: they are excluded from the score and listed per lead. If more than half of the must-have weight is missing, the lead is `unscored`.
+- Score is 0-100. Tier cut-offs A &gt;= 75 and B &gt;= 50 are internal heuristics, not benchmarks; tune them against your own closed-won and closed-lost accounts.
+- A-tier leads get a paste-ready opener built from the strongest matched nice-to-have value. Verify that signal before sending.
+
+**Exit codes:** `0` every lead is A or B with no missing data; `1` at least one lead is C, unscored, disqualified or has missing data; `2` unusable input (invalid ICP, ICP without `must_have`, empty or unreadable CSV, CSV with none of the ICP&#x27;s fields). `--json` is kept as an alias for `--format json`.
+
+Samples: `assets/sample_icp.json` with `sample_leads.csv` (exit 0), `flawed_leads.csv` (exit 1), `malformed_leads.csv` (exit 2); `assets/malformed_icp.json` (exit 2).
 
 ---
 
@@ -824,6 +855,7 @@ python scripts/lead_qualifier.py icp.json leads.csv --json
 
 ## Templates
 
+- **`assets/sample_icp.json`** — working ICP used by the samples
 - **`assets/icp_schema.json`** — JSON schema for an ICP definition file
 - **`assets/outreach_template.md`** — Cold-touch email template with placeholder slots tied to ICP signals
 
@@ -892,7 +924,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Lead Researcher&quot;**
-   - Description: &quot;Qualify and prioritize sales leads against an ICP, score lead lists, and draft personalized outreach hooks. Use when building a target account list, qualifying inbound leads, prepping for outreach, or scoring prospects.&quot;
+   - Description: &quot;Scores a leads CSV against an ICP JSON file, tiers each lead (A/B/C, unscored, disqualified), reports missing data and drafts an opener from the strongest matched signal. Use when building a target account list, qualifying inbound leads, prepping for outreach, or scoring prospects.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -957,12 +989,12 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 1. Define your ICP in `icp.json` using the schema in `assets/icp_schema.json`
 2. Save your lead list as a CSV with columns: `company,industry,size,country,website,signals`
 3. Run the qualifier:
-   <pre><code>   python scripts/lead_qualifier.py icp.json leads.csv
+   <pre><code>   python3 scripts/lead_qualifier.py icp.json leads.csv
    </code></pre>
 4. Review the ranked output — top 20% is your A-tier outreach list
 
 ---
-  <h2>Related Skills in Personal Productivity</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/calendar-prep.html" class="skill-card" style="text-decoration:none"><h3>Calendar Prep</h3><p>Generate one-page meeting briefings from structured input (attendees, prior context, decisions...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/capture.html" class="skill-card" style="text-decoration:none"><h3>Capture</h3><p>Build a trusted capture-and-triage front door so no commitment lives in your head. Use when open...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/deep-work.html" class="skill-card" style="text-decoration:none"><h3>Deep Work</h3><p>Protect, design, and measure focused work — block defence, session structure, interruption...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/domain-name-brainstormer.html" class="skill-card" style="text-decoration:none"><h3>Domain Name Brainstormer</h3><p>Generate and score candidate brand, product, and domain names for memorability and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/email-triage.html" class="skill-card" style="text-decoration:none"><h3>Email Triage</h3><p>Classify a batch of emails into action categories (reply now, reply later, archive, delete,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/investor-update-generator.html" class="skill-card" style="text-decoration:none"><h3>Investor Update Generator</h3><p>Validate a monthly investor update against a rubric of strong-update sections (transparency,...</p></a></div>
+  <h2>Related Skills in Personal Productivity</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/calendar-prep.html" class="skill-card" style="text-decoration:none"><h3>Calendar Prep</h3><p>Render a one-page meeting briefing from structured JSON (attendees, prior context, decisions...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/capture.html" class="skill-card" style="text-decoration:none"><h3>Capture</h3><p>Triage a capture log (JSON or markdown bullets) into action / project / reference / someday /...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/deep-work.html" class="skill-card" style="text-decoration:none"><h3>Deep Work</h3><p>Measures calendar fragmentation (longest free block, deep-work ratio, one proposed meeting move)...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/domain-name-brainstormer.html" class="skill-card" style="text-decoration:none"><h3>Domain Name Brainstormer</h3><p>Generate and score candidate brand, product, and domain names for memorability and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/email-triage.html" class="skill-card" style="text-decoration:none"><h3>Email Triage</h3><p>Classify a batch of emails into action categories (reply now, reply later, archive, delete,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/investor-update-generator.html" class="skill-card" style="text-decoration:none"><h3>Investor Update Generator</h3><p>Check a draft monthly investor update for missing sections, thin metrics, no runway figure,...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/personal-productivity/lead-researcher/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

@@ -41,7 +41,8 @@ Generates ISO 13485:2016 audit checklists by clause, process, or full system aud
 | `--clause` | No | ISO 13485 clause number to generate a clause-specific checklist (e.g., `7.3`, `4.2.3`, `8.5.2`) |
 | `--process` | No | Process name for a process-based checklist (e.g., `design-control`, `purchasing`, `capa`) |
 | `--audit-type` | No | Audit type: `system` for a full-system checklist covering all clauses |
-| `--output` | No | Output format: `json` for structured output, omit for human-readable text |
+| `--format` | No | `text` (default) or `json`; `--output` is a legacy alias |
+| `--results` | No | Completed audit record (JSON) to check for NCs, missing evidence and unaudited clauses; exit 1 on findings |
 | `--interactive` | No | Launch interactive mode for guided clause/process selection |
 
 **Audit Checklist Generator Features:**

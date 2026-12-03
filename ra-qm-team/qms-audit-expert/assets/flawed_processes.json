@@ -1,0 +1,67 @@
+{
+  "processes": [
+    {
+      "name": "Document Control",
+      "iso_clause": "4.2",
+      "risk_level": "MEDIUM",
+      "last_audit_date": "2025-10-01",
+      "previous_findings": 0
+    },
+    {
+      "name": "Management Review",
+      "iso_clause": "5.6",
+      "risk_level": "LOW",
+      "last_audit_date": "2026-06-01",
+      "previous_findings": 0
+    },
+    {
+      "name": "Training and Competency",
+      "iso_clause": "6.2",
+      "risk_level": "MEDIUM",
+      "last_audit_date": null,
+      "previous_findings": 0
+    },
+    {
+      "name": "Design Control",
+      "iso_clause": "7.3",
+      "risk_level": "HIGH",
+      "last_audit_date": "2026-03-15",
+      "previous_findings": 4
+    },
+    {
+      "name": "Purchasing",
+      "iso_clause": "7.4",
+      "risk_level": "MEDIUM",
+      "last_audit_date": "2026-09-20",
+      "previous_findings": 0
+    },
+    {
+      "name": "Production Control",
+      "iso_clause": "7.5",
+      "risk_level": "HIGH",
+      "last_audit_date": "2026-11-10",
+      "previous_findings": 0
+    },
+    {
+      "name": "Internal Audit",
+      "iso_clause": "8.2.2",
+      "risk_level": "LOW",
+      "last_audit_date": "2026-06-01",
+      "previous_findings": 0
+    },
+    {
+      "name": "Nonconforming Product",
+      "iso_clause": "8.3",
+      "risk_level": "LOW",
+      "last_audit_date": "2026-06-01",
+      "previous_findings": 0
+    },
+    {
+      "name": "CAPA",
+      "iso_clause": "8.5",
+      "risk_level": "HIGH",
+      "last_audit_date": "2026-11-10",
+      "previous_findings": 0
+    }
+  ]
+}

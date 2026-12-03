@@ -1,0 +1,6 @@
+[
+ {"name":"Monthly Revenue","column":"revenue","aggregation":"sum","target":900000,"warning_pct":0.9,"critical_pct":0.8},
+ {"name":"Orders","column":"order_id","aggregation":"count_distinct","target":15},
+ {"name":"Avg Response Hours","column":"response_hours","aggregation":"mean","target":2,"higher_is_better":false},
+ {"name":"Refund Rate","column":"refund_rate","aggregation":"mean","target":0.02}
+]

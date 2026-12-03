@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/se_common.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/technical_qualifier.py",
+      "args": [
+        "assets/sound_requirements.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/technical_qualifier.py",
+      "args": [
+        "assets/flawed_requirements.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/technical_qualifier.py",
+      "args": [
+        "assets/malformed_requirements.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/technical_qualifier.py",
+      "args": [
+        "assets/flawed_requirements.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/rfp_analyzer.py",
+      "args": [
+        "assets/sound_rfp.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/rfp_analyzer.py",
+      "args": [
+        "assets/flawed_rfp.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/rfp_analyzer.py",
+      "args": [
+        "assets/malformed_rfp.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/rfp_analyzer.py",
+      "args": [
+        "assets/flawed_rfp.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/demo_planner.py",
+      "args": [
+        "assets/sound_prospect.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/demo_planner.py",
+      "args": [
+        "assets/flawed_prospect.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/demo_planner.py",
+      "args": [
+        "assets/malformed_prospect.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/demo_planner.py",
+      "args": [
+        "assets/flawed_prospect.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/technical_qualifier.py",
+      "args": [
+        "assets/sound_requirements.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

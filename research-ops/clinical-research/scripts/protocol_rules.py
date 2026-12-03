@@ -46,7 +46,7 @@ VAGUE_MEASURE_TERMS = ("improvement", "benefit", "efficacy", "effectiveness",
 # rather than a design choice.
 PHASES_REQUIRING_DSMB = ("3", "III", "4", "IV")
 
-# ICH E6 expects serious adverse events to reach the sponsor immediately;
+# ICH E6(R2) 4.11.1 expects serious adverse events to reach the sponsor immediately;
 # 24 hours is the window a reviewer will look for.
 MAX_SAE_WINDOW_HOURS = 24
 
@@ -65,11 +65,12 @@ class Finding:
     severity: str
     area: str
     message: str
+    fix: str = ""
 
 
 class Findings(list):
     """Accumulator for findings, so each check reads as one line per rule."""
 
-    def add(self, severity: str, area: str, message: str) -> None:
-        """Record one finding."""
-        self.append(Finding(severity, area, message))
+    def add(self, severity: str, area: str, message: str, fix: str = "") -> None:
+        """Record one finding; `fix` is the concrete change that clears it."""
+        self.append(Finding(severity, area, message, fix))

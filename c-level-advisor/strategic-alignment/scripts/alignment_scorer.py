@@ -6,7 +6,12 @@ and communication effectiveness. Compares to previous score for trend analysis.
 
 Usage:
     python alignment_scorer.py --clarity 8 --cascade 6 --conflicts 7 --coverage 5 --communication 6
-    python alignment_scorer.py --clarity 8 --cascade 6 --conflicts 7 --coverage 5 --communication 6 --previous-score 28 --json
+    python alignment_scorer.py --clarity 8 --cascade 6 --conflicts 7 --coverage 5 --communication 6 --previous-score 28 --format json
+
+The five ratings are YOUR evidence-based judgments (run the 5-person test, count orphan\nOKRs, ...). The tool does not measure them; it applies the rubric below and ranks the fixes.
+The 45/35/20 bands are an internal heuristic of this skill, not an external benchmark.
+
+Exit codes: 0 total >= 35 (Good or better), 1 total < 35, 2 unusable input.
 """
 
 import argparse
@@ -132,144 +137,106 @@ DIMENSIONS = {
     }
 }
 
-SCORE_INTERPRETATION = [
-    {"range": "45-50", "status": "Excellent", "action": "Maintain. Quarterly check sufficient."},
-    {"range": "35-44", "status": "Good", "action": "Address specific weak areas in next OKR cycle."},
-    {"range": "20-34", "status": "Misalignment Costing You", "action": "Immediate attention. Workshop within 2 weeks."},
-    {"range": "0-19", "status": "Strategic Drift", "action": "Crisis-level intervention. CEO-led realignment."}
-]
+BANDS = [(45, "Excellent", "Maintain. Quarterly check sufficient."),
+         (35, "Good", "Address specific weak areas in next OKR cycle."),
+         (20, "Misalignment Costing You", "Immediate attention. Workshop within 2 weeks."),
+         (0, "Strategic Drift", "Crisis-level intervention. CEO-led realignment.")]
+
+
+def band_key(score):
+    for key in ("9-10", "7-8", "5-6", "3-4", "1-2"):
+        lo, hi = (int(x) for x in key.split("-"))
+        if lo <= score <= hi:
+            return key
 
 
 def score_alignment(scores, previous_score=None):
     total = sum(scores.values())
-
-    dimension_results = []
-    for dim_key, score in scores.items():
-        dim_info = DIMENSIONS[dim_key]
+    dims = []
+    for key, score in scores.items():
+        info = DIMENSIONS[key]
         level = "low" if score < 5 else "medium"
-        actions = dim_info["improvement_actions"].get(level, [])
-
-        dimension_results.append({
-            "dimension": dim_info["name"],
-            "key": dim_key,
-            "score": score,
-            "question": dim_info["question"],
-            "scoring_guide": dim_info["scoring_guide"],
-            "improvement_actions": actions if score < 8 else []
+        band = band_key(score)
+        dims.append({
+            "dimension": info["name"], "key": key, "score": score,
+            "question": info["question"],
+            "matched_band": band, "matched_description": info["scoring_guide"][band],
+            "improvement_actions": info["improvement_actions"][level] if score < 8 else [],
         })
-
-    # Determine status
-    if total >= 45:
-        status = "Excellent"
-        action = "Maintain. Quarterly check sufficient."
-    elif total >= 35:
-        status = "Good"
-        action = "Address specific weak areas in next OKR cycle."
-    elif total >= 20:
-        status = "Misalignment Costing You"
-        action = "Immediate attention. Workshop within 2 weeks."
-    else:
-        status = "Strategic Drift"
-        action = "Crisis-level intervention. CEO-led realignment."
-
-    # Trend
+    status, action = next((n, a) for lo, n, a in BANDS if total >= lo)
     trend = None
     if previous_score is not None:
         delta = total - previous_score
-        if delta > 2:
-            trend = {"direction": "IMPROVING", "delta": delta, "previous": previous_score}
-        elif delta < -2:
-            trend = {"direction": "DECLINING", "delta": delta, "previous": previous_score}
-        else:
-            trend = {"direction": "STABLE", "delta": delta, "previous": previous_score}
-
-    # Weakest dimension
-    weakest = min(dimension_results, key=lambda d: d["score"])
-    strongest = max(dimension_results, key=lambda d: d["score"])
-
+        trend = {"direction": "IMPROVING" if delta > 2 else "DECLINING" if delta < -2 else "STABLE",
+                 "delta": delta, "previous": previous_score}
+    ranked = sorted(dims, key=lambda d: d["score"])
+    findings = [d for d in ranked if d["score"] < 7]
+    next_actions = []
+    for d in findings[:3]:
+        next_actions.append(f"{d['dimension']} is {d['score']}/10 (\"{d['matched_description']}\"): {d['improvement_actions'][0]}")
+    verdict = f"PASS: {total}/50 ({status})" if total >= 35 else f"FIX {len(findings)} dimension(s): {total}/50 ({status})"
     return {
+        "verdict": verdict,
         "assessment_date": datetime.now().strftime("%Y-%m-%d"),
-        "total_score": total,
-        "max_score": 50,
-        "status": status,
-        "recommended_action": action,
-        "trend": trend,
-        "dimensions": dimension_results,
-        "weakest": {"dimension": weakest["dimension"], "score": weakest["score"]},
-        "strongest": {"dimension": strongest["dimension"], "score": strongest["score"]},
-        "priority_improvements": [d for d in dimension_results if d["score"] < 7],
-        "score_interpretation": SCORE_INTERPRETATION
+        "total_score": total, "max_score": 50, "status": status, "recommended_action": action,
+        "threshold_source": "internal heuristic of this skill (45/35/20 bands, dimension < 7 flagged)",
+        "trend": trend, "dimensions": dims,
+        "weakest": {"dimension": ranked[0]["dimension"], "score": ranked[0]["score"]},
+        "strongest": {"dimension": ranked[-1]["dimension"], "score": ranked[-1]["score"]},
+        "findings": findings, "next_actions": next_actions,
     }
 
 
-def print_human(result):
-    print(f"\n{'='*70}")
-    print(f"STRATEGIC ALIGNMENT SCORE")
-    print(f"Date: {result['assessment_date']}")
-    print(f"{'='*70}\n")
-
-    print(f"TOTAL: {result['total_score']}/{result['max_score']} ({result['status']})")
-
-    if result["trend"]:
-        t = result["trend"]
-        arrow = "^" if t["direction"] == "IMPROVING" else "v" if t["direction"] == "DECLINING" else "="
-        print(f"Trend: {arrow} {t['direction']} ({'+' if t['delta'] > 0 else ''}{t['delta']} from {t['previous']})")
-
-    print(f"Action: {result['recommended_action']}\n")
-
-    print("DIMENSIONS:")
-    print("-" * 60)
-    for d in sorted(result["dimensions"], key=lambda x: -x["score"]):
-        bar = "#" * d["score"] + "." * (10 - d["score"])
-        print(f"  {d['dimension']:<25s} {d['score']:>2}/10  [{bar}]")
-
-    print(f"\nStrongest: {result['strongest']['dimension']} ({result['strongest']['score']}/10)")
-    print(f"Weakest:   {result['weakest']['dimension']} ({result['weakest']['score']}/10)")
-
-    if result["priority_improvements"]:
-        print(f"\nPRIORITY IMPROVEMENTS:")
-        for d in result["priority_improvements"]:
-            print(f"\n  {d['dimension']} ({d['score']}/10):")
-            for a in d["improvement_actions"]:
-                print(f"    -> {a}")
-
-    print(f"\nSCORE GUIDE:")
-    for si in result["score_interpretation"]:
-        print(f"  {si['range']:<8s} {si['status']:<30s} {si['action']}")
+def print_human(r):
+    print(f"STRATEGIC ALIGNMENT SCORE  ({r['assessment_date']})")
+    print(f"Read: 5 self-rated dimensions (not measured by this tool)\n")
+    print(f"TOTAL: {r['total_score']}/{r['max_score']} ({r['status']}) -- {r['recommended_action']}")
+    t = r["trend"]
+    if t:
+        print(f"Trend: {t['direction']} ({t['delta']:+d} from {t['previous']})")
     print()
+    for d in sorted(r["dimensions"], key=lambda x: -x["score"]):
+        bar = "#" * d["score"] + "." * (10 - d["score"])
+        print(f"  {d['dimension']:<22s} {d['score']:>2}/10 [{bar}]  {d['matched_description']}")
+    if r["findings"]:
+        print("\nFINDINGS (dimension below 7, heuristic):")
+        for d in r["findings"]:
+            print(f"  {d['dimension']} {d['score']}/10 -- \"{d['matched_description']}\"")
+            for a in d["improvement_actions"]:
+                print(f"    fix: {a}")
+        print("\nNEXT ACTIONS (ranked):")
+        for i, a in enumerate(r["next_actions"], 1):
+            print(f"  {i}. {a}")
+    print(f"\nThreshold source: {r['threshold_source']}")
+    print(r["verdict"])
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Calculate strategic alignment score across 5 dimensions")
-    parser.add_argument("--clarity", type=int, required=True, help="Strategy clarity (1-10)")
-    parser.add_argument("--cascade", type=int, required=True, help="Cascade completeness (1-10)")
-    parser.add_argument("--conflicts", type=int, required=True, help="Conflict detection/resolution (1-10)")
-    parser.add_argument("--coverage", type=int, required=True, help="OKR coverage (1-10)")
-    parser.add_argument("--communication", type=int, required=True, help="Communication effectiveness (1-10)")
-    parser.add_argument("--previous-score", type=int, default=None, help="Previous total score for trend comparison")
-    parser.add_argument("--json", action="store_true")
-    args = parser.parse_args()
-
-    for attr in ["clarity", "cascade", "conflicts", "coverage", "communication"]:
-        val = getattr(args, attr)
-        if val < 1 or val > 10:
-            print(f"Error: {attr} must be between 1 and 10", file=sys.stderr)
-            sys.exit(1)
-
-    scores = {
-        "clarity": args.clarity,
-        "cascade": args.cascade,
-        "conflicts": args.conflicts,
-        "coverage": args.coverage,
-        "communication": args.communication
-    }
-
-    result = score_alignment(scores, args.previous_score)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
+    ap = argparse.ArgumentParser(description="Score strategic alignment from five 1-10 self-ratings (exit 0 total>=35, 1 below, 2 bad input)")
+    for k, h in [("clarity", "Strategy clarity"), ("cascade", "Cascade completeness"), ("conflicts", "Conflict detection/resolution"),
+                 ("coverage", "OKR coverage"), ("communication", "Communication effectiveness")]:
+        ap.add_argument(f"--{k}", type=int, required=True, help=f"{h} (1-10)")
+    ap.add_argument("--previous-score", type=int, default=None, help="Previous total (5-50) for trend")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    ap.error = lambda msg: (print(f"BLOCKED: {msg}", file=sys.stderr), sys.exit(2))
+    try:
+        args = ap.parse_args()
+    except SystemExit as e:
+        sys.exit(0 if e.code == 0 else 2)
+    scores = {k: getattr(args, k) for k in DIMENSIONS}
+    bad = [f"--{k} {v} (must be 1-10)" for k, v in scores.items() if not 1 <= v <= 10]
+    if args.previous_score is not None and not 5 <= args.previous_score <= 50:
+        bad.append(f"--previous-score {args.previous_score} (must be 5-50)")
+    if bad:
+        print("BLOCKED: out-of-range input: " + "; ".join(bad), file=sys.stderr)
+        sys.exit(2)
+    r = score_alignment(scores, args.previous_score)
+    if args.json or args.format == "json":
+        print(json.dumps(r, indent=2))
     else:
-        print_human(result)
+        print_human(r)
+    sys.exit(0 if r["total_score"] >= 35 else 1)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/session_log_analyzer.py",
+      "args": [
+        "--input",
+        "assets/sound_session.jsonl",
+        "--expected-skills",
+        "tdd"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/session_log_analyzer.py",
+      "args": [
+        "--input",
+        "assets/sample_session.jsonl",
+        "--expected-skills",
+        "tdd"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/session_log_analyzer.py",
+      "args": [
+        "--input",
+        "assets/malformed_session.jsonl",
+        "--expected-skills",
+        "tdd"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/session_log_analyzer.py",
+      "args": [
+        "--input",
+        "assets/sample_session.jsonl",
+        "--expected-skills",
+        "tdd",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/action_item_linter.py",
+      "args": [
+        "--input",
+        "assets/sound_action_items.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/action_item_linter.py",
+      "args": [
+        "--input",
+        "assets/sample_action_items.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/action_item_linter.py",
+      "args": [
+        "--input",
+        "assets/malformed_action_items.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/action_item_linter.py",
+      "args": [
+        "--input",
+        "assets/sample_action_items.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

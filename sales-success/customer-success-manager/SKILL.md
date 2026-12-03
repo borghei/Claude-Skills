@@ -2,8 +2,9 @@
 name: customer-success-manager
 description: >
   Customer success across onboarding, adoption, retention, and expansion. Use
-  when designing onboarding playbooks, calculating health scores, building QBR
-  decks, planning renewal strategies, or identifying expansion opportunities.
+  when you have a customer export (CSV/JSON) and need health scores, a churn
+  risk ranking, or a QBR draft, or when designing onboarding playbooks, renewal
+  strategies, or expansion plans.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -206,16 +207,38 @@ Customer: Acme Corp
 
 ## Scripts
 
+All three read a CSV or JSON file (positional path, or `--input`; `--data` is a legacy alias) and take `--format text|json` (`--json` is an alias). Blank or unparsable cells are reported as missing, never scored as zero. A customer with too little data is reported as INSUFFICIENT DATA. Weights, thresholds and tiers are an internal heuristic, not a benchmark: calibrate against your own renewals.
+
 ```bash
-# Health score calculator
-python scripts/health_scorer.py --data customers.csv
+# Health score: 11 fields scored 0-10 (columns in assets/sample_customers.csv)
+python3 scripts/health_scorer.py assets/sample_customers.csv --weights 40,30,30
 
-# QBR generator
-python scripts/qbr_generator.py --data customers.csv --quarter Q4-2026
+# Churn risk: seven signals, ranked; --today pins the as-of date for renewal timing
+python3 scripts/churn_predictor.py assets/sample_churn.csv --today 2026-12-01 --horizon 90
 
-# Churn risk predictor
-python scripts/churn_predictor.py --data customers.csv --horizon 90
+# QBR draft per customer in markdown; gaps are listed, not invented
+python3 scripts/qbr_generator.py assets/sample_qbr.json --quarter Q4-2026
 ```
+
+Real output (`python3 scripts/churn_predictor.py assets/flawed_churn.csv --today 2026-12-01`, excerpt):
+
+```
+[CRITICAL] Northwind Retail  risk 92.0/100  ARR 88000  (signals read 7/7)
+    - health_trend: health_score=38, previous_health=55 (health_trend scores 95 (>= 50 is a top risk; internal heuristic))
+      Fix: Re-run the health review this week and name the dimension that dropped; open the matching playbook.
+...
+FIX 2 account(s)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | health: no red accounts; churn: no High/Critical; qbr: every QBR complete |
+| 1 | findings to act on (red/High/Critical, insufficient data, or QBR gaps) |
+| 2 | unusable input: missing, empty, unparsable, wrong type, or no recognised columns (one-line message) |
+
+Samples in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2) are declared in `assets/contract.json`.
 
 ## Troubleshooting
 
@@ -231,6 +254,8 @@ python scripts/churn_predictor.py --data customers.csv --horizon 90
 | Renewal at risk with 60 days remaining | Late identification of churn signals; health score reviewed too infrequently | Increase monitoring cadence to weekly for all renewals within 90 days. Run churn risk scoring monthly. Pre-negotiate renewal terms 120 days before expiry. |
 
 ## Success Criteria
+
+Targets below are common planning heuristics, not sourced benchmarks; set your own from your segment's history.
 
 | Metric | Target | Measurement Method |
 |--------|--------|--------------------|
@@ -265,7 +290,7 @@ python scripts/churn_predictor.py --data customers.csv --horizon 90
 
 **Limitations:**
 - Health scoring model requires calibration against your specific product's usage patterns; default weights are starting points
-- Churn prediction accuracy improves over time as historical data accumulates; expect 60-70% accuracy initially, improving to 80%+ after 4 quarters of data
+- Churn prediction accuracy improves over time as historical data accumulates; the tiers are an untested heuristic until you backtest them on your own renewal outcomes
 - Scripts process local data exports only; no direct CRM or product analytics API integration
 - NPS and sentiment inputs require manual collection or export from survey tools
 

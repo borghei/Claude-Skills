@@ -2,8 +2,9 @@
 name: human-step-wizard
 description: >
   Generate an interactive, resumable bash wizard that walks a person through
-  steps only a human can do. Use when a task needs dashboard credentials, DNS or
-  change approval, key rotation, or a manual traffic cutover.
+  steps only a human can do, and validate the JSON spec first. Use when a task
+  needs dashboard credentials, DNS or change approval, key rotation, or a manual
+  traffic cutover, or when a wizard spec must be checked before hand-off.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -80,15 +81,37 @@ python3 engineering/human-step-wizard/scripts/wizard_generate.py \
 ./scripts/cutover-wizard.sh          # --list, --from STEP, --reset, --help
 ```
 
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Spec valid / script written and `bash -n` clean |
+| `1` | Findings: spec errors (or warnings with `--strict`), or generated script failed `bash -n` |
+| `2` | Unusable input: spec missing, not JSON, not an object, or an object with none of `title`, `slug`, `steps`; output file exists without `--force` |
+
+Text output ends with `PASS` or `FIX <n> issues`; every finding quotes the offending value and ends with `Fix: ...`.
+
+## Real output
+
+```
+$ python3 engineering/human-step-wizard/scripts/wizard_spec_validate.py --spec engineering/human-step-wizard/assets/sample_wizard_spec_flawed.json
+Read: Rotate the payments webhook secret: 3 steps, 1 checks, 2 inputs
+  ERROR  slug 'Rotate Webhook' must be lowercase letters, digits and dashes. Fix: rename the slug to lowercase letters, digits and dashes, e.g. "rotate-webhook"
+  ERROR  step 1 (new-secret): input name 'webhook_secret' must be UPPER_SNAKE_CASE (2-64 chars). Fix: rename the input to UPPER_SNAKE_CASE, e.g. WEBHOOK_SECRET
+  ...
+8 errors, 5 warnings
+FIX 8 issues
+```
+
 ## Tools Overview
 
 | Tool | Purpose | Exit codes |
 |------|---------|------------|
-| `scripts/wizard_spec_validate.py` | Check ids, names, reserved variables, POSIX-ERE patterns, use-before-capture in checks, unquoted expansions, `eval`/`source`, irreversible steps without rollback or checks, unused secrets | `0` valid, `1` errors (or warnings with `--strict`), `2` unreadable or invalid JSON |
-| `scripts/wizard_generate.py` | Validate, then emit one self-contained bash script: header, runtime, one function per step. Every spec string is single-quoted; output is `bash -n` checked | `0` written and syntax-checked, `1` spec errors or failed `bash -n`, `2` usage or I/O error |
+| `scripts/wizard_spec_validate.py` | Check ids, names, reserved variables, POSIX-ERE patterns, use-before-capture in checks, unquoted expansions, `eval`/`source`, irreversible steps without rollback or checks, unused secrets | `0` valid, `1` errors (or warnings with `--strict`), `2` unusable input: unreadable, not JSON, not an object, or none of `title`/`slug`/`steps` |
+| `scripts/wizard_generate.py` | Validate, then emit one self-contained bash script: header, runtime, one function per step. Every spec string is single-quoted; output is `bash -n` checked | `0` written and syntax-checked, `1` spec errors or failed `bash -n`, `2` unusable input or I/O error |
 | `assets/wizard_runtime.sh` | The runtime embedded in every wizard: prompts, hidden input, ERE validation, env-file upsert, checks with retry, irreversible confirmation, resume state, audit log | n/a (embedded) |
 
-Both tools take `--format text|json`. The generator also takes `--stdout` to
+Both tools take `--format text|json` (`--json` is an alias). The generator also takes `--stdout` to
 print the script and `--force` to overwrite an existing file.
 
 ### Generated wizard behaviour
@@ -121,8 +144,8 @@ print the script and `--force` to overwrite an existing file.
 python3 engineering/human-step-wizard/scripts/wizard_spec_validate.py \
   --spec engineering/human-step-wizard/assets/sample_wizard_spec.json --strict --format json
 python3 engineering/human-step-wizard/scripts/wizard_generate.py \
-  --spec engineering/human-step-wizard/assets/sample_wizard_spec.json --stdout > /tmp/wizard.sh
-bash -n /tmp/wizard.sh && echo syntax-ok
+  --spec engineering/human-step-wizard/assets/sample_wizard_spec.json --stdout > "${TMPDIR:-.}/wizard.sh"
+bash -n "${TMPDIR:-.}/wizard.sh" && echo syntax-ok
 ```
 
 ### Workflow 2: Verify a wizard before hand-off
@@ -244,6 +267,8 @@ naming errors first, because later rules depend on names resolving.
 | `assets/wizard_runtime.sh` | Runtime library embedded in every generated wizard |
 | `assets/sample_wizard_spec.json` | Six-step DNS cutover: scoped token, TTL, capture, smoke test, irreversible cutover, close-out |
 | `assets/sample_wizard_spec_flawed.json` | Deliberately failing spec (exit 1, eight errors) |
+| `assets/malformed_wizard_spec.json`, `.txt` | Not a wizard spec / not JSON (exit 2) |
+| `assets/contract.json` | Contract runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope & Limitations
 

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/runbook_scaffolder.py", "args": ["assets/sample_service.json"], "exit": 0},
+    {"tool": "scripts/runbook_scaffolder.py", "args": ["assets/flawed_service.json", "--type", "incident"], "exit": 0},
+    {"tool": "scripts/runbook_scaffolder.py", "args": ["assets/malformed_service.json"], "exit": 2},
+    {"tool": "scripts/runbook_scaffolder.py", "args": ["assets/sample_service.json", "--type", "database", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/runbook_validator.py", "args": ["assets/sound_runbook.md", "--strict"], "exit": 0},
+    {"tool": "scripts/runbook_validator.py", "args": ["assets/flawed_runbook.md"], "exit": 1},
+    {"tool": "scripts/runbook_validator.py", "args": ["assets/malformed_runbook.md"], "exit": 2},
+    {"tool": "scripts/runbook_validator.py", "args": ["assets/flawed_runbook.md", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/staleness_checker.py", "args": ["assets/sound_runbook.md", "--as-of", "2026-12-03"], "exit": 0},
+    {"tool": "scripts/staleness_checker.py", "args": ["assets/flawed_runbook.md", "--as-of", "2026-12-03"], "exit": 1},
+    {"tool": "scripts/staleness_checker.py", "args": ["assets/malformed_runbook.md"], "exit": 2},
+    {"tool": "scripts/staleness_checker.py", "args": ["assets/flawed_runbook.md", "--as-of", "2026-12-03", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/conversion_checklist.py",
+      "args": [
+        "assets/sample_landing_page.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/conversion_checklist.py",
+      "args": [
+        "assets/flawed_landing_page.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/conversion_checklist.py",
+      "args": [
+        "assets/malformed_landing_page.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/conversion_checklist.py",
+      "args": [
+        "assets/flawed_landing_page.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/cta_analyzer.py",
+      "args": [
+        "assets/sample_landing_page.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/cta_analyzer.py",
+      "args": [
+        "assets/flawed_landing_page.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/cta_analyzer.py",
+      "args": [
+        "assets/malformed_landing_page.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/cta_analyzer.py",
+      "args": [
+        "assets/flawed_landing_page.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/page_speed_estimator.py",
+      "args": [
+        "assets/sample_landing_page.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/page_speed_estimator.py",
+      "args": [
+        "assets/flawed_landing_page.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/page_speed_estimator.py",
+      "args": [
+        "assets/malformed_landing_page.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/page_speed_estimator.py",
+      "args": [
+        "assets/flawed_landing_page.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

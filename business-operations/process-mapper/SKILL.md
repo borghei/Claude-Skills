@@ -4,7 +4,7 @@ description: >
   Map, measure and improve business processes — SIPOC and swimlane capture,
   cycle-time and bottleneck analysis, handoff diagnosis, and a payback-ranked
   improvement backlog. Use when a process is slow, error-prone, or crosses too
-  many teams.
+  many teams, when you have step timings in a JSON file, or before automating a step.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -45,7 +45,7 @@ labour savings. This skill is built to prevent both.
 Before generating, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn't, use a sensible default and say which one you used.
 
 - **Which variant are we mapping, and what share of volume is it?:** mapping every exception produces an unreadable map; mapping a 20% path optimises the wrong process.
-- **Where do the wait times come from — timestamps or memory?:** self-reported queue time is understated by 40-70%, which moves the constraint to the wrong step.
+- **Where do the wait times come from — timestamps or memory?:** self-reported queue time is understated, which moves the constraint to the wrong step.
 - **Is the goal lead time, labour cost, or quality?:** these have different constraints and often opposite fixes.
 - **Has the business quantified what faster is worth?:** without their number, cycle-time gains cannot be costed and must be argued separately.
 
@@ -63,7 +63,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 python3 business-operations/process-mapper/scripts/process_analyzer.py \
-  --input business-operations/process-mapper/assets/sample_process.json \
+  business-operations/process-mapper/assets/flawed_process.json \
   --format text
 ```
 
@@ -77,7 +77,7 @@ python3 business-operations/process-mapper/scripts/process_analyzer.py \
 
 ```bash
 python3 business-operations/process-mapper/scripts/handoff_analyzer.py \
-  --input business-operations/process-mapper/assets/sample_process.json \
+  business-operations/process-mapper/assets/flawed_process.json \
   --format text
 ```
 
@@ -91,42 +91,84 @@ python3 business-operations/process-mapper/scripts/handoff_analyzer.py \
 
 ```bash
 python3 business-operations/process-mapper/scripts/improvement_scorer.py \
-  --input business-operations/process-mapper/assets/sample_opportunities.json \
+  business-operations/process-mapper/assets/flawed_opportunities.json \
   --format json
 ```
 
+## Run it and read the output
+
+All three tools take the JSON file as a positional argument or `--input`, and `--format text|json`
+(`--json` is a legacy alias). Run from the repository root:
+
+```bash
+python3 business-operations/process-mapper/scripts/process_analyzer.py \
+  business-operations/process-mapper/assets/flawed_process.json
+```
+
+Real output (excerpt):
+
+```
+## Flow metrics
+- Lead time: 5855 min (12.2 working days at 8h)
+- Process cycle efficiency: 5.5% [BELOW AVERAGE] 5-15%: queues still control lead time (heuristic bands)
+- First-pass yield: 41.9%; expected rework 717 min/unit
+
+FINDINGS
+1. [rework] 'Deal desk checks pricing + terms' rework_rate 22% (threshold above 10%, heuristic), 104 min expected per unit
+   Fix: Add the check that catches the failure before 'Deal desk checks pricing + terms' starts (at 's1') and bring the rate from 22% to 10%: saves 57 min per unit.
+...
+FIX 8 issues
+```
+
+Every field the tools need must be in your file (step: `id`, `owner`, `value_type`,
+`process_time_min`, `wait_time_min`, `rework_rate`; opportunities also need `hourly_cost`, `type`,
+`confidence`, `risk`). Missing fields are an error, never assumed to be zero. Each finding quotes your
+values, names the rule and threshold, and gives a fix; at most three next actions are listed.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to act on (`FIX n issues`) |
+| 2 | Unusable input: missing, empty, invalid JSON, wrong shape or missing required field (one-line `ERROR:` on stderr) |
+
+Samples: `assets/sample_*.json` exit 0, `assets/flawed_*.json` exit 1, `assets/malformed_*.json` exit 2.
+`assets/contract.json` lists the runs checked by `scripts/skill_contract_check.py`.
+
 ## Decision frameworks
 
-### Diagnostic thresholds [PROVEN]
+### Diagnostic thresholds [HEURISTIC]
+
+Internal rules of thumb of this skill, not published benchmarks; tune them to your process.
 
 | Signal | Threshold | What it means |
 |--------|-----------|---------------|
-| Step share of lead time | Above 20% | This is the constraint |
-| Wait/touch ratio on a step | Above 3x | A queue, not work |
+| Step share of lead time | 35% or more, with 60+ min wait | This is the constraint |
+| Wait/touch ratio on a step | Above 3x, with 60+ min wait | A queue, not work |
 | Wait/touch ratio | Above 10x | Batch-and-queue scheduling; fix policy, not capacity |
 | Rework rate per step | Above 10% | Fix before any speed work |
-| First-pass yield end to end | Below 85% | Rework is the dominant cost |
+| First-pass yield end to end | Below 75% | Rework is the dominant cost |
 | Handoff density | Above 0.5/step | Fragmented ownership |
 | Wait sitting at handoffs | Above 60% | Optimise between teams, not inside them |
 | Non-value-added touch time | Above 25% | Eliminate before automating |
 | Approval rejection rate | Below 5% | The approval is theatre |
 
-### Process cycle efficiency bands [PROVEN]
+### Process cycle efficiency bands [HEURISTIC]
 
 PCE = value-added time / lead time, for transactional processes:
 
 | PCE | Band | Situation |
 |-----|------|-----------|
-| Below 5% | Poor | Un-improved multi-team process. Most start here. |
+| Below 5% | Low | Wait time dominates lead time. |
 | 5-15% | Below average | Some flow; queues still control lead time. |
-| 15-25% | Average | Reasonable across three or more teams. |
-| 25-50% | Good | Strong flow. Remaining gains are batch size and automation. |
-| Above 50% | World class | Rare outside single-owner processes. Check the data. |
+| 15-25% | Average | Reasonable across several teams. |
+| 25% and above | High | Strong flow; check the timestamps are real. |
 
-Manufacturing benchmarks do not transfer. A cross-functional approval process at
-20% PCE is performing well, not badly.
+Manufacturing benchmarks do not transfer. Judge PCE against your own
+baseline and the previous run, not an external number.
 
-### The improvement hierarchy [PROVEN]
+### The improvement hierarchy [HEURISTIC]
 
 Applied to the same step, earlier verbs beat later ones:
 
@@ -145,7 +187,7 @@ approval-heavy processes — sequential credit, legal, and security reviews
 usually have no real dependency and are sequential only because someone drew the
 process as a line.
 
-### Valuing a saving [PROVEN]
+### Valuing a saving [HEURISTIC]
 
 | Saving | Currency | Costable? |
 |--------|----------|-----------|
@@ -188,8 +230,12 @@ the business owner, not from the analyst's spreadsheet.
 | `references/lean-process-analysis.md` | Core metrics, PCE benchmarks, waste taxonomy, diagnostic thresholds, Little's Law, constraint sequence, honest valuation |
 | `references/process-capture-methods.md` | Scoping, SIPOC, capture techniques ranked, per-step data fields, time-data rules, validation checks, engagement sequence |
 | `assets/process-map-template.md` | Full map deliverable: SIPOC, swimlane, step detail, metrics, handoffs, backlog, validation checklist |
-| `assets/sample_process.json` | Twelve-step order-to-activation process across seven owners with rework loops and system switches |
-| `assets/sample_opportunities.json` | Eight improvement opportunities spanning all five improvement verbs, including two that correctly fail scoring |
+| `scripts/common.py` | Shared input loading, validation, findings and exit-code helpers (library, not a command) |
+| `assets/sample_process.json`, `assets/sample_opportunities.json` | Sound inputs (exit 0) |
+| `assets/flawed_process.json` | Twelve-step order-to-activation process across seven owners with rework loops and system switches (exit 1) |
+| `assets/flawed_opportunities.json` | Eight opportunities across all five improvement verbs, including ones that correctly fail scoring (exit 1) |
+| `assets/malformed_*.json` | Unusable inputs (exit 2) |
+| `assets/contract.json` | Contract runs for the checker |
 
 ## Scope & Limitations
 

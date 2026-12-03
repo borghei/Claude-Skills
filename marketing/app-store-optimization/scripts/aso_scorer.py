@@ -1,6 +1,24 @@
+#!/usr/bin/env python3
 """
-ASO scoring module for App Store Optimization.
-Calculates comprehensive ASO health score across multiple dimensions.
+ASO health scoring for App Store Optimization.
+Scores your listing's metrics (metadata, ratings, keyword rankings, conversion) against the
+scorer's internal benchmark table and names every metric below its minimum.
+
+Usage:
+    python3 aso_scorer.py metrics.json
+    python3 aso_scorer.py metrics.json --format json
+
+Input (JSON), numbers from App Store Connect / Play Console and your rank tracker:
+    {"metadata": {"title_keyword_count": 2, "title_length": 28, "description_length": 2400,
+                  "description_quality": 0.8, "keyword_density": 3.5},
+     "ratings": {"average_rating": 4.6, "total_ratings": 5200, "recent_ratings_30d": 140},
+     "keyword_performance": {"top_10": 12, "top_50": 25, "top_100": 40, "improving_keywords": 7},
+     "conversion": {"impression_to_install": 0.11, "downloads_last_30_days": 15000,
+                    "downloads_trend": "up"}}
+A section with a missing field is reported and left unscored; nothing is filled with zero.
+
+Exit codes: 0 every metric at or above its minimum and every component >= 60, 1 findings,
+2 unusable input.
 """
 
 from typing import Dict, List, Any, Optional
@@ -480,3 +498,160 @@ def calculate_aso_score(
         keyword_performance,
         conversion
     )
+
+
+# --------------------------------------------------------------------------- command line
+
+SECTIONS = {
+    'metadata': {'title_keyword_count': (int, 0, None), 'title_length': (int, 0, None),
+                 'description_length': (int, 0, None), 'description_quality': (float, 0, 1),
+                 'keyword_density': (float, 0, 100)},
+    'ratings': {'average_rating': (float, 0, 5), 'total_ratings': (int, 0, None),
+                'recent_ratings_30d': (int, 0, None)},
+    'keyword_performance': {'top_10': (int, 0, None), 'top_50': (int, 0, None),
+                            'top_100': (int, 0, None), 'improving_keywords': (int, 0, None)},
+    'conversion': {'impression_to_install': (float, 0, 1), 'downloads_last_30_days': (int, 0, None),
+                   'downloads_trend': (str, None, None)},
+}
+SCORERS = {'metadata': 'score_metadata_quality', 'ratings': 'score_ratings_reviews',
+           'keyword_performance': 'score_keyword_performance', 'conversion': 'score_conversion_metrics'}
+COMPONENT = {'metadata': 'metadata_quality', 'ratings': 'ratings_reviews',
+             'keyword_performance': 'keyword_performance', 'conversion': 'conversion_metrics'}
+
+# metric -> (section, benchmark key, fix template); fix templates get the value and thresholds
+BELOW_MIN = {
+    'title_keyword_count': ('metadata', 'title_keyword_usage',
+                            "Put {need} target keyword(s) in the title, e.g. 'Brand - keyword' (target {target})."),
+    'description_length': ('metadata', 'description_length',
+                           "Expand the description from {value} to at least {min} characters (target {target}): "
+                           "add a feature list and a 'who it is for' paragraph."),
+    'average_rating': ('ratings', 'average_rating',
+                       "Raise the rating from {value} to {min}+: run review_analyzer.py on 1-3 star reviews and fix "
+                       "the top issue category first (target {target})."),
+    'total_ratings': ('ratings', 'ratings_count',
+                      "Grow ratings from {value} to {min}+ with an in-app rating prompt after a success moment "
+                      "(target {target})."),
+    'top_10': ('keyword_performance', 'keywords_top_10',
+               "Get from {value} to {min}+ top-10 keywords: move your best-ranking top-50 keywords into the title "
+               "or subtitle (target {target})."),
+    'top_50': ('keyword_performance', 'keywords_top_50',
+               "Get from {value} to {min}+ top-50 keywords: target lower-competition long-tail terms "
+               "(run keyword_analyzer.py) (target {target})."),
+    'impression_to_install': ('conversion', 'conversion_rate',
+                              "Lift conversion from {value} to {min}+: A/B test the icon and first two screenshots "
+                              "(plan it with ab_test_planner.py; target {target})."),
+}
+
+
+def main() -> int:
+    from aso_cli import InputError, base_parser, build_report, emit, finding, is_blank, load_input, number, require_object
+
+    parser = base_parser(
+        "Score ASO health from your listing metrics and name every metric below its minimum.",
+        "metrics JSON with metadata, ratings, keyword_performance and conversion sections",
+    )
+    args = parser.parse_args()
+    data = require_object(load_input(args.input), 'metrics')
+    present = [s for s in SECTIONS if isinstance(data.get(s), dict)]
+    if not present:
+        raise InputError(f"none of the sections {', '.join(SECTIONS)} found as objects in {args.input}")
+
+    scorer = ASOScorer()
+    findings: List[Dict[str, Any]] = []
+    not_read: List[str] = []
+    values: Dict[str, Dict[str, Any]] = {}
+    scores: Dict[str, Optional[float]] = {}
+    for section, spec in SECTIONS.items():
+        raw = data.get(section)
+        if not isinstance(raw, dict):
+            not_read.append(f"{section}: section missing")
+            findings.append(finding('missing-data', section, 'section missing',
+                                    f"needs {', '.join(spec)}",
+                                    f"Add a '{section}' object with {', '.join(spec)}.", impact=2))
+            scores[section] = None
+            continue
+        vals: Dict[str, Any] = {}
+        missing = []
+        for field, (kind, lo, hi) in spec.items():
+            if kind is str:
+                v = raw.get(field)
+                if is_blank(v) or str(v).strip().lower() not in ('up', 'stable', 'down'):
+                    missing.append(f"{field} (up/stable/down, got {v!r})" if not is_blank(v) else field)
+                else:
+                    vals[field] = str(v).strip().lower()
+                continue
+            try:
+                vals[field] = number(raw.get(field), f"{section}.{field}", kind, lo, hi)
+            except ValueError as exc:
+                missing.append(field if 'missing' in str(exc) else str(exc))
+        values[section] = vals
+        if missing:
+            not_read.append(f"{section}: " + '; '.join(missing))
+            findings.append(finding('missing-data', section, '; '.join(missing),
+                                    'every field of a section is needed to score it',
+                                    f"Fill in {section}: {', '.join(m.split(' ')[0] for m in missing)}, then re-run.",
+                                    impact=2))
+            scores[section] = None
+        else:
+            scores[section] = getattr(scorer, SCORERS[section])(vals)
+
+    for metric, (section, bench, template) in BELOW_MIN.items():
+        v = values.get(section, {}).get(metric)
+        if v is None:
+            continue
+        b = scorer.BENCHMARKS[bench]
+        if v < b['min']:
+            findings.append(finding(
+                'below-minimum', f"{section}.{metric}", v, f"minimum {b['min']}, target {b['target']}",
+                template.format(value=v, min=b['min'], target=b['target'], need=b['min']),
+                impact=3, heuristic=True))
+    dens = values.get('metadata', {}).get('keyword_density')
+    if dens is not None and dens > scorer.BENCHMARKS['keyword_density']['max']:
+        findings.append(finding(
+            'keyword-stuffing', 'metadata.keyword_density', f"{dens}%",
+            f"above the {scorer.BENCHMARKS['keyword_density']['max']}% maximum "
+            f"(optimal {scorer.BENCHMARKS['keyword_density']['min']}-{scorer.BENCHMARKS['keyword_density']['optimal']}%)",
+            f"Rewrite the description to bring keyword density from {dens}% to "
+            f"{scorer.BENCHMARKS['keyword_density']['optimal']}% or less.", impact=3, heuristic=True))
+
+    flagged_sections = {f['where'].split('.')[0] for f in findings}
+    recs = {r['category']: r for r in scorer.generate_recommendations(
+        *(scores[s] if scores[s] is not None else 100 for s in SECTIONS))}
+    for section in SECTIONS:
+        sc = scores[section]
+        if sc is not None and sc < 60 and section not in flagged_sections:
+            rec = recs.get(COMPONENT[section])
+            findings.append(finding('weak-component', section, f"score {sc}/100", 'component score below 60',
+                                    rec['details'] if rec else 'Review this section.', impact=2, heuristic=True))
+
+    complete = all(v is not None for v in scores.values())
+    overall = None
+    if complete:
+        overall = round(sum(scores[s] * scorer.WEIGHTS[COMPONENT[s]] / 100 for s in SECTIONS), 1)
+    result = {
+        'overall_score': overall,
+        'health_status': scorer._assess_health_status(overall) if overall is not None else
+        'a section is incomplete',
+        'components': {COMPONENT[s]: scores[s] for s in SECTIONS},
+        'scoring_note': ('weights 25/25/25/25 and the benchmark table (rating min 3.5 target 4.5, ratings min 100 '
+                         'target 5000, conversion min 2% target 10%, ...) are internal heuristics, not store data.'),
+    }
+    report = build_report('aso_scorer', args.input,
+                          {'sections': len(present), 'metrics': sum(len(v) for v in values.values())},
+                          not_read, findings, result)
+
+    def render(r: Dict[str, Any]) -> List[str]:
+        out = ['| Component | Score (0-100) |', '|---|---:|']
+        out.extend(f"| {k.replace('_', ' ')} | {v if v is not None else 'not scored'} |"
+                   for k, v in r['components'].items())
+        out.append(f"Overall: {r['overall_score'] if r['overall_score'] is not None else 'not scored'} "
+                   f"({r['health_status']})")
+        out.append(r['scoring_note'])
+        return out
+
+    return emit(report, args.format, render)
+
+
+if __name__ == '__main__':
+    from aso_cli import run
+    run(main)

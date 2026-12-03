@@ -2,8 +2,9 @@
 name: self-improving-agent
 description: >
   Curates agent memory and turns repeated lessons into reviewed rules: memory health checks,
-  pattern extraction, feedback and regression analysis. Use when managing auto-memory or
-  building agents that learn from their own sessions.
+  pattern extraction, feedback and regression analysis. Use when MEMORY.md has grown or has broken
+  pointers, when the same correction keeps recurring, when a rule or memory change may have made the
+  agent worse, or when building agents that learn from their own sessions.
 license: MIT + Commons Clause
 metadata:
   version: 2.2.0
@@ -63,7 +64,7 @@ Flow: `Remember → Extract → Promote → Review`, with `Status` providing vis
 
 1. **Check memory health:** `memory_health_checker.py --memory <MEMORY.md>`. It reads both layouts: `## ` section entries, and index files whose lines point at topic files (Claude Code auto-memory), where it reads each topic file's frontmatter and age and flags pointers to missing files.
 2. **Find recurring lessons** in session or feedback logs with `pattern_extractor.py` and `feedback_analyzer.py patterns`.
-3. **Propose a promotion:** `rule_promoter.py --entry-title ... --dry-run` prints the rule text and whether it meets the bar (recurrence, confidence).
+3. **Propose a promotion:** `rule_promoter.py --entry-title ... --dry-run` (the default; nothing is written) prints the rule text and whether it meets the bar (recurrence, confidence).
 4. **Get approval:** show the user the proposed rule and where it will land (CLAUDE.md or `.claude/rules/`), and apply with `--apply` only after an explicit yes.
 5. **Watch for regressions** after a rule change with `regression_detector.py compare`; roll the rule back if first-attempt success or corrections get worse.
 6. Done when memory has no broken pointers or over-limit files, every promoted rule was approved, and the regression check after the change is clean.
@@ -72,23 +73,59 @@ Flow: `Remember → Extract → Promote → Review`, with `Status` providing vis
 
 ```bash
 # from engineering/self-improving-agent/
-python3 scripts/memory_health_checker.py --memory assets/memory_index/MEMORY.md   # flags one broken pointer
-python3 scripts/feedback_analyzer.py analyze --input assets/sample_feedback.jsonl
-python3 scripts/regression_detector.py compare --input assets/sample_metrics.json  # REGRESSION DETECTED after a rule change
+python3 scripts/memory_health_checker.py --memory assets/memory_index/MEMORY.md   # exit 1: one broken pointer
+python3 scripts/feedback_analyzer.py analyze --input assets/sample_feedback.jsonl  # exit 1: first-attempt success 25%
+python3 scripts/regression_detector.py compare --input assets/sample_metrics.json  # exit 1: regression after a rule change
+```
+
+Real output of the first command (abridged):
+
+```
+MEMORY HEALTH CHECK
+  Status:         NEEDS_ATTENTION
+  Lines:          6/200
+  Entries:        3
+ACTIONABLE ENTRIES
+  [STALE] Line 5: Staging URL
+    - Pointer to missing topic file: reference_staging.md
+    Fix: Delete line 5 of the index, or create reference_staging.md with the lesson it should hold.
+  Read 6 lines, 3 entries.
+FIX 1 issue
 ```
 
 ## Tools Overview
 
 | Tool | Purpose | Example |
 |------|---------|---------|
-| `pattern_extractor.py` | Recurring patterns in session logs (JSONL) | `python3 scripts/pattern_extractor.py --input sessions.jsonl --min-occurrences 3` |
-| `memory_health_checker.py` | Line limits, stale and duplicate entries, broken topic pointers, promotion candidates | `python3 scripts/memory_health_checker.py --memory ./MEMORY.md --rules ./.claude/rules/` |
-| `rule_promoter.py` | Validate and (after approval) apply a promotion from `## ` section memory to rules | `python3 scripts/rule_promoter.py --memory ./MEMORY.md --list-candidates` |
-| `feedback_analyzer.py` | Success rates, corrections, tool errors and opportunities from a feedback log | `python3 scripts/feedback_analyzer.py analyze --input feedback.jsonl` |
-| `regression_detector.py` | Baseline vs current session metrics around a rule or memory change | `python3 scripts/regression_detector.py compare --input metrics.json` |
-| `rule_manager.py` | CRUD over a JSON rules knowledge base | `python3 scripts/rule_manager.py --db rules_kb.json list` |
+| `pattern_extractor.py` | Recurring approaches in session logs (JSONL): PROMOTE if it recurs and succeeds, AVOID if it recurs and fails | `python3 scripts/pattern_extractor.py --input assets/sample_sessions.jsonl --min-occurrences 3` |
+| `memory_health_checker.py` | Line limits, stale and duplicate entries, broken topic pointers, promotion candidates | `python3 scripts/memory_health_checker.py --memory ./MEMORY.md` |
+| `rule_promoter.py` | Validate and (after approval) apply a promotion from `## ` section memory to rules | `python3 scripts/rule_promoter.py --memory assets/memory_sections/MEMORY.md --list-candidates` |
+| `feedback_analyzer.py` | `analyze`, `patterns`, `trends`, `opportunities` over a feedback log | `python3 scripts/feedback_analyzer.py analyze --input feedback.jsonl` |
+| `regression_detector.py` | `compare`, `diagnose --metric M`, `report` for baseline vs current sessions | `python3 scripts/regression_detector.py report --input metrics.json` |
+| `rule_manager.py` | add / list / search / prune / promote / demote over a JSON rules file | `python3 scripts/rule_manager.py --db rules_kb.json list` |
 
-**Exit codes:** 0 report produced; 2 unusable input (missing or unreadable file, no entries, no subcommand). A memory path that does not exist is an error, not a "stateless" result. `rule_promoter.py` handles section-style memory only; for an index-style MEMORY.md it says so and the promotion is done by hand.
+`scripts/common.py` is a shared helper, not a command. Every command accepts `--format text|json` (`--json` is a legacy alias).
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: nothing to act on (or, for `rule_manager.py`, the operation succeeded) |
+| 1 | Findings: memory issues, a failed health threshold, a recurring pattern to promote or avoid, a regression, a blocked or ready-to-list promotion candidate, or `rule_manager.py prune --dry-run` found rules to remove |
+| 2 | Unusable input, one line on stderr: file missing, empty or not a file, no usable entries, wrong JSON shape, unknown rule id, unknown or ambiguous entry title, `--apply` without target, or `--dry-run` with `--apply` |
+
+Rules the tools rely on:
+- A memory path, rules database or log that does not exist is exit 2, never a "stateless" or empty result. Only `rule_manager.py add` creates a database.
+- `memory_health_checker.py --rules <dir>` is optional, but the directory must already exist (exit 2 otherwise); add `--rules ./.claude/rules/` only once you have promoted a rule there.
+- A field missing from a log entry (`corrections`, `turns`) is never counted as 0: `feedback_analyzer.py` reports `n/a` and a finding that names the missing field. A log with no `corrections` at all exits 1, not PASS.
+- `regression_detector.py` lists non-numeric values in numeric fields as notes, and labels a verdict drawn from fewer than 5 sessions per period as LOW CONFIDENCE.
+- A metric the input cannot support (no `tool_calls`, no `context_items_retrieved`) is reported as `n/a`, not scored as 0.
+- Thresholds (70% first-attempt success, 5% tool errors, regression deltas, line limits, scoring weights) are internal heuristics, labelled as such in the output; tune them to your own baseline.
+- `rule_promoter.py` handles section-style memory only; for an index-style MEMORY.md it exits 2 and the promotion is done by hand. An entry with no `**Recurrence**` or `**Confidence**` line is blocked, not defaulted.
+
+## Samples
+
+`assets/contract.json` runs every command on a sound input (exit 0), a flawed one (exit 1) and a malformed one (exit 2): `sound_*`, `sample_*`/`clean_*` and `malformed_*` files, plus `memory_clean/`, `memory_sections/` and `memory_index/`. Check with `python3 scripts/skill_contract_check.py --skill engineering/self-improving-agent` from the repo root.
 
 ## Anti-Patterns
 
@@ -132,7 +169,12 @@ Load the reference that matches the task — keep this file lean and pull detail
 | File | Purpose |
 |------|---------|
 | `skills/*.md` | Sub-skills: remember, extract, promote, review, status |
-| `scripts/*.py` | Six stdlib CLIs (see Tools Overview) |
-| `assets/memory_index/` | Index-style MEMORY.md with two topic files and one broken pointer |
-| `assets/sample_feedback.jsonl` | Twelve feedback entries with a recurring npm/pnpm correction |
-| `assets/sample_metrics.json` | Baseline and current sessions around a rule change (regression) |
+| `scripts/*.py` | Six stdlib CLIs plus the shared `common.py` helper |
+| `assets/contract.json` | Declared runs and exit codes for every command |
+| `assets/memory_index/` | Index-style MEMORY.md with two topic files and one broken pointer (flawed) |
+| `assets/memory_clean/`, `assets/memory_sections/` | Section-style memory: a healthy one, and one with a ready, a near-ready and an unrecorded entry |
+| `assets/sample_feedback.jsonl`, `assets/sound_feedback.jsonl` | Twelve entries with a recurring npm/pnpm correction (flawed) and ten clean ones |
+| `assets/sample_sessions.jsonl`, `assets/clean_sessions.jsonl` | Session logs with one approach that recurs and works, one that recurs and fails; and an uneventful one |
+| `assets/sample_metrics.json`, `assets/sound_metrics.json` | Baseline vs current around a rule change (regression) and an unchanged pair |
+| `assets/sample_rules_kb.json` | A rules knowledge base for `rule_manager.py` |
+| `assets/malformed_*` | Unusable inputs, each exits 2 |

@@ -955,6 +955,10 @@ Examples:
     val_parser.add_argument('--dag', required=True, help='DAG file to validate')
     val_parser.add_argument('--type', '-t', required=True,
                            choices=['airflow', 'prefect', 'dagster'])
+    val_parser.add_argument('--format', choices=['text', 'json'], default='text',
+                           help='Output format (default: text)')
+    val_parser.add_argument('--json', dest='format', action='store_const', const='json',
+                           help='Alias for --format json')
 
     # Template command
     tmpl_parser = subparsers.add_parser('template', help='Generate from template')
@@ -972,7 +976,7 @@ Examples:
 
     if args.command is None:
         parser.print_help()
-        sys.exit(1)
+        sys.exit(2)
 
     try:
         if args.command == 'generate':
@@ -995,11 +999,17 @@ Examples:
                     raise ValueError(f"{args.config}: invalid pipeline config ({e})") from e
             else:
                 # Build config from arguments
-                tables = args.tables.split(',') if args.tables else []
+                missing = [f for f, v in (('--source', args.source), ('--destination', args.destination),
+                                          ('--tables', args.tables)) if not v]
+                if missing:
+                    raise ValueError("generate needs " + ", ".join(missing) + " (or --config FILE)")
+                tables = [t.strip() for t in args.tables.split(',') if t.strip()]
+                if not tables:
+                    raise ValueError("--tables is empty")
 
                 config = ETLPatternGenerator.generate_extract_load(
-                    source_type=args.source or 'postgres',
-                    destination_type=args.destination or 'snowflake',
+                    source_type=args.source,
+                    destination_type=args.destination,
                     tables=tables,
                     mode=args.mode
                 )
@@ -1042,10 +1052,32 @@ Examples:
                 'dagster': DagsterGenerator()
             }
 
+            if not code.strip():
+                raise ValueError(f"{args.dag}: file is empty")
+            try:
+                compile(code, args.dag, 'exec')
+            except SyntaxError as e:
+                raise ValueError(f"{args.dag}: not valid Python ({e.msg}, line {e.lineno})")
+
             generator = generators[args.type]
             result = generator.validate(code)
+            fixes = {
+                'Missing default_args': 'Define default_args = {"owner": ..., "retries": 2, "retry_delay": timedelta(minutes=5)} and pass it to the DAG.',
+                'Missing DAG context manager': 'Wrap tasks in `with DAG(dag_id=..., start_date=..., schedule=...) as dag:`.',
+                'Uses schedule_interval': 'Replace schedule_interval=... with schedule=... and use a fixed start_date instead of days_ago().',
+            }
+            result['fixes'] = [next((f for k, f in fixes.items() if i.startswith(k)), 'Correct the construct named in the issue.')
+                               for i in result['issues']]
+            result['verdict'] = 'PASS' if result['valid'] else f"FIX {len(result['issues'])} issues"
 
-            print(json.dumps(result, indent=2))
+            if args.format == 'json':
+                print(json.dumps(result, indent=2))
+            else:
+                for i, fx in zip(result['issues'], result['fixes']):
+                    print(f"ISSUE: {i}\n  Fix: {fx}")
+                for w in result['warnings']:
+                    print(f"WARNING: {w}")
+                print(result['verdict'])
             sys.exit(0 if result['valid'] else 1)
 
         elif args.command == 'template':

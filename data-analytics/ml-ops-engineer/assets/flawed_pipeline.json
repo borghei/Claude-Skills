@@ -1,0 +1,56 @@
+{
+  "name": "fraud_training",
+  "schedule": "0 99 * * 1",
+  "stages": [
+    {
+      "name": "ingest",
+      "type": "data",
+      "inputs": [
+        "raw"
+      ],
+      "outputs": [
+        "cleaned"
+      ]
+    },
+    {
+      "name": "train",
+      "type": "train",
+      "inputs": [
+        "feature_set"
+      ],
+      "outputs": [
+        "model"
+      ]
+    },
+    {
+      "name": "features",
+      "type": "transform",
+      "inputs": [
+        "cleaned"
+      ],
+      "outputs": [
+        "feature_set"
+      ]
+    },
+    {
+      "name": "evaluate",
+      "type": "evaluate",
+      "inputs": [
+        "model"
+      ],
+      "outputs": [
+        "metrics"
+      ]
+    },
+    {
+      "name": "deploy",
+      "type": "deploy",
+      "inputs": [
+        "model"
+      ],
+      "outputs": [
+        "endpoint"
+      ]
+    }
+  ]
+}

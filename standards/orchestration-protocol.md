@@ -27,7 +27,7 @@ Neutral, task-specific packages containing domain expertise, tools, and template
 Professional, domain-bound coordinators that select and sequence skills, interpret results, and make domain-specific decisions.
 
 - **Domain-scoped**, **Workflow-aware**, **Decision-capable**
-- Examples: `cs-content-creator`, `cs-cto-advisor`, `cs-product-manager`
+- Examples: `cs-content-strategist`, `cs-cto-advisor`, `cs-product-manager`
 
 ### Personas = "Who Thinks"
 

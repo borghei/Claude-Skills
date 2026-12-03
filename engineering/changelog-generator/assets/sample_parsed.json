@@ -1,0 +1,139 @@
+{
+  "stats": {
+    "total_raw": 4,
+    "parsed": 4,
+    "skipped": 0,
+    "skipped_commits": [],
+    "filtered": 4,
+    "breaking": 0,
+    "user_facing": 3,
+    "types_found": [
+      "feat",
+      "fix",
+      "perf",
+      "docs"
+    ],
+    "scopes_found": [
+      "auth",
+      "search",
+      "ui"
+    ]
+  },
+  "groups": {
+    "feat": {
+      "label": "Features",
+      "count": 1,
+      "commits": [
+        {
+          "hash": "b2c3d4e5f60718293a4b5c6d7e8f901234567890",
+          "short_hash": "b2c3d4e",
+          "type": "feat",
+          "scope": "ui",
+          "description": "add dark mode toggle to settings",
+          "body": null,
+          "breaking": false,
+          "breaking_description": null,
+          "co_authors": null
+        }
+      ]
+    },
+    "fix": {
+      "label": "Bug Fixes",
+      "count": 1,
+      "commits": [
+        {
+          "hash": "c3d4e5f60718293a4b5c6d7e8f90123456789012",
+          "short_hash": "c3d4e5f",
+          "type": "fix",
+          "scope": "auth",
+          "description": "refresh tokens no longer expire one hour early",
+          "body": "Closes #412",
+          "breaking": false,
+          "breaking_description": null,
+          "co_authors": null
+        }
+      ]
+    },
+    "perf": {
+      "label": "Performance Improvements",
+      "count": 1,
+      "commits": [
+        {
+          "hash": "d4e5f60718293a4b5c6d7e8f9012345678901234",
+          "short_hash": "d4e5f60",
+          "type": "perf",
+          "scope": "search",
+          "description": "cache tokenizer between queries",
+          "body": null,
+          "breaking": false,
+          "breaking_description": null,
+          "co_authors": null
+        }
+      ]
+    },
+    "docs": {
+      "label": "Documentation",
+      "count": 1,
+      "commits": [
+        {
+          "hash": "e5f60718293a4b5c6d7e8f901234567890123456",
+          "short_hash": "e5f6071",
+          "type": "docs",
+          "scope": null,
+          "description": "fix typo in README",
+          "body": null,
+          "breaking": false,
+          "breaking_description": null,
+          "co_authors": null
+        }
+      ]
+    }
+  },
+  "commits": [
+    {
+      "hash": "b2c3d4e5f60718293a4b5c6d7e8f901234567890",
+      "short_hash": "b2c3d4e",
+      "type": "feat",
+      "scope": "ui",
+      "description": "add dark mode toggle to settings",
+      "body": null,
+      "breaking": false,
+      "breaking_description": null,
+      "co_authors": null
+    },
+    {
+      "hash": "c3d4e5f60718293a4b5c6d7e8f90123456789012",
+      "short_hash": "c3d4e5f",
+      "type": "fix",
+      "scope": "auth",
+      "description": "refresh tokens no longer expire one hour early",
+      "body": "Closes #412",
+      "breaking": false,
+      "breaking_description": null,
+      "co_authors": null
+    },
+    {
+      "hash": "d4e5f60718293a4b5c6d7e8f9012345678901234",
+      "short_hash": "d4e5f60",
+      "type": "perf",
+      "scope": "search",
+      "description": "cache tokenizer between queries",
+      "body": null,
+      "breaking": false,
+      "breaking_description": null,
+      "co_authors": null
+    },
+    {
+      "hash": "e5f60718293a4b5c6d7e8f901234567890123456",
+      "short_hash": "e5f6071",
+      "type": "docs",
+      "scope": null,
+      "description": "fix typo in README",
+      "body": null,
+      "breaking": false,
+      "breaking_description": null,
+      "co_authors": null
+    }
+  ],
+  "verdict": "PASS"
+}

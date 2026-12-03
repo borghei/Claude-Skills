@@ -1,0 +1,15 @@
+{
+  "capacity": {
+    "engineering": 1000
+  },
+  "commitments": [
+    {
+      "name": "Thing",
+      "discipline": "engineering",
+      "estimate_hours": 100,
+      "confidence": "probably",
+      "priority": 1,
+      "committed": false
+    }
+  ]
+}

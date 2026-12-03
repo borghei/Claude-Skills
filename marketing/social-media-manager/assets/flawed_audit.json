@@ -1,0 +1,29 @@
+{
+  "platform": "linkedin",
+  "profile": {
+    "bio": "VP Operations at Northwind. Coffee, spreadsheets and cycling. Opinions are my own and I post about operations, leadership, process improvement, analytics, automation and whatever else crosses my mind during the week, plus occasional travel photos.",
+    "has_professional_photo": true,
+    "has_banner": false,
+    "has_link": true,
+    "has_pinned_post": false
+  },
+  "content": {
+    "posts_last_30_days": 6,
+    "avg_engagement_rate": 1.2,
+    "engagement_rate_basis": "impressions",
+    "content_types": {
+      "text": 5,
+      "image": 1
+    },
+    "pillar_mix": {
+      "educational": 30,
+      "promotional": 50,
+      "behind_the_scenes": 20
+    }
+  },
+  "engagement": {
+    "avg_response_time_hours": 20,
+    "outbound_comments_per_week": 3,
+    "dm_response_rate": 40
+  }
+}

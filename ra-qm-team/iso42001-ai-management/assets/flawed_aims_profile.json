@@ -1,0 +1,155 @@
+{
+  "organization": {
+    "name": "Contoso Retail",
+    "industry": "Financial services",
+    "ai_systems_count": 3,
+    "employees_in_ai_roles": 14,
+    "assessment_date": "2026-11-30"
+  },
+  "clause4_context": {
+    "internal_external_issues_documented": false,
+    "ai_specific_issues_identified": false,
+    "interested_parties_identified": false,
+    "stakeholder_requirements_documented": false,
+    "aims_scope_defined": true,
+    "scope_includes_all_ai_systems": true,
+    "aims_established": true,
+    "aims_documented": true,
+    "aims_maintained": true
+  },
+  "clause5_leadership": {
+    "management_commitment_demonstrated": true,
+    "ai_policy_established": false,
+    "ai_policy_includes_ethical_principles": true,
+    "ai_policy_includes_responsible_ai": true,
+    "ai_policy_communicated": true,
+    "ai_policy_reviewed_periodically": true,
+    "roles_and_responsibilities_defined": true,
+    "ai_governance_board_established": true,
+    "ai_system_owners_assigned": true,
+    "data_stewards_assigned": true,
+    "ethics_review_function_exists": true,
+    "aims_authority_assigned": true
+  },
+  "clause6_planning": {
+    "risks_and_opportunities_assessed": false,
+    "ai_specific_risks_identified": false,
+    "risk_assessment_methodology_defined": false,
+    "risk_criteria_established": false,
+    "risk_acceptance_criteria_defined": true,
+    "ai_objectives_defined": true,
+    "objectives_measurable": true,
+    "objectives_monitored": true,
+    "impact_assessment_process_defined": true,
+    "impact_assessments_conducted": true,
+    "change_planning_process_exists": true
+  },
+  "clause7_support": {
+    "compute_resources_adequate": true,
+    "data_resources_adequate": true,
+    "ai_expertise_available": true,
+    "infrastructure_adequate": true,
+    "competence_requirements_defined": true,
+    "training_plan_established": true,
+    "ai_literacy_program_exists": true,
+    "awareness_program_implemented": true,
+    "communication_plan_defined": true,
+    "internal_communication_established": true,
+    "external_communication_established": true,
+    "documented_information_controlled": true,
+    "document_creation_process": true,
+    "document_retention_policy": true
+  },
+  "clause8_operation": {
+    "operational_planning_documented": true,
+    "ai_processes_controlled": true,
+    "risk_assessments_executed": true,
+    "risk_treatment_plans_implemented": true,
+    "ai_lifecycle_defined": true,
+    "design_controls_implemented": true,
+    "development_standards_established": true,
+    "testing_validation_procedures": true,
+    "deployment_procedures_documented": true,
+    "monitoring_in_production": true,
+    "retirement_procedures_defined": true,
+    "data_quality_management": true,
+    "data_provenance_tracking": true,
+    "bias_assessment_procedures": true,
+    "data_governance_established": true,
+    "third_party_evaluation_process": true,
+    "supplier_agreements_include_ai_requirements": true,
+    "outsourced_ai_controlled": true
+  },
+  "clause9_performance": {
+    "monitoring_metrics_defined": false,
+    "ai_performance_measured": false,
+    "fairness_metrics_tracked": false,
+    "drift_monitoring_implemented": false,
+    "kpis_for_aims": true,
+    "internal_audit_program": true,
+    "audit_schedule_defined": true,
+    "audit_findings_documented": true,
+    "management_review_conducted": true,
+    "review_includes_ai_performance": true,
+    "review_includes_risk_status": true,
+    "review_outputs_documented": true
+  },
+  "clause10_improvement": {
+    "nonconformity_process_defined": true,
+    "corrective_actions_implemented": true,
+    "root_cause_analysis_performed": true,
+    "continual_improvement_process": true,
+    "improvement_opportunities_identified": true,
+    "ai_incident_management_process": true,
+    "incident_classification_defined": true,
+    "incident_response_procedures": true,
+    "lessons_learned_captured": true
+  },
+  "annex_a_controls": {
+    "a2_ai_policies": {
+      "implemented": true,
+      "documented": true,
+      "description": ""
+    },
+    "a3_internal_organization": {
+      "implemented": true,
+      "documented": true,
+      "description": ""
+    },
+    "a4_resources_for_ai": {
+      "implemented": true,
+      "documented": true,
+      "description": ""
+    },
+    "a5_impact_assessment": {
+      "implemented": false,
+      "documented": false,
+      "description": ""
+    },
+    "a6_ai_lifecycle": {
+      "implemented": true,
+      "documented": true,
+      "description": ""
+    },
+    "a7_data_for_ai": {
+      "implemented": true,
+      "documented": false,
+      "description": ""
+    },
+    "a8_information_for_stakeholders": {
+      "implemented": true,
+      "documented": true,
+      "description": ""
+    },
+    "a9_use_of_ai": {
+      "implemented": true,
+      "documented": true,
+      "description": ""
+    },
+    "a10_third_party_relationships": {
+      "implemented": true,
+      "documented": true,
+      "description": ""
+    }
+  }
+}

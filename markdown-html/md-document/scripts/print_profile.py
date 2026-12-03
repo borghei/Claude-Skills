@@ -11,10 +11,17 @@ Usage:
     python3 print_profile.py --input print_profile.json
     python3 print_profile.py --input print_profile.json --out print.css
     python3 print_profile.py --input print_profile.json --format json
+
+Exit codes: 0 stylesheet generated, 2 unusable profile (missing, not JSON, empty,
+unknown key, wrong type, malformed length). A profile that reports nothing to
+act on never exits 1; this tool generates, it does not audit.
+Omitted keys fall back to the documented defaults in this file (A4, 20mm margins,
+11pt); the text report lists which sections were defaulted.
 """
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, List
@@ -31,22 +38,82 @@ PRINT_LIGHT_ROLES = {
 }
 
 
+SECTIONS = {"name": str, "page": dict, "typography": dict, "running_head": dict,
+            "page_numbers": dict, "breaks": dict, "link_urls": dict,
+            "force_light_theme": bool}
+SECTION_KEYS = {
+    "page": {"size", "orientation", "margin_top", "margin_bottom", "margin_inner",
+             "margin_outer", "double_sided"},
+    "typography": {"body_pt", "line_height", "orphans", "widows", "hyphenate"},
+    "running_head": {"left", "right", "show_on_first_page"},
+    "page_numbers": {"position", "format", "start_at"},
+    "breaks": {"page_break_before", "avoid_break_after", "avoid_break_inside",
+               "toc_break_after"},
+    "link_urls": {"expand_external", "skip_selectors"},
+}
+LENGTH_RE = re.compile(r"^\d+(\.\d+)?(mm|cm|in|pt|px)$")
+SELECTOR_RE = re.compile(r"^[A-Za-z0-9_.#:\[\]=\"' >*^$~-]+$")
+
+
+def fail(message: str) -> None:
+    """Exit 2 with a one-line message."""
+    print(f"error: {message}", file=sys.stderr)
+    raise SystemExit(2)
+
+
+def validate_shape(data: Any, path: Path) -> None:
+    """Reject empty, unknown-key and wrong-type profiles before any default applies."""
+    if not isinstance(data, dict):
+        fail(f"{path} must contain a JSON object, got {type(data).__name__}")
+    if not data:
+        fail(f"{path} is an empty profile; set at least one of: {', '.join(SECTIONS)}")
+    for key, value in data.items():
+        if key not in SECTIONS:
+            fail(f"unknown profile key '{key}' (known: {', '.join(SECTIONS)})")
+        if not isinstance(value, SECTIONS[key]):
+            fail(f"'{key}' must be {SECTIONS[key].__name__}, got {type(value).__name__}")
+        for sub in (value if isinstance(value, dict) else {}):
+            if sub not in SECTION_KEYS[key]:
+                fail(f"unknown key '{key}.{sub}' (known: {', '.join(sorted(SECTION_KEYS[key]))})")
+    page, typo = data.get("page", {}), data.get("typography", {})
+    for key in ("margin_top", "margin_bottom", "margin_inner", "margin_outer"):
+        if key in page and not (isinstance(page[key], str) and LENGTH_RE.match(page[key])):
+            fail(f"page.{key} must be a length like '20mm', got {page[key]!r}")
+    if page.get("orientation", "portrait") not in ("portrait", "landscape"):
+        fail(f"page.orientation must be portrait or landscape, got {page['orientation']!r}")
+    for key in ("body_pt", "line_height", "orphans", "widows"):
+        if key in typo and (isinstance(typo[key], bool) or not isinstance(typo[key], (int, float))
+                            or typo[key] <= 0):
+            fail(f"typography.{key} must be a positive number, got {typo[key]!r}")
+    start = data.get("page_numbers", {}).get("start_at", 1)
+    if isinstance(start, bool) or not isinstance(start, int):
+        fail(f"page_numbers.start_at must be an integer, got {start!r}")
+    for key, val in list(data.get("breaks", {}).items()) + list(data.get("link_urls", {}).items()):
+        if key in ("page_break_before", "avoid_break_after", "avoid_break_inside",
+                   "skip_selectors"):
+            if not isinstance(val, list) or not all(
+                    isinstance(v, str) and SELECTOR_RE.match(v) for v in val):
+                fail(f"'{key}' must be a list of plain CSS selectors, got {val!r}")
+
+
 def load_profile(path: Path) -> Dict[str, Any]:
     """Load and validate a print-profile JSON file."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        raise SystemExit(f"error: profile not found: {path}")
+        fail(f"profile not found: {path}")
+    except (UnicodeDecodeError, OSError):
+        fail(f"cannot read {path} as UTF-8 text")
     except json.JSONDecodeError as exc:
-        raise SystemExit(f"error: {path} is not valid JSON ({exc.msg}, line {exc.lineno})")
+        fail(f"{path} is not valid JSON ({exc.msg}, line {exc.lineno})")
+    validate_shape(data, path)
     size = data.get("page", {}).get("size", "A4")
     if size not in PAGE_SIZES:
-        raise SystemExit(f"error: unknown page size '{size}' "
-                         f"(supported: {', '.join(PAGE_SIZES)})")
+        fail(f"unknown page size '{size}' (supported: {', '.join(PAGE_SIZES)})")
     position = data.get("page_numbers", {}).get("position", "bottom-center")
     if position not in NUMBER_POSITIONS:
-        raise SystemExit(f"error: unknown page-number position '{position}' "
-                         f"(supported: {', '.join(NUMBER_POSITIONS)})")
+        fail(f"unknown page-number position '{position}' "
+             f"(supported: {', '.join(NUMBER_POSITIONS)})")
     return data
 
 
@@ -141,6 +208,7 @@ def summarize(profile: Dict[str, Any], css: str) -> Dict[str, Any]:
         "forces_light_theme": bool(profile.get("force_light_theme", True)),
         "rules": css.count(";"),
         "css_bytes": len(css.encode("utf-8")),
+        "defaulted_sections": [k for k in SECTION_KEYS if k not in profile],
     }
 
 
@@ -160,6 +228,8 @@ def output(summary: Dict[str, Any], css: str, fmt: str, out_path: Any) -> None:
     print(f"  running head: {'yes' if summary['running_head'] else 'no'}")
     print(f"  light forced: {'yes' if summary['forces_light_theme'] else 'NO - dark may print'}")
     print(f"  output      : {summary['css_bytes']} bytes")
+    if summary["defaulted_sections"]:
+        print(f"  defaulted   : {', '.join(summary['defaulted_sections'])} (not in your profile)")
     if out_path:
         print(f"  written to  : {out_path}")
     else:
@@ -179,7 +249,10 @@ def main() -> None:
                         help="stdout format: text summary (default), json summary, or raw css")
     parser.add_argument("--append-to",
                         help="append the generated block to an existing stylesheet")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
 
     try:
         profile = load_profile(Path(args.input))
@@ -191,19 +264,19 @@ def main() -> None:
         if args.append_to:
             target = Path(args.append_to)
             if not target.exists():
-                raise SystemExit(f"error: --append-to target does not exist: {target}")
+                fail(f"--append-to target does not exist: {target}")
             with target.open("a", encoding="utf-8") as handle:
                 handle.write("\n" + css)
         output(summarize(profile, css), css, args.format, out_path)
     except SystemExit:
         raise
     except OSError as exc:
-        print(f"error: could not write output ({exc})", file=sys.stderr)
-        sys.exit(1)
+        print(f"error: could not write output ({exc.strerror})", file=sys.stderr)
+        sys.exit(2)
     except Exception as exc:  # noqa: BLE001 - surface an actionable message
         print(f"error: print profile generation failed ({type(exc).__name__}: {exc})",
               file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
 
 
 if __name__ == "__main__":

@@ -1,9 +1,10 @@
 ---
 name: seo-specialist
 description: >
-  SEO covering technical SEO, content optimization, link building, keyword
-  research, and search analytics. Use when auditing technical SEO, researching
-  keywords, optimizing on-page elements, or analyzing organic search performance.
+  Checks an article's on-page SEO, a page's title/meta/URL snippet and a
+  keyword list's intent and priority, and guides technical audits and link
+  building. Use when you have an article, SERP snippet or keyword export to
+  review, or when auditing technical SEO and organic performance.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -67,6 +68,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### Keyword Metrics Guide
 
+Rules of thumb (heuristic, not a published standard; tool difficulty scales differ):
+
 | Metric | Good | Moderate | Difficult |
 |--------|------|----------|-----------|
 | Volume | 1000+ | 100-1000 | < 100 |
@@ -93,30 +96,30 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Example: Optimized Page Structure
 
 ```html
-<!-- Title: 58 chars, keyword front-loaded -->
-<title>Cloud Cost Optimization: 7 Strategies That Cut AWS Bills 40%</title>
+<!-- Title: ~55 chars, keyword front-loaded -->
+<title>Cloud Cost Optimization: 7 Ways to Lower Your AWS Bill</title>
 
-<!-- Meta: 155 chars, keyword + value prop + CTA -->
+<!-- Meta: ~120 chars; extend to 150-160 with your own proof, keyword + value prop + CTA -->
 <meta name="description" content="Learn 7 proven cloud cost optimization
-strategies used by 500+ engineering teams. Reduce AWS spend by 40% without
-sacrificing performance. Free checklist inside.">
+strategies for lowering AWS spend without sacrificing performance.
+Checklist inside.">
 
 <!-- Schema markup for article -->
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "Article",
-  "headline": "Cloud Cost Optimization: 7 Strategies That Cut AWS Bills 40%",
-  "author": {"@type": "Person", "name": "Jane Chen"},
-  "datePublished": "2026-02-15",
+  "headline": "Cloud Cost Optimization: 7 Ways to Lower Your AWS Bill",
+  "author": {"@type": "Person", "name": "<Author Name>"},
+  "datePublished": "<YYYY-MM-DD>",
   "publisher": {
     "@type": "Organization",
-    "name": "CloudOps Weekly"
+    "name": "<Publisher Name>"
   }
 }
 </script>
 
-<h1>Cloud Cost Optimization: 7 Strategies That Cut AWS Bills 40%</h1>
+<h1>Cloud Cost Optimization: 7 Ways to Lower Your AWS Bill</h1>
 <p>Cloud cost optimization is the #1 priority for engineering leaders in 2026...</p>
 
 <h2>1. Right-Size EC2 Instances Using Usage Data</h2>
@@ -139,19 +142,20 @@ sacrificing performance. Free checklist inside.">
 
 ## SEO Performance Dashboard
 
+Template only. Every value below is a placeholder to fill from your own Search Console, analytics and rank-tracking exports; none is real data.
+
 ```
-SEO Performance - March 2026
-  Organic Traffic: 125,432 (+12% MoM)
-  Rankings: Top 3: 45 | Top 10: 234
-  Conversions: 542 (+15% MoM)
+SEO Performance - <month> <year>   [TEMPLATE: fill from your own exports]
+  Organic Traffic: <sessions> (<+/-x%> MoM)
+  Rankings: Top 3: <n> | Top 10: <n>
+  Conversions: <n> (<+/-x%> MoM)
 
   Top Growing Keywords
-  1. "cloud cost optimization" - #8 -> #3 (+5)
-  2. "aws billing alerts"     - #15 -> #7 (+8)
-  3. "kubernetes autoscaling"  - New -> #12
+  1. "<keyword>" - #<old> -> #<new>
+  2. "<keyword>" - #<old> -> #<new>
 
   Technical Health
-  Core Web Vitals: Pass | Index: 1,234 pages | Crawl Errors: 3
+  Core Web Vitals: <pass/fail> | Indexed pages: <n> | Crawl errors: <n>
 ```
 
 ---
@@ -164,7 +168,7 @@ SEO Performance - March 2026
 | High impressions but low CTR | Title tags and meta descriptions not compelling enough for the SERP | Rewrite titles with numbers, power words, and clear value props; test meta descriptions with hooks |
 | FID replaced by INP — pages now failing CWV | INP measures all interactions, not just first — JS-heavy pages fail | Break long JS tasks, defer third-party scripts, audit event handlers. INP replaced FID as a Core Web Vital on March 12, 2024 ("good" = 200 ms or less) |
 | Indexed pages declining in Search Console | Google tightening quality bar — deindexing thin or duplicate content | Consolidate thin pages, add unique content, improve E-E-A-T signals on remaining pages |
-| AI Overviews stealing clicks from position 1 | Google AI Overviews now appear in 50%+ of queries, reducing organic CTR by ~42% | Optimize for AI citation (extractable content blocks), add FAQ schema, target queries less likely to trigger AI Overviews |
+| AI Overviews stealing clicks from position 1 | AI Overviews answer the query on the results page, which can lower organic CTR (measure the effect in your own Search Console data) | Optimize for AI citation (extractable content blocks), add FAQ schema, target queries less likely to trigger AI Overviews |
 | Keyword cannibalization across blog and product pages | Multiple pages competing for same keyword with conflicting intent | Map one primary keyword per page, consolidate or redirect competing pages, differentiate intent |
 
 ---
@@ -173,9 +177,9 @@ SEO Performance - March 2026
 
 - **Organic traffic growth**: 10%+ month-over-month organic traffic growth sustained over 6 months
 - **Top 10 rankings**: 50%+ of target keywords ranking in top 10 positions within 6 months
-- **Core Web Vitals**: All three metrics passing (LCP < 2.5s, INP < 200ms, CLS < 0.1) at 75th percentile — only 47-55% of sites achieve this in 2026
-- **CTR performance**: Position 1 achieving 25%+ CTR, position 3 achieving 10%+ CTR (2026 benchmarks)
-- **Conversion from organic**: Organic traffic converting at 2%+ for B2B, 2.5%+ for e-commerce (industry benchmarks)
+- **Core Web Vitals**: All three metrics passing (LCP < 2.5s, INP < 200ms, CLS < 0.1) at 75th percentile
+- **CTR performance**: Set CTR targets per position from your own Search Console baseline (no universal benchmark; vary by query type and SERP features)
+- **Conversion from organic**: Organic conversion rate tracked against your own prior-period baseline (internal target, not an industry benchmark)
 - **Indexation health**: 95%+ of target pages indexed with zero critical crawl errors
 - **E-E-A-T compliance**: Author bylines, credentials, and experience signals on 100% of content pages
 
@@ -201,7 +205,7 @@ SEO Performance - March 2026
 
 **Known limitations:**
 - Keyword difficulty scores vary significantly across tools — no single source of truth
-- Google algorithm changes 500-600 times per year; strategies require continuous adaptation
+- Google changes its ranking systems continually (check its public Search Status Dashboard for current updates); strategies require continuous adaptation
 - AI Overviews are reducing organic CTR — position 1 no longer guarantees high click volume
 - Backlink analysis requires third-party tools (Ahrefs, SEMrush, Moz) for comprehensive data
 - INP optimization often requires developer involvement for JavaScript refactoring
@@ -221,13 +225,40 @@ SEO Performance - March 2026
 
 ## Scripts
 
+All three are standard-library Python, read your files, and print findings that quote the input with a threshold and a fix. Thresholds marked "heuristic" are internal rules of thumb, not Google limits. Add `--format json` for machine output (`--json` still works).
+
 ```bash
-# Analyze keyword list for search intent and difficulty
-python scripts/keyword_analyzer.py --keywords keywords.csv --json
+# On-page checks for an article (markdown or HTML); keyword checks need --keyword
+python3 scripts/content_scorer.py assets/flawed_article.md --keyword "cloud cost optimization"
 
-# Simulate SERP appearance for a page
-python scripts/serp_simulator.py --title "Cloud Cost Optimization Guide" --description "Learn 7 proven strategies..." --url "/guides/cloud-cost" --json
+# Title, meta description and URL checks with rewrites
+python3 scripts/serp_simulator.py --file assets/flawed_page.md --url /guides/cloud_cost --keyword "cloud cost optimization"
 
-# Score content for on-page SEO quality
-python scripts/content_scorer.py article.md --keyword "cloud cost optimization" --json
+# Intent and priority for a keyword export (columns: keyword, volume, difficulty)
+python3 scripts/keyword_analyzer.py --keywords assets/flawed_keywords.csv
 ```
+
+Real output of the first command (excerpt):
+
+```
+Read assets/flawed_article.md: 73 words, 2 H1, 0 H2, 0 links, 1 images
+
+1. single_h1
+   found: 2 H1 headings: ['Cloud stuff', 'Another heading']
+   rule:  exactly 1 H1 (convention)
+   fix:   Keep one H1 that names the page topic; demote the others to H2.
+...
+FIX 7 issues
+```
+
+Priority in `keyword_analyzer.py` is assigned only when both volume and difficulty are in the file (High: volume >= 500 and KD <= 40; Low: volume < 100 or KD > 60; heuristic bands). Otherwise the keyword is `unscored`; the tool never guesses missing data. Intent is a word-pattern heuristic; terms with no intent word are `unclassified`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to act on (`FIX n issues`) |
+| 2 | Unusable input: missing or empty file, under 50 words, no keyword column, no title or URL (one-line message) |
+
+Samples for every tool are in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2); `assets/contract.json` lists the runs.

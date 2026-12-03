@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/funnel_analyzer.py",
+      "args": [
+        "assets/sample_funnel.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/funnel_analyzer.py",
+      "args": [
+        "assets/flawed_funnel.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/funnel_analyzer.py",
+      "args": [
+        "assets/malformed_funnel.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/funnel_analyzer.py",
+      "args": [
+        "assets/flawed_funnel.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/funnel_analyzer.py",
+      "args": [
+        "assets/sample_funnel.json",
+        "--format",
+        "mermaid"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/funnel_analyzer.py",
+      "args": [
+        "--demo",
+        "--format",
+        "linear"
+      ],
+      "exit": 0
+    }
+  ]
+}

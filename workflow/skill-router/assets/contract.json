@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/route_skill.py",
+      "args": [
+        "--input",
+        "assets/sample_query.txt",
+        "--catalog",
+        "assets/sample_catalog.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/route_skill.py",
+      "args": [
+        "--input",
+        "assets/flawed_query.txt",
+        "--catalog",
+        "assets/sample_catalog.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/route_skill.py",
+      "args": [
+        "--input",
+        "assets/malformed_query.txt",
+        "--catalog",
+        "assets/sample_catalog.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/route_skill.py",
+      "args": [
+        "pricing",
+        "--catalog",
+        "assets/malformed_catalog.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/route_skill.py",
+      "args": [
+        "--input",
+        "assets/sample_query.txt",
+        "--catalog",
+        "assets/sample_catalog.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

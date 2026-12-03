@@ -2,34 +2,33 @@
 """
 Deal Complexity Scorer
 
-Takes deal parameters and scores complexity across 7 dimensions.
-Recommends deal tier (1-5), expected timeline, number of rounds,
-and key focus areas.
+Scores a technology deal across 7 dimensions from a JSON parameter file and
+reports tier, timeline, rounds and focus areas. Tier names, timelines, rounds
+and approval levels are internal planning heuristics, not market benchmarks.
 
 Usage:
-    python deal_complexity_scorer.py deal_params.json
-    python deal_complexity_scorer.py deal_params.json --json
-    python deal_complexity_scorer.py deal_params.json --deal-value 5000000
+    python3 deal_complexity_scorer.py deal_params.json
+    python3 deal_complexity_scorer.py deal_params.json --format json
+    python3 deal_complexity_scorer.py deal_params.json --deal-value 5000000
 
-Expected JSON input format:
-{
-    "deal_value": 1500000,
-    "duration_months": 36,
-    "parties": 2,
-    "regulatory_requirements": ["GDPR", "DORA"],
-    "service_criticality": "high",
-    "technical_complexity": "moderate",
-    "ip_sensitivity": "high",
-    "multi_jurisdictional": false,
-    "custom_development": true,
-    "data_processing": true,
-    "strategic_importance": "high"
-}
+Required JSON fields (a missing field is an error, never defaulted):
+    deal_value (number > 0), duration_months (int > 0), parties (int >= 2),
+    regulatory_requirements (list, may be empty), multi_jurisdictional (bool),
+    technical_complexity (low|moderate|high|very_high),
+    strategic_importance (low|moderate|high|strategic),
+    ip_sensitivity (low|moderate|high|critical)
+Optional booleans that add technical complexity when true:
+    custom_development, data_processing, system_integration
+
+Exit codes: 0 scored with no dimension at 4 or above and no contradictions,
+1 findings to act on, 2 unusable input.
 """
 
 import argparse
 import json
+import math
 import sys
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
 
@@ -229,63 +228,147 @@ def calculate_composite(dimensions: Dict[str, Dict[str, Any]]) -> Tuple[float, i
     return round(composite, 2), tier
 
 
-def format_text_output(result: Dict[str, Any]) -> str:
-    """Format results as human-readable text."""
-    lines: List[str] = []
-    lines.append("=" * 70)
-    lines.append("DEAL COMPLEXITY ASSESSMENT")
-    lines.append("=" * 70)
-    lines.append("")
-    lines.append(f"Composite Score: {result['composite_score']:.2f} / 5.00")
-    lines.append(f"Deal Tier:       {result['tier']} -- {result['tier_details']['name']}")
-    lines.append(f"Value Range:     {result['tier_details']['value_range']}")
-    lines.append(f"Timeline:        {result['tier_details']['timeline_weeks']} weeks")
-    lines.append(f"Expected Rounds: {result['tier_details']['expected_rounds']}")
-    lines.append(f"Approval Level:  {result['tier_details']['approval_level']}")
-    lines.append("")
+REQUIRED: Dict[str, str] = {
+    "deal_value": "number", "duration_months": "int", "parties": "int",
+    "regulatory_requirements": "list", "multi_jurisdictional": "bool",
+    "technical_complexity": "enum", "strategic_importance": "enum", "ip_sensitivity": "enum",
+}
+ENUMS: Dict[str, Dict[str, int]] = {
+    "technical_complexity": COMPLEXITY_MAP,
+    "strategic_importance": IMPORTANCE_MAP,
+    "ip_sensitivity": CRITICALITY_MAP,
+}
+DATA_REGS = {"GDPR", "HIPAA", "CCPA", "PCI_DSS"}
 
-    lines.append("-" * 70)
-    lines.append("DIMENSION SCORES")
-    lines.append("-" * 70)
-    lines.append(f"{'Dimension':<20} {'Score':>5}  {'Detail'}")
-    lines.append("-" * 70)
+DIM_FIX: Dict[str, str] = {
+    "value": "Escalate approval to the tier's approval level before the first redline and agree a walk-away position in writing.",
+    "regulatory": "List which listed frameworks bind each party; add only genuine regulatory clauses (see references/regulatory_leverage.md) and a compliance-change clause.",
+    "technical": "Attach a statement of work with acceptance criteria and named integrations; negotiate change control before liability caps.",
+    "multi_party": "Name one lead negotiator per party, fix governing law and venue early, and use a single consolidated draft.",
+    "duration": "Add price-escalation caps, a termination-for-convenience or benchmarking clause, and an exit/transition plan.",
+    "strategic": "Secure step-in/transition rights and an escrow or data-export clause so the service is replaceable.",
+    "ip_sensitivity": "Settle background vs foreground IP and the licence-back before commercial terms; see references/three_position_framework.md.",
+}
 
-    for dim_name, dim_data in result["dimensions"].items():
-        display_name = dim_name.replace("_", " ").title()
-        bar = "#" * dim_data["score"] + "." * (5 - dim_data["score"])
-        lines.append(f"  {display_name:<18} [{bar}] {dim_data['score']}/5  {dim_data['detail']}")
 
-    lines.append("")
-    lines.append("-" * 70)
-    lines.append("KEY FOCUS AREAS")
-    lines.append("-" * 70)
-    for i, focus in enumerate(result["tier_details"]["focus"], 1):
-        lines.append(f"  {i}. {focus}")
+def die(msg: str) -> None:
+    print(f"Error: {msg}", file=sys.stderr)
+    sys.exit(2)
 
-    lines.append("")
-    lines.append("-" * 70)
-    lines.append("HIGH-COMPLEXITY DIMENSIONS (score >= 4)")
-    lines.append("-" * 70)
-    high_dims = [
-        (k, v) for k, v in result["dimensions"].items() if v["score"] >= 4
-    ]
-    if high_dims:
-        for dim_name, dim_data in high_dims:
-            lines.append(f"  * {dim_name.replace('_', ' ').title()} ({dim_data['score']}/5): {dim_data['detail']}")
-    else:
-        lines.append("  None -- all dimensions below high-complexity threshold")
 
-    lines.append("")
-    return "\n".join(lines)
+def validate(params: Any) -> None:
+    if not isinstance(params, dict):
+        die("input must be a JSON object of deal parameters.")
+    missing = [k for k in REQUIRED if k not in params]
+    if missing:
+        die("missing required field(s): " + ", ".join(missing) + ".")
+    for k, kind in REQUIRED.items():
+        v = params[k]
+        if kind == "number" and (isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0):
+            die(f"{k} must be a positive number, got {v!r}.")
+        if kind == "int" and (isinstance(v, bool) or not isinstance(v, int) or v <= 0):
+            die(f"{k} must be a positive whole number, got {v!r}.")
+        if k == "parties" and params[k] < 2:
+            die(f"parties must be at least 2, got {v!r}.")
+        if kind == "list" and (not isinstance(v, list) or not all(isinstance(x, str) for x in v)):
+            die(f"{k} must be a list of framework names (strings), got {v!r}.")
+        if kind == "bool" and not isinstance(v, bool):
+            die(f"{k} must be true or false, got {v!r}.")
+        if kind == "enum" and v not in ENUMS[k]:
+            die(f"{k} must be one of {', '.join(ENUMS[k])}, got {v!r}.")
+    for k in ("custom_development", "data_processing", "system_integration"):
+        if k in params and not isinstance(params[k], bool):
+            die(f"{k} must be true or false, got {params[k]!r}.")
+
+
+def build_result(params: Dict[str, Any]) -> Dict[str, Any]:
+    dims: Dict[str, Dict[str, Any]] = {}
+    s, d = score_value_dimension(params["deal_value"]); dims["value"] = {"score": s, "detail": d}
+    s, d = score_regulatory_dimension(params["regulatory_requirements"]); dims["regulatory"] = {"score": s, "detail": d}
+    s, d = score_technical_dimension(params); dims["technical"] = {"score": s, "detail": d}
+    s, d = score_multiparty_dimension(params["parties"], params["multi_jurisdictional"]); dims["multi_party"] = {"score": s, "detail": d}
+    s, d = score_duration_dimension(params["duration_months"]); dims["duration"] = {"score": s, "detail": d}
+    s, d = score_strategic_dimension(params["strategic_importance"]); dims["strategic"] = {"score": s, "detail": d}
+    s, d = score_ip_dimension(params["ip_sensitivity"], params.get("custom_development", False)); dims["ip_sensitivity"] = {"score": s, "detail": d}
+    composite, tier = calculate_composite(dims)
+
+    findings: List[Dict[str, Any]] = []
+    for name, v in dims.items():
+        if v["score"] >= 4:
+            findings.append({"dimension": name, "score": v["score"], "quote": f"{name}: {v['detail']}",
+                             "rule": "dimension score 4 or 5 of 5 (internal heuristic threshold)", "fix": DIM_FIX[name]})
+    regs = {r.upper().replace(" ", "_") for r in params["regulatory_requirements"]}
+    unknown = sorted(r for r in params["regulatory_requirements"] if r.upper().replace(" ", "_") not in REGULATORY_WEIGHTS)
+    if unknown:
+        findings.append({"dimension": "regulatory", "score": None,
+                         "quote": "regulatory_requirements: " + ", ".join(unknown),
+                         "rule": "framework name not in the scorer's table, weighted 1.0 by default",
+                         "fix": "Use one of: " + ", ".join(sorted(REGULATORY_WEIGHTS)) + ", or confirm the default weight is acceptable."})
+    if regs & DATA_REGS and not params.get("data_processing", False):
+        findings.append({"dimension": "technical", "score": None,
+                         "quote": f"regulatory_requirements lists {', '.join(sorted(regs & DATA_REGS))} but data_processing is not true",
+                         "rule": "data-protection frameworks imply personal-data processing",
+                         "fix": "Set \"data_processing\": true (adds technical complexity) or remove the framework."})
+    if params.get("custom_development") and params["ip_sensitivity"] == "low":
+        findings.append({"dimension": "ip_sensitivity", "score": None,
+                         "quote": "custom_development is true but ip_sensitivity is \"low\"",
+                         "rule": "custom work creates ownership questions",
+                         "fix": "Raise ip_sensitivity to at least \"moderate\" or confirm no custom IP is created."})
+    findings.sort(key=lambda f: -(f["score"] or 0))
+    actions: List[str] = []
+    for f in findings:
+        if len(actions) < 3:
+            actions.append(f"{f['dimension'].replace('_', ' ').title()}: {f['fix']}")
+    return {
+        "verdict": f"FIX {len(findings)} issues" if findings else "PASS",
+        "composite_score": composite,
+        "tier": tier,
+        "tier_details": DEAL_TIERS[tier],
+        "dimensions": dims,
+        "findings": findings,
+        "next_actions": actions,
+        "read": {"fields": sorted(params.keys())},
+        "note": "Tier, timeline, rounds and approval levels are internal heuristics, not market benchmarks.",
+        "input_parameters": params,
+    }
+
+
+def format_text_output(r: Dict[str, Any]) -> str:
+    t = r["tier_details"]
+    out = ["DEAL COMPLEXITY ASSESSMENT",
+           f"Read: {len(r['read']['fields'])} fields ({', '.join(r['read']['fields'])})", "",
+           f"Composite score: {r['composite_score']:.2f} / 5.00 (weighted mean of 7 dimensions, heuristic)",
+           f"Deal tier:       {r['tier']} - {t['name']} (heuristic; typical value {t['value_range']})",
+           f"Timeline:        {t['timeline_weeks']} weeks, {t['expected_rounds']} rounds (planning heuristic)",
+           f"Approval level:  {t['approval_level']}", "", "Dimensions:"]
+    for name, v in r["dimensions"].items():
+        bar = "#" * v["score"] + "." * (5 - v["score"])
+        out.append(f"  {name.replace('_', ' ').title():<16} [{bar}] {v['score']}/5  {v['detail']}")
+    out.append("")
+    out.append("Focus areas: " + "; ".join(t["focus"]))
+    out.append("")
+    if r["findings"]:
+        out.append("Findings:")
+        for i, f in enumerate(r["findings"], 1):
+            out.append(f"  {i}. {f['quote']}")
+            out.append(f"     Rule: {f['rule']}")
+            out.append(f"     Fix: {f['fix']}")
+        out.append("")
+        out.append("Next actions:")
+        for i, a in enumerate(r["next_actions"], 1):
+            out.append(f"  {i}. {a}")
+        out.append("")
+    out.append(r["verdict"])
+    return "\n".join(out)
 
 
 def main() -> None:
-    """Main entry point."""
     parser = argparse.ArgumentParser(
-        description="Score deal complexity across 7 dimensions and recommend negotiation parameters."
+        description="Score deal complexity across 7 dimensions. Exit 0 clean, 1 findings, 2 unusable input."
     )
     parser.add_argument("input_file", help="Path to JSON file with deal parameters")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument("--deal-value", type=float, help="Override deal value in dollars")
     args = parser.parse_args()
 
@@ -293,66 +376,21 @@ def main() -> None:
         with open(args.input_file, "r", encoding="utf-8") as f:
             params = json.load(f)
     except FileNotFoundError:
-        print(f"Error: File not found: {args.input_file}", file=sys.stderr)
-        sys.exit(1)
+        die(f"file not found: {args.input_file}")
     except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON: {e}", file=sys.stderr)
-        sys.exit(1)
+        die(f"invalid JSON in {args.input_file}: {e}")
+    except (OSError, UnicodeDecodeError) as e:
+        die(f"cannot read {args.input_file}: {e}")
 
-    # Apply overrides
-    if args.deal_value is not None:
+    if args.deal_value is not None and isinstance(params, dict):
         params["deal_value"] = args.deal_value
-
-    # Validate required fields
-    deal_value = params.get("deal_value", 0)
-    if deal_value <= 0:
-        print("Error: deal_value must be a positive number.", file=sys.stderr)
-        sys.exit(1)
-
-    # Score each dimension
-    dimensions: Dict[str, Dict[str, Any]] = {}
-
-    score, detail = score_value_dimension(deal_value)
-    dimensions["value"] = {"score": score, "detail": detail}
-
-    score, detail = score_regulatory_dimension(params.get("regulatory_requirements", []))
-    dimensions["regulatory"] = {"score": score, "detail": detail}
-
-    score, detail = score_technical_dimension(params)
-    dimensions["technical"] = {"score": score, "detail": detail}
-
-    score, detail = score_multiparty_dimension(
-        params.get("parties", 2), params.get("multi_jurisdictional", False)
-    )
-    dimensions["multi_party"] = {"score": score, "detail": detail}
-
-    score, detail = score_duration_dimension(params.get("duration_months", 12))
-    dimensions["duration"] = {"score": score, "detail": detail}
-
-    score, detail = score_strategic_dimension(params.get("strategic_importance", "moderate"))
-    dimensions["strategic"] = {"score": score, "detail": detail}
-
-    score, detail = score_ip_dimension(
-        params.get("ip_sensitivity", "low"), params.get("custom_development", False)
-    )
-    dimensions["ip_sensitivity"] = {"score": score, "detail": detail}
-
-    # Calculate composite and tier
-    composite, tier = calculate_composite(dimensions)
-    tier_details = DEAL_TIERS[tier]
-
-    result = {
-        "composite_score": composite,
-        "tier": tier,
-        "tier_details": tier_details,
-        "dimensions": dimensions,
-        "input_parameters": params,
-    }
-
-    if args.json:
+    validate(params)
+    result = build_result(params)
+    if args.json or args.format == "json":
         print(json.dumps(result, indent=2))
     else:
         print(format_text_output(result))
+    sys.exit(1 if result["findings"] else 0)
 
 
 if __name__ == "__main__":

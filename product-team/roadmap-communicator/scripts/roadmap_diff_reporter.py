@@ -1,211 +1,159 @@
 #!/usr/bin/env python3
 """
-roadmap_diff_reporter.py — Compute the diff between two roadmap snapshots
-and generate a what-changed memo.
+roadmap_diff_reporter.py - diff two roadmap snapshots into a what-changed memo
+and flag changes stakeholders must be told about.
 
-Reads two roadmap JSONs (previous + current) of the same shape used by
-roadmap_audience_translator.py; identifies added, removed, slipped,
-re-prioritized, confidence-changed items; emits diff memo.
-
-Stdlib only. JSON or markdown output.
+Exit codes: 0 no flagged changes, 1 flagged changes, 2 unusable input.
+Flagged: slipped dates, removed commit/plan items, confidence downgrades,
+window moved later. Added, accelerated and upgraded items are reported, not flagged.
 
 Usage:
-    python3 roadmap_diff_reporter.py --previous q1.json --current q2.json
-    python3 roadmap_diff_reporter.py --previous q1.json --current q2.json --format markdown
-"""
+    python3 roadmap_diff_reporter.py previous.json current.json
+    python3 roadmap_diff_reporter.py --previous q1.json --current q2.json --format json
 
+Same roadmap shape as roadmap_audience_translator.py. Items match on
+"id" when present, otherwise on theme + name.
+"""
 from __future__ import annotations
 
 import argparse
 import json
 import sys
-from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
+from roadmap_io import BANDS, InputError, WINDOWS, emit, load_roadmap, norm_band, parse_date
 
-def index_initiatives(roadmap: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """Index by initiative name (with theme as fallback for disambiguation)."""
+BAND_RANK = {b: k for k, b in enumerate(reversed(BANDS))}  # higher = firmer
+
+
+def index(rm: dict[str, Any], label: str) -> dict[str, dict[str, Any]]:
     idx: dict[str, dict[str, Any]] = {}
-    for theme in roadmap.get("themes", []) or []:
-        theme_name = theme.get("name", "")
-        for i in theme.get("initiatives", []) or []:
-            key = f"{theme_name}::{i.get('name','')}"
-            i_copy = dict(i)
-            i_copy["_theme"] = theme_name
-            idx[key] = i_copy
+    for t in rm["themes"]:
+        for i in t.get("initiatives") or []:
+            name = str(i.get("name") or "")
+            key = str(i["id"]) if i.get("id") else f"{t.get('name','')}::{name}"
+            if not name and not i.get("id"):
+                raise InputError(f"{label}: an initiative under theme {t.get('name','')!r} has no name or id")
+            if key in idx:
+                raise InputError(f"{label}: duplicate initiative {key!r}; add a unique \"id\" to each")
+            c = dict(i)
+            c["_theme"] = t.get("name", "")
+            idx[key] = c
     return idx
 
 
 def diff(prev: dict[str, Any], curr: dict[str, Any]) -> dict[str, Any]:
-    prev_idx = index_initiatives(prev)
-    curr_idx = index_initiatives(curr)
-    prev_keys = set(prev_idx.keys())
-    curr_keys = set(curr_idx.keys())
+    pi, ci = index(prev, "previous"), index(curr, "current")
+    d: dict[str, list] = {k: [] for k in ("added", "removed", "slipped", "accelerated",
+                                           "confidence_changed", "window_changed", "theme_moved")}
+    flags: list[dict[str, str]] = []
 
-    added = []
-    removed = []
-    slipped = []
-    accelerated = []
-    confidence_changed = []
-    scope_changed = []
+    def flag(quote: str, rule: str, fix: str) -> None:
+        flags.append({"quote": quote, "rule": rule, "fix": fix})
 
-    for key in curr_keys - prev_keys:
-        i = curr_idx[key]
-        added.append({
-            "theme": i["_theme"],
-            "name": i.get("name", ""),
-            "confidence": i.get("confidence", ""),
-            "ship_window": i.get("ship_window", ""),
-            "target_date": i.get("target_date", ""),
-        })
-
-    for key in prev_keys - curr_keys:
-        i = prev_idx[key]
-        removed.append({
-            "theme": i["_theme"],
-            "name": i.get("name", ""),
-            "previous_confidence": i.get("confidence", ""),
-            "previous_target": i.get("target_date", ""),
-        })
-
-    for key in prev_keys & curr_keys:
-        p = prev_idx[key]
-        c = curr_idx[key]
-        p_target = p.get("target_date", "")
-        c_target = c.get("target_date", "")
-        if p_target and c_target and p_target != c_target:
-            if c_target > p_target:
-                slipped.append({
-                    "theme": c["_theme"],
-                    "name": c.get("name", ""),
-                    "from_date": p_target,
-                    "to_date": c_target,
-                })
+    for k in sorted(set(ci) - set(pi)):
+        i = ci[k]
+        d["added"].append({"theme": i["_theme"], "name": i.get("name", ""), "confidence": i.get("confidence", ""),
+                           "ship_window": i.get("ship_window", ""), "target_date": i.get("target_date", "")})
+    for k in sorted(set(pi) - set(ci)):
+        i = pi[k]
+        d["removed"].append({"theme": i["_theme"], "name": i.get("name", ""),
+                             "previous_confidence": i.get("confidence", ""), "previous_target": i.get("target_date", "")})
+        b = norm_band(i.get("confidence"))
+        if b in ("commit", "plan"):
+            flag(f'"{i.get("name","")}" removed (was {b}, target {i.get("target_date") or "none"})',
+                 "Dropping a commit/plan item breaks something stakeholders were told",
+                 f'Tell everyone who heard "{i.get("name","")}": "We removed it because <reason>; the replacement is <x>."')
+    for k in sorted(set(pi) & set(ci)):
+        p, c = pi[k], ci[k]
+        nm = c.get("name", k)
+        pd_, cd = parse_date(p.get("target_date")), parse_date(c.get("target_date"))
+        for lab, v in (("previous", p.get("target_date")), ("current", c.get("target_date"))):
+            if v and parse_date(v) is None:
+                raise InputError(f'{lab}: target_date {v!r} for "{nm}" is not YYYY-MM-DD')
+        if pd_ and cd and cd != pd_:
+            rec = {"theme": c["_theme"], "name": nm, "from_date": p["target_date"], "to_date": c["target_date"],
+                   "days": (cd - pd_).days}
+            if cd > pd_:
+                d["slipped"].append(rec)
+                flag(f'"{nm}" slipped {p["target_date"]} -> {c["target_date"]} (+{rec["days"]} days)',
+                     "A moved date must be communicated, not discovered",
+                     f'Notify owners of "{nm}": "Moved from {p["target_date"]} to {c["target_date"]} because <reason>."')
             else:
-                accelerated.append({
-                    "theme": c["_theme"],
-                    "name": c.get("name", ""),
-                    "from_date": p_target,
-                    "to_date": c_target,
-                })
-
+                d["accelerated"].append(rec)
+        pb, cb = norm_band(p.get("confidence")), norm_band(c.get("confidence"))
         if p.get("confidence") != c.get("confidence"):
-            confidence_changed.append({
-                "theme": c["_theme"],
-                "name": c.get("name", ""),
-                "from_confidence": p.get("confidence", ""),
-                "to_confidence": c.get("confidence", ""),
-            })
-
+            d["confidence_changed"].append({"theme": c["_theme"], "name": nm,
+                                            "from_confidence": p.get("confidence", ""), "to_confidence": c.get("confidence", "")})
+            if pb and cb and BAND_RANK[cb] < BAND_RANK[pb]:
+                flag(f'"{nm}" confidence {pb} -> {cb}',
+                     "A downgraded band must reach everyone who heard the earlier one",
+                     f'Re-send "{nm}" to the audiences that saw "{pb}" with the wording for "{cb}".')
         if p.get("ship_window") != c.get("ship_window"):
-            scope_changed.append({
-                "theme": c["_theme"],
-                "name": c.get("name", ""),
-                "from_window": p.get("ship_window", ""),
-                "to_window": c.get("ship_window", ""),
-            })
-
-    return {
-        "previous_quarter": prev.get("quarter", ""),
-        "current_quarter": curr.get("quarter", ""),
-        "added": added,
-        "removed": removed,
-        "slipped": slipped,
-        "accelerated": accelerated,
-        "confidence_changed": confidence_changed,
-        "ship_window_changed": scope_changed,
-        "summary": {
-            "added_count": len(added),
-            "removed_count": len(removed),
-            "slipped_count": len(slipped),
-            "accelerated_count": len(accelerated),
-            "confidence_changes_count": len(confidence_changed),
-            "ship_window_changes_count": len(scope_changed),
-        },
-    }
+            d["window_changed"].append({"theme": c["_theme"], "name": nm,
+                                        "from_window": p.get("ship_window", ""), "to_window": c.get("ship_window", "")})
+            pw, cw = p.get("ship_window"), c.get("ship_window")
+            if pw in WINDOWS and cw in WINDOWS and WINDOWS.index(cw) > WINDOWS.index(pw):
+                flag(f'"{nm}" window {pw} -> {cw}', "Moving an item later is a slip even without a date",
+                     f'Tell stakeholders "{nm}" moved from {pw} to {cw}, with the reason.')
+        if p["_theme"] != c["_theme"]:
+            d["theme_moved"].append({"name": nm, "from_theme": p["_theme"], "to_theme": c["_theme"]})
+    d["summary"] = {k: len(v) for k, v in d.items() if isinstance(v, list)}
+    d["flags"] = flags
+    d["previous_quarter"], d["current_quarter"] = prev.get("quarter", ""), curr.get("quarter", "")
+    d["read"] = {"previous_initiatives": len(pi), "current_initiatives": len(ci)}
+    return d
 
 
-def render_markdown(d: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# Roadmap Diff — {d.get('previous_quarter','')} → {d.get('current_quarter','')}\n")
-    s = d["summary"]
-    lines.append("## Summary")
-    lines.append(f"- Added: {s['added_count']}")
-    lines.append(f"- Removed: {s['removed_count']}")
-    lines.append(f"- Slipped: {s['slipped_count']}")
-    lines.append(f"- Accelerated: {s['accelerated_count']}")
-    lines.append(f"- Confidence changes: {s['confidence_changes_count']}")
-    lines.append(f"- Ship-window changes: {s['ship_window_changes_count']}")
-    lines.append("")
-
-    if d["added"]:
-        lines.append("## Added")
-        for i in d["added"]:
-            lines.append(f"- **{i['name']}** ({i['theme']}) — {i['confidence']}, {i['ship_window']}, target {i['target_date'] or 'TBD'}")
-        lines.append("")
-    if d["removed"]:
-        lines.append("## Removed")
-        for i in d["removed"]:
-            lines.append(f"- {i['name']} ({i['theme']}) — was {i['previous_confidence']}, target {i['previous_target']}")
-        lines.append("")
-    if d["slipped"]:
-        lines.append("## Slipped (later than before)")
-        for i in d["slipped"]:
-            lines.append(f"- {i['name']} ({i['theme']}): {i['from_date']} → {i['to_date']}")
-        lines.append("")
-    if d["accelerated"]:
-        lines.append("## Accelerated")
-        for i in d["accelerated"]:
-            lines.append(f"- {i['name']} ({i['theme']}): {i['from_date']} → {i['to_date']}")
-        lines.append("")
-    if d["confidence_changed"]:
-        lines.append("## Confidence changed")
-        for i in d["confidence_changed"]:
-            lines.append(f"- {i['name']} ({i['theme']}): {i['from_confidence']} → {i['to_confidence']}")
-        lines.append("")
-    if d["ship_window_changed"]:
-        lines.append("## Ship window changed")
-        for i in d["ship_window_changed"]:
-            lines.append(f"- {i['name']} ({i['theme']}): {i['from_window']} → {i['to_window']}")
-        lines.append("")
-    return "\n".join(lines)
-
-
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Compute roadmap diff between two snapshots",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--previous", required=True, help="Previous roadmap JSON")
-    p.add_argument("--current", required=True, help="Current roadmap JSON")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
+def memo(d: dict[str, Any]) -> str:
+    L = [f"# Roadmap diff - {d['previous_quarter'] or 'previous'} -> {d['current_quarter'] or 'current'}", "", "## Summary"]
+    L += [f"- {k.replace('_', ' ').capitalize()}: {v}" for k, v in d["summary"].items()]
+    sections = [
+        ("added", "Added", lambda i: f"- **{i['name']}** ({i['theme']}) - {i['confidence'] or 'unrated'}, {i['ship_window'] or 'no window'}, target {i['target_date'] or 'TBD'}"),
+        ("removed", "Removed", lambda i: f"- {i['name']} ({i['theme']}) - was {i['previous_confidence'] or 'unrated'}, target {i['previous_target'] or 'none'}"),
+        ("slipped", "Slipped (later than before)", lambda i: f"- {i['name']} ({i['theme']}): {i['from_date']} -> {i['to_date']} (+{i['days']} days)"),
+        ("accelerated", "Accelerated", lambda i: f"- {i['name']} ({i['theme']}): {i['from_date']} -> {i['to_date']}"),
+        ("confidence_changed", "Confidence changed", lambda i: f"- {i['name']} ({i['theme']}): {i['from_confidence'] or 'unrated'} -> {i['to_confidence'] or 'unrated'}"),
+        ("window_changed", "Ship window changed", lambda i: f"- {i['name']} ({i['theme']}): {i['from_window'] or 'none'} -> {i['to_window'] or 'none'}"),
+        ("theme_moved", "Moved theme", lambda i: f"- {i['name']}: {i['from_theme']} -> {i['to_theme']}"),
+    ]
+    for key, title, fmt in sections:
+        if d[key]:
+            L += ["", f"## {title}"] + [fmt(i) for i in d[key]]
+    return "\n".join(L)
 
 
 def main() -> int:
-    args = parse_args()
+    p = argparse.ArgumentParser(description="Diff two roadmap snapshots into a what-changed memo",
+                                epilog=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("previous_pos", nargs="?", metavar="previous")
+    p.add_argument("current_pos", nargs="?", metavar="current")
+    p.add_argument("--previous")
+    p.add_argument("--current")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output")
+    a = p.parse_args()
+    pp, cp = a.previous or a.previous_pos, a.current or a.current_pos
     try:
-        prev = json.loads(Path(args.previous).read_text(encoding="utf-8"))
-        curr = json.loads(Path(args.current).read_text(encoding="utf-8"))
-    except OSError as e:
-        print(f"error: cannot read input: {e}", file=sys.stderr)
+        if not pp or not cp:
+            raise InputError("need both a previous and a current roadmap")
+        d = diff(load_roadmap(pp, "previous"), load_roadmap(cp, "current"))
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
         return 2
-    except json.JSONDecodeError as e:
-        print(f"error: invalid JSON: {e}", file=sys.stderr)
-        return 2
-
-    d = diff(prev, curr)
-    out = render_markdown(d) if args.format == "markdown" else json.dumps(d, indent=2)
-
-    if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
-        print(f"wrote {args.output}", file=sys.stderr)
+    n = len(d["flags"])
+    verdict = "PASS" if not n else f"FIX {n} change{'s' if n != 1 else ''} to communicate"
+    if a.json or a.format == "json":
+        out = json.dumps({"verdict": verdict, **d, "memo_markdown": memo(d)}, indent=2)
     else:
-        print(out)
-    return 0
+        L = [f"{verdict} - read {d['read']['previous_initiatives']} previous and {d['read']['current_initiatives']} current initiatives"]
+        for k, x in enumerate(d["flags"], 1):
+            L.append(f"\n{k}. {x['quote']}\n   rule: {x['rule']}\n   fix: {x['fix']}")
+        L.append("\n---\n" + memo(d))
+        out = "\n".join(L)
+    emit(out, a.output)
+    return 1 if n else 0
 
 
 if __name__ == "__main__":

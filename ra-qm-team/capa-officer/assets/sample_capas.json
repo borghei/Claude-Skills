@@ -1,0 +1,5 @@
+{"capas": [
+ {"capa_number": "CAPA-2026-001", "title": "Calibration schedule gap for pH meter", "source": "AUDIT", "severity": "MAJOR", "status": "VERIFICATION", "open_date": "2026-09-15", "target_date": "2026-12-31", "owner": "J. Smith", "root_cause": "SOP review does not assess compatibility with the equipment system introduced in 2021", "corrective_action": "SOP-EQ-001 revised to require schedule update at purchase"},
+ {"capa_number": "CAPA-2026-002", "title": "Wrong lot number on label", "source": "COMPLAINT", "severity": "CRITICAL", "status": "INVESTIGATION", "open_date": "2026-11-10", "target_date": "2026-12-20", "owner": "M. Jones"},
+ {"capa_number": "CAPA-2026-003", "title": "Training records incomplete", "source": "AUDIT", "severity": "MINOR", "status": "CLOSED_EFFECTIVE", "open_date": "2026-03-10", "target_date": "2026-06-10", "close_date": "2026-05-20", "verification_date": "2026-05-18", "owner": "A. Brown", "root_cause": "Training matrix not linked to onboarding", "corrective_action": "Matrix linked to onboarding checklist"}
+]}

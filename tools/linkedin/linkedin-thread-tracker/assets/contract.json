@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/thread_tracker.py",
+      "args": [
+        "assets/sound_thread_log.json",
+        "--as-of",
+        "2026-10-07T09:00:00+00:00"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/thread_tracker.py",
+      "args": [
+        "assets/flawed_thread_log.json",
+        "--as-of",
+        "2026-10-07T09:00:00+00:00"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/thread_tracker.py",
+      "args": [
+        "assets/malformed_thread_log.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/thread_tracker.py",
+      "args": [
+        "assets/flawed_thread_log.json",
+        "--as-of",
+        "2026-10-07T09:00:00+00:00",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/thread_log.py",
+      "args": [
+        "validate",
+        "--log",
+        "assets/sound_thread_log.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/thread_log.py",
+      "args": [
+        "validate",
+        "--log",
+        "assets/invalid_entries_thread_log.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/thread_log.py",
+      "args": [
+        "validate",
+        "--log",
+        "assets/malformed_thread_log.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/thread_log.py",
+      "args": [
+        "validate",
+        "--log",
+        "assets/sound_thread_log.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/thread_log.py",
+      "args": [
+        "init",
+        "--log",
+        "new_log.json",
+        "--owner",
+        "Test Owner"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/thread_log.py",
+      "args": [
+        "add",
+        "--log",
+        "assets/sound_thread_log.json",
+        "--post-author",
+        "Ilse Vandermeer",
+        "--topic",
+        "Kickoff calls",
+        "--comment",
+        "Test comment",
+        "--dry-run"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/thread_log.py",
+      "args": [
+        "event",
+        "--log",
+        "assets/sound_thread_log.json",
+        "--id",
+        "T-002",
+        "--who",
+        "author",
+        "--note",
+        "Asked a question",
+        "--dry-run"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/thread_log.py",
+      "args": [
+        "close",
+        "--log",
+        "assets/sound_thread_log.json",
+        "--id",
+        "T-002",
+        "--reason",
+        "Settled",
+        "--dry-run"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/thread_log.py",
+      "args": [
+        "close",
+        "--log",
+        "assets/sound_thread_log.json",
+        "--id",
+        "T-999",
+        "--reason",
+        "x",
+        "--dry-run"
+      ],
+      "exit": 2
+    }
+  ]
+}

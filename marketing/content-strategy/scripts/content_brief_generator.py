@@ -2,14 +2,19 @@
 """
 Content Brief Generator
 
-Generates structured content briefs from keyword and topic inputs.
-Includes target audience, search intent classification, recommended
-structure, word count guidance, and internal linking suggestions.
+Builds a content brief for one target keyword: search-intent guess, funnel
+stage, a working title and meta tags drawn from the keyword, section outline,
+and a research checklist. Intent comes from signal words in the keyword; when
+none match the brief says so instead of pretending.
+
+Word counts and density figures are internal heuristics, not measurements of
+what ranks. Validate them against the top results for the keyword.
+
+Exit codes: 0 brief produced, 2 unusable input (empty or no-words keyword).
 
 Usage:
-    python content_brief_generator.py --keyword "cloud cost optimization"
-    python content_brief_generator.py --keyword "SEO audit checklist" --audience "marketing managers" --json
-    python content_brief_generator.py --keyword "best CRM for startups" --funnel consideration
+    python3 content_brief_generator.py --keyword "cloud cost optimization" --audience "FinOps leads"
+    python3 content_brief_generator.py "best CRM for startups" --funnel consideration --format json
 """
 
 import argparse
@@ -17,225 +22,172 @@ import json
 import re
 import sys
 
-
 INTENT_PATTERNS = {
-    "informational": r'\b(what is|how to|guide|tutorial|explain|definition|overview|learn)\b',
-    "commercial": r'\b(best|top|review|comparison|vs|alternative|software|tool|platform)\b',
-    "transactional": r'\b(buy|price|pricing|discount|free trial|download|sign up)\b',
-    "navigational": r'\b(login|docs|documentation|support|contact)\b',
+    "informational": r"\b(what is|what are|how to|how do|why|guide|tutorial|explain|definition|overview|learn|examples?)\b",
+    "commercial": r"\b(best|top|reviews?|comparison|compare|vs|versus|alternatives?|software|tools?|platforms?)\b",
+    "transactional": r"\b(buy|price|pricing|discount|free trial|download|sign up|coupon)\b",
+    "navigational": r"\b(login|log in|docs|documentation|support|contact)\b",
 }
 
-CONTENT_STRUCTURES = {
-    "informational": {
-        "format": "Comprehensive Guide",
-        "word_count": "1,500-2,500",
-        "sections": [
-            "Definition and overview",
-            "Why it matters",
-            "Key components or steps",
-            "Best practices",
-            "Common mistakes",
-            "Tools and resources",
-            "FAQ",
-        ],
-    },
-    "commercial": {
-        "format": "Comparison / Buyer's Guide",
-        "word_count": "2,000-3,000",
-        "sections": [
-            "Overview of the category",
-            "Key evaluation criteria",
-            "Detailed comparison (table format)",
-            "Pros and cons of each option",
-            "Best for specific use cases",
-            "Pricing comparison",
-            "Recommendation and verdict",
-        ],
-    },
-    "transactional": {
-        "format": "Product-Focused Landing Content",
-        "word_count": "800-1,500",
-        "sections": [
-            "Problem statement",
-            "Solution overview",
-            "Key features and benefits",
-            "Social proof (testimonials, case studies)",
-            "Pricing and plans",
-            "Getting started steps",
-            "FAQ",
-        ],
-    },
-    "navigational": {
-        "format": "Resource Page",
-        "word_count": "500-1,000",
-        "sections": [
-            "Direct answer or resource",
-            "Quick navigation links",
-            "Related resources",
-        ],
-    },
+STRUCTURES = {
+    "informational": ("Comprehensive guide", "1,500-2,500",
+                      ["Definition and overview", "Why it matters", "Key components or steps",
+                       "Best practices", "Common mistakes", "Tools and resources", "FAQ"]),
+    "commercial": ("Comparison / buyer's guide", "2,000-3,000",
+                   ["Overview of the category", "Key evaluation criteria", "Comparison table",
+                    "Pros and cons of each option", "Best for specific use cases",
+                    "Pricing comparison", "Recommendation and verdict"]),
+    "transactional": ("Product-focused landing content", "800-1,500",
+                      ["Problem statement", "Solution overview", "Key features and benefits",
+                       "Proof (testimonials, case studies)", "Pricing and plans",
+                       "Getting started steps", "FAQ"]),
+    "navigational": ("Resource page", "500-1,000",
+                     ["Direct answer or resource", "Quick navigation links", "Related resources"]),
 }
 
-FUNNEL_GUIDANCE = {
-    "awareness": {
-        "reader_mindset": "I have a problem or question but don't know solutions yet",
-        "content_goal": "Educate and attract — establish your expertise",
-        "cta": "Newsletter signup, related content, or resource download",
-        "tone": "Educational, helpful, non-promotional",
-    },
-    "consideration": {
-        "reader_mindset": "I know my options and I'm evaluating them",
-        "content_goal": "Build trust and differentiate your solution",
-        "cta": "Demo request, free trial, or case study download",
-        "tone": "Authoritative, balanced, evidence-based",
-    },
-    "decision": {
-        "reader_mindset": "I'm ready to choose — convince me this is the right one",
-        "content_goal": "Remove objections and drive conversion",
-        "cta": "Sign up, purchase, or contact sales",
-        "tone": "Confident, specific, proof-heavy",
-    },
+FUNNEL = {
+    "awareness": ("I have a problem or question but do not know the solutions yet",
+                  "Educate and attract; establish expertise",
+                  "Newsletter signup, related content, or resource download", "Educational, non-promotional"),
+    "consideration": ("I know my options and am evaluating them",
+                      "Build trust and differentiate",
+                      "Demo request, free trial, or case study download", "Balanced, evidence-based"),
+    "decision": ("I am ready to choose",
+                 "Remove objections and drive conversion",
+                 "Sign up, purchase, or contact sales", "Confident, specific, proof-heavy"),
 }
+DEFAULT_FUNNEL = {"informational": "awareness", "commercial": "consideration",
+                  "transactional": "decision", "navigational": "awareness"}
+
+LEAD_STRIP = re.compile(r"^(how to|what is|what are|why)\s+", re.I)
 
 
 def classify_intent(keyword):
-    """Classify search intent."""
     kw = keyword.lower()
-    scores = {}
-    for intent, pattern in INTENT_PATTERNS.items():
-        scores[intent] = len(re.findall(pattern, kw))
-    if max(scores.values()) == 0:
-        return "informational"
-    return max(scores, key=scores.get)
+    hits = {i: re.findall(p, kw) for i, p in INTENT_PATTERNS.items()}
+    best = max(hits, key=lambda i: len(hits[i]))
+    if not hits[best]:
+        return "informational", []
+    return best, hits[best]
 
 
-def estimate_word_count(intent, funnel):
-    """Estimate target word count."""
-    base = CONTENT_STRUCTURES[intent]["word_count"]
-    if funnel == "awareness":
-        return base  # Standard
-    elif funnel == "consideration":
-        return f"{base} (lean toward upper range for depth)"
-    else:
-        return "800-1,500 (concise, action-oriented)"
+def slugify(text):
+    return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", text.lower())).strip("-")
+
+
+def trim_title(title, limit=60):
+    if len(title) <= limit:
+        return title
+    return title[:limit].rsplit(" ", 1)[0]
 
 
 def generate_brief(keyword, audience=None, funnel=None):
-    """Generate a complete content brief."""
-    intent = classify_intent(keyword)
-    if funnel is None:
-        funnel_map = {
-            "informational": "awareness",
-            "commercial": "consideration",
-            "transactional": "decision",
-            "navigational": "awareness",
-        }
-        funnel = funnel_map[intent]
+    intent, signals = classify_intent(keyword)
+    stage = funnel or DEFAULT_FUNNEL[intent]
+    fmt, words, sections = STRUCTURES[intent]
+    mindset, goal, cta, tone = FUNNEL[stage]
+    core = LEAD_STRIP.sub("", keyword.strip())
+    cap = core[:1].upper() + core[1:]
 
-    structure = CONTENT_STRUCTURES[intent]
-    funnel_guide = FUNNEL_GUIDANCE.get(funnel, FUNNEL_GUIDANCE["awareness"])
+    titles = {
+        "informational": [f"{cap}: A Practical Guide", f"How to Approach {core} Step by Step"],
+        "commercial": [f"{cap}: Compared" if re.match(r"(best|top)\b", core, re.I) else f"Best {core}: Compared",
+                       f"{cap}: How to Choose"],
+        "transactional": [f"{cap}: Pricing and Plans", f"Get Started with {core}"],
+        "navigational": [f"{cap}: Resources and Links", f"{cap} Help"],
+    }[intent]
+    titles = [trim_title(t) for t in titles]
+    first = titles[0]
 
+    secondary = [f"{core} examples", f"{core} checklist", f"{core} mistakes", f"{core} template"]
     brief = {
         "keyword": keyword,
         "intent": intent,
-        "funnel_stage": funnel,
-        "target": {
-            "primary_keyword": keyword,
-            "secondary_keywords": [
-                f"{keyword} guide",
-                f"{keyword} examples",
-                f"how to {keyword}",
-                f"best {keyword}",
-                f"{keyword} tips",
-            ],
-            "search_intent": intent,
-        },
+        "intent_basis": (f"signal words in keyword: {', '.join(sorted(set(signals)))}" if signals
+                         else "no signal words matched; defaulted to informational. Check the live results page."),
+        "funnel_stage": stage,
+        "funnel_basis": "set by --funnel" if funnel else "default for the intent",
         "audience": {
-            "profile": audience or "[Define: role, seniority, industry]",
-            "reader_mindset": funnel_guide["reader_mindset"],
-            "awareness_level": funnel.capitalize(),
+            "profile": audience or "NOT PROVIDED: rerun with --audience \"<role, seniority, industry>\"",
+            "reader_mindset": mindset,
         },
         "content_spec": {
-            "format": structure["format"],
-            "target_word_count": estimate_word_count(intent, funnel),
-            "tone": funnel_guide["tone"],
-            "cta": funnel_guide["cta"],
-            "content_goal": funnel_guide["content_goal"],
+            "format": fmt,
+            "target_word_count": f"{words} (heuristic; set from the top results for this keyword)",
+            "tone": tone,
+            "cta": cta,
+            "goal": goal,
         },
-        "structure": {
-            "h1": f"[Working Title] — include '{keyword}'",
-            "sections": structure["sections"],
+        "draft_titles": titles,
+        "meta": {
+            "title": first,
+            "title_chars": len(first),
+            "description_to_write": "Write 140-160 characters: keyword, the reader's outcome, one proof point.",
+            "url_slug": slugify(core),
         },
-        "requirements": {
-            "internal_links": "3-5 links to related content",
-            "external_links": "2-3 links to authoritative sources",
-            "images": "1 per 500 words minimum",
-            "schema_markup": "Article schema at minimum; FAQPage if FAQ section included",
-            "meta_title": f"Under 60 chars, includes '{keyword}'",
-            "meta_description": "140-160 chars with keyword and clear value proposition",
-        },
-        "seo_checklist": [
-            f"Primary keyword in H1, first 100 words, and 2+ H2s",
-            "Keyword density 0.5-2.5%",
-            "All images have descriptive alt text",
-            "URL slug is short, keyword-first, no stop words",
-            "Heading hierarchy: H1 > H2 > H3 (no skips)",
+        "outline": sections,
+        "secondary_keyword_candidates": secondary,
+        "secondary_keyword_note": "Template-derived candidates, not search data. Verify volume in a keyword tool.",
+        "checklist": [
+            f"Primary keyword \"{keyword}\" in the H1, first 100 words and at least two H2s",
+            "Every image has descriptive alt text",
+            "Heading levels do not skip (H1 > H2 > H3)",
+            "3+ internal links and 2+ links to primary sources (heuristic)",
         ],
-        "competitive_research": {
-            "instruction": f"Analyze top 5 ranking pages for '{keyword}'",
-            "what_to_record": [
-                "Content format and angle",
-                "Word count and depth",
-                "What they cover well",
-                "What they miss (your gap to fill)",
-            ],
-        },
+        "research_steps": [
+            f"Open the top 5 results for \"{keyword}\"; record format, word count, what each misses",
+            "Pick the gap you will fill and name it in the intro",
+            "Collect two proof points (data, quote or example) you can cite",
+        ],
     }
-
     return brief
 
 
+def render_text(b):
+    out = [f"# Content brief: {b['keyword']}", "",
+           f"- Intent: {b['intent']} ({b['intent_basis']})",
+           f"- Funnel: {b['funnel_stage']} ({b['funnel_basis']})",
+           f"- Format: {b['content_spec']['format']}, {b['content_spec']['target_word_count']}",
+           f"- Tone: {b['content_spec']['tone']}",
+           f"- CTA: {b['content_spec']['cta']}",
+           f"- Audience: {b['audience']['profile']}",
+           f"- Reader mindset: {b['audience']['reader_mindset']}", "",
+           "## Draft titles"]
+    out += [f"- {t} ({len(t)} chars)" for t in b["draft_titles"]]
+    out += ["", f"URL slug: /{b['meta']['url_slug']}", f"Meta description: {b['meta']['description_to_write']}",
+            "", "## Outline"]
+    out += [f"{i}. {s}" for i, s in enumerate(b["outline"], 1)]
+    out += ["", "## Secondary keyword candidates (" + b["secondary_keyword_note"] + ")"]
+    out += [f"- {k}" for k in b["secondary_keyword_candidates"]]
+    out += ["", "## Checklist"] + [f"- [ ] {c}" for c in b["checklist"]]
+    out += ["", "## Research steps"] + [f"{i}. {s}" for i, s in enumerate(b["research_steps"], 1)]
+    out += ["", "PASS: brief generated" + ("" if b["audience"]["profile"][:3] != "NOT" else " (audience missing)")]
+    return "\n".join(out)
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Generate content briefs")
-    parser.add_argument("--keyword", required=True, help="Target keyword")
-    parser.add_argument("--audience", help="Target audience description")
-    parser.add_argument("--funnel", choices=["awareness", "consideration", "decision"])
-    parser.add_argument("--json", action="store_true")
-    args = parser.parse_args()
-
-    brief = generate_brief(args.keyword, args.audience, args.funnel)
-
-    if args.json:
-        print(json.dumps(brief, indent=2))
+    p = argparse.ArgumentParser(description="Generate a content brief from a target keyword")
+    p.add_argument("input", nargs="?", help="target keyword (same as --keyword)")
+    p.add_argument("--keyword", help="target keyword")
+    p.add_argument("--audience", help="target audience description")
+    p.add_argument("--funnel", choices=list(FUNNEL))
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    kw = (a.keyword or a.input or "").strip()
+    if not kw:
+        print("ERROR: give a keyword (--keyword \"...\")", file=sys.stderr)
+        return 2
+    if not re.search(r"[^\W\d_]{2}", kw):
+        print(f"ERROR: \"{kw}\" has no words to build a brief from", file=sys.stderr)
+        return 2
+    b = generate_brief(kw, a.audience, a.funnel)
+    if a.json or a.format == "json":
+        print(json.dumps(b, indent=2))
     else:
-        print(f"\n{'='*60}")
-        print(f"  CONTENT BRIEF: {args.keyword}")
-        print(f"{'='*60}")
-        print(f"  Intent: {brief['intent']} | Funnel: {brief['funnel_stage']}")
-        print(f"  Format: {brief['content_spec']['format']}")
-        print(f"  Word Count: {brief['content_spec']['target_word_count']}")
-        print(f"  Tone: {brief['content_spec']['tone']}")
-        print(f"  CTA: {brief['content_spec']['cta']}")
-
-        print(f"\n  Audience:")
-        print(f"    Profile: {brief['audience']['profile']}")
-        print(f"    Mindset: {brief['audience']['reader_mindset']}")
-
-        print(f"\n  Recommended Structure:")
-        print(f"    H1: {brief['structure']['h1']}")
-        for i, section in enumerate(brief["structure"]["sections"], 1):
-            print(f"    H2 {i}: {section}")
-
-        print(f"\n  SEO Checklist:")
-        for item in brief["seo_checklist"]:
-            print(f"    [ ] {item}")
-
-        print(f"\n  Secondary Keywords:")
-        for kw in brief["target"]["secondary_keywords"]:
-            print(f"    - {kw}")
-
-        print()
+        print(render_text(b))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

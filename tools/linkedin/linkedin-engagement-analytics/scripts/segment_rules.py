@@ -12,7 +12,8 @@ Usage:
     python3 segment_rules.py --classify "Head of Data" --format json
 
 Exit codes:
-    0  output printed
+    0  output printed (with --classify: the headline was recognised)
+    1  --classify found neither a seniority band nor a function
     2  bad arguments
 """
 
@@ -190,7 +191,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Print the title-parsing rules used by engager_segmenter.py, "
                     "or classify a single headline to test them.",
-        epilog="Exit codes: 0 output printed, 2 bad arguments.")
+        epilog="Exit codes: 0 output printed, 1 --classify headline not recognised, 2 bad arguments.")
     parser.add_argument("--list-rules", action="store_true",
                         help="Print seniority and function patterns in match order.")
     parser.add_argument("--classify", metavar="HEADLINE", default=None,
@@ -205,9 +206,14 @@ def main() -> None:
         result = classify(args.classify)
         if args.format == "json":
             print(json.dumps(result, indent=2))
+            if result["seniority"] == "unknown" and result["function"] == "unknown":
+                sys.exit(1)
         else:
             for key, value in result.items():
                 print(f"{key:<10} {value or '-'}")
+        if result["seniority"] == "unknown" and result["function"] == "unknown":
+            print("FIX: headline not recognised; see --list-rules for the patterns it must match.")
+            sys.exit(1)
         return
     if not args.list_rules:
         parser.print_help(sys.stderr)

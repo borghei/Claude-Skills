@@ -1,559 +1,453 @@
 #!/usr/bin/env python3
-"""
-Code Quality Checker
+"""Code Quality Checker
 
-Analyzes source code for quality issues, code smells, complexity metrics,
-and SOLID principle violations.
+Finds structural smells in source files: long functions, too many parameters, high cyclomatic
+complexity, deep nesting, god classes, magic numbers, commented-out code, bare/swallowed excepts and
+unused imports (Python), plus a few SOLID-flavoured signals.
+
+Python files are parsed with the ast module (exact). TypeScript, JavaScript, Go, Swift and Kotlin use
+regex plus brace matching after comments and strings are blanked out (approximate; line numbers are
+exact, boundaries are not).
 
 Usage:
-    python code_quality_checker.py /path/to/file.py
-    python code_quality_checker.py /path/to/directory --recursive
-    python code_quality_checker.py . --language typescript --json
+    python3 code_quality_checker.py path/to/file.py
+    python3 code_quality_checker.py src/ --language typescript --format json
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input (missing path, empty file, no supported
+files, nothing parseable, Python syntax error).
 """
 
 import argparse
+import ast
 import json
 import re
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
-
-# Language-specific file extensions
 LANGUAGE_EXTENSIONS = {
-    "python": [".py"],
-    "typescript": [".ts", ".tsx"],
-    "javascript": [".js", ".jsx", ".mjs"],
-    "go": [".go"],
-    "swift": [".swift"],
-    "kotlin": [".kt", ".kts"]
+    "python": [".py"], "typescript": [".ts", ".tsx"], "javascript": [".js", ".jsx", ".mjs"],
+    "go": [".go"], "swift": [".swift"], "kotlin": [".kt", ".kts"],
 }
 
-# Code smell thresholds
+# Internal heuristics except complexity: 10 is the limit McCabe proposed in his 1976 paper.
 THRESHOLDS = {
     "long_function_lines": 50,
     "too_many_parameters": 5,
     "high_complexity": 10,
+    "deep_nesting": 4,
     "god_class_methods": 20,
-    "max_imports": 15
+    "max_imports": 15,
 }
+SKIP_DIRS = {"node_modules", ".git", "venv", ".venv", "__pycache__", "dist", "build", ".tox", "vendor"}
+COMMON_NUMBERS = {100, 200, 201, 204, 301, 302, 400, 401, 403, 404, 409, 422, 429, 500, 502, 503, 1000, 1024}
+SEV_RANK = {"high": 0, "medium": 1, "low": 2}
 
 
-def get_file_extension(filepath: Path) -> str:
-    """Get file extension."""
-    return filepath.suffix.lower()
-
-
-def detect_language(filepath: Path) -> Optional[str]:
-    """Detect programming language from file extension."""
-    ext = get_file_extension(filepath)
-    for lang, extensions in LANGUAGE_EXTENSIONS.items():
-        if ext in extensions:
+def detect_language(p: Path) -> Optional[str]:
+    for lang, exts in LANGUAGE_EXTENSIONS.items():
+        if p.suffix.lower() in exts:
             return lang
     return None
 
 
-def read_file_content(filepath: Path) -> str:
-    """Read file content safely."""
-    try:
-        with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
-            return f.read()
-    except Exception:
-        return ""
-
-
-def calculate_cyclomatic_complexity(content: str) -> int:
-    """
-    Estimate cyclomatic complexity based on control flow keywords.
-    """
-    complexity = 1  # Base complexity
-
-    # Control flow patterns that increase complexity
-    patterns = [
-        r"\bif\b",
-        r"\belif\b",
-        r"\belse\b",
-        r"\bfor\b",
-        r"\bwhile\b",
-        r"\bcase\b",
-        r"\bcatch\b",
-        r"\bexcept\b",
-        r"\band\b",
-        r"\bor\b",
-        r"\|\|",
-        r"&&"
-    ]
-
-    for pattern in patterns:
-        matches = re.findall(pattern, content, re.IGNORECASE)
-        complexity += len(matches)
-
-    return complexity
-
-
-def count_lines(content: str) -> Dict[str, int]:
-    """Count different types of lines in code."""
-    lines = content.split("\n")
-    total = len(lines)
-    blank = sum(1 for line in lines if not line.strip())
-    comment = 0
-
-    for line in lines:
-        stripped = line.strip()
-        if stripped.startswith("#") or stripped.startswith("//"):
-            comment += 1
-        elif stripped.startswith("/*") or stripped.startswith("'''") or stripped.startswith('"""'):
-            comment += 1
-
-    code = total - blank - comment
-
-    return {
-        "total": total,
-        "code": code,
-        "blank": blank,
-        "comment": comment
-    }
-
-
-def find_functions(content: str, language: str) -> List[Dict]:
-    """Find function definitions and their metrics."""
-    functions = []
-
-    # Language-specific function patterns
-    patterns = {
-        "python": r"def\s+(\w+)\s*\(([^)]*)\)",
-        "typescript": r"(?:function\s+(\w+)|(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s+)?\([^)]*\)\s*=>)",
-        "javascript": r"(?:function\s+(\w+)|(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s+)?\([^)]*\)\s*=>)",
-        "go": r"func\s+(?:\([^)]+\)\s+)?(\w+)\s*\(([^)]*)\)",
-        "swift": r"func\s+(\w+)\s*\(([^)]*)\)",
-        "kotlin": r"fun\s+(\w+)\s*\(([^)]*)\)"
-    }
-
-    pattern = patterns.get(language, patterns["python"])
-    matches = re.finditer(pattern, content, re.MULTILINE)
-
-    for match in matches:
-        name = next((g for g in match.groups() if g), "anonymous")
-        params_str = match.group(2) if len(match.groups()) > 1 and match.group(2) else ""
-
-        # Count parameters
-        params = [p.strip() for p in params_str.split(",") if p.strip()]
-        param_count = len(params)
-
-        # Estimate function length
-        start_pos = match.end()
-        remaining = content[start_pos:]
-
-        next_func = re.search(pattern, remaining)
-        if next_func:
-            func_body = remaining[:next_func.start()]
+def strip_noise(src: str, lang: str) -> str:
+    """Blank comments and string contents (keeps length and newlines, so offsets and line numbers hold)."""
+    out, i, n = [], 0, len(src)
+    hash_comment = lang == "python"
+    while i < n:
+        c = src[i]
+        nxt = src[i:i + 2]
+        if hash_comment and c == "#" or (not hash_comment and nxt == "//"):
+            j = src.find("\n", i)
+            j = n if j < 0 else j
+            out.append(" " * (j - i)); i = j
+        elif not hash_comment and nxt == "/*":
+            j = src.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append("".join(ch if ch == "\n" else " " for ch in src[i:j])); i = j
+        elif c in "'\"`":
+            q = src[i:i + 3] if src[i:i + 3] in ('"""', "'''") else c
+            j = i + len(q)
+            while j < n and not src.startswith(q, j):
+                j += 2 if src[j] == "\\" else 1
+                if len(q) == 1 and j < n and src[j] == "\n" and c != "`":
+                    break
+            j = min(n, j + len(q))
+            out.append(q[0] + "".join(ch if ch == "\n" else " " for ch in src[i + 1:j - 1]) + (q[0] if j - i >= 2 else ""))
+            i = j
         else:
-            func_body = remaining[:min(2000, len(remaining))]
-
-        line_count = len(func_body.split("\n"))
-        complexity = calculate_cyclomatic_complexity(func_body)
-
-        functions.append({
-            "name": name,
-            "parameters": param_count,
-            "lines": line_count,
-            "complexity": complexity
-        })
-
-    return functions
+            out.append(c); i += 1
+    return "".join(out)
 
 
-def find_classes(content: str, language: str) -> List[Dict]:
-    """Find class definitions and their metrics."""
-    classes = []
+def line_of(src: str, pos: int) -> int:
+    return src.count("\n", 0, pos) + 1
 
-    patterns = {
-        "python": r"class\s+(\w+)",
-        "typescript": r"class\s+(\w+)",
-        "javascript": r"class\s+(\w+)",
-        "go": r"type\s+(\w+)\s+struct",
-        "swift": r"class\s+(\w+)",
-        "kotlin": r"class\s+(\w+)"
-    }
 
-    pattern = patterns.get(language, patterns["python"])
-    matches = re.finditer(pattern, content)
-
-    for match in matches:
-        name = match.group(1)
-
-        start_pos = match.end()
-        remaining = content[start_pos:]
-
-        next_class = re.search(pattern, remaining)
-        if next_class:
-            class_body = remaining[:next_class.start()]
+def split_params(s: str) -> List[str]:
+    parts, depth, cur = [], 0, ""
+    for ch in s:
+        if ch in "([{<":
+            depth += 1
+        elif ch in ")]}>":
+            depth -= 1
+        if ch == "," and depth <= 0:
+            parts.append(cur); cur = ""
         else:
-            class_body = remaining
-
-        # Count methods
-        method_patterns = {
-            "python": r"def\s+\w+\s*\(",
-            "typescript": r"(?:public|private|protected)?\s*\w+\s*\([^)]*\)\s*[:{]",
-            "javascript": r"\w+\s*\([^)]*\)\s*\{",
-            "go": r"func\s+\(",
-            "swift": r"func\s+\w+",
-            "kotlin": r"fun\s+\w+"
-        }
-        method_pattern = method_patterns.get(language, method_patterns["python"])
-        methods = len(re.findall(method_pattern, class_body))
-
-        classes.append({
-            "name": name,
-            "methods": methods,
-            "lines": len(class_body.split("\n"))
-        })
-
-    return classes
+            cur += ch
+    parts.append(cur)
+    return [p.strip() for p in parts if p.strip()]
 
 
-def check_code_smells(content: str, functions: List[Dict], classes: List[Dict]) -> List[Dict]:
-    """Check for code smells in the content."""
-    smells = []
-
-    # Long functions
-    for func in functions:
-        if func["lines"] > THRESHOLDS["long_function_lines"]:
-            smells.append({
-                "type": "long_function",
-                "severity": "medium",
-                "message": f"Function '{func['name']}' has {func['lines']} lines (max: {THRESHOLDS['long_function_lines']})",
-                "location": func["name"]
-            })
-
-    # Too many parameters
-    for func in functions:
-        if func["parameters"] > THRESHOLDS["too_many_parameters"]:
-            smells.append({
-                "type": "too_many_parameters",
-                "severity": "low",
-                "message": f"Function '{func['name']}' has {func['parameters']} parameters (max: {THRESHOLDS['too_many_parameters']})",
-                "location": func["name"]
-            })
-
-    # High complexity
-    for func in functions:
-        if func["complexity"] > THRESHOLDS["high_complexity"]:
-            severity = "high" if func["complexity"] > 20 else "medium"
-            smells.append({
-                "type": "high_complexity",
-                "severity": severity,
-                "message": f"Function '{func['name']}' has complexity {func['complexity']} (max: {THRESHOLDS['high_complexity']})",
-                "location": func["name"]
-            })
-
-    # God classes
-    for cls in classes:
-        if cls["methods"] > THRESHOLDS["god_class_methods"]:
-            smells.append({
-                "type": "god_class",
-                "severity": "high",
-                "message": f"Class '{cls['name']}' has {cls['methods']} methods (max: {THRESHOLDS['god_class_methods']})",
-                "location": cls["name"]
-            })
-
-    # Magic numbers
-    magic_pattern = r"\b(?<![.\"\'])\d{3,}\b(?!\.\d)"
-    for i, line in enumerate(content.split("\n"), 1):
-        if line.strip().startswith(("#", "//", "import", "from")):
-            continue
-        matches = re.findall(magic_pattern, line)
-        for match in matches[:1]:  # One per line
-            smells.append({
-                "type": "magic_number",
-                "severity": "low",
-                "message": f"Magic number {match} should be a named constant",
-                "location": f"line {i}"
-            })
-
-    # Commented code patterns
-    commented_code_pattern = r"^\s*[#//]+\s*(if|for|while|def|function|class|const|let|var)\s"
-    for i, line in enumerate(content.split("\n"), 1):
-        if re.match(commented_code_pattern, line, re.IGNORECASE):
-            smells.append({
-                "type": "commented_code",
-                "severity": "low",
-                "message": "Commented-out code should be removed",
-                "location": f"line {i}"
-            })
-
-    return smells
+def finding(ftype, sev, path, line, quote, msg, fix, rule) -> Dict:
+    return {"type": ftype, "severity": sev, "file": path, "line": line, "quote": quote.strip()[:140],
+            "message": msg, "fix": fix, "rule": rule}
 
 
-def check_solid_violations(content: str) -> List[Dict]:
-    """Check for potential SOLID principle violations."""
-    violations = []
+# ---------------------------------------------------------------- Python (ast)
+class FuncVisitor(ast.NodeVisitor):
+    """Cyclomatic complexity and max nesting for one function, not descending into nested defs."""
+    def __init__(self):
+        self.cc, self.depth, self.max_depth = 1, 0, 0
 
-    # OCP: Type checking instead of polymorphism
-    type_checks = len(re.findall(r"isinstance\(|type\(.*\)\s*==|typeof\s+\w+\s*===", content))
-    if type_checks > 2:
-        violations.append({
-            "principle": "OCP",
-            "name": "Open/Closed Principle",
-            "severity": "medium",
-            "message": f"Found {type_checks} type checks - consider using polymorphism"
-        })
+    def _nest(self, node):
+        self.depth += 1
+        self.max_depth = max(self.max_depth, self.depth)
+        self.generic_visit(node)
+        self.depth -= 1
 
-    # LSP/ISP: NotImplementedError
-    not_impl = len(re.findall(r"raise\s+NotImplementedError|not\s+implemented", content, re.IGNORECASE))
-    if not_impl:
-        violations.append({
-            "principle": "LSP/ISP",
-            "name": "Liskov/Interface Segregation",
-            "severity": "low",
-            "message": f"Found {not_impl} unimplemented methods - may indicate oversized interface"
-        })
-
-    # DIP: Too many direct imports
-    imports = len(re.findall(r"^(?:import|from)\s+", content, re.MULTILINE))
-    if imports > THRESHOLDS["max_imports"]:
-        violations.append({
-            "principle": "DIP",
-            "name": "Dependency Inversion Principle",
-            "severity": "low",
-            "message": f"File has {imports} imports - consider dependency injection"
-        })
-
-    return violations
+    def visit_If(self, n): self.cc += 1; self._nest(n)
+    def visit_For(self, n): self.cc += 1; self._nest(n)
+    visit_AsyncFor = visit_For
+    def visit_While(self, n): self.cc += 1; self._nest(n)
+    def visit_Try(self, n): self._nest(n)
+    visit_With = visit_AsyncWith = lambda self, n: self._nest(n)
+    def visit_ExceptHandler(self, n): self.cc += 1; self.generic_visit(n)
+    def visit_IfExp(self, n): self.cc += 1; self.generic_visit(n)
+    def visit_BoolOp(self, n): self.cc += len(n.values) - 1; self.generic_visit(n)
+    def visit_comprehension(self, n): self.cc += len(n.ifs); self.generic_visit(n)
+    def visit_match_case(self, n): self.cc += 1; self.generic_visit(n)
+    def visit_FunctionDef(self, n): pass
+    visit_AsyncFunctionDef = visit_Lambda = visit_ClassDef = visit_FunctionDef
 
 
-def calculate_quality_score(
-    line_metrics: Dict,
-    functions: List[Dict],
-    classes: List[Dict],
-    smells: List[Dict],
-    violations: List[Dict]
-) -> int:
-    """Calculate overall quality score (0-100)."""
-    score = 100
+def analyze_python(path: str, src: str) -> Tuple[List[Dict], Dict]:
+    tree = ast.parse(src)  # SyntaxError handled by caller
+    lines = src.splitlines()
+    fs: List[Dict] = []
+    funcs = classes = 0
 
-    # Deduct for code smells
-    for smell in smells:
-        if smell["severity"] == "high":
-            score -= 10
-        elif smell["severity"] == "medium":
-            score -= 5
-        elif smell["severity"] == "low":
-            score -= 2
+    def q(n): return lines[n - 1] if 0 < n <= len(lines) else ""
 
-    # Deduct for SOLID violations
-    for violation in violations:
-        if violation["severity"] == "high":
-            score -= 8
-        elif violation["severity"] == "medium":
-            score -= 4
-        elif violation["severity"] == "low":
-            score -= 2
-
-    # Bonus for good comment ratio (10-30%)
-    if line_metrics["total"] > 0:
-        comment_ratio = line_metrics["comment"] / line_metrics["total"]
-        if 0.1 <= comment_ratio <= 0.3:
-            score += 5
-
-    # Bonus for reasonable function sizes
-    if functions:
-        avg_lines = sum(f["lines"] for f in functions) / len(functions)
-        if avg_lines < 30:
-            score += 5
-
-    return max(0, min(100, score))
-
-
-def get_grade(score: int) -> str:
-    """Convert score to letter grade."""
-    if score >= 90:
-        return "A"
-    elif score >= 80:
-        return "B"
-    elif score >= 70:
-        return "C"
-    elif score >= 60:
-        return "D"
-    else:
-        return "F"
-
-
-def analyze_file(filepath: Path) -> Dict:
-    """Analyze a single file for code quality."""
-    language = detect_language(filepath)
-    if not language:
-        return {"error": f"Unsupported file type: {filepath.suffix}"}
-
-    content = read_file_content(filepath)
-    if not content:
-        return {"error": f"Could not read file: {filepath}"}
-
-    line_metrics = count_lines(content)
-    functions = find_functions(content, language)
-    classes = find_classes(content, language)
-    smells = check_code_smells(content, functions, classes)
-    violations = check_solid_violations(content)
-    score = calculate_quality_score(line_metrics, functions, classes, smells, violations)
-
-    return {
-        "file": str(filepath),
-        "language": language,
-        "metrics": {
-            "lines": line_metrics,
-            "functions": len(functions),
-            "classes": len(classes),
-            "avg_complexity": round(sum(f["complexity"] for f in functions) / max(1, len(functions)), 1)
-        },
-        "quality_score": score,
-        "grade": get_grade(score),
-        "smells": smells,
-        "solid_violations": violations,
-        "function_details": functions[:10],
-        "class_details": classes[:10]
-    }
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            funcs += 1
+            n_lines = node.end_lineno - node.lineno + 1
+            a = node.args
+            names = [x.arg for x in a.posonlyargs + a.args + a.kwonlyargs] + ([a.vararg.arg] if a.vararg else []) + ([a.kwarg.arg] if a.kwarg else [])
+            n_params = len([x for x in names if x not in ("self", "cls")])
+            v = FuncVisitor()
+            for stmt in node.body:
+                v.visit(stmt)
+            if n_lines > THRESHOLDS["long_function_lines"]:
+                fs.append(finding("long_function", "medium", path, node.lineno, q(node.lineno),
+                                  f"'{node.name}' is {n_lines} lines (limit {THRESHOLDS['long_function_lines']}, internal heuristic)",
+                                  f"Extract cohesive blocks of '{node.name}' into helper functions of under {THRESHOLDS['long_function_lines']} lines each",
+                                  "function length"))
+            if n_params > THRESHOLDS["too_many_parameters"]:
+                fs.append(finding("too_many_parameters", "low", path, node.lineno, q(node.lineno),
+                                  f"'{node.name}' takes {n_params} parameters (limit {THRESHOLDS['too_many_parameters']}, internal heuristic)",
+                                  "Group related parameters into a dataclass or options object", "parameter count"))
+            if v.cc > THRESHOLDS["high_complexity"]:
+                fs.append(finding("high_complexity", "high" if v.cc > 20 else "medium", path, node.lineno, q(node.lineno),
+                                  f"'{node.name}' has cyclomatic complexity {v.cc} (limit {THRESHOLDS['high_complexity']}, McCabe 1976)",
+                                  "Replace nested branches with early returns, lookup tables or smaller functions", "cyclomatic complexity"))
+            if v.max_depth > THRESHOLDS["deep_nesting"]:
+                fs.append(finding("deep_nesting", "medium", path, node.lineno, q(node.lineno),
+                                  f"'{node.name}' nests control flow {v.max_depth} levels deep (limit {THRESHOLDS['deep_nesting']}, internal heuristic)",
+                                  "Flatten with guard clauses (return/continue early) or extract the inner block", "nesting depth"))
+        elif isinstance(node, ast.ClassDef):
+            classes += 1
+            methods = sum(isinstance(b, (ast.FunctionDef, ast.AsyncFunctionDef)) for b in node.body)
+            if methods > THRESHOLDS["god_class_methods"]:
+                fs.append(finding("god_class", "high", path, node.lineno, q(node.lineno),
+                                  f"class '{node.name}' has {methods} methods (limit {THRESHOLDS['god_class_methods']}, internal heuristic)",
+                                  "Split it by responsibility into smaller classes and compose them", "class size"))
+        elif isinstance(node, ast.ExceptHandler):
+            swallowed = all(isinstance(b, (ast.Pass, ast.Continue)) or (isinstance(b, ast.Expr) and isinstance(b.value, ast.Constant)) for b in node.body)
+            if node.type is None:
+                fs.append(finding("bare_except", "medium", path, node.lineno, q(node.lineno),
+                                  "bare 'except:' also catches KeyboardInterrupt and SystemExit",
+                                  "Catch the specific exception types you expect (or 'except Exception' with logging)", "error handling"))
+            elif swallowed:
+                fs.append(finding("swallowed_exception", "medium", path, node.lineno, q(node.lineno),
+                                  "exception caught and silently ignored",
+                                  "Log it, re-raise, or handle it; add a comment only if ignoring is intended", "error handling"))
+    # unused imports (skip package __init__ re-exports)
+    if not path.endswith("__init__.py"):
+        imported: Dict[str, int] = {}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for al in node.names:
+                    imported[(al.asname or al.name).split(".")[0]] = node.lineno
+            elif isinstance(node, ast.ImportFrom) and node.module != "__future__":
+                for al in node.names:
+                    if al.name != "*":
+                        imported[al.asname or al.name] = node.lineno
+        used = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+        text_refs = " ".join(c.value for c in ast.walk(tree) if isinstance(c, ast.Constant) and isinstance(c.value, str))
+        for name, ln in sorted(imported.items(), key=lambda kv: kv[1]):
+            if name not in used and not re.search(r"\b" + re.escape(name) + r"\b", text_refs):
+                fs.append(finding("unused_import", "low", path, ln, q(ln), f"'{name}' is imported but never used",
+                                  f"Delete the import of '{name}'", "unused import"))
+    return fs, {"functions": funcs, "classes": classes}
 
 
-def analyze_directory(
-    dir_path: Path,
-    recursive: bool = True,
-    language: Optional[str] = None
-) -> Dict:
-    """Analyze all files in a directory."""
-    results = []
-    extensions = []
+# ---------------------------------------------------------------- brace languages (regex)
+FUNC_PATTERNS = {
+    "typescript": [r"\bfunction\s*\*?\s+(?P<name>\w+)\s*(?:<[^>]*>)?\s*\((?P<params>[^)]*)\)",
+                   r"\b(?:const|let|var)\s+(?P<name>\w+)\s*(?::[^=]+)?=\s*(?:async\s+)?\((?P<params>[^)]*)\)\s*(?::[^=]+?)?=>",
+                   r"^[ \t]*(?:(?:public|private|protected|static|async|readonly)\s+)*(?P<name>\w+)\s*\((?P<params>[^)]*)\)\s*(?::\s*[^{;=]+)?\{"],
+    "go": [r"\bfunc\s+(?:\((?P<recv>[^)]*)\)\s*)?(?P<name>\w+)\s*\((?P<params>[^)]*)\)"],
+    "swift": [r"\bfunc\s+(?P<name>\w+)\s*(?:<[^>]*>)?\s*\((?P<params>[^)]*)\)"],
+    "kotlin": [r"\bfun\s+(?:<[^>]*>\s*)?(?:[\w.]+\.)?(?P<name>\w+)\s*\((?P<params>[^)]*)\)"],
+}
+FUNC_PATTERNS["javascript"] = FUNC_PATTERNS["typescript"]
+CLASS_PATTERNS = {"typescript": r"\bclass\s+(\w+)", "javascript": r"\bclass\s+(\w+)", "swift": r"\b(?:class|struct)\s+(\w+)",
+                  "kotlin": r"\b(?:data\s+|sealed\s+|open\s+|abstract\s+)?class\s+(\w+)", "go": r"\btype\s+(\w+)\s+struct"}
+NOT_FUNC = {"if", "for", "while", "switch", "catch", "return", "function", "constructor_", "else", "do", "with", "super"}
 
-    if language:
-        extensions = LANGUAGE_EXTENSIONS.get(language, [])
-    else:
-        for exts in LANGUAGE_EXTENSIONS.values():
-            extensions.extend(exts)
 
-    pattern = "**/*" if recursive else "*"
+def match_brace(s: str, open_pos: int) -> int:
+    depth = 0
+    for i in range(open_pos, len(s)):
+        if s[i] == "{":
+            depth += 1
+        elif s[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return i
+    return len(s) - 1
 
-    for ext in extensions:
-        for filepath in dir_path.glob(f"{pattern}{ext}"):
-            if "node_modules" in str(filepath) or ".git" in str(filepath):
+
+def complexity_regex(body: str, lang: str) -> int:
+    cc = 1 + len(re.findall(r"\b(if|for|while|case|catch|guard)\b", body)) + len(re.findall(r"&&|\|\||\?\?", body))
+    cc += len(re.findall(r"\)\s*\?|\w\s*\?\s*[^:?.\s]", body)) if lang in ("typescript", "javascript") else 0
+    return cc
+
+
+def analyze_braces(path: str, src: str, lang: str) -> Tuple[List[Dict], Dict]:
+    clean = strip_noise(src, lang)
+    lines = src.splitlines()
+    fs: List[Dict] = []
+    seen_starts = set()
+    funcs = []
+    for pat in FUNC_PATTERNS[lang]:
+        for m in re.finditer(pat, clean, re.MULTILINE):
+            name = m.group("name")
+            if name in NOT_FUNC or m.start("name") in seen_starts:
                 continue
-            result = analyze_file(filepath)
-            if "error" not in result:
-                results.append(result)
-
-    if not results:
-        return {"error": "No supported files found"}
-
-    total_score = sum(r["quality_score"] for r in results)
-    avg_score = total_score / len(results)
-    total_smells = sum(len(r["smells"]) for r in results)
-    total_violations = sum(len(r["solid_violations"]) for r in results)
-
-    return {
-        "directory": str(dir_path),
-        "files_analyzed": len(results),
-        "average_score": round(avg_score, 1),
-        "overall_grade": get_grade(int(avg_score)),
-        "total_code_smells": total_smells,
-        "total_solid_violations": total_violations,
-        "files": sorted(results, key=lambda x: x["quality_score"])
-    }
-
-
-def print_report(analysis: Dict) -> None:
-    """Print human-readable analysis report."""
-    if "error" in analysis:
-        print(f"Error: {analysis['error']}")
-        return
-
-    print("=" * 60)
-    print("CODE QUALITY REPORT")
-    print("=" * 60)
-
-    if "file" in analysis:
-        print(f"\nFile: {analysis['file']}")
-        print(f"Language: {analysis['language']}")
-        print(f"Quality Score: {analysis['quality_score']}/100 ({analysis['grade']})")
-
-        metrics = analysis["metrics"]
-        print(f"\nLines: {metrics['lines']['total']} ({metrics['lines']['code']} code, {metrics['lines']['comment']} comments)")
-        print(f"Functions: {metrics['functions']}")
-        print(f"Classes: {metrics['classes']}")
-        print(f"Avg Complexity: {metrics['avg_complexity']}")
-
-        if analysis["smells"]:
-            print("\n--- CODE SMELLS ---")
-            for smell in analysis["smells"][:10]:
-                print(f"  [{smell['severity'].upper()}] {smell['message']} ({smell['location']})")
-
-        if analysis["solid_violations"]:
-            print("\n--- SOLID VIOLATIONS ---")
-            for v in analysis["solid_violations"]:
-                print(f"  [{v['principle']}] {v['message']}")
-    else:
-        print(f"\nDirectory: {analysis['directory']}")
-        print(f"Files Analyzed: {analysis['files_analyzed']}")
-        print(f"Average Score: {analysis['average_score']}/100 ({analysis['overall_grade']})")
-        print(f"Total Code Smells: {analysis['total_code_smells']}")
-        print(f"Total SOLID Violations: {analysis['total_solid_violations']}")
-
-        print("\n--- FILES BY QUALITY ---")
-        for f in analysis["files"][:10]:
-            print(f"  {f['quality_score']:3d}/100 [{f['grade']}] {f['file']}")
-
-    print("\n" + "=" * 60)
-
-
-def main():
-    parser = argparse.ArgumentParser(
-        description="Analyze code quality, smells, and SOLID violations"
-    )
-    parser.add_argument(
-        "path",
-        help="File or directory to analyze"
-    )
-    parser.add_argument(
-        "--recursive", "-r",
-        action="store_true",
-        default=True,
-        help="Recursively analyze directories (default: true)"
-    )
-    parser.add_argument(
-        "--language", "-l",
-        choices=list(LANGUAGE_EXTENSIONS.keys()),
-        help="Filter by programming language"
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        help="Output in JSON format"
-    )
-    parser.add_argument(
-        "--output", "-o",
-        help="Write output to file"
-    )
-
-    args = parser.parse_args()
-
-    target = Path(args.path).resolve()
-
-    if not target.exists():
-        print(f"Error: Path does not exist: {target}", file=sys.stderr)
-        sys.exit(2)
-
-    if target.is_file():
-        analysis = analyze_file(target)
-    else:
-        analysis = analyze_directory(target, args.recursive, args.language)
-
-    if args.json:
-        output = json.dumps(analysis, indent=2, default=str)
-        if args.output:
-            with open(args.output, "w") as f:
-                f.write(output)
-            print(f"Results written to {args.output}")
+            seen_starts.add(m.start("name"))
+            rest = clean[m.end():m.end() + 400]
+            cands = [(rest.find(ch), ch) for ch in ("{", ";", "=>") if rest.find(ch) >= 0]
+            first = min(cands) if cands else (-1, "")
+            if pat.endswith(r"\{"):  # method pattern already ends on the brace
+                open_pos = m.end() - 1
+                end = match_brace(clean, open_pos)
+            elif first[1] == "{":
+                open_pos = m.end() + first[0]
+                end = match_brace(clean, open_pos)
+            else:
+                end = m.end() + (first[0] if first[0] >= 0 else 0)
+            body = clean[m.end():end + 1]
+            funcs.append({"name": name, "start": m.start("name"), "end": end, "line": line_of(clean, m.start("name")),
+                          "lines": line_of(clean, end) - line_of(clean, m.start("name")) + 1,
+                          "params": len(split_params(m.group("params"))), "cc": complexity_regex(body, lang),
+                          "recv": (m.groupdict().get("recv") or "")})
+    def q(n): return lines[n - 1] if 0 < n <= len(lines) else ""
+    for f in funcs:
+        if f["lines"] > THRESHOLDS["long_function_lines"]:
+            fs.append(finding("long_function", "medium", path, f["line"], q(f["line"]),
+                              f"'{f['name']}' is about {f['lines']} lines (limit {THRESHOLDS['long_function_lines']}, internal heuristic)",
+                              f"Extract cohesive blocks of '{f['name']}' into helper functions", "function length"))
+        if f["params"] > THRESHOLDS["too_many_parameters"]:
+            fs.append(finding("too_many_parameters", "low", path, f["line"], q(f["line"]),
+                              f"'{f['name']}' takes {f['params']} parameters (limit {THRESHOLDS['too_many_parameters']}, internal heuristic)",
+                              "Group related parameters into one options object or struct", "parameter count"))
+        if f["cc"] > THRESHOLDS["high_complexity"]:
+            fs.append(finding("high_complexity", "high" if f["cc"] > 20 else "medium", path, f["line"], q(f["line"]),
+                              f"'{f['name']}' has estimated cyclomatic complexity {f['cc']} (limit {THRESHOLDS['high_complexity']}, McCabe 1976)",
+                              "Use early returns, lookup tables or smaller functions", "cyclomatic complexity"))
+    classes = []
+    cpat = CLASS_PATTERNS[lang]
+    for m in re.finditer(cpat, clean):
+        brace = clean.find("{", m.end())
+        if brace < 0:
+            continue
+        end = match_brace(clean, brace)
+        if lang == "go":
+            methods = sum(1 for f in funcs if f["recv"] and re.search(r"\b" + re.escape(m.group(1)) + r"\b", f["recv"]))
         else:
-            print(output)
+            methods = sum(1 for f in funcs if brace < f["start"] < end)
+        classes.append({"name": m.group(1), "line": line_of(clean, m.start())})
+        if methods > THRESHOLDS["god_class_methods"]:
+            fs.append(finding("god_class", "high", path, classes[-1]["line"], q(classes[-1]["line"]),
+                              f"'{m.group(1)}' has {methods} methods (limit {THRESHOLDS['god_class_methods']}, internal heuristic)",
+                              "Split it by responsibility into smaller types and compose them", "class size"))
+    return fs, {"functions": len(funcs), "classes": len(classes)}
+
+
+# ---------------------------------------------------------------- shared line-level checks
+CONST_LINE = re.compile(r"^\s*(?:export\s+)?(?:(?:const|final|static|val|let|var|public|private)\s+)*[A-Z][A-Z0-9_]*\s*(?::[^=]+)?[:=]")
+IS_TEST = re.compile(r"(^|[/_.])(test|tests|spec)([/_.]|$)|_test\.|\.test\.|\.spec\.")
+
+
+def line_checks(path: str, src: str, lang: str) -> List[Dict]:
+    fs: List[Dict] = []
+    clean_lines = strip_noise(src, lang).splitlines()
+    orig = src.splitlines()
+    is_test = bool(IS_TEST.search(path.lower()))
+    magic: List[Dict] = []
+    for i, cl in enumerate(clean_lines, 1):
+        if not is_test and not CONST_LINE.match(cl) and not re.match(r"\s*(import|from|package)\b", cl):
+            for m in re.finditer(r"(?<![\w.])\d{3,}(?![\w.])", cl):
+                if int(m.group()) in COMMON_NUMBERS:
+                    continue
+                magic.append(finding("magic_number", "low", path, i, orig[i - 1], f"unexplained literal {m.group()}",
+                                     f"Give it a descriptive constant (NAME = {m.group()}) and use the name here", "magic number"))
+                break
+    fs += magic[:10]
+    if len(magic) > 10:
+        fs[-1]["message"] += f" (+{len(magic) - 10} more magic numbers in this file not listed)"
+    cm = re.compile(r"^\s*(?:#|//)\s*(if\b.*[:{]\s*$|for\b.*[:{]\s*$|while\b.*[:{]\s*$|def\s+\w+\(|function\s+\w+\(|class\s+\w+.*[:{]\s*$|(?:const|let|var)\s+\w+\s*=|\w+\([^)]*\)\s*;?\s*$|return\b.*;\s*$)")
+    for i, line in enumerate(orig, 1):
+        if cm.match(line):
+            fs.append(finding("commented_code", "low", path, i, line, "commented-out code",
+                              "Delete it; version control keeps the history", "dead code"))
+    clean = "\n".join(clean_lines)
+    tcs = [m for m in re.finditer(r"\bisinstance\(|\btype\([^)]*\)\s*==|\btypeof\s+\w+\s*===", clean)]
+    if len(tcs) > 2:
+        ln = line_of(clean, tcs[0].start())
+        fs.append(finding("solid_ocp", "medium", path, ln, orig[ln - 1], f"{len(tcs)} runtime type checks (limit 2, internal heuristic): behaviour switches on type",
+                          "Move the per-type behaviour behind a shared method or interface (Open/Closed)", "OCP"))
+    ni = [m for m in re.finditer(r"raise\s+NotImplementedError|\bTODO\(\)|fatalError\(\s*\"not implemented", src)]
+    if len(ni) >= 3:
+        ln = line_of(src, ni[0].start())
+        fs.append(finding("solid_isp", "low", path, ln, orig[ln - 1], f"{len(ni)} methods that only raise 'not implemented' (judgement call; abstract bases do this legitimately)",
+                          "If subclasses must stub these out, split the interface (Interface Segregation)", "ISP"))
+    imports = [m for m in re.finditer(r"^(?:import|from)\s+\S+", clean, re.MULTILINE)]
+    if len(imports) > THRESHOLDS["max_imports"]:
+        ln = line_of(clean, imports[0].start())
+        fs.append(finding("solid_dip", "low", path, ln, orig[ln - 1], f"{len(imports)} import statements (limit {THRESHOLDS['max_imports']}, internal heuristic)",
+                          "Inject collaborators through constructor parameters or split the module", "DIP"))
+    return fs
+
+
+def analyze_file(p: Path, shown: str) -> Dict:
+    lang = detect_language(p)
+    if not lang:
+        return {"error": f"unsupported file type {p.suffix or '(none)'}"}
+    try:
+        src = p.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        return {"error": f"cannot read: {exc}"}
+    if not src.strip():
+        return {"error": "file is empty"}
+    try:
+        if lang == "python":
+            fs, counts = analyze_python(shown, src)
+            if not counts["functions"] and not counts["classes"] and not re.search(r"^\s*(import|from)\s|^\s*\w+\s*=|\w+\(", src, re.M):
+                return {"error": "no recognisable code (no functions, classes, imports, assignments or calls)"}
+        else:
+            if not re.search(r"[{};=()]", strip_noise(src, lang)):
+                return {"error": "no recognisable code (no braces, calls or assignments)"}
+            fs, counts = analyze_braces(shown, src, lang)
+    except SyntaxError as exc:
+        return {"error": f"Python syntax error at line {exc.lineno}: {exc.msg}"}
+    except (ValueError, RecursionError) as exc:
+        return {"error": f"cannot parse: {exc}"}
+    fs += line_checks(shown, src, lang)
+    return {"file": shown, "language": lang, "lines": src.count("\n") + 1, "findings": fs, **counts}
+
+
+def collect(target: Path, language: Optional[str], recursive: bool) -> List[Path]:
+    exts = LANGUAGE_EXTENSIONS[language] if language else [e for v in LANGUAGE_EXTENSIONS.values() for e in v]
+    it = target.rglob("*") if recursive else target.glob("*")
+    return sorted(p for p in it if p.is_file() and p.suffix.lower() in exts and not (set(p.relative_to(target).parts[:-1]) & SKIP_DIRS))
+
+
+def analyze(target: Path, language: Optional[str], recursive: bool) -> Dict:
+    if target.is_file():
+        r = analyze_file(target, str(target))
+        if "error" in r:
+            return {"status": "unusable", "message": f"{target}: {r['error']}"}
+        results, skipped = [r], []
     else:
-        print_report(analysis)
+        files = collect(target, language, recursive)
+        if not files:
+            return {"status": "unusable", "message": f"no supported source files under {target}"}
+        results, skipped = [], []
+        for p in files:
+            r = analyze_file(p, str(p.relative_to(target)))
+            (skipped.append({"file": str(p.relative_to(target)), "reason": r["error"]}) if "error" in r else results.append(r))
+        if not results:
+            return {"status": "unusable", "message": f"no file under {target} could be parsed ({skipped[0]['file']}: {skipped[0]['reason']})"}
+    findings = sorted((f for r in results for f in r["findings"]), key=lambda f: (SEV_RANK[f["severity"]], f["file"], f["line"]))
+    nxt: List[str] = []
+    for f in findings:
+        if f["type"] not in [n.split(":")[0] for n in nxt] and len(nxt) < 3:
+            nxt.append(f"{f['type']}: {f['fix']} ({f['file']}:{f['line']})")
+    return {"status": "analyzed", "target": str(target),
+            "read": {"files": len(results), "functions": sum(r["functions"] for r in results),
+                     "classes": sum(r["classes"] for r in results), "lines": sum(r["lines"] for r in results),
+                     "skipped": skipped},
+            "thresholds": THRESHOLDS, "finding_count": len(findings), "findings": findings, "next_actions": nxt,
+            "files": [{**{k: r[k] for k in ("file", "language", "lines", "functions", "classes")}, "findings": len(r["findings"])} for r in results]}
+
+
+def render_text(a: Dict) -> str:
+    if a["status"] != "analyzed":
+        return f"BLOCKED: {a['message']}"
+    r = a["read"]
+    out = [f"CODE QUALITY  target: {a['target']}",
+           f"Read: {r['files']} files, {r['lines']} lines, {r['functions']} functions, {r['classes']} classes"
+           + (f"; skipped {len(r['skipped'])} (" + "; ".join(f"{s['file']}: {s['reason']}" for s in r['skipped'][:3]) + ")" if r["skipped"] else "")]
+    out.append(f"FIX {a['finding_count']} findings" if a["finding_count"] else "PASS: no smells above the thresholds")
+    for f in a["findings"][:40]:
+        out += [f"[{f['severity'].upper()}] {f['file']}:{f['line']}  {f['type']}: {f['message']}", f"    > {f['quote']}", f"    fix: {f['fix']}"]
+    if a["finding_count"] > 40:
+        out.append(f"... {a['finding_count'] - 40} more in --format json")
+    if a["next_actions"]:
+        out.append("Next actions:")
+        out += [f"  {i}. {t}" for i, t in enumerate(a["next_actions"], 1)]
+    return "\n".join(out)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Analyze code quality, smells, and SOLID-flavoured signals")
+    ap.add_argument("path", help="file or directory to analyze")
+    ap.add_argument("--recursive", "-r", action="store_true", default=True, help="recurse into directories (default; kept for compatibility)")
+    ap.add_argument("--no-recursive", dest="recursive", action="store_false", help="only the top level of a directory")
+    ap.add_argument("--language", "-l", choices=list(LANGUAGE_EXTENSIONS), help="only analyze this language")
+    ap.add_argument("--format", choices=["text", "json"], default="text", help="output format (default: text)")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    ap.add_argument("--output", "-o", help="write the report to this file")
+    args = ap.parse_args()
+    target = Path(args.path)
+    if not target.exists():
+        print(f"error: path does not exist: {target}", file=sys.stderr)
+        sys.exit(2)
+    a = analyze(target, args.language, args.recursive)
+    out = json.dumps(a, indent=2) if (args.json or args.format == "json") else render_text(a)
+    if args.output:
+        Path(args.output).write_text(out + "\n", encoding="utf-8")
+        print(f"report written to {args.output}")
+    else:
+        print(out)
+    if a["status"] != "analyzed":
+        sys.exit(2)
+    sys.exit(1 if a["finding_count"] else 0)
 
 
 if __name__ == "__main__":

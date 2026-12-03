@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/audit_common.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/infra_audit_runner.py",
+      "args": [
+        "assets/sample_infrastructure.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/infra_audit_runner.py",
+      "args": [
+        "assets/flawed_infrastructure.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/infra_audit_runner.py",
+      "args": [
+        "assets/malformed_infrastructure.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/infra_audit_runner.py",
+      "args": [
+        "assets/flawed_infrastructure.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/infra_audit_runner.py",
+      "args": [
+        "--generate-template"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/access_control_auditor.py",
+      "args": [
+        "assets/sample_access_controls.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/access_control_auditor.py",
+      "args": [
+        "assets/flawed_access_controls.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/access_control_auditor.py",
+      "args": [
+        "assets/malformed_access_controls.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/access_control_auditor.py",
+      "args": [
+        "assets/flawed_access_controls.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/access_control_auditor.py",
+      "args": [
+        "--generate-template"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/infra_audit_runner.py",
+      "args": [
+        "assets/flawed_infrastructure.json",
+        "--frameworks",
+        "pci_dss",
+        "--format",
+        "markdown"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/dns_security_checker.py",
+      "args": [
+        "--records",
+        "assets/sample_dns_records.json",
+        "--subdomains",
+        "www"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dns_security_checker.py",
+      "args": [
+        "--records",
+        "assets/flawed_dns_records.json",
+        "--subdomains",
+        "blog,shop"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/dns_security_checker.py",
+      "args": [
+        "--records",
+        "assets/malformed_dns_records.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dns_security_checker.py",
+      "args": [
+        "--records",
+        "assets/flawed_dns_records.json",
+        "--subdomains",
+        "blog,shop",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

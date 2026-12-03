@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/a11y_scanner.py", "args": ["--file", "assets/sample_page.html"], "exit": 0},
+    {"tool": "scripts/a11y_scanner.py", "args": ["--file", "assets/flawed_page.html"], "exit": 1},
+    {"tool": "scripts/a11y_scanner.py", "args": ["--file", "assets/malformed_page.txt"], "exit": 2},
+    {"tool": "scripts/a11y_scanner.py", "args": ["--file", "assets/malformed_page.html"], "exit": 2},
+    {"tool": "scripts/a11y_scanner.py", "args": ["--file", "assets/malformed_json.html"], "exit": 2},
+    {"tool": "scripts/a11y_scanner.py", "args": ["--file", "assets/flawed_page.html", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/contrast_checker.py", "args": ["--css", "assets/sample.css"], "exit": 0},
+    {"tool": "scripts/contrast_checker.py", "args": ["--css", "assets/flawed.css"], "exit": 1},
+    {"tool": "scripts/contrast_checker.py", "args": ["--css", "assets/malformed.css"], "exit": 2},
+    {"tool": "scripts/contrast_checker.py", "args": ["--css", "assets/flawed.css", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

@@ -43,8 +43,8 @@ troubleshooting.md
 
 ```yaml
 # Agents (lowercase with hyphens)
-agents/marketing/cs-content-creator.md
-agents/c-level/cs-ceo-advisor.md
+marketing/agents/cs-growth-marketer.md
+c-level-advisor/agents/cs-ceo-advisor.md
 
 # Skills (lowercase, no hyphens in folder names)
 marketing/content-creator/SKILL.md
@@ -104,7 +104,7 @@ Use `code` for commands, filenames, and variables.
 # Code blocks with syntax highlighting
 \`\`\`bash
 # Bash commands
-git commit -m "feat(agents): implement cs-content-creator"
+git commit -m "feat(agents): add cs-growth-marketer"
 \`\`\`
 
 \`\`\`python
@@ -115,8 +115,8 @@ def analyze_content(text: str) -> Dict[str, Any]:
 
 \`\`\`yaml
 # YAML configuration
-name: cs-content-creator
-domain: marketing
+name: cs-growth-marketer
+tools: Read, Grep, Glob, Bash
 \`\`\`
 ```
 
@@ -204,56 +204,9 @@ Use sparingly to separate major sections.
 
 ## Document Structure Templates
 
-### **Agent Documentation (agents/*/cs-*.md)**
+### **Agent Documentation (<domain>/agents/cs-*.md)**
 
-```markdown
----
-name: cs-agent-name
-description: One-line description
-skills: skill-folder-name
-domain: domain-name
-model: sonnet
-tools: [Read, Write, Bash, Grep, Glob]
----
-
-# Agent Name
-
-## Purpose
-[1-2 paragraphs describing what this agent does]
-
-## Skill Integration
-
-**Skill Location:** `../../skill-folder/`
-
-### Python Tools
-[List with usage examples]
-
-### Knowledge Bases
-[List with relative paths]
-
-### Templates
-[List with relative paths]
-
-## Workflows
-
-### Workflow 1: [Name]
-[Step-by-step process]
-
-### Workflow 2: [Name]
-[Step-by-step process]
-
-## Integration Examples
-[Concrete examples with code]
-
-## Success Metrics
-[How to measure effectiveness]
-
-## Related Agents
-[Links to related agents]
-
-## References
-[Links to documentation]
-```
+Agent files follow the template in [agents/CLAUDE.md](../../agents/CLAUDE.md) and are checked with `python3 scripts/agent_check.py`.
 
 ### **README.md Structure**
 
@@ -318,7 +271,7 @@ tools: [Read, Write, Bash, Grep, Glob]
 **Purpose:** [What it does]
 **Usage:**
 \`\`\`bash
-python scripts/tool-name.py input.txt
+python3 scripts/tool-name.py input.txt
 \`\`\`
 
 ## Knowledge Bases

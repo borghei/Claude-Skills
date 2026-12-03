@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "library": ["scripts/nda_common.py"],
+  "runs": [
+    {"tool": "scripts/nda_screener.py", "args": ["assets/sample_nda.txt"], "exit": 0},
+    {"tool": "scripts/nda_screener.py", "args": ["assets/flawed_nda.txt"], "exit": 1},
+    {"tool": "scripts/nda_screener.py", "args": ["assets/malformed_nda.txt"], "exit": 2},
+    {"tool": "scripts/nda_screener.py", "args": ["assets/flawed_nda.txt", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/nda_checklist.py", "args": ["assets/sample_nda.txt"], "exit": 0},
+    {"tool": "scripts/nda_checklist.py", "args": ["assets/flawed_nda.txt"], "exit": 1},
+    {"tool": "scripts/nda_checklist.py", "args": ["assets/malformed_nda.txt"], "exit": 2},
+    {"tool": "scripts/nda_checklist.py", "args": ["assets/flawed_nda.txt", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

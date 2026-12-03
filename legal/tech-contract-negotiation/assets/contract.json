@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/negotiation_position_analyzer.py",
+      "args": [
+        "assets/sample_balanced_contract.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/negotiation_position_analyzer.py",
+      "args": [
+        "assets/flawed_vendor_contract.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/negotiation_position_analyzer.py",
+      "args": [
+        "assets/malformed_contract.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/negotiation_position_analyzer.py",
+      "args": [
+        "assets/flawed_vendor_contract.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/negotiation_position_analyzer.py",
+      "args": [
+        "assets/sample_balanced_contract.txt",
+        "--perspective",
+        "provider"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/deal_complexity_scorer.py",
+      "args": [
+        "assets/sample_deal.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/deal_complexity_scorer.py",
+      "args": [
+        "assets/flawed_deal.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/deal_complexity_scorer.py",
+      "args": [
+        "assets/malformed_deal.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/deal_complexity_scorer.py",
+      "args": [
+        "assets/flawed_deal.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

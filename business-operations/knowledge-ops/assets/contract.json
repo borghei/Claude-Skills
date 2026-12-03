@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/kb_health_auditor.py",
+      "args": [
+        "assets/sound_kb.json",
+        "--as-of",
+        "2026-07-21"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/kb_health_auditor.py",
+      "args": [
+        "assets/flawed_kb.json",
+        "--as-of",
+        "2026-07-21"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/kb_health_auditor.py",
+      "args": [
+        "assets/malformed_kb.json",
+        "--as-of",
+        "2026-07-21"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/kb_health_auditor.py",
+      "args": [
+        "assets/flawed_kb.json",
+        "--as-of",
+        "2026-07-21",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/doc_debt_ranker.py",
+      "args": [
+        "assets/sound_kb.json",
+        "--as-of",
+        "2026-07-21"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/doc_debt_ranker.py",
+      "args": [
+        "assets/flawed_kb.json",
+        "--as-of",
+        "2026-07-21"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/doc_debt_ranker.py",
+      "args": [
+        "assets/malformed_kb.json",
+        "--as-of",
+        "2026-07-21"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/doc_debt_ranker.py",
+      "args": [
+        "assets/flawed_kb.json",
+        "--as-of",
+        "2026-07-21",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/orphan_detector.py",
+      "args": [
+        "assets/sound_kb.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/orphan_detector.py",
+      "args": [
+        "assets/flawed_kb.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/orphan_detector.py",
+      "args": [
+        "assets/malformed_kb.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/orphan_detector.py",
+      "args": [
+        "assets/flawed_kb.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

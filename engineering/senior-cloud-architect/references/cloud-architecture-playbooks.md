@@ -8,11 +8,11 @@ This skill ships no scripts of its own. For the jobs below, use the tools in the
 
 ```bash
 # Cost estimate for a planned workload (Azure, GCP)
-python ../azure-cloud-architect/scripts/azure_cost_estimator.py --workload-config workload.yaml
-python ../gcp-cloud-architect/scripts/gcp_cost_estimator.py --workload-config workload.yaml
+python3 ../azure-cloud-architect/scripts/azure_cost_estimator.py --workload-config workload.yaml
+python3 ../gcp-cloud-architect/scripts/gcp_cost_estimator.py --workload-config workload.yaml
 
 # Security posture of an exported resource inventory (fails on high-severity findings)
-python ../cloud-security/scripts/posture_auditor.py --input inventory.json --fail-on high
+python3 ../cloud-security/scripts/posture_auditor.py --input inventory.json --fail-on high
 ```
 
 ## Tools

@@ -1,432 +1,252 @@
 #!/usr/bin/env python3
-"""
-Financial Ratio Calculator
+"""Financial Ratio Calculator.
 
-Calculates and interprets financial ratios across 5 categories:
-profitability, liquidity, leverage, efficiency, and valuation.
+Computes ratios from the statements you supply and flags the ones that fall
+outside rule-of-thumb ranges, each with the dollar change that would fix it.
+A ratio whose inputs are missing is reported as missing, never scored as 0.
 
 Usage:
-    python ratio_calculator.py financial_data.json
-    python ratio_calculator.py financial_data.json --format json
-    python ratio_calculator.py financial_data.json --category profitability
+    python3 ratio_calculator.py financial_data.json
+    python3 ratio_calculator.py financial_data.json --format json
+    python3 ratio_calculator.py financial_data.json --category liquidity
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 """
 
 import argparse
-import json
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+
+from fin_common import InputError, finish, load_json, money, num
+
+# (low, high) rule-of-thumb ranges. INTERNAL HEURISTICS, not sourced industry
+# benchmarks: they vary widely by sector. Pass --low/--high style overrides by
+# editing this table or compare against your own peer set.
+# kind "min": a value below `low` is a finding. kind "max": above `high`.
+RULES = {
+    "gross_margin": ("min", 0.25), "operating_margin": ("min", 0.05),
+    "net_margin": ("min", 0.03), "roe": ("min", 0.08), "roa": ("min", 0.03),
+    "current_ratio": ("min", 1.0), "quick_ratio": ("min", 0.8),
+    "cash_ratio": ("min", 0.2), "debt_to_equity": ("max", 2.0),
+    "interest_coverage": ("min", 2.0), "dscr": ("min", 1.0),
+    "dso": ("max", 60.0), "asset_turnover": ("min", 0.5),
+}
+PCT = {"roe", "roa", "gross_margin", "operating_margin", "net_margin"}
+CATEGORIES = ["profitability", "liquidity", "leverage", "efficiency", "valuation"]
 
 
-def safe_divide(numerator: float, denominator: float, default: float = 0.0) -> float:
-    """Safely divide two numbers, returning default if denominator is zero."""
-    if denominator == 0 or denominator is None:
-        return default
-    return numerator / denominator
+def div(a, b):
+    if a is None or b is None or b == 0:
+        return None
+    return a / b
 
 
-class FinancialRatioCalculator:
-    """Calculate and interpret financial ratios from statement data."""
+def compute(data):
+    inc = data.get("income_statement") or {}
+    bal = data.get("balance_sheet") or {}
+    cfs = data.get("cash_flow") or {}
+    mkt = data.get("market_data") or {}
+    if not isinstance(inc, dict) or not isinstance(bal, dict):
+        raise InputError("income_statement and balance_sheet must be objects")
+    if not inc and not bal:
+        raise InputError("need income_statement and/or balance_sheet objects")
+    problems = []
 
-    # Industry benchmark ranges: (low, typical, high)
-    BENCHMARKS: Dict[str, Tuple[float, float, float]] = {
-        "roe": (0.08, 0.15, 0.25),
-        "roa": (0.03, 0.06, 0.12),
-        "gross_margin": (0.25, 0.40, 0.60),
-        "operating_margin": (0.05, 0.15, 0.25),
-        "net_margin": (0.03, 0.10, 0.20),
-        "current_ratio": (1.0, 1.5, 3.0),
-        "quick_ratio": (0.8, 1.0, 2.0),
-        "cash_ratio": (0.2, 0.5, 1.0),
-        "debt_to_equity": (0.3, 0.8, 2.0),
-        "interest_coverage": (2.0, 5.0, 10.0),
-        "dscr": (1.0, 1.5, 2.5),
-        "asset_turnover": (0.5, 1.0, 2.0),
-        "inventory_turnover": (4.0, 8.0, 12.0),
-        "receivables_turnover": (6.0, 10.0, 15.0),
-        "dso": (30.0, 45.0, 60.0),
-        "pe_ratio": (10.0, 20.0, 35.0),
-        "pb_ratio": (1.0, 2.5, 5.0),
-        "ps_ratio": (1.0, 3.0, 8.0),
-        "ev_ebitda": (6.0, 12.0, 20.0),
-        "peg_ratio": (0.5, 1.0, 2.0),
+    def g(obj, key, label):
+        return num(obj, key, problems, label)
+
+    rev = g(inc, "revenue", "income_statement.revenue")
+    cogs = g(inc, "cost_of_goods_sold", "income_statement.cost_of_goods_sold")
+    opinc = g(inc, "operating_income", "income_statement.operating_income")
+    ni = g(inc, "net_income", "income_statement.net_income")
+    ebitda = g(inc, "ebitda", "income_statement.ebitda")
+    intexp = g(inc, "interest_expense", "income_statement.interest_expense")
+    days = inc.get("period_days", 365)
+    if isinstance(days, bool) or not isinstance(days, (int, float)) or days <= 0:
+        raise InputError("income_statement.period_days must be a positive number")
+    ta = g(bal, "total_assets", "balance_sheet.total_assets")
+    ca = g(bal, "current_assets", "balance_sheet.current_assets")
+    cl = g(bal, "current_liabilities", "balance_sheet.current_liabilities")
+    cash = g(bal, "cash_and_equivalents", "balance_sheet.cash_and_equivalents")
+    ar = g(bal, "accounts_receivable", "balance_sheet.accounts_receivable")
+    inv = g(bal, "inventory", "balance_sheet.inventory")
+    eq = g(bal, "total_equity", "balance_sheet.total_equity")
+    debt = g(bal, "total_debt", "balance_sheet.total_debt")
+    ocf = g(cfs, "operating_cash_flow", "cash_flow.operating_cash_flow")
+    ds = g(cfs, "total_debt_service", "cash_flow.total_debt_service")
+    price = g(mkt, "share_price", "market_data.share_price")
+    shares = g(mkt, "shares_outstanding", "market_data.shares_outstanding")
+    mcap = g(mkt, "market_cap", "market_data.market_cap")
+    growth = g(mkt, "earnings_growth_rate", "market_data.earnings_growth_rate")
+    if mcap is None and price is not None and shares is not None:
+        mcap = price * shares
+    gp = rev - cogs if rev is not None and cogs is not None else None
+    ann = 365.0 / days
+    turn_ar = div(rev, ar)
+    eps = div(ni, shares)
+    pe = div(price, eps) if eps and eps > 0 else None
+    ev = mcap + debt - cash if None not in (mcap, debt, cash) else None
+    bvps = div(eq, shares)
+
+    def T(v):
+        return v * ann if v is not None else None
+
+    R = {
+        "profitability": {
+            "roe": (div(ni, eq), "Net Income / Total Equity"),
+            "roa": (div(ni, ta), "Net Income / Total Assets"),
+            "gross_margin": (div(gp, rev), "(Revenue - COGS) / Revenue"),
+            "operating_margin": (div(opinc, rev), "Operating Income / Revenue"),
+            "net_margin": (div(ni, rev), "Net Income / Revenue"),
+        },
+        "liquidity": {
+            "current_ratio": (div(ca, cl), "Current Assets / Current Liabilities"),
+            "quick_ratio": (div(ca - inv, cl) if None not in (ca, inv) else None,
+                            "(Current Assets - Inventory) / Current Liabilities"),
+            "cash_ratio": (div(cash, cl), "Cash / Current Liabilities"),
+        },
+        "leverage": {
+            "debt_to_equity": (div(debt, eq) if eq and eq > 0 else None,
+                               "Total Debt / Total Equity (needs positive equity)"),
+            "interest_coverage": (div(opinc, intexp), "Operating Income / Interest Expense"),
+            "dscr": (div(ocf, ds), "Operating Cash Flow / Total Debt Service"),
+        },
+        "efficiency": {
+            "asset_turnover": (T(div(rev, ta)), "Annualised Revenue / Total Assets"),
+            "inventory_turnover": (T(div(cogs, inv)), "Annualised COGS / Inventory"),
+            "receivables_turnover": (T(turn_ar), "Annualised Revenue / Receivables"),
+            "dso": (div(ar, rev) * days if div(ar, rev) is not None else None,
+                    "Receivables / Revenue x period days"),
+        },
+        "valuation": {
+            "pe_ratio": (pe, "Price / EPS (needs positive EPS)"),
+            "pb_ratio": (div(price, bvps) if bvps and bvps > 0 else None, "Price / Book value per share"),
+            "ps_ratio": (div(mcap, rev), "Market Cap / Revenue"),
+            "ev_ebitda": (div(ev, ebitda) if ebitda and ebitda > 0 else None, "(Market Cap + Debt - Cash) / EBITDA"),
+            "peg_ratio": (div(pe, growth * 100) if pe is not None and growth and growth > 0 else None,
+                          "P/E / earnings growth (%)"),
+        },
     }
-
-    def __init__(self, data: Dict[str, Any]) -> None:
-        """Initialize with financial statement data."""
-        self.income = data.get("income_statement", {})
-        self.balance = data.get("balance_sheet", {})
-        self.cash_flow = data.get("cash_flow", {})
-        self.market = data.get("market_data", {})
-        self.results: Dict[str, Dict[str, Any]] = {}
-
-    def calculate_profitability(self) -> Dict[str, Any]:
-        """Calculate profitability ratios."""
-        revenue = self.income.get("revenue", 0)
-        cogs = self.income.get("cost_of_goods_sold", 0)
-        operating_income = self.income.get("operating_income", 0)
-        net_income = self.income.get("net_income", 0)
-        total_equity = self.balance.get("total_equity", 0)
-        total_assets = self.balance.get("total_assets", 0)
-
-        gross_profit = revenue - cogs
-
-        ratios = {
-            "roe": {
-                "value": safe_divide(net_income, total_equity),
-                "formula": "Net Income / Total Equity",
-                "name": "Return on Equity",
-            },
-            "roa": {
-                "value": safe_divide(net_income, total_assets),
-                "formula": "Net Income / Total Assets",
-                "name": "Return on Assets",
-            },
-            "gross_margin": {
-                "value": safe_divide(gross_profit, revenue),
-                "formula": "(Revenue - COGS) / Revenue",
-                "name": "Gross Margin",
-            },
-            "operating_margin": {
-                "value": safe_divide(operating_income, revenue),
-                "formula": "Operating Income / Revenue",
-                "name": "Operating Margin",
-            },
-            "net_margin": {
-                "value": safe_divide(net_income, revenue),
-                "formula": "Net Income / Revenue",
-                "name": "Net Margin",
-            },
-        }
-
-        for key, ratio in ratios.items():
-            ratio["interpretation"] = self.interpret_ratio(key, ratio["value"])
-
-        self.results["profitability"] = ratios
-        return ratios
-
-    def calculate_liquidity(self) -> Dict[str, Any]:
-        """Calculate liquidity ratios."""
-        current_assets = self.balance.get("current_assets", 0)
-        current_liabilities = self.balance.get("current_liabilities", 0)
-        inventory = self.balance.get("inventory", 0)
-        cash = self.balance.get("cash_and_equivalents", 0)
-
-        ratios = {
-            "current_ratio": {
-                "value": safe_divide(current_assets, current_liabilities),
-                "formula": "Current Assets / Current Liabilities",
-                "name": "Current Ratio",
-            },
-            "quick_ratio": {
-                "value": safe_divide(
-                    current_assets - inventory, current_liabilities
-                ),
-                "formula": "(Current Assets - Inventory) / Current Liabilities",
-                "name": "Quick Ratio",
-            },
-            "cash_ratio": {
-                "value": safe_divide(cash, current_liabilities),
-                "formula": "Cash & Equivalents / Current Liabilities",
-                "name": "Cash Ratio",
-            },
-        }
-
-        for key, ratio in ratios.items():
-            ratio["interpretation"] = self.interpret_ratio(key, ratio["value"])
-
-        self.results["liquidity"] = ratios
-        return ratios
-
-    def calculate_leverage(self) -> Dict[str, Any]:
-        """Calculate leverage ratios."""
-        total_debt = self.balance.get("total_debt", 0)
-        total_equity = self.balance.get("total_equity", 0)
-        operating_income = self.income.get("operating_income", 0)
-        interest_expense = self.income.get("interest_expense", 0)
-        operating_cash_flow = self.cash_flow.get("operating_cash_flow", 0)
-        total_debt_service = self.cash_flow.get(
-            "total_debt_service", interest_expense
-        )
-
-        ratios = {
-            "debt_to_equity": {
-                "value": safe_divide(total_debt, total_equity),
-                "formula": "Total Debt / Total Equity",
-                "name": "Debt-to-Equity Ratio",
-            },
-            "interest_coverage": {
-                "value": safe_divide(operating_income, interest_expense),
-                "formula": "Operating Income / Interest Expense",
-                "name": "Interest Coverage Ratio",
-            },
-            "dscr": {
-                "value": safe_divide(operating_cash_flow, total_debt_service),
-                "formula": "Operating Cash Flow / Total Debt Service",
-                "name": "Debt Service Coverage Ratio",
-            },
-        }
-
-        for key, ratio in ratios.items():
-            ratio["interpretation"] = self.interpret_ratio(key, ratio["value"])
-
-        self.results["leverage"] = ratios
-        return ratios
-
-    def calculate_efficiency(self) -> Dict[str, Any]:
-        """Calculate efficiency ratios."""
-        revenue = self.income.get("revenue", 0)
-        cogs = self.income.get("cost_of_goods_sold", 0)
-        total_assets = self.balance.get("total_assets", 0)
-        inventory = self.balance.get("inventory", 0)
-        accounts_receivable = self.balance.get("accounts_receivable", 0)
-
-        receivables_turnover_val = safe_divide(revenue, accounts_receivable)
-
-        ratios = {
-            "asset_turnover": {
-                "value": safe_divide(revenue, total_assets),
-                "formula": "Revenue / Total Assets",
-                "name": "Asset Turnover",
-            },
-            "inventory_turnover": {
-                "value": safe_divide(cogs, inventory),
-                "formula": "COGS / Inventory",
-                "name": "Inventory Turnover",
-            },
-            "receivables_turnover": {
-                "value": receivables_turnover_val,
-                "formula": "Revenue / Accounts Receivable",
-                "name": "Receivables Turnover",
-            },
-            "dso": {
-                "value": safe_divide(365, receivables_turnover_val)
-                if receivables_turnover_val > 0
-                else 0.0,
-                "formula": "365 / Receivables Turnover",
-                "name": "Days Sales Outstanding",
-            },
-        }
-
-        for key, ratio in ratios.items():
-            ratio["interpretation"] = self.interpret_ratio(key, ratio["value"])
-
-        self.results["efficiency"] = ratios
-        return ratios
-
-    def calculate_valuation(self) -> Dict[str, Any]:
-        """Calculate valuation ratios (requires market data)."""
-        market_cap = self.market.get("market_cap", 0)
-        share_price = self.market.get("share_price", 0)
-        shares_outstanding = self.market.get("shares_outstanding", 0)
-        earnings_growth_rate = self.market.get("earnings_growth_rate", 0)
-
-        net_income = self.income.get("net_income", 0)
-        revenue = self.income.get("revenue", 0)
-        total_equity = self.balance.get("total_equity", 0)
-        total_debt = self.balance.get("total_debt", 0)
-        cash = self.balance.get("cash_and_equivalents", 0)
-        ebitda = self.income.get("ebitda", 0)
-
-        if market_cap == 0 and share_price > 0 and shares_outstanding > 0:
-            market_cap = share_price * shares_outstanding
-
-        eps = safe_divide(net_income, shares_outstanding)
-        book_value_per_share = safe_divide(total_equity, shares_outstanding)
-        enterprise_value = market_cap + total_debt - cash
-        pe = safe_divide(share_price, eps)
-
-        ratios = {
-            "pe_ratio": {
-                "value": pe,
-                "formula": "Share Price / Earnings Per Share",
-                "name": "Price-to-Earnings Ratio",
-            },
-            "pb_ratio": {
-                "value": safe_divide(share_price, book_value_per_share),
-                "formula": "Share Price / Book Value Per Share",
-                "name": "Price-to-Book Ratio",
-            },
-            "ps_ratio": {
-                "value": safe_divide(
-                    market_cap, revenue
-                ),
-                "formula": "Market Cap / Revenue",
-                "name": "Price-to-Sales Ratio",
-            },
-            "ev_ebitda": {
-                "value": safe_divide(enterprise_value, ebitda),
-                "formula": "Enterprise Value / EBITDA",
-                "name": "EV/EBITDA",
-            },
-            "peg_ratio": {
-                "value": safe_divide(pe, earnings_growth_rate * 100)
-                if earnings_growth_rate > 0
-                else 0.0,
-                "formula": "P/E Ratio / Earnings Growth Rate (%)",
-                "name": "PEG Ratio",
-            },
-        }
-
-        for key, ratio in ratios.items():
-            ratio["interpretation"] = self.interpret_ratio(key, ratio["value"])
-
-        self.results["valuation"] = ratios
-        return ratios
-
-    def calculate_all(self) -> Dict[str, Dict[str, Any]]:
-        """Calculate all ratio categories."""
-        self.calculate_profitability()
-        self.calculate_liquidity()
-        self.calculate_leverage()
-        self.calculate_efficiency()
-        self.calculate_valuation()
-        return self.results
-
-    def interpret_ratio(self, ratio_key: str, value: float) -> str:
-        """Interpret a ratio value against benchmarks."""
-        if value == 0.0:
-            return "Insufficient data to calculate"
-
-        benchmarks = self.BENCHMARKS.get(ratio_key)
-        if not benchmarks:
-            return "No benchmark available"
-
-        low, typical, high = benchmarks
-
-        # DSO is inverse - lower is better
-        if ratio_key == "dso":
-            if value <= low:
-                return "Excellent - collections well above average"
-            elif value <= typical:
-                return "Good - collections within normal range"
-            elif value <= high:
-                return "Acceptable - monitor collection trends"
-            else:
-                return "Concern - collections significantly slower than peers"
-
-        # Debt-to-equity - lower generally better (but context matters)
-        if ratio_key == "debt_to_equity":
-            if value <= low:
-                return "Conservative leverage - strong equity position"
-            elif value <= typical:
-                return "Moderate leverage - well balanced"
-            elif value <= high:
-                return "Elevated leverage - monitor debt levels"
-            else:
-                return "High leverage - potential financial risk"
-
-        # Standard interpretation (higher is better for most ratios)
-        if value < low:
-            return "Below average - needs improvement"
-        elif value <= typical:
-            return "Acceptable - within normal range"
-        elif value <= high:
-            return "Good - above average performance"
-        else:
-            return "Excellent - significantly above peers"
-
-    @staticmethod
-    def format_ratio(value: float, is_percentage: bool = False) -> str:
-        """Format a ratio value for display."""
-        if is_percentage:
-            return f"{value * 100:.1f}%"
-        return f"{value:.2f}"
-
-    def format_text(self, category: Optional[str] = None) -> str:
-        """Format results as human-readable text."""
-        lines: List[str] = []
-        lines.append("=" * 70)
-        lines.append("FINANCIAL RATIO ANALYSIS")
-        lines.append("=" * 70)
-
-        categories = (
-            {category: self.results[category]}
-            if category and category in self.results
-            else self.results
-        )
-
-        percentage_ratios = {
-            "roe", "roa", "gross_margin", "operating_margin", "net_margin"
-        }
-
-        for cat_name, ratios in categories.items():
-            lines.append(f"\n--- {cat_name.upper()} ---")
-            for key, ratio in ratios.items():
-                is_pct = key in percentage_ratios
-                formatted = self.format_ratio(ratio["value"], is_pct)
-                lines.append(f"  {ratio['name']}: {formatted}")
-                lines.append(f"    Formula: {ratio['formula']}")
-                lines.append(f"    Assessment: {ratio['interpretation']}")
-
-        lines.append("\n" + "=" * 70)
-        return "\n".join(lines)
-
-    def to_json(self, category: Optional[str] = None) -> Dict[str, Any]:
-        """Return results as JSON-serializable dict."""
-        if category and category in self.results:
-            return {"category": category, "ratios": self.results[category]}
-        return {"categories": self.results}
+    vals = dict(rev=rev, cogs=cogs, opinc=opinc, ni=ni, ta=ta, ca=ca, cl=cl, cash=cash,
+                ar=ar, inv=inv, eq=eq, debt=debt, ocf=ocf, ds=ds, intexp=intexp, days=days)
+    return R, vals, problems
 
 
-def main() -> None:
-    """Main entry point."""
-    parser = argparse.ArgumentParser(
-        description="Calculate and interpret financial ratios"
-    )
-    parser.add_argument(
-        "input_file",
-        help="Path to JSON file with financial statement data",
-    )
-    parser.add_argument(
-        "--format",
-        choices=["text", "json"],
-        default="text",
-        help="Output format (default: text)",
-    )
-    parser.add_argument(
-        "--category",
-        choices=[
-            "profitability",
-            "liquidity",
-            "leverage",
-            "efficiency",
-            "valuation",
-        ],
-        default=None,
-        help="Calculate only a specific ratio category",
-    )
+def fix_for(key, v, x):
+    """Return (evidence_extra, fix) with a concrete dollar/ratio target."""
+    kind, bound = RULES[key]
+    rev, cl, ca = x["rev"], x["cl"], x["ca"]
+    if key == "gross_margin":
+        need = rev * (1 - bound)
+        return f"cut COGS by {money(x['cogs'] - need)} or raise price so margin reaches {bound:.0%}"
+    if key == "operating_margin":
+        return f"cut operating costs by {money(bound * rev - x['opinc'])} (or add that much gross profit) to reach {bound:.0%}"
+    if key == "net_margin":
+        return f"raise net income by {money(bound * rev - x['ni'])} to reach {bound:.0%}"
+    if key == "roe":
+        return f"raise net income by {money(bound * x['eq'] - x['ni'])} to reach {bound:.0%} ROE"
+    if key == "roa":
+        return f"raise net income by {money(bound * x['ta'] - x['ni'])} to reach {bound:.0%} ROA"
+    if key == "current_ratio":
+        return (f"add {money(bound * cl - ca)} of current assets, or term out "
+                f"{money((bound * cl - ca) / bound)} of current liabilities, to reach {bound:.1f}")
+    if key == "quick_ratio":
+        gap = bound * cl - (ca - x["inv"])
+        return f"add {money(gap)} of liquid assets (or cut inventory-funded payables) to reach {bound:.1f}"
+    if key == "cash_ratio":
+        return f"hold {money(bound * cl - x['cash'])} more cash against current liabilities to reach {bound:.1f}"
+    if key == "debt_to_equity":
+        return f"repay or convert {money(x['debt'] - bound * x['eq'])} of debt to reach {bound:.1f}x"
+    if key == "interest_coverage":
+        return (f"raise operating income by {money(bound * x['intexp'] - x['opinc'])} or cut interest expense to "
+                f"{money(x['opinc'] / bound)} to reach {bound:.1f}x")
+    if key == "dscr":
+        return f"raise operating cash flow by {money(bound * x['ds'] - x['ocf'])} or reschedule debt service to reach {bound:.1f}x"
+    if key == "dso":
+        target_ar = bound * rev / x["days"]
+        return f"collect or factor {money(x['ar'] - target_ar)} of receivables to bring DSO to {bound:.0f} days"
+    if key == "asset_turnover":
+        return f"add {money(bound * x['ta'] * x['days'] / 365 - rev)} of revenue on the same assets, or shed idle assets, to reach {bound:.1f}"
+    return "review the inputs"
 
-    args = parser.parse_args()
 
+def sanity(x):
+    out = []
+    if x["ca"] is not None and x["ta"] is not None and x["ca"] > x["ta"]:
+        out.append(("input-check", f"current_assets {money(x['ca'])} exceeds total_assets {money(x['ta'])}",
+                    "current_assets <= total_assets",
+                    "correct balance_sheet.current_assets or total_assets", 100))
+    if x["cash"] is not None and x["ca"] is not None and x["cash"] > x["ca"]:
+        out.append(("input-check", f"cash {money(x['cash'])} exceeds current_assets {money(x['ca'])}",
+                    "cash <= current_assets", "correct cash_and_equivalents or current_assets", 100))
+    if x["ni"] is not None and x["rev"] is not None and x["rev"] > 0 and x["ni"] > x["rev"]:
+        out.append(("input-check", f"net_income {money(x['ni'])} exceeds revenue {money(x['rev'])}",
+                    "net_income <= revenue", "check units (all values in the same currency unit)", 100))
+    return out
+
+
+def analyse(data, category):
+    R, x, problems = compute(data)
+    if not any(v is not None for cat in R.values() for v, _ in cat.values()):
+        raise InputError("no ratio could be computed; missing: " + "; ".join(problems[:8]))
+    cats = [category] if category else CATEGORIES
+    findings = []
+    for rule, ev, thr, fix, imp in sanity(x):
+        findings.append({"rule": rule, "evidence": ev, "threshold": thr, "fix": fix, "impact": imp})
+    for cat in cats:
+        for key, (v, formula) in R[cat].items():
+            if v is None or key not in RULES:
+                continue
+            kind, bound = RULES[key]
+            if (kind == "min" and v < bound) or (kind == "max" and v > bound):
+                shown = f"{v:.1%}" if key in PCT else f"{v:.2f}"
+                tshow = f"{bound:.0%}" if key in PCT else f"{bound:g}"
+                comp = "<" if kind == "min" else ">"
+                findings.append({
+                    "rule": key, "evidence": f"{key} = {shown} ({formula})",
+                    "threshold": f"{'below' if kind == 'min' else 'above'} {tshow} (internal rule of thumb, sector-dependent)",
+                    "fix": fix_for(key, v, x), "impact": abs(v - bound) / (abs(bound) or 1),
+                })
+    return R, cats, problems, findings
+
+
+def main():
+    p = argparse.ArgumentParser(description="Compute and flag financial ratios from statement JSON.")
+    p.add_argument("input", nargs="?", help="JSON file ('-' for stdin)")
+    p.add_argument("--input", dest="input_opt", help="JSON file (alternative to positional)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--category", choices=CATEGORIES)
+    a = p.parse_args()
+    fmt = "json" if a.json else a.format
+    path = a.input_opt or a.input
     try:
-        with open(args.input_file, "r") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File '{args.input_file}' not found.", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in '{args.input_file}': {e}", file=sys.stderr)
-        sys.exit(1)
-
-    calculator = FinancialRatioCalculator(data)
-
-    if args.category:
-        method_map = {
-            "profitability": calculator.calculate_profitability,
-            "liquidity": calculator.calculate_liquidity,
-            "leverage": calculator.calculate_leverage,
-            "efficiency": calculator.calculate_efficiency,
-            "valuation": calculator.calculate_valuation,
-        }
-        method_map[args.category]()
-    else:
-        calculator.calculate_all()
-
-    if args.format == "json":
-        print(json.dumps(calculator.to_json(args.category), indent=2))
-    else:
-        print(calculator.format_text(args.category))
+        if not path:
+            raise InputError("no input file given")
+        data = load_json(path, "ratio_analysis")
+        R, cats, problems, findings = analyse(data, a.category)
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 2
+    computed = sum(1 for c in cats for v, _ in R[c].values() if v is not None)
+    total = sum(len(R[c]) for c in cats)
+    lines = ["FINANCIAL RATIOS", f"Read: {computed} of {total} ratios computed from {path}"]
+    for c in cats:
+        lines.append(f"\n{c.upper()}")
+        for k, (v, f) in R[c].items():
+            if v is None:
+                s = "not computed (inputs missing or not meaningful)"
+            else:
+                s = f"{v:.1%}" if k in PCT else f"{v:.2f}"
+            lines.append(f"  {k:<20s} {s:>10s}   {f}" if v is not None else f"  {k:<20s} {s}")
+    if problems:
+        lines.append("\nMISSING INPUTS: " + "; ".join(problems))
+    result = {
+        "read": {"computed": computed, "total": total, "missing_inputs": problems},
+        "ratios": {c: {k: {"value": v, "formula": f} for k, (v, f) in R[c].items()} for c in cats},
+        "assumption": "Turnover ratios are annualised from income_statement.period_days (default 365).",
+    }
+    return finish(result, findings, fmt, "\n".join(lines))
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

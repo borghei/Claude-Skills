@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/threat_modeler.py",
+      "args": [
+        "--design",
+        "assets/sample_design_sound.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/threat_modeler.py",
+      "args": [
+        "--design",
+        "assets/sample_design_flawed.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/threat_modeler.py",
+      "args": [
+        "--design",
+        "assets/malformed_design.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/threat_modeler.py",
+      "args": [
+        "--design",
+        "assets/sample_design_flawed.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/threat_modeler.py",
+      "args": [
+        "--component",
+        "API Gateway",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/secret_scanner.py",
+      "args": [
+        "assets/sample_secrets_clean.js"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/secret_scanner.py",
+      "args": [
+        "assets/sample_secrets_flawed.js"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/secret_scanner.py",
+      "args": [
+        "assets/malformed_secrets.js"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/secret_scanner.py",
+      "args": [
+        "assets/sample_secrets_flawed.js",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

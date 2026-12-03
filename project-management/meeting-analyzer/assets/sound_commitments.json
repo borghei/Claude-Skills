@@ -1,0 +1,10 @@
+{
+  "team": "Platform Ops",
+  "actions": [
+    { "id": "s-001", "meeting": "Weekly sync", "text": "Publish the runbook for failover drills", "owner": "Dana", "created": "2026-07-06", "due": "2026-07-10", "closed": "2026-07-09", "status": "done", "carried_over": 0 },
+    { "id": "s-002", "meeting": "Weekly sync", "text": "Rotate the staging API keys", "owner": "Eli", "created": "2026-07-06", "due": "2026-07-13", "closed": "2026-07-13", "status": "done", "carried_over": 0 },
+    { "id": "s-003", "meeting": "Weekly sync", "text": "Add the disk-usage alert to the dashboard", "owner": "Dana", "created": "2026-07-13", "due": "2026-07-17", "closed": "2026-07-16", "status": "done", "carried_over": 0 },
+    { "id": "s-004", "meeting": "Weekly sync", "text": "Draft the capacity plan for Q4", "owner": "Eli", "created": "2026-07-13", "due": "2026-07-24", "status": "in_progress", "carried_over": 0 },
+    { "id": "s-005", "meeting": "Weekly sync", "text": "Review the on-call handoff template", "owner": "Mo", "created": "2026-07-13", "due": "2026-07-20", "closed": "2026-07-18", "status": "done", "carried_over": 0 }
+  ]
+}

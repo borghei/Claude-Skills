@@ -1,0 +1,84 @@
+{
+  "programme": {
+    "name": "Fieldwork Co - team voices",
+    "goal": "pipeline",
+    "week": 6,
+    "reviewer_hours_per_week": 2,
+    "review_share_estimate": 0.25,
+    "governance": {
+      "owner": "Dana Rowe",
+      "voluntary": true,
+      "performance_linked": false,
+      "company_holds_credentials": false,
+      "disclosure_guidance": true,
+      "identical_copy_allowed": false,
+      "scripted_engagement": false,
+      "restricted_topics_list": true,
+      "review_triggers_defined": true,
+      "review_turnaround_hours": 8,
+      "opt_out_path": true,
+      "incident_pause_rule": true,
+      "offboarding_rule": true,
+      "ai_drafting_rule": true
+    }
+  },
+  "members": [
+    {
+      "name": "Dana Rowe",
+      "role_family": "marketing",
+      "seniority": "senior",
+      "experience": "regular",
+      "hours_per_week": 3,
+      "opted_in": true,
+      "topics": [
+        "customer stories"
+      ]
+    },
+    {
+      "name": "Iris Vale",
+      "role_family": "sales",
+      "seniority": "senior",
+      "experience": "regular",
+      "hours_per_week": 3,
+      "opted_in": true,
+      "topics": [
+        "buyer questions",
+        "pricing talks"
+      ]
+    },
+    {
+      "name": "Tomas Ek",
+      "role_family": "customer_success",
+      "seniority": "mid",
+      "experience": "regular",
+      "hours_per_week": 2.5,
+      "opted_in": true,
+      "topics": [
+        "onboarding lessons"
+      ]
+    },
+    {
+      "name": "Priya Nand",
+      "role_family": "founder",
+      "seniority": "lead",
+      "experience": "regular",
+      "hours_per_week": 4,
+      "opted_in": true,
+      "topics": [
+        "building the company",
+        "hiring"
+      ]
+    },
+    {
+      "name": "Leo Marsh",
+      "role_family": "engineering",
+      "seniority": "mid",
+      "experience": "occasional",
+      "hours_per_week": 1.5,
+      "opted_in": true,
+      "topics": [
+        "data pipelines"
+      ]
+    }
+  ]
+}

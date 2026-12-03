@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "library": ["scripts/tell_rules.py"],
+  "runs": [
+    {"tool": "scripts/tell_audit.py", "args": ["--input", "assets/sound_draft.txt"], "exit": 0},
+    {"tool": "scripts/tell_audit.py", "args": ["--input", "assets/flawed_draft.txt"], "exit": 1},
+    {"tool": "scripts/tell_audit.py", "args": ["--input", "assets/malformed_draft.txt"], "exit": 2},
+    {"tool": "scripts/tell_audit.py", "args": ["--input", "assets/flawed_draft.txt", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/emoji_audit.py", "args": ["--input", "assets/sound_draft.txt"], "exit": 0},
+    {"tool": "scripts/emoji_audit.py", "args": ["--input", "assets/flawed_draft.txt"], "exit": 1},
+    {"tool": "scripts/emoji_audit.py", "args": ["--input", "assets/malformed_draft.txt"], "exit": 2},
+    {"tool": "scripts/emoji_audit.py", "args": ["--input", "assets/flawed_draft.txt", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/voice_fingerprint.py", "args": ["--input", "assets/sample_past_posts.txt", "--compare", "assets/sound_draft.txt"], "exit": 0},
+    {"tool": "scripts/voice_fingerprint.py", "args": ["--input", "assets/sample_past_posts.txt", "--compare", "assets/flawed_draft.txt"], "exit": 1},
+    {"tool": "scripts/voice_fingerprint.py", "args": ["--input", "assets/malformed_past_posts.txt"], "exit": 2},
+    {"tool": "scripts/voice_fingerprint.py", "args": ["--input", "assets/sample_past_posts.txt", "--compare", "assets/flawed_draft.txt", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

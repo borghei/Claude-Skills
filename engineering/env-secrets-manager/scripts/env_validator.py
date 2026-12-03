@@ -51,8 +51,26 @@ PLACEHOLDER_PATTERNS = [
     r"^(changeme|CHANGEME|replace_me|REPLACE_ME|todo|TODO|xxx|XXX|your[_-].*here)$",
     r"^<.*>$",
     r"^\{\{.*\}\}$",
-    r"^\$\{.*\}$",
+    # ${VAR} is a reference to a secret manager or the shell, not a placeholder.
 ]
+
+
+class InputError(Exception):
+    """Unusable input: unreadable, binary, or no KEY=value lines."""
+
+
+def load_env(filepath: str, label: str) -> dict:
+    """Parse strictly; raise InputError when the file is not a usable env file."""
+    path = Path(filepath)
+    if not path.is_file():
+        raise InputError(f"{label} file not found: {filepath}")
+    try:
+        parsed = parse_env_file(filepath)
+    except (UnicodeDecodeError, OSError) as exc:
+        raise InputError(f"{label} file is not readable text: {filepath} ({exc.__class__.__name__})")
+    if not parsed:
+        raise InputError(f"{label} file has no KEY=value lines: {filepath}")
+    return parsed
 
 
 def parse_env_file(filepath: str) -> dict:
@@ -122,8 +140,8 @@ def validate(
     check_secrets: bool = False,
 ) -> dict:
     """Run all validation checks. Returns a results dict."""
-    ref_vars = parse_env_file(reference_path)
-    target_vars = parse_env_file(target_path)
+    ref_vars = load_env(reference_path, "Reference")
+    target_vars = load_env(target_path, "Target")
 
     ref_keys = set(ref_vars.keys())
     target_keys = set(target_vars.keys())
@@ -161,20 +179,25 @@ def validate(
     issues = []
     for key in missing:
         issues.append({"severity": "error", "type": "missing", "key": key,
-                        "message": f"Variable '{key}' is in reference but missing from target"})
+                        "message": f"Variable '{key}' is in reference but missing from target",
+                        "fix": f"Add a line `{key}=<value>` to {target_path}"})
     for key in extra:
         sev = "error" if strict else "warning"
         issues.append({"severity": sev, "type": "extra", "key": key,
-                        "message": f"Variable '{key}' is in target but not in reference"})
+                        "message": f"Variable '{key}' is in target but not in reference",
+                        "fix": f"Add `{key}=` to {reference_path} if it is needed, otherwise delete it from {target_path}"})
     for key in empty_required:
         issues.append({"severity": "error", "type": "empty_required", "key": key,
-                        "message": f"Secret variable '{key}' is present but empty"})
+                        "message": f"Secret variable '{key}' is present but empty",
+                        "fix": f"Set `{key}` in {target_path} from your secret manager (e.g. {key}=${{{key}}})"})
     for key in placeholders:
         issues.append({"severity": "warning", "type": "placeholder", "key": key,
-                        "message": f"Variable '{key}' still has a placeholder value"})
+                        "message": f"Variable '{key}' still has a placeholder value ({target_vars[key]!r})",
+                        "fix": f"Replace the placeholder for `{key}` in {target_path} with the real value or a ${{{key}}} reference"})
     for item in leaked_in_reference:
         issues.append({"severity": "error", "type": "leaked_secret", "key": item["key"],
-                        "message": f"Reference file contains a {item['type']} in '{item['key']}'"})
+                        "message": f"Reference file contains a {item['type']} in '{item['key']}'",
+                        "fix": f"Blank the value: `{item['key']}=` in {reference_path}, then rotate the credential"})
 
     errors = [i for i in issues if i["severity"] == "error"]
     warnings = [i for i in issues if i["severity"] == "warning"]
@@ -203,7 +226,7 @@ def print_human(results: dict) -> None:
     print()
 
     if not results["issues"]:
-        print("  All checks passed. No issues found.")
+        print("  PASS: no issues found.")
         return
 
     errors = [i for i in results["issues"] if i["severity"] == "error"]
@@ -213,16 +236,20 @@ def print_human(results: dict) -> None:
         print(f"  ERRORS ({len(errors)}):")
         for issue in errors:
             print(f"    [{issue['type'].upper()}] {issue['message']}")
+            print(f"        fix: {issue['fix']}")
         print()
 
     if warnings:
         print(f"  WARNINGS ({len(warnings)}):")
         for issue in warnings:
             print(f"    [{issue['type'].upper()}] {issue['message']}")
+            print(f"        fix: {issue['fix']}")
         print()
 
-    status = "FAILED" if not results["passed"] else "PASSED (with warnings)"
-    print(f"  Result: {status}")
+    if results["passed"]:
+        print("  PASS (with warnings)")
+    else:
+        print(f"  FIX {results['error_count']} errors")
 
 
 def main() -> int:
@@ -241,22 +268,21 @@ def main() -> int:
                         help="Treat extra variables as errors instead of warnings")
     parser.add_argument("--check-secrets", action="store_true",
                         help="Check reference file for accidentally included real secrets")
-    parser.add_argument("--json", action="store_true", dest="json_output",
-                        help="Output results as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text",
+                        help="Output format (default: text)")
+    parser.add_argument("--json", action="store_const", const="json", dest="format",
+                        help="Alias for --format json")
 
     args = parser.parse_args()
 
-    if not Path(args.reference).exists():
-        print(f"Error: Reference file not found: {args.reference}", file=sys.stderr)
-        return 2
-    if not Path(args.target).exists():
-        print(f"Error: Target file not found: {args.target}", file=sys.stderr)
+    try:
+        results = validate(args.reference, args.target,
+                           strict=args.strict, check_secrets=args.check_secrets)
+    except InputError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
         return 2
 
-    results = validate(args.reference, args.target,
-                       strict=args.strict, check_secrets=args.check_secrets)
-
-    if args.json_output:
+    if args.format == "json":
         print(json.dumps(results, indent=2))
     else:
         print_human(results)

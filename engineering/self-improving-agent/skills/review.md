@@ -21,7 +21,7 @@ Read all memory sources:
 
 Use `memory_health_checker.py`:
 ```bash
-python scripts/memory_health_checker.py --memory ./MEMORY.md --rules ./.claude/rules/
+python3 scripts/memory_health_checker.py --memory ./MEMORY.md
 ```
 
 Classification categories:
@@ -69,7 +69,7 @@ Memory Health Report
 | Input | Required | Description |
 |-------|----------|-------------|
 | Memory path | No | Defaults to ./MEMORY.md |
-| Rules path | No | Defaults to ./.claude/rules/ |
+| Rules path | No | Optional `--rules <dir>`; the directory must exist (exit 2 otherwise) |
 | Auto-apply | No | Apply non-destructive actions automatically |
 
 ## Outputs

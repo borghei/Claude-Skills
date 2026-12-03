@@ -1,0 +1,10 @@
+{
+  "sequence_name": "Acme Analytics welcome (v1)",
+  "sequence_type": "welcome",
+  "emails": [
+    {"position": 1, "subject": "Welcome!!", "day": 0, "sent": 1200, "delivered": 1150, "opened": 700, "clicked": 150, "converted": 14, "unsubscribed": 4, "complaints": 1},
+    {"position": 2, "subject": "Quick question", "day": 1, "sent": 1140, "delivered": 1118, "opened": 610, "clicked": 41, "converted": 3, "unsubscribed": 12, "complaints": 2},
+    {"position": 3, "subject": "{{first_name}}, did you see this?", "day": 2, "sent": 1100, "delivered": 1080, "opened": 420, "clicked": 38, "converted": 2, "unsubscribed": 9},
+    {"position": 4, "subject": "Last chance", "day": 4, "sent": 1060, "delivered": 1041, "clicked": 30, "converted": 6, "unsubscribed": 7, "complaints": 0}
+  ]
+}

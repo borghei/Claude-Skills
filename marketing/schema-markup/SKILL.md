@@ -1,9 +1,10 @@
 ---
 name: schema-markup
 description: >
-  Structured data implementation, validation, and optimization. Covers JSON-LD
-  patterns for 20+ schema types, rich snippet eligibility, AI search visibility,
-  Knowledge Graph optimization, and CMS-specific deployment guides.
+  Generate, validate and audit JSON-LD structured data, with rich-result
+  eligibility, entity/Knowledge Graph markup and CMS deployment notes. Use when
+  adding schema to a page, fixing Search Console structured-data errors, or
+  checking which pages of a site lack markup.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -410,7 +411,7 @@ Test every schema implementation with all three tools before deployment:
 
 - **Rich result eligibility**: 100% of content pages with appropriate schema types eligible for rich results per Google Rich Results Test
 - **Validation pass rate**: Zero errors in Google Search Console Enhancements reports across all schema types
-- **Rich result CTR boost**: Structured data pages achieving 20-35% higher CTR than non-structured pages (2026 benchmark from SearchPilot testing)
+- **Rich result CTR**: compare your own Search Console CTR for pages with and without rich results; no external benchmark is cited here
 - **AI readiness**: Entity markup (Organization, Person with sameAs) and accurate Article dates on all informational pages; answers visible in the HTML for extraction
 - **Entity recognition**: Organization schema with 5+ sameAs links deployed site-wide; brand appearing in Knowledge Graph
 - **Coverage breadth**: Schema implemented on 95%+ of indexable pages (BreadcrumbList minimum, content-specific types on relevant pages)
@@ -447,13 +448,45 @@ Test every schema implementation with all three tools before deployment:
 
 ## Scripts
 
+Three stdlib-only tools in `scripts/`. All accept `--format text|json` (legacy `--json` still works) and never invent data.
+
 ```bash
-# Validate JSON-LD schema from a file or URL
-python scripts/schema_validator.py --file schema.json --json
+# Validate: an HTML page or a JSON-LD file (auto-detected)
+python3 scripts/schema_validator.py assets/sample_flawed.html
 
-# Audit a page for schema coverage and completeness
-python scripts/schema_validator.py --html page.html --verbose
+# Audit coverage across a folder of pages (page type is a filename/text heuristic)
+python3 scripts/schema_auditor.py assets/site
 
-# Generate JSON-LD templates for common page types
-python scripts/schema_generator.py --type Article --title "My Post" --author "Jane" --json
+# Generate JSON-LD from values you supply; missing required values stop the run
+python3 scripts/schema_generator.py --type Article --title "Cold Brew Guide" --author "Jane Doe" --date 2026-03-01 --image https://www.brewco.test/a.jpg
+python3 scripts/schema_generator.py --list-types
 ```
+
+Real output of the first command (excerpt):
+
+```text
+Read 1 JSON-LD block(s) from assets/sample_flawed.html (html)
+
+Block 1: Article - 4 issue(s)
+  [High] root: dateModified 2026-01-01 is before datePublished 2026-03-01 [value: 2026-01-01 < 2026-03-01]
+      fix: set dateModified to 2026-03-01 or later
+  [High] root.image: 'image' URL is not absolute [value: /img/cold-brew.jpg]
+      fix: use "https://<your-domain>/img/cold-brew.jpg"
+
+FIX 4 issues
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `PASS` (validator, auditor) or `GENERATED` (generator) |
+| 1 | Findings to fix (`FIX n issues`); info notes about retired rich results do not count |
+| 2 | Unusable input: missing, empty or unreadable file, not HTML/JSON, unsupported type, or a required generator value is absent (one-line message on stderr) |
+
+### What the tools do and do not claim
+
+- The validator's required/recommended lists are an internal summary of Google Search Central guidance (checked 2026), not a copy of Google's tables. It reports findings with the offending value and a fix; it gives no numeric score. Confirm eligibility in the Rich Results Test.
+- The auditor's page type is a heuristic (file name, then text such as "Frequently Asked"); each page line shows which signal was used. FAQPage and HowTo are never flagged as missing.
+- The generator only emits what you pass: no placeholder values, no default ratings, availability or dates. Ratings require both `--rating` and `--reviews` and must be real figures shown on the page.
+- The "Audit Scorecard" above is a manual review framework; the scripts do not compute it.

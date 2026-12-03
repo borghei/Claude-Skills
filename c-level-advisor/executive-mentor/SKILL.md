@@ -431,8 +431,40 @@ FOLLOW-UP REVIEW: [Date to check all changes are implemented]
 
 ## Python Tools
 
+Standard library only, no network. Run from the skill folder.
+
 | Tool | Purpose | Usage |
 |------|---------|-------|
-| `scripts/leadership_assessment.py` | Score leadership competencies across 8 dimensions using the GROW model framework | `python scripts/leadership_assessment.py --name "Jane Doe" --role CEO --json` |
-| `scripts/coaching_plan_generator.py` | Generate a structured 90-day coaching plan based on assessment gaps | `python scripts/coaching_plan_generator.py --gaps delegation,communication --stage "series-a" --json` |
-| `scripts/goal_tracker.py` | Track executive development goals with progress and accountability | `python scripts/goal_tracker.py add --goal "Delegate all operational decisions" --deadline 2026-06-01 --json` |
+| `scripts/leadership_assessment.py` | Reads eight 1-10 ratings (flags or `--input` JSON), lists every dimension below 7 with a check question and a fix, and writes a GROW session | `python3 scripts/leadership_assessment.py --input assets/flawed_ratings.json` |
+| `scripts/coaching_plan_generator.py` | 13-week plan for the gaps you name (`--gaps`) or for the findings of an assessment (`--from-assessment`) | `python3 scripts/coaching_plan_generator.py --gaps delegation,self_awareness --start-date 2027-01-11` |
+| `scripts/goal_tracker.py` | `add`, `list`, `update`, `report` on a JSON store (default `./goals.json`); report flags overdue, blocked and behind-pace goals | `python3 scripts/goal_tracker.py report --store assets/flawed_goals.json` |
+
+All three accept `--format text|json` (`--json` is an alias). Ratings are never defaulted: a missing
+dimension is an error. The 7 (green) and 5 (red) lines and the 20-point pace slack are this tool's
+heuristics, not published benchmarks.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: all ratings 7 or above; plan or goal written; report has nothing to act on |
+| 1 | Findings: a rating below 7, or `report` found overdue, blocked or behind-pace goals |
+| 2 | Unusable input: missing rating, rating outside 1-10, unknown gap, bad date, unreadable or corrupt file |
+
+### Example
+
+```
+$ python3 scripts/leadership_assessment.py --input assets/flawed_ratings.json
+LEADERSHIP ASSESSMENT: Sam Roe (Founder)
+Read: 8 of 8 ratings. Mean of supplied ratings: 6.0/10
+...
+FINDINGS
+  - Delegation rated 3/10 (rule: rating below 7 (heuristic green line))
+    Check first: What percentage of decisions still require your approval?
+    Fix: Identify 3 tasks to move up one delegation level this month
+...
+FIX 4 dimension(s) below 7
+```
+
+Chain them: `python3 scripts/leadership_assessment.py --input ratings.json --format json > a.json`, then
+`python3 scripts/coaching_plan_generator.py --from-assessment a.json`.

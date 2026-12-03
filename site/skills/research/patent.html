@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Patent - Claude Skills</title>
-  <meta name="description" content="Patent research and IP landscape: prior-art search, claim mapping, landscape analysis, and freedom-to-operate. Use when conducting a prior-art search, mapping an IP landscape, evaluating patentability">
+  <meta name="description" content="Patent research aid: builds prior-art search plans with gap checks, maps a supplied patent list by owner, class and year, and checks an invention against patentability criteria with quoted findings an">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/research/patent.html">
   <meta property="og:title" content="Patent - Claude Skills">
-  <meta property="og:description" content="Patent research and IP landscape: prior-art search, claim mapping, landscape analysis, and freedom-to-operate. Use when conducting a prior-art search, mapping an IP landscape, evaluating patentability">
+  <meta property="og:description" content="Patent research aid: builds prior-art search plans with gap checks, maps a supplied patent list by owner, class and year, and checks an invention against patentability criteria with quoted findings an">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/research/patent.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Patent", "description": "Patent research and IP landscape: prior-art search, claim mapping, landscape analysis, and freedom-to-operate. Use when conducting a prior-art search, mapping an IP landscape, evaluating patentability, or running an FTO analysis.", "applicationCategory": "Research", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/research/patent.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Patent", "description": "Patent research aid: builds prior-art search plans with gap checks, maps a supplied patent list by owner, class and year, and checks an invention against patentability criteria with quoted findings and fixes. Use when planning a prior-art search, mapping an IP landscape, evaluating patentability, or preparing for an FTO review with counsel.", "applicationCategory": "Research", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/research/patent.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Patent</h1>
-    <p class="page-subtitle">Patent research and IP landscape: prior-art search, claim mapping, landscape analysis, and freedom-to-operate. Use when conducting a prior-art search, mapping an IP landscape, evaluating patentability, or running an FTO analysis.</p>
+    <p class="page-subtitle">Patent research aid: builds prior-art search plans with gap checks, maps a supplied patent list by owner, class and year, and checks an invention against patentability criteria with quoted findings and fixes. Use when planning a prior-art search, mapping an IP landscape, evaluating patentability, or preparing for an FTO review with counsel.</p>
     <div class="badge-bar"><span class="badge badge-domain">Research</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">patent</span><span class="tag">ip</span><span class="tag">prior-art</span><span class="tag">freedom-to-operate</span><span class="tag">patentability</span><span class="tag">claims</span><span class="tag">landscape</span></div>
   </div>
@@ -393,14 +395,14 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Patent (Research domain).
 
-Patent research and IP landscape: prior-art search, claim mapping, landscape analysis, and freedom-to-operate. Use when conducting a prior-art search, mapping an IP landscape, evaluating patentability, or running an FTO analysis.
+Patent research aid: builds prior-art search plans with gap checks, maps a supplied patent list by owner, class and year, and checks an invention against patentability criteria with quoted findings and fixes. Use when planning a prior-art search, mapping an IP landscape, evaluating patentability, or preparing for an FTO review with counsel.
 
 A research-focused patent skill (not legal filing). Covers prior-art search, IP landscape mapping, claim analysis, freedom-to-operate, and patentability. For formal patent prosecution, work with a licensed
 
 ## Your Key Capabilities
-- — Plan a prior-art search
-- — Map the IP landscape
-- — Score patentability of an invention
+- Plan a prior-art search
+- Map the IP landscape
+- Check patentability of an invention
 - The three patentability criteria (US baseline)
 - Prior-art categories
 - Freedom-to-operate (FTO)
@@ -426,14 +428,14 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Patent (Research domain).
 
-Patent research and IP landscape: prior-art search, claim mapping, landscape analysis, and freedom-to-operate. Use when conducting a prior-art search, mapping an IP landscape, evaluating patentability, or running an FTO analysis.
+Patent research aid: builds prior-art search plans with gap checks, maps a supplied patent list by owner, class and year, and checks an invention against patentability criteria with quoted findings and fixes. Use when planning a prior-art search, mapping an IP landscape, evaluating patentability, or preparing for an FTO review with counsel.
 
 A research-focused patent skill (not legal filing). Covers prior-art search, IP landscape mapping, claim analysis, freedom-to-operate, and patentability. For formal patent prosecution, work with a licensed
 
 ## Your Key Capabilities
-- — Plan a prior-art search
-- — Map the IP landscape
-- — Score patentability of an invention
+- Plan a prior-art search
+- Map the IP landscape
+- Check patentability of an invention
 - The three patentability criteria (US baseline)
 - Prior-art categories
 - Freedom-to-operate (FTO)
@@ -505,39 +507,71 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Workflows
 
-### Workflow 1 — Plan a prior-art search
+All three tools read a JSON file (or `-` for stdin), take `--format text|json`
+(`markdown` is an alias for text), and need no network. Samples to copy live in
+`assets/` (`sample_*.json` clean, `flawed_*.json` with findings, `malformed_*.json` unusable).
 
-1. Define invention claims (key novel features).
-2. Identify search classifications (CPC / IPC) + keywords.
-3. Run `prior_art_search_planner.py` to produce a search plan.
-4. Execute on USPTO / EPO / Espacenet / Google Patents / WIPO.
+### Workflow 1: Plan a prior-art search
 
-```bash
-python3 patent/scripts/prior_art_search_planner.py \
-  --input invention.json --format markdown
-```
-
-### Workflow 2 — Map the IP landscape
-
-1. Capture identified patents (yours, competitors&#x27;, adjacent).
-2. Run `claim_landscape_mapper.py` to cluster by claim type, owner,
-   technology subarea, recency; surface white space + crowded areas.
+1. List the novel claim elements, keyword synonym groups, CPC/IPC classes, jurisdictions, planned filing date.
+2. Run the planner. It builds the query string per database and flags gaps (element with no keyword group, bad CPC format, no non-patent sources, single jurisdiction, bad date).
+3. Fix the gaps, then execute the queries yourself on Patent Public Search, Espacenet, Google Patents, PATENTSCOPE.
 
 ```bash
-python3 patent/scripts/claim_landscape_mapper.py \
-  --input patents.json --format markdown
+python3 scripts/prior_art_search_planner.py assets/flawed_invention.json
 ```
 
-### Workflow 3 — Score patentability of an invention
+Real output (excerpt):
 
-1. Capture invention + closest prior art.
-2. Run `patentability_scorer.py` to rate novelty, non-obviousness,
-   utility, subject matter eligibility.
+```
+Gaps:
+  1. novel element: &quot;self-healing lattice&quot;
+     rule: every novel element needs a keyword group
+     fix: add a synonym group for it to &quot;keywords&quot;, e.g. [&quot;healing&quot;, &quot;&lt;synonym&gt;&quot;, &quot;&lt;foreign-term&gt;&quot;]
+  ...
+  7. filing_deadline: &quot;next spring&quot;
+     rule: filing_deadline must be YYYY-MM-DD
+     fix: rewrite as e.g. 2026-08-15
+
+FIX 7 gaps
+```
+
+### Workflow 2: Map the IP landscape
+
+1. Export the patents you found (yours, competitors&#x27;, adjacent) into the JSON shape in the script docstring.
+2. Run the mapper. It clusters by owner, class, year and claim type, and flags unusable records (duplicates, bad dates, unknown status, &quot;active&quot; past the 20-year term).
+3. &quot;Crowded&quot; and &quot;thin&quot; are counts inside your list only (`--crowded-threshold`, default 5). They show how the list was collected, not proof of white space.
 
 ```bash
-python3 patent/scripts/patentability_scorer.py \
-  --input patentability.json --format markdown
+python3 scripts/claim_landscape_mapper.py assets/sample_patents.json --crowded-threshold 3
 ```
+
+### Workflow 3: Check patentability of an invention
+
+1. Capture the novel elements and, for each closest reference, which elements it discloses.
+2. Run the checker. Novelty and combination risk are computed from the element lists; obviousness, utility, enablement and category are your declared judgments, echoed with a rule and a fix. There is no numeric score by design.
+
+```bash
+python3 scripts/patentability_scorer.py assets/flawed_patentability.json
+```
+
+Real output (excerpt):
+
+```
+[FAIL] novelty: Park 2015 discloses all 2 declared elements
+    rule: one reference disclosing every claimed element anticipates the claim (35 USC 102 / Art. 54 EPC)
+    fix: narrow the claim with an element that reference lacks, or drop the filing
+...
+FIX 4 issues
+```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: plan has no gaps / data clean / every criterion OK |
+| 1 | Findings to act on (printed with the quoted input, the rule and a fix) |
+| 2 | Unusable input: missing file, bad JSON, empty list, nothing to search or assess (one-line message on stderr) |
 
 ## Decision frameworks
 
@@ -581,7 +615,7 @@ infringing someone else&#x27;s patent?
 1. Subject matter eligibility check (§101 — algorithms are tricky)
 2. Prior art search (someone has probably published)
 3. Strategic value (does patent enable / defend a business position?)
-4. Cost-benefit ($5-25K provisional; $30-100K full prosecution)
+4. Cost-benefit (get current quotes from counsel; costs vary widely)
 5. Often answer: keep as trade secret, not patent
 
 ### &quot;Run an FTO before our launch&quot;
@@ -605,15 +639,15 @@ infringing someone else&#x27;s patent?
 - **Public disclosure before filing.** Loses patentability outside US (1-year grace in US only).
 - **Filing without prior-art search.** Reviewer finds it; patent invalid.
 - **No FTO before product launch.** Surprise injunctions.
-- **Patenting everything.** $30K per patent adds up; portfolio bloat distracts.
+- **Patenting everything.** Prosecution cost per patent adds up; portfolio bloat distracts.
 - **Filing without commercial strategy.** Patents are means, not ends.
 
 ## Scope &amp; Limitations
 
 **In Scope:**
-- Prior-art search plans from claim elements, keywords, CPC/IPC classifications and jurisdictions with `prior_art_search_planner.py`: database list, query strings and a search log template
+- Prior-art search plans from claim elements, keywords, CPC/IPC classifications and jurisdictions with `prior_art_search_planner.py`: database list, query strings, gap checks and search log columns
 - IP landscape maps with `claim_landscape_mapper.py`, clustering patents by owner, technology subarea, recency and claim type to show white space and crowded areas
-- Patentability scoring on novelty, non-obviousness, utility, subject matter eligibility and enablement with `patentability_scorer.py`
+- Patentability checks (per-criterion status, no numeric score) on novelty, non-obviousness, utility, subject matter eligibility and enablement with `patentability_scorer.py`
 - Background on patentability criteria, prior-art categories, freedom-to-operate concepts and IP strategy by company stage
 
 **Out of Scope:**
@@ -666,7 +700,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Patent&quot;**
-   - Description: &quot;Patent research and IP landscape: prior-art search, claim mapping, landscape analysis, and freedom-to-operate. Use when conducting a prior-art search, mapping an IP landscape, evaluating patentability, or running an FTO analysis.&quot;
+   - Description: &quot;Patent research aid: builds prior-art search plans with gap checks, maps a supplied patent list by owner, class and year, and checks an invention against patentability criteria with quoted findings and fixes. Use when planning a prior-art search, mapping an IP landscape, evaluating patentability, or preparing for an FTO review with counsel.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -727,39 +761,71 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Workflows
 
-### Workflow 1 — Plan a prior-art search
+All three tools read a JSON file (or `-` for stdin), take `--format text|json`
+(`markdown` is an alias for text), and need no network. Samples to copy live in
+`assets/` (`sample_*.json` clean, `flawed_*.json` with findings, `malformed_*.json` unusable).
 
-1. Define invention claims (key novel features).
-2. Identify search classifications (CPC / IPC) + keywords.
-3. Run `prior_art_search_planner.py` to produce a search plan.
-4. Execute on USPTO / EPO / Espacenet / Google Patents / WIPO.
+### Workflow 1: Plan a prior-art search
 
-```bash
-python3 patent/scripts/prior_art_search_planner.py \
-  --input invention.json --format markdown
-```
-
-### Workflow 2 — Map the IP landscape
-
-1. Capture identified patents (yours, competitors&#x27;, adjacent).
-2. Run `claim_landscape_mapper.py` to cluster by claim type, owner,
-   technology subarea, recency; surface white space + crowded areas.
+1. List the novel claim elements, keyword synonym groups, CPC/IPC classes, jurisdictions, planned filing date.
+2. Run the planner. It builds the query string per database and flags gaps (element with no keyword group, bad CPC format, no non-patent sources, single jurisdiction, bad date).
+3. Fix the gaps, then execute the queries yourself on Patent Public Search, Espacenet, Google Patents, PATENTSCOPE.
 
 ```bash
-python3 patent/scripts/claim_landscape_mapper.py \
-  --input patents.json --format markdown
+python3 scripts/prior_art_search_planner.py assets/flawed_invention.json
 ```
 
-### Workflow 3 — Score patentability of an invention
+Real output (excerpt):
 
-1. Capture invention + closest prior art.
-2. Run `patentability_scorer.py` to rate novelty, non-obviousness,
-   utility, subject matter eligibility.
+```
+Gaps:
+  1. novel element: &quot;self-healing lattice&quot;
+     rule: every novel element needs a keyword group
+     fix: add a synonym group for it to &quot;keywords&quot;, e.g. [&quot;healing&quot;, &quot;&lt;synonym&gt;&quot;, &quot;&lt;foreign-term&gt;&quot;]
+  ...
+  7. filing_deadline: &quot;next spring&quot;
+     rule: filing_deadline must be YYYY-MM-DD
+     fix: rewrite as e.g. 2026-08-15
+
+FIX 7 gaps
+```
+
+### Workflow 2: Map the IP landscape
+
+1. Export the patents you found (yours, competitors&#x27;, adjacent) into the JSON shape in the script docstring.
+2. Run the mapper. It clusters by owner, class, year and claim type, and flags unusable records (duplicates, bad dates, unknown status, &quot;active&quot; past the 20-year term).
+3. &quot;Crowded&quot; and &quot;thin&quot; are counts inside your list only (`--crowded-threshold`, default 5). They show how the list was collected, not proof of white space.
 
 ```bash
-python3 patent/scripts/patentability_scorer.py \
-  --input patentability.json --format markdown
+python3 scripts/claim_landscape_mapper.py assets/sample_patents.json --crowded-threshold 3
 ```
+
+### Workflow 3: Check patentability of an invention
+
+1. Capture the novel elements and, for each closest reference, which elements it discloses.
+2. Run the checker. Novelty and combination risk are computed from the element lists; obviousness, utility, enablement and category are your declared judgments, echoed with a rule and a fix. There is no numeric score by design.
+
+```bash
+python3 scripts/patentability_scorer.py assets/flawed_patentability.json
+```
+
+Real output (excerpt):
+
+```
+[FAIL] novelty: Park 2015 discloses all 2 declared elements
+    rule: one reference disclosing every claimed element anticipates the claim (35 USC 102 / Art. 54 EPC)
+    fix: narrow the claim with an element that reference lacks, or drop the filing
+...
+FIX 4 issues
+```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: plan has no gaps / data clean / every criterion OK |
+| 1 | Findings to act on (printed with the quoted input, the rule and a fix) |
+| 2 | Unusable input: missing file, bad JSON, empty list, nothing to search or assess (one-line message on stderr) |
 
 ## Decision frameworks
 
@@ -803,7 +869,7 @@ infringing someone else&#x27;s patent?
 1. Subject matter eligibility check (§101 — algorithms are tricky)
 2. Prior art search (someone has probably published)
 3. Strategic value (does patent enable / defend a business position?)
-4. Cost-benefit ($5-25K provisional; $30-100K full prosecution)
+4. Cost-benefit (get current quotes from counsel; costs vary widely)
 5. Often answer: keep as trade secret, not patent
 
 ### &quot;Run an FTO before our launch&quot;
@@ -827,15 +893,15 @@ infringing someone else&#x27;s patent?
 - **Public disclosure before filing.** Loses patentability outside US (1-year grace in US only).
 - **Filing without prior-art search.** Reviewer finds it; patent invalid.
 - **No FTO before product launch.** Surprise injunctions.
-- **Patenting everything.** $30K per patent adds up; portfolio bloat distracts.
+- **Patenting everything.** Prosecution cost per patent adds up; portfolio bloat distracts.
 - **Filing without commercial strategy.** Patents are means, not ends.
 
 ## Scope &amp; Limitations
 
 **In Scope:**
-- Prior-art search plans from claim elements, keywords, CPC/IPC classifications and jurisdictions with `prior_art_search_planner.py`: database list, query strings and a search log template
+- Prior-art search plans from claim elements, keywords, CPC/IPC classifications and jurisdictions with `prior_art_search_planner.py`: database list, query strings, gap checks and search log columns
 - IP landscape maps with `claim_landscape_mapper.py`, clustering patents by owner, technology subarea, recency and claim type to show white space and crowded areas
-- Patentability scoring on novelty, non-obviousness, utility, subject matter eligibility and enablement with `patentability_scorer.py`
+- Patentability checks (per-criterion status, no numeric score) on novelty, non-obviousness, utility, subject matter eligibility and enablement with `patentability_scorer.py`
 - Background on patentability criteria, prior-art categories, freedom-to-operate concepts and IP strategy by company stage
 
 **Out of Scope:**
@@ -888,7 +954,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Patent&quot;**
-   - Description: &quot;Patent research and IP landscape: prior-art search, claim mapping, landscape analysis, and freedom-to-operate. Use when conducting a prior-art search, mapping an IP landscape, evaluating patentability, or running an FTO analysis.&quot;
+   - Description: &quot;Patent research aid: builds prior-art search plans with gap checks, maps a supplied patent list by owner, class and year, and checks an invention against patentability criteria with quoted findings and fixes. Use when planning a prior-art search, mapping an IP landscape, evaluating patentability, or preparing for an FTO review with counsel.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -949,7 +1015,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python research/patent/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Research</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/research/dossier.html" class="skill-card" style="text-decoration:none"><h3>Dossier</h3><p>Structured intelligence dossiers on companies, people, markets, or domains, with source...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/research/grants.html" class="skill-card" style="text-decoration:none"><h3>Grants</h3><p>Grant writing and proposal architecture: funder fit, proposal structure, budget design, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/research/litreview.html" class="skill-card" style="text-decoration:none"><h3>Litreview</h3><p>Literature review for academic and R&amp;D research: search strategy, source assessment, synthesis,...</p></a></div>
+  <h2>Related Skills in Research</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/research/dossier.html" class="skill-card" style="text-decoration:none"><h3>Dossier</h3><p>Builds structured intelligence dossiers on companies, people, markets or domains and checks the...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/research/grants.html" class="skill-card" style="text-decoration:none"><h3>Grants</h3><p>Grant writing and proposal architecture: funder fit, proposal structure, budget design, and fit...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/research/litreview.html" class="skill-card" style="text-decoration:none"><h3>Litreview</h3><p>Literature review for academic and R&amp;D research: search strategy, source assessment, synthesis,...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/research/patent/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

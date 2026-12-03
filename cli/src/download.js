@@ -28,3 +28,11 @@ export async function downloadSkill(skill, destDir, onProgress) {
 
   return results;
 }
+
+export async function downloadText(repoPath) {
+  const res = await fetch(`${RAW_BASE}/${repoPath}`);
+  if (!res.ok) {
+    throw new Error(`Failed to fetch ${repoPath}: HTTP ${res.status}`);
+  }
+  return res.text();
+}

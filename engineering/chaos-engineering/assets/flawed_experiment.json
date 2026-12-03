@@ -1,0 +1,8 @@
+{
+  "target": "payments-svc",
+  "fault": "pod-kill",
+  "duration": "20m",
+  "maturity_level": "L3",
+  "hypothesis": "Killing a pod should be fine",
+  "steady_state": {"checkout error rate": "", "p99 latency": "380ms"}
+}

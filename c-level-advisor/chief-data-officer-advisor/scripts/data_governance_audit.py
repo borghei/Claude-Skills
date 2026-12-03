@@ -3,17 +3,25 @@
 data_governance_audit.py — Audit a data governance program against a
 DAMA-DMBOK-aligned control catalog.
 
-Reads a JSON describing the current governance state, evaluates ~25 controls
-across 6 areas (Governance / Architecture / Quality / Security / Privacy /
-Operations), assigns a pass/partial/fail per control, and emits a
-remediation plan with owners and due dates.
+Reads a JSON describing the current governance state, evaluates 29 controls
+across 6 areas (governance, architecture, quality, security, privacy,
+operations), assigns pass/partial/fail per control and emits a remediation
+plan with owners and due dates.
+
+Controls missing from the input are reported as "not assessed" and are never
+scored as failures or passes. A "pass" with no evidence string is flagged as
+unevidenced. The control catalog is an internal, DAMA-DMBOK-aligned rubric,
+not a certification standard; the score is a heuristic over what was supplied.
 
 Stdlib only.
 
 Usage:
-    python3 data_governance_audit.py --input governance_state.json
-    python3 data_governance_audit.py --input governance_state.json --format markdown
-    python3 data_governance_audit.py --input governance_state.json --output audit.md
+    python3 data_governance_audit.py governance_state.json
+    python3 data_governance_audit.py --input governance_state.json --format json
+    python3 data_governance_audit.py --list-controls
+
+Exit codes: 0 every control assessed and passing with evidence, 1 findings,
+2 unusable input (empty, wrong shape, no recognized control ids).
 
 Input schema (flat dict of control_id -> boolean or string):
 {
@@ -154,151 +162,175 @@ CONTROL_CATALOG: list[Control] = [
 ]
 
 
-def evaluate_status(control: Control, value: Any) -> str:
+VALID = {"pass": "pass", "compliant": "pass", "true": "pass", "yes": "pass",
+         "partial": "partial", "in-progress": "partial", "in_progress": "partial", "remediation": "partial",
+         "fail": "fail", "non-compliant": "fail", "false": "fail", "no": "fail"}
+
+
+class InputError(Exception):
+    pass
+
+
+def evaluate_status(control_id: str, value: Any) -> str:
     if isinstance(value, bool):
         return "pass" if value else "fail"
-    if isinstance(value, str):
-        v = value.strip().lower()
-        if v in ("pass", "compliant", "true", "yes"):
-            return "pass"
-        if v in ("partial", "in-progress", "in_progress", "remediation"):
-            return "partial"
-        if v in ("fail", "non-compliant", "false", "no"):
-            return "fail"
-    return "fail"
+    if isinstance(value, str) and value.strip().lower() in VALID:
+        return VALID[value.strip().lower()]
+    raise InputError(f"controls.{control_id} must be true/false or pass|partial|fail, got {json.dumps(value)}")
 
 
 def audit(state: dict[str, Any]) -> dict[str, Any]:
-    controls_state = state.get("controls", {}) or {}
-    evidence = state.get("evidence", {}) or {}
-    owners = state.get("owners", {}) or {}
+    controls_state = state.get("controls")
+    if not isinstance(controls_state, dict) or not controls_state:
+        raise InputError("missing or empty 'controls' object (map of control id to true/false/pass/partial/fail; see --list-controls)")
+    evidence = state.get("evidence") or {}
+    owners = state.get("owners") or {}
+    if not isinstance(evidence, dict) or not isinstance(owners, dict):
+        raise InputError("'evidence' and 'owners' must be objects keyed by control id")
+    ids = {c.control_id for c in CONTROL_CATALOG}
+    unknown = sorted(k for k in controls_state if k not in ids)
+    if len(unknown) == len(controls_state):
+        raise InputError("no recognized control ids; first unknown: " + unknown[0] + " (run --list-controls)")
 
-    today = date.today()
-    results: list[dict[str, Any]] = []
-    area_totals: dict[str, dict[str, int]] = {}
-    total_weight = 0
-    earned_weight = 0
-    remediation: list[dict[str, Any]] = []
+    base = None
+    if state.get("as_of"):
+        try:
+            base = date.fromisoformat(str(state["as_of"]))
+        except ValueError:
+            raise InputError(f"as_of must be YYYY-MM-DD, got {json.dumps(state['as_of'])}")
 
+    results, remediation, not_assessed, unevidenced = [], [], [], []
+    area = {}
+    max_w = earned_w = 0.0
     for c in CONTROL_CATALOG:
-        val = controls_state.get(c.control_id)
-        status = evaluate_status(c, val)
+        owner = owners.get(c.control_id, c.default_owner)
+        if c.control_id not in controls_state:
+            not_assessed.append(c.control_id)
+            results.append({"control_id": c.control_id, "area": c.area, "title": c.title,
+                            "status": "not assessed", "owner": owner, "evidence": ""})
+            area.setdefault(c.area, {"max": 0, "earned": 0.0, "pass": 0, "partial": 0, "fail": 0, "not_assessed": 0})["not_assessed"] += 1
+            continue
+        status = evaluate_status(c.control_id, controls_state[c.control_id])
+        ev = str(evidence.get(c.control_id, "") or "").strip()
         earned = c.weight if status == "pass" else (c.weight * 0.5 if status == "partial" else 0)
-        total_weight += c.weight
-        earned_weight += earned
-
-        area_totals.setdefault(c.area, {"max": 0, "earned": 0, "fail": 0, "partial": 0, "pass": 0})
-        area_totals[c.area]["max"] += c.weight
-        area_totals[c.area]["earned"] += earned
-        area_totals[c.area][status] += 1
-
-        row = {
-            "control_id": c.control_id,
-            "area": c.area,
-            "title": c.title,
-            "description": c.description,
-            "status": status,
-            "weight": c.weight,
-            "evidence": evidence.get(c.control_id, ""),
-            "owner": owners.get(c.control_id, c.default_owner),
-        }
-        results.append(row)
-
-        if status in ("fail", "partial"):
-            due = (today + timedelta(days=c.remediation_days)).isoformat()
+        max_w += c.weight
+        earned_w += earned
+        a = area.setdefault(c.area, {"max": 0, "earned": 0.0, "pass": 0, "partial": 0, "fail": 0, "not_assessed": 0})
+        a["max"] += c.weight
+        a["earned"] += earned
+        a[status] += 1
+        results.append({"control_id": c.control_id, "area": c.area, "title": c.title, "requirement": c.description,
+                        "status": status, "weight": c.weight, "evidence": ev, "owner": owner})
+        if status == "pass" and not ev:
+            unevidenced.append(c.control_id)
+        if status != "pass":
+            days = c.remediation_days
+            due = (base + timedelta(days=days)).isoformat() if base else f"within {days} days of audit"
             remediation.append({
-                "control_id": c.control_id,
-                "area": c.area,
-                "title": c.title,
-                "current_status": status,
-                "owner": owners.get(c.control_id, c.default_owner),
-                "target_due_date": due,
-                "priority": "high" if status == "fail" and c.weight >= 2 else "medium",
-            })
+                "control_id": c.control_id, "area": c.area,
+                "finding": f"{c.control_id} reported {json.dumps(controls_state[c.control_id])}; requirement: {c.description}",
+                "fix": f"bring '{c.title}' to pass and record evidence under evidence.{c.control_id}",
+                "current_status": status, "owner": owner, "target_due": due,
+                "priority": "high" if status == "fail" and c.weight >= 2 else "medium"})
+    for cid in unevidenced:
+        r = next(x for x in results if x["control_id"] == cid)
+        remediation.append({
+            "control_id": cid, "area": r["area"],
+            "finding": f"{cid} is marked pass with no evidence string",
+            "fix": f"add evidence.{cid}: a link or document id with a date (an auditor will ask for it)",
+            "current_status": "unevidenced", "owner": r["owner"],
+            "target_due": "before the next audit", "priority": "medium"})
+    for cid in not_assessed:
+        r = next(x for x in results if x["control_id"] == cid)
+        remediation.append({
+            "control_id": cid, "area": r["area"], "finding": f"{cid} was not in the input",
+            "fix": f"assess it and add controls.{cid}: true|false|\"partial\"",
+            "current_status": "not assessed", "owner": r["owner"],
+            "target_due": "before the score is relied on", "priority": "medium"})
 
-    score = round((earned_weight / total_weight) * 100) if total_weight else 0
-    area_scores = {
-        area: round((d["earned"] / d["max"]) * 100) if d["max"] else 0
-        for area, d in area_totals.items()
-    }
-
+    assessed = len(CONTROL_CATALOG) - len(not_assessed)
+    score = round(earned_w / max_w * 100) if max_w else None
+    withheld = assessed < len(CONTROL_CATALOG) / 2
+    area_scores = {k: (round(v["earned"] / v["max"] * 100) if v["max"] else None) for k, v in area.items()}
+    order = {"high": 0, "medium": 1}
+    remediation.sort(key=lambda r: (order[r["priority"]], r["control_id"]))
     return {
-        "as_of": state.get("as_of", ""),
-        "scope": state.get("scope", ""),
-        "auditor": state.get("auditor", ""),
-        "overall_score": score,
-        "area_scores": area_scores,
-        "area_breakdown": area_totals,
-        "controls": results,
-        "remediation_plan": sorted(remediation,
-                                  key=lambda r: (0 if r["priority"] == "high" else 1,
-                                                 r["target_due_date"])),
+        "as_of": state.get("as_of", ""), "scope": state.get("scope", ""), "auditor": state.get("auditor", ""),
+        "read": {"controls_in_catalog": len(CONTROL_CATALOG), "controls_assessed": assessed,
+                 "not_assessed": not_assessed, "unrecognized_ids": unknown, "passes_without_evidence": unevidenced},
+        "overall_score": None if withheld else score,
+        "score_basis": ("withheld: fewer than half the controls were assessed" if withheld else
+                        f"weighted pass/partial/fail over {assessed} assessed control(s); internal heuristic"),
+        "area_scores": area_scores, "area_breakdown": area, "controls": results,
+        "remediation_plan": remediation,
+        "next_actions": [f"{r['control_id']}: {r['fix']}" for r in remediation[:3]],
+        "verdict": f"FIX {len(remediation)} finding(s)" if remediation else "PASS",
     }
 
 
-def render_markdown(report: dict[str, Any]) -> str:
-    lines = []
-    lines.append(f"# Data Governance Audit — {report['scope'] or '(no scope)'}")
-    lines.append(f"_as of {report['as_of']} | auditor: {report['auditor'] or '(unspecified)'}_\n")
-    lines.append(f"## Overall score: **{report['overall_score']}/100**\n")
-    lines.append("## Area scores")
-    lines.append("| Area | Score | Pass | Partial | Fail |")
-    lines.append("|------|-------|------|---------|------|")
-    for area, score in report["area_scores"].items():
-        b = report["area_breakdown"][area]
-        lines.append(f"| {area} | {score}/100 | {b['pass']} | {b['partial']} | {b['fail']} |")
-    lines.append("")
-    lines.append("## Control results")
-    lines.append("| Control | Area | Status | Owner |")
-    lines.append("|---------|------|--------|-------|")
-    for c in report["controls"]:
-        status_icon = {"pass": "PASS", "partial": "PARTIAL", "fail": "FAIL"}[c["status"]]
-        lines.append(f"| {c['control_id']} — {c['title']} | {c['area']} | {status_icon} | {c['owner']} |")
-    lines.append("")
-    if report["remediation_plan"]:
-        lines.append("## Remediation plan")
-        lines.append("| Priority | Control | Owner | Due |")
-        lines.append("|----------|---------|-------|-----|")
-        for r in report["remediation_plan"]:
-            lines.append(
-                f"| {r['priority']} | {r['control_id']} — {r['title']} | "
-                f"{r['owner']} | {r['target_due_date']} |"
-            )
-    return "\n".join(lines)
-
-
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Audit a data governance program against DAMA-DMBOK-aligned controls",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--input", required=True, help="JSON file with governance state")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
+def render_text(rep: dict[str, Any]) -> str:
+    rd = rep["read"]
+    L = [f"# Data governance audit - {rep['scope'] or '(no scope given)'}",
+         f"as of {rep['as_of'] or 'not given'} | auditor: {rep['auditor'] or 'not given'}",
+         f"Read: {rd['controls_assessed']}/{rd['controls_in_catalog']} controls assessed."]
+    if rd["unrecognized_ids"]:
+        L.append("Ignored unrecognized control ids: " + ", ".join(rd["unrecognized_ids"]))
+    sc = f"{rep['overall_score']}/100" if rep["overall_score"] is not None else "not shown"
+    L += [f"Score: {sc} ({rep['score_basis']})", "",
+          "| Area | Score | Pass | Partial | Fail | Not assessed |", "|---|---|---|---|---|---|"]
+    for k, v in rep["area_breakdown"].items():
+        s = rep["area_scores"][k]
+        L.append(f"| {k} | {'-' if s is None else str(s) + '/100'} | {v['pass']} | {v['partial']} | {v['fail']} | {v['not_assessed']} |")
+    if rep["remediation_plan"]:
+        L += ["", "## Findings and fixes", "| Priority | Owner | Due | Finding | Fix |", "|---|---|---|---|---|"]
+        for r in rep["remediation_plan"]:
+            L.append(f"| {r['priority']} | {r['owner']} | {r['target_due']} | {r['finding']} | {r['fix']} |")
+        L += ["", "## Next actions"] + [f"{i}. {a}" for i, a in enumerate(rep["next_actions"], 1)]
+    L += ["", rep["verdict"]]
+    return "\n".join(L)
 
 
 def main() -> int:
-    args = parse_args()
+    p = argparse.ArgumentParser(description="Audit a data governance program against 29 DAMA-DMBOK-aligned controls (stdlib only).",
+                                epilog="Exit codes: 0 clean, 1 findings, 2 unusable input.")
+    p.add_argument("input", nargs="?", help="JSON file, or - for stdin")
+    p.add_argument("--input", dest="input_opt", help="JSON file (same as the positional argument)")
+    p.add_argument("--format", choices=["text", "json", "markdown"], default="text",
+                   help="text (default; markdown is an alias) or json")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output", help="write the report here instead of stdout")
+    p.add_argument("--list-controls", action="store_true", help="print every control id and exit")
+    a = p.parse_args()
+    if a.list_controls:
+        for c in CONTROL_CATALOG:
+            print(f"{c.control_id}  [{c.area}, weight {c.weight}]  {c.title}")
+        return 0
+    src = a.input_opt or a.input
+    if not src:
+        print("error: no input file given (pass a path, --input PATH or - for stdin)", file=sys.stderr)
+        return 2
     try:
-        state = json.loads(Path(args.input).read_text(encoding="utf-8"))
+        text = sys.stdin.read() if src == "-" else Path(src).read_text(encoding="utf-8")
+        state = json.loads(text)
+        if not isinstance(state, dict):
+            raise InputError(f"top level must be a JSON object, got {type(state).__name__}")
+        rep = audit(state)
     except OSError as e:
         print(f"error: cannot read input: {e}", file=sys.stderr)
         return 2
-    except json.JSONDecodeError as e:
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
         print(f"error: invalid JSON: {e}", file=sys.stderr)
         return 2
-
-    report = audit(state)
-    out = render_markdown(report) if args.format == "markdown" else json.dumps(report, indent=2)
-
-    if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
-        print(f"wrote {args.output}", file=sys.stderr)
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    out = json.dumps(rep, indent=2) if (a.json or a.format == "json") else render_text(rep)
+    if a.output:
+        Path(a.output).write_text(out + "\n", encoding="utf-8")
+        print(f"wrote {a.output}", file=sys.stderr)
     else:
         print(out)
-    return 0
+    return 1 if rep["remediation_plan"] else 0
 
 
 if __name__ == "__main__":

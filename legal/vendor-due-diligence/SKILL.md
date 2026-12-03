@@ -1,8 +1,9 @@
 ---
 name: vendor-due-diligence
 description: >
-  Assess IT vendors and third-party partners with multi-factor risk scoring
-  and regulatory compliance checklists. Use when evaluating technology vendors.
+  Score IT vendors and third-party partners across six risk dimensions from questionnaire JSON,
+  list gaps with a fix each, and compare vendors side by side. Use when onboarding, renewing or
+  choosing a technology vendor, or when a questionnaire has come back and you need a go/no-go with evidence.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -43,35 +44,62 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
+Input is a JSON file: `vendor_name`, `service_description`, and one object per dimension
+(`financial`, `operational`, `compliance`, `security`, `reputational`, `strategic`). Field names, types and
+allowed values are in the samples `assets/sample_vendor_sound.json` and `assets/flawed_vendor.json`.
+Absent fields are reported as missing, never scored. A dimension with under 60% of its fields answered is
+"not assessed" and left out of the composite. Scores (1 low risk to 5 critical) and thresholds are internal
+heuristics, not an external benchmark.
+
 ### 1. Vendor Risk Scorer (`scripts/vendor_risk_scorer.py`)
 
-Scores a vendor across 6 risk dimensions based on questionnaire responses. Calculates weighted composite score with 2x multiplier for critical services. Generates risk heat map and overall recommendation.
-
 ```bash
-# Score a vendor from questionnaire responses
-python scripts/vendor_risk_scorer.py vendor_responses.json
-
-# JSON output for dashboards
-python scripts/vendor_risk_scorer.py vendor_responses.json --json
-
-# Flag as critical service (2x weight on security + compliance)
-python scripts/vendor_risk_scorer.py vendor_responses.json --critical
+python3 scripts/vendor_risk_scorer.py assets/flawed_vendor.json
+python3 scripts/vendor_risk_scorer.py assets/sample_vendor_sound.json --critical   # 2x security + compliance
+python3 scripts/vendor_risk_scorer.py assets/flawed_vendor.json --format json      # --json is an alias
 ```
+
+Real output (excerpt):
+
+```
+FIX 28 issues -- QuickByte Startup: Critical Risk (5.00/5)
+
+Service:   Customer data analytics
+Weighting: standard
+Read:      6/6 dimensions scored
+Decision:  Reject or Require Remediation
+Basis:     internal heuristic scoring; 1=low risk, 5=critical risk
+
+...
+  [BLOCKER] operational.disaster_recovery_plan = false: No disaster recovery plan
+      fix: Require a documented DR plan with RTO/RPO before signature
+  [BLOCKER] compliance.breach_history = true: Prior compliance breach on record
+      fix: Obtain the incident report, root cause and remediation evidence before proceeding
+  [MAJOR] operational.business_continuity_tested = false: Business continuity plan not tested
+      fix: Request the latest BCP test report; contract for an annual test
+```
+
+Every gap quotes the field and value read, has a severity (blocker, major, minor) and a concrete fix; the three
+highest-impact fixes are repeated under NEXT ACTIONS.
 
 ### 2. Vendor Comparison (`scripts/vendor_comparison.py`)
 
-Takes multiple vendor risk assessment JSONs and generates a side-by-side comparison matrix. Ranks vendors by composite score and recommends preferred vendor with rationale.
-
 ```bash
-# Compare two vendors
-python scripts/vendor_comparison.py vendor_a.json vendor_b.json
-
-# Compare multiple vendors with JSON output
-python scripts/vendor_comparison.py vendor_a.json vendor_b.json vendor_c.json --json
-
-# Compare with critical service weighting
-python scripts/vendor_comparison.py vendor_a.json vendor_b.json --critical
+python3 scripts/vendor_comparison.py assets/sample_vendor_sound.json assets/mid_vendor.json
+python3 scripts/vendor_comparison.py assets/sample_vendor_sound.json assets/flawed_vendor.json --critical --format json
 ```
+
+Takes two or more raw questionnaire files (same engine as the scorer) or files whose dimensions carry a
+`score` of 1-5. Vendors are ranked on dimensions every vendor has scored; excluded dimensions are listed.
+Composites within 0.25 of each other are a tie and no preferred vendor is named (heuristic).
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Scorer: no blocker/major gap, composite 2.5 or lower, all six dimensions scored. Comparison: clear preferred vendor, no blocker/major gap in the ranking, nothing excluded |
+| 1 | Findings: blocker/major gaps, composite above 2.5, dimensions not assessed, or (comparison) a tie |
+| 2 | Unusable input: missing/empty/non-JSON file, wrong type or value (for example `"mfa_enforced": "yes"`), no dimension answered, fewer than two files, duplicate vendor names. One-line `BLOCKED: ...` on stderr |
 
 ## Reference Guides
 
@@ -128,7 +156,8 @@ python scripts/vendor_comparison.py vendor_a.json vendor_b.json --critical
 |---------|-------|----------|
 | All dimensions score 1 (Low Risk) | Vendor self-reported optimistically on questionnaire | Cross-reference with SOC 2 reports, pen test results, and financial filings; adjust scores based on evidence |
 | Composite score doesn't reflect known security issues | Security dimension not weighted for critical service | Re-run with `--critical` flag to apply 2x multiplier on security and compliance dimensions |
-| Comparison matrix shows all vendors tied | Scoring inputs are too similar or too coarse | Request more granular data; use the 5-level scoring criteria from the risk framework to differentiate |
+| Comparison reports a tie | Composites within 0.25 | Decide on gaps, evidence quality and price; request more granular data |
+| Dimension shows "not assessed" | Under 60% of its fields answered | Fill the fields listed under MISSING and re-run |
 | Regulatory checklist seems incomplete for your industry | Only 8 frameworks are pre-built | Customize checklists by adding industry-specific requirements as additional items |
 | Vendor refuses to complete questionnaire | Vendor sees assessment as overly burdensome | Share only the dimensions relevant to their service scope; offer to accept SOC 2/ISO 27001 reports as partial substitutes |
 | Risk score changed dramatically between quarters | Major event occurred (breach, M&A, leadership change) | This is expected behavior; document the trigger event and follow the event-triggered review process |
@@ -137,11 +166,11 @@ python scripts/vendor_comparison.py vendor_a.json vendor_b.json --critical
 
 - **Assessment Completeness**: 100% of vendor assessments cover all 6 risk dimensions with evidence-backed scores
 - **Timeline Adherence**: Three-phase assessment completed within 20 business days for 90% of evaluations
-- **Risk Prediction Accuracy**: Vendors flagged as High/Critical risk experience 3x more incidents than Low risk vendors over 12 months
+- **Risk Prediction (to measure, no published figure)**: Track incidents per risk band over 12 months in your own portfolio to check the scoring against outcomes
 - **Regulatory Coverage**: All applicable regulatory checklists completed with zero missed frameworks for 95% of assessments
-- **Comparison Consistency**: Vendor comparison rankings remain stable when re-scored by different assessors (inter-rater reliability > 85%)
+- **Comparison Consistency**: Vendor comparison rankings remain stable when re-scored by different assessors (target; measure inter-rater agreement yourself)
 - **Monitoring Compliance**: 100% of quarterly reviews completed on schedule with documented findings
-- **Early Warning Detection**: 80%+ of vendor incidents preceded by at least one Early Warning Indicator flagged in monitoring
+- **Early Warning Detection (internal target)**: most vendor incidents preceded by at least one Early Warning Indicator flagged in monitoring
 
 ## Scope & Limitations
 
@@ -168,45 +197,3 @@ python scripts/vendor_comparison.py vendor_a.json vendor_b.json --critical
 | Completing due diligence once and never revisiting | Vendor risk changes over time due to M&A, breaches, market shifts | Implement quarterly monitoring with annual re-assessment per the monitoring framework |
 | Rejecting vendors for a single high-risk dimension without considering mitigations | Eliminates potentially strong vendors with addressable gaps | Use the gap analysis severity classification; require remediation plans for major concerns before final decision |
 | Skipping the comparison matrix for sole-source procurements | Misses opportunity to benchmark the vendor against market standards | Run comparison against industry benchmarks or previous vendor assessments to establish a risk baseline |
-
-## Tool Reference
-
-### `scripts/vendor_risk_scorer.py`
-
-Score a vendor across 6 risk dimensions and generate an overall recommendation.
-
-```
-usage: vendor_risk_scorer.py [-h] [--json] [--critical]
-                              input_file
-
-positional arguments:
-  input_file            Path to JSON file with vendor questionnaire responses
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output results as JSON
-  --critical            Apply 2x weight to security and compliance
-                        dimensions (for critical/essential services)
-```
-
-**Outputs:** 6-dimension risk scores (1-5 each), weighted composite score, risk level classification (Low/Moderate/High/Critical), overall recommendation (Approve/Approve with Conditions/Reject), dimension-level findings, and gap analysis.
-
-### `scripts/vendor_comparison.py`
-
-Compare multiple vendors side-by-side and recommend preferred vendor.
-
-```
-usage: vendor_comparison.py [-h] [--json] [--critical]
-                             input_files [input_files ...]
-
-positional arguments:
-  input_files           Paths to vendor assessment JSON files (minimum 2)
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output results as JSON
-  --critical            Apply 2x weight to security and compliance
-                        dimensions (for critical/essential services)
-```
-
-**Outputs:** Side-by-side comparison matrix, composite score ranking, per-dimension strength/weakness analysis, preferred vendor recommendation with rationale, and risk delta highlights.

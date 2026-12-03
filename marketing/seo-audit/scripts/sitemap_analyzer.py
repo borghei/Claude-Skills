@@ -2,389 +2,227 @@
 """
 XML Sitemap Analyzer
 
-Analyzes XML sitemaps for SEO issues including missing URLs, invalid entries,
-stale lastmod dates, priority misconfigurations, and size violations.
-Supports both sitemap index files and individual sitemaps.
+Checks an XML sitemap (urlset or sitemap index) against the sitemaps.org
+protocol and the Google sitemap guidelines: duplicates, invalid or future
+lastmod dates, invalid changefreq/priority, relative URLs, parameterised URLs,
+http entries on an https site, several hosts in one file, and the 50,000-URL /
+50 MB limits (sitemaps.org protocol). Each finding quotes the entry and gives
+the corrected XML element.
 
 Usage:
-    python sitemap_analyzer.py --sitemap https://example.com/sitemap.xml
-    python sitemap_analyzer.py --file sitemap.xml --json
-    python sitemap_analyzer.py --file sitemap.xml --check-urls
+    python3 sitemap_analyzer.py --file sitemap.xml
+    python3 sitemap_analyzer.py --file sitemap.xml --format json --check-urls
+    python3 sitemap_analyzer.py --sitemap https://example.com/sitemap.xml   (network)
+
+Exit codes: 0 no findings, 1 findings to fix, 2 unusable input (missing file,
+XML that does not parse, or a root that is not <urlset>/<sitemapindex>).
 """
 
 import argparse
 import json
 import re
 import sys
-from datetime import datetime, timedelta
+import xml.etree.ElementTree as ET
+from collections import Counter
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import urlparse
-try:
-    import xml.etree.ElementTree as ET
-    HAS_XML = True
-except ImportError:
-    HAS_XML = False
+from urllib.parse import urlparse, urlunparse
+
+MAX_URLS = 50000
+MAX_BYTES = 50 * 1024 * 1024
+FREQS = ["always", "hourly", "daily", "weekly", "monthly", "yearly", "never"]
 
 
-SITEMAP_NS = {
-    'sm': 'http://www.sitemaps.org/schemas/sitemap/0.9',
-    'xhtml': 'http://www.w3.org/1999/xhtml',
-    'image': 'http://www.google.com/schemas/sitemap-image/1.1',
-}
-
-MAX_URLS_PER_SITEMAP = 50000
-MAX_SIZE_BYTES = 50 * 1024 * 1024  # 50MB uncompressed
+def local(tag):
+    return tag.split("}")[-1]
 
 
-def parse_sitemap_xml(content):
-    """Parse sitemap XML content and extract URLs."""
-    if not HAS_XML:
-        return [], [], "XML parser not available"
-
-    try:
-        root = ET.fromstring(content)
-    except ET.ParseError as e:
-        return [], [], f"XML parse error: {str(e)}"
-
-    tag = root.tag.split('}')[-1] if '}' in root.tag else root.tag
-
-    urls = []
-    sub_sitemaps = []
-
-    if tag == 'sitemapindex':
-        # Sitemap index file
-        for sitemap in root.findall('.//sm:sitemap', SITEMAP_NS):
-            loc = sitemap.find('sm:loc', SITEMAP_NS)
-            lastmod = sitemap.find('sm:lastmod', SITEMAP_NS)
-            if loc is not None and loc.text:
-                sub_sitemaps.append({
-                    "url": loc.text.strip(),
-                    "lastmod": lastmod.text.strip() if lastmod is not None and lastmod.text else None,
-                })
-        # Also try without namespace
-        if not sub_sitemaps:
-            for sitemap in root.findall('.//sitemap'):
-                loc = sitemap.find('loc')
-                lastmod = sitemap.find('lastmod')
-                if loc is not None and loc.text:
-                    sub_sitemaps.append({
-                        "url": loc.text.strip(),
-                        "lastmod": lastmod.text.strip() if lastmod is not None and lastmod.text else None,
-                    })
-
-    elif tag == 'urlset':
-        # Regular sitemap
-        for url_elem in root.findall('.//sm:url', SITEMAP_NS):
-            entry = {}
-            loc = url_elem.find('sm:loc', SITEMAP_NS)
-            lastmod = url_elem.find('sm:lastmod', SITEMAP_NS)
-            changefreq = url_elem.find('sm:changefreq', SITEMAP_NS)
-            priority = url_elem.find('sm:priority', SITEMAP_NS)
-
-            if loc is not None and loc.text:
-                entry["url"] = loc.text.strip()
-                entry["lastmod"] = lastmod.text.strip() if lastmod is not None and lastmod.text else None
-                entry["changefreq"] = changefreq.text.strip() if changefreq is not None and changefreq.text else None
-                entry["priority"] = priority.text.strip() if priority is not None and priority.text else None
-                urls.append(entry)
-
-        # Also try without namespace
-        if not urls:
-            for url_elem in root.findall('.//url'):
-                entry = {}
-                loc = url_elem.find('loc')
-                lastmod = url_elem.find('lastmod')
-                changefreq = url_elem.find('changefreq')
-                priority = url_elem.find('priority')
-
-                if loc is not None and loc.text:
-                    entry["url"] = loc.text.strip()
-                    entry["lastmod"] = lastmod.text.strip() if lastmod is not None and lastmod.text else None
-                    entry["changefreq"] = changefreq.text.strip() if changefreq is not None and changefreq.text else None
-                    entry["priority"] = priority.text.strip() if priority is not None and priority.text else None
-                    urls.append(entry)
-
-    return urls, sub_sitemaps, None
+def child(el, name):
+    for c in el:
+        if local(c.tag) == name:
+            return (c.text or "").strip()
+    return None
 
 
-def parse_date(date_str):
-    """Parse various date formats."""
-    if not date_str:
-        return None
-    formats = [
-        "%Y-%m-%dT%H:%M:%S%z",
-        "%Y-%m-%dT%H:%M:%S",
-        "%Y-%m-%d",
-        "%Y-%m-%dT%H:%M:%SZ",
-    ]
-    # Handle timezone offset without colon
-    date_str = re.sub(r'(\+\d{2}):(\d{2})$', r'\1\2', date_str)
-    for fmt in formats:
+def parse_date(s):
+    s = s.strip()
+    for fmt in ("%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%S.%f%z", "%Y-%m-%dT%H:%M%z", "%Y-%m-%d"):
         try:
-            return datetime.strptime(date_str, fmt)
+            d = datetime.strptime(re.sub(r"Z$", "+00:00", s), fmt)
+            return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
         except ValueError:
             continue
     return None
 
 
-def analyze_urls(urls, content_size=None):
-    """Analyze sitemap URLs for issues."""
-    issues = []
-    stats = {
-        "total_urls": len(urls),
-        "with_lastmod": 0,
-        "with_changefreq": 0,
-        "with_priority": 0,
-        "stale_urls": 0,
-        "duplicate_urls": 0,
-        "domains": set(),
-    }
+def guess_date(s):
+    """Turn a non-W3C date (11/02/2026, 2026/11/02, 02.11.2026) into YYYY-MM-DD when unambiguous."""
+    m = re.match(r"^(\d{4})[/.](\d{1,2})[/.](\d{1,2})", s)
+    if m:
+        return f"{m.group(1)}-{int(m.group(2)):02d}-{int(m.group(3)):02d}"
+    m = re.match(r"^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})", s)
+    if m:
+        a, b, y = int(m.group(1)), int(m.group(2)), m.group(3)
+        if a > 12:
+            return f"{y}-{b:02d}-{a:02d}"
+        if b > 12:
+            return f"{y}-{a:02d}-{b:02d}"
+    return None
 
-    seen_urls = set()
-    now = datetime.now()
-    stale_threshold = now - timedelta(days=365)
 
-    valid_changefreqs = {'always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never'}
-    stale_urls = []
+def analyse(entries, kind, size, today):
+    F = []
 
-    for entry in urls:
-        url = entry.get("url", "")
-        parsed = urlparse(url)
-        stats["domains"].add(parsed.netloc)
+    def add(rule, severity, loc, quote, problem, fix):
+        F.append({"rule": rule, "severity": severity, "loc": loc, "quote": quote, "problem": problem, "fix": fix})
 
-        # Check for duplicates
-        normalized = url.rstrip('/')
-        if normalized in seen_urls:
-            stats["duplicate_urls"] += 1
-            issues.append({
-                "type": "duplicate_url",
-                "severity": "Medium",
-                "url": url,
-                "detail": "Duplicate URL in sitemap",
-            })
-        seen_urls.add(normalized)
-
-        # Check lastmod
-        if entry.get("lastmod"):
-            stats["with_lastmod"] += 1
-            parsed_date = parse_date(entry["lastmod"])
-            if parsed_date:
-                if parsed_date.replace(tzinfo=None) < stale_threshold:
-                    stats["stale_urls"] += 1
-                    stale_urls.append(url)
-            else:
-                issues.append({
-                    "type": "invalid_lastmod",
-                    "severity": "Low",
-                    "url": url,
-                    "detail": f"Invalid date format: {entry['lastmod']}",
-                })
-
-        # Check changefreq
-        if entry.get("changefreq"):
-            stats["with_changefreq"] += 1
-            if entry["changefreq"].lower() not in valid_changefreqs:
-                issues.append({
-                    "type": "invalid_changefreq",
-                    "severity": "Low",
-                    "url": url,
-                    "detail": f"Invalid changefreq: {entry['changefreq']}",
-                })
-
-        # Check priority
-        if entry.get("priority"):
-            stats["with_priority"] += 1
+    tag = "sitemap" if kind == "sitemapindex" else "url"
+    hosts = Counter(urlparse(e["loc"]).netloc.lower() for e in entries if urlparse(e["loc"]).netloc)
+    main_host = hosts.most_common(1)[0][0] if hosts else ""
+    https_site = sum(1 for e in entries if e["loc"].startswith("https://")) >= len(entries) / 2
+    seen = {}
+    for e in entries:
+        loc = e["loc"]
+        p = urlparse(loc)
+        if loc in seen:
+            add("duplicate", "medium", loc, f"<loc>{loc}</loc>", f"listed twice (first at entry {seen[loc]})",
+                f"delete the second <{tag}> block for {loc}")
+        seen.setdefault(loc, e["n"])
+        if not p.scheme:
+            fixed = f"https://{main_host or '[your-domain]'}{loc if loc.startswith('/') else '/' + loc}"
+            add("relative-url", "high", loc, f"<loc>{loc}</loc>", "sitemap URLs must be absolute (sitemaps.org protocol)",
+                f"<loc>{fixed}</loc>")
+            continue
+        if p.netloc.lower() != main_host and len(hosts) > 1:
+            add("other-host", "high", loc, f"<loc>{loc}</loc>", f"host {p.netloc} differs from {main_host}; a sitemap "
+                "may only list URLs on its own host (sitemaps.org protocol)",
+                f"move it to {p.netloc}'s own sitemap, or <loc>{urlunparse(p._replace(netloc=main_host))}</loc>")
+        if https_site and p.scheme == "http":
+            add("http-url", "medium", loc, f"<loc>{loc}</loc>", "http:// entry in an https sitemap",
+                f"<loc>https://{loc.split('://', 1)[1]}</loc>")
+        if p.query and kind == "urlset":
+            add("parameterised-url", "low", loc, f"<loc>{loc}</loc>", "query-string URL; list only canonical URLs",
+                f"<loc>{urlunparse(p._replace(query='', fragment=''))}</loc>  (if that is the canonical)")
+        lm = e.get("lastmod")
+        if lm:
+            d = parse_date(lm)
+            if not d:
+                g = guess_date(lm)
+                add("invalid-lastmod", "low", loc, f"<lastmod>{lm}</lastmod>", "not W3C Datetime (YYYY-MM-DD)",
+                    f"<lastmod>{g}</lastmod>" if g else "<lastmod>[YYYY-MM-DD of the last real change]</lastmod>")
+            elif d.date() > today.date():
+                add("future-lastmod", "medium", loc, f"<lastmod>{lm}</lastmod>", "date is in the future; engines "
+                    "stop trusting lastmod that is wrong", "<lastmod>[YYYY-MM-DD of the last real change]</lastmod>")
+        cf = e.get("changefreq")
+        if cf is not None and cf.lower() not in FREQS:
+            near = next((f for f in FREQS if f.startswith(cf.lower()[:3])), "weekly")
+            add("invalid-changefreq", "low", loc, f"<changefreq>{cf}</changefreq>", f"must be one of {', '.join(FREQS)}",
+                f"<changefreq>{near}</changefreq>  (or delete it: Google ignores changefreq, Google Search Central sitemap docs, 2023)")
+        pr = e.get("priority")
+        if pr is not None:
             try:
-                pval = float(entry["priority"])
-                if pval < 0 or pval > 1:
-                    issues.append({
-                        "type": "invalid_priority",
-                        "severity": "Low",
-                        "url": url,
-                        "detail": f"Priority out of range: {entry['priority']}",
-                    })
+                ok = 0.0 <= float(pr) <= 1.0
             except ValueError:
-                issues.append({
-                    "type": "invalid_priority",
-                    "severity": "Low",
-                    "url": url,
-                    "detail": f"Non-numeric priority: {entry['priority']}",
-                })
-
-        # Check URL format
-        if not url.startswith(('http://', 'https://')):
-            issues.append({
-                "type": "invalid_url",
-                "severity": "High",
-                "url": url,
-                "detail": "URL missing scheme (http/https)",
-            })
-
-        # Check for URL parameters (potential duplicates)
-        if parsed.query:
-            issues.append({
-                "type": "parameterized_url",
-                "severity": "Medium",
-                "url": url,
-                "detail": "URL contains query parameters — verify canonical handling",
-            })
-
-    # Size checks
-    if len(urls) > MAX_URLS_PER_SITEMAP:
-        issues.append({
-            "type": "too_many_urls",
-            "severity": "Critical",
-            "detail": f"Sitemap contains {len(urls)} URLs — max is {MAX_URLS_PER_SITEMAP}",
-        })
-
-    if content_size and content_size > MAX_SIZE_BYTES:
-        issues.append({
-            "type": "file_too_large",
-            "severity": "Critical",
-            "detail": f"Sitemap is {content_size / 1024 / 1024:.1f}MB — max is 50MB",
-        })
-
-    # Coverage checks
-    if stats["with_lastmod"] == 0 and len(urls) > 0:
-        issues.append({
-            "type": "no_lastmod",
-            "severity": "Medium",
-            "detail": "No URLs have lastmod dates — Google uses this for crawl prioritization",
-        })
-    elif stats["with_lastmod"] < len(urls):
-        issues.append({
-            "type": "partial_lastmod",
-            "severity": "Low",
-            "detail": f"Only {stats['with_lastmod']}/{len(urls)} URLs have lastmod dates",
-        })
-
-    if stats["stale_urls"] > 0:
-        issues.append({
-            "type": "stale_content",
-            "severity": "Medium",
-            "detail": f"{stats['stale_urls']} URLs have lastmod dates older than 1 year",
-        })
-
-    # Multiple domains check
-    if len(stats["domains"]) > 1:
-        issues.append({
-            "type": "multiple_domains",
-            "severity": "High",
-            "detail": f"Sitemap contains URLs from {len(stats['domains'])} different domains",
-        })
-
-    stats["domains"] = list(stats["domains"])
-    return stats, issues, stale_urls
+                ok = False
+            if not ok:
+                add("invalid-priority", "low", loc, f"<priority>{pr}</priority>", "must be a number from 0.0 to 1.0",
+                    "<priority>0.5</priority>  (or delete it: Google ignores priority, Google Search Central sitemap docs, 2023)")
+    if len(entries) > MAX_URLS:
+        add("too-many-urls", "critical", "", f"{len(entries)} entries", f"over {MAX_URLS} (sitemaps.org protocol)",
+            f"split into {len(entries) // MAX_URLS + 1} files listed in a <sitemapindex>")
+    if size and size > MAX_BYTES:
+        add("too-large", "critical", "", f"{size / 1048576:.1f} MB", "over 50 MB uncompressed (sitemaps.org protocol)",
+            "split into several files listed in a <sitemapindex>")
+    order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+    F.sort(key=lambda f: order[f["severity"]])
+    return F, hosts
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Analyze XML sitemap for SEO issues"
-    )
-    group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--sitemap", help="URL of sitemap to fetch and analyze")
-    group.add_argument("--file", help="Local XML sitemap file to analyze")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    parser.add_argument(
-        "--check-urls", action="store_true",
-        help="List all URLs found in the sitemap"
-    )
-    args = parser.parse_args()
-
-    content = None
-    content_size = None
+    ap = argparse.ArgumentParser(description="Check an XML sitemap for protocol and SEO problems, with corrected elements.")
+    src = ap.add_mutually_exclusive_group(required=True)
+    src.add_argument("--file", help="Local sitemap XML file")
+    src.add_argument("--sitemap", help="Sitemap URL to fetch (network)")
+    ap.add_argument("--check-urls", action="store_true", help="Also list every URL found")
+    ap.add_argument("--today", help="Date to judge future/stale lastmod against (YYYY-MM-DD, default today)")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="Alias for --format json")
+    args = ap.parse_args()
 
     if args.file:
-        filepath = Path(args.file)
-        if not filepath.exists():
-            print(f"Error: File not found: {filepath}", file=sys.stderr)
-            sys.exit(1)
-        content = filepath.read_text(encoding="utf-8", errors="replace")
-        content_size = filepath.stat().st_size
-    elif args.sitemap:
         try:
-            from urllib.request import urlopen, Request
-            req = Request(args.sitemap, headers={'User-Agent': 'SEO-Audit-Bot/1.0'})
-            resp = urlopen(req, timeout=30)
-            content = resp.read().decode("utf-8", errors="replace")
-            content_size = len(content.encode("utf-8"))
-        except Exception as e:
-            print(f"Error fetching sitemap: {e}", file=sys.stderr)
-            sys.exit(1)
-
-    urls, sub_sitemaps, parse_error = parse_sitemap_xml(content)
-
-    if parse_error:
-        print(f"Error: {parse_error}", file=sys.stderr)
-        sys.exit(1)
-
-    stats, issues, stale_urls = analyze_urls(urls, content_size)
-
-    # Determine sitemap type
-    sitemap_type = "sitemap_index" if sub_sitemaps else "urlset"
-
-    result = {
-        "source": args.file or args.sitemap,
-        "type": sitemap_type,
-        "file_size_bytes": content_size,
-        "stats": stats,
-        "sub_sitemaps": sub_sitemaps if sub_sitemaps else None,
-        "issues": issues,
-        "issue_count": len(issues),
-        "passed": all(i["severity"] not in ("Critical", "High") for i in issues),
-    }
-
-    if args.check_urls:
-        result["all_urls"] = [u["url"] for u in urls]
-
-    if args.json:
-        print(json.dumps(result, indent=2))
+            data = Path(args.file).read_bytes()
+        except OSError as exc:
+            print(f"BLOCKED: cannot read {args.file}: {exc.strerror}", file=sys.stderr)
+            return 2
     else:
-        print(f"\n{'='*60}")
-        print(f"  SITEMAP ANALYSIS")
-        print(f"{'='*60}")
-        print(f"  Source: {args.file or args.sitemap}")
-        print(f"  Type: {sitemap_type}")
-        if content_size:
-            print(f"  File size: {content_size / 1024:.1f} KB")
-
-        if sub_sitemaps:
-            print(f"\n  Sitemap Index: {len(sub_sitemaps)} sub-sitemaps")
-            for sm in sub_sitemaps[:10]:
-                mod = f" (lastmod: {sm['lastmod']})" if sm['lastmod'] else ""
-                print(f"    - {sm['url']}{mod}")
-            if len(sub_sitemaps) > 10:
-                print(f"    ... and {len(sub_sitemaps) - 10} more")
-
-        if urls:
-            print(f"\n  URL Statistics:")
-            print(f"    Total URLs: {stats['total_urls']}")
-            print(f"    With lastmod: {stats['with_lastmod']}")
-            print(f"    With changefreq: {stats['with_changefreq']}")
-            print(f"    With priority: {stats['with_priority']}")
-            print(f"    Duplicates: {stats['duplicate_urls']}")
-            print(f"    Stale (>1 year): {stats['stale_urls']}")
-            print(f"    Domains: {', '.join(stats['domains'])}")
-
-        if issues:
-            print(f"\n  Issues ({len(issues)}):")
-            for issue in issues:
-                url_info = f" — {issue['url']}" if 'url' in issue else ""
-                print(f"    [{issue['severity']}] {issue['type']}: {issue['detail']}{url_info}")
-        else:
-            print(f"\n  No issues found.")
-
-        status = "PASSED" if result["passed"] else "NEEDS ATTENTION"
-        print(f"\n  Overall: {status}")
-
-        if args.check_urls and urls:
-            print(f"\n  All URLs:")
-            for u in urls:
-                mod = f" [{u['lastmod']}]" if u.get('lastmod') else ""
-                print(f"    {u['url']}{mod}")
-
-        print()
+        try:
+            from urllib.request import Request, urlopen
+            data = urlopen(Request(args.sitemap, headers={"User-Agent": "seo-audit-sitemap-analyzer"}), timeout=30).read()
+        except Exception as exc:  # network adapter
+            print(f"BLOCKED: cannot fetch {args.sitemap}: {exc}", file=sys.stderr)
+            return 2
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError as exc:
+        print(f"BLOCKED: {args.file or args.sitemap} is not well-formed XML ({exc})", file=sys.stderr)
+        return 2
+    kind = local(root.tag)
+    if kind not in ("urlset", "sitemapindex"):
+        print(f"BLOCKED: root element is <{kind}>, not <urlset> or <sitemapindex>", file=sys.stderr)
+        return 2
+    item = "url" if kind == "urlset" else "sitemap"
+    entries, missing_loc = [], 0
+    for n, el in enumerate((c for c in root if local(c.tag) == item), 1):
+        loc = child(el, "loc")
+        if not loc:
+            missing_loc += 1
+            continue
+        entries.append({"n": n, "loc": loc, "lastmod": child(el, "lastmod"), "changefreq": child(el, "changefreq"),
+                        "priority": child(el, "priority")})
+    if not entries:
+        print(f"BLOCKED: no <{item}><loc> entries found", file=sys.stderr)
+        return 2
+    today = datetime.strptime(args.today, "%Y-%m-%d").replace(tzinfo=timezone.utc) if args.today \
+        else datetime.now(timezone.utc)
+    F, hosts = analyse(entries, kind, len(data), today)
+    if missing_loc:
+        F.append({"rule": "missing-loc", "severity": "high", "loc": "", "quote": f"{missing_loc} <{item}> without <loc>",
+                  "problem": "entry has no URL", "fix": f"add <loc>[absolute URL]</loc> or delete the empty <{item}>"})
+    with_lm = sum(1 for e in entries if e.get("lastmod"))
+    stale = sum(1 for e in entries if e.get("lastmod") and parse_date(e["lastmod"])
+                and parse_date(e["lastmod"]) < today - timedelta(days=365))
+    verdict = "PASS" if not F else f"FIX {len(F)} issue{'s' if len(F) != 1 else ''}"
+    seen, nxt = set(), []
+    for f in F:
+        if f["rule"] not in seen and len(nxt) < 3:
+            seen.add(f["rule"])
+            nxt.append(f"{f['rule']} ({sum(1 for g in F if g['rule'] == f['rule'])}): {f['fix']}")
+    report = {"verdict": verdict,
+              "read": {"source": args.file or args.sitemap, "type": kind, "entries": len(entries), "bytes": len(data),
+                       "hosts": dict(hosts), "with_lastmod": with_lm, "lastmod_over_1_year": stale},
+              "findings": F, "next_actions": nxt}
+    if args.check_urls:
+        report["urls"] = [e["loc"] for e in entries]
+    if args.json or args.format == "json":
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return 1 if F else 0
+    rd = report["read"]
+    L = [verdict, f"Read {rd['source']}: <{kind}> with {rd['entries']} entries, {rd['bytes'] / 1024:.1f} KB, "
+                  f"hosts: {', '.join(rd['hosts'])}; lastmod on {with_lm}/{len(entries)}"
+                  + (f", {stale} older than a year (info only)" if stale else "")]
+    for i, f in enumerate(F, 1):
+        L.append(f"{i}. [{f['severity']}] {f['rule']}" + (f" {f['loc']}" if f["loc"] else ""))
+        L.append(f"   Found: {f['quote']}")
+        L.append(f"   Why:   {f['problem']}")
+        L.append(f"   Fix:   {f['fix']}")
+    if nxt:
+        L += ["", "Next actions"] + [f"{i}. {a}" for i, a in enumerate(nxt, 1)]
+    if args.check_urls:
+        L += ["", "URLs"] + [f"  {u}" for u in report["urls"]]
+    print("\n".join(L))
+    return 1 if F else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -93,7 +93,7 @@ python3 scripts/design_token_generator.py "#FF6B6B" playful --format text
 
 | Script | Input | Output | Exit codes |
 |--------|-------|--------|------------|
-| `design_token_generator.py` | `brand_color [style] [output]` or `--format text\|json\|css\|scss` | Token system as JSON, CSS, SCSS or a summary | 0 written, 2 bad colour, unknown style or unreadable presets |
+| `design_token_generator.py` | `brand_color` (required) `[style] [output]` or `--format text\|json\|css\|scss` | Token system as JSON, CSS, SCSS or a summary | 0 written, 2 missing or bad colour, unknown style or unreadable presets |
 | `token_contrast_checker.py` | `--tokens file.json\|-`, `--target AA\|AAA`, `--pair FG:BG[:MIN]` (repeatable), `--format text\|json` | Ratio per text pair, failed pairs, suggested primary shade, verdict | 0 all pass, 1 a pair fails, 2 unreadable or incomplete input |
 
 The checker tests five kinds of pair: body text (foreground on background), muted text
@@ -102,6 +102,37 @@ fill), and each semantic label (`contrast` on `base`). All use the normal-text t
 (4.5:1 AA, 7:1 AAA), because button labels and links are normal-size text. `--pair` adds
 any other pair, as `#RRGGBB` or a token path such as `primary.600`. The optional third
 field sets its own minimum, for example 3 for a focus ring or large text.
+
+## Real output and exit codes
+
+```bash
+python3 scripts/token_contrast_checker.py --tokens assets/sample_tokens_flawed.json   # exit 1
+```
+
+```text
+Contrast check, WCAG AA (4.5:1 normal text)
+
+  FAIL  body text      #9CA3AF on #FFFFFF  2.54:1
+  pass  muted text     #6B7280 on #FFFFFF  4.83:1
+  FAIL  link text      #FF6B6B on #FFFFFF  2.78:1
+  FAIL  button label   #FFFFFF on #FF6B6B  2.78:1
+  pass  error label    #111827 on #EF4444  4.71:1
+  pass  info label     #111827 on #3B82F6  4.82:1
+  pass  success label  #111827 on #10B981  6.99:1
+  pass  warning label  #111827 on #F59E0B  8.26:1
+
+Brand colour fails as text/fill. Use primary.700 (#994e4e, 5.91:1) for links and button fills; keep the brand hex for large or decorative use.
+
+Verdict: FAIL (3 of 8 pairs fail)
+```
+
+| Code | Meaning |
+|------|---------|
+| 0 | Generator wrote tokens; checker found every pair passing |
+| 1 | Checker only: at least one pair fails (the output names it and the shade to use) |
+| 2 | Unusable input: missing or malformed brand colour, unknown style, unreadable or incomplete tokens JSON (one-line `error:` on stderr) |
+
+`assets/malformed_tokens.json` exercises the exit-2 path; `assets/contract.json` lists every run.
 
 ## Workflows
 

@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/response_generator.py",
+      "args": [
+        "--category",
+        "dsr",
+        "--sub-type",
+        "acknowledgment",
+        "--var",
+        "requestor_name=Jane Doe",
+        "--var",
+        "request_date=2026-04-10",
+        "--var",
+        "request_type=access",
+        "--var",
+        "ref_number=DSR-2026-0042",
+        "--var",
+        "sender_name=Priya Shah",
+        "--var",
+        "sender_title=Privacy Operations Lead"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/response_generator.py",
+      "args": [
+        "--category",
+        "dsr",
+        "--sub-type",
+        "acknowledgment",
+        "--var",
+        "requestor_name=Jane Doe"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/response_generator.py",
+      "args": [
+        "--category",
+        "dsr",
+        "--sub-type",
+        "acknowledgment",
+        "--var",
+        "requestor_name"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/response_generator.py",
+      "args": [
+        "--category",
+        "dsr",
+        "--sub-type",
+        "acknowledgment",
+        "--var",
+        "requestor_name=Jane Doe",
+        "--var",
+        "request_date=2026-04-10",
+        "--var",
+        "request_type=access",
+        "--var",
+        "ref_number=DSR-2026-0042",
+        "--var",
+        "sender_name=Priya Shah",
+        "--var",
+        "sender_title=Privacy Operations Lead",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/response_generator.py",
+      "args": [
+        "--category",
+        "dsr",
+        "--sub-type",
+        "acknowledgment",
+        "--list"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/escalation_detector.py",
+      "args": [
+        "assets/sound_inquiry.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/escalation_detector.py",
+      "args": [
+        "assets/flawed_inquiry.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/escalation_detector.py",
+      "args": [
+        "assets/malformed_inquiry.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/escalation_detector.py",
+      "args": [
+        "assets/flawed_inquiry.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+model_name: Atlas-S
+is_general_purpose: true
+training_compute_flops: 8.0e24
+obligations:
+  technical_documentation_annex_xi: true
+  training_data_summary_public: true
+  copyright_policy: true
+  information_to_downstream_providers: true
+  code_of_practice_signed: true

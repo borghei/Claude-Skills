@@ -1,0 +1,6 @@
+{"project_title":"Efflux regulation in AMR","duration_years":3,"indirect_rate_pct":55,
+ "personnel":[
+  {"name":"Smith, J","role":"PI","annual_salary_usd":150000,"effort_pct_by_year":[25,25,25],"fringe_pct":28,"justification_present":true},
+  {"name":"Lee, K","role":"Postdoc","annual_salary_usd":65000,"effort_pct_by_year":[100,100,100],"fringe_pct":25,"justification_present":true}],
+ "non_personnel":{"equipment_usd_by_year":[20000,0,0],"supplies_usd_by_year":[40000,40000,40000],
+  "travel_usd_by_year":[4000,4000,4000],"publications_usd_by_year":[0,3000,3000]}}

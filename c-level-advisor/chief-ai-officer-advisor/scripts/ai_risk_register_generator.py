@@ -16,6 +16,11 @@ Usage:
     python3 ai_risk_register_generator.py --input ai_systems.json --framework iso-42001 --format markdown
     python3 ai_risk_register_generator.py --input ai_systems.json --framework eu-ai-act --output register.md
 
+Exit codes: 0 register generated, 2 unusable input (not JSON, no systems, bad field).
+Severity and likelihood come from a fixed catalog: they are starting ratings for the
+owner to re-rate, not an assessment of the system. Framework references are an
+indicative mapping; verify them against the current texts.
+
 Input schema:
 {
   "as_of": "2026-05-27",
@@ -257,7 +262,7 @@ def high_risk_eu_aiact_risks() -> list[Risk]:
                 "Run conformity assessment workflow",
                 "Maintain technical documentation (Annex IV)",
                 "Stand up post-market monitoring",
-                "Define serious-incident reporting path (15 days; immediate for fundamental rights)",
+                "Define serious-incident reporting path (Art. 73: 15 days in general, shorter for death or widespread infringement)",
             ],
             nist_ai_rmf=["Govern 2.1", "Map 1.1"],
             iso_42001=["Clauses 6.1, 8.2"],
@@ -372,48 +377,121 @@ def render_markdown(register: list[dict[str, Any]], framework: str, as_of: str) 
     return "\n".join(lines)
 
 
+ENUM_FIELDS = {
+    "data_sensitivity": {"low", "medium", "high"},
+    "criticality": {"low", "medium", "high"},
+    "deployment": {"planned", "pilot", "production"},
+}
+BOOL_FIELDS = ["pii", "uses_agent_tools", "automated_decision"]
+WATCHED = ["modality", "model_type", "data_sensitivity", "pii", "criticality",
+           "uses_agent_tools", "automated_decision", "annex_iii_category", "deployment"]
+
+
+class InputError(Exception):
+    pass
+
+
+def validate_systems(raw: Any) -> list[dict[str, Any]]:
+    if not isinstance(raw, dict):
+        raise InputError("input must be a JSON object with a 'systems' list")
+    systems = raw.get("systems")
+    if not isinstance(systems, list) or not systems:
+        raise InputError("'systems' must be a non-empty list of AI systems")
+    seen: set[str] = set()
+    for n, sy in enumerate(systems, 1):
+        if not isinstance(sy, dict):
+            raise InputError(f"systems[{n}] must be an object")
+        if not isinstance(sy.get("id"), str) or not sy["id"].strip():
+            raise InputError(f"systems[{n}] needs a non-empty string 'id'")
+        if not isinstance(sy.get("name"), str) or not sy["name"].strip():
+            raise InputError(f"systems[{n}] ({sy['id']}) needs a non-empty string 'name'")
+        if sy["id"] in seen:
+            raise InputError(f"duplicate system id {sy['id']!r}")
+        seen.add(sy["id"])
+        for k, allowed in ENUM_FIELDS.items():
+            v = sy.get(k)
+            if v is not None and (not isinstance(v, str) or v.lower() not in allowed):
+                raise InputError(f"{sy['id']}.{k} = {v!r} is not one of {sorted(allowed)}")
+        for k in BOOL_FIELDS:
+            if sy.get(k) is not None and not isinstance(sy[k], bool):
+                raise InputError(f"{sy['id']}.{k} must be true or false, got {sy[k]!r}")
+        m = sy.get("modality")
+        if m is not None and (not isinstance(m, list) or not all(isinstance(x, str) for x in m)):
+            raise InputError(f"{sy['id']}.modality must be a list of strings")
+    return systems
+
+
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(
-        description="Seed an AI risk register aligned to a chosen framework",
+        description="Seed an AI risk register aligned to a chosen framework. "
+                    "Exit 0 = register generated, 2 = unusable input.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
-    p.add_argument("--input", required=True, help="JSON file with AI systems")
+    p.add_argument("input_pos", nargs="?", metavar="INPUT", help="JSON file with AI systems")
+    p.add_argument("--input", help="JSON file with AI systems")
     p.add_argument("--framework",
                   choices=["nist-ai-rmf", "iso-42001", "eu-ai-act", "all"],
                   default="all")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     p.add_argument("--output", help="Write to file instead of stdout")
     return p.parse_args()
 
 
 def main() -> int:
     args = parse_args()
+    path = args.input or args.input_pos
+    if not path:
+        print("error: give an input JSON file (positional or --input)", file=sys.stderr)
+        return 2
     try:
-        raw = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    except OSError as e:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as e:
         print(f"error: cannot read input: {e}", file=sys.stderr)
         return 2
     except json.JSONDecodeError as e:
         print(f"error: invalid JSON: {e}", file=sys.stderr)
         return 2
+    try:
+        systems = validate_systems(raw)
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
 
-    systems = raw.get("systems", [])
     register = build_register(systems, args.framework)
+    unstated = {sy["id"]: [k for k in WATCHED if sy.get(k) in (None, "", [])] for sy in systems}
+    unstated = {k: v for k, v in unstated.items() if v}
+    verdict = (f"DONE: {len(register)} risk entries for {len(systems)} system(s); "
+               "ratings are catalog defaults for the owner to re-rate")
 
-    if args.format == "markdown":
-        out = render_markdown(register, args.framework, raw.get("as_of", "(no date)"))
-    else:
+    fmt = "json" if args.json else args.format
+    if fmt == "json":
         out = json.dumps({
+            "verdict": verdict,
             "as_of": raw.get("as_of", ""),
             "framework": args.framework,
+            "systems_read": len(systems),
             "total_entries": len(register),
+            "fields_not_stated": unstated,
+            "rating_basis": "fixed catalog defaults, not an assessment of the system",
             "register": register,
         }, indent=2)
+    else:
+        out = render_markdown(register, args.framework, raw.get("as_of", "(no date)"))
+        if unstated:
+            out += "\n## Fields not stated (risks keyed on these were not triggered)\n"
+            out += "\n".join(f"- {k}: {', '.join(v)}" for k, v in unstated.items()) + "\n"
+        out += f"\n{verdict}"
 
     if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
+        try:
+            Path(args.output).write_text(out, encoding="utf-8")
+        except OSError as e:
+            print(f"error: cannot write {args.output}: {e.strerror or e}", file=sys.stderr)
+            return 2
         print(f"wrote {args.output}", file=sys.stderr)
+        print(verdict)
     else:
         print(out)
     return 0

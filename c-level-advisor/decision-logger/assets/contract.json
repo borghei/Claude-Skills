@@ -1,0 +1,14 @@
+{"schema": 1, "runs": [
+ {"tool": "scripts/decision_tracker.py", "args": ["assets/sample_decisions.json"], "exit": 0},
+ {"tool": "scripts/decision_tracker.py", "args": ["assets/flawed_decisions.json"], "exit": 1},
+ {"tool": "scripts/decision_tracker.py", "args": ["assets/malformed_decisions.json"], "exit": 2},
+ {"tool": "scripts/decision_tracker.py", "args": ["assets/flawed_decisions.json", "--format", "json"], "exit": 1, "json": true},
+ {"tool": "scripts/decision_quality_scorer.py", "args": ["assets/sample_assessments.json"], "exit": 0},
+ {"tool": "scripts/decision_quality_scorer.py", "args": ["assets/flawed_assessments.json"], "exit": 1},
+ {"tool": "scripts/decision_quality_scorer.py", "args": ["assets/malformed_assessments.json"], "exit": 2},
+ {"tool": "scripts/decision_quality_scorer.py", "args": ["assets/flawed_assessments.json", "--format", "json"], "exit": 1, "json": true},
+ {"tool": "scripts/decision_tree_builder.py", "args": ["assets/sample_tree.json"], "exit": 0},
+ {"tool": "scripts/decision_tree_builder.py", "args": ["assets/flawed_tree.json"], "exit": 1},
+ {"tool": "scripts/decision_tree_builder.py", "args": ["assets/malformed_tree.json"], "exit": 2},
+ {"tool": "scripts/decision_tree_builder.py", "args": ["assets/flawed_tree.json", "--format", "json"], "exit": 1, "json": true}
+]}

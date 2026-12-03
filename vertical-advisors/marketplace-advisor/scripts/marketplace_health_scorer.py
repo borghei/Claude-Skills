@@ -1,27 +1,20 @@
 #!/usr/bin/env python3
-"""
-Marketplace Health Scorer — score a two-sided marketplace on liquidity, balance,
-take-rate sustainability, repeat rate, and supply density.
+"""Marketplace health check: test one market unit's metrics against heuristic floors.
 
 Usage:
-    python marketplace_health_scorer.py metrics.json
-    python marketplace_health_scorer.py metrics.json --json
+    python3 marketplace_health_scorer.py metrics.json
+    python3 marketplace_health_scorer.py metrics.json --format json
+    python3 marketplace_health_scorer.py --input metrics.json
 
-Input schema (all values per a defined market unit — e.g., a single city / category):
-{
-  "market_unit": "Bay Area food delivery",
-  "active_supply_units": 1200,
-  "active_demand_units": 18000,
-  "transactions_per_period": 45000,
-  "period_days": 30,
-  "fill_rate_pct": 88.0,
-  "search_to_purchase_pct": 12.0,
-  "buyer_repeat_rate_90d_pct": 55.0,
-  "supplier_retention_90d_pct": 78.0,
-  "take_rate_pct": 22.0,
-  "blended_supplier_margin_pct": 12.0,
-  "gmv_per_period": 6800000.00
-}
+Input: a JSON object for ONE market unit (a city or category). Every metric is
+optional; a missing one is reported as not provided and its check is skipped.
+  market_unit (str), active_supply_units, active_demand_units,
+  transactions_per_period, period_days, fill_rate_pct, search_to_purchase_pct,
+  buyer_repeat_rate_90d_pct, supplier_retention_90d_pct, take_rate_pct,
+  blended_supplier_margin_pct, gmv_per_period
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
+All floors below are internal heuristics, not published benchmarks.
 """
 
 import argparse
@@ -29,172 +22,212 @@ import json
 import sys
 from pathlib import Path
 
+NUMERIC = [
+    "active_supply_units", "active_demand_units", "transactions_per_period",
+    "period_days", "fill_rate_pct", "search_to_purchase_pct",
+    "buyer_repeat_rate_90d_pct", "supplier_retention_90d_pct", "take_rate_pct",
+    "blended_supplier_margin_pct", "gmv_per_period",
+]
+PCT = {k for k in NUMERIC if k.endswith("_pct")}
+POSITIVE = {"active_supply_units", "active_demand_units", "period_days"}
 
-def score_dimension(name, value, thresholds, higher_is_better=True):
-    """Score 0-100 against tiered thresholds.
+# (floor, heuristic) values; each is an internal rule of thumb.
+FILL_FLOOR = 75.0
+SEARCH_FLOOR = 5.0
+REPEAT_FLOOR = 40.0
+RETENTION_FLOOR = 60.0
+DENSITY_FLOOR = 10.0        # transactions per supplier per 30 days
+RATIO_LOW, RATIO_HIGH = 2.0, 100.0   # buyers per supplier
+TAKE_MULT = 2.0             # take rate above 2x supplier margin
 
-    thresholds: list of (threshold_value, score) sorted by threshold ascending.
-    """
-    sorted_thresholds = sorted(thresholds, key=lambda t: t[0])
-    if higher_is_better:
-        score = 0
-        for thr, sc in sorted_thresholds:
-            if value >= thr:
-                score = sc
-        return score
+
+class InputError(Exception):
+    pass
+
+
+def load(path_arg):
+    path = Path(path_arg)
+    if not path.is_file():
+        raise InputError(f"file not found: {path}")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise InputError(f"cannot read {path}: {exc}")
+    if not text.strip():
+        raise InputError(f"{path} is empty")
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise InputError(f"invalid JSON in {path}: {exc}")
+    if not isinstance(data, dict):
+        raise InputError("expected a JSON object of marketplace metrics")
+    vals, bad = {}, []
+    for k in NUMERIC:
+        if k not in data or data[k] is None:
+            continue
+        v = data[k]
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            bad.append(f"{k}={v!r} is not a number")
+            continue
+        if k in PCT and not 0 <= v <= 100:
+            bad.append(f"{k}={v} is outside 0-100")
+        elif k in POSITIVE and v <= 0:
+            bad.append(f"{k}={v} must be greater than 0")
+        elif v < 0 and k != "blended_supplier_margin_pct":
+            bad.append(f"{k}={v} must not be negative")
+        else:
+            vals[k] = float(v)
+    if bad:
+        raise InputError("; ".join(bad))
+    if not vals:
+        raise InputError("no recognised metrics found; expected keys such as "
+                         "fill_rate_pct, take_rate_pct, active_supply_units")
+    return str(data.get("market_unit") or "(unspecified)"), vals
+
+
+def check(v):
+    """Return (findings, skipped). Each finding: dimension, severity, value, rule, fix."""
+    f, skipped = [], []
+
+    def add(dim, sev, quote, rule, fix):
+        f.append({"dimension": dim, "severity": sev, "value": quote,
+                  "rule": rule, "fix": fix})
+
+    if "fill_rate_pct" in v:
+        x = v["fill_rate_pct"]
+        if x < FILL_FLOOR:
+            add("liquidity", 3 - (x >= 60), f"fill_rate_pct={x:g}",
+                f"fill rate below {FILL_FLOOR:g}% (heuristic floor)",
+                f"Find the unfilled requests in this unit and recruit supply for them; "
+                f"target {FILL_FLOOR:g}%+ (needs {FILL_FLOOR - x:.1f} more points).")
     else:
-        score = 100
-        for thr, sc in sorted_thresholds:
-            if value > thr:
-                score = sc
-        return score
-
-
-def grade(score):
-    if score >= 80:
-        return "A"
-    if score >= 60:
-        return "B"
-    if score >= 40:
-        return "C"
-    if score >= 20:
-        return "D"
-    return "F"
-
-
-def assess(model):
-    market = model.get("market_unit", "(unspecified)")
-    supply = float(model.get("active_supply_units", 0))
-    demand = float(model.get("active_demand_units", 0))
-    txns = float(model.get("transactions_per_period", 0))
-    period = float(model.get("period_days", 30))
-    fill_rate = float(model.get("fill_rate_pct", 0))
-    search_to_buy = float(model.get("search_to_purchase_pct", 0))
-    repeat = float(model.get("buyer_repeat_rate_90d_pct", 0))
-    supplier_ret = float(model.get("supplier_retention_90d_pct", 0))
-    take = float(model.get("take_rate_pct", 0))
-    supplier_margin = float(model.get("blended_supplier_margin_pct", 0))
-    gmv = float(model.get("gmv_per_period", 0))
-
-    # Liquidity — proxied by transaction density, fill rate, and search-to-purchase
-    liquidity_score = (
-        score_dimension("fill_rate", fill_rate, [(60, 30), (75, 50), (85, 75), (92, 90)])
-        * 0.4
-        + score_dimension("search_to_buy", search_to_buy, [(2, 20), (5, 40), (10, 65), (20, 85), (30, 95)])
-        * 0.6
-    )
-
-    # Demand-supply balance — txns / supply gives utilization signal
-    txn_per_supply = txns / supply if supply > 0 else 0
-    demand_per_supply = demand / supply if supply > 0 else 0
-    balance_score = score_dimension("demand_per_supply", demand_per_supply,
-                                    [(2, 30), (5, 55), (10, 75), (20, 90)])
-    # Penalty if demand-per-supply is so low (over-supply) or so high (under-supply) it suggests imbalance
-    if demand_per_supply > 100:
-        balance_score = min(balance_score, 50)  # severe under-supply
-    if demand_per_supply < 1:
-        balance_score = min(balance_score, 30)
-
-    # Repeat — buyer + supplier retention
-    repeat_score = (repeat + supplier_ret) / 2
-
-    # Supply density — txns per supplier per period
-    txns_per_supplier_per_period = txns / supply if supply > 0 else 0
-    txns_per_supplier_monthly = txns_per_supplier_per_period * (30.0 / period if period > 0 else 1)
-    density_score = score_dimension("txns_per_supplier_monthly", txns_per_supplier_monthly,
-                                    [(2, 25), (10, 50), (30, 75), (75, 90)])
-
-    # Take rate sustainability — depends on supplier margin
-    if supplier_margin <= 0:
-        take_score = 20  # supplier loses money — unsustainable
-    elif take > supplier_margin * 4:
-        take_score = 30  # take rate eats most of supplier margin
-    elif take > supplier_margin * 2:
-        take_score = 55
-    elif take > supplier_margin:
-        take_score = 75
+        skipped.append("fill_rate_pct")
+    if "search_to_purchase_pct" in v:
+        x = v["search_to_purchase_pct"]
+        if x < SEARCH_FLOOR:
+            add("liquidity", 3 - (x >= 2), f"search_to_purchase_pct={x:g}",
+                f"search-to-purchase below {SEARCH_FLOOR:g}% (heuristic floor)",
+                "Check search results for no-result and mismatched queries; add "
+                "supply for the top unmet queries before buying more demand.")
     else:
-        take_score = 90
+        skipped.append("search_to_purchase_pct")
 
-    overall = (liquidity_score + balance_score + repeat_score + density_score + take_score) / 5
+    s, d = v.get("active_supply_units"), v.get("active_demand_units")
+    if s and d:
+        r = d / s
+        if r < RATIO_LOW:
+            add("balance", 2, f"demand/supply={r:.2f} ({d:g}/{s:g})",
+                f"fewer than {RATIO_LOW:g} buyers per supplier suggests oversupply (heuristic)",
+                "Pause supply recruitment in this unit and spend on demand until "
+                f"buyers per supplier reaches {RATIO_LOW:g}+.")
+        elif r > RATIO_HIGH:
+            add("balance", 3, f"demand/supply={r:.1f} ({d:g}/{s:g})",
+                f"more than {RATIO_HIGH:g} buyers per supplier suggests undersupply (heuristic)",
+                "Recruit supply: at the current ratio, "
+                f"{d / RATIO_HIGH - s:.0f}+ more suppliers brings it to {RATIO_HIGH:g}.")
+    else:
+        skipped.append("demand_per_supply (needs active_supply_units and active_demand_units)")
 
-    return {
+    if "buyer_repeat_rate_90d_pct" in v:
+        x = v["buyer_repeat_rate_90d_pct"]
+        if x < REPEAT_FLOOR:
+            add("repeat", 2, f"buyer_repeat_rate_90d_pct={x:g}",
+                f"buyer repeat below {REPEAT_FLOOR:g}% (heuristic floor)",
+                "Interview ten lapsed buyers to separate unmet need from off-platform "
+                "leakage; add a rebook prompt after each completed transaction.")
+    else:
+        skipped.append("buyer_repeat_rate_90d_pct")
+    if "supplier_retention_90d_pct" in v:
+        x = v["supplier_retention_90d_pct"]
+        if x < RETENTION_FLOOR:
+            add("repeat", 2, f"supplier_retention_90d_pct={x:g}",
+                f"supplier retention below {RETENTION_FLOOR:g}% (heuristic floor)",
+                "Call suppliers who left in the last 90 days; the usual causes are "
+                "too few orders and a take rate that leaves no margin.")
+    else:
+        skipped.append("supplier_retention_90d_pct")
+
+    t, p = v.get("transactions_per_period"), v.get("period_days")
+    if t is not None and s and p:
+        m = t / s * 30.0 / p
+        if m < DENSITY_FLOOR:
+            add("density", 2, f"{m:.1f} transactions per supplier per 30 days",
+                f"below {DENSITY_FLOOR:g} per supplier per 30 days (heuristic floor)",
+                "Concentrate demand on fewer suppliers (cap onboarding in this unit) "
+                f"until each averages {DENSITY_FLOOR:g}+ transactions a month.")
+    else:
+        skipped.append("supply_density (needs transactions_per_period, active_supply_units, period_days)")
+
+    if "take_rate_pct" in v and "blended_supplier_margin_pct" in v:
+        tk, mg = v["take_rate_pct"], v["blended_supplier_margin_pct"]
+        if mg <= 0:
+            add("take_rate", 3, f"blended_supplier_margin_pct={mg:g}, take_rate_pct={tk:g}",
+                "suppliers earn no margin after the platform's cut",
+                "Cut the take rate or add fee-free value (payments, demand) before "
+                "recruiting more supply; suppliers at zero margin will leave.")
+        elif tk > mg * TAKE_MULT:
+            add("take_rate", 2, f"take_rate_pct={tk:g} vs supplier margin {mg:g}%",
+                f"take rate above {TAKE_MULT:g}x supplier margin (heuristic)",
+                f"Test a take rate at or under {mg * TAKE_MULT:g}% for new suppliers, or "
+                "tie the higher rate to a service suppliers will pay for.")
+    else:
+        skipped.append("take_rate_sustainability (needs take_rate_pct and blended_supplier_margin_pct)")
+    return f, skipped
+
+
+def build(market, v):
+    findings, skipped = check(v)
+    findings.sort(key=lambda x: -x["severity"])
+    for x in findings:
+        x["severity"] = {3: "high", 2: "medium", 1: "low"}[x["severity"]]
+    out = {
         "market_unit": market,
-        "scores": {
-            "liquidity": round(liquidity_score, 1),
-            "supply_demand_balance": round(balance_score, 1),
-            "repeat_strength": round(repeat_score, 1),
-            "supply_density": round(density_score, 1),
-            "take_rate_sustainability": round(take_score, 1),
-            "overall": round(overall, 1),
-        },
-        "grade": grade(overall),
-        "metrics_used": {
-            "fill_rate_pct": fill_rate,
-            "search_to_purchase_pct": search_to_buy,
-            "demand_per_supply_ratio": round(demand_per_supply, 2),
-            "txns_per_supplier_per_period": round(txns_per_supplier_per_period, 2),
-            "buyer_repeat_rate_90d_pct": repeat,
-            "supplier_retention_90d_pct": supplier_ret,
-            "take_rate_pct": take,
-            "blended_supplier_margin_pct": supplier_margin,
-        },
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue" + ("s" if len(findings) != 1 else ""),
+        "read": {k: v[k] for k in NUMERIC if k in v},
+        "not_provided_or_skipped": skipped,
+        "findings": findings,
+        "next_actions": [x["fix"] for x in findings[:3]],
+        "note": "Floors are internal heuristics for one market unit, not published benchmarks.",
     }
+    if "gmv_per_period" in v and v.get("transactions_per_period"):
+        out["average_order_value"] = round(v["gmv_per_period"] / v["transactions_per_period"], 2)
+    return out
 
 
-def render_human(r):
-    s = r["scores"]
-    lines = [f"Marketplace Health — {r['market_unit']}"]
-    lines.append("=" * 60)
-    lines.append("")
-    lines.append(f"Overall: {s['overall']} (grade: {r['grade']})")
-    lines.append("")
-    lines.append("Per-dimension:")
-    lines.append(f"  Liquidity:                 {s['liquidity']}")
-    lines.append(f"  Supply / demand balance:   {s['supply_demand_balance']}")
-    lines.append(f"  Repeat strength:           {s['repeat_strength']}")
-    lines.append(f"  Supply density:            {s['supply_density']}")
-    lines.append(f"  Take-rate sustainability:  {s['take_rate_sustainability']}")
-    lines.append("")
-    lines.append("Headline diagnoses:")
-    weakest = min(s, key=lambda k: s[k] if k != "overall" else 999)
-    lines.append(f"  Weakest dimension: {weakest} ({s[weakest]})")
-    if s["take_rate_sustainability"] < 50:
-        lines.append("  Take rate likely too high relative to supplier margin — squeezing supplier exit risk.")
-    if s["liquidity"] < 50:
-        lines.append("  Liquidity weak — buyers searching but not converting; supply may be fragmented.")
-    if s["repeat_strength"] < 40:
-        lines.append("  Low repeat — risk of off-platform leakage or unmet need.")
-    if s["supply_density"] < 30:
-        lines.append("  Suppliers transacting too rarely to stay engaged — risk of supplier churn.")
-    if s["supply_demand_balance"] < 30:
-        lines.append("  Supply / demand seriously imbalanced — focus on the constrained side.")
-    return "\n".join(lines)
+def render(r):
+    L = [f"Marketplace health: {r['market_unit']}",
+         f"Read {len(r['read'])} of {len(NUMERIC)} metrics."]
+    if r["not_provided_or_skipped"]:
+        L.append("Not assessed: " + "; ".join(r["not_provided_or_skipped"]))
+    L.append("")
+    for i, x in enumerate(r["findings"], 1):
+        L += [f"{i}. [{x['severity']}] {x['dimension']}: {x['value']}",
+              f"   Rule: {x['rule']}", f"   Fix: {x['fix']}"]
+    if r["next_actions"]:
+        L += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    L += ["", r["note"], r["verdict"]]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Score marketplace health.")
-    parser.add_argument("metrics", help="Path to metrics.json")
-    parser.add_argument("--json", action="store_true", help="JSON output")
-    args = parser.parse_args()
-
-    path = Path(args.metrics)
-    if not path.exists():
-        print(f"Error: file not found: {path}", file=sys.stderr)
-        return 1
-
+    ap = argparse.ArgumentParser(description="Check marketplace health metrics for one market unit.")
+    ap.add_argument("metrics", nargs="?", help="Path to metrics.json")
+    ap.add_argument("--input", dest="input", help="Path to metrics.json (alternative to positional)")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    a = ap.parse_args()
+    src = a.input or a.metrics
+    if not src:
+        print("BLOCKED: no metrics file given", file=sys.stderr)
+        return 2
     try:
-        model = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
-        print(f"Invalid JSON: {exc}", file=sys.stderr)
-        return 1
-
-    result = assess(model)
-    if args.json:
-        print(json.dumps(result, indent=2))
-    else:
-        print(render_human(result))
-    return 0
+        market, vals = load(src)
+    except InputError as exc:
+        print(f"BLOCKED: {exc}", file=sys.stderr)
+        return 2
+    r = build(market, vals)
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else render(r))
+    return 1 if r["findings"] else 0
 
 
 if __name__ == "__main__":

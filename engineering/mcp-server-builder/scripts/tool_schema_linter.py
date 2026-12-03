@@ -92,6 +92,9 @@ def lint_batch(tool: dict) -> list[dict]:
         return []
     props = _properties(tool)
     singular_id_props = [k for k in props if SINGULAR_ID_RE.match(k.lower())]
+    if verb in {"create", "add", "import"}:
+        # create/add take a parent scope (project_id), not the item acted on
+        return []
     if not singular_id_props:
         return []
     return [{
@@ -193,6 +196,63 @@ def lint_tool(tool: dict) -> list[dict]:
     return issues
 
 
+def _first_prop(tool: dict) -> str:
+    props = _properties(tool)
+    return next(iter(props), "id")
+
+
+def fix_for(issue: dict, tool: dict) -> str:
+    """Concrete corrective edit for one finding (names the tool and the property to add)."""
+    name = tool.get("name", "<unnamed>")
+    rule = issue["rule"]
+    msg = issue["message"]
+    if rule == "list-pagination":
+        return (f"In '{name}'.inputSchema.properties add "
+                f'"limit": {{"type": "integer", "maximum": 100, "default": 25}} and '
+                f'"cursor": {{"type": "string"}}; say in the description that it returns next_cursor.')
+    if rule == "destructive-gate":
+        return (f"In '{name}'.inputSchema.properties add "
+                f'"confirm": {{"type": "boolean", "default": false}} (or "dry_run" defaulting to true) '
+                f"and state in the description that the action cannot be undone.")
+    if rule == "batch-friendly":
+        m = re.search(r"takes a single '([^']+)'", msg)
+        p = m.group(1) if m else _first_prop(tool)
+        return (f"Replace '{p}' with \"{p}s\": {{\"type\": \"array\", \"items\": {{\"type\": \"string\"}}, "
+                f"\"maxItems\": 100}} and return per-item results.")
+    if "additionalProperties" in msg:
+        return f"Set \"additionalProperties\": false on '{name}'.inputSchema."
+    if "marks no property as required" in msg:
+        return f"Add \"required\": [\"{_first_prop(tool)}\"] (list every input the call cannot work without) to '{name}'.inputSchema."
+    m = re.search(r"property '([^']+)'", msg)
+    p = m.group(1) if m else _first_prop(tool)
+    return f"Give '{name}'.{p} a concrete \"type\" plus \"enum\", \"pattern\" or nested \"properties\"."
+
+
+def check_shapes(tools: list, strict_props: bool = False) -> None:
+    """Raise ValueError (-> exit 2) when a tool has fields of the wrong JSON type."""
+    for i, t in enumerate(tools):
+        if "name" in t and not isinstance(t["name"], str):
+            raise ValueError(f"Tool [{i}] 'name' is {type(t['name']).__name__}, expected a string")
+        if t.get("description") is not None and not isinstance(t["description"], str):
+            raise ValueError(f"Tool [{i}] 'description' is {type(t['description']).__name__}, expected a string")
+        schema = t.get("inputSchema", t.get("input_schema"))
+        if schema is None:
+            continue
+        if not isinstance(schema, dict):
+            if strict_props:
+                raise ValueError(f"Tool [{i}] 'inputSchema' is {type(schema).__name__}, expected an object")
+            continue
+        props = schema.get("properties")
+        if props is not None and not isinstance(props, dict):
+            raise ValueError(f"Tool [{i}] inputSchema.properties is {type(props).__name__}, expected an object")
+        if "required" in schema and not isinstance(schema["required"], list):
+            raise ValueError(f"Tool [{i}] inputSchema.required is {type(schema['required']).__name__}, expected an array")
+        if strict_props and props:
+            for k, v in props.items():
+                if not isinstance(v, dict):
+                    raise ValueError(f"Tool [{i}] property '{k}' is {type(v).__name__}, expected an object")
+
+
 def load_tools(file_path: str, json_path):
     with open(file_path, "r", encoding="utf-8") as f:
         data = json.load(f)
@@ -212,8 +272,15 @@ def load_tools(file_path: str, json_path):
     if not json_path and isinstance(data, dict) and isinstance(data.get("tools"), list):
         data = data["tools"]  # converter output and scaffolder configs wrap tools in {"tools": [...]}
     if isinstance(data, dict) and "name" in data:
+        check_shapes([data], True)
         return [data]
     if isinstance(data, list):
+        if not data:
+            raise ValueError("No tool definitions found: the tools array is empty")
+        bad = [i for i, t in enumerate(data) if not isinstance(t, dict)]
+        if bad:
+            raise ValueError(f"Tool [{bad[0]}] is {type(data[bad[0]]).__name__}, expected an object")
+        check_shapes(data, True)
         return data
     raise ValueError(f"Expected a tool object or array of tools, got {type(data).__name__}")
 
@@ -229,9 +296,12 @@ def main():
                         help="Dot-separated path to the tools array within the JSON (e.g. 'tools')")
     parser.add_argument("--strict", action="store_true",
                         help="Exit non-zero if any warnings are found (not just on hard failures)")
+    parser.add_argument("--format", choices=["text", "json"], default="text",
+                        help="Output format (default: text)")
     parser.add_argument("--json", action="store_true",
-                        help="Output results as JSON instead of human-readable text")
+                        help="Alias for --format json")
     args = parser.parse_args()
+    args.json = args.json or args.format == "json"
 
     try:
         tools = load_tools(args.file, args.path)
@@ -249,6 +319,8 @@ def main():
 
     for tool in tools:
         issues = lint_tool(tool)
+        for i in issues:
+            i["fix"] = fix_for(i, tool)
         warnings = [i for i in issues if i["severity"] == SEVERITY_WARNING]
         infos = [i for i in issues if i["severity"] == SEVERITY_INFO]
         total_warnings += len(warnings)
@@ -279,10 +351,14 @@ def main():
             for issue in result["issues"]:
                 prefix = {"warning": "W", "info": "I"}.get(issue["severity"], "?")
                 print(f"  {prefix} [{issue['rule']}] {issue['message']}")
+                print(f"      fix: {issue['fix']}")
         print(f"\n{'=' * 60}")
-        print(f"Tools checked: {len(tools)}")
-        print(f"Warnings: {total_warnings}  Info: {total_info}")
-        print("Result: CLEAN" if clean else "Result: SMELLS FOUND")
+        print(f"Tools read: {len(tools)}  Warnings: {total_warnings}  Info: {total_info}")
+        print("(heuristics: name, description and schema based; review intent, not hard rules)")
+        if clean:
+            print(f"PASS {len(tools)} tools, no interaction smells")
+        else:
+            print(f"FIX {total_warnings} warnings, {total_info} info across {len(tools)} tools")
 
     # Warnings drive the exit code; --strict also fails on info.
     failed = total_warnings > 0 or (args.strict and total_info > 0)

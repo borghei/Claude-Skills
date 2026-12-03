@@ -26,7 +26,7 @@ LAYOUT_RE = re.compile(r"^\[layout:\s*([a-z-]+)\]\s*$")
 NOTES_MARKER = "???"
 # Seconds of dead air per slide change: click, look up, re-orient the room.
 TRANSITION_SECONDS = 4.0
-# Speaking rates in words per minute, measured across presentation styles.
+# Speaking rates in words per minute: house heuristics, not a published benchmark.
 RATE_GUIDANCE = {
     "deliberate": 110, "conversational": 130, "brisk": 150, "rushed": 170,
 }
@@ -165,10 +165,20 @@ def output(rows: List[Dict[str, Any]], summary: Dict[str, Any], wpm: int, fmt: s
     if summary["over_target"]:
         print(f"  OVER by  : {clock(abs(summary['delta_seconds']))} - "
               f"cut content, do not speak faster")
+        print(f"  fix      : cut slide {summary['longest_slide']} (the longest, "
+              f"{clock(summary['longest_seconds'])}) or trim its notes")
+        print(f"FIX 1 issue: over target by {clock(abs(summary['delta_seconds']))}")
     else:
         print(f"  under by : {clock(abs(summary['delta_seconds']))}")
+        print("PASS")
     print(f"  longest  : slide {summary['longest_slide']} "
           f"({clock(summary['longest_seconds'])})")
+
+
+def _die(msg: str) -> None:
+    """Report unusable input on one line and exit 2."""
+    print(msg, file=sys.stderr)
+    sys.exit(2)
 
 
 def main() -> None:
@@ -176,35 +186,48 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Extract speaker notes into a timed presentation runsheet.",
         epilog="Speaking rates: " + ", ".join(f"{k}={v}wpm" for k, v in RATE_GUIDANCE.items()))
-    parser.add_argument("--input", required=True, help="path to the markdown deck source")
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="markdown deck source (or use --input)")
+    parser.add_argument("--input", help="path to the markdown deck source")
     parser.add_argument("--wpm", type=int, default=130,
                         help="speaking rate in words per minute (default: 130)")
     parser.add_argument("--target-minutes", type=float, default=15.0,
                         help="intended talk length in minutes (default: 15)")
     parser.add_argument("--format", choices=["text", "json", "markdown"], default="text",
                         help="output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
+    args.input = args.input or args.input_pos
+    if not args.input:
+        print("error: no input given (pass a markdown file)", file=sys.stderr)
+        sys.exit(2)
+    if args.json:
+        args.format = "json"
 
     if args.wpm < 60 or args.wpm > 250:
         print("error: --wpm must be between 60 and 250 to produce a usable estimate",
               file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     try:
-        text = Path(args.input).read_text(encoding="utf-8")
-        slides = parse_slides(text.replace("\r\n", "\n").split("\n"))
+        text = Path(args.input).read_text(encoding="utf-8").replace("\r\n", "\n")
+        if not any(HEADING_RE.match(l.strip()) for l in text.split("\n")):
+            _die("error: not a slide deck - no markdown heading (# Title) found")
+        slides = parse_slides(text.split("\n"))
         if not slides:
-            raise SystemExit("error: no slides found - separate slides with a '---' line")
+            _die("error: no slides found - separate slides with a '---' line")
         rows = estimate(slides, args.wpm)
-        output(rows, analyze(rows, args.target_minutes), args.wpm, args.format)
+        summary = analyze(rows, args.target_minutes)
+        output(rows, summary, args.wpm, args.format)
+        if summary["over_target"]:
+            sys.exit(1)
     except FileNotFoundError:
         print(f"error: input file not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     except SystemExit:
         raise
     except Exception as exc:  # noqa: BLE001 - surface an actionable message
         print(f"error: runsheet generation failed ({type(exc).__name__}: {exc})",
               file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
 
 
 if __name__ == "__main__":

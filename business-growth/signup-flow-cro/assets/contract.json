@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/signup_flow_scorer.py",
+      "args": [
+        "assets/sample_flow.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/signup_flow_scorer.py",
+      "args": [
+        "assets/flawed_flow.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/signup_flow_scorer.py",
+      "args": [
+        "assets/malformed_flow.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/signup_flow_scorer.py",
+      "args": [
+        "assets/flawed_flow.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/signup_field_auditor.py",
+      "args": [
+        "assets/sample_fields.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/signup_field_auditor.py",
+      "args": [
+        "assets/flawed_fields.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/signup_field_auditor.py",
+      "args": [
+        "assets/malformed_fields.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/signup_field_auditor.py",
+      "args": [
+        "assets/flawed_fields.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/cc_requirement_analyzer.py",
+      "args": [
+        "assets/sample_business.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/cc_requirement_analyzer.py",
+      "args": [
+        "assets/flawed_business.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/cc_requirement_analyzer.py",
+      "args": [
+        "assets/malformed_business.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/cc_requirement_analyzer.py",
+      "args": [
+        "assets/flawed_business.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/signup_flow_scorer.py",
+      "args": [
+        "assets/empty_flow.json"
+      ],
+      "exit": 2
+    }
+  ]
+}

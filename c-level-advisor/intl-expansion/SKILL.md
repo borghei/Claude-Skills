@@ -191,13 +191,13 @@ Stage 4: Regional Hub ($2M+ ARR)
 
 ### Product Localization
 
-| Layer | Must Have | Nice to Have | Cost Impact |
+| Layer | Must Have | Nice to Have | Cost Impact (rough planning heuristic) |
 |-------|----------|-------------|-------------|
-| Language (UI) | Full translation of core product | Marketing site in local language | $20-50K initial |
-| Currency | Display and charge in local currency | Multi-currency invoicing | $10-30K engineering |
-| Payment methods | Credit card + local preferred method | All local payment methods | $5-20K per method |
-| Data formats | Date, time, number, address | Local units (km, kg, etc.) | $5-15K engineering |
-| Data residency | If legally required | If customer-required | $50-200K infrastructure |
+| Language (UI) | Full translation of core product | Marketing site in local language | $20-50K initial (heuristic) |
+| Currency | Display and charge in local currency | Multi-currency invoicing | $10-30K engineering (heuristic) |
+| Payment methods | Credit card + local preferred method | All local payment methods | $5-20K per method (heuristic) |
+| Data formats | Date, time, number, address | Local units (km, kg, etc.) | $5-15K engineering (heuristic) |
+| Data residency | If legally required | If customer-required | $50-200K infrastructure (heuristic) |
 | Cultural adaptation | Avoid cultural missteps | Full cultural optimization | Variable |
 
 ### GTM Localization
@@ -326,14 +326,14 @@ START: Expanding to new region
 
 ### Exit Criteria
 
-If these are not met within 12 months, evaluate exit:
+If these are not met within 12 months, evaluate exit. All thresholds below are illustrative heuristics of this skill, not external benchmarks; set your own from your deal size and margin.
 
 | Metric | Minimum Threshold |
 |--------|-------------------|
-| Pipeline generated | $500K+ |
-| Revenue closed | $200K+ ARR |
-| Customer satisfaction | NPS > 20 in market |
-| Cost of entry | < 3x first-year revenue |
+| Pipeline generated | $500K+ (heuristic) |
+| Revenue closed | $200K+ ARR (heuristic) |
+| Customer satisfaction | NPS > 20 in market (heuristic) |
+| Cost of entry | < 3x first-year revenue (heuristic) |
 
 ---
 
@@ -431,8 +431,43 @@ If these are not met within 12 months, evaluate exit:
 
 ## Python Tools
 
-| Tool | Purpose | Usage |
-|------|---------|-------|
-| `scripts/market_readiness_scorer.py` | Score and rank target markets using the 6-factor weighted framework | `python scripts/market_readiness_scorer.py --market "Germany" --market-size 4 --competition 3 --regulatory 2 --cultural-distance 3 --traction 4 --operational 3 --json` |
-| `scripts/localization_checklist.py` | Generate a phased localization checklist for a target market | `python scripts/localization_checklist.py --market "Japan" --product-type saas --current-languages en --json` |
-| `scripts/regulatory_mapper.py` | Map regulatory requirements by region including data privacy, tax, and employment law | `python scripts/regulatory_mapper.py --region eu --industry saas --data-processing yes --json` |
+Standard library only, no network. Each tool reads your input (a JSON/CSV file or flags), never built-in data, and prints a verdict line first.
+
+| Tool | Input | What it does |
+|------|-------|--------------|
+| `scripts/market_readiness_scorer.py` | JSON/CSV of markets with six 1-5 scores (or flags for one market) | Weighted score, ranking, GO / CONDITIONAL / NO GO verdict, and a fix for every factor scored 1-2. Weights and cut-offs are an internal heuristic. |
+| `scripts/localization_checklist.py` | JSON of your current state (languages, currencies, payment methods, ARR, flags) | Compares it with the market profile and lists open must-haves with the action; unstated items show as not confirmed. Markets with a profile: `--list-markets`. |
+| `scripts/regulatory_mapper.py` | JSON of what you do in the region and which controls exist | Lists the data-privacy, tax, employment and industry obligations your situation triggers, confirmed or not, with a fix per gap. Regions: eu, uk, apac, latam. |
+
+```bash
+python3 scripts/market_readiness_scorer.py assets/sample_markets.json
+python3 scripts/market_readiness_scorer.py assets/flawed_markets.json --format json
+python3 scripts/localization_checklist.py assets/flawed_readiness.json
+python3 scripts/localization_checklist.py --market Japan --current-languages en --arr-from-market 300000
+python3 scripts/regulatory_mapper.py assets/flawed_position.json
+python3 scripts/regulatory_mapper.py --region eu --industry saas --data-processing yes
+```
+
+Real output (`python3 scripts/market_readiness_scorer.py assets/flawed_markets.json`, excerpt):
+
+```
+FIX 6 issue(s): 2 of 2 market(s) not clear to proceed
+Read: 2 market(s), 6 factors each (weights and cut-offs are an internal heuristic of this skill)
+
+   Existing traction                          4/5 [####.] w=0.1
+   Operational complexity (5 = easy)          3/5 [###..] w=0.1
+   [!] regulatory = 2 (heavy, significant compliance investment); evidence: none supplied
+       Fix: Run `python3 scripts/regulatory_mapper.py` for the region and get a counsel memo on licensing and data residency in Germany before any spend.
+```
+
+Input examples are in `assets/` (`sample_*` pass, `flawed_*` have findings, `malformed_*` are rejected). Each tool's `--help` shows the JSON keys.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: every market is GO/STRONG GO with no factor at 1-2; every must-have or obligation confirmed |
+| 1 | Findings to act on (open or unconfirmed items, CONDITIONAL / NO GO markets) |
+| 2 | Unusable input: missing or unreadable file, bad JSON/CSV, out-of-range score, unknown market or region (one-line message on stderr) |
+
+All tools accept `--format text|json` (`--json` is an alias). Dollar figures in the entry-mode table, the localization cost table, the exit-criteria table and the graduation-path thresholds ($200K EOR, $500K entity) are heuristics of this skill, not external benchmarks; penalties and tax rates in `regulatory_mapper.py` are statutory figures as understood at 2026-12 and must be verified with local counsel.

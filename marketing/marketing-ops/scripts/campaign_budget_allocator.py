@@ -1,182 +1,236 @@
 #!/usr/bin/env python3
-"""Campaign Budget Allocator - Allocate marketing budget across campaigns and channels.
+"""Campaign Budget Allocator - split a total budget across campaigns, respecting min/max.
 
-Distributes a total budget across campaigns based on priority, historical
-performance, and strategic objectives.
+Reads a JSON list of campaigns (or {"campaigns": [...], "budget": N}). Scoring weights are
+internal heuristics. Projections assume linear scaling of the campaign's own historical ROAS
+and CPL, which real channels do not keep (diminishing returns).
 
 Usage:
     python campaign_budget_allocator.py campaigns.json --budget 100000
-    python campaign_budget_allocator.py campaigns.json --budget 100000 --json
-    python campaign_budget_allocator.py --demo
+    python campaign_budget_allocator.py campaigns.json --strategy performance --format json
+    python campaign_budget_allocator.py --demo            # labelled DEMO DATA
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 """
 
 import argparse
 import json
 import sys
 
-
 PRIORITY_WEIGHTS = {"critical": 4, "high": 3, "medium": 2, "low": 1}
 OBJECTIVE_WEIGHTS = {"revenue": 3, "pipeline": 2.5, "leads": 2, "awareness": 1.5, "retention": 1.5}
+ROAS_OBJECTIVES = {"revenue", "pipeline", "leads"}  # objectives where ROAS < 1 is a loss
+CONCENTRATION_LIMIT = 0.5  # heuristic, applied only with 3+ campaigns
 
 
-def allocate_budget(campaigns, total_budget, strategy="balanced"):
-    """Allocate budget across campaigns."""
-    if not campaigns:
-        return {"error": "No campaigns provided"}
+class Unusable(Exception):
+    pass
 
-    # Calculate priority scores
-    for camp in campaigns:
-        priority = camp.get("priority", "medium")
-        historical_roas = camp.get("historical_roas", 1.0)
-        objective = camp.get("objective", "leads")
-        strategic_importance = camp.get("strategic_importance", 5)
 
-        # Composite score
-        priority_score = PRIORITY_WEIGHTS.get(priority, 2)
-        objective_score = OBJECTIVE_WEIGHTS.get(objective, 2)
-        performance_score = min(5, historical_roas)  # Cap at 5
+def num(c, field, label, minimum=0):
+    v = c.get(field)
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v < minimum:
+        raise Unusable(f"campaign '{label}': '{field}' must be a number >= {minimum}, got {json.dumps(v)}")
+    return v
 
-        if strategy == "performance":
-            # Weight heavily toward historical performance
-            camp["_score"] = performance_score * 3 + priority_score + objective_score
-        elif strategy == "strategic":
-            # Weight toward strategic importance
-            camp["_score"] = strategic_importance * 2 + priority_score * 2 + objective_score
-        else:  # balanced
-            camp["_score"] = priority_score * 2 + performance_score * 1.5 + objective_score + strategic_importance * 0.5
 
-    # Normalize scores to get allocation percentages
-    total_score = sum(c["_score"] for c in campaigns)
+def parse(data, budget_arg, strategy):
+    camps = data if isinstance(data, list) else (data.get("campaigns") if isinstance(data, dict) else None)
+    if not isinstance(camps, list) or not camps:
+        raise Unusable('expected a non-empty JSON list of campaigns (or {"campaigns": [...], "budget": N})')
+    budget = budget_arg if budget_arg is not None else (data.get("budget") if isinstance(data, dict) else None)
+    if isinstance(budget, bool) or not isinstance(budget, (int, float)) or budget <= 0:
+        raise Unusable("a total budget > 0 is required: pass --budget N or set \"budget\" in the file")
+    for i, c in enumerate(camps, 1):
+        if not isinstance(c, dict) or not str(c.get("name", "")).strip():
+            raise Unusable(f"campaign #{i} needs a non-empty 'name'")
+        n = c["name"]
+        if c.get("priority") not in PRIORITY_WEIGHTS:
+            raise Unusable(f"campaign '{n}': 'priority' must be one of {sorted(PRIORITY_WEIGHTS)}, got {json.dumps(c.get('priority'))}")
+        if c.get("objective") not in OBJECTIVE_WEIGHTS:
+            raise Unusable(f"campaign '{n}': 'objective' must be one of {sorted(OBJECTIVE_WEIGHTS)}, got {json.dumps(c.get('objective'))}")
+        num(c, "historical_roas", n)
+        if strategy != "performance":
+            num(c, "strategic_importance", n)
+        if c.get("historical_cpl") is not None:
+            num(c, "historical_cpl", n, 0.01)
+        for f in ("min_budget", "max_budget"):
+            if c.get(f) is not None:
+                num(c, f, n)
+        if c.get("max_budget") is not None and c.get("min_budget", 0) > c["max_budget"]:
+            raise Unusable(f"campaign '{n}': min_budget exceeds max_budget")
+    if sum(c.get("min_budget", 0) for c in camps) > budget:
+        raise Unusable(f"sum of min_budget ({sum(c.get('min_budget', 0) for c in camps):,.0f}) exceeds the total budget ({budget:,.0f})")
+    return camps, float(budget)
 
-    allocations = []
-    remaining = total_budget
 
-    for camp in sorted(campaigns, key=lambda x: x["_score"], reverse=True):
-        share = camp["_score"] / max(total_score, 1)
+def score(c, strategy):
+    pr, ob = PRIORITY_WEIGHTS[c["priority"]], OBJECTIVE_WEIGHTS[c["objective"]]
+    perf = min(5, c["historical_roas"])
+    imp = c.get("strategic_importance", 0)
+    if strategy == "performance":
+        return perf * 3 + pr + ob
+    if strategy == "strategic":
+        return imp * 2 + pr * 2 + ob
+    return pr * 2 + perf * 1.5 + ob + imp * 0.5
 
-        # Apply min/max constraints
-        min_budget = camp.get("min_budget", 0)
-        max_budget = camp.get("max_budget", total_budget)
-        allocated = max(min_budget, min(max_budget, int(total_budget * share)))
 
-        allocations.append({
-            "campaign": camp.get("name", "Unnamed"),
-            "objective": camp.get("objective", "leads"),
-            "priority": camp.get("priority", "medium"),
-            "historical_roas": camp.get("historical_roas"),
-            "score": round(camp["_score"], 2),
-            "allocated_budget": allocated,
-            "budget_share": round(share * 100, 1),
-        })
-
-    # Normalize to fit exact budget
-    total_allocated = sum(a["allocated_budget"] for a in allocations)
-    if total_allocated > 0:
-        scale = total_budget / total_allocated
-        for a in allocations:
-            a["allocated_budget"] = int(a["allocated_budget"] * scale)
-
-    # Projected outcomes
-    for a in allocations:
-        camp_data = next((c for c in campaigns if c.get("name") == a["campaign"]), {})
-        roas = camp_data.get("historical_roas", 1.0)
-        cpl = camp_data.get("historical_cpl", 100)
-
-        a["projected_revenue"] = round(a["allocated_budget"] * roas, 2)
-        a["projected_leads"] = int(a["allocated_budget"] / max(cpl, 1))
-
-    total_projected_revenue = sum(a["projected_revenue"] for a in allocations)
-    total_projected_leads = sum(a["projected_leads"] for a in allocations)
-
+def allocate(camps, budget, strategy):
+    scores = [max(score(c, strategy), 0.0001) for c in camps]
+    alloc = [None] * len(camps)
+    free = set(range(len(camps)))
+    remaining = budget
+    while free:
+        tot = sum(scores[i] for i in free)
+        share = {i: remaining * scores[i] / tot for i in free}
+        clamped = False
+        for i in list(free):
+            lo, hi = camps[i].get("min_budget", 0), camps[i].get("max_budget")
+            if share[i] < lo:
+                alloc[i], clamped = lo, True
+            elif hi is not None and share[i] > hi:
+                alloc[i], clamped = hi, True
+            if alloc[i] is not None:
+                free.discard(i)
+                remaining -= alloc[i]
+        if not clamped:
+            for i in free:
+                alloc[i] = share[i]
+            break
+    alloc = [round(a, 2) for a in alloc]
+    unalloc = round(budget - sum(alloc), 2)
+    if unalloc and abs(unalloc) < 1:  # rounding residue goes to the largest campaign
+        j = alloc.index(max(alloc))
+        alloc[j] = round(alloc[j] + unalloc, 2)
+        unalloc = 0.0
+    rows = []
+    for c, s, a in zip(camps, scores, alloc):
+        row = {"campaign": c["name"], "objective": c["objective"], "priority": c["priority"],
+               "historical_roas": c["historical_roas"], "score": round(s, 2), "allocated_budget": a,
+               "budget_share_pct": round(a / budget * 100, 1),
+               "projected_revenue": round(a * c["historical_roas"], 2),
+               "projected_leads": int(a / c["historical_cpl"]) if c.get("historical_cpl") else None}
+        rows.append(row)
+    rows.sort(key=lambda r: r["allocated_budget"], reverse=True)
+    findings = []
+    byname = {c["name"]: c for c in camps}
+    best = max(camps, key=lambda c: c["historical_roas"])
+    for r in rows:
+        c = byname[r["campaign"]]
+        quote = f"{c['name']}: objective={c['objective']}, historical_roas={c['historical_roas']}, allocated ${r['allocated_budget']:,.0f}"
+        if c["objective"] in ROAS_OBJECTIVES and c["historical_roas"] < 1 and r["allocated_budget"] > c.get("min_budget", 0):
+            floor = c.get("min_budget", 0)
+            findings.append({"severity": "high", "rule": "loss-making-spend", "campaign": c["name"], "quote": quote,
+                             "fix": f"Returns ${c['historical_roas']:.2f} per $1. Set max_budget to {floor:,.0f} and move "
+                                    f"${r['allocated_budget'] - floor:,.0f} to {best['name']} (ROAS {best['historical_roas']}), "
+                                    f"or fix the campaign before funding it."})
+        if len(camps) >= 3 and r["allocated_budget"] > CONCENTRATION_LIMIT * budget:
+            findings.append({"severity": "medium", "rule": "concentration", "campaign": c["name"], "quote": quote,
+                             "fix": f"{r['budget_share_pct']}% of budget in one campaign (heuristic limit {int(CONCENTRATION_LIMIT*100)}%). "
+                                    f"Set max_budget to {CONCENTRATION_LIMIT*budget:,.0f}."})
+    if unalloc > 0:
+        findings.append({"severity": "medium", "rule": "unallocated", "campaign": "(all)",
+                         "quote": f"total budget {budget:,.0f}, allocated {budget-unalloc:,.0f}",
+                         "fix": f"${unalloc:,.0f} is unspendable because every campaign hit its max_budget. Raise a max_budget or add a campaign."})
+    tot_rev = sum(r["projected_revenue"] for r in rows)
+    lead_rows = [r for r in rows if r["projected_leads"] is not None]
     return {
-        "strategy": strategy,
-        "total_budget": total_budget,
-        "total_allocated": sum(a["allocated_budget"] for a in allocations),
-        "projected_revenue": round(total_projected_revenue, 2),
-        "projected_roas": round(total_projected_revenue / max(total_budget, 1), 2),
-        "projected_leads": total_projected_leads,
-        "projected_cpl": round(total_budget / max(total_projected_leads, 1), 2),
-        "allocations": allocations,
+        "strategy": strategy, "total_budget": budget, "allocated": round(budget - unalloc, 2), "unallocated": unalloc,
+        "projected_revenue": round(tot_rev, 2), "projected_roas": round(tot_rev / budget, 2),
+        "projected_leads": sum(r["projected_leads"] for r in lead_rows) if lead_rows else None,
+        "leads_projected_for": f"{len(lead_rows)} of {len(rows)} campaigns (those with historical_cpl)",
+        "projection_note": "linear extrapolation of each campaign's own history; assumes no diminishing returns",
+        "weights_note": "priority/objective/importance weights are internal heuristics, not benchmarks",
+        "allocations": rows, "findings": findings,
     }
 
 
-def get_demo_data():
-    return {
-        "campaigns": [
-            {"name": "Paid Search - Brand", "priority": "critical", "objective": "revenue", "historical_roas": 4.2, "historical_cpl": 45, "strategic_importance": 8},
-            {"name": "LinkedIn ABM Campaign", "priority": "high", "objective": "pipeline", "historical_roas": 2.8, "historical_cpl": 120, "strategic_importance": 9},
-            {"name": "Content Marketing", "priority": "high", "objective": "leads", "historical_roas": 3.5, "historical_cpl": 35, "strategic_importance": 7},
-            {"name": "Email Nurture", "priority": "medium", "objective": "revenue", "historical_roas": 8.5, "historical_cpl": 12, "strategic_importance": 6},
-            {"name": "Display Retargeting", "priority": "medium", "objective": "leads", "historical_roas": 1.8, "historical_cpl": 85, "strategic_importance": 4},
-            {"name": "Brand Awareness", "priority": "low", "objective": "awareness", "historical_roas": 0.5, "historical_cpl": 200, "strategic_importance": 5},
-        ],
-        "budget": 100000,
-    }
+def table(res):
+    L = ["| Campaign | Budget | Share | ROAS | Proj. revenue | Proj. leads |", "|---|---:|---:|---:|---:|---:|"]
+    for a in res["allocations"]:
+        leads = "n/a" if a["projected_leads"] is None else f"{a['projected_leads']:,}"
+        L.append(f"| {a['campaign']} | ${a['allocated_budget']:,.0f} | {a['budget_share_pct']}% | {a['historical_roas']}x | ${a['projected_revenue']:,.0f} | {leads} |")
+    return "\n".join(L)
 
 
-def format_report(analysis):
-    """Format human-readable allocation report."""
-    lines = []
-    lines.append("=" * 75)
-    lines.append(f"BUDGET ALLOCATION ({analysis['strategy'].upper()} STRATEGY)")
-    lines.append("=" * 75)
-    lines.append(f"Total Budget:       ${analysis['total_budget']:,.0f}")
-    lines.append(f"Projected Revenue:  ${analysis['projected_revenue']:,.0f}")
-    lines.append(f"Projected ROAS:     {analysis['projected_roas']:.1f}x")
-    lines.append(f"Projected Leads:    {analysis['projected_leads']:,}")
-    lines.append(f"Projected CPL:      ${analysis['projected_cpl']:.0f}")
-    lines.append("")
+def render(res, demo):
+    n = len(res["findings"])
+    L = []
+    if demo:
+        L.append("DEMO DATA - not your campaigns")
+    L.append(f"Read {len(res['allocations'])} campaigns; strategy={res['strategy']}; budget ${res['total_budget']:,.0f}, allocated ${res['allocated']:,.0f}.")
+    L.append(f"Projected revenue ${res['projected_revenue']:,.0f} (ROAS {res['projected_roas']}x); "
+             f"leads {res['projected_leads'] if res['projected_leads'] is not None else 'n/a'} from {res['leads_projected_for']}.")
+    L.append("")
+    L.append(table(res))
+    L.append("")
+    for f in res["findings"]:
+        L.append(f"[{f['severity'].upper()}] {f['rule']}: {f['campaign']}")
+        L.append(f"  input: {f['quote']}")
+        L.append(f"  fix:   {f['fix']}")
+    if res["findings"]:
+        L.append("")
+        L.append("Next actions:")
+        for i, a in enumerate(res["next_actions"], 1):
+            L.append(f"  {i}. {a}")
+    L.append("")
+    L.append(f"({res['projection_note']}; {res['weights_note']})")
+    L.append("PASS: no findings" if not n else f"FIX {n} issue{'s' if n != 1 else ''}")
+    return "\n".join(L)
 
-    lines.append("--- ALLOCATIONS ---")
-    lines.append(f"{'Campaign':<25} {'Budget':>10} {'Share':>6} {'ROAS':>6} {'Proj Rev':>12} {'Leads':>7}")
-    lines.append("-" * 70)
 
-    for a in sorted(analysis["allocations"], key=lambda x: x["allocated_budget"], reverse=True):
-        roas = a.get("historical_roas", "N/A")
-        roas_str = f"{roas:.1f}x" if isinstance(roas, (int, float)) else roas
-        lines.append(
-            f"{a['campaign']:<25} ${a['allocated_budget']:>9,} {a['budget_share']:>5.0f}% "
-            f"{roas_str:>6} ${a['projected_revenue']:>11,.0f} {a['projected_leads']:>7,}"
-        )
-
-    return "\n".join(lines)
+def demo_data():
+    return {"budget": 100000, "campaigns": [
+        {"name": "Paid Search - Brand", "priority": "critical", "objective": "revenue", "historical_roas": 4.2, "historical_cpl": 45, "strategic_importance": 8},
+        {"name": "LinkedIn ABM", "priority": "high", "objective": "pipeline", "historical_roas": 2.8, "historical_cpl": 120, "strategic_importance": 9},
+        {"name": "Email Nurture", "priority": "medium", "objective": "revenue", "historical_roas": 8.5, "historical_cpl": 12, "strategic_importance": 6},
+        {"name": "Display Retargeting", "priority": "medium", "objective": "leads", "historical_roas": 0.7, "historical_cpl": 85, "strategic_importance": 4},
+    ]}
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Allocate marketing budget across campaigns")
-    parser.add_argument("input", nargs="?", help="JSON file with campaign data")
-    parser.add_argument("--budget", type=float, help="Total budget to allocate")
-    parser.add_argument("--strategy", choices=["balanced", "performance", "strategic"], default="balanced")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output JSON")
-    parser.add_argument("--demo", action="store_true", help="Run with demo data")
-    args = parser.parse_args()
-
-    if args.demo:
-        data = get_demo_data()
-        campaigns = data["campaigns"]
-        budget = data["budget"]
-    elif args.input:
-        try:
-            with open(args.input, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            campaigns = data if isinstance(data, list) else data.get("campaigns", [])
-            budget = args.budget or data.get("budget", 100000)
-        except FileNotFoundError:
-            print(f"Error: File not found: {args.input}", file=sys.stderr)
-            sys.exit(1)
-    else:
-        parser.print_help()
-        sys.exit(1)
-
-    if args.budget:
-        budget = args.budget
-
-    analysis = allocate_budget(campaigns, budget, args.strategy)
-
-    if args.json_output:
-        print(json.dumps(analysis, indent=2))
-    else:
-        print(format_report(analysis))
+    p = argparse.ArgumentParser(description="Allocate a marketing budget across campaigns (JSON input)")
+    p.add_argument("input", nargs="?", help="JSON file with campaigns")
+    p.add_argument("--budget", type=float, help="total budget (overrides the file's \"budget\")")
+    p.add_argument("--strategy", choices=["balanced", "performance", "strategic"], default="balanced")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", dest="json_alias", help="alias for --format json")
+    p.add_argument("--demo", action="store_true", help="run on built-in DEMO DATA")
+    a = p.parse_args()
+    fmt = "json" if a.json_alias else a.format
+    try:
+        if a.demo:
+            camps, budget = parse(demo_data(), a.budget, a.strategy)
+        elif a.input:
+            try:
+                with open(a.input, encoding="utf-8") as f:
+                    data = json.load(f)
+            except (OSError, UnicodeDecodeError) as e:
+                raise Unusable(f"cannot read {a.input}: {e.__class__.__name__}")
+            except json.JSONDecodeError as e:
+                raise Unusable(f"{a.input} is not valid JSON ({e.msg} at line {e.lineno})")
+            camps, budget = parse(data, a.budget, a.strategy)
+        else:
+            raise Unusable("no input: pass a JSON file (or --demo)")
+    except Unusable as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        sys.exit(2)
+    res = allocate(camps, budget, a.strategy)
+    acts = []
+    loss = [f for f in res["findings"] if f["rule"] == "loss-making-spend"]
+    if loss:
+        acts.append("Cap or fix loss-making campaigns: " + ", ".join(f["campaign"] for f in loss))
+    if any(f["rule"] == "concentration" for f in res["findings"]):
+        acts.append("Add a max_budget to the dominant campaign and re-run.")
+    if res["unallocated"] > 0:
+        acts.append("Raise a max_budget so the full budget can be spent.")
+    res["next_actions"] = acts[:3]
+    res["artifact_markdown"] = table(res)
+    res["verdict"] = "PASS" if not res["findings"] else f"FIX {len(res['findings'])} issues"
+    if a.demo:
+        res["demo"] = True
+    print(json.dumps(res, indent=2) if fmt == "json" else render(res, a.demo))
+    sys.exit(1 if res["findings"] else 0)
 
 
 if __name__ == "__main__":

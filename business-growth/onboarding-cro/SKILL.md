@@ -1,9 +1,11 @@
 ---
 name: onboarding-cro
 description: >
-  Post-signup user onboarding optimization covering activation metrics,
-  time-to-value reduction, onboarding flow design, empty state optimization,
-  multi-channel coordination, and stalled user recovery.
+  Post-signup onboarding optimization: audit an activation funnel for its biggest
+  drop-off, estimate time-to-value, audit a checklist design, plus flow design,
+  empty states and stalled-user recovery. Use when users sign up but do not
+  activate, when you have funnel step counts, onboarding step timings or a
+  checklist to review, or when you are designing a first-run experience.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -101,8 +103,9 @@ The aha moment is the specific action that, once completed, makes a user signifi
 Activation Rate = Users who reach activation event / Total signups
                   (within first N days)
 
-Target: 40-60% activation within 7 days for B2C
-        25-40% activation within 14 days for B2B
+Illustrative target (heuristic, not a published benchmark; set your own from your baseline):
+        B2C: 40-60% activation within 7 days
+        B2B: 25-40% activation within 14 days
 ```
 
 ---
@@ -146,7 +149,7 @@ Whatever flow type you choose, within 30 seconds of landing in the product, the 
 
 TTV is the elapsed time between signup and the user experiencing core value. Shorter = better.
 
-| Bottleneck | Detection | Fix | Expected TTV Reduction |
+| Bottleneck | Detection | Fix | Expected TTV Reduction (heuristic, untested) |
 |-----------|-----------|-----|----------------------|
 | Setup required before use | Users drop off during setup | Reduce required setup steps, use defaults | 30-50% |
 | Waiting for data | No value until data arrives | Provide sample/demo data immediately | 40-60% |
@@ -357,7 +360,7 @@ Each item should include:
 
 ### Key Metrics
 
-| Metric | Formula | Target |
+| Metric | Formula | Rule-of-thumb target (heuristic, not a benchmark) |
 |--------|---------|--------|
 | Activation rate | Users reaching activation / Total signups | B2C: 40-60%, B2B: 25-40% |
 | Time to activation | Median time from signup to activation event | B2C: < 1 day, B2B: < 7 days |
@@ -379,7 +382,7 @@ Signup                  100%
 └── Day-7 return         20%  (-10% no habit formed)
 ```
 
-Focus optimization on the step with the largest absolute drop.
+Focus optimization on the step with the largest relative drop (percent lost versus the step before it, as `activation_funnel_analyzer.py` does).
 
 ---
 
@@ -431,47 +434,46 @@ Focus optimization on the step with the largest absolute drop.
 
 ## Tool Reference
 
-### 1. activation_funnel_analyzer.py
+Three stdlib-only tools read a JSON file you supply (samples in `assets/`). Each accepts a positional
+file or `--input`, and `--format text|json` (`--json` is a legacy alias).
 
-**Purpose:** Analyze an onboarding activation funnel to identify the biggest drop-off points and estimate the impact of fixing each step.
-
-```bash
-python scripts/activation_funnel_analyzer.py funnel_data.json
-python scripts/activation_funnel_analyzer.py funnel_data.json --json
-```
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `funnel_data.json` | Yes | JSON file with funnel step names and user counts |
-| `--json` | No | Output results as JSON |
-
-### 2. onboarding_checklist_scorer.py
-
-**Purpose:** Score an onboarding checklist design against best practices (item count, ordering, quick wins, progress indication).
+| Tool | Input | What it reports |
+|------|-------|-----------------|
+| `activation_funnel_analyzer.py` | `{"steps":[{"name","users"}]}` in funnel order | per-step drop, biggest relative bottleneck, steps losing more than 30%, steps that grow (bad data), what-if recovery (`--improve-pct`, default 20) |
+| `onboarding_checklist_scorer.py` | `{"items":[{"label","estimated_minutes","impact","has_cta","rationale"}],"config":{...}}` | findings for item count, slow first item, impact ordering, missing CTAs/time/rationale, UX flags set to false, plus a suggested order. No letter grade. Omitted config flags are "not stated", not failures |
+| `ttv_estimator.py` | `{"steps":[{"name","estimated_minutes","bottleneck_type","can_be_deferred","blocks_value"}]}` | total minutes to first value, bottleneck and deferrable steps, projected saving |
 
 ```bash
-python scripts/onboarding_checklist_scorer.py checklist.json
-python scripts/onboarding_checklist_scorer.py checklist.json --json
+python3 scripts/activation_funnel_analyzer.py assets/flawed_funnel.json
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `checklist.json` | Yes | JSON file with checklist items and their properties |
-| `--json` | No | Output results as JSON |
+Real output (excerpt):
 
-### 3. ttv_estimator.py
+```
+VERDICT: FIX 4 issues
+Read 5 steps; entry 1000 users; final 90 (9.0% of entry)
 
-**Purpose:** Estimate time-to-value (TTV) based on onboarding steps and identify bottlenecks that can be reduced or eliminated.
-
-```bash
-python scripts/ttv_estimator.py onboarding_steps.json
-python scripts/ttv_estimator.py onboarding_steps.json --json
+Findings:
+- [step-drop] "Email verification" loses 48.0% of users (heuristic threshold 30%)
+    input: Signup=1000 -> Email verification=520 (48.0% drop)
+    fix: defer verification until after the first value action
+- [data-order] "First report built" has more users than the step before it; a funnel cannot grow
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `onboarding_steps.json` | Yes | JSON file with onboarding steps, estimated minutes, and requirements |
-| `--json` | No | Output results as JSON |
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to act on (`FIX n issues`) |
+| 2 | Unusable input: missing/unreadable/empty file, invalid JSON, wrong shape, non-numeric minutes or users, unknown `bottleneck_type` (one `BLOCKED:` line on stderr) |
+
+### Honesty notes
+
+- Missing minutes or user counts are rejected, never defaulted to zero or a guessed value.
+- Thresholds (30% step drop, 3-7 checklist items, 15-minute TTV, per-bottleneck reduction percentages) are internal heuristics, printed as such. The what-if recovery and projected TTV are targets to test, not forecasts.
+- Step drops are judged only where the previous step had at least 30 users.
+- Valid `bottleneck_type`: `setup_required`, `waiting_for_data`, `waiting_for_team`, `integration_required`, `learning_curve`, `verification_required`, `configuration`, `content_creation`.
 
 ---
 
@@ -479,7 +481,7 @@ python scripts/ttv_estimator.py onboarding_steps.json --json
 
 | Problem | Likely Cause | Solution |
 |---------|-------------|----------|
-| Activation rate below 25% (B2B) or 40% (B2C) | Aha moment not reached fast enough | Run ttv_estimator.py to identify TTV bottlenecks; target first value within 5 minutes |
+| Activation rate below 25% (B2B) or 40% (B2C) | Aha moment not reached fast enough | Run ttv_estimator.py to identify TTV bottlenecks; aim to stay under the 15-minute heuristic limit |
 | Users complete onboarding but do not return Day 7 | Onboarding leads to setup, not to value | Restructure flow so the first session delivers a meaningful output, not just configuration |
 | Onboarding checklist completion below 50% | Too many items or first item is too complex | Reduce to 3-7 items; start with a quick win completable in under 60 seconds; use onboarding_checklist_scorer.py to audit |
 | Stalled users at 40%+ of signups | Blank slate problem or unclear next step | Add pre-populated sample data and empty state CTAs; implement stalled user recovery emails at 24h and 72h |
@@ -491,13 +493,15 @@ python scripts/ttv_estimator.py onboarding_steps.json --json
 
 ## Success Criteria
 
+The numeric targets below and the activation/retention ranges earlier in this file are rules of thumb (heuristics), not sourced benchmarks. Replace them with your own cohort data when you have it.
+
 - Activation rate of 30-40% within 14 days for B2B (40-60% for B2C)
-- Time-to-first-value under 5 minutes (verified by ttv_estimator.py)
+- Time-to-first-value under 5 minutes (checked with ttv_estimator.py)
 - Onboarding completion rate above 60%
 - Day-1 retention above 40%
 - Day-7 retention above 25%
 - Stalled user recovery emails achieve 10%+ reactivation rate
-- Onboarding checklist scores 70+ on onboarding_checklist_scorer.py assessment
+- Onboarding checklist audit (onboarding_checklist_scorer.py) returns PASS
 
 ---
 

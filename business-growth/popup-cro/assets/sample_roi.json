@@ -1,0 +1,3 @@
+{"popup_performance": {"monthly_visitors": 60000, "popup_view_rate_pct": 45, "popup_conversion_rate_pct": 4.0, "lead_to_customer_rate_pct": 6},
+ "business_metrics": {"avg_customer_ltv": 900, "monthly_popup_tool_cost": 99},
+ "other_channels": [{"name": "Paid search", "monthly_leads": 400, "monthly_customers": 20, "monthly_cost": 6000}]}

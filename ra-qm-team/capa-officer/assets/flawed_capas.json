@@ -1,0 +1,7 @@
+{"capas": [
+ {"capa_number": "CAPA-2025-014", "title": "Sterile barrier seal failures", "source": "COMPLAINT", "severity": "CRITICAL", "status": "INVESTIGATION", "open_date": "2026-01-05", "target_date": "2026-02-04", "owner": "M. Jones"},
+ {"capa_number": "CAPA-2025-020", "title": "Supplier certificate missing", "source": "EXTERNAL_AUDIT", "severity": "MAJOR", "status": "IMPLEMENTATION", "open_date": "2026-06-01", "target_date": "2026-07-31", "owner": "", "root_cause": "", "corrective_action": ""},
+ {"capa_number": "CAPA-2025-021", "title": "Label rework", "source": "COMPLAINT", "severity": "MINOR", "status": "CLOSED_INEFFECTIVE", "open_date": "2026-02-01", "target_date": "2026-05-01", "owner": "A. Brown", "root_cause": "Operator error"},
+ {"capa_number": "CAPA-2025-022", "title": "Torque spec drift", "source": "NONCONFORMANCE", "severity": "MAJOR", "status": "CLOSED_EFFECTIVE", "open_date": "2026-03-01", "target_date": "2026-05-01", "owner": "A. Brown", "root_cause": "Gauge wear", "corrective_action": "Replaced gauge"},
+ {"capa_number": "CAPA-2025-023", "title": "Missing date", "source": "AUDIT", "severity": "MINOR", "status": "OPEN", "open_date": "last spring", "target_date": "2026-05-01"}
+]}

@@ -62,8 +62,21 @@ python3 scripts/ms365_cli.py provision --domain contoso.com --users assets/sampl
 python3 scripts/ms365_cli.py provision --domain contoso.com --users assets/flawed_users.csv   # exit 1, 2 invalid users
 ```
 
+Real output of the flawed-sample command (exit 1, no script written):
+
+```text
+read 2 users from assets/flawed_users.csv; 2 invalid, no script written
+  'Ada Lovelace': Username cannot contain spaces -> fix: use dotted lowercase, e.g. ada.lovelace
+  'gh': Missing required field: first_name -> fix: fill the column in the CSV
+  'gh': Username must be at least 3 characters -> fix: use first.last, e.g. hopper
+FIX 3 issues
+```
+
+`bulk-license` needs a `UserPrincipalName` column with at least one valid `name@domain` row (a header-only or malformed file exits 2). The `setup --config sample_input.json` commands run from the skill folder.
+
 ```bash
 python3 scripts/ms365_cli.py conditional-access --domain contoso.com --exclude breakglass@contoso.com
+python3 scripts/ms365_cli.py bulk-license --domain contoso.com --csv assets/sample_upn_list.csv --sku SPE_E3 -o "$(mktemp -d)/license.ps1"
 python3 scripts/ms365_cli.py offboard --domain contoso.com --user ada.lovelace@contoso.com
 python3 scripts/ms365_cli.py setup --config sample_input.json --part dns
 python3 scripts/ms365_cli.py recommend-license --role "Finance Director" --department Finance --format json
@@ -78,7 +91,7 @@ python3 scripts/ms365_cli.py recommend-license --role "Finance Director" --depar
 | `scripts/user_management.py` | Library: provisioning, offboarding, license and group recommendations, user validation (`UserLifecycleManager`) |
 | `scripts/tenant_setup.py` | Library: setup checklist, DNS records, setup script, license distribution (`TenantSetupManager`) |
 
-**Exit codes (`ms365_cli.py`):** 0 output written; 1 `provision` found invalid users (no script written); 2 unusable input (missing file, bad JSON or CSV, invalid domain or user principal name). License prices are list prices baked into the module; check current Microsoft pricing before quoting them.
+**Exit codes (`ms365_cli.py`):** 0 output written; 1 `provision` found invalid users (no script written), or `recommend-license` matched no rule (default shown, labelled UNCONFIRMED); 2 unusable input (missing file, bad JSON or CSV, invalid domain, user principal name, `--exclude` value or `domain_name`, header-only license CSV). Wrong-typed user fields are reported as findings (exit 1). License prices are illustrative heuristics baked into the module (labelled `price_basis` in JSON); check current Microsoft pricing before quoting them.
 
 ## Anti-Patterns
 

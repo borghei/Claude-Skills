@@ -1,266 +1,205 @@
 #!/usr/bin/env python3
+"""Proposal Cost Estimator.
+
+Price a project from YOUR rate and hours: markup, phase split, payment schedule, timeline and
+contingency. Inputs come from flags or an --input JSON file; the phase split, productive hours per
+week and contingency are heuristics you can override, and the output lists them as assumptions.
+
+Exit codes: 0 estimate fits the checks you supplied, 1 a check fails (over budget, below your
+minimum effective rate), 2 unusable input.
 """
-Proposal Cost Estimator
-
-Generate a project cost estimate with phase breakdown, payment schedule,
-and margin analysis. Supports multiple billing models and currencies.
-
-Usage:
-    python proposal_cost_estimator.py --hourly-rate 150 --hours 200 --phases 4
-    python proposal_cost_estimator.py --hourly-rate 150 --hours 200 --phases 4 --json
-"""
-
 import argparse
 import json
 import math
 import sys
 
-
-DEFAULT_PHASE_NAMES = [
-    "Discovery & Planning",
-    "Development",
-    "Testing & QA",
-    "Launch & Handoff",
-    "Post-Launch Support",
-]
-
-DEFAULT_PHASE_WEIGHTS = [0.10, 0.50, 0.20, 0.15, 0.05]
-
-PAYMENT_SCHEDULES = {
-    "milestone": {
-        "description": "Milestone-based (recommended for >$10K)",
-        "schedule": [
-            {"milestone": "Contract signing", "percentage": 50},
-            {"milestone": "Beta delivery", "percentage": 25},
-            {"milestone": "Final acceptance", "percentage": 25},
-        ],
-    },
-    "monthly": {
-        "description": "Monthly invoicing (recommended for hourly/retainer)",
-        "schedule": [
-            {"milestone": "Monthly invoice", "percentage": "pro-rata"},
-        ],
-    },
-    "phased": {
-        "description": "Per-phase payment (recommended for multi-phase projects)",
-        "schedule": [],  # Generated dynamically
-    },
-}
+PHASES = ["Discovery & Planning", "Development", "Testing & QA", "Launch & Handoff", "Post-Launch Support"]
+WEIGHTS = [0.10, 0.50, 0.20, 0.15, 0.05]  # heuristic split, override with --weights
 
 
-def estimate_cost(hourly_rate: float, hours: float, num_phases: int,
-                  margin: float, currency: str) -> dict:
-    """Generate project cost estimate."""
-    base_cost = hourly_rate * hours
-    margin_amount = base_cost * (margin / 100.0)
-    total_cost = base_cost + margin_amount
+class OneLineParser(argparse.ArgumentParser):
+    def error(self, message):
+        print("ERROR: %s" % message, file=sys.stderr)
+        sys.exit(2)
 
-    # Phase breakdown
-    phases = []
-    phase_names = DEFAULT_PHASE_NAMES[:num_phases]
-    phase_weights = DEFAULT_PHASE_WEIGHTS[:num_phases]
 
-    # Normalize weights
-    weight_sum = sum(phase_weights)
-    phase_weights = [w / weight_sum for w in phase_weights]
+class InputError(Exception):
+    pass
 
-    for i, (name, weight) in enumerate(zip(phase_names, phase_weights)):
-        phase_hours = round(hours * weight, 1)
-        phase_cost = round(total_cost * weight, 2)
-        phases.append({
-            "phase": i + 1,
-            "name": name,
-            "weight_pct": round(weight * 100, 1),
-            "estimated_hours": phase_hours,
-            "estimated_cost": phase_cost,
-        })
 
-    # Payment schedule options
-    milestone_schedule = []
-    milestone_schedule.append({
-        "event": "Contract signing (50%)",
-        "amount": round(total_cost * 0.50, 2),
-    })
-    if num_phases >= 3:
-        milestone_schedule.append({
-            "event": "Beta delivery (25%)",
-            "amount": round(total_cost * 0.25, 2),
-        })
-        milestone_schedule.append({
-            "event": "Final acceptance (25%)",
-            "amount": round(total_cost * 0.25, 2),
-        })
+def finite(text):
+    v = float(text)
+    if not math.isfinite(v):
+        raise argparse.ArgumentTypeError("%r is not a finite number" % text)
+    return v
+
+
+def estimate(rate, hours, n, markup, cur, hpw, buffer_pct, weights, budget, min_rate):
+    base = rate * hours
+    total = base * (1 + markup / 100.0)
+    w = weights[:n]
+    s = sum(w)
+    w = [x / s for x in w]
+    phases, acc_h, acc_c = [], 0.0, 0.0
+    for i, (name, x) in enumerate(zip(PHASES[:n], w)):
+        last = i == n - 1
+        ph = round(hours - acc_h, 1) if last else round(hours * x, 1)
+        pc = round(total - acc_c, 2) if last else round(total * x, 2)
+        acc_h += ph
+        acc_c += pc
+        phases.append({"phase": i + 1, "name": name, "weight_pct": round(x * 100, 1), "hours": ph, "cost": pc})
+    if n >= 3:
+        sched = [("Contract signing (50%)", 0.5), ("Beta delivery (25%)", 0.25), ("Final acceptance (25%)", 0.25)]
     else:
-        milestone_schedule.append({
-            "event": "Final delivery (50%)",
-            "amount": round(total_cost * 0.50, 2),
-        })
-
-    phased_schedule = []
-    for p in phases:
-        phased_schedule.append({
-            "event": f"{p['name']} completion",
-            "amount": p["estimated_cost"],
-        })
-
-    # Estimated duration (assuming 6 productive hours per day, 5 days per week)
-    productive_hours_per_week = 30
-    estimated_weeks = math.ceil(hours / productive_hours_per_week)
-
-    # Risk buffer
-    risk_buffer_hours = round(hours * 0.15, 1)
-    risk_buffer_cost = round(risk_buffer_hours * hourly_rate, 2)
-
-    return {
-        "inputs": {
-            "hourly_rate": hourly_rate,
-            "total_hours": hours,
-            "num_phases": num_phases,
-            "margin_pct": margin,
-            "currency": currency,
-        },
-        "cost_summary": {
-            "base_cost": round(base_cost, 2),
-            "margin_amount": round(margin_amount, 2),
-            "total_project_cost": round(total_cost, 2),
-            "effective_hourly_rate": round(total_cost / hours, 2),
-            "currency": currency,
-        },
-        "phase_breakdown": phases,
-        "timeline": {
-            "estimated_weeks": estimated_weeks,
-            "productive_hours_per_week": productive_hours_per_week,
-            "total_hours": hours,
-        },
-        "payment_options": {
-            "milestone": milestone_schedule,
-            "phased": phased_schedule,
-        },
-        "risk_buffer": {
-            "buffer_hours": risk_buffer_hours,
-            "buffer_cost": risk_buffer_cost,
-            "total_with_buffer": round(total_cost + risk_buffer_cost, 2),
-            "note": "15% contingency for scope changes and unforeseen complexity",
-        },
-        "recommendations": _generate_recommendations(total_cost, hours, num_phases),
-    }
+        sched = [("Contract signing (50%)", 0.5), ("Final delivery (50%)", 0.5)]
+    pay = [{"event": e, "amount": round(total * f, 2)} for e, f in sched]
+    pay[-1]["amount"] = round(total - sum(p["amount"] for p in pay[:-1]), 2)
+    buf_h = round(hours * buffer_pct / 100.0, 1)
+    buf_c = round(buf_h * rate * (1 + markup / 100.0), 2)
+    eff = total / hours
+    findings = []
+    if budget is not None and total > budget:
+        cut = max(0.0, (total - budget) / (rate * (1 + markup / 100.0)))
+        findings.append({"check": "budget", "quote": "total %s %.2f vs budget %s %.2f" % (cur, total, cur, budget),
+                         "rule": "total exceeds the --budget you gave",
+                         "fix": "Cut about %.0f hours of scope (to %.0f h) or raise the budget to %.2f; list the cut items as out of scope." % (
+                             cut, hours - cut, total)})
+    elif budget is not None and total + buf_c > budget:
+        findings.append({"check": "budget_with_contingency", "quote": "total with %.0f%% contingency %s %.2f vs budget %s %.2f" % (
+            buffer_pct, cur, total + buf_c, cur, budget),
+            "rule": "total fits the budget but total plus contingency does not",
+            "fix": "Quote a fixed price of %.2f only if you absorb overruns, otherwise agree a change-order clause for work beyond %.0f hours." % (total, hours)})
+    if min_rate is not None and eff < min_rate:
+        need = min_rate / rate * 100 - 100
+        findings.append({"check": "min_effective_rate", "quote": "effective rate %.2f/h vs minimum %.2f/h" % (eff, min_rate),
+                         "rule": "effective hourly rate (rate x markup) is below the minimum you set",
+                         "fix": "Raise the markup to at least %.1f%% or the hourly rate to %.2f." % (need, min_rate / (1 + markup / 100.0))})
+    acts = [f["fix"] for f in findings][:3]
+    return {"inputs": {"hourly_rate": rate, "hours": hours, "phases": n, "markup_pct": markup, "currency": cur},
+            "cost": {"base": round(base, 2), "markup": round(total - base, 2), "total": round(total, 2),
+                     "effective_hourly_rate": round(eff, 2),
+                     "true_margin_pct_of_price": round((total - base) / total * 100, 1)},
+            "phases": phases, "payment_schedule": pay,
+            "timeline": {"weeks": math.ceil(hours / hpw), "productive_hours_per_week": hpw},
+            "contingency": {"pct": buffer_pct, "hours": buf_h, "cost": buf_c, "total_with_contingency": round(total + buf_c, 2)},
+            "assumptions": ["Phase split %s is a heuristic (override with --weights)." % "/".join(str(round(x * 100)) for x in w),
+                            "%g productive hours per week and %g%% contingency are heuristics (--hours-per-week, --contingency)." % (hpw, buffer_pct),
+                            "Payment schedule 50/25/25 is a common convention, not a rule; adapt it to the client's terms.",
+                            "Markup is a percentage on cost: %g%% markup is a %.1f%% margin on price." % (markup, (total - base) / total * 100)],
+            "findings": findings, "next_actions": acts,
+            "verdict": "PASS" if not findings else "FIX %d issue%s" % (len(findings), "" if len(findings) == 1 else "s")}
 
 
-def _generate_recommendations(total_cost: float, hours: float, phases: int) -> list:
-    """Generate recommendations for proposal."""
-    recs = []
-    if total_cost > 50000:
-        recs.append({
-            "priority": "HIGH",
-            "recommendation": "Project over $50K -- use milestone-based payments and include legal review.",
-        })
-    if total_cost > 10000:
-        recs.append({
-            "priority": "MEDIUM",
-            "recommendation": "Use milestone payments over net-30 to reduce cash flow risk.",
-        })
-    if hours > 500:
-        recs.append({
-            "priority": "MEDIUM",
-            "recommendation": "Large project -- consider phased contracting with go/no-go gates between phases.",
-        })
-    recs.append({
-        "priority": "MEDIUM",
-        "recommendation": "Include a change order clause for scope changes with pricing mechanism.",
-    })
-    recs.append({
-        "priority": "LOW",
-        "recommendation": "Present the client with 2-3 pricing options (basic, recommended, premium) to avoid a yes/no decision.",
-    })
-    return recs
+def text_out(r):
+    c = r["inputs"]["currency"]
+    k = r["cost"]
+    L = ["Proposal cost estimate (%s)" % c,
+         "Read: rate %.2f, %.1f hours, %d phases, markup %g%%" % (r["inputs"]["hourly_rate"], r["inputs"]["hours"],
+                                                              r["inputs"]["phases"], r["inputs"]["markup_pct"]),
+         "Base %s %s | Markup %s %s | Total %s %s | Effective rate %s %s/h" % (
+             c, format(k["base"], ",.2f"), c, format(k["markup"], ",.2f"), c, format(k["total"], ",.2f"),
+             c, format(k["effective_hourly_rate"], ",.2f")), "", "Phases:"]
+    for p in r["phases"]:
+        L.append("  %d. %-22s %7.1f h  %s %12s  (%.1f%%)" % (p["phase"], p["name"], p["hours"], c, format(p["cost"], ",.2f"), p["weight_pct"]))
+    L.append("Payment schedule:")
+    for p in r["payment_schedule"]:
+        L.append("  %-26s %s %s" % (p["event"], c, format(p["amount"], ",.2f")))
+    t, g = r["timeline"], r["contingency"]
+    L.append("Timeline: about %d weeks at %g productive h/week" % (t["weeks"], t["productive_hours_per_week"]))
+    L.append("Contingency %g%%: %.1f h, %s %s; total with contingency %s %s" % (
+        g["pct"], g["hours"], c, format(g["cost"], ",.2f"), c, format(g["total_with_contingency"], ",.2f")))
+    L.append("\nAssumptions (heuristics, not benchmarks):")
+    L += ["  - " + a for a in r["assumptions"]]
+    for f in r["findings"]:
+        L += ["\n[%s] %s" % (f["check"].upper(), f["quote"]), "  Rule: " + f["rule"], "  Fix: " + f["fix"]]
+    if r["next_actions"]:
+        L.append("\nNext actions:")
+        L += ["  %d. %s" % (i, x) for i, x in enumerate(r["next_actions"], 1)]
+    L.append("\n" + r["verdict"])
+    return "\n".join(L)
 
 
-def format_text(result: dict) -> str:
-    """Format results as human-readable text."""
-    lines = []
-    cur = result["inputs"]["currency"]
-    lines.append("=" * 60)
-    lines.append("PROPOSAL COST ESTIMATOR")
-    lines.append("=" * 60)
-
-    cs = result["cost_summary"]
-    lines.append(f"\n--- Cost Summary ---")
-    lines.append(f"Hourly Rate:           {cur} {result['inputs']['hourly_rate']:>10,.2f}")
-    lines.append(f"Total Hours:           {result['inputs']['total_hours']:>10,.1f}")
-    lines.append(f"Base Cost:             {cur} {cs['base_cost']:>10,.2f}")
-    lines.append(f"Margin ({result['inputs']['margin_pct']}%):          {cur} {cs['margin_amount']:>10,.2f}")
-    lines.append(f"Total Project Cost:    {cur} {cs['total_project_cost']:>10,.2f}")
-    lines.append(f"Effective Rate:        {cur} {cs['effective_hourly_rate']:>10,.2f}/hr")
-
-    lines.append(f"\n--- Phase Breakdown ---")
-    lines.append(f"{'Phase':<25} {'Hours':>8} {'Cost':>12} {'%':>6}")
-    for p in result["phase_breakdown"]:
-        lines.append(f"{p['name']:<25} {p['estimated_hours']:>8.1f} {cur} {p['estimated_cost']:>8,.2f} {p['weight_pct']:>5.1f}%")
-
-    tl = result["timeline"]
-    lines.append(f"\n--- Timeline ---")
-    lines.append(f"Estimated Duration: {tl['estimated_weeks']} weeks")
-    lines.append(f"Productive Hours/Week: {tl['productive_hours_per_week']}")
-
-    rb = result["risk_buffer"]
-    lines.append(f"\n--- Risk Buffer ---")
-    lines.append(f"Buffer Hours: {rb['buffer_hours']}")
-    lines.append(f"Buffer Cost: {cur} {rb['buffer_cost']:,.2f}")
-    lines.append(f"Total with Buffer: {cur} {rb['total_with_buffer']:,.2f}")
-
-    lines.append(f"\n--- Payment Options ---")
-    lines.append(f"\n  Milestone-based:")
-    for m in result["payment_options"]["milestone"]:
-        lines.append(f"    {m['event']:<35} {cur} {m['amount']:>10,.2f}")
-
-    lines.append(f"\n  Per-phase:")
-    for m in result["payment_options"]["phased"]:
-        lines.append(f"    {m['event']:<35} {cur} {m['amount']:>10,.2f}")
-
-    lines.append(f"\n--- Recommendations ---")
-    for r in result["recommendations"]:
-        lines.append(f"[{r['priority']}] {r['recommendation']}")
-
-    lines.append("")
-    return "\n".join(lines)
+def num(d, key, default=None):
+    v = d.get(key)
+    if v is None:
+        v = default
+    if v is None:
+        return None
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise InputError("%s must be a number, got %r" % (key, v))
+    if not math.isfinite(float(v)):
+        raise InputError("%s must be a finite number, got %r" % (key, v))
+    return float(v)
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="Generate project cost estimate with phase breakdown and payment schedule."
-    )
-    parser.add_argument("--hourly-rate", type=float, required=True,
-                        help="Hourly rate in dollars")
-    parser.add_argument("--hours", type=float, required=True,
-                        help="Estimated total hours")
-    parser.add_argument("--phases", type=int, default=3,
-                        help="Number of project phases (default: 3, max: 5)")
-    parser.add_argument("--margin", type=float, default=20,
-                        help="Desired profit margin percentage (default: 20)")
-    parser.add_argument("--currency", default="USD",
-                        help="Currency code (default: USD)")
-    parser.add_argument("--json", action="store_true",
-                        help="Output results as JSON")
-
-    args = parser.parse_args()
-
-    if args.hourly_rate <= 0:
-        print("Error: --hourly-rate must be positive.", file=sys.stderr)
-        sys.exit(1)
-    if args.hours <= 0:
-        print("Error: --hours must be positive.", file=sys.stderr)
-        sys.exit(1)
-
-    num_phases = max(1, min(5, args.phases))
-
-    result = estimate_cost(args.hourly_rate, args.hours, num_phases,
-                           args.margin, args.currency)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_text(result))
+def main(argv=None):
+    p = OneLineParser(description="Price a project from your rate and hours; check it against a budget and a minimum rate.")
+    p.add_argument("--input", help='JSON file with the same fields as the flags, e.g. {"hourly_rate":150,"hours":200}')
+    p.add_argument("--hourly-rate", type=finite, help="hourly rate")
+    p.add_argument("--hours", type=finite, help="estimated total hours")
+    p.add_argument("--phases", type=int, help="number of phases, 1-5 (default 3)")
+    p.add_argument("--markup", "--margin", dest="markup", type=finite, help="markup %% on cost (default 20; --margin is a legacy alias, it is a markup)")
+    p.add_argument("--currency", help="currency code (default USD)")
+    p.add_argument("--hours-per-week", type=finite, help="productive hours per week (default 30, heuristic)")
+    p.add_argument("--contingency", type=finite, help="contingency %% of hours (default 15, heuristic)")
+    p.add_argument("--weights", help="comma-separated phase weights, one per phase (default 10,50,20,15,5)")
+    p.add_argument("--budget", type=finite, help="client budget; exit 1 if the quote exceeds it")
+    p.add_argument("--min-rate", type=finite, help="minimum effective hourly rate; exit 1 if below")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args(argv)
+    try:
+        d = {}
+        if a.input:
+            try:
+                with open(a.input, encoding="utf-8") as fh:
+                    d = json.load(fh)
+            except OSError as e:
+                raise InputError("cannot read %s: %s" % (a.input, e.strerror))
+            except ValueError as e:
+                raise InputError("invalid JSON in %s: %s" % (a.input, e))
+            if not isinstance(d, dict):
+                raise InputError("%s must hold a JSON object" % a.input)
+        known = {"hourly_rate", "hours", "phases", "markup", "margin", "currency", "hours_per_week", "contingency",
+                 "budget", "min_rate", "weights"}
+        ignored = sorted(k for k in d if k not in known)
+        pick = lambda flag, key: flag if flag is not None else d.get(key)
+        d2 = {"hourly_rate": pick(a.hourly_rate, "hourly_rate"), "hours": pick(a.hours, "hours"),
+              "phases": pick(a.phases, "phases"), "markup": pick(a.markup, "markup"),
+              "hours_per_week": pick(a.hours_per_week, "hours_per_week"), "contingency": pick(a.contingency, "contingency"),
+              "budget": pick(a.budget, "budget"), "min_rate": pick(a.min_rate, "min_rate")}
+        rate, hours = num(d2, "hourly_rate"), num(d2, "hours")
+        if rate is None or hours is None:
+            raise InputError("hourly rate and hours are required (--hourly-rate/--hours or --input file)")
+        if rate <= 0 or hours <= 0:
+            raise InputError("hourly rate and hours must be positive")
+        n = int(num(d2, "phases", 3))
+        if not 1 <= n <= 5:
+            raise InputError("phases must be between 1 and 5, got %d" % n)
+        markup, hpw, cont = num(d2, "markup", 20), num(d2, "hours_per_week", 30), num(d2, "contingency", 15)
+        if markup < 0:
+            raise InputError("markup must be 0 or more, got %g (a negative markup prices the work below cost)" % markup)
+        if hpw <= 0 or cont < 0:
+            raise InputError("hours-per-week must be positive and contingency not negative")
+        weights = WEIGHTS
+        if a.weights:
+            try:
+                weights = [float(x) / 100.0 for x in a.weights.split(",")]
+            except ValueError:
+                raise InputError("--weights must be comma-separated numbers")
+            if len(weights) < n or any(x <= 0 for x in weights[:n]):
+                raise InputError("--weights needs %d positive numbers" % n)
+        cur = a.currency or d.get("currency") or "USD"
+        r = estimate(rate, hours, n, markup, str(cur), hpw, cont, weights, num(d2, "budget"), num(d2, "min_rate"))
+    except InputError as e:
+        print("ERROR: %s" % e, file=sys.stderr)
+        return 2
+    r["ignored_keys"] = ignored
+    if ignored:
+        r["assumptions"].append("Ignored unknown input keys: %s." % ", ".join(ignored))
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else text_out(r))
+    return 1 if r["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

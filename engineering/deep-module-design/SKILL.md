@@ -1,9 +1,10 @@
 ---
 name: deep-module-design
 description: >
-  Design deep modules with small interfaces and rank shallow, pass-through or leaky
-  code for deepening. Use when designing a module interface, improving codebase
-  architecture, or making code easier to test.
+  Measure module depth in a Python/JS/TS codebase, rank shallow, pass-through and
+  leaky modules for deepening, and compare candidate interfaces for one module.
+  Use when designing a module interface, reviewing codebase architecture, finding
+  forwarding layers, or making code easier to test.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -63,6 +64,30 @@ python3 engineering/deep-module-design/scripts/module_depth.py \
 python3 engineering/deep-module-design/scripts/interface_compare.py \
   --input engineering/deep-module-design/assets/sample_designs.json
 ```
+
+Real output of the first command (excerpt, exit 1):
+
+```
+Read 7 module(s); skipped 0 unparseable
+module                             entries  cost  impl  depth  pass%  labels
+orders/order_service.py                  6    12    13    1.1    80%  pass-through layer, shallow
+web/checkout.ts                          1     8    11    1.4     0%  leaky
+...
+  3. web/checkout.ts  score 110.8  [leaky]  changed 22x
+     fix: submitCheckout takes 7 parameters; accept one request object (or split the responsibility) to get under 5.
+     fix: Import of private name _applyTax: expose a public function in the owning module and import that, ...
+FIX 6 module(s) of 7 read
+```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `module_depth.py`: nothing flagged. `interface_compare.py`: every design valid |
+| 1 | Findings to act on: shallow / pass-through / leaky modules, or design rule violations |
+| 2 | Unusable input: missing path or file, not JSON, wrong shape, no modules, nothing parseable, no designs. One-line message on stderr, never a traceback |
+
+The `opportunity` and design `score` values are internal heuristics for ranking, not benchmarks. Samples: `assets/sound_*.json` (exit 0), `assets/sample_*.json` (exit 1), `assets/malformed_*.json` (exit 2).
 
 ## Workflows
 
@@ -177,10 +202,10 @@ Put a seam only where you can name two adapters. Storage, messaging and third-pa
 
 | Script | Purpose | Exit codes |
 |--------|---------|------------|
-| `scripts/module_depth.py` | Per-module entry points, interface cost, code lines, depth, pass-through functions, long parameter lists and private-name imports for Python (AST) and JS/TS (pattern based); ranks opportunities, weighted by `--churn` | 0 nothing flagged, 1 shallow / pass-through / leaky modules found, 2 input error |
-| `scripts/interface_compare.py` | Scores candidate interfaces on interface cost, depth, caller burden; enforces placed responsibilities, two-adapter seams and distinct designs; recommends one | 0 all designs valid, 1 rule violations, 2 input error |
+| `scripts/module_depth.py` | Per-module entry points, interface cost, code lines, depth, pass-through functions, long parameter lists and private-name imports for Python (AST) and JS/TS (pattern based); ranks opportunities, weighted by `--churn` | 0 nothing flagged, 1 shallow / pass-through / leaky modules found, 2 unusable input |
+| `scripts/interface_compare.py` | Scores candidate interfaces on interface cost, depth, caller burden; enforces placed responsibilities, two-adapter seams and distinct designs; recommends one | 0 all designs valid, 1 rule violations, 2 unusable input |
 
-Both take `--format text|json`. `module_depth.py` accepts `--path` for real code or `--input` for a JSON bundle of `{"files": {name: source}, "churn": {name: count}}`; test files are skipped unless `--include-tests`.
+Both take `--format text|json` (`--json` is an alias); each finding carries a concrete fix. `module_depth.py` accepts `--path` for real code or `--input` for a JSON bundle of `{"files": {name: source}, "churn": {name: count}}`; test files are skipped unless `--include-tests`.
 
 ### Reference Documentation
 
@@ -190,8 +215,11 @@ Both take `--format text|json`. `module_depth.py` accepts `--path` for real code
 | `references/architecture-review-playbook.md` | Seven-phase review: hotspots, scan, rank rubric, report, interrogation, design twice, migration; question bank |
 | `assets/architecture-review-template.md` | Report with candidate cards, ranking and before/after sketches |
 | `assets/interface-design-brief-template.md` | One brief per candidate design, feeding the comparison JSON |
-| `assets/sample_codebase.json` | Seven-module order-management bundle — analyser exits 1 with six flagged modules |
-| `assets/sample_designs.json` | Three interface designs for order intake — comparison exits 1, recommends design A |
+| `assets/sample_codebase.json` | Seven-module order-management bundle (flawed) — analyser exits 1 with six flagged modules |
+| `assets/sound_codebase.json`, `assets/malformed_codebase.json` | Clean bundle (exit 0) and wrong-shape bundle (exit 2) |
+| `assets/sample_designs.json` | Three interface designs for order intake (flawed) — comparison exits 1, recommends design A |
+| `assets/sound_designs.json`, `assets/malformed_designs.json` | Two valid designs (exit 0) and wrong-shape file (exit 2) |
+| `assets/contract.json` | Declared sample runs checked by `scripts/skill_contract_check.py` |
 
 ## Scope & Limitations
 

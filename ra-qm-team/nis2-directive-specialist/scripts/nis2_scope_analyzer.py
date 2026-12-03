@@ -13,6 +13,7 @@ Usage:
 """
 
 import argparse
+import math
 import json
 import sys
 from datetime import datetime
@@ -216,17 +217,28 @@ NIS2_MINIMUM_MEASURES = [
 
 
 def determine_size_category(
-    employees: int, turnover_millions: float, balance_sheet_millions: float = 0.0
+    employees: int, turnover_millions: float, balance_sheet_millions: Optional[float] = None
 ) -> str:
-    """Determine organization size category per EU recommendation 2003/361/EC."""
-    if employees >= 250 or turnover_millions >= 50 or balance_sheet_millions >= 43:
-        return "large"
-    elif employees >= 50 or turnover_millions >= 10 or balance_sheet_millions >= 10:
-        return "medium"
-    elif employees >= 10 or turnover_millions >= 2 or balance_sheet_millions >= 2:
-        return "small"
-    else:
+    """Size class per Commission Recommendation 2003/361/EC (Art. 2 of the Annex).
+
+    Staff ceiling AND (turnover OR balance sheet) ceiling must both hold for a class.
+    Medium: <250 staff and (turnover <= 50M or balance sheet <= 43M).
+    Small:  <50 staff and (turnover or balance sheet <= 10M).
+    Micro:  <10 staff and (turnover or balance sheet <= 2M).
+    If the balance sheet is not supplied, turnover alone is used (reported by the caller).
+    """
+    def within(limit_turnover: float, limit_bs: float) -> bool:
+        if balance_sheet_millions is None:
+            return turnover_millions <= limit_turnover
+        return turnover_millions <= limit_turnover or balance_sheet_millions <= limit_bs
+
+    if employees < 10 and within(2, 2):
         return "micro"
+    if employees < 50 and within(10, 10):
+        return "small"
+    if employees < 250 and within(50, 43):
+        return "medium"
+    return "large"
 
 
 def find_sector(sector_key: str) -> Optional[Dict[str, Any]]:
@@ -243,7 +255,7 @@ def analyze_scope(
     sub_sector: str,
     employees: int,
     turnover_millions: float,
-    balance_sheet_millions: float = 0.0,
+    balance_sheet_millions: Optional[float] = None,
     sole_provider: bool = False,
     significant_impact: bool = False,
     systemic_risk: bool = False,
@@ -271,6 +283,7 @@ def analyze_scope(
     # Find sector
     sector_info = find_sector(sector)
     if not sector_info:
+        result["analysis"]["error"] = True
         result["analysis"]["in_scope"] = False
         result["analysis"]["reason"] = f"Sector '{sector}' not found in NIS2 Annex I or Annex II"
         result["analysis"]["available_sectors"] = sorted(
@@ -280,6 +293,7 @@ def analyze_scope(
 
     # Validate sub-sector
     if sub_sector not in sector_info["sub_sectors"]:
+        result["analysis"]["error"] = True
         result["analysis"]["in_scope"] = False
         result["analysis"]["reason"] = f"Sub-sector '{sub_sector}' not found in sector '{sector}'"
         result["analysis"]["available_sub_sectors"] = list(sector_info["sub_sectors"].keys())
@@ -292,6 +306,11 @@ def analyze_scope(
     result["analysis"]["sub_sector_description"] = sector_info["sub_sectors"][sub_sector]
     result["analysis"]["annex"] = annex
     result["analysis"]["size_category"] = size_category
+    result["analysis"]["size_basis"] = (
+        "staff + turnover + balance sheet (Recommendation 2003/361/EC)"
+        if balance_sheet_millions is not None
+        else "staff + turnover only; balance sheet not supplied (pass --balance-sheet to confirm)"
+    )
 
     # Determine if in scope
     auto_included = sub_sector in AUTO_INCLUDE_SUB_SECTORS
@@ -508,7 +527,7 @@ def format_text_report(result: Dict[str, Any]) -> str:
     lines.append(f"  Sub-sector:   {inp['sub_sector']}")
     lines.append(f"  Employees:    {inp['employees']}")
     lines.append(f"  Turnover:     EUR {inp['turnover_millions_eur']}M")
-    if inp.get("balance_sheet_millions_eur"):
+    if inp.get("balance_sheet_millions_eur") is not None:
         lines.append(f"  Balance sheet: EUR {inp['balance_sheet_millions_eur']}M")
     lines.append("")
 
@@ -518,7 +537,7 @@ def format_text_report(result: Dict[str, Any]) -> str:
         lines.append(f"  Sector name:       {analysis['sector_name']}")
         lines.append(f"  Sub-sector detail: {analysis.get('sub_sector_description', 'N/A')}")
         lines.append(f"  Annex:             {analysis['annex']}")
-        lines.append(f"  Size category:     {analysis['size_category']}")
+        lines.append(f"  Size category:     {analysis['size_category']} ({analysis.get('size_basis', '')})")
         lines.append("")
 
     in_scope = analysis.get("in_scope", False)
@@ -587,6 +606,13 @@ def format_text_report(result: Dict[str, Any]) -> str:
                 lines.append(f"    - {s}")
 
     lines.append("")
+    if analysis.get("error"):
+        lines.append(f"BLOCKED: {analysis.get('reason')}")
+    elif in_scope:
+        lines.append(f"FIX: in scope as {result['classification']['entity_type'].upper()} entity - "
+                     f"{len(result['obligations'])} obligations apply (see above)")
+    else:
+        lines.append("PASS: outside NIS2 scope on the facts given (verify national transposition)")
     lines.append("=" * 70)
     return "\n".join(lines)
 
@@ -607,8 +633,34 @@ def list_sectors() -> Dict[str, Any]:
     return sectors
 
 
+class _OneLineParser(argparse.ArgumentParser):
+    """Argument errors are one line on stderr, exit 2 (no usage block)."""
+
+    def error(self, message):
+        print(f"error: {message}", file=sys.stderr)
+        sys.exit(2)
+
+
+def _finite_float(text):
+    try:
+        v = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a number: {text!r}")
+    if not math.isfinite(v):
+        raise argparse.ArgumentTypeError(f"must be a finite number, got {text!r}")
+    return v
+
+
+def _finite_int(text):
+    try:
+        return int(text)
+    except ValueError:
+        v = _finite_float(text)
+        return int(v)
+
+
 def main():
-    parser = argparse.ArgumentParser(
+    parser = _OneLineParser(
         description="NIS2 Directive Scope Analyzer — Determine if an organization falls within NIS2 scope",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
@@ -623,10 +675,10 @@ Examples:
 
     parser.add_argument("--sector", help="Organization sector (e.g., energy, health, transport)")
     parser.add_argument("--sub-sector", dest="sub_sector", help="Sub-sector within the sector")
-    parser.add_argument("--employees", type=int, help="Number of employees")
-    parser.add_argument("--turnover", type=float, help="Annual turnover in millions EUR")
-    parser.add_argument("--balance-sheet", type=float, default=0.0, dest="balance_sheet",
-                        help="Annual balance sheet total in millions EUR (default: 0)")
+    parser.add_argument("--employees", type=_finite_int, help="Number of employees")
+    parser.add_argument("--turnover", type=_finite_float, help="Annual turnover in millions EUR")
+    parser.add_argument("--balance-sheet", type=_finite_float, default=None, dest="balance_sheet",
+                        help="Annual balance sheet total in millions EUR (optional; if omitted, size uses staff + turnover only)")
     parser.add_argument("--sole-provider", action="store_true", dest="sole_provider",
                         help="Organization is the sole provider of a service in a Member State")
     parser.add_argument("--significant-impact", action="store_true", dest="significant_impact",
@@ -634,13 +686,16 @@ Examples:
     parser.add_argument("--systemic-risk", action="store_true", dest="systemic_risk",
                         help="Disruption could induce systemic risk (especially cross-border)")
     parser.add_argument("--config", help="Path to JSON configuration file with organization details")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument("--output", help="Write output to file")
     parser.add_argument("--checklist", action="store_true", help="Include detailed compliance checklist")
     parser.add_argument("--list-sectors", action="store_true", dest="list_sectors",
                         help="List all NIS2 sectors and sub-sectors")
 
     args = parser.parse_args()
+    as_json = args.json or args.format == "json"
+    args.json = as_json
 
     # List sectors mode
     if args.list_sectors:
@@ -670,25 +725,29 @@ Examples:
             print(f"Sector listing written to {args.output}")
         else:
             print(output)
-        return
+        sys.exit(0)
 
     # Load from config file
+    def die(msg: str) -> None:
+        print(f"error: {msg}", file=sys.stderr)
+        sys.exit(2)
+
     if args.config:
         try:
-            with open(args.config) as f:
+            with open(args.config, encoding="utf-8") as f:
                 config = json.load(f)
-        except (FileNotFoundError, json.JSONDecodeError) as e:
-            print(f"Error loading config file: {e}", file=sys.stderr)
-            sys.exit(1)
-
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+            die(f"cannot read config {args.config}: {e}")
+        if not isinstance(config, dict):
+            die("config must be a JSON object")
         sector = config.get("sector", args.sector)
         sub_sector = config.get("sub_sector", args.sub_sector)
         employees = config.get("employees", args.employees)
         turnover = config.get("turnover_millions_eur", args.turnover)
-        balance_sheet = config.get("balance_sheet_millions_eur", args.balance_sheet or 0.0)
-        sole_provider = config.get("sole_provider", args.sole_provider)
-        significant_impact = config.get("significant_impact", args.significant_impact)
-        systemic_risk = config.get("systemic_risk", args.systemic_risk)
+        balance_sheet = config.get("balance_sheet_millions_eur", args.balance_sheet)
+        sole_provider = bool(config.get("sole_provider", args.sole_provider))
+        significant_impact = bool(config.get("significant_impact", args.significant_impact))
+        systemic_risk = bool(config.get("systemic_risk", args.systemic_risk))
     else:
         sector = args.sector
         sub_sector = args.sub_sector
@@ -699,39 +758,57 @@ Examples:
         significant_impact = args.significant_impact
         systemic_risk = args.systemic_risk
 
-    # Validate required fields
-    if not all([sector, sub_sector, employees is not None, turnover is not None]):
-        parser.error("Required: --sector, --sub-sector, --employees, --turnover (or --config with these fields)")
+    missing = [n for n, v in (("sector", sector), ("sub_sector", sub_sector),
+                              ("employees", employees), ("turnover", turnover)) if v in (None, "")]
+    if missing:
+        die("missing required input: " + ", ".join(missing) +
+            " (give --sector --sub-sector --employees --turnover, or --config)")
+    for name, val in (("employees", employees), ("turnover", turnover), ("balance_sheet", balance_sheet)):
+        if val is None:
+            continue
+        if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val) or val < 0:
+            die(f"{name} must be a finite non-negative number, got {val!r}")
 
-    # Run analysis
     result = analyze_scope(
-        sector=sector,
-        sub_sector=sub_sector,
-        employees=employees,
-        turnover_millions=turnover,
-        balance_sheet_millions=balance_sheet,
+        sector=str(sector),
+        sub_sector=str(sub_sector),
+        employees=int(employees),
+        turnover_millions=float(turnover),
+        balance_sheet_millions=None if balance_sheet is None else float(balance_sheet),
         sole_provider=sole_provider,
         significant_impact=significant_impact,
         systemic_risk=systemic_risk,
     )
 
+    if result["analysis"].get("error"):
+        msg = result["analysis"]["reason"]
+        opts = result["analysis"].get("available_sectors") or result["analysis"].get("available_sub_sectors")
+        print(f"error: {msg}. Valid values: {', '.join(opts)}", file=sys.stderr)
+        sys.exit(2)
+
     # Remove checklist from output if not requested
-    if not args.checklist and not args.json:
+    if not args.checklist:
         result.pop("checklist", None)
 
-    # Format output
-    if args.json:
+    if as_json:
+        result["verdict"] = (
+            f"FIX: in scope as {result['classification']['entity_type']} entity"
+            if result["analysis"]["in_scope"] else "PASS: outside NIS2 scope on the facts given"
+        )
         output = json.dumps(result, indent=2)
     else:
         output = format_text_report(result)
 
-    # Write or print
     if args.output:
-        with open(args.output, "w") as f:
-            f.write(output)
+        try:
+            with open(args.output, "w", encoding="utf-8") as f:
+                f.write(output)
+        except OSError as e:
+            die(f"cannot write {args.output}: {e}")
         print(f"Report written to {args.output}")
     else:
         print(output)
+    sys.exit(1 if result["analysis"]["in_scope"] else 0)
 
 
 if __name__ == "__main__":

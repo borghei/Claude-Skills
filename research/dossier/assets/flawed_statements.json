@@ -1,0 +1,7 @@
+{"dossier_subject": "Northwind Freight (flawed sample)",
+ "statements": [
+  {"id": "S-001", "text": "Northwind has 4,000 employees.", "claimed_category": "fact", "sources_count": 0},
+  {"id": "S-002", "text": "The CFO is probably planning to leave this year.", "claimed_category": "fact", "sources_count": 1},
+  {"id": "S-003", "text": "Northwind will definitely win the port contract.", "claimed_category": "inference"},
+  {"id": "S-004", "text": "They are rumored to sell the Asia unit.", "claimed_category": "speculation", "explicitly_labeled": true}
+ ]}

@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/template_scaffolder.py", "args": ["assets/sample_template_spec.json"], "exit": 0},
+    {"tool": "scripts/template_scaffolder.py", "args": ["assets/sample_template_spec.json", "--target", "jira", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/template_scaffolder.py", "args": ["assets/malformed_template_spec.json"], "exit": 2},
+    {"tool": "scripts/template_validator.py", "args": ["assets/sample_template.json"], "exit": 0},
+    {"tool": "scripts/template_validator.py", "args": ["assets/sample_template_flawed.json"], "exit": 1},
+    {"tool": "scripts/template_validator.py", "args": ["assets/malformed_template.json"], "exit": 2},
+    {"tool": "scripts/template_validator.py", "args": ["assets/sample_template_flawed.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/template_usage_analyzer.py", "args": ["assets/sample_template_usage.json"], "exit": 0},
+    {"tool": "scripts/template_usage_analyzer.py", "args": ["assets/sample_template_usage_flawed.json"], "exit": 1},
+    {"tool": "scripts/template_usage_analyzer.py", "args": ["assets/malformed_template_usage.json"], "exit": 2},
+    {"tool": "scripts/template_usage_analyzer.py", "args": ["assets/sample_template_usage_flawed.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

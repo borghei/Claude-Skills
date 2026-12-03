@@ -1,7 +1,7 @@
 {
   "scan_metadata": {
     "directory": "assets/sample_codebase",
-    "scan_date": "2026-11-08T17:44:36.973078",
+    "scan_date": "2026-12-03T02:01:14.636073",
     "scanner_version": "1.0.0",
     "config": {
       "max_function_length": 50,
@@ -95,11 +95,13 @@
       "long_line": 2,
       "missing_docstring": 22,
       "todo_comment": 17
-    }
+    },
+    "files_skipped_unsupported": 0,
+    "health_score_note": "heuristic: 100 minus severity-weighted items per 1,000 lines (critical 5, high 3, medium 1, low 0.5); compare scans of the same code, not different projects"
   },
   "debt_items": [
     {
-      "id": "DEBT-0004",
+      "id": "DEBT-0015",
       "type": "high_complexity",
       "description": "Function 'process_payment' has high complexity: 36",
       "file_path": "src/payment_processor.py",
@@ -109,13 +111,16 @@
         "function_name": "process_payment",
         "complexity": 36
       },
-      "detected_date": "2026-11-08T17:44:36.968755",
+      "detected_date": "2026-12-03T02:01:14.631998",
       "status": "identified",
       "priority_score": 9,
-      "priority": "medium"
+      "priority": "medium",
+      "evidence": "def process_payment(self, amount, currency, payment_method, customer_data, billing_address, shipping_address, items, discount_code, tax_rate, processing_fee, me",
+      "rule": "cyclomatic complexity above max_complexity",
+      "fix": "Reduce branches to at most 10: replace nested if/elif chains with early returns or a lookup table, and extract each branch body."
     },
     {
-      "id": "DEBT-0010",
+      "id": "DEBT-0021",
       "type": "high_complexity",
       "description": "Function 'validate_credit_card' has high complexity: 16",
       "file_path": "src/payment_processor.py",
@@ -125,13 +130,16 @@
         "function_name": "validate_credit_card",
         "complexity": 16
       },
-      "detected_date": "2026-11-08T17:44:36.969202",
+      "detected_date": "2026-12-03T02:01:14.632471",
       "status": "identified",
       "priority_score": 9,
-      "priority": "medium"
+      "priority": "medium",
+      "evidence": "def validate_credit_card(self, card_number, expiry_month, expiry_year, cvv):",
+      "rule": "cyclomatic complexity above max_complexity",
+      "fix": "Reduce branches to at most 10: replace nested if/elif chains with early returns or a lookup table, and extract each branch body."
     },
     {
-      "id": "DEBT-0005",
+      "id": "DEBT-0034",
       "type": "high_complexity",
       "description": "Function 'create_user' has high complexity: 26",
       "file_path": "src/user_service.py",
@@ -141,13 +149,16 @@
         "function_name": "create_user",
         "complexity": 26
       },
-      "detected_date": "2026-11-08T17:44:36.971218",
+      "detected_date": "2026-12-03T02:01:14.634178",
       "status": "identified",
       "priority_score": 9,
-      "priority": "medium"
+      "priority": "medium",
+      "evidence": "def create_user(self, name, email, password, age, phone, address, city, state, zip_code, country, preferences, notifications, billing_info):",
+      "rule": "cyclomatic complexity above max_complexity",
+      "fix": "Reduce branches to at most 10: replace nested if/elif chains with early returns or a lookup table, and extract each branch body."
     },
     {
-      "id": "DEBT-0003",
+      "id": "DEBT-0014",
       "type": "large_function",
       "description": "Function 'process_payment' is too long: 196 lines",
       "file_path": "src/payment_processor.py",
@@ -157,13 +168,16 @@
         "function_name": "process_payment",
         "length": 196
       },
-      "detected_date": "2026-11-08T17:44:36.965725",
+      "detected_date": "2026-12-03T02:01:14.629475",
       "status": "identified",
       "priority_score": 7,
-      "priority": "medium"
+      "priority": "medium",
+      "evidence": "def process_payment(self, amount, currency, payment_method, customer_data, billing_address, shipping_address, items, discount_code, tax_rate, processing_fee, me",
+      "rule": "function longer than max_function_length",
+      "fix": "Split it into helpers of at most 50 lines; start by extracting the longest independent block."
     },
     {
-      "id": "DEBT-0003",
+      "id": "DEBT-0032",
       "type": "large_function",
       "description": "Function 'create_user' is too long: 101 lines",
       "file_path": "src/user_service.py",
@@ -173,10 +187,13 @@
         "function_name": "create_user",
         "length": 101
       },
-      "detected_date": "2026-11-08T17:44:36.971063",
+      "detected_date": "2026-12-03T02:01:14.634017",
       "status": "identified",
       "priority_score": 7,
-      "priority": "medium"
+      "priority": "medium",
+      "evidence": "def create_user(self, name, email, password, age, phone, address, city, state, zip_code, country, preferences, notifications, billing_info):",
+      "rule": "function longer than max_function_length",
+      "fix": "Split it into helpers of at most 50 lines; start by extracting the longest independent block."
     },
     {
       "id": "DEBT-0055",
@@ -192,10 +209,14 @@
           "src/frontend.js:136"
         ]
       },
-      "detected_date": "2026-11-08T17:44:36.972985",
+      "detected_date": "2026-12-03T02:01:14.635920",
       "status": "identified",
       "priority_score": 6,
-      "priority": "medium"
+      "priority": "medium",
+      "line_number": 111,
+      "evidence": "html += '</li>';",
+      "rule": "identical block of at least min_duplicate_lines lines in several places",
+      "fix": "Extract the block into one shared function and call it from each location."
     },
     {
       "id": "DEBT-0056",
@@ -211,10 +232,14 @@
           "src/frontend.js:271"
         ]
       },
-      "detected_date": "2026-11-08T17:44:36.972989",
+      "detected_date": "2026-12-03T02:01:14.635923",
       "status": "identified",
       "priority_score": 6,
-      "priority": "medium"
+      "priority": "medium",
+      "line_number": 234,
+      "evidence": "xhr.setRequestHeader('Authorization', 'Bearer ' + authToken);",
+      "rule": "identical block of at least min_duplicate_lines lines in several places",
+      "fix": "Extract the block into one shared function and call it from each location."
     },
     {
       "id": "DEBT-0057",
@@ -230,10 +255,14 @@
           "src/payment_processor.py:145"
         ]
       },
-      "detected_date": "2026-11-08T17:44:36.972991",
+      "detected_date": "2026-12-03T02:01:14.635925",
       "status": "identified",
       "priority_score": 6,
-      "priority": "medium"
+      "priority": "medium",
+      "line_number": 102,
+      "evidence": ")",
+      "rule": "identical block of at least min_duplicate_lines lines in several places",
+      "fix": "Extract the block into one shared function and call it from each location."
     },
     {
       "id": "DEBT-0058",
@@ -249,10 +278,14 @@
           "src/payment_processor.py:156"
         ]
       },
-      "detected_date": "2026-11-08T17:44:36.972992",
+      "detected_date": "2026-12-03T02:01:14.635927",
       "status": "identified",
       "priority_score": 6,
-      "priority": "medium"
+      "priority": "medium",
+      "line_number": 114,
+      "evidence": "\"customer\": customer_data[\"email\"],",
+      "rule": "identical block of at least min_duplicate_lines lines in several places",
+      "fix": "Extract the block into one shared function and call it from each location."
     },
     {
       "id": "DEBT-0059",
@@ -268,10 +301,14 @@
           "src/payment_processor.py:162"
         ]
       },
-      "detected_date": "2026-11-08T17:44:36.972994",
+      "detected_date": "2026-12-03T02:01:14.635929",
       "status": "identified",
       "priority_score": 6,
-      "priority": "medium"
+      "priority": "medium",
+      "line_number": 121,
+      "evidence": "self.send_payment_confirmation_email(customer_data[\"email\"], transaction)",
+      "rule": "identical block of at least min_duplicate_lines lines in several places",
+      "fix": "Extract the block into one shared function and call it from each location."
     },
     {
       "id": "DEBT-0060",
@@ -287,10 +324,14 @@
           "src/payment_processor.py:203"
         ]
       },
-      "detected_date": "2026-11-08T17:44:36.972995",
+      "detected_date": "2026-12-03T02:01:14.635930",
       "status": "identified",
       "priority_score": 6,
-      "priority": "medium"
+      "priority": "medium",
+      "line_number": 161,
+      "evidence": "",
+      "rule": "identical block of at least min_duplicate_lines lines in several places",
+      "fix": "Extract the block into one shared function and call it from each location."
     },
     {
       "id": "DEBT-0061",
@@ -306,10 +347,14 @@
           "src/user_service.py:138"
         ]
       },
-      "detected_date": "2026-11-08T17:44:36.972996",
+      "detected_date": "2026-12-03T02:01:14.635931",
       "status": "identified",
       "priority_score": 6,
-      "priority": "medium"
+      "priority": "medium",
+      "line_number": 28,
+      "evidence": "if not email:",
+      "rule": "identical block of at least min_duplicate_lines lines in several places",
+      "fix": "Extract the block into one shared function and call it from each location."
     },
     {
       "id": "DEBT-0007",
@@ -321,10 +366,14 @@
         "line_number": 166,
         "pattern": "'/users/'"
       },
-      "detected_date": "2026-11-08T17:44:36.964417",
+      "detected_date": "2026-12-03T02:01:14.628246",
       "status": "identified",
       "priority_score": 5,
-      "priority": "medium"
+      "priority": "medium",
+      "line_number": 166,
+      "evidence": "fetch(API_BASE_URL + '/users/' + userId, {",
+      "rule": "string literal that looks like a hardcoded path or route",
+      "fix": "Move it to a named constant or config value."
     },
     {
       "id": "DEBT-0008",
@@ -336,10 +385,14 @@
         "line_number": 233,
         "pattern": "'/users/'"
       },
-      "detected_date": "2026-11-08T17:44:36.964432",
+      "detected_date": "2026-12-03T02:01:14.628260",
       "status": "identified",
       "priority_score": 5,
-      "priority": "medium"
+      "priority": "medium",
+      "line_number": 233,
+      "evidence": "xhr.open('GET', API_BASE_URL + '/users/' + userId, false);",
+      "rule": "string literal that looks like a hardcoded path or route",
+      "fix": "Move it to a named constant or config value."
     },
     {
       "id": "DEBT-0009",
@@ -351,10 +404,14 @@
         "line_number": 252,
         "pattern": "'/users/'"
       },
-      "detected_date": "2026-11-08T17:44:36.964441",
+      "detected_date": "2026-12-03T02:01:14.628270",
       "status": "identified",
       "priority_score": 5,
-      "priority": "medium"
+      "priority": "medium",
+      "line_number": 252,
+      "evidence": "xhr.open('GET', API_BASE_URL + '/users/' + userId + '/activity', false);",
+      "rule": "string literal that looks like a hardcoded path or route",
+      "fix": "Move it to a named constant or config value."
     },
     {
       "id": "DEBT-0010",
@@ -366,10 +423,14 @@
         "line_number": 270,
         "pattern": "'/users/'"
       },
-      "detected_date": "2026-11-08T17:44:36.964450",
+      "detected_date": "2026-12-03T02:01:14.628278",
       "status": "identified",
       "priority_score": 5,
-      "priority": "medium"
+      "priority": "medium",
+      "line_number": 270,
+      "evidence": "xhr.open('GET', API_BASE_URL + '/users/' + userId + '/notifications', false);",
+      "rule": "string literal that looks like a hardcoded path or route",
+      "fix": "Move it to a named constant or config value."
     },
     {
       "id": "DEBT-0011",
@@ -381,13 +442,17 @@
         "line_number": 355,
         "pattern": "'/auth/login'"
       },
-      "detected_date": "2026-11-08T17:44:36.964463",
+      "detected_date": "2026-12-03T02:01:14.628291",
       "status": "identified",
       "priority_score": 5,
-      "priority": "medium"
+      "priority": "medium",
+      "line_number": 355,
+      "evidence": "fetch(API_BASE_URL + '/auth/login', {",
+      "rule": "string literal that looks like a hardcoded path or route",
+      "fix": "Move it to a named constant or config value."
     },
     {
-      "id": "DEBT-0005",
+      "id": "DEBT-0016",
       "type": "too_many_parameters",
       "description": "Function 'process_payment' has too many parameters: 12",
       "file_path": "src/payment_processor.py",
@@ -397,13 +462,16 @@
         "function_name": "process_payment",
         "parameter_count": 12
       },
-      "detected_date": "2026-11-08T17:44:36.968762",
+      "detected_date": "2026-12-03T02:01:14.632001",
       "status": "identified",
       "priority_score": 5,
-      "priority": "medium"
+      "priority": "medium",
+      "evidence": "def process_payment(self, amount, currency, payment_method, customer_data, billing_address, shipping_address, items, discount_code, tax_rate, processing_fee, me",
+      "rule": "more than 5 parameters",
+      "fix": "Group related parameters into one dataclass or dict argument and pass that instead."
     },
     {
-      "id": "DEBT-0006",
+      "id": "DEBT-0035",
       "type": "too_many_parameters",
       "description": "Function 'create_user' has too many parameters: 14",
       "file_path": "src/user_service.py",
@@ -413,10 +481,13 @@
         "function_name": "create_user",
         "parameter_count": 14
       },
-      "detected_date": "2026-11-08T17:44:36.971220",
+      "detected_date": "2026-12-03T02:01:14.634180",
       "status": "identified",
       "priority_score": 5,
-      "priority": "medium"
+      "priority": "medium",
+      "evidence": "def create_user(self, name, email, password, age, phone, address, city, state, zip_code, country, preferences, notifications, billing_info):",
+      "rule": "more than 5 parameters",
+      "fix": "Group related parameters into one dataclass or dict argument and pass that instead."
     },
     {
       "id": "DEBT-0054",
@@ -428,10 +499,14 @@
         "line_number": 170,
         "pattern": "except:\n            pass\n            "
       },
-      "detected_date": "2026-11-08T17:44:36.972353",
+      "detected_date": "2026-12-03T02:01:14.635283",
       "status": "identified",
       "priority_score": 5,
-      "priority": "medium"
+      "priority": "medium",
+      "line_number": 170,
+      "evidence": "except:",
+      "rule": "exception swallowed with a bare pass",
+      "fix": "Catch the specific exception and log or re-raise it; never leave `except: pass`."
     },
     {
       "id": "DEBT-0001",
@@ -443,10 +518,14 @@
         "line_number": 161,
         "length": 140
       },
-      "detected_date": "2026-11-08T17:44:36.955784",
+      "detected_date": "2026-12-03T02:01:14.619516",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "line_number": 161,
+      "evidence": "modal.innerHTML = '<div class=\"modal-content\"><h3>Edit Profile</h3><button onclick=\"closeModal()\">Close</button></div>';",
+      "rule": "line longer than 120 characters (heuristic)",
+      "fix": "Wrap the line at 120 characters or less; break long expressions into named variables."
     },
     {
       "id": "DEBT-0002",
@@ -458,13 +537,17 @@
         "line_number": 180,
         "length": 122
       },
-      "detected_date": "2026-11-08T17:44:36.955793",
+      "detected_date": "2026-12-03T02:01:14.619524",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "line_number": 180,
+      "evidence": "let shareUrl = 'https://twitter.com/intent/tweet?url=' + encodeURIComponent(window.location.href);",
+      "rule": "line longer than 120 characters (heuristic)",
+      "fix": "Wrap the line at 120 characters or less; break long expressions into named variables."
     },
     {
-      "id": "DEBT-0001",
+      "id": "DEBT-0012",
       "type": "missing_docstring",
       "description": "Class 'PaymentProcessor' missing docstring",
       "file_path": "src/payment_processor.py",
@@ -473,13 +556,16 @@
       "metadata": {
         "class_name": "PaymentProcessor"
       },
-      "detected_date": "2026-11-08T17:44:36.965679",
+      "detected_date": "2026-12-03T02:01:14.629433",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "class PaymentProcessor:",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0002",
+      "id": "DEBT-0013",
       "type": "missing_docstring",
       "description": "Function '__init__' missing docstring",
       "file_path": "src/payment_processor.py",
@@ -488,13 +574,16 @@
       "metadata": {
         "function_name": "__init__"
       },
-      "detected_date": "2026-11-08T17:44:36.965687",
+      "detected_date": "2026-12-03T02:01:14.629440",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "def __init__(self):",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0006",
+      "id": "DEBT-0017",
       "type": "missing_docstring",
       "description": "Function 'send_payment_confirmation_email' missing docstring",
       "file_path": "src/payment_processor.py",
@@ -503,13 +592,16 @@
       "metadata": {
         "function_name": "send_payment_confirmation_email"
       },
-      "detected_date": "2026-11-08T17:44:36.969032",
+      "detected_date": "2026-12-03T02:01:14.632296",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "def send_payment_confirmation_email(self, email, transaction):",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0007",
+      "id": "DEBT-0018",
       "type": "missing_docstring",
       "description": "Function 'refund_payment' missing docstring",
       "file_path": "src/payment_processor.py",
@@ -518,13 +610,16 @@
       "metadata": {
         "function_name": "refund_payment"
       },
-      "detected_date": "2026-11-08T17:44:36.969075",
+      "detected_date": "2026-12-03T02:01:14.632338",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "def refund_payment(self, transaction_id, amount=None):",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0008",
+      "id": "DEBT-0019",
       "type": "missing_docstring",
       "description": "Function 'get_transaction' missing docstring",
       "file_path": "src/payment_processor.py",
@@ -533,13 +628,16 @@
       "metadata": {
         "function_name": "get_transaction"
       },
-      "detected_date": "2026-11-08T17:44:36.969109",
+      "detected_date": "2026-12-03T02:01:14.632372",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "def get_transaction(self, transaction_id):",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0009",
+      "id": "DEBT-0020",
       "type": "missing_docstring",
       "description": "Function 'validate_credit_card' missing docstring",
       "file_path": "src/payment_processor.py",
@@ -548,13 +646,16 @@
       "metadata": {
         "function_name": "validate_credit_card"
       },
-      "detected_date": "2026-11-08T17:44:36.969121",
+      "detected_date": "2026-12-03T02:01:14.632386",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "def validate_credit_card(self, card_number, expiry_month, expiry_year, cvv):",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0011",
+      "id": "DEBT-0022",
       "type": "missing_docstring",
       "description": "Function 'get_payment_processor' missing docstring",
       "file_path": "src/payment_processor.py",
@@ -563,13 +664,16 @@
       "metadata": {
         "function_name": "get_payment_processor"
       },
-      "detected_date": "2026-11-08T17:44:36.969584",
+      "detected_date": "2026-12-03T02:01:14.632644",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "def get_payment_processor():",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0001",
+      "id": "DEBT-0030",
       "type": "missing_docstring",
       "description": "Class 'UserService' missing docstring",
       "file_path": "src/user_service.py",
@@ -578,13 +682,16 @@
       "metadata": {
         "class_name": "UserService"
       },
-      "detected_date": "2026-11-08T17:44:36.971035",
+      "detected_date": "2026-12-03T02:01:14.633990",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "class UserService:",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0002",
+      "id": "DEBT-0031",
       "type": "missing_docstring",
       "description": "Function '__init__' missing docstring",
       "file_path": "src/user_service.py",
@@ -593,13 +700,16 @@
       "metadata": {
         "function_name": "__init__"
       },
-      "detected_date": "2026-11-08T17:44:36.971039",
+      "detected_date": "2026-12-03T02:01:14.633994",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "def __init__(self):",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0004",
+      "id": "DEBT-0033",
       "type": "missing_docstring",
       "description": "Function 'create_user' missing docstring",
       "file_path": "src/user_service.py",
@@ -608,13 +718,16 @@
       "metadata": {
         "function_name": "create_user"
       },
-      "detected_date": "2026-11-08T17:44:36.971065",
+      "detected_date": "2026-12-03T02:01:14.634019",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "def create_user(self, name, email, password, age, phone, address, city, state, zip_code, country, preferences, notifications, billing_info):",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0007",
+      "id": "DEBT-0036",
       "type": "missing_docstring",
       "description": "Function 'validate_email' missing docstring",
       "file_path": "src/user_service.py",
@@ -623,13 +736,16 @@
       "metadata": {
         "function_name": "validate_email"
       },
-      "detected_date": "2026-11-08T17:44:36.971367",
+      "detected_date": "2026-12-03T02:01:14.634325",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "def validate_email(self, email):",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0008",
+      "id": "DEBT-0037",
       "type": "missing_docstring",
       "description": "Function 'authenticate_user' missing docstring",
       "file_path": "src/user_service.py",
@@ -638,13 +754,16 @@
       "metadata": {
         "function_name": "authenticate_user"
       },
-      "detected_date": "2026-11-08T17:44:36.971394",
+      "detected_date": "2026-12-03T02:01:14.634352",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "def authenticate_user(self, email, password):",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0009",
+      "id": "DEBT-0038",
       "type": "missing_docstring",
       "description": "Function 'get_user' missing docstring",
       "file_path": "src/user_service.py",
@@ -653,13 +772,16 @@
       "metadata": {
         "function_name": "get_user"
       },
-      "detected_date": "2026-11-08T17:44:36.971520",
+      "detected_date": "2026-12-03T02:01:14.634456",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "def get_user(self, user_id):",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0010",
+      "id": "DEBT-0039",
       "type": "missing_docstring",
       "description": "Function 'update_user' missing docstring",
       "file_path": "src/user_service.py",
@@ -668,13 +790,16 @@
       "metadata": {
         "function_name": "update_user"
       },
-      "detected_date": "2026-11-08T17:44:36.971535",
+      "detected_date": "2026-12-03T02:01:14.634470",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "def update_user(self, user_id, updates):",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0011",
+      "id": "DEBT-0040",
       "type": "missing_docstring",
       "description": "Function 'delete_user' missing docstring",
       "file_path": "src/user_service.py",
@@ -683,13 +808,16 @@
       "metadata": {
         "function_name": "delete_user"
       },
-      "detected_date": "2026-11-08T17:44:36.971629",
+      "detected_date": "2026-12-03T02:01:14.634563",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "def delete_user(self, user_id):",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0012",
+      "id": "DEBT-0041",
       "type": "missing_docstring",
       "description": "Function 'search_users' missing docstring",
       "file_path": "src/user_service.py",
@@ -698,13 +826,16 @@
       "metadata": {
         "function_name": "search_users"
       },
-      "detected_date": "2026-11-08T17:44:36.971645",
+      "detected_date": "2026-12-03T02:01:14.634578",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "def search_users(self, query):",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0013",
+      "id": "DEBT-0042",
       "type": "missing_docstring",
       "description": "Function 'export_users' missing docstring",
       "file_path": "src/user_service.py",
@@ -713,13 +844,16 @@
       "metadata": {
         "function_name": "export_users"
       },
-      "detected_date": "2026-11-08T17:44:36.971722",
+      "detected_date": "2026-12-03T02:01:14.634651",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "def export_users(self):",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0014",
+      "id": "DEBT-0043",
       "type": "missing_docstring",
       "description": "Function 'import_users' missing docstring",
       "file_path": "src/user_service.py",
@@ -728,13 +862,16 @@
       "metadata": {
         "function_name": "import_users"
       },
-      "detected_date": "2026-11-08T17:44:36.971738",
+      "detected_date": "2026-12-03T02:01:14.634667",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "def import_users(self, json_data):",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0015",
+      "id": "DEBT-0044",
       "type": "missing_docstring",
       "description": "Function 'calculate_user_score' missing docstring",
       "file_path": "src/user_service.py",
@@ -743,13 +880,16 @@
       "metadata": {
         "function_name": "calculate_user_score"
       },
-      "detected_date": "2026-11-08T17:44:36.971760",
+      "detected_date": "2026-12-03T02:01:14.634688",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "def calculate_user_score(self, user_id):",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0016",
+      "id": "DEBT-0045",
       "type": "missing_docstring",
       "description": "Function 'get_user_service' missing docstring",
       "file_path": "src/user_service.py",
@@ -758,13 +898,16 @@
       "metadata": {
         "function_name": "get_user_service"
       },
-      "detected_date": "2026-11-08T17:44:36.971870",
+      "detected_date": "2026-12-03T02:01:14.634797",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "def get_user_service():",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0017",
+      "id": "DEBT-0046",
       "type": "missing_docstring",
       "description": "Function 'hash_password' missing docstring",
       "file_path": "src/user_service.py",
@@ -773,13 +916,16 @@
       "metadata": {
         "function_name": "hash_password"
       },
-      "detected_date": "2026-11-08T17:44:36.971878",
+      "detected_date": "2026-12-03T02:01:14.634805",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "def hash_password(password, salt=\"salt123\"):",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
-      "id": "DEBT-0018",
+      "id": "DEBT-0047",
       "type": "missing_docstring",
       "description": "Function 'validate_password' missing docstring",
       "file_path": "src/user_service.py",
@@ -788,10 +934,13 @@
       "metadata": {
         "function_name": "validate_password"
       },
-      "detected_date": "2026-11-08T17:44:36.971900",
+      "detected_date": "2026-12-03T02:01:14.634828",
       "status": "identified",
       "priority_score": 2,
-      "priority": "low"
+      "priority": "low",
+      "evidence": "def validate_password(password):",
+      "rule": "public class/function without a docstring",
+      "fix": "Add a one-line docstring stating what it returns or does."
     },
     {
       "id": "DEBT-0003",
@@ -803,10 +952,14 @@
         "line_number": 3,
         "comment": "TODO: Move configuration to separate file"
       },
-      "detected_date": "2026-11-08T17:44:36.963783",
+      "detected_date": "2026-12-03T02:01:14.627620",
       "status": "identified",
       "priority_score": 1,
-      "priority": "low"
+      "priority": "low",
+      "line_number": 3,
+      "evidence": "// TODO: Move configuration to separate file",
+      "rule": "TODO/FIXME/HACK/XXX/BUG marker left in code",
+      "fix": "Open a ticket for it and replace the comment with the ticket id, or do the work and delete the comment."
     },
     {
       "id": "DEBT-0004",
@@ -818,10 +971,14 @@
         "line_number": 5,
         "comment": "FIXME: Should be in environment"
       },
-      "detected_date": "2026-11-08T17:44:36.963795",
+      "detected_date": "2026-12-03T02:01:14.627631",
       "status": "identified",
       "priority_score": 1,
-      "priority": "low"
+      "priority": "low",
+      "line_number": 5,
+      "evidence": "const API_KEY = \"abc123def456\"; // FIXME: Should be in environment",
+      "rule": "TODO/FIXME/HACK/XXX/BUG marker left in code",
+      "fix": "Open a ticket for it and replace the comment with the ticket id, or do the work and delete the comment."
     },
     {
       "id": "DEBT-0005",
@@ -833,10 +990,14 @@
         "line_number": 12,
         "comment": "HACK: Polyfill for older browsers - should use proper build system"
       },
-      "detected_date": "2026-11-08T17:44:36.963804",
+      "detected_date": "2026-12-03T02:01:14.627639",
       "status": "identified",
       "priority_score": 1,
-      "priority": "low"
+      "priority": "low",
+      "line_number": 12,
+      "evidence": "// HACK: Polyfill for older browsers - should use proper build system",
+      "rule": "TODO/FIXME/HACK/XXX/BUG marker left in code",
+      "fix": "Open a ticket for it and replace the comment with the ticket id, or do the work and delete the comment."
     },
     {
       "id": "DEBT-0006",
@@ -848,10 +1009,14 @@
         "line_number": 287,
         "comment": "XXX: This method is never used"
       },
-      "detected_date": "2026-11-08T17:44:36.964194",
+      "detected_date": "2026-12-03T02:01:14.628024",
       "status": "identified",
       "priority_score": 1,
-      "priority": "low"
+      "priority": "low",
+      "line_number": 287,
+      "evidence": "// XXX: This method is never used",
+      "rule": "TODO/FIXME/HACK/XXX/BUG marker left in code",
+      "fix": "Open a ticket for it and replace the comment with the ticket id, or do the work and delete the comment."
     },
     {
       "id": "DEBT-0023",
@@ -863,10 +1028,14 @@
         "line_number": 15,
         "comment": "TODO: These should come from environment or config"
       },
-      "detected_date": "2026-11-08T17:44:36.969672",
+      "detected_date": "2026-12-03T02:01:14.632724",
       "status": "identified",
       "priority_score": 1,
-      "priority": "low"
+      "priority": "low",
+      "line_number": 15,
+      "evidence": "# TODO: These should come from environment or config",
+      "rule": "TODO/FIXME/HACK/XXX/BUG marker left in code",
+      "fix": "Open a ticket for it and replace the comment with the ticket id, or do the work and delete the comment."
     },
     {
       "id": "DEBT-0024",
@@ -878,10 +1047,14 @@
         "line_number": 67,
         "comment": "FIXME: This should query a discount service"
       },
-      "detected_date": "2026-11-08T17:44:36.969750",
+      "detected_date": "2026-12-03T02:01:14.632810",
       "status": "identified",
       "priority_score": 1,
-      "priority": "low"
+      "priority": "low",
+      "line_number": 67,
+      "evidence": "# FIXME: This should query a discount service",
+      "rule": "TODO/FIXME/HACK/XXX/BUG marker left in code",
+      "fix": "Open a ticket for it and replace the comment with the ticket id, or do the work and delete the comment."
     },
     {
       "id": "DEBT-0025",
@@ -893,10 +1066,14 @@
         "line_number": 219,
         "comment": "HACK: Using print instead of actual email service"
       },
-      "detected_date": "2026-11-08T17:44:36.969988",
+      "detected_date": "2026-12-03T02:01:14.633060",
       "status": "identified",
       "priority_score": 1,
-      "priority": "low"
+      "priority": "low",
+      "line_number": 219,
+      "evidence": "# HACK: Using print instead of actual email service",
+      "rule": "TODO/FIXME/HACK/XXX/BUG marker left in code",
+      "fix": "Open a ticket for it and replace the comment with the ticket id, or do the work and delete the comment."
     },
     {
       "id": "DEBT-0026",
@@ -908,10 +1085,14 @@
         "line_number": 224,
         "comment": "TODO: Implement actual email sending"
       },
-      "detected_date": "2026-11-08T17:44:36.969998",
+      "detected_date": "2026-12-03T02:01:14.633072",
       "status": "identified",
       "priority_score": 1,
-      "priority": "low"
+      "priority": "low",
+      "line_number": 224,
+      "evidence": "# TODO: Implement actual email sending",
+      "rule": "TODO/FIXME/HACK/XXX/BUG marker left in code",
+      "fix": "Open a ticket for it and replace the comment with the ticket id, or do the work and delete the comment."
     },
     {
       "id": "DEBT-0027",
@@ -923,10 +1104,14 @@
         "line_number": 229,
         "comment": "TODO: Implement refund for different providers"
       },
-      "detected_date": "2026-11-08T17:44:36.970005",
+      "detected_date": "2026-12-03T02:01:14.633081",
       "status": "identified",
       "priority_score": 1,
-      "priority": "low"
+      "priority": "low",
+      "line_number": 229,
+      "evidence": "# TODO: Implement refund for different providers",
+      "rule": "TODO/FIXME/HACK/XXX/BUG marker left in code",
+      "fix": "Open a ticket for it and replace the comment with the ticket id, or do the work and delete the comment."
     },
     {
       "id": "DEBT-0028",
@@ -938,10 +1123,14 @@
         "line_number": 236,
         "comment": "XXX: This doesn't actually process the refund"
       },
-      "detected_date": "2026-11-08T17:44:36.970014",
+      "detected_date": "2026-12-03T02:01:14.633090",
       "status": "identified",
       "priority_score": 1,
-      "priority": "low"
+      "priority": "low",
+      "line_number": 236,
+      "evidence": "# XXX: This doesn't actually process the refund",
+      "rule": "TODO/FIXME/HACK/XXX/BUG marker left in code",
+      "fix": "Open a ticket for it and replace the comment with the ticket id, or do the work and delete the comment."
     },
     {
       "id": "DEBT-0029",
@@ -953,10 +1142,14 @@
         "line_number": 241,
         "comment": "FIXME: Implement actual transaction lookup"
       },
-      "detected_date": "2026-11-08T17:44:36.970023",
+      "detected_date": "2026-12-03T02:01:14.633099",
       "status": "identified",
       "priority_score": 1,
-      "priority": "low"
+      "priority": "low",
+      "line_number": 241,
+      "evidence": "# FIXME: Implement actual transaction lookup",
+      "rule": "TODO/FIXME/HACK/XXX/BUG marker left in code",
+      "fix": "Open a ticket for it and replace the comment with the ticket id, or do the work and delete the comment."
     },
     {
       "id": "DEBT-0048",
@@ -968,10 +1161,14 @@
         "line_number": 12,
         "comment": "TODO: Move this to configuration file"
       },
-      "detected_date": "2026-11-08T17:44:36.972004",
+      "detected_date": "2026-12-03T02:01:14.634933",
       "status": "identified",
       "priority_score": 1,
-      "priority": "low"
+      "priority": "low",
+      "line_number": 12,
+      "evidence": "# TODO: Move this to configuration file",
+      "rule": "TODO/FIXME/HACK/XXX/BUG marker left in code",
+      "fix": "Open a ticket for it and replace the comment with the ticket id, or do the work and delete the comment."
     },
     {
       "id": "DEBT-0049",
@@ -983,10 +1180,14 @@
         "line_number": 14,
         "comment": "FIXME: This should be in environment variables"
       },
-      "detected_date": "2026-11-08T17:44:36.972010",
+      "detected_date": "2026-12-03T02:01:14.634939",
       "status": "identified",
       "priority_score": 1,
-      "priority": "low"
+      "priority": "low",
+      "line_number": 14,
+      "evidence": "API_KEY = \"sk-1234567890abcdef\"  # FIXME: This should be in environment variables",
+      "rule": "TODO/FIXME/HACK/XXX/BUG marker left in code",
+      "fix": "Open a ticket for it and replace the comment with the ticket id, or do the work and delete the comment."
     },
     {
       "id": "DEBT-0050",
@@ -998,10 +1199,14 @@
         "line_number": 21,
         "comment": "HACK: Using dict for now, should be proper database connection"
       },
-      "detected_date": "2026-11-08T17:44:36.972018",
+      "detected_date": "2026-12-03T02:01:14.634947",
       "status": "identified",
       "priority_score": 1,
-      "priority": "low"
+      "priority": "low",
+      "line_number": 21,
+      "evidence": "# HACK: Using dict for now, should be proper database connection",
+      "rule": "TODO/FIXME/HACK/XXX/BUG marker left in code",
+      "fix": "Open a ticket for it and replace the comment with the ticket id, or do the work and delete the comment."
     },
     {
       "id": "DEBT-0051",
@@ -1013,10 +1218,14 @@
         "line_number": 88,
         "comment": "TODO: Implement proper user ID generation"
       },
-      "detected_date": "2026-11-08T17:44:36.972110",
+      "detected_date": "2026-12-03T02:01:14.635041",
       "status": "identified",
       "priority_score": 1,
-      "priority": "low"
+      "priority": "low",
+      "line_number": 88,
+      "evidence": "# TODO: Implement proper user ID generation",
+      "rule": "TODO/FIXME/HACK/XXX/BUG marker left in code",
+      "fix": "Open a ticket for it and replace the comment with the ticket id, or do the work and delete the comment."
     },
     {
       "id": "DEBT-0052",
@@ -1028,10 +1237,14 @@
         "line_number": 89,
         "comment": "XXX: This is terrible for production"
       },
-      "detected_date": "2026-11-08T17:44:36.972113",
+      "detected_date": "2026-12-03T02:01:14.635044",
       "status": "identified",
       "priority_score": 1,
-      "priority": "low"
+      "priority": "low",
+      "line_number": 89,
+      "evidence": "user_id = str(hash(email))  # XXX: This is terrible for production",
+      "rule": "TODO/FIXME/HACK/XXX/BUG marker left in code",
+      "fix": "Open a ticket for it and replace the comment with the ticket id, or do the work and delete the comment."
     },
     {
       "id": "DEBT-0053",
@@ -1043,10 +1256,14 @@
         "line_number": 196,
         "comment": "TODO: Implement soft delete instead"
       },
-      "detected_date": "2026-11-08T17:44:36.972246",
+      "detected_date": "2026-12-03T02:01:14.635177",
       "status": "identified",
       "priority_score": 1,
-      "priority": "low"
+      "priority": "low",
+      "line_number": 196,
+      "evidence": "# TODO: Implement soft delete instead",
+      "rule": "TODO/FIXME/HACK/XXX/BUG marker left in code",
+      "fix": "Open a ticket for it and replace the comment with the ticket id, or do the work and delete the comment."
     }
   ],
   "file_statistics": {

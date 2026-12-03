@@ -1,0 +1,9 @@
+{"dossier_subject": "Northwind Freight (sample)",
+ "claims": [
+  {"id": "C-001", "statement": "Northwind raised a Series B in March 2026.", "significance": "high",
+   "sources": [
+    {"name": "Form D filing", "type": "regulatory_filing", "reliability_code": "A", "independent_from": []},
+    {"name": "Trade press article", "type": "news", "reliability_code": "B", "independent_from": []}]},
+  {"id": "C-002", "statement": "Northwind operates 12 depots.", "significance": "low",
+   "sources": [{"name": "Company website", "type": "first_party", "reliability_code": "B", "independent_from": []}]}
+ ]}

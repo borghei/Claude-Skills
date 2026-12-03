@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/anti_detection_checker.py", "args": ["assets/sample_polite_scraper.py"], "exit": 0},
+    {"tool": "scripts/anti_detection_checker.py", "args": ["assets/sample_bare_scraper.py"], "exit": 1},
+    {"tool": "scripts/anti_detection_checker.py", "args": ["assets/malformed_script.txt"], "exit": 2},
+    {"tool": "scripts/anti_detection_checker.py", "args": ["assets/sample_bare_scraper.py", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/form_automation_builder.py", "args": ["assets/sample_contact_form.html", "--base-url", "https://example.com"], "exit": 0},
+    {"tool": "scripts/form_automation_builder.py", "args": ["assets/sample_contact_form.html"], "exit": 2},
+    {"tool": "scripts/form_automation_builder.py", "args": ["assets/malformed_page.html"], "exit": 2},
+    {"tool": "scripts/form_automation_builder.py", "args": ["assets/sample_contact_form.html", "--base-url", "https://example.com", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/scraping_toolkit.py", "args": ["--url", "https://example.com/catalog"], "exit": 0},
+    {"tool": "scripts/scraping_toolkit.py", "args": ["--url", "https://shop.example.org/items", "--strategy", "gentle", "--max-pages", "20"], "exit": 0},
+    {"tool": "scripts/scraping_toolkit.py", "args": ["--url", "not-a-url"], "exit": 2},
+    {"tool": "scripts/scraping_toolkit.py", "args": ["--url", "https://example.com/catalog", "--format", "json"], "exit": 0, "json": true}
+  ]
+}

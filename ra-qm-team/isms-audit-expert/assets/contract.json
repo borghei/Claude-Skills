@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/isms_audit_scheduler.py", "args": ["assets/sample_controls.csv", "--year", "2026"], "exit": 0},
+    {"tool": "scripts/isms_audit_scheduler.py", "args": ["assets/flawed_controls.csv", "--year", "2026"], "exit": 1},
+    {"tool": "scripts/isms_audit_scheduler.py", "args": ["assets/malformed_controls.csv"], "exit": 2},
+    {"tool": "scripts/isms_audit_scheduler.py", "args": ["assets/flawed_controls.csv", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

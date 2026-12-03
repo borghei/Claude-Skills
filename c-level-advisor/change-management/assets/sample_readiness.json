@@ -1,0 +1,4 @@
+{"change_type": "process", "change_description": "New CRM rollout",
+ "adkar_scores": {"awareness": 85, "desire": 75, "knowledge": 80, "ability": 72, "reinforcement": 70},
+ "resistance_patterns": ["timing_challenge"],
+ "active_changes": [{"name": "Values refresh", "absorption_pct": 80}]}

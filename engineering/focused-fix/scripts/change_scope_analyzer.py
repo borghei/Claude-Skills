@@ -111,7 +111,8 @@ def extract_keywords(bug_description: str) -> Tuple[List[str], Dict[str, float]]
                   "had", "do", "does", "did", "will", "would", "could", "should",
                   "when", "where", "what", "how", "why", "with", "from", "not", "but",
                   "this", "that", "they", "them", "their", "there", "than", "then",
-                  "also", "just", "only", "very", "can", "into", "some", "other"}
+                  "also", "just", "only", "very", "can", "into", "some", "other", "fails", "fail",
+                  "failing", "character", "has", "get", "gets", "bug", "error", "broken", "issue"}
     keywords = [w for w in words if w not in stop_words]
 
     # Score domains
@@ -119,10 +120,9 @@ def extract_keywords(bug_description: str) -> Tuple[List[str], Dict[str, float]]
     for word in keywords:
         for domain, domain_keywords in KEYWORD_DOMAINS.items():
             for dk in domain_keywords:
-                if dk in word or word in dk:
+                if word == dk or (min(len(word), len(dk)) >= 4 and
+                                  (word.startswith(dk) or dk.startswith(word))):
                     domain_scores[domain] += 1.0
-                elif _fuzzy_match(word, dk):
-                    domain_scores[domain] += 0.5
 
     return keywords, dict(domain_scores)
 
@@ -200,8 +200,8 @@ def score_file(file_path: Path, keywords: List[str], domain_scores: Dict[str, fl
             score += 3.0
             reasons.append(f"Filename contains '{keyword}'")
 
-    if score < 0.5:
-        return None
+    if not matching_keywords and not any(k in fname for k in keywords):
+        return None  # a path-domain guess alone is not evidence
 
     # Estimate change scope based on matching density
     match_density = len(matching_keywords) / max(len(keywords), 1)
@@ -252,89 +252,37 @@ def analyze_scope(bug_description: str, path: Path,
 
     # Keep top results (max 15)
     analysis.relevant_files = scored[:15]
-    analysis.estimated_total_files = min(len(scored), 15)
-    analysis.estimated_total_lines = sum(f.estimated_change_lines for f in analysis.relevant_files[:5])
 
-    # Classify scope
-    high_confidence = [f for f in analysis.relevant_files if f.confidence == "high"]
-    if len(high_confidence) <= 1 and analysis.estimated_total_lines <= 5:
-        analysis.scope_category = "micro"
-        analysis.risk_level = "very low"
-    elif len(high_confidence) <= 2 and analysis.estimated_total_lines <= 20:
-        analysis.scope_category = "small"
-        analysis.risk_level = "low"
-    elif len(high_confidence) <= 4 and analysis.estimated_total_lines <= 50:
-        analysis.scope_category = "medium"
-        analysis.risk_level = "medium"
-    else:
-        analysis.scope_category = "large"
-        analysis.risk_level = "high"
-        analysis.warnings.append("Large scope detected. Consider breaking into smaller fixes.")
-
-    # Generate approach recommendation
-    if analysis.scope_category in ("micro", "small"):
-        analysis.recommended_approach = (
-            "Direct fix: Change the identified file(s) with minimal modifications. "
-            "Add a regression test targeting the specific bug scenario."
-        )
-    elif analysis.scope_category == "medium":
-        analysis.recommended_approach = (
-            "Targeted fix: Focus on the top 2-3 high-confidence files first. "
-            "Verify the fix resolves the issue before touching additional files. "
-            "Consider if all changes are truly necessary for this fix."
-        )
-    else:
-        analysis.recommended_approach = (
-            "Structural fix needed: This bug may require changes across multiple layers. "
-            "Consider splitting into multiple PRs. Start with the core fix, "
-            "then address cascading changes in follow-up PRs."
-        )
+    analysis.recommended_approach = (
+        "Treat this list as a hint to start reading, not as the fix location. Confirm the cause "
+        "with a failing test, then run diff_scope_check.py on the patch."
+    )
 
     if not analysis.relevant_files:
-        analysis.warnings.append("No relevant files found. Try refining the bug description with more specific terms.")
+        analysis.warnings.append("No file matched the keywords " + ", ".join(keywords) + ". Fix: add identifiers from the stack trace, function names or error strings to --bug")
 
     return analysis
 
 
 def format_human(analysis: ScopeAnalysis) -> str:
     """Format results for human reading."""
-    lines = []
-    lines.append("=" * 65)
-    lines.append("CHANGE SCOPE ANALYSIS")
-    lines.append("=" * 65)
-    lines.append(f"Bug: {analysis.bug_description}")
-    lines.append(f"Keywords: {', '.join(analysis.extracted_keywords[:10])}")
-    lines.append(f"Files scanned: {analysis.total_files_scanned}")
+    lines = [f"Bug: {analysis.bug_description}",
+             f"Keywords used: {', '.join(analysis.extracted_keywords)}",
+             f"Read {analysis.total_files_scanned} file(s); {len(analysis.relevant_files)} matched "
+             "(keyword heuristic, not evidence)", ""]
+    for i, f in enumerate(analysis.relevant_files, 1):
+        lines.append(f"  {i}. [{f.confidence.upper()}] {f.file_path} (score {f.relevance_score})")
+        lines.append(f"     Why: {f.reason}")
+        for ln, text in f.matching_lines[:2]:
+            lines.append(f"     L{ln}: {text}")
     lines.append("")
-    lines.append(f"Scope: {analysis.scope_category.upper()}")
-    lines.append(f"Risk: {analysis.risk_level}")
-    lines.append(f"Estimated files to change: {analysis.estimated_total_files}")
-    lines.append(f"Estimated lines to change: {analysis.estimated_total_lines}")
-    lines.append("")
-    lines.append(f"Recommended approach:")
-    lines.append(f"  {analysis.recommended_approach}")
-    lines.append("")
-
-    if analysis.warnings:
-        lines.append("Warnings:")
-        for w in analysis.warnings:
-            lines.append(f"  ! {w}")
-        lines.append("")
-
+    for w in analysis.warnings:
+        lines.append(f"  ! {w}")
     if analysis.relevant_files:
-        lines.append("Relevant Files (by relevance):")
-        lines.append("-" * 55)
-        for i, f in enumerate(analysis.relevant_files, 1):
-            lines.append(f"  {i}. [{f.confidence.upper():6s}] {f.file_path} (score: {f.relevance_score})")
-            lines.append(f"     Keywords: {', '.join(f.matching_keywords[:5])}")
-            lines.append(f"     Est. changes: ~{f.estimated_change_lines} lines")
-            lines.append(f"     Reason: {f.reason}")
-            if f.matching_lines:
-                for ln, text in f.matching_lines[:2]:
-                    lines.append(f"     L{ln}: {text}")
-            lines.append("")
-
-    lines.append("=" * 65)
+        lines += ["PASS: %d candidate file(s) to read first" % len(analysis.relevant_files),
+                  "Next: 1) write the failing test  2) open the top candidate  3) check the patch with diff_scope_check.py"]
+    else:
+        lines.append("BLOCKED: no candidate files; refine --bug")
     return "\n".join(lines)
 
 
@@ -344,10 +292,7 @@ def format_json(analysis: ScopeAnalysis) -> str:
         "bug_description": analysis.bug_description,
         "extracted_keywords": analysis.extracted_keywords,
         "total_files_scanned": analysis.total_files_scanned,
-        "scope_category": analysis.scope_category,
-        "risk_level": analysis.risk_level,
-        "estimated_total_files": analysis.estimated_total_files,
-        "estimated_total_lines": analysis.estimated_total_lines,
+        "verdict": "PASS" if analysis.relevant_files else "BLOCKED",
         "recommended_approach": analysis.recommended_approach,
         "warnings": analysis.warnings,
         "relevant_files": [
@@ -355,7 +300,7 @@ def format_json(analysis: ScopeAnalysis) -> str:
                 "file_path": f.file_path,
                 "relevance_score": f.relevance_score,
                 "matching_keywords": f.matching_keywords,
-                "estimated_change_lines": f.estimated_change_lines,
+                "matching_lines": [{"line": n, "text": t} for n, t in f.matching_lines],
                 "confidence": f.confidence,
                 "reason": f.reason,
             }
@@ -373,10 +318,14 @@ def main():
     parser.add_argument("--path", required=True, help="Path to codebase to analyze")
     parser.add_argument("--extensions", nargs="+",
                         help="File extensions to scan (e.g., .py .js .ts)")
-    parser.add_argument("--format", choices=["human", "json"], default="human",
+    parser.add_argument("--format", choices=["text", "human", "json"], default="text",
                         help="Output format (default: human)")
 
+    parser.add_argument("--json", dest="format", action="store_const", const="json", help="Alias for --format json")
     args = parser.parse_args()
+    if not args.bug.strip():
+        print("Error: --bug is empty; describe the failure", file=sys.stderr)
+        sys.exit(2)
     path = Path(args.path)
 
     if not path.exists():
@@ -388,12 +337,22 @@ def main():
         extensions = {ext if ext.startswith(".") else f".{ext}" for ext in args.extensions}
 
     analysis = analyze_scope(args.bug, path, extensions)
+    if not analysis.extracted_keywords:
+        print("Error: no usable keywords in --bug; name the symptom, a function, file or error string", file=sys.stderr)
+        sys.exit(2)
+    if analysis.total_files_scanned == 0:
+        print("Error: no source files found under " + args.path, file=sys.stderr)
+        sys.exit(2)
 
     if args.format == "json":
         print(format_json(analysis))
     else:
         print(format_human(analysis))
+    sys.exit(0 if analysis.relevant_files else 1)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except BrokenPipeError:
+        os._exit(0)

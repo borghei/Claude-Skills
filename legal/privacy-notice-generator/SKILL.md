@@ -1,9 +1,10 @@
 ---
 name: privacy-notice-generator
 description: >
-  Draft GDPR-compliant privacy notices for EU/EEA jurisdictions. Supports 6
-  notice types, 9 jurisdictions, multi-layer compliance verification. Use for
-  privacy notice drafting, compliance checking, and jurisdiction mapping.
+  Scaffolds a GDPR privacy notice (6 notice types, 9 jurisdictions) and checks an
+  existing notice against Art. 13/14 disclosures, quoting what it found and the
+  wording to add. Use when drafting a new privacy notice, auditing or updating an
+  existing one, or adding a jurisdiction (DE, FR, AT, IT, ES, NL, BE, IE, UK).
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -41,7 +42,7 @@ Tools and guidance for drafting GDPR-compliant privacy notices across EU/EEA jur
 Before generating the notice, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn't, use a sensible default and say which one you used.
 
 - **Notice type:** website, applicant, employee, b2b, b2c, or combined — selects which sections and audience-specific content appear (e.g. works council/monitoring for employee, Art. 14 source disclosure for b2b).
-- **Jurisdiction:** DE/FR/AT/IT/ES/NL/BE/IE/UK — adds local requirements (DE Widerspruchsrecht/TDDDG, FR CNIL, UK ICO) that the compliance checker scores.
+- **Jurisdiction:** DE/FR/AT/IT/ES/NL/BE/IE/UK — adds local requirements (DE Widerspruchsrecht/TDDDG, FR CNIL, UK ICO) that the compliance checker verifies.
 - **Legal basis per processing purpose:** Art. 13(1)(c) requires a specific basis per purpose; a generic "applicable law" statement fails the check.
 - **Special features: cookies / AI / international transfers:** toggle sections 6, 12, and 13 and the AI Act Art. 50 transparency disclosures.
 
@@ -55,7 +56,7 @@ Generates a privacy notice skeleton with all required sections pre-populated wit
 
 ```bash
 # Website privacy notice for German jurisdiction
-python scripts/privacy_notice_scaffolder.py \
+python3 scripts/privacy_notice_scaffolder.py \
   --notice-type website \
   --jurisdiction DE \
   --data-categories personal,contact,usage,cookies \
@@ -64,7 +65,7 @@ python scripts/privacy_notice_scaffolder.py \
   --has-international-transfers
 
 # Employee notice for French jurisdiction with AI processing
-python scripts/privacy_notice_scaffolder.py \
+python3 scripts/privacy_notice_scaffolder.py \
   --notice-type employee \
   --jurisdiction FR \
   --data-categories personal,employment,financial,health \
@@ -72,13 +73,13 @@ python scripts/privacy_notice_scaffolder.py \
   --has-ai
 
 # B2C customer notice for UK with all features
-python scripts/privacy_notice_scaffolder.py \
+python3 scripts/privacy_notice_scaffolder.py \
   --notice-type b2c \
   --jurisdiction UK \
   --data-categories personal,contact,financial,usage,marketing \
   --legal-bases consent,contract,legitimate_interests \
   --has-cookies --has-ai --has-international-transfers \
-  --json
+  --format json
 ```
 
 **Supported Notice Types:**
@@ -113,22 +114,22 @@ python scripts/privacy_notice_scaffolder.py \
 
 ### Notice Compliance Checker
 
-Validates a privacy notice text against Art. 13/14 GDPR requirements and generates a compliance score with missing/incomplete elements.
+Validates a privacy notice text against Art. 13/14 GDPR requirements and reports failed checks with evidence and fixes.
 
 ```bash
 # Check a privacy notice file
-python scripts/notice_compliance_checker.py privacy_notice.md
+python3 scripts/notice_compliance_checker.py privacy_notice.md
 
 # Check with jurisdiction-specific requirements
-python scripts/notice_compliance_checker.py privacy_notice.md --jurisdiction DE
+python3 scripts/notice_compliance_checker.py privacy_notice.md --jurisdiction DE
 
 # Check with notice type for type-specific validation
-python scripts/notice_compliance_checker.py privacy_notice.md \
+python3 scripts/notice_compliance_checker.py privacy_notice.md \
   --jurisdiction DE --notice-type employee
 
 # JSON output
-python scripts/notice_compliance_checker.py privacy_notice.md \
-  --jurisdiction FR --notice-type website --json
+python3 scripts/notice_compliance_checker.py privacy_notice.md \
+  --jurisdiction FR --notice-type website --format json
 ```
 
 **Checks For:**
@@ -140,12 +141,31 @@ python scripts/notice_compliance_checker.py privacy_notice.md \
 | General | Art. 21 right to object prominence, plain language, no placeholders, consistent formatting |
 | Jurisdiction-specific | DE: Widerspruchsrecht prominence, TDDDG; FR: CNIL recommendations; UK: ICO guidance |
 
-**Output:**
-- Compliance score (0-100)
-- Missing elements (must-fix)
-- Incomplete elements (should-improve)
-- Jurisdiction-specific findings
-- Type-specific findings
+**Output:** no score. Each failed check shows the line that matched (or that nothing matched), the article, and wording to add; up to three ranked next actions; a final verdict (`PASS` or `FIX n issues`). The check is keyword-based (heuristic): it proves wording exists, not that it is accurate.
+
+Real run on the bundled flawed sample:
+
+```
+$ python3 scripts/notice_compliance_checker.py assets/flawed_notice.md --jurisdiction UK --notice-type website
+PRIVACY NOTICE CHECK: assets/flawed_notice.md
+Read 81 words; 24 checks; jurisdiction UK; type website
+Art. 13 elements present: 2/16
+
+[FAIL:ART13] Controller identity and contact details (Art. 13(1)(a))
+    found: no matching wording found in the notice
+    fix: Add: "Controller: <legal name>, <registered address>, <email/phone>."
+...
+```
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Checker: all checks pass. Scaffolder: notice generated |
+| 1 | Checker only: findings to fix (missing disclosure, placeholders left) |
+| 2 | Unusable input: missing/unreadable file, fewer than 30 words, unknown category/legal basis, empty list |
+
+The scaffolder always leaves `[PLACEHOLDER]` markers by design; the checker fails them until replaced. Samples: `assets/sample_notice.md` (exit 0), `assets/flawed_notice.md` (1), `assets/malformed_notice.md` (2).
 
 ---
 
@@ -206,13 +226,13 @@ Step 2: INTAKE — Gather information
         → AI processing details (if applicable)
 
 Step 3: DRAFT — Generate notice skeleton
-        → python scripts/privacy_notice_scaffolder.py [params]
+        → python3 scripts/privacy_notice_scaffolder.py [params]
         → Fill in placeholders with actual information from intake
         → Add jurisdiction-specific clauses
         → Apply writing style guide (you/your, short sentences, tables)
 
 Step 4: VERIFY — Run compliance checker
-        → python scripts/notice_compliance_checker.py notice.md --jurisdiction [J] --notice-type [T]
+        → python3 scripts/notice_compliance_checker.py notice.md --jurisdiction [J] --notice-type [T]
         → Address all missing elements
         → Address incomplete elements
         → Review jurisdiction-specific findings
@@ -241,7 +261,7 @@ Step 7: Update version date and change log
 
 ```
 Step 1: Generate base notice for primary jurisdiction
-        → python scripts/privacy_notice_scaffolder.py --jurisdiction [primary] ...
+        → python3 scripts/privacy_notice_scaffolder.py --jurisdiction [primary] ...
 Step 2: Check jurisdiction requirements for additional territories
         → See references/jurisdiction_requirements.md
 Step 3: Add jurisdiction-specific supplements
@@ -249,8 +269,8 @@ Step 3: Add jurisdiction-specific supplements
         → FR: CNIL cookie requirements, LIL specifics
         → UK: ICO guidance, UK transfer mechanisms
 Step 4: Verify each jurisdiction version
-        → python scripts/notice_compliance_checker.py notice_de.md --jurisdiction DE
-        → python scripts/notice_compliance_checker.py notice_fr.md --jurisdiction FR
+        → python3 scripts/notice_compliance_checker.py notice_de.md --jurisdiction DE
+        → python3 scripts/notice_compliance_checker.py notice_fr.md --jurisdiction FR
 Step 5: Publish with language/jurisdiction switcher
 ```
 
@@ -260,7 +280,7 @@ Step 5: Publish with language/jurisdiction switcher
 
 | Problem | Possible Cause | Resolution |
 |---------|---------------|------------|
-| Low compliance score despite complete notice | Missing jurisdiction-specific requirements (e.g., DE Widerspruchsrecht prominence) | Run checker with --jurisdiction flag; review jurisdiction_requirements.md for local additions |
+| Checker reports FIX despite a complete notice | Missing jurisdiction-specific requirements (e.g., DE Widerspruchsrecht prominence) | Run checker with --jurisdiction flag; review jurisdiction_requirements.md for local additions |
 | Scaffolder generates too many sections | Combined notice type includes all audience sections | Use specific notice type instead of combined; or remove irrelevant sections post-generation |
 | Art. 14 findings for direct collection | Checker flags Art. 14 requirements for B2B notice type | Correct — B2B often involves indirect collection; ensure source disclosure is included |
 | Placeholder text in final notice | Template not fully populated | Search for `[PLACEHOLDER]` and `{{variable}}` markers; all must be replaced before publication |
@@ -271,7 +291,7 @@ Step 5: Publish with language/jurisdiction switcher
 
 ## Success Criteria
 
-- **100% Art. 13/14 compliance score** — all mandatory disclosure elements present; zero missing items
+- **Checker verdict PASS** — all mandatory disclosure elements present; zero failed checks
 - **Jurisdiction-specific requirements met** — compliance checker confirms local SA requirements addressed
 - **Type-specific requirements met** — notice covers all audience-specific data processing activities
 - **No placeholder text remaining** — all template variables replaced with actual information
@@ -310,7 +330,7 @@ Step 5: Publish with language/jurisdiction switcher
 | **Copy-paste from another company** | Different processing activities, jurisdictions, and legal bases; exposes liability gaps | Generate skeleton from actual parameters; fill with organization-specific information |
 | **One notice for all jurisdictions** | Misses jurisdiction-specific requirements (DE TDDDG, FR CNIL, UK ICO); SA enforcement | Generate jurisdiction-specific versions or supplements using scaffolder per jurisdiction |
 | **Generic legal bases** ("we process your data based on applicable law") | Art. 13(1)(c) requires specific legal basis per purpose; generic statement is non-compliant | Map each processing purpose to specific Art. 6(1) basis; document in purpose-basis table |
-| **Set and forget** | Processing activities change; regulations evolve; notices become inaccurate | Set review triggers (see compliance_verification.md); run compliance checker quarterly |
+| **Set and forget** | Processing activities change; regulations evolve; notices become inaccurate | Set review triggers (see compliance_verification.md); run the checker quarterly |
 | **Overly legalistic language** | Recital 58 requires clear and plain language; complex legal jargon is non-compliant | Follow writing style guide: "you/your" voice, short sentences, tables, examples |
 
 ---
@@ -330,7 +350,8 @@ Generates a privacy notice skeleton based on notice type, jurisdiction, and proc
 | `--has-cookies` | No | Include cookies and tracking section |
 | `--has-ai` | No | Include AI and automated processing section |
 | `--has-international-transfers` | No | Include international transfers section |
-| `--json` | No | Output in JSON format |
+| `--output <file>` | No | Write the notice to a file (prints the verdict line); otherwise stdout |
+| `--format text\|json` | No | Output format (default text); `--json` is an alias |
 
 ### notice_compliance_checker.py
 
@@ -338,7 +359,7 @@ Validates a privacy notice against Art. 13/14 GDPR requirements.
 
 | Flag | Required | Description |
 |------|----------|-------------|
-| `<notice_file>` | Yes | Path to privacy notice file (markdown or text) |
+| `<notice_file>` or `--input` | Yes | Path to notice (markdown or text), or `-` for stdin |
 | `--jurisdiction <code>` | No | Jurisdiction for local requirements: DE, FR, AT, IT, ES, NL, BE, IE, UK |
-| `--notice-type <type>` | No | Notice type for type-specific checks: website, applicant, employee, b2b, b2c, combined |
-| `--json` | No | Output in JSON format |
+| `--notice-type <type>` | No | Notice type for type-specific checks: website, applicant, employee, b2b, b2c, combined (runs every audience check) |
+| `--format text\|json` | No | Output format (default text); `--json` is an alias |

@@ -2,8 +2,10 @@
 name: scenario-war-room
 description: >
   Cross-functional what-if modeling for compound adversity -- shows how one
-  problem cascades into the next. Use when facing complex risk scenarios,
-  strategic decisions with major downside, or multi-variable threats.
+  problem cascades into the next, with scripts that compute runway impact,
+  compound risk and option expected value from your numbers. Use when facing
+  complex risk scenarios, strategic decisions with major downside, or
+  multi-variable threats.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -369,8 +371,52 @@ REVIEW DATE: [When to re-run this analysis — typically 90 days or after any va
 
 ## Python Tools
 
-| Tool | Purpose | Usage |
-|------|---------|-------|
-| `scripts/scenario_builder.py` | Build structured scenarios with variables, probabilities, detection signals, and severity levels | `python scripts/scenario_builder.py --name "Customer Concentration Risk" --variable "Top customer churns" --probability 20 --impact 500000 --timeline 90 --json` |
-| `scripts/impact_matrix_calculator.py` | Calculate compound impact across multiple variables with severity matrix and cascade risk scoring | `python scripts/impact_matrix_calculator.py --variables "churn:500000:0.2" "fundraise_delay:0:0.3" "key_departure:0:0.15" --arr 2000000 --runway-months 14 --json` |
-| `scripts/decision_tree_analyzer.py` | Build and evaluate decision trees with expected value calculations for strategic options | `python scripts/decision_tree_analyzer.py --decision "Enter Japan market" --option "Direct:0.6:2000000:-500000" --option "Partnership:0.75:1000000:-200000" --option "Wait:1.0:0:0" --json` |
+All three tools are stdlib-only, take every number from you (no defaults for ARR, runway,
+burn, probability or impact) and support `--format text|json` (`--json` is an alias).
+Probability is a fraction (`0.2`) or has a percent sign (`20%`); a bare number above 1 such as `20` is rejected as ambiguous. Impact is dollars (`500000`, `500k`, `1.2m`) or a share
+of ARR (`25%`, or a bare `0.25`, which is read as 25% of ARR, not as $0.25). The 1.3 / 1.6
+cascade multipliers, the 6-month existential floor and the 25% probability flag are internal
+heuristics, not external benchmarks; the floor and multipliers can be overridden by flag.
+
+| Tool | Purpose |
+|------|---------|
+| `scripts/scenario_builder.py` | Severity matrix, cascade patterns, signals and hedges for 1-3 variables |
+| `scripts/impact_matrix_calculator.py` | Compound impact of 1-3 co-occurring risks, runway effect, risk score |
+| `scripts/decision_tree_analyzer.py` | Expected value, regret and sensitivity for 2+ options |
+
+```bash
+python3 scripts/scenario_builder.py --name "Squeeze" \
+  --variable "Top customer churns:0.4:1.2m:60:Renewal call slips past day 60" \
+  --variable "Key engineer leaves:15%:150k:45" \
+  --arr 2000000 --runway-months 14 --monthly-burn 100000
+
+python3 scripts/impact_matrix_calculator.py --variables "churn:25%:0.3" "delay:300k:0.3" \
+  --arr 2000000 --runway-months 14 --monthly-burn 150000 --format json
+
+python3 scripts/decision_tree_analyzer.py --decision "Enter Japan" \
+  --option "Direct:0.6:2m:-500k" --option "Partner:0.75:1m:-200k" --option "Wait:1:0:0"
+```
+
+Real output of the first command (excerpt):
+
+```
+SCENARIO: Squeeze  (review by 2027-03-03, 2 variables read)
+ARR $2,000,000  runway 14 mo  burn $100,000/mo
+
+[A] Top customer churns: P 40%  impact $1,200,000 (dollars)  within 60 days
+Base (first variable): -$1,200,000 (60.0% of ARR), runway 2.0 mo  EXISTENTIAL
+Stress (first two): -$1,350,000 (67.5% of ARR), runway 0.5 mo  EXISTENTIAL
+...
+FINDING: base scenario leaves runway below 6 months (internal heuristic)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings (`FIX n issue(s)`): runway below the floor, a variable above 25% probability, a missing early-warning signal, a zero-probability or zero-impact variable (scenario_builder), a zero-probability or zero-impact variable or HIGH/CRITICAL score (impact_matrix_calculator), no positive-EV option or a fragile leader (decision_tree_analyzer) |
+| 2 | Unusable input: missing field, unreadable number, probability outside 0-100%, wrong variable count; one-line message on stderr |
+
+Sample runs for every command, including flawed (exit 1) and malformed (exit 2) ones, are in
+`assets/contract.json`; verify with `python3 scripts/skill_contract_check.py --skill c-level-advisor/scenario-war-room`.

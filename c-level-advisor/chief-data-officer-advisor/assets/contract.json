@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/data_maturity_assessor.py",
+      "args": [
+        "assets/sample_data_state.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/data_maturity_assessor.py",
+      "args": [
+        "assets/flawed_data_state.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/data_maturity_assessor.py",
+      "args": [
+        "assets/malformed_data_state.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/data_maturity_assessor.py",
+      "args": [
+        "assets/flawed_data_state.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/data_governance_audit.py",
+      "args": [
+        "assets/sample_governance_state.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/data_governance_audit.py",
+      "args": [
+        "assets/flawed_governance_state.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/data_governance_audit.py",
+      "args": [
+        "assets/malformed_governance_state.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/data_governance_audit.py",
+      "args": [
+        "assets/flawed_governance_state.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/data_platform_evaluator.py",
+      "args": [
+        "assets/sample_platform_eval.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/data_platform_evaluator.py",
+      "args": [
+        "assets/flawed_platform_eval.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/data_platform_evaluator.py",
+      "args": [
+        "assets/malformed_platform_eval.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/data_platform_evaluator.py",
+      "args": [
+        "assets/flawed_platform_eval.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

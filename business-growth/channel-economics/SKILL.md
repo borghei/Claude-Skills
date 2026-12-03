@@ -1,9 +1,10 @@
 ---
 name: channel-economics
 description: >
-  Channel economics: design and analyze the financial structure of go-to-market
-  channels. Use when picking a channel mix, modeling partner margin or TCO,
-  designing partner tiers and rebates, or analyzing channel conflict.
+  Channel economics: model the net contribution of a deal per channel, check a
+  partner tier ladder, and find over- or under-invested channels from revenue and
+  cost data. Use when comparing direct vs reseller vs marketplace margin, designing
+  partner tiers and rebates, rebalancing the channel mix, or analyzing channel conflict.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -31,7 +32,7 @@ This skill provides the financial backbone for channel strategy. For strategic p
 | Modeling a specific partner deal's margin / payback | Yes — `scripts/channel_margin_calculator.py` |
 | Analyzing channel conflict (overlapping direct + partner deals) | Yes — see **channel conflict** + `scripts/channel_mix_optimizer.py` |
 | Building a partner program rebate / SPIFF structure | Yes — see **rebate design** |
-| Comparing AWS Marketplace vs direct list-price economics | Yes — `scripts/channel_margin_calculator.py --channel marketplace` |
+| Comparing AWS Marketplace vs direct list-price economics | Yes — `python3 scripts/channel_margin_calculator.py --deal <deal.yaml> --channel marketplace` |
 | Negotiating a specific partner contract | Use `business-growth/contract-and-proposal-writer` for the contract; this for the economics |
 | Strategic partnership design (joint go-to-market, OEM, white-label) | Use `business-growth/partnerships-architect` first |
 
@@ -89,7 +90,7 @@ Channel Contribution Margin
 
 ### Side-by-side comparison
 
-For a $100k ACV deal:
+Illustrative only: invented round numbers for a $100k ACV deal, not benchmarks. Run the calculator on your own contract and cost figures:
 
 | Component | Direct | Reseller (30% off) | AWS Marketplace |
 |-----------|--------|---------------------|-----------------|
@@ -105,9 +106,9 @@ For a $100k ACV deal:
 | **Net contribution** | **$53,000** | **$38,500** | **$61,950** |
 | **% of ACV** | 53% | 38.5% | 62% |
 
-The "30% discount" reseller deal is more like 14.5% margin difference once everything's counted. Marketplace can look better than direct on per-deal basis (Amazon's sales team brings the buyer) — but volume varies.
+In an example like this, the headline discount is only part of the gap: sales, marketing and enablement costs shift too, so compare net contribution, not discount. A marketplace deal can beat direct per deal when the marketplace brings the buyer, but volume varies.
 
-Use `scripts/channel_margin_calculator.py --deal deal.yaml --channel <type>` to model this for any deal.
+Use `python3 scripts/channel_margin_calculator.py --deal assets/sample_deal.yaml --channel <type>` to model this for any deal.
 
 See [references/margin-and-tco-frameworks.md](references/margin-and-tco-frameworks.md) for the full TCO framework, per-cost-line guidance, and how to allocate "fully-loaded" sales / marketing / ops costs.
 
@@ -134,7 +135,7 @@ Multi-tier partner programs (Authorized → Silver → Gold → Platinum) are co
 4. **Renewable status.** Tiers re-evaluated annually. Partners can move down if they don't maintain.
 5. **Anti-gaming protection.** Discount-stacking, registration gaming, transfer pricing — design out.
 
-Use `scripts/partner_tier_economics.py --tiers tiers.yaml` to model tier economics: gross margin per tier, partner-side incentive, break-even revenue per partner per tier.
+Use `python3 scripts/partner_tier_economics.py --tiers assets/sample_tiers.yaml` to check the ladder: vendor margin per tier, partner margin, deals needed to reach each threshold, and whether each step up pays enough to motivate graduation.
 
 ---
 
@@ -234,14 +235,14 @@ Ask about the two or three inputs that matter most for this request, not the who
 ### Workflow: Evaluate a specific partner deal
 
 1. **Inputs**: ACV, partner discount %, expected close, partner's contribution (lead source? sales effort? implementation?)
-2. **Calculate net contribution** — `scripts/channel_margin_calculator.py --deal deal.yaml --channel partner`
+2. **Calculate net contribution** — `scripts/channel_margin_calculator.py --deal deal.yaml --channel reseller`
 3. **Compare to direct alternative** — would this deal have closed direct? at what cost?
 4. **Decide**: approve / counter / decline (often via deal desk if it's a non-standard partner discount)
 
 ### Workflow: Channel mix analysis
 
 1. **Inputs**: actual revenue by channel for last 4 quarters
-2. **Run mix optimizer** — `scripts/channel_mix_optimizer.py --revenue revenue.csv` examines contribution margin per channel + identifies under-/over-invested channels
+2. **Run mix optimizer** — `python3 scripts/channel_mix_optimizer.py --revenue revenue.csv` compares revenue share with contribution share per channel and flags under-/over-invested channels
 3. **Recommend rebalancing** — e.g., "Reseller channel: 20% of revenue, 8% of contribution margin — reduce investment; marketplace: 15% of revenue, 25% of contribution — increase listing visibility"
 4. **Quarterly review**: present to CRO / CFO
 
@@ -270,15 +271,41 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ---
 
-## Tooling outputs
+## Tooling
+
+Three standard-library tools. Each prints a verdict line, quotes the offending input, gives a fix per finding, and lists at most three next actions. Every tool takes `--format text|json` (`--json` is an alias) and `--output FILE`.
 
 | Script | Input | Output |
 |--------|-------|--------|
-| `scripts/channel_margin_calculator.py` | Deal spec YAML + channel type | Per-channel net contribution margin, cost line breakdown, comparison vs direct baseline |
-| `scripts/partner_tier_economics.py` | Tier definitions YAML | Per-tier: gross margin to us, gross margin to partner, partner break-even, tier graduation incentive analysis |
-| `scripts/channel_mix_optimizer.py` | Revenue CSV (by channel + quarter) | Per-channel revenue contribution, per-channel margin contribution, recommended rebalancing |
+| `scripts/channel_margin_calculator.py --deal D.yaml --channel C` | Deal YAML (`customer_payment` or `acv`, `cogs_pct`, optional `min_contribution_pct`, optional `channel_overrides`). `C` is direct, reseller, var, marketplace, oem, msp or all | Cost-line table per channel, net contribution, the heuristic defaults it had to assume, and a fix (maximum partner margin) for any channel below the target |
+| `scripts/partner_tier_economics.py --tiers T.yaml` | Tier YAML (`tiers:` with `name`, `threshold_revenue`, `discount_pct`, `rebate_pct`; `deal_size`, `vendor_cogs_pct` required, `partner_cost_pct` and `min_vendor_margin_pct` optional; flags override the file) | Per-tier vendor and partner margin, deals to reach each threshold, graduation steps; flags margin over 100%, vendor margin below your floor, unprofitable tiers, duplicate thresholds, weak or missing step-ups |
+| `scripts/channel_mix_optimizer.py --revenue R.csv` | CSV `channel,period,revenue,partner_margin,sales_cost,marketing_cost,other_cost` | Revenue share vs contribution share, ROI, flags negative-contribution, low-ROI and over-weighted channels with the dollar gap |
 
-All scripts: stdlib only, argparse CLI, JSON or markdown output.
+`scripts/channel_common.py` is a shared helper (YAML subset parser, exit handling), not a command.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | PASS: every channel clears the target / ladder is coherent / no rebalancing needed |
+| 1 | FIX: at least one finding; each one carries a fix |
+| 2 | Unusable input: missing, empty or wrong-shape file, non-numeric cell, unknown channel, a required value absent. One line on stderr, no traceback |
+
+Nothing is assumed silently. `cogs_pct`, `deal_size` and `vendor_cogs_pct` are required; a missing value exits 2. The per-channel cost percentages in the margin calculator are heuristic starting points, not benchmarks, and the output lists each one it used so you can replace it in `channel_overrides`. The 2-point minimum tier step and the 10-point revenue-vs-contribution gap are internal heuristics.
+
+### Example
+
+```
+$ python3 scripts/channel_margin_calculator.py --deal assets/flawed_deal.yaml --channel all
+...
+| **Net contribution %** | **42.0%** | **46.2%** | **21.2%** | **62.0%** | **12.8%** | **35.8%** |
+...
+- FINDING [contribution-floor] oem: net contribution $12,800 (12.8%) on $100,000 (threshold: target >= 20% of customer payment (below target)). Fix: cut partner_margin_pct from 62.0% to at most 53.5%; or lower another cost line by 7.2% of price
+
+FIX 1 channel(s) below target
+```
+
+Sample inputs: `assets/sample_*` (exit 0), `assets/flawed_*` (exit 1), `assets/malformed_*` (exit 2).
 
 ---
 
@@ -321,4 +348,4 @@ All scripts: stdlib only, argparse CLI, JSON or markdown output.
 - `business-growth/revenue-operations` — channel revenue is segmented in RevOps reporting
 - `business-growth/contract-and-proposal-writer` — drafts partner agreements
 - `sales-success/sales-operations` — runs channel ops (deal registration, MDF approval, certification tracking)
-- `c-level-advisor/cs-cro-advisor` — strategic channel-mix decisions are CRO-level
+- `business-growth/agents/cs-revenue-lead` — channel-mix decisions against pipeline and revenue

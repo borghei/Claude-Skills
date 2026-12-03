@@ -1,0 +1,5 @@
+{"team_size": 30, "current_meetings": [
+ {"name": "Engineering standup", "frequency": "daily", "duration_min": 15, "attendees": 8, "purpose": "daily standup", "has_agenda": true, "produces_decisions": true},
+ {"name": "L10 leadership", "frequency": "weekly", "duration_min": 90, "attendees": 6, "purpose": "scorecard, rocks and issues IDS", "has_agenda": true, "produces_decisions": true},
+ {"name": "Quarterly planning", "frequency": "quarterly", "duration_min": 480, "attendees": 6, "purpose": "strategy planning and priorities", "has_agenda": true, "produces_decisions": true},
+ {"name": "All hands", "frequency": "monthly", "duration_min": 30, "attendees": 30, "purpose": "company update", "has_agenda": true, "produces_decisions": true}]}

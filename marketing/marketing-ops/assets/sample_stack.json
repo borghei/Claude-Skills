@@ -1,0 +1,12 @@
+[
+ {"name":"Salesforce","category":"crm","annual_cost":36000,"utilization_pct":80,"crm_connected":true,"owner":"Sales Ops","active_users":25},
+ {"name":"HubSpot","category":"marketing_automation","annual_cost":14400,"utilization_pct":85,"crm_connected":true,"owner":"Marketing Ops","active_users":12},
+ {"name":"Google Analytics 4","category":"analytics","annual_cost":0,"utilization_pct":70,"crm_connected":true,"owner":"Marketing Ops","active_users":20},
+ {"name":"SendGrid","category":"email","annual_cost":1800,"utilization_pct":75,"crm_connected":true,"owner":"Marketing Ops","active_users":4},
+ {"name":"Google Ads","category":"ad_platforms","annual_cost":0,"utilization_pct":90,"crm_connected":true,"owner":"Paid Lead","active_users":3},
+ {"name":"Ahrefs","category":"seo","annual_cost":2388,"utilization_pct":65,"crm_connected":true,"owner":"Content Lead","active_users":3},
+ {"name":"Webflow","category":"content_management","annual_cost":1200,"utilization_pct":70,"crm_connected":true,"owner":"Web Lead","active_users":5},
+ {"name":"Buffer","category":"social_management","annual_cost":600,"utilization_pct":60,"crm_connected":true,"owner":"Social Lead","active_users":3},
+ {"name":"Dreamdata","category":"attribution","annual_cost":6000,"utilization_pct":55,"crm_connected":true,"owner":"Marketing Ops","active_users":2},
+ {"name":"Demandbase","category":"abm","annual_cost":24000,"utilization_pct":50,"crm_connected":true,"owner":"Demand Gen","active_users":4}
+]

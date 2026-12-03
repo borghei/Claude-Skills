@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/refinement_scorer.py",
+      "args": [
+        "assets/sound_backlog.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/refinement_scorer.py",
+      "args": [
+        "assets/flawed_backlog.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/refinement_scorer.py",
+      "args": [
+        "assets/malformed_backlog.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/refinement_scorer.py",
+      "args": [
+        "assets/flawed_backlog.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/refinement_scorer.py",
+      "args": [
+        "--demo"
+      ],
+      "exit": 1
+    }
+  ]
+}

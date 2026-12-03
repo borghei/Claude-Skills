@@ -1,0 +1,7 @@
+{"campaign": "Spring Webinar", "platform": "meta", "campaign_type": "conversion",
+ "weekly_data": [
+  {"week": "2026-03-02", "impressions": 50000, "clicks": 900, "conversions": 28, "spend": 1400, "frequency": 1.4},
+  {"week": "2026-03-09", "impressions": 52000, "clicks": 950, "conversions": 30, "spend": 1420, "frequency": 1.5},
+  {"week": "2026-03-16", "impressions": 51000, "clicks": 930, "conversions": 29, "spend": 1410, "frequency": 1.6},
+  {"week": "2026-03-23", "impressions": 53000, "clicks": 960, "conversions": 31, "spend": 1430, "frequency": 1.6}
+ ]}

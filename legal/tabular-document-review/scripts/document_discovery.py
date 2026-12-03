@@ -7,11 +7,12 @@ generates an inventory manifest with metadata for pipeline processing.
 
 Usage:
     python document_discovery.py /path/to/contracts
-    python document_discovery.py /path/to/ndas --types pdf,docx --json
+    python document_discovery.py /path/to/ndas --types pdf,docx --format json
     python document_discovery.py /path/to/leases --min-size 1024
 """
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -22,16 +23,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 DEFAULT_TYPES = ["pdf", "docx", "doc", "txt", "md", "rtf"]
 
-# Estimated processing time per document (seconds) by file type
-PROCESSING_ESTIMATES: Dict[str, float] = {
-    "pdf": 30.0,
-    "docx": 20.0,
-    "doc": 25.0,
-    "txt": 10.0,
-    "md": 10.0,
-    "rtf": 20.0,
-}
-
+# Heuristic (not a measured benchmark): one reviewing agent per DOCS_PER_AGENT
+# documents, never more than MAX_AGENTS agents.
+DOCS_PER_AGENT = 5
 MAX_AGENTS = 10
 
 
@@ -146,204 +140,159 @@ def compute_statistics(documents: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
-def estimate_processing(documents: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Estimate processing time and recommend agent allocation."""
-    if not documents:
-        return {
-            "estimated_seconds": 0,
-            "estimated_human": "0 seconds",
-            "recommended_agents": 1,
-            "documents_per_agent": 0,
-        }
-
-    total_seconds = 0.0
-    for doc in documents:
-        ext = doc["extension"]
-        est = PROCESSING_ESTIMATES.get(ext, 20.0)
-        # Scale by file size (larger files take longer)
-        size_factor = max(1.0, doc["size_bytes"] / (100 * 1024))  # Baseline 100KB
-        total_seconds += est * min(size_factor, 5.0)  # Cap at 5x
-
-    doc_count = len(documents)
-    if doc_count <= 5:
-        recommended_agents = 1
-    elif doc_count <= 15:
-        recommended_agents = min(3, doc_count)
-    elif doc_count <= 40:
-        recommended_agents = min(6, doc_count)
-    else:
-        recommended_agents = min(MAX_AGENTS, doc_count)
-
-    docs_per_agent = math.ceil(doc_count / recommended_agents)
-
-    # Parallel processing reduces total time
-    parallel_seconds = total_seconds / recommended_agents
-
-    if parallel_seconds < 60:
-        time_human = f"{parallel_seconds:.0f} seconds"
-    elif parallel_seconds < 3600:
-        time_human = f"{parallel_seconds / 60:.1f} minutes"
-    else:
-        time_human = f"{parallel_seconds / 3600:.1f} hours"
-
-    # Build agent assignments
-    agent_assignments: List[Dict[str, Any]] = []
-    for i in range(recommended_agents):
-        start = i * docs_per_agent
-        end = min(start + docs_per_agent, doc_count)
-        if start >= doc_count:
-            break
-        assigned_docs = [d["filename"] for d in documents[start:end]]
-        agent_assignments.append({
-            "agent_number": i + 1,
-            "document_count": len(assigned_docs),
-            "documents": assigned_docs,
-        })
-
+def plan_agents(documents: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Split documents across reviewing agents (heuristic, no time estimate)."""
+    n = len(documents)
+    if n == 0:
+        return {"recommended_agents": 0, "documents_per_agent": 0,
+                "basis": "no documents", "agent_assignments": []}
+    agents = min(MAX_AGENTS, max(1, math.ceil(n / DOCS_PER_AGENT)))
+    per = math.ceil(n / agents)
+    assignments = []
+    for i in range(agents):
+        chunk = [d["relative_path"] for d in documents[i * per:(i + 1) * per]]
+        if chunk:
+            assignments.append({"agent_number": i + 1, "document_count": len(chunk),
+                                "documents": chunk})
     return {
-        "estimated_total_seconds": round(total_seconds, 1),
-        "estimated_parallel_seconds": round(parallel_seconds, 1),
-        "estimated_human": time_human,
-        "recommended_agents": recommended_agents,
-        "documents_per_agent": docs_per_agent,
-        "agent_assignments": agent_assignments,
+        "recommended_agents": len(assignments),
+        "documents_per_agent": per,
+        "basis": f"heuristic: {DOCS_PER_AGENT} documents per agent, max {MAX_AGENTS} agents",
+        "agent_assignments": assignments,
     }
 
 
+def sha256(path: str) -> Optional[str]:
+    h = hashlib.sha256()
+    try:
+        with open(path, "rb") as f:
+            for block in iter(lambda: f.read(65536), b""):
+                h.update(block)
+    except OSError:
+        return None
+    return h.hexdigest()
+
+
+def find_issues(documents: List[Dict[str, Any]]) -> List[Dict[str, str]]:
+    """Problems that would corrupt a review: empty files, duplicates."""
+    issues: List[Dict[str, str]] = []
+    by_hash: Dict[str, List[str]] = {}
+    by_name: Dict[str, List[str]] = {}
+    for d in documents:
+        if d["size_bytes"] == 0:
+            issues.append({
+                "rule": "empty-file", "document": d["relative_path"],
+                "quote": "size 0 bytes",
+                "fix": f"Re-export or re-download {d['relative_path']}, or exclude it with --min-size 1."})
+            continue
+        digest = sha256(d["absolute_path"])
+        if digest:
+            by_hash.setdefault(digest, []).append(d["relative_path"])
+        by_name.setdefault(d["filename"].lower(), []).append(d["relative_path"])
+    dup_paths = set()
+    for paths in by_hash.values():
+        if len(paths) > 1:
+            dup_paths.update(paths)
+            issues.append({
+                "rule": "duplicate-content", "document": paths[0],
+                "quote": " == ".join(paths),
+                "fix": f"Keep one copy ({paths[0]}) and move the rest out of the review folder so each document is extracted once."})
+    for name, paths in by_name.items():
+        if len(paths) > 1 and not set(paths) <= dup_paths:
+            issues.append({
+                "rule": "same-filename-different-content", "document": paths[0],
+                "quote": " | ".join(paths),
+                "fix": "Rename one file (add counterparty or date) so matrix rows are distinguishable."})
+    return issues
+
+
 def run_discovery(args: argparse.Namespace) -> Dict[str, Any]:
-    """Run document discovery on the specified directory."""
     directory = os.path.abspath(args.directory)
-    file_types = [t.strip().lower().lstrip(".")
-                  for t in args.types.split(",")]
-    min_size = args.min_size
+    file_types = [t.strip().lower().lstrip(".") for t in args.types.split(",") if t.strip()]
     max_size = args.max_size if args.max_size and args.max_size > 0 else None
-
-    if not os.path.isdir(directory):
-        return {
-            "error": True,
-            "message": f"Directory not found: {directory}",
-        }
-
-    documents = scan_directory(directory, file_types, min_size, max_size)
-    statistics = compute_statistics(documents)
-    processing = estimate_processing(documents)
-
+    documents = scan_directory(directory, file_types, args.min_size, max_size)
+    skipped: Dict[str, int] = {}
+    for root, dirs, files in os.walk(directory):
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        for fn in files:
+            if fn.startswith("."):
+                continue
+            ext = get_file_extension(fn)
+            if ext not in file_types:
+                skipped[ext or "(none)"] = skipped.get(ext or "(none)", 0) + 1
+    issues = find_issues(documents)
+    if not documents:
+        issues.append({
+            "rule": "no-documents", "document": directory,
+            "quote": f"0 files matching {','.join(file_types)}",
+            "fix": "Check the path, or widen --types (skipped extensions: "
+                   + (", ".join(f".{k}={v}" for k, v in sorted(skipped.items())) or "none") + ")."})
     return {
-        "discovery_date": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "directory": directory,
         "file_types": file_types,
-        "filters": {
-            "min_size": min_size,
-            "max_size": max_size,
-        },
-        "statistics": statistics,
-        "processing_estimate": processing,
+        "filters": {"min_size": args.min_size, "max_size": max_size},
+        "files_read": len(documents),
+        "skipped_by_extension": skipped,
+        "statistics": compute_statistics(documents),
+        "agent_plan": plan_agents(documents),
+        "issues": issues,
         "documents": documents,
     }
 
 
-def format_text(result: Dict[str, Any]) -> str:
-    """Format discovery result as human-readable text."""
-    if result.get("error"):
-        return f"Error: {result['message']}"
-
-    lines = []
-    lines.append("=" * 70)
-    lines.append("DOCUMENT DISCOVERY REPORT")
-    lines.append("=" * 70)
-    lines.append(f"Directory:  {result['directory']}")
-    lines.append(f"Date:       {result['discovery_date']}")
-    lines.append(f"File types: {', '.join(result['file_types'])}")
-    lines.append("")
-
-    stats = result["statistics"]
-    lines.append(f"Total documents: {stats['total_documents']}")
-    lines.append(f"Total size:      {stats['total_size_human']}")
-    lines.append(f"Size range:      {stats['size_range']['min']} - {stats['size_range']['max']} "
-                 f"(avg: {stats['size_range']['avg']})")
-    lines.append("")
-
-    # By type
-    if stats["by_type"]:
-        lines.append("BY FILE TYPE:")
-        lines.append(f"{'Type':<10} {'Count':>8} {'Total Size':>12}")
-        lines.append("-" * 32)
-        for ext, data in sorted(stats["by_type"].items()):
-            lines.append(f".{ext:<9} {data['count']:>8} {data['total_size_human']:>12}")
-
-    # Processing estimate
-    proc = result["processing_estimate"]
-    lines.append("")
-    lines.append("-" * 70)
-    lines.append("PROCESSING ESTIMATE")
-    lines.append("-" * 70)
-    lines.append(f"Estimated time (parallel): {proc['estimated_human']}")
-    lines.append(f"Recommended agents:        {proc['recommended_agents']}")
-    lines.append(f"Documents per agent:        {proc['documents_per_agent']}")
-
-    if proc.get("agent_assignments"):
-        lines.append("")
-        lines.append("AGENT ASSIGNMENTS:")
-        for assignment in proc["agent_assignments"]:
-            lines.append(f"  Agent {assignment['agent_number']}: "
-                         f"{assignment['document_count']} documents")
-            for doc in assignment["documents"][:5]:
-                lines.append(f"    - {doc}")
-            if len(assignment["documents"]) > 5:
-                lines.append(f"    ... and {len(assignment['documents']) - 5} more")
-
-    # Document list
-    lines.append("")
-    lines.append("-" * 70)
-    lines.append("DOCUMENTS FOUND:")
-    lines.append("-" * 70)
-    lines.append(f"{'#':<5} {'Filename':<40} {'Type':<6} {'Size':>10} {'Modified'}")
-    lines.append("-" * 70)
-
-    for i, doc in enumerate(result["documents"], 1):
-        name = doc["filename"]
-        if len(name) > 38:
-            name = name[:35] + "..."
-        lines.append(f"{i:<5} {name:<40} .{doc['extension']:<5} "
-                     f"{doc['size_human']:>10} {doc['modified']}")
-
-    lines.append("")
-    lines.append("=" * 70)
-    return "\n".join(lines)
+def format_text(r: Dict[str, Any]) -> str:
+    st = r["statistics"]
+    L = [f"Directory: {r['directory']}",
+         f"Read: {r['files_read']} documents ({st['total_size_human']}); types {', '.join(r['file_types'])}"]
+    if r["skipped_by_extension"]:
+        L.append("Not matched by --types: " + ", ".join(
+            f".{k}={v}" for k, v in sorted(r["skipped_by_extension"].items())))
+    for ext, d in sorted(st["by_type"].items()):
+        L.append(f"  .{ext}: {d['count']} ({d['total_size_human']})")
+    plan = r["agent_plan"]
+    L.append(f"Agent plan ({plan['basis']}): {plan['recommended_agents']} agent(s), "
+             f"{plan['documents_per_agent']} documents each")
+    for a in plan["agent_assignments"]:
+        L.append(f"  Agent {a['agent_number']}: {', '.join(a['documents'])}")
+    L.append("")
+    for i, d in enumerate(r["documents"], 1):
+        L.append(f"{i:>3}. {d['relative_path']}  {d['size_human']}  {d['modified']}")
+    L.append("")
+    for it in r["issues"]:
+        L.append(f"[{it['rule']}] {it['quote']}\n    Fix: {it['fix']}")
+    if r["issues"]:
+        L.append(f"FIX {len(r['issues'])} issue(s)")
+    else:
+        L.append("PASS: inventory is clean, ready for extraction")
+    return "\n".join(L)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Scan directory for legal documents and generate inventory manifest."
-    )
-    parser.add_argument("directory", help="Path to directory containing documents")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
+        description="Scan a directory for legal documents and print an inventory. "
+                    "Exit 0 clean, 1 issues found, 2 unusable input.")
+    parser.add_argument("directory", help="Directory containing documents")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument("--types", default=",".join(DEFAULT_TYPES),
-                        help=f"Comma-separated file extensions (default: {','.join(DEFAULT_TYPES)})")
-    parser.add_argument("--min-size", type=int, default=0,
-                        help="Minimum file size in bytes (default: 0)")
-    parser.add_argument("--max-size", type=int, default=0,
-                        help="Maximum file size in bytes (default: no limit)")
-
+                        help=f"Comma-separated extensions (default: {','.join(DEFAULT_TYPES)})")
+    parser.add_argument("--min-size", type=int, default=0, help="Minimum bytes (default 0)")
+    parser.add_argument("--max-size", type=int, default=0, help="Maximum bytes (default: none)")
     args = parser.parse_args()
 
+    if not os.path.isdir(args.directory):
+        print(f"Error: not a directory: {args.directory}", file=sys.stderr)
+        sys.exit(2)
     try:
         result = run_discovery(args)
-
-        if result.get("error"):
-            if args.json:
-                print(json.dumps(result, indent=2))
-            else:
-                print(f"Error: {result['message']}", file=sys.stderr)
-            sys.exit(1)
-
-        if args.json:
-            print(json.dumps(result, indent=2))
-        else:
-            print(format_text(result))
-    except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+    except OSError as e:
+        print(f"Error: cannot read {args.directory}: {e}", file=sys.stderr)
+        sys.exit(2)
+    if args.json or args.format == "json":
+        print(json.dumps(result, indent=2))
+    else:
+        print(format_text(result))
+    sys.exit(1 if result["issues"] else 0)
 
 
 if __name__ == "__main__":

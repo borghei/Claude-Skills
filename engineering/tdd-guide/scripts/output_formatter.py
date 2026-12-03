@@ -25,7 +25,8 @@ class OutputFormatter:
     def format_coverage_summary(
         self,
         summary: Dict[str, Any],
-        detailed: bool = False
+        detailed: bool = False,
+        threshold: float = 80.0
     ) -> str:
         """
         Format coverage summary.
@@ -33,18 +34,20 @@ class OutputFormatter:
         Args:
             summary: Coverage summary data
             detailed: Whether to include detailed breakdown
+            threshold: Line-coverage target the markdown badge is judged against
 
         Returns:
             Formatted coverage summary
         """
         if self.environment == "desktop":
-            return self._format_coverage_markdown(summary, detailed)
+            return self._format_coverage_markdown(summary, detailed, threshold)
         elif self.environment == "api":
             return self._format_coverage_json(summary)
         else:
             return self._format_coverage_terminal(summary, detailed)
 
-    def _format_coverage_markdown(self, summary: Dict[str, Any], detailed: bool) -> str:
+    def _format_coverage_markdown(self, summary: Dict[str, Any], detailed: bool,
+                                  threshold: float = 80.0) -> str:
         """Format coverage as rich markdown (for Claude Desktop)."""
         lines = ["## Test Coverage Summary\n"]
 
@@ -56,7 +59,7 @@ class OutputFormatter:
 
         # Visual indicator
         line_cov = summary.get('line_coverage', 0)
-        lines.append(self._coverage_badge(line_cov))
+        lines.append(self._coverage_badge(line_cov, threshold))
         lines.append("")
 
         # Detailed breakdown if requested
@@ -90,12 +93,12 @@ class OutputFormatter:
         import json
         return json.dumps(summary, indent=2)
 
-    def _coverage_badge(self, coverage: float) -> str:
-        """Generate coverage badge markdown."""
-        if coverage >= 80:
+    def _coverage_badge(self, coverage: float, threshold: float = 80.0) -> str:
+        """Generate coverage badge markdown: green at the threshold, yellow within 20 points of it."""
+        if coverage >= threshold:
             color = "green"
             emoji = "✅"
-        elif coverage >= 60:
+        elif coverage >= threshold - 20:
             color = "yellow"
             emoji = "⚠️"
         else:

@@ -1,0 +1,9 @@
+order_id,region,revenue,response_hours
+1,EU,12000,5
+2,EU,15000,4
+3,US,18000,6
+4,US,9000,7
+5,APAC,14000,5
+6,APAC,11000,6
+7,EU,13000,4
+8,US,10000,8

@@ -1,0 +1,10 @@
+{
+  "name": "unpriced-pipeline",
+  "steps": [
+    {"id": "route", "agent": "router", "depends_on": [], "model": "claude-haiku-5-5",
+     "estimated_input_tokens": 800, "estimated_output_tokens": 50},
+    {"id": "draft", "agent": "writer", "depends_on": ["route"], "model": "claude-sonnet-5-5"},
+    {"id": "review", "agent": "reviewer", "depends_on": ["draft"], "terminal": true,
+     "estimated_input_tokens": 5000, "estimated_output_tokens": 600}
+  ]
+}

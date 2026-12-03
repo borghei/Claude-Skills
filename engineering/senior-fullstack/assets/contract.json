@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/code_quality_analyzer.py", "args": ["assets/sound_project"], "exit": 0},
+    {"tool": "scripts/code_quality_analyzer.py", "args": ["assets/flawed_project"], "exit": 1},
+    {"tool": "scripts/code_quality_analyzer.py", "args": ["assets/malformed_project"], "exit": 2},
+    {"tool": "scripts/code_quality_analyzer.py", "args": ["assets/flawed_project", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/project_scaffolder.py", "args": ["nextjs", "demo-app", "--output", "out"], "exit": 0},
+    {"tool": "scripts/project_scaffolder.py", "args": ["fastapi-react", "demo-api", "--output", "out", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/project_scaffolder.py", "args": ["--list-templates"], "exit": 0},
+    {"tool": "scripts/project_scaffolder.py", "args": ["nosuch", "demo", "--output", "out"], "exit": 2},
+    {"tool": "scripts/project_scaffolder.py", "args": ["nextjs", "../escape", "--output", "out"], "exit": 2}
+  ]
+}

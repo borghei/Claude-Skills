@@ -1,0 +1,56 @@
+in_scope_tscs: [CC1, CC2, CC3, CC4, CC5, CC6, CC7, CC8, CC9]
+tsc:
+  CC1:
+    policy_approved_recent: true
+    background_checks: true
+    code_of_conduct_signed: true
+    training_completion: true
+    org_chart_current: true
+    security_in_performance: true
+    segregation_of_duties: true
+    ethics_hotline: true
+  CC2:
+    security_policy_published: true
+    incident_communication_paths: true
+    customer_security_docs: true
+    subservice_org_communication: true
+  CC3:
+    annual_risk_assessment: true
+    risk_register_current: true
+    risk_treatment_plans: true
+    fraud_risk_addressed: true
+  CC4:
+    internal_audit_or_review: true
+    pen_test_annual: false
+    vuln_scans_with_remediation: true
+    findings_tracked_to_closure: true
+  CC5:
+    control_catalog_exists: true
+    controls_mapped_to_risks: true
+    procedures_support_policies: true
+  CC6:
+    sso_enforced: false
+    mfa_universal: false
+    quarterly_access_review: false
+    privileged_access_management: true
+    encryption_at_rest: true
+    encryption_in_transit: true
+    access_revoked_on_termination: true
+    physical_access_controls: true
+  CC7:
+    siem_deployed: true
+    monitoring_dashboards: true
+    incident_response_plan: true
+    past_incidents_documented: true
+    vulnerability_management: true
+    dr_plan_with_testing: false
+    backup_with_restore_testing: false
+  CC8:
+    code_review_on_changes: true
+    production_deploy_approvals: true
+    emergency_change_process: true
+    pre_production_testing: true
+  CC9:
+    vendor_inventory_current: true
+    vendor_due_diligence: true
+    vendor_soc2_reports_collected: false

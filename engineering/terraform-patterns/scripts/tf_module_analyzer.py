@@ -1,452 +1,298 @@
 #!/usr/bin/env python3
 """
-Terraform Module Analyzer - Analyze Terraform modules for complexity and quality.
+Terraform Module Analyzer - review module structure, documentation and version pinning.
 
-Examines module structure, variable documentation, output coverage,
-resource complexity, and dependency patterns.
+Reads a module directory (or one .tf file; --recursive walks subdirectories), reports what it
+parsed, and gives each finding as file:line, the offending line and the exact text to add.
+The complexity number is a heuristic with this tool's own weights, not a published metric.
 
+Exit codes: 0 no warning-or-worse finding, 1 findings, 2 unusable input.
 License: MIT
 """
 
 import argparse
 import json
-import os
 import re
 import sys
-from dataclasses import dataclass, asdict, field
 from pathlib import Path
-from typing import List, Dict, Any, Optional, Set
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from hcl_lite import HclError, list_tf_files, parse_file  # noqa: E402
+
+SECRET_NAME_RE = re.compile(r"password|secret|token|api_key|private_key|credential", re.I)
+SNAKE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+KNOWN_SOURCES = {"aws": "hashicorp/aws", "google": "hashicorp/google", "azurerm": "hashicorp/azurerm",
+                 "random": "hashicorp/random", "null": "hashicorp/null", "kubernetes": "hashicorp/kubernetes",
+                 "helm": "hashicorp/helm", "archive": "hashicorp/archive", "local": "hashicorp/local",
+                 "tls": "hashicorp/tls", "time": "hashicorp/time"}
+SEV_RANK = {"critical": 0, "warning": 1, "info": 2}
 
 
-@dataclass
-class Variable:
-    """A Terraform variable."""
-    name: str
-    type_defined: bool
-    has_default: bool
-    has_description: bool
-    description: str = ""
+def infer_type(attr):
+    if attr is None:
+        return "string"
+    v = attr.value
+    if v.startswith('"'):
+        return "string"
+    if re.fullmatch(r"-?\d+(\.\d+)?", v):
+        return "number"
+    if v in ("true", "false"):
+        return "bool"
+    if v.startswith("["):
+        return "list(string)"
+    if v.startswith("{"):
+        return "map(string)"
+    return "string"
 
 
-@dataclass
-class Output:
-    """A Terraform output."""
-    name: str
-    has_description: bool
-    has_value: bool
+def heuristic_complexity(n_res, n_var, n_mod, n_data, n_out):
+    """0-100. Thresholds and weights are this tool's own (heuristic), not from a published source."""
+    s = 30 if n_res > 25 else 20 if n_res > 15 else 10 if n_res > 8 else min(n_res, 5)
+    s += 25 if n_var > 30 else 15 if n_var > 20 else 8 if n_var > 10 else min(n_var, 4)
+    s += min(n_mod * 4, 20) + min(n_data * 3, 15) + min(n_out, 10)
+    return min(s, 100)
 
 
-@dataclass
-class Resource:
-    """A Terraform resource."""
-    type: str
-    name: str
-    provider: str
+def add(findings, sev, rule, path, line, evidence, message, fix):
+    findings.append({"severity": sev, "rule": rule, "file": str(path), "line": line,
+                     "evidence": evidence.strip(), "message": message, "fix": fix})
 
 
-@dataclass
-class ModuleCall:
-    """A module call."""
-    name: str
-    source: str
-
-
-@dataclass
-class ModuleAnalysis:
-    """Complete module analysis result."""
-    path: str
-    files: List[str]
-    resources: List[Resource]
-    variables: List[Variable]
-    outputs: List[Output]
-    module_calls: List[ModuleCall]
-    data_sources: List[str]
-    complexity_score: int
-    findings: List[Dict[str, str]]
-
-
-class TerraformParser:
-    """Parse Terraform HCL files for structure analysis."""
-
-    RESOURCE_PATTERN = re.compile(r'resource\s+"(\w+)"\s+"(\w+)"')
-    DATA_PATTERN = re.compile(r'data\s+"(\w+)"\s+"(\w+)"')
-    VARIABLE_PATTERN = re.compile(r'variable\s+"(\w+)"')
-    OUTPUT_PATTERN = re.compile(r'output\s+"(\w+)"')
-    MODULE_PATTERN = re.compile(r'module\s+"(\w+)"')
-    TYPE_PATTERN = re.compile(r'^\s+type\s*=')
-    DEFAULT_PATTERN = re.compile(r'^\s+default\s*=')
-    DESCRIPTION_PATTERN = re.compile(r'^\s+description\s*=\s*"([^"]*)"')
-    VALUE_PATTERN = re.compile(r'^\s+value\s*=')
-    SOURCE_PATTERN = re.compile(r'^\s+source\s*=\s*"([^"]*)"')
-
-    def parse_file(self, filepath: Path) -> Dict[str, Any]:
-        """Parse a single .tf file."""
-        content = filepath.read_text()
-        lines = content.split("\n")
-
-        resources = []
-        data_sources = []
-        variables = []
-        outputs = []
-        module_calls = []
-
-        i = 0
-        while i < len(lines):
-            line = lines[i]
-
-            # Resources
-            m = self.RESOURCE_PATTERN.search(line)
-            if m:
-                provider = m.group(1).split("_")[0]
-                resources.append(Resource(type=m.group(1), name=m.group(2), provider=provider))
-
-            # Data sources
-            m = self.DATA_PATTERN.search(line)
-            if m:
-                data_sources.append(f"{m.group(1)}.{m.group(2)}")
-
-            # Variables
-            m = self.VARIABLE_PATTERN.search(line)
-            if m:
-                var = self._parse_variable_block(lines, i, m.group(1))
-                variables.append(var)
-
-            # Outputs
-            m = self.OUTPUT_PATTERN.search(line)
-            if m:
-                out = self._parse_output_block(lines, i, m.group(1))
-                outputs.append(out)
-
-            # Module calls
-            m = self.MODULE_PATTERN.search(line)
-            if m:
-                mod = self._parse_module_block(lines, i, m.group(1))
-                module_calls.append(mod)
-
-            i += 1
-
-        return {
-            "resources": resources,
-            "data_sources": data_sources,
-            "variables": variables,
-            "outputs": outputs,
-            "module_calls": module_calls,
-        }
-
-    def _parse_variable_block(self, lines: List[str], start: int, name: str) -> Variable:
-        """Parse a variable block for type, default, description."""
-        has_type = False
-        has_default = False
-        has_description = False
-        description = ""
-        brace_depth = 0
-        started = False
-
-        for i in range(start, min(start + 30, len(lines))):
-            line = lines[i]
-            if "{" in line:
-                brace_depth += line.count("{")
-                started = True
-            if "}" in line:
-                brace_depth -= line.count("}")
-            if started and brace_depth <= 0:
-                break
-
-            if self.TYPE_PATTERN.search(line):
-                has_type = True
-            if self.DEFAULT_PATTERN.search(line):
-                has_default = True
-            m = self.DESCRIPTION_PATTERN.search(line)
-            if m:
-                has_description = True
-                description = m.group(1)
-
-        return Variable(name=name, type_defined=has_type, has_default=has_default,
-                       has_description=has_description, description=description)
-
-    def _parse_output_block(self, lines: List[str], start: int, name: str) -> Output:
-        """Parse an output block."""
-        has_description = False
-        has_value = False
-        brace_depth = 0
-        started = False
-
-        for i in range(start, min(start + 15, len(lines))):
-            line = lines[i]
-            if "{" in line:
-                brace_depth += line.count("{")
-                started = True
-            if "}" in line:
-                brace_depth -= line.count("}")
-            if started and brace_depth <= 0:
-                break
-            if self.DESCRIPTION_PATTERN.search(line):
-                has_description = True
-            if self.VALUE_PATTERN.search(line):
-                has_value = True
-
-        return Output(name=name, has_description=has_description, has_value=has_value)
-
-    def _parse_module_block(self, lines: List[str], start: int, name: str) -> ModuleCall:
-        """Parse a module call block."""
-        source = ""
-        brace_depth = 0
-        started = False
-
-        for i in range(start, min(start + 30, len(lines))):
-            line = lines[i]
-            if "{" in line:
-                brace_depth += line.count("{")
-                started = True
-            if "}" in line:
-                brace_depth -= line.count("}")
-            if started and brace_depth <= 0:
-                break
-            m = self.SOURCE_PATTERN.search(line)
-            if m:
-                source = m.group(1)
-
-        return ModuleCall(name=name, source=source)
-
-
-def calculate_complexity(analysis: Dict[str, Any]) -> int:
-    """Calculate complexity score 0-100."""
-    score = 0
-    num_resources = len(analysis["resources"])
-    num_variables = len(analysis["variables"])
-    num_outputs = len(analysis["outputs"])
-    num_modules = len(analysis["module_calls"])
-    num_data = len(analysis["data_sources"])
-
-    # Resource count contribution (0-30)
-    if num_resources > 25:
-        score += 30
-    elif num_resources > 15:
-        score += 20
-    elif num_resources > 8:
-        score += 10
-    else:
-        score += min(num_resources, 5)
-
-    # Variable sprawl (0-25)
-    if num_variables > 30:
-        score += 25
-    elif num_variables > 20:
-        score += 15
-    elif num_variables > 10:
-        score += 8
-    else:
-        score += min(num_variables, 4)
-
-    # Module dependencies (0-20)
-    score += min(num_modules * 4, 20)
-
-    # Data source complexity (0-15)
-    score += min(num_data * 3, 15)
-
-    # Output count (0-10)
-    score += min(num_outputs, 10)
-
-    return min(score, 100)
-
-
-def generate_findings(analysis: Dict[str, Any], complexity: int) -> List[Dict[str, str]]:
-    """Generate findings from analysis."""
-    findings = []
-
-    # Undocumented variables
-    undoc_vars = [v for v in analysis["variables"] if not v.has_description]
-    if undoc_vars:
-        findings.append({
-            "severity": "warning",
-            "category": "documentation",
-            "message": f"{len(undoc_vars)} variable(s) missing description: {', '.join(v.name for v in undoc_vars[:5])}",
-            "recommendation": "Add description to all variables for maintainability.",
-        })
-
-    # Untyped variables
-    untyped = [v for v in analysis["variables"] if not v.type_defined]
-    if untyped:
-        findings.append({
-            "severity": "warning",
-            "category": "quality",
-            "message": f"{len(untyped)} variable(s) missing type constraint: {', '.join(v.name for v in untyped[:5])}",
-            "recommendation": "Add type constraints to prevent misconfiguration.",
-        })
-
-    # Undocumented outputs
-    undoc_out = [o for o in analysis["outputs"] if not o.has_description]
-    if undoc_out:
-        findings.append({
-            "severity": "info",
-            "category": "documentation",
-            "message": f"{len(undoc_out)} output(s) missing description.",
-            "recommendation": "Add descriptions to outputs for downstream consumers.",
-        })
-
-    # High complexity
-    if complexity > 80:
-        findings.append({
-            "severity": "critical",
-            "category": "complexity",
-            "message": f"Module complexity score is {complexity}/100 (critical).",
-            "recommendation": "Break this module into smaller, focused sub-modules.",
-        })
-    elif complexity > 60:
-        findings.append({
-            "severity": "warning",
-            "category": "complexity",
-            "message": f"Module complexity score is {complexity}/100 (high).",
-            "recommendation": "Consider splitting this module to reduce complexity.",
-        })
-
-    # Multiple providers
-    providers = set(r.provider for r in analysis["resources"])
-    if len(providers) > 2:
-        findings.append({
-            "severity": "info",
-            "category": "structure",
-            "message": f"Module uses {len(providers)} different providers: {', '.join(providers)}.",
-            "recommendation": "Consider separating resources by provider into distinct modules.",
-        })
-
-    return findings
-
-
-def analyze_module(path: Path) -> Optional[ModuleAnalysis]:
-    """Analyze a single Terraform module directory."""
-    tf_files = list(path.glob("*.tf"))
-    if not tf_files:
-        return None
-
-    parser = TerraformParser()
-    all_resources = []
-    all_variables = []
-    all_outputs = []
-    all_modules = []
-    all_data = []
-
-    for tf_file in tf_files:
+def analyze_module(directory, files):
+    """files: list of Path; returns (result dict, unreadable list)."""
+    res = {"resources": [], "data": [], "variables": [], "outputs": [], "modules": []}
+    findings, unreadable = [], []
+    terraform_blocks = []
+    for f in files:
         try:
-            parsed = parser.parse_file(tf_file)
-            all_resources.extend(parsed["resources"])
-            all_variables.extend(parsed["variables"])
-            all_outputs.extend(parsed["outputs"])
-            all_modules.extend(parsed["module_calls"])
-            all_data.extend(parsed["data_sources"])
-        except Exception as e:
-            pass
+            blocks = parse_file(f)
+        except (HclError, OSError) as e:
+            unreadable.append((str(f), str(e)))
+            continue
+        for b in blocks:
+            b.path = f
+            if b.kind == "resource" and len(b.labels) == 2:
+                res["resources"].append(b)
+            elif b.kind == "data" and len(b.labels) == 2:
+                res["data"].append(b)
+            elif b.kind == "variable" and b.labels:
+                res["variables"].append(b)
+            elif b.kind == "output" and b.labels:
+                res["outputs"].append(b)
+            elif b.kind == "module" and b.labels:
+                res["modules"].append(b)
+            elif b.kind == "terraform":
+                terraform_blocks.append(b)
 
-    combined = {
-        "resources": all_resources,
-        "variables": all_variables,
-        "outputs": all_outputs,
-        "module_calls": all_modules,
-        "data_sources": all_data,
-    }
+    # variables
+    for v in res["variables"]:
+        name = v.labels[0]
+        if not v.attr("description"):
+            add(findings, "warning", "TF-DOC-001", v.path, v.line, v.lines[0][1],
+                f"variable '{name}' has no description.",
+                f'Add description = "<what {name} controls and its allowed values>" inside the block.')
+        if not v.attr("type"):
+            t = infer_type(v.attr("default"))
+            add(findings, "warning", "TF-TYP-001", v.path, v.line, v.lines[0][1],
+                f"variable '{name}' has no type constraint, so any value type is accepted.",
+                f"Add type = {t}" + (" (inferred from its default)" if v.attr("default") else " (adjust to the real type)") + ".")
+        if SECRET_NAME_RE.search(name):
+            s = v.attr("sensitive")
+            if not (s and s.literal() == "true"):
+                add(findings, "warning", "TF-SEC-001", v.path, v.line, v.lines[0][1],
+                    f"variable '{name}' looks like a credential but is not marked sensitive.",
+                    "Add sensitive = true so its value is redacted in plan output.")
+        if not SNAKE_RE.match(name):
+            add(findings, "info", "TF-NAM-001", v.path, v.line, v.lines[0][1],
+                f"variable '{name}' is not lower snake_case.", f"Rename to {re.sub(r'[^a-z0-9]+', '_', name.lower()).strip('_')}.")
 
-    complexity = calculate_complexity(combined)
-    findings = generate_findings(combined, complexity)
+    # outputs
+    for o in res["outputs"]:
+        if not o.attr("description"):
+            add(findings, "info", "TF-DOC-002", o.path, o.line, o.lines[0][1],
+                f"output '{o.labels[0]}' has no description.",
+                f'Add description = "<what {o.labels[0]} returns and who consumes it>".')
 
-    return ModuleAnalysis(
-        path=str(path),
-        files=[f.name for f in tf_files],
-        resources=all_resources,
-        variables=all_variables,
-        outputs=all_outputs,
-        module_calls=all_modules,
-        data_sources=all_data,
-        complexity_score=complexity,
-        findings=findings,
-    )
+    # resources: naming and count
+    for r in res["resources"]:
+        if not SNAKE_RE.match(r.labels[1]):
+            add(findings, "info", "TF-NAM-002", r.path, r.line, r.lines[0][1],
+                f"resource name '{r.labels[1]}' is not lower snake_case.",
+                f"Rename to {re.sub(r'[^a-z0-9]+', '_', r.labels[1].lower()).strip('_')} (use a moved block to avoid recreation).")
+        c = r.attr("count")
+        if c and re.match(r"(length\(|var\.|local\.)", c.value) and "?" not in c.value:
+            add(findings, "info", "TF-CNT-001", r.path, c.line, c.text,
+                f"{r.address} uses count over a collection; removing a middle item shifts indexes and recreates later items.",
+                "Use for_each = { for item in <collection> : item.name => item } and key by name; keep count for 0/1 toggles.")
+
+    # version pinning
+    if res["resources"] or res["modules"]:
+        has_req = any(t.attr("required_version") for t in terraform_blocks)
+        if not has_req:
+            add(findings, "warning", "TF-VER-001", files[0], 1, "(no terraform { required_version })",
+                "No Terraform version constraint.", 'Add terraform { required_version = "~> 1.9" } (pin to the major.minor you tested).')
+        providers = sorted({r.labels[0].split("_")[0] for r in res["resources"]})
+        rp = {}
+        for t in terraform_blocks:
+            for rb in t.blocks("required_providers"):
+                rp.update(rb.attrs())
+        for p in providers:
+            if p not in rp:
+                src = KNOWN_SOURCES.get(p, f"<namespace>/{p}")
+                add(findings, "warning", "TF-VER-002", files[0], 1, f"(resources use provider '{p}', not in required_providers)",
+                    f"Provider '{p}' is not declared or pinned.",
+                    f'Add to terraform {{ required_providers {{ {p} = {{ source = "{src}", version = "~> <tested major>.0" }} }} }}.')
+        for name, a in rp.items():
+            v = a.value
+            m = re.search(r'version\s*=\s*"([^"]*)"', v)
+            if not m:
+                add(findings, "warning", "TF-VER-003", next(t.path for t in terraform_blocks), a.line, a.text,
+                    f"Provider '{name}' has no version constraint.", f'Add version = "~> <tested major>.0" to {name}.')
+            elif m.group(1).strip().startswith(">") and "<" not in m.group(1) and "~>" not in m.group(1):
+                tp = next(t.path for t in terraform_blocks)
+                add(findings, "warning", "TF-VER-003", tp, a.line, a.text,
+                    f"Provider '{name}' constraint '{m.group(1)}' has no upper bound.",
+                    f'Use version = "~> <tested major>.0" (or add an upper bound with ", < <next major>").')
+
+    # module sources
+    for m in res["modules"]:
+        s = m.attr("source")
+        src = s.literal() if s else None
+        if src is None:
+            continue
+        local = src.startswith("./") or src.startswith("../")
+        if local:
+            continue
+        if re.match(r"^(git::|github\.com|bitbucket\.org|git@)", src) or ".git" in src:
+            if "ref=" not in src:
+                add(findings, "warning", "TF-VER-004", m.path, s.line, s.text,
+                    f"module '{m.labels[0]}' uses a git source with no ref, so it tracks the default branch.",
+                    f'Append ?ref=<tag> to the source, e.g. "{src}?ref=v1.0.0" (use your released tag).')
+        elif not m.attr("version") and re.match(r"^[\w-]+/[\w-]+/[\w-]+$", src):
+            add(findings, "warning", "TF-VER-004", m.path, s.line, s.text,
+                f"module '{m.labels[0]}' from the registry has no version.", 'Add version = "~> <tested major>.0".')
+
+    n = {k: len(v) for k, v in res.items()}
+    score = heuristic_complexity(n["resources"], n["variables"], n["modules"], n["data"], n["outputs"])
+    if score > 80:
+        add(findings, "critical", "TF-CPX-001", files[0], 1, f"complexity {score}/100",
+            f"Heuristic complexity {score}/100 is above 80 ({n['resources']} resources, {n['variables']} variables).",
+            "Split into focused child modules (one responsibility each) composed from a root module.")
+    elif score > 60:
+        add(findings, "warning", "TF-CPX-001", files[0], 1, f"complexity {score}/100",
+            f"Heuristic complexity {score}/100 is above 60 ({n['resources']} resources, {n['variables']} variables).",
+            "Split the largest resource group into its own module.")
+    providers_all = {r.labels[0].split("_")[0] for r in res["resources"]}
+    if len(providers_all) > 2:
+        add(findings, "info", "TF-STR-001", files[0], 1, ", ".join(sorted(providers_all)),
+            f"Module mixes {len(providers_all)} providers.", "Separate resources per provider into distinct modules.")
+
+    findings.sort(key=lambda f: (SEV_RANK[f["severity"]], f["file"], f["line"]))
+    out = {"path": str(directory), "files": [str(f) for f in files],
+           "counts": n, "complexity_heuristic": score,
+           "resources": [r.address for r in res["resources"]],
+           "variables": [{"name": v.labels[0], "has_type": bool(v.attr("type")),
+                          "has_description": bool(v.attr("description"))} for v in res["variables"]],
+           "outputs": [o.labels[0] for o in res["outputs"]],
+           "modules": [{"name": m.labels[0], "source": (m.attr("source").literal() if m.attr("source") else None)}
+                       for m in res["modules"]],
+           "data_sources": [d.address for d in res["data"]],
+           "findings": findings}
+    return out, unreadable
 
 
-def format_text(results: List[ModuleAnalysis]) -> str:
-    """Format as human-readable text."""
-    lines = []
-    lines.append("=" * 60)
-    lines.append("TERRAFORM MODULE ANALYSIS REPORT")
-    lines.append("=" * 60)
-
-    for mod in results:
-        lines.append(f"\nModule: {mod.path}")
-        lines.append(f"  Files: {', '.join(mod.files)}")
-        lines.append(f"  Resources: {len(mod.resources)}")
-        lines.append(f"  Variables: {len(mod.variables)}")
-        lines.append(f"  Outputs: {len(mod.outputs)}")
-        lines.append(f"  Module calls: {len(mod.module_calls)}")
-        lines.append(f"  Data sources: {len(mod.data_sources)}")
-        lines.append(f"  Complexity: {mod.complexity_score}/100")
-        lines.append("-" * 40)
-
-        if mod.findings:
-            for f in mod.findings:
-                lines.append(f"  [{f['severity'].upper()}] {f['message']}")
-                lines.append(f"    Fix: {f['recommendation']}")
-        else:
-            lines.append("  No issues found.")
-        lines.append("")
-
-    lines.append("=" * 60)
-    return "\n".join(lines)
+def discover_modules(root, recursive):
+    if root.is_file():
+        return [(root.parent, [root])] if root.suffix == ".tf" else []
+    if not recursive:
+        fs = list_tf_files(root, recursive=False)
+        return [(root, fs)] if fs else []
+    by_dir = {}
+    for f in list_tf_files(root, recursive=True):
+        by_dir.setdefault(f.parent, []).append(f)
+    return sorted(by_dir.items())
 
 
-def format_json(results: List[ModuleAnalysis]) -> str:
-    """Format as JSON."""
-    data = []
-    for mod in results:
-        data.append({
-            "path": mod.path,
-            "files": mod.files,
-            "resources": [asdict(r) for r in mod.resources],
-            "variables": [asdict(v) for v in mod.variables],
-            "outputs": [asdict(o) for o in mod.outputs],
-            "module_calls": [asdict(m) for m in mod.module_calls],
-            "data_sources": mod.data_sources,
-            "complexity_score": mod.complexity_score,
-            "findings": mod.findings,
-        })
-    return json.dumps({"modules": data}, indent=2)
+def next_actions(modules):
+    groups = {}
+    for m in modules:
+        for f in m["findings"]:
+            if f["severity"] == "info":
+                continue
+            g = groups.setdefault(f["rule"], {"sev": f["severity"], "n": 0, "fix": f["fix"]})
+            g["n"] += 1
+    ranked = sorted(groups.items(), key=lambda kv: (SEV_RANK[kv[1]["sev"]], -kv[1]["n"]))[:3]
+    return [f"{r} ({g['sev']}, {g['n']} finding(s)): {g['fix']}" for r, g in ranked]
+
+
+def format_text(res):
+    out = [res["verdict"], f"Read: {res['read']['modules']} module(s), {res['read']['files']} file(s), "
+           f"{res['read']['resources']} resource(s), {res['read']['variables']} variable(s)"
+           + (f", {len(res['read']['unreadable'])} unreadable" if res["read"]["unreadable"] else "")]
+    for p, why in res["read"]["unreadable"]:
+        out.append(f"  could not read {p}: {why}")
+    for m in res["modules"]:
+        c = m["counts"]
+        out += ["", f"Module {m['path']}: {c['resources']} resources, {c['variables']} variables, {c['outputs']} outputs, "
+                f"{c['modules']} module calls, {c['data']} data sources; complexity {m['complexity_heuristic']}/100 (heuristic)"]
+        for f in m["findings"]:
+            out += [f"  [{f['severity'].upper()}] {f['rule']} {f['file']}:{f['line']}",
+                    f"    Found: {f['evidence']}", f"    Why:   {f['message']}", f"    Fix:   {f['fix']}"]
+        if not m["findings"]:
+            out.append("  no findings")
+    if res["next_actions"]:
+        out += ["", "Next actions:"] + [f"{i}. {a}" for i, a in enumerate(res["next_actions"], 1)]
+    return "\n".join(out)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Analyze Terraform modules for complexity and quality."
-    )
-    parser.add_argument("--path", "-p", required=True, help="Path to Terraform module or directory")
-    parser.add_argument("--recursive", "-r", action="store_true", help="Recursively scan subdirectories")
-    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
-    args = parser.parse_args()
+    p = argparse.ArgumentParser(description="Analyze Terraform modules for documentation, typing, version pinning and "
+                                "complexity. Exit 0 clean, 1 findings (warning or worse), 2 unusable input.")
+    p.add_argument("input", nargs="?", help="module directory or .tf file")
+    p.add_argument("--path", "-p", dest="path", help="same as the positional argument")
+    p.add_argument("--recursive", "-r", action="store_true", help="analyze every subdirectory that holds .tf files")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    args = p.parse_args()
+    fmt = "json" if args.json else args.format
 
-    root = Path(args.path)
+    target = args.path or args.input
+    if not target:
+        print("Error: give a module directory or .tf file", file=sys.stderr)
+        return 2
+    root = Path(target)
     if not root.exists():
-        print(f"Error: Path not found: {args.path}", file=sys.stderr)
-        sys.exit(2)
+        print(f"Error: path not found: {target}", file=sys.stderr)
+        return 2
+    mods = discover_modules(root, args.recursive)
+    if not mods:
+        hint = "" if args.recursive or root.is_file() else " (try --recursive for nested modules)"
+        print(f"Error: no .tf files in {target}{hint}", file=sys.stderr)
+        return 2
 
-    results = []
-    if args.recursive:
-        for dirpath, dirnames, filenames in os.walk(root):
-            if any(f.endswith(".tf") for f in filenames):
-                result = analyze_module(Path(dirpath))
-                if result:
-                    results.append(result)
-    else:
-        result = analyze_module(root)
-        if result:
-            results.append(result)
-
+    results, unreadable = [], []
+    for d, fs in mods:
+        r, u = analyze_module(d, fs)
+        unreadable += u
+        if r["counts"]["resources"] + r["counts"]["variables"] + r["counts"]["outputs"] + r["counts"]["modules"] + r["counts"]["data"] or r["findings"]:
+            results.append(r)
     if not results:
-        print("No Terraform files found.", file=sys.stderr)
-        sys.exit(2)
+        why = unreadable[0] if unreadable else (target, "no resources, variables, outputs or modules found")
+        print(f"Error: nothing analyzable in {target}: {why[0]}: {why[1]}", file=sys.stderr)
+        return 2
 
-    if args.format == "json":
-        print(format_json(results))
-    else:
-        print(format_text(results))
-
-    if any(f["severity"] == "critical" for r in results for f in r.findings):
-        sys.exit(1)
+    actionable = sum(1 for m in results for f in m["findings"] if f["severity"] != "info")
+    infos = sum(1 for m in results for f in m["findings"] if f["severity"] == "info")
+    verdict = (f"FIX {actionable} issue{'s' if actionable != 1 else ''}" if actionable else "PASS") + \
+              (f" ({infos} informational)" if infos else "")
+    tot = lambda k: sum(m["counts"][k] for m in results)  # noqa: E731
+    res = {"verdict": verdict,
+           "read": {"modules": len(results), "files": sum(len(m["files"]) for m in results), "resources": tot("resources"),
+                    "variables": tot("variables"), "unreadable": unreadable},
+           "modules": results, "next_actions": next_actions(results)}
+    print(json.dumps(res, indent=2) if fmt == "json" else format_text(res))
+    return 1 if actionable else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

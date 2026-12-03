@@ -1,6 +1,6 @@
-# Customer Success Metrics and Benchmarks
+# Customer Success Metric Thresholds (heuristics)
 
-Industry benchmarks for key customer success metrics, segmented by company size, customer segment, and industry vertical.
+**Status: working heuristics, not sourced benchmarks.** Every number below is a rule-of-thumb starting threshold. None is taken from a named survey or dataset, so none is an industry median or quartile. Replace each with a figure from your own base, or from a published source you cite with its year, before using it to judge a team or a customer.
 
 ---
 
@@ -14,21 +14,13 @@ NRR measures revenue retained from existing customers including expansion, contr
 
 | Performance Level | NRR Range | Interpretation |
 |-------------------|-----------|----------------|
-| Best-in-class | > 130% | Strong expansion engine, very low churn |
+| Strong | > 130% | Strong expansion engine, very low churn |
 | Excellent | 120-130% | Healthy growth from existing customers |
 | Good | 110-120% | Solid retention with moderate expansion |
 | Target | > 110% | Minimum for sustainable growth |
 | Acceptable | 100-110% | Revenue stable but limited expansion |
 | Below target | 90-100% | Churn exceeds expansion |
 | Concerning | < 90% | Significant revenue erosion |
-
-**Benchmarks by Segment:**
-
-| Customer Segment | Median NRR | Top Quartile | Bottom Quartile |
-|-----------------|------------|--------------|-----------------|
-| Enterprise (>$100K ARR) | 115% | 130%+ | 105% |
-| Mid-Market ($25K-$100K) | 108% | 120% | 98% |
-| SMB (<$25K ARR) | 95% | 105% | 85% |
 
 ### Gross Revenue Retention (GRR)
 
@@ -38,21 +30,13 @@ GRR measures revenue retained without counting expansion. It isolates the churn 
 
 | Performance Level | GRR Range | Interpretation |
 |-------------------|-----------|----------------|
-| Best-in-class | > 95% | Minimal churn, highly sticky product |
+| Strong | > 95% | Minimal churn, highly sticky product |
 | Excellent | 92-95% | Strong retention |
 | Good | 90-92% | Healthy with room to improve |
-| Target | > 90% | Industry standard target |
+| Target | > 90% | Common working target (heuristic) |
 | Acceptable | 85-90% | Moderate churn, needs focus |
 | Below target | 80-85% | High churn impacting growth |
 | Concerning | < 80% | Urgent retention problem |
-
-**Benchmarks by Segment:**
-
-| Customer Segment | Median GRR | Top Quartile | Bottom Quartile |
-|-----------------|------------|--------------|-----------------|
-| Enterprise | 95% | 98% | 90% |
-| Mid-Market | 90% | 95% | 85% |
-| SMB | 82% | 90% | 75% |
 
 ---
 
@@ -68,45 +52,18 @@ A healthy CS portfolio should have the following approximate distribution:
 | Yellow (Attention) | 20-30% | > 35% signals systemic issues |
 | Red (At Risk) | 5-10% | > 15% requires executive intervention |
 
-### Average Health Score by Segment
-
-| Segment | Target Average | Industry Median | Top Quartile |
-|---------|---------------|-----------------|--------------|
-| Enterprise | > 78 | 72 | 82 |
-| Mid-Market | > 75 | 68 | 78 |
-| SMB | > 70 | 65 | 75 |
-
-### Health Score by Dimension (Industry Medians)
-
-| Dimension | Enterprise | Mid-Market | SMB |
-|-----------|-----------|------------|-----|
-| Usage | 72 | 68 | 60 |
-| Engagement | 70 | 62 | 55 |
-| Support | 78 | 72 | 65 |
-| Relationship | 68 | 60 | 50 |
-
----
-
 ## Churn Metrics
 
 ### Logo Churn Rate (Annual)
 
 | Performance Level | Rate | Interpretation |
 |-------------------|------|----------------|
-| Best-in-class | < 5% | Exceptional retention |
+| Strong | < 5% | Exceptional retention |
 | Excellent | 5-8% | Very strong |
 | Good | 8-12% | Healthy |
 | Acceptable | 12-15% | Room for improvement |
 | Below target | 15-20% | Significant churn problem |
 | Concerning | > 20% | Urgent -- product-market fit issues likely |
-
-**Benchmarks by Segment:**
-
-| Segment | Median Annual Logo Churn | Top Quartile | Bottom Quartile |
-|---------|------------------------|--------------|-----------------|
-| Enterprise | 5% | 2% | 10% |
-| Mid-Market | 10% | 5% | 18% |
-| SMB | 20% | 12% | 35% |
 
 ### Churn Leading Indicators
 
@@ -130,7 +87,7 @@ The following metrics have the highest predictive power for churn events:
 
 | Performance Level | Rate | Notes |
 |-------------------|------|-------|
-| Best-in-class | > 30% of total revenue | Strong land-and-expand motion |
+| Strong | > 30% of total revenue | Strong land-and-expand motion |
 | Excellent | 25-30% | Effective expansion engine |
 | Good | 20-25% | Solid upsell/cross-sell |
 | Target | > 20% | Minimum for healthy growth |
@@ -162,7 +119,7 @@ The following metrics have the highest predictive power for churn events:
 
 ### Customer Engagement Score (CES) Benchmarks
 
-| Metric | Target | Median | Warning |
+| Metric | Target | Typical (heuristic) | Warning |
 |--------|--------|--------|---------|
 | Meeting attendance rate | > 80% | 72% | < 50% |
 | Average NPS | > 50 | 35 | < 20 |
@@ -172,7 +129,7 @@ The following metrics have the highest predictive power for churn events:
 
 ### Time to First Value (TTFV)
 
-| Segment | Target TTFV | Median TTFV | Warning Threshold |
+| Segment | Target TTFV | Typical TTFV (heuristic) | Warning Threshold |
 |---------|------------|------------|-------------------|
 | Enterprise | < 30 days | 45 days | > 60 days |
 | Mid-Market | < 21 days | 30 days | > 45 days |
@@ -204,32 +161,6 @@ The following metrics have the highest predictive power for churn events:
 
 ---
 
-## Industry-Specific Benchmarks
-
-### By Industry Vertical
-
-| Industry | Median NRR | Median GRR | Median Logo Churn |
-|----------|-----------|-----------|------------------|
-| Infrastructure/DevOps | 125% | 95% | 5% |
-| Cybersecurity | 120% | 93% | 7% |
-| HR Tech | 110% | 90% | 12% |
-| MarTech | 105% | 87% | 15% |
-| FinTech | 115% | 92% | 8% |
-| HealthTech | 112% | 91% | 10% |
-| EdTech | 100% | 85% | 18% |
-| eCommerce Tools | 108% | 88% | 14% |
-
-### By Company Stage
-
-| Stage | Median NRR | Median GRR | Notes |
-|-------|-----------|-----------|-------|
-| Early Stage (<$10M ARR) | 100% | 85% | Focus on product-market fit |
-| Growth ($10M-$50M ARR) | 110% | 90% | Building CS function |
-| Scale ($50M-$200M ARR) | 118% | 93% | Mature CS operations |
-| Enterprise (>$200M ARR) | 115% | 95% | Optimisation phase |
-
----
-
 ## Metric Relationships
 
 ### Key Correlations
@@ -255,5 +186,4 @@ Both high: Healthy, compounding growth from existing customers.
 
 ---
 
-**Last Updated:** February 2026
-**Sources:** Industry surveys, SaaS benchmarking reports, customer success community data (2024-2025 data cycles).
+**Last Updated:** December 2026. All figures are unsourced heuristics; see the status note at the top.

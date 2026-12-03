@@ -1,0 +1,8 @@
+{"test_name": "Homepage CTA colour",
+ "hypothesis": "Changing the CTA button from blue to green will increase cta_click_rate because it contrasts with the hero image",
+ "metric_primary": "cta_click_rate", "metric_secondary": ["signup_rate"],
+ "baseline_rate": 0.045, "minimum_detectable_effect": 0.15, "significance_level": 0.05, "power": 0.8,
+ "daily_traffic": 5000,
+ "variants": [{"name": "control", "description": "Current blue button"}, {"name": "treatment", "description": "Green button"}],
+ "allocation": {"control": 0.5, "treatment": 0.5},
+ "guardrail_metrics": [{"metric": "bounce_rate", "threshold": "no more than +5% relative"}]}

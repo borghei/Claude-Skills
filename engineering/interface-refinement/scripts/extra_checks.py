@@ -217,15 +217,15 @@ def project_level(shared: Dict[str, tuple], cat: dict) -> List[dict]:
 
 def main(argv: Optional[List[str]] = None) -> int:
     p = argparse.ArgumentParser(description="Run the second detector layer (effects, images, type scale) alone.")
-    p.add_argument("--input", nargs="+", required=True, help="Markup or stylesheet files")
+    R.add_inputs(p, what="markup or stylesheet file(s)")
     p.add_argument("--format", choices=("text", "json"), default="text", help="Output format")
     args = p.parse_args(argv)
     try:
         cat = R.load_catalog()
         findings: List[dict] = []
         shared: Dict[str, tuple] = {}
-        for raw in args.input:
-            text = Path(raw).read_text(encoding="utf-8-sig")
+        for raw in R.inputs(args, p):
+            text = R.read_usable(raw)
             ctx = {"shared": shared}
             for selector, decls in C.extract_blocks(text):
                 findings += check_block(selector, decls, raw, cat, ctx)

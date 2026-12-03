@@ -32,35 +32,55 @@ For other databases use `sql-database-assistant`; for pipeline orchestration use
 
 ## Clarify First
 
-Before analyzing or sizing, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn't, use a sensible default and say which one you used.
+Before analyzing or sizing, settle the inputs below. When one is missing or vague and would change the result, ask about it; the script will not guess: warehouse sizing exits 2 without a workload and data volume, and shows no cost without hours and credit price.
 
-- **Action:** analyze / optimize / warehouse-sizing (`--action`; selects the workflow).
+- **Action:** analyze or warehouse-sizing (`--action`; `optimize` is accepted as an alias of `analyze` and gives identical output).
 - **SQL file or query:** the specific query(ies) to optimize (`--file`; the subject of the analysis).
 - **Workload type & data volume:** ETL / BI / ad-hoc and the GB scale (`--workload`/`--data-volume`; drives the warehouse recommendation).
 
-Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
+Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, run what the supplied inputs allow and say what is missing.
 
 ## Quick Start
 
 ```bash
-# Analyze a Snowflake SQL file for optimization opportunities (bundled sample: 4 issues)
-python scripts/snowflake_query_helper.py --file assets/sample_queries.sql --action analyze
+# Review a Snowflake SQL file (the bundled flawed sample reports 5 findings, exit 1)
+python3 scripts/snowflake_query_helper.py --file assets/sample_queries.sql --action analyze
 
-# Get warehouse sizing recommendations, costed at your hours and contract credit price
-python scripts/snowflake_query_helper.py --action warehouse-sizing --workload "etl" --data-volume "500GB" --hours 4 --credit-price 3
-
-# Optimize a specific query
-python scripts/snowflake_query_helper.py --file slow_query.sql --action optimize
+# Size a warehouse; cost appears only when you give both hours and your contract credit price
+python3 scripts/snowflake_query_helper.py --action warehouse-sizing --workload etl --data-volume 500GB --hours 4 --credit-price 3
 ```
+
+Real output of the first command (abridged):
+
+```text
+Read 2 statement(s); 0 fragment(s) not recognised as SQL.
+
+Statement 1: SELECT *
+  [HIGH] line 2: SELECT * reads every column  (select-star)
+    > SELECT *
+    fix: List the columns you use: SELECT <col1>, <col2> FROM ...
+  [HIGH] line 4: CROSS JOIN or always-true join condition  (cartesian-join)
+    > JOIN analytics.customers c ON 1 = 1
+...
+FIX 5 issues
+```
+
+Real output of the second command (abridged):
+
+```text
+Recommended size: Medium (4 credits/hour)
+Daily cost: $48.0 (4.0 h x 4 credits x $3.0/credit)
+```
+
+Without `--hours` and `--credit-price` it prints `Warning: No cost shown: pass both --hours and --credit-price (your contract price).` and shows no cost.
 
 ## Tools Overview
 
 | Tool | Purpose | Key Flags |
 |------|---------|-----------|
-| `snowflake_query_helper.py` | Analyze, optimize Snowflake SQL and recommend warehouse sizes | `--file`/`--sql`, `--action analyze/optimize/warehouse-sizing`, `--workload`, `--data-volume`, `--hours`, `--credit-price`, `--format human/json` |
+| `snowflake_query_helper.py` | Analyze, optimize Snowflake SQL and recommend warehouse sizes | `--file`/`--sql`, `--action analyze/warehouse-sizing` (`optimize` = alias of `analyze`), `--workload`, `--data-volume`, `--hours`, `--credit-price`, `--format text/json` |
 
-Exit codes: `0` ok (analysis found no critical issue); `1` a critical issue was found;
-`2` bad input (missing file, no SQL given).
+Exit codes: `0` clean (sizing computed, or no findings); `1` findings reported; `2` unusable input (missing file, no SQL, no workload/volume, unparsable volume).
 
 ## Workflows
 
@@ -88,8 +108,8 @@ Exit codes: `0` ok (analysis found no critical issue); `1` a critical issue was 
 ## Scope & Limitations
 
 **In Scope:**
-- Rule-based review of Snowflake SQL from a file or `--sql` text with `snowflake_query_helper.py --action analyze` or `optimize`, with a complexity score and a suggested warehouse size per query.
-- Warehouse sizing for five workload types (etl, bi, ad-hoc, data-science, ingest) from a data volume, with credits per hour, an estimated daily cost and a `CREATE WAREHOUSE` statement.
+- Rule-based review of Snowflake SQL from a file or `--sql` text with `snowflake_query_helper.py --action analyze` (`optimize` is an alias with identical output). Each finding quotes the line and gives a concrete fix.
+- Warehouse sizing for five workload types (etl, bi, ad-hoc, data-science, ingest) from a data volume, with credits per hour, a daily cost only when you pass `--hours` and `--credit-price`, and a `CREATE WAREHOUSE` statement.
 - Query, warehouse, cost and data modeling practices in `references/snowflake-best-practices.md`.
 
 **Out of Scope:**
@@ -101,7 +121,7 @@ Exit codes: `0` ok (analysis found no critical issue); `1` a critical issue was 
 **Important Caveats:**
 - Analysis matches patterns in SQL text. It does not see execution plans, table sizes or clustering, so it misses issues that only show at run time.
 - Sizing comes from a fixed table of data volume and concurrency limits. It is a starting point to adjust with observed query performance.
-- Cost figures default to 8 hours a day at $2 per credit; pass `--hours` and `--credit-price` for your contract. Credit prices depend on edition, region and contract, and Snowflake features and pricing change over time.
+- No cost is shown unless you pass both `--hours` and `--credit-price`; the script has no default price or hours. Credit prices depend on edition, region and contract, and Snowflake features and pricing change over time.
 
 ## Reference Documentation
 
@@ -138,5 +158,9 @@ Exit codes: `0` ok (analysis found no critical issue); `1` a critical issue was 
 | File | Purpose |
 |------|---------|
 | `scripts/snowflake_query_helper.py` | SQL pattern analysis and warehouse sizing |
-| `assets/sample_queries.sql` | Two queries with deliberate problems |
+| `assets/sample_queries.sql` | Two queries with deliberate problems (5 findings, exit 1) |
+| `assets/sound_queries.sql` | Clean queries (exit 0) |
+| `assets/flawed_queries.sql` | Queries with several problems (exit 1) |
+| `assets/malformed_queries.sql` | Not SQL (exit 2) |
+| `assets/contract.json` | Commands and expected exit codes run by `scripts/skill_contract_check.py` |
 | `references/snowflake-best-practices.md` | Query, warehouse, cost and modelling practices |

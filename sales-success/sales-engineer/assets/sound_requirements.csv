@@ -1,0 +1,8 @@
+id,requirement,category,priority,coverage,notes
+R1,SSO via SAML 2.0,Security,must,full,Native SAML with major IdPs
+R2,Audit log export to SIEM,Security,must,full,Syslog and S3 export
+R3,REST API with webhooks,Integration,should,full,
+R4,Data residency in EU,Compliance,must,full,Frankfurt region
+R5,Bare-metal deployment,Technical,nice,roadmap,
+R6,Salesforce sync,Integration,should,partner,Via certified connector
+R7,On-site training,Support,nice,na,Remote only

@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -398,6 +400,7 @@ Audit Microsoft Word (.docx) documents for heading hierarchy, comments, tracked 
 Audit `.docx` files using the standard library only — no `python-docx` required. Reads OOXML directly with `zipfile` + `xml.etree`. - [Keywords](#keywords) - [Quick Start](#quick-start)
 
 ## Your Key Capabilities
+- Exit codes
 - Pre-Handoff Document Audit
 - Contract Review Triage
 - Style-Guide Enforcement
@@ -431,6 +434,7 @@ Audit Microsoft Word (.docx) documents for heading hierarchy, comments, tracked 
 Audit `.docx` files using the standard library only — no `python-docx` required. Reads OOXML directly with `zipfile` + `xml.etree`. - [Keywords](#keywords) - [Quick Start](#quick-start)
 
 ## Your Key Capabilities
+- Exit codes
 - Pre-Handoff Document Audit
 - Contract Review Triage
 - Style-Guide Enforcement
@@ -505,10 +509,33 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/docx_auditor.py contract.docx
+python3 scripts/docx_auditor.py contract.docx
 ```
 
-Outputs: word count, paragraph count, heading hierarchy, comment count, tracked-changes status, hyperlink count, list of unique paragraph styles used.
+Real run on the bundled flawed sample (`python3 scripts/docx_auditor.py assets/flawed_redline.docx`, exit 1):
+
+```
+Read: 14 words, 6 paragraphs, 0 tables, 0 hyperlinks, 0 images, 1 comments, 2 tracked-change marks
+...
+1. open comment: Dana: &quot;Check this cap with counsel&quot;
+   Fix: Resolve or delete this comment in Word (Review &gt; Delete) before sending.
+2. tracked changes present: 2 mark(s) in 1 paragraph(s), first near: &quot;Payment due in 3060 days.&quot;
+   Fix: Review &gt; Accept All Changes (or Reject All), then turn Track Changes off.
+3. heading level skipped: H1 -&gt; H3 at &quot;Termination&quot;
+   Fix: Restyle &quot;Termination&quot; as Heading 2 or add the missing Heading 2.
+
+FIX 3 issue(s) before handoff
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `PASS`, no pre-handoff issues |
+| 1 | `FIX n issue(s)`: comments, tracked changes, heading gaps, empty heading, first heading not H1, style sprawl or a style outside `--allowed-styles` |
+| 2 | `BLOCKED`: file missing, not a ZIP/.docx, no `word/document.xml`, or no text to audit (message on stderr) |
+
+Samples: `assets/sample_clean.docx` (0), `assets/flawed_redline.docx` (1), `assets/malformed.docx` and `assets/empty.docx` (2).
 
 ---
 
@@ -519,12 +546,12 @@ Outputs: word count, paragraph count, heading hierarchy, comment count, tracked-
 **Goal:** Catch the issues that embarrass a sender — leftover comments, unresolved track changes, broken heading hierarchy — before the document leaves.
 
 **Steps:**
-1. Run: `python scripts/docx_auditor.py document.docx`
+1. Run: `python3 scripts/docx_auditor.py document.docx`
 2. Review the audit output:
    - Comment count &gt; 0 → resolve or remove before sending
    - Tracked changes detected → accept or reject before sending
    - Heading-hierarchy gaps (H1 → H3 with no H2) → restructure
-   - Style sprawl (more than 8 paragraph styles) → consolidate
+   - Style sprawl (more than 8 paragraph styles, an internal heuristic; change with `--max-styles`) → consolidate
 3. Re-run until clean
 
 **Time Estimate:** 5-15 minutes per document.
@@ -535,7 +562,7 @@ Outputs: word count, paragraph count, heading hierarchy, comment count, tracked-
 
 **Steps:**
 1. Run audit on the returned `.docx`
-2. Comment count &gt; 20 or tracked-change paragraphs &gt; 30% → expect a heavy review pass; schedule time
+2. Comment count &gt; 20 or tracked-change paragraphs &gt; 30% (rules of thumb, not standards; the audit JSON gives `audit.comment_count` and `audit.tracked_change_paragraphs`, nested under the top-level `audit` key next to `verdict` and `findings`) → expect a heavy review pass; schedule time
 3. Comment count &lt; 5 → likely cosmetic; quick turnaround possible
 4. Use `references/docx_review_checklist.md` for the actual content review
 
@@ -547,8 +574,8 @@ Outputs: word count, paragraph count, heading hierarchy, comment count, tracked-
 
 **Steps:**
 1. Define allowed styles in your style guide (see `assets/style_compliance_template.md`)
-2. Run audit on candidate documents
-3. Flag any document using styles outside the allowed set
+2. Run `python3 scripts/docx_auditor.py candidate.docx --allowed-styles Normal,Heading1,Heading2` (style ids as Word stores them, e.g. `Heading1`)
+3. Every style outside the set is reported with its paragraph count (exit 1)
 4. Map non-conforming paragraphs back to standard styles
 
 **Time Estimate:** 2-5 minutes per document.
@@ -563,17 +590,19 @@ Reads a `.docx` file as a ZIP archive and parses OOXML directly. No external dep
 
 ```bash
 # Human-readable
-python scripts/docx_auditor.py document.docx
+python3 scripts/docx_auditor.py document.docx
 
 # JSON
-python scripts/docx_auditor.py document.docx --json
+python3 scripts/docx_auditor.py document.docx --format json
 ```
 
 **Reports:**
 - Word and paragraph counts
 - Heading hierarchy (with gap detection)
 - Number of comments
-- Whether tracked changes are present
+- Tracked changes (count, paragraphs affected, sample text)
+- Comment authors and text
+- Findings, each with the quoted evidence and a fix
 - Unique paragraph styles used
 - Hyperlink count
 - Image count
@@ -598,7 +627,7 @@ python scripts/docx_auditor.py document.docx --json
 
 ## Best Practices
 
-- **Audit before every external send.** A 30-second audit catches 80% of avoidable embarrassment.
+- **Audit before every external send.** A 30-second audit is cheap insurance (opinion, not a measured figure).
 - **Resolve comments before &quot;Final v3.docx&quot;.** Files named &quot;final&quot; with active comments are how lawyers get tickled.
 - **Lock heading hierarchy.** H1 → H3 with no H2 breaks navigation, accessibility, and table-of-contents generation.
 - **Prefer styles over inline formatting.** A style change in one place beats hundreds of inline overrides.
@@ -621,7 +650,7 @@ python scripts/docx_auditor.py document.docx --json
 
 **Important Caveats:**
 - The auditor reports counts and structure. It does not render the document, so layout, page breaks and visual formatting are not checked.
-- It does not compare styles against your allowed list. Style-guide enforcement means reading its style list against the template in `assets/` by hand.
+- Style enforcement uses the ids you pass in `--allowed-styles`; it does not read a style guide document.
 - It does not check cross-references or a table of contents for broken targets.
 - The triage thresholds, such as more than 20 comments or style sprawl, are rules of thumb. Content errors like a wrong name, jurisdiction or figure need a human read, as the review checklist states.
 
@@ -720,10 +749,33 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/docx_auditor.py contract.docx
+python3 scripts/docx_auditor.py contract.docx
 ```
 
-Outputs: word count, paragraph count, heading hierarchy, comment count, tracked-changes status, hyperlink count, list of unique paragraph styles used.
+Real run on the bundled flawed sample (`python3 scripts/docx_auditor.py assets/flawed_redline.docx`, exit 1):
+
+```
+Read: 14 words, 6 paragraphs, 0 tables, 0 hyperlinks, 0 images, 1 comments, 2 tracked-change marks
+...
+1. open comment: Dana: &quot;Check this cap with counsel&quot;
+   Fix: Resolve or delete this comment in Word (Review &gt; Delete) before sending.
+2. tracked changes present: 2 mark(s) in 1 paragraph(s), first near: &quot;Payment due in 3060 days.&quot;
+   Fix: Review &gt; Accept All Changes (or Reject All), then turn Track Changes off.
+3. heading level skipped: H1 -&gt; H3 at &quot;Termination&quot;
+   Fix: Restyle &quot;Termination&quot; as Heading 2 or add the missing Heading 2.
+
+FIX 3 issue(s) before handoff
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `PASS`, no pre-handoff issues |
+| 1 | `FIX n issue(s)`: comments, tracked changes, heading gaps, empty heading, first heading not H1, style sprawl or a style outside `--allowed-styles` |
+| 2 | `BLOCKED`: file missing, not a ZIP/.docx, no `word/document.xml`, or no text to audit (message on stderr) |
+
+Samples: `assets/sample_clean.docx` (0), `assets/flawed_redline.docx` (1), `assets/malformed.docx` and `assets/empty.docx` (2).
 
 ---
 
@@ -734,12 +786,12 @@ Outputs: word count, paragraph count, heading hierarchy, comment count, tracked-
 **Goal:** Catch the issues that embarrass a sender — leftover comments, unresolved track changes, broken heading hierarchy — before the document leaves.
 
 **Steps:**
-1. Run: `python scripts/docx_auditor.py document.docx`
+1. Run: `python3 scripts/docx_auditor.py document.docx`
 2. Review the audit output:
    - Comment count &gt; 0 → resolve or remove before sending
    - Tracked changes detected → accept or reject before sending
    - Heading-hierarchy gaps (H1 → H3 with no H2) → restructure
-   - Style sprawl (more than 8 paragraph styles) → consolidate
+   - Style sprawl (more than 8 paragraph styles, an internal heuristic; change with `--max-styles`) → consolidate
 3. Re-run until clean
 
 **Time Estimate:** 5-15 minutes per document.
@@ -750,7 +802,7 @@ Outputs: word count, paragraph count, heading hierarchy, comment count, tracked-
 
 **Steps:**
 1. Run audit on the returned `.docx`
-2. Comment count &gt; 20 or tracked-change paragraphs &gt; 30% → expect a heavy review pass; schedule time
+2. Comment count &gt; 20 or tracked-change paragraphs &gt; 30% (rules of thumb, not standards; the audit JSON gives `audit.comment_count` and `audit.tracked_change_paragraphs`, nested under the top-level `audit` key next to `verdict` and `findings`) → expect a heavy review pass; schedule time
 3. Comment count &lt; 5 → likely cosmetic; quick turnaround possible
 4. Use `references/docx_review_checklist.md` for the actual content review
 
@@ -762,8 +814,8 @@ Outputs: word count, paragraph count, heading hierarchy, comment count, tracked-
 
 **Steps:**
 1. Define allowed styles in your style guide (see `assets/style_compliance_template.md`)
-2. Run audit on candidate documents
-3. Flag any document using styles outside the allowed set
+2. Run `python3 scripts/docx_auditor.py candidate.docx --allowed-styles Normal,Heading1,Heading2` (style ids as Word stores them, e.g. `Heading1`)
+3. Every style outside the set is reported with its paragraph count (exit 1)
 4. Map non-conforming paragraphs back to standard styles
 
 **Time Estimate:** 2-5 minutes per document.
@@ -778,17 +830,19 @@ Reads a `.docx` file as a ZIP archive and parses OOXML directly. No external dep
 
 ```bash
 # Human-readable
-python scripts/docx_auditor.py document.docx
+python3 scripts/docx_auditor.py document.docx
 
 # JSON
-python scripts/docx_auditor.py document.docx --json
+python3 scripts/docx_auditor.py document.docx --format json
 ```
 
 **Reports:**
 - Word and paragraph counts
 - Heading hierarchy (with gap detection)
 - Number of comments
-- Whether tracked changes are present
+- Tracked changes (count, paragraphs affected, sample text)
+- Comment authors and text
+- Findings, each with the quoted evidence and a fix
 - Unique paragraph styles used
 - Hyperlink count
 - Image count
@@ -813,7 +867,7 @@ python scripts/docx_auditor.py document.docx --json
 
 ## Best Practices
 
-- **Audit before every external send.** A 30-second audit catches 80% of avoidable embarrassment.
+- **Audit before every external send.** A 30-second audit is cheap insurance (opinion, not a measured figure).
 - **Resolve comments before &quot;Final v3.docx&quot;.** Files named &quot;final&quot; with active comments are how lawyers get tickled.
 - **Lock heading hierarchy.** H1 → H3 with no H2 breaks navigation, accessibility, and table-of-contents generation.
 - **Prefer styles over inline formatting.** A style change in one place beats hundreds of inline overrides.
@@ -836,7 +890,7 @@ python scripts/docx_auditor.py document.docx --json
 
 **Important Caveats:**
 - The auditor reports counts and structure. It does not render the document, so layout, page breaks and visual formatting are not checked.
-- It does not compare styles against your allowed list. Style-guide enforcement means reading its style list against the template in `assets/` by hand.
+- Style enforcement uses the ids you pass in `--allowed-styles`; it does not read a style guide document.
 - It does not check cross-references or a table of contents for broken targets.
 - The triage thresholds, such as more than 20 comments or style sprawl, are rules of thumb. Content errors like a wrong name, jurisdiction or figure need a human read, as the review checklist states.
 
@@ -934,13 +988,35 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python documents/docx-toolkit/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code>python scripts/docx_auditor.py contract.docx
+  <h2>Quick Start</h2><pre><code>python3 scripts/docx_auditor.py contract.docx
 </code></pre>
 
-Outputs: word count, paragraph count, heading hierarchy, comment count, tracked-changes status, hyperlink count, list of unique paragraph styles used.
+Real run on the bundled flawed sample (`python3 scripts/docx_auditor.py assets/flawed_redline.docx`, exit 1):
+
+<pre><code>Read: 14 words, 6 paragraphs, 0 tables, 0 hyperlinks, 0 images, 1 comments, 2 tracked-change marks
+...
+1. open comment: Dana: &quot;Check this cap with counsel&quot;
+   Fix: Resolve or delete this comment in Word (Review &gt; Delete) before sending.
+2. tracked changes present: 2 mark(s) in 1 paragraph(s), first near: &quot;Payment due in 3060 days.&quot;
+   Fix: Review &gt; Accept All Changes (or Reject All), then turn Track Changes off.
+3. heading level skipped: H1 -&gt; H3 at &quot;Termination&quot;
+   Fix: Restyle &quot;Termination&quot; as Heading 2 or add the missing Heading 2.
+
+FIX 3 issue(s) before handoff
+</code></pre>
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `PASS`, no pre-handoff issues |
+| 1 | `FIX n issue(s)`: comments, tracked changes, heading gaps, empty heading, first heading not H1, style sprawl or a style outside `--allowed-styles` |
+| 2 | `BLOCKED`: file missing, not a ZIP/.docx, no `word/document.xml`, or no text to audit (message on stderr) |
+
+Samples: `assets/sample_clean.docx` (0), `assets/flawed_redline.docx` (1), `assets/malformed.docx` and `assets/empty.docx` (2).
 
 ---
-  <h2>Related Skills in Documents</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/documents/pdf-toolkit.html" class="skill-card" style="text-decoration:none"><h3>Pdf Toolkit</h3><p>Audit PDF files for metadata leakage, page count, encryption, JavaScript, embedded files, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/documents/pptx-toolkit.html" class="skill-card" style="text-decoration:none"><h3>Pptx Toolkit</h3><p>Audit PowerPoint (.pptx) decks for slide count, text density, embedded images and fonts, hidden...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/documents/xlsx-toolkit.html" class="skill-card" style="text-decoration:none"><h3>Xlsx Toolkit</h3><p>Audit Microsoft Excel (.xlsx) workbooks for formula density, external references, named ranges,...</p></a></div>
+  <h2>Related Skills in Documents</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/documents/pdf-toolkit.html" class="skill-card" style="text-decoration:none"><h3>Pdf Toolkit</h3><p>Audit a PDF for metadata leakage (author, working title, forbidden client names), encryption,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/documents/pptx-toolkit.html" class="skill-card" style="text-decoration:none"><h3>Pptx Toolkit</h3><p>Audit PowerPoint (.pptx) decks for slide count, text density, embedded images hidden slides,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/documents/xlsx-toolkit.html" class="skill-card" style="text-decoration:none"><h3>Xlsx Toolkit</h3><p>Audit Microsoft Excel (.xlsx) workbooks for formula density, external references, named ranges,...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/documents/docx-toolkit/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

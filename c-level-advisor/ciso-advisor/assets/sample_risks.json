@@ -1,0 +1,40 @@
+{
+  "risks": [
+    {
+      "id": "R-001",
+      "threat": "Customer data breach",
+      "sle": 2500000,
+      "aro": 0.15,
+      "mitigation_cost": 120000,
+      "mitigation_effectiveness": 0.9,
+      "owner": "CISO"
+    },
+    {
+      "id": "R-002",
+      "threat": "Ransomware",
+      "sle": 1800000,
+      "aro": 0.1,
+      "mitigation_cost": 80000,
+      "mitigation_effectiveness": 0.9,
+      "owner": "CTO"
+    },
+    {
+      "id": "R-003",
+      "threat": "Phishing credential theft",
+      "sle": 150000,
+      "aro": 0.3,
+      "mitigation_cost": 20000,
+      "mitigation_effectiveness": 0.8,
+      "owner": "CISO"
+    },
+    {
+      "id": "R-004",
+      "threat": "DDoS",
+      "sle": 200000,
+      "aro": 0.05,
+      "mitigation_cost": 3000,
+      "mitigation_effectiveness": 0.8,
+      "owner": "CTO"
+    }
+  ]
+}

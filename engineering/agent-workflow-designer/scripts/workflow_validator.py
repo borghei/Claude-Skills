@@ -28,6 +28,7 @@ Usage:
 
 import argparse
 import json
+import math
 import sys
 from collections import deque
 from typing import Any
@@ -55,7 +56,16 @@ def load_workflow(path: str | None, use_stdin: bool) -> dict[str, Any]:
     if not isinstance(data["steps"], list):
         raise ValueError("'steps' must be a JSON array")
 
+    steps = data["steps"]
+    if not steps:
+        raise ValueError("'steps' is empty: nothing to read")
+    for i, st in enumerate(steps):
+        if not isinstance(st, dict):
+            raise ValueError(f"steps[{i}] must be an object, got {type(st).__name__}: {str(st)[:40]!r}")
+        if "id" in st and (not isinstance(st["id"], str) or not st["id"].strip()):
+            raise ValueError(f"steps[{i}] needs a non-empty string 'id', got {st['id']!r}")
     return data
+
 
 
 def validate_workflow(workflow: dict[str, Any]) -> dict[str, Any]:
@@ -66,10 +76,6 @@ def validate_workflow(workflow: dict[str, Any]) -> dict[str, Any]:
     errors: list[dict[str, str]] = []
     warnings: list[dict[str, str]] = []
 
-    # --- Check: empty workflow ---
-    if not steps:
-        errors.append({"check": "empty_workflow", "message": "Workflow has no steps"})
-        return _build_result(name, steps, errors, warnings)
 
     # --- Check: duplicate IDs ---
     seen_ids: dict[str, int] = {}
@@ -79,16 +85,36 @@ def validate_workflow(workflow: dict[str, Any]) -> dict[str, Any]:
             errors.append({
                 "check": "missing_id",
                 "message": f"Step at index {i} has no 'id' field",
+                "fix": f"Add a unique string \"id\" to steps[{i}].",
             })
             continue
         if step_id in seen_ids:
             errors.append({
                 "check": "duplicate_id",
                 "message": f"Duplicate step ID '{step_id}' (first at index {seen_ids[step_id]}, again at {i})",
+                "fix": f"Rename the step at index {i} to a unique id, e.g. \"{step_id}_2\".",
             })
         seen_ids[step_id] = i
 
     all_ids = set(seen_ids.keys())
+
+    # --- Check: numeric fields ---
+    for step in steps:
+        for key in ("estimated_input_tokens", "estimated_output_tokens", "cached_input_tokens",
+                    "parallel_branches", "retry_probability"):
+            if key not in step:
+                continue
+            v = step[key]
+            hi = 1 if key == "retry_probability" else None
+            if (isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v)
+                    or v < 0 or (hi is not None and v > hi)):
+                errors.append({
+                    "check": "invalid_number",
+                    "message": f"Step '{step.get('id')}': '{key}' must be a finite number"
+                               f"{' between 0 and 1' if hi else ' >= 0'}, got {v!r}",
+                    "fix": f"Set '{key}' on '{step.get('id')}' to a plain number"
+                           f"{' such as 0.1' if hi else ' such as 1000'} (not a string or boolean).",
+                })
 
     # --- Build adjacency structures ---
     forward: dict[str, list[str]] = {sid: [] for sid in all_ids}
@@ -105,6 +131,7 @@ def validate_workflow(workflow: dict[str, Any]) -> dict[str, Any]:
             errors.append({
                 "check": "invalid_depends_on",
                 "message": f"Step '{step_id}' has non-list 'depends_on': {deps}",
+                "fix": f"Set \"depends_on\": [\"<step id>\"] (a list) on '{step_id}'.",
             })
             deps = []
 
@@ -115,10 +142,11 @@ def validate_workflow(workflow: dict[str, Any]) -> dict[str, Any]:
             entry_ids.add(step_id)
 
         for dep in deps:
-            if dep not in all_ids:
+            if not isinstance(dep, str) or dep not in all_ids:
                 errors.append({
                     "check": "missing_dependency",
                     "message": f"Step '{step_id}' depends on '{dep}' which does not exist",
+                    "fix": f"Add a step with id '{dep}', or remove '{dep}' from '{step_id}'.depends_on.",
                 })
             else:
                 forward[dep].append(step_id)
@@ -143,6 +171,8 @@ def validate_workflow(workflow: dict[str, Any]) -> dict[str, Any]:
             "check": "cycle_detected",
             "message": f"Circular dependency among steps: {cycle_nodes}",
             "nodes": cycle_nodes,
+            "fix": "Break the loop: remove one depends_on edge among these steps "
+                   "(a review that feeds back needs a bounded retry, not an edge).",
         })
 
     # --- Check: unreachable nodes ---
@@ -163,6 +193,7 @@ def validate_workflow(workflow: dict[str, Any]) -> dict[str, Any]:
             "check": "unreachable_nodes",
             "message": f"Steps not reachable from any entry point: {unreachable}",
             "nodes": unreachable,
+            "fix": "Give one of these steps an empty depends_on, or connect it to a reachable step.",
         })
 
     # --- Check: dead ends ---
@@ -171,6 +202,7 @@ def validate_workflow(workflow: dict[str, Any]) -> dict[str, Any]:
             warnings.append({
                 "check": "dead_end",
                 "message": f"Step '{sid}' has no outgoing edges and is not marked terminal",
+                "fix": f"Add \"terminal\": true to '{sid}' if it ends the run, else make a step depend on it.",
             })
 
     # --- Check: no entry points ---
@@ -178,6 +210,7 @@ def validate_workflow(workflow: dict[str, Any]) -> dict[str, Any]:
         errors.append({
             "check": "no_entry_point",
             "message": "No entry points found (all steps have dependencies)",
+            "fix": "Give the first step \"depends_on\": [].",
         })
 
     # --- Check: missing agent field ---
@@ -187,6 +220,7 @@ def validate_workflow(workflow: dict[str, Any]) -> dict[str, Any]:
             warnings.append({
                 "check": "missing_agent",
                 "message": f"Step '{step_id}' has no 'agent' field specified",
+                "fix": f"Add \"agent\": \"<owner>\" to '{step_id}'.",
             })
 
     return _build_result(name, steps, errors, warnings,
@@ -227,7 +261,7 @@ def format_human(result: dict[str, Any]) -> str:
     status = "VALID" if result["valid"] else "INVALID"
     lines.append(f"Workflow: {result['workflow']}")
     lines.append(f"Status:   {status}")
-    lines.append(f"Steps:    {result['step_count']}")
+    lines.append(f"Steps:    {result['step_count']} read")
 
     if result.get("entry_points"):
         lines.append(f"Entry:    {', '.join(result['entry_points'])}")
@@ -241,37 +275,46 @@ def format_human(result: dict[str, Any]) -> str:
         lines.append(f"ERRORS ({len(result['errors'])}):")
         for err in result["errors"]:
             lines.append(f"  [{err['check']}] {err['message']}")
+            if err.get("fix"):
+                lines.append(f"      fix: {err['fix']}")
 
     if result["warnings"]:
         lines.append("")
         lines.append(f"WARNINGS ({len(result['warnings'])}):")
         for warn in result["warnings"]:
             lines.append(f"  [{warn['check']}] {warn['message']}")
+            if warn.get("fix"):
+                lines.append(f"      fix: {warn['fix']}")
 
     if result["valid"] and not result["warnings"]:
         lines.append("")
         lines.append("No issues found. Workflow DAG is well-formed.")
 
+    lines.append("")
+    n = len(result["errors"])
+    lines.append("PASS" if result["valid"] else f"FIX {n} error{'s' if n != 1 else ''}")
     return "\n".join(lines)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Validate agent workflow DAGs for structural issues",
-        epilog="Exit codes: 0 = valid, 1 = invalid, 2 = input error",
+        epilog="Exit codes: 0 = valid, 1 = structural errors, 2 = unusable input",
     )
     parser.add_argument("file", nargs="?", help="Path to workflow JSON file")
     parser.add_argument("--stdin", action="store_true", help="Read workflow from stdin")
     parser.add_argument("--json", action="store_true", dest="json_output",
-                        help="Output results as JSON")
+                        help="Alias for --format json")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
     args = parser.parse_args()
+    args.json_output = args.json_output or args.format == "json"
 
     if not args.file and not args.stdin:
         parser.error("Provide a workflow file path or use --stdin")
 
     try:
         workflow = load_workflow(args.file, args.stdin)
-    except (ValueError, FileNotFoundError, PermissionError) as e:
+    except (ValueError, OSError) as e:
         if args.json_output:
             print(json.dumps({"error": str(e)}, indent=2))
         else:

@@ -1,343 +1,227 @@
 #!/usr/bin/env python3
-"""Regulatory Mapper - Map regulatory requirements by region for international expansion.
+"""Regulatory Mapper - check your compliance position for a target region.
 
-Maps data privacy, tax, employment law, and industry-specific regulatory requirements
-for target regions. Provides compliance checklist with estimated cost and timeline.
+Input is a JSON file describing what you do in the region and which controls you already have (or
+flags for the same facts). The tool lists the obligations your situation triggers (personal data,
+employees, contractors, sales, industry), marks each one confirmed or not, and gives the action for
+every gap. A control you did not state is "not confirmed", never assumed. Cost and timeline estimates
+were unsourced and are left out; get quotes from local counsel. Penalties and rates are statutory
+figures as understood at 2026-12 - this is an orientation aid, not legal advice; verify with local
+counsel before relying on any figure.
+
+Input JSON (only "region" is required):
+    {"region": "eu", "industry": "saas", "processes_personal_data": true,
+     "employees_in_region": 2, "hiring_model": "eor", "contractors_in_region": 0, "sells_in_region": true,
+     "controls": {"lawful_basis": true, "records_of_processing": true, "breach_process": true,
+                  "transfer_mechanism": true, "local_representative": true, "tax_registration": true,
+                  "industry_reviewed": true}}
+  regions: eu, uk, apac, latam. industries: saas, healthtech, fintech, edtech, other.
+  hiring_model: "eor", "entity" or "none" (matters only when employees_in_region > 0).
 
 Usage:
-    python regulatory_mapper.py --region eu --industry saas --data-processing yes
-    python regulatory_mapper.py --region apac --industry healthtech --data-processing yes --json
+    python3 regulatory_mapper.py position.json
+    python3 regulatory_mapper.py --region latam --industry fintech --data-processing yes --format json
+
+Exit codes: 0 every triggered obligation is confirmed; 1 at least one is open or not confirmed;
+2 unusable input (missing/unreadable file, bad JSON, unknown region/industry, wrong types).
 """
 
 import argparse
 import json
 import sys
-from datetime import datetime
 
-REGULATIONS = {
+REGIONS = {
     "eu": {
-        "region_name": "European Union",
-        "data_privacy": {
-            "regulation": "GDPR (General Data Protection Regulation)",
-            "key_requirements": [
-                "Lawful basis for processing (consent, legitimate interest, contract, etc.)",
-                "Data Protection Officer (DPO) required if processing at scale",
-                "72-hour breach notification to supervisory authority",
-                "Data Protection Impact Assessment for high-risk processing",
-                "Right to erasure, portability, and access for data subjects",
-                "Cross-border transfer rules (SCCs or adequacy decisions)",
-                "Data minimization and purpose limitation",
-                "Records of processing activities"
-            ],
-            "penalty": "Up to 4% of annual global revenue or EUR 20M (whichever is greater)",
-            "timeline_to_comply": "3-6 months for initial compliance",
-            "estimated_cost": "$50K-200K initial; $20K-50K annual maintenance"
-        },
-        "tax": {
-            "requirements": [
-                "VAT registration required (threshold varies by country)",
-                "OSS (One-Stop Shop) for B2C digital services",
-                "Transfer pricing documentation for intercompany transactions",
-                "Permanent establishment risk assessment",
-                "Country-by-country reporting if revenue > EUR 750M"
-            ],
-            "vat_rate_range": "17-27% (varies by country)",
-            "estimated_cost": "$20K-50K setup; $10K-30K annual compliance"
-        },
-        "employment": {
-            "key_rules": [
-                "Strong employee protections (notice periods 1-6 months)",
-                "Works council requirements in some countries (Germany, France, Netherlands)",
-                "Mandatory benefits (pension, health, vacation minimum 20-25 days)",
-                "Anti-discrimination and equal pay regulations",
-                "Remote work regulations vary by country",
-                "Probation period limitations (typically 3-6 months)"
-            ],
-            "hiring_options": ["Direct employment (requires entity)", "EOR (Employer of Record)", "Contractor (limited, risk of misclassification)"],
-            "estimated_cost": "30-50% on top of salary for mandatory benefits"
-        },
-        "entity": {
-            "common_types": ["GmbH (Germany)", "SAS (France)", "BV (Netherlands)", "Ltd (Ireland)"],
-            "timeline": "4-12 weeks depending on country",
-            "estimated_cost": "$15K-50K setup; $10K-30K annual maintenance"
-        }
+        "name": "European Union",
+        "privacy": "GDPR (Regulation 2016/679)",
+        "penalty": "up to 4% of annual worldwide turnover or EUR 20M, whichever is higher (GDPR Art. 83(5))",
+        "rep": "Appoint a DPO where processing is at scale (Art. 37) and an EU representative if you have no EU establishment (Art. 27)",
+        "breach": "Notify the supervisory authority within 72 hours of becoming aware of a breach (Art. 33)",
+        "transfer": "Use SCCs or an adequacy decision for any transfer of EU personal data to a non-adequate country (Chapter V)",
+        "tax": "Register for VAT where you supply (digital services to consumers: use the OSS scheme); VAT standard rates range roughly 17-27% by member state",
+        "emp": "Employees carry strong protections (notice periods, works councils in some states, mandatory leave); engage via EOR or a local entity",
+        "contractor": "Contractor use in the EU carries misclassification risk that differs by state; get a local-law review before relying on it",
     },
     "uk": {
-        "region_name": "United Kingdom",
-        "data_privacy": {
-            "regulation": "UK GDPR + Data Protection Act 2018",
-            "key_requirements": [
-                "Similar to EU GDPR with UK-specific adaptations",
-                "ICO registration required",
-                "UK representative required if no UK establishment",
-                "International data transfer mechanisms (UK SCCs, adequacy)",
-                "Breach notification within 72 hours to ICO"
-            ],
-            "penalty": "Up to 4% of annual global revenue or GBP 17.5M",
-            "timeline_to_comply": "2-4 months (faster if already GDPR compliant)",
-            "estimated_cost": "$20K-80K initial; $10K-25K annual"
-        },
-        "tax": {
-            "requirements": [
-                "VAT registration (threshold GBP 85K for UK establishments)",
-                "Corporation tax on UK-sourced profits",
-                "Transfer pricing documentation",
-                "Digital Services Tax (2%) on UK-derived revenue > GBP 25M"
-            ],
-            "vat_rate_range": "20% standard rate",
-            "estimated_cost": "$15K-30K setup; $10K-20K annual"
-        },
-        "employment": {
-            "key_rules": [
-                "Statutory notice periods (1 week per year of service, up to 12 weeks)",
-                "28 days minimum holiday (including bank holidays)",
-                "Statutory sick pay requirements",
-                "Auto-enrollment pension contribution",
-                "National Insurance contributions",
-                "IR35 rules for contractor engagement"
-            ],
-            "hiring_options": ["Direct employment (entity required)", "EOR", "Contractor (IR35 compliance critical)"],
-            "estimated_cost": "15-25% on top of salary for mandatory benefits"
-        },
-        "entity": {
-            "common_types": ["Ltd (Private Limited Company)"],
-            "timeline": "1-2 weeks (very fast)",
-            "estimated_cost": "$5K-15K setup; $5K-15K annual maintenance"
-        }
+        "name": "United Kingdom",
+        "privacy": "UK GDPR + Data Protection Act 2018",
+        "penalty": "up to GBP 17.5M or 4% of annual worldwide turnover, whichever is higher (DPA 2018)",
+        "rep": "Appoint a UK representative if you have no UK establishment; pay the ICO data protection fee where required",
+        "breach": "Report notifiable breaches to the ICO within 72 hours",
+        "transfer": "Use the UK IDTA / UK Addendum to EU SCCs, or a UK adequacy regulation, for restricted transfers",
+        "tax": "Register for UK VAT: the usual threshold is GBP 90,000 (from April 2024) but a business not established in the UK has no threshold; 20% standard rate",
+        "emp": "Statutory notice, 28 days minimum holiday, auto-enrolment pension and employer National Insurance apply; use an EOR or a UK Ltd",
+        "contractor": "Check IR35 status for every UK contractor",
     },
     "apac": {
-        "region_name": "Asia-Pacific (General)",
-        "data_privacy": {
-            "regulation": "Varies: APPI (Japan), PDPA (Singapore), Privacy Act (Australia), PIPA (South Korea), DPDP (India)",
-            "key_requirements": [
-                "Consent requirements vary significantly by country",
-                "Data localization requirements in some jurisdictions (China, India partial)",
-                "Cross-border transfer restrictions vary",
-                "Breach notification requirements vary (24hrs-72hrs depending on country)",
-                "Data Protection Officer requirements vary",
-                "Japan: APPI requires purpose specification and consent for third-party sharing",
-                "Singapore: PDPA requires consent with business contact exception",
-                "Australia: APPs with mandatory breach notification"
-            ],
-            "penalty": "Varies significantly: Japan (criminal penalties possible), Singapore (up to S$1M), Australia (increasing penalties)",
-            "timeline_to_comply": "3-9 months depending on country",
-            "estimated_cost": "$30K-150K initial; $15K-50K annual per country"
-        },
-        "tax": {
-            "requirements": [
-                "GST/Consumption tax registration varies by country",
-                "Withholding tax on cross-border payments common",
-                "Transfer pricing documentation required in most jurisdictions",
-                "Permanent establishment rules vary significantly",
-                "Japan: Consumption tax 10%, complex compliance",
-                "Singapore: GST 9%, relatively straightforward",
-                "Australia: GST 10%, BAS quarterly reporting"
-            ],
-            "vat_rate_range": "5-10% (varies by country)",
-            "estimated_cost": "$20K-60K setup per country; $15K-40K annual"
-        },
-        "employment": {
-            "key_rules": [
-                "Employee protections vary: strong in Japan/Korea, moderate in Singapore/Australia",
-                "Notice periods: Japan (30 days), Singapore (1-3 months), Australia (1-5 weeks)",
-                "Mandatory benefits vary significantly by country",
-                "Japan: lifetime employment culture, termination extremely difficult",
-                "Singapore: flexible labor laws, Central Provident Fund contributions",
-                "Australia: Fair Work Act, modern awards system, superannuation (11.5%)"
-            ],
-            "hiring_options": ["Direct employment (entity required)", "EOR (recommended for first hires)", "Contractor (rules vary by country)"],
-            "estimated_cost": "15-40% on top of salary depending on country"
-        },
-        "entity": {
-            "common_types": ["KK/GK (Japan)", "Pte Ltd (Singapore)", "Pty Ltd (Australia)"],
-            "timeline": "2-16 weeks depending on country (Japan longest)",
-            "estimated_cost": "$10K-100K setup; $10K-50K annual depending on country"
-        }
+        "name": "Asia-Pacific (Japan, Singapore, Australia, South Korea, India: country rules differ)",
+        "privacy": "APPI (Japan), PDPA (Singapore), Privacy Act 1988 (Australia), PIPA (South Korea), DPDP Act 2023 (India)",
+        "penalty": "varies by country; Singapore PDPA: up to 10% of annual turnover or S$1M, whichever is higher, for larger organisations (as amended 2022); Japan: criminal penalties possible",
+        "rep": "Name an accountable privacy owner per country (Singapore: DPO mandatory; Japan, Korea, India have local-contact or officer rules); confirm per country",
+        "breach": "Notification deadlines differ by country (Singapore: 3 calendar days once assessed as notifiable; Australia: as soon as practicable once an eligible breach is assessed); confirm per country",
+        "transfer": "Cross-border transfer rules differ (Japan APPI requires consent or equivalent safeguards; Korea and India have restrictions); data localisation applies in some countries",
+        "tax": "Register for GST/consumption tax where required (Japan 10%, Singapore 9%, Australia 10%); check withholding tax on cross-border payments",
+        "emp": "Protections vary: strong in Japan and Korea, lighter in Singapore and Australia (Australia superannuation 12% from 1 July 2025); use an EOR for first hires",
+        "contractor": "Contractor rules differ by country; get a local-law check before relying on contractors",
     },
     "latam": {
-        "region_name": "Latin America",
-        "data_privacy": {
-            "regulation": "LGPD (Brazil), various others developing",
-            "key_requirements": [
-                "Brazil LGPD: similar to GDPR, DPO required",
-                "Consent as primary legal basis (Brazil)",
-                "Data subject rights: access, correction, deletion, portability",
-                "Cross-border transfer restrictions",
-                "Breach notification to ANPD (Brazil)",
-                "Mexico: LFPDPPP for private sector data protection",
-                "Argentina: Personal Data Protection Law (EU adequacy)"
-            ],
-            "penalty": "Brazil: up to 2% of revenue, capped at R$50M per violation",
-            "timeline_to_comply": "3-6 months",
-            "estimated_cost": "$30K-100K initial; $15K-40K annual"
-        },
-        "tax": {
-            "requirements": [
-                "Brazil: extremely complex tax system (Nota Fiscal, ICMS, ISS, PIS/COFINS)",
-                "Withholding taxes on cross-border service payments (15-25%)",
-                "Transfer pricing rules in most countries",
-                "Brazil: requires local tax representative for foreign companies",
-                "Mexico: VAT 16%, withholding on digital services",
-                "Argentina: complex FX controls and tax regulations"
-            ],
-            "vat_rate_range": "16-21% (varies by country)",
-            "estimated_cost": "$30K-80K setup; $20K-50K annual (Brazil highest)"
-        },
-        "employment": {
-            "key_rules": [
-                "Strong employee protections across the region",
-                "Brazil: CLT (labor code), 13th salary, FGTS, extensive termination costs",
-                "Mexico: profit sharing (10%), severance (3 months + 20 days per year)",
-                "Mandatory benefits typically 60-100% on top of salary",
-                "Termination extremely costly in Brazil and Mexico"
-            ],
-            "hiring_options": ["EOR (strongly recommended for first hires)", "Direct employment (entity required)", "Contractor (high misclassification risk)"],
-            "estimated_cost": "60-100% on top of salary for mandatory benefits (Brazil/Mexico)"
-        },
-        "entity": {
-            "common_types": ["Ltda (Brazil)", "S de RL de CV (Mexico)", "SAS (Colombia)"],
-            "timeline": "8-20 weeks (Brazil and Mexico longest)",
-            "estimated_cost": "$20K-80K setup; $15K-40K annual"
-        }
-    }
+        "name": "Latin America (Brazil, Mexico, Argentina, Colombia: country rules differ)",
+        "privacy": "LGPD (Brazil), LFPDPPP (Mexico), Law 25.326 (Argentina), others developing",
+        "penalty": "Brazil LGPD: up to 2% of Brazilian revenue, capped at R$50M per infraction",
+        "rep": "Brazil: appoint an encarregado (DPO) and publish contact details",
+        "breach": "Brazil: notify the ANPD and affected people of relevant incidents within the deadline in current ANPD regulation (confirm the current period with counsel)",
+        "transfer": "Brazil: transfers need a LGPD Art. 33 basis (adequacy, standard clauses or consent); check Mexico and Argentina separately",
+        "tax": "Brazil: Nota Fiscal, ICMS/ISS/PIS-COFINS and withholding on cross-border service payments; Mexico VAT 16%; engage a local tax adviser before invoicing",
+        "emp": "Strong protections and high termination cost (Brazil CLT incl. 13th salary and FGTS; Mexico profit sharing and severance); use an EOR for first hires",
+        "contractor": "High misclassification risk in Brazil and Mexico; get a local-law review before relying on contractors",
+    },
 }
 
-INDUSTRY_OVERLAYS = {
-    "saas": {
-        "additional_requirements": [
-            "Digital services tax applicability assessment",
-            "SaaS-specific data processing agreements",
-            "Service availability SLA commitments",
-            "Data portability on contract termination"
-        ]
-    },
-    "healthtech": {
-        "additional_requirements": [
-            "Health data classification and special category data rules",
-            "Medical device regulation assessment (EU MDR if applicable)",
-            "HIPAA-equivalent local health data regulations",
-            "Clinical data storage and processing requirements",
-            "Health authority registration if applicable"
-        ]
-    },
-    "fintech": {
-        "additional_requirements": [
-            "Financial services licensing requirements",
-            "Anti-money laundering (AML) and KYC compliance",
-            "Payment services regulation (PSD2 in EU)",
-            "Capital adequacy requirements if applicable",
-            "Regulatory sandbox availability"
-        ]
-    },
-    "edtech": {
-        "additional_requirements": [
-            "Student data protection (COPPA equivalent)",
-            "Educational content localization requirements",
-            "Accessibility compliance (WCAG)",
-            "Institutional procurement requirements"
-        ]
-    }
+# generic control keys shared by every region; the text comes from REGIONS
+DATA_CONTROLS = [
+    ("lawful_basis", "Lawful basis / consent documented for each processing purpose", "Write the purpose-by-purpose lawful-basis register and update the privacy notice."),
+    ("records_of_processing", "Records of processing activities kept", "Create a processing register: purposes, data categories, recipients, retention, transfers."),
+    ("breach_process", "{breach}", "Write an incident runbook with a named owner and the notification deadline; rehearse it once."),
+    ("transfer_mechanism", "{transfer}", "List every cross-border data flow (vendors, hosting, support tools) and attach a transfer mechanism to each."),
+    ("local_representative", "{rep}", "Appoint the role and publish its contact details in the privacy notice."),
+]
+OVERLAYS = {
+    "saas": ["Digital-services-tax applicability", "Data-processing agreement template", "SLA commitments", "Data portability at termination"],
+    "healthtech": ["Health data as special-category data", "Medical device rules (EU MDR where applicable)", "Local health-data regulation", "Clinical data storage requirements", "Health authority registration"],
+    "fintech": ["Financial-services licensing", "AML/KYC", "Payment-services regulation (PSD2 in the EU)", "Capital requirements where applicable", "Regulatory sandbox options"],
+    "edtech": ["Student/children's data protection", "Local educational-content requirements", "Accessibility (WCAG)", "Institutional procurement rules"],
+    "other": [],
 }
 
 
-def map_regulations(region, industry, data_processing):
-    region_key = region.lower()
-    if region_key not in REGULATIONS:
-        print(f"Error: Unknown region '{region}'. Available: {', '.join(REGULATIONS.keys())}", file=sys.stderr)
-        sys.exit(1)
+class InputError(Exception):
+    pass
 
-    reg = REGULATIONS[region_key]
-    industry_overlay = INDUSTRY_OVERLAYS.get(industry.lower(), {"additional_requirements": []})
 
-    # Build compliance checklist
-    checklist = []
-    checklist.append({"category": "Data Privacy", "items": reg["data_privacy"]["key_requirements"], "regulation": reg["data_privacy"]["regulation"], "penalty": reg["data_privacy"]["penalty"], "timeline": reg["data_privacy"]["timeline_to_comply"], "cost": reg["data_privacy"]["estimated_cost"]})
-    checklist.append({"category": "Tax Compliance", "items": reg["tax"]["requirements"], "cost": reg["tax"]["estimated_cost"]})
-    checklist.append({"category": "Employment Law", "items": reg["employment"]["key_rules"], "hiring_options": reg["employment"]["hiring_options"], "cost": reg["employment"]["estimated_cost"]})
-    checklist.append({"category": "Entity Formation", "items": [f"Entity types: {', '.join(reg['entity']['common_types'])}", f"Timeline: {reg['entity']['timeline']}"], "cost": reg["entity"]["estimated_cost"]})
+def build(d):
+    region = str(d.get("region", "")).strip().lower()
+    if not region:
+        raise InputError("missing 'region' (eu, uk, apac, latam)")
+    if region not in REGIONS:
+        raise InputError(f"unknown region {d.get('region')!r}; known: {', '.join(REGIONS)}")
+    industry = str(d.get("industry", "saas")).strip().lower()
+    if industry not in OVERLAYS:
+        raise InputError(f"unknown industry {d.get('industry')!r}; known: {', '.join(OVERLAYS)}")
+    for k in ("processes_personal_data", "sells_in_region"):
+        if d.get(k) is not None and not isinstance(d[k], bool):
+            raise InputError(f"'{k}' must be true or false")
+    for k in ("employees_in_region", "contractors_in_region"):
+        v = d.get(k, 0)
+        if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+            raise InputError(f"'{k}' must be a whole number >= 0")
+    model = d.get("hiring_model", "none")
+    if model not in ("eor", "entity", "none"):
+        raise InputError("'hiring_model' must be eor, entity or none")
+    controls = d.get("controls", {})
+    if not isinstance(controls, dict) or not all(isinstance(v, bool) for v in controls.values()):
+        raise InputError("'controls' must be an object of true/false values")
+    r = REGIONS[region]
+    data = d.get("processes_personal_data", True)
+    sells = d.get("sells_in_region", True)
+    emp, con = d.get("employees_in_region", 0), d.get("contractors_in_region", 0)
+    obligations = []
 
-    if industry_overlay["additional_requirements"]:
-        checklist.append({"category": f"Industry-Specific ({industry.title()})", "items": industry_overlay["additional_requirements"]})
+    def add(cat, key, text, fix, trigger):
+        status = "confirmed" if controls.get(key) is True else "open" if controls.get(key) is False else "not confirmed"
+        quote = f"controls.{key} = {str(controls[key]).lower()}" if key in controls else f"controls.{key} not provided"
+        obligations.append({"category": cat, "control": key, "obligation": text, "triggered_by": trigger, "status": status, "input": quote, "fix": fix if status != "confirmed" else ""})
 
+    if data:
+        for key, text, fix in DATA_CONTROLS:
+            add("Data privacy", key, text.format(breach=r["breach"], transfer=r["transfer"], rep=r["rep"]), fix, f"processes_personal_data = true ({r['privacy']})")
+    if sells:
+        add("Tax", "tax_registration", r["tax"], "Ask a local tax adviser for the registration threshold and filing calendar, then register before the first invoice.", "sells_in_region = true")
+    if emp > 0:
+        if model == "none":
+            obligations.append({"category": "Employment", "control": "hiring_model", "obligation": r["emp"], "triggered_by": f"employees_in_region = {emp}", "status": "open", "input": "hiring_model = none",
+                                "fix": "Do not employ people there without a vehicle: engage an EOR now, or set up a local entity if ARR from the region justifies it."})
+        else:
+            add("Employment", "employment_terms_reviewed", r["emp"], "Have local counsel review contracts, notice terms and mandatory benefits for the roles you hire.", f"employees_in_region = {emp}, hiring_model = {model}")
+    if con > 0:
+        add("Employment", "contractor_review", r["contractor"], "Get a written local-counsel opinion on each contractor engagement, or convert to EOR employment.", f"contractors_in_region = {con}")
+    if OVERLAYS[industry]:
+        add(f"Industry ({industry})", "industry_reviewed", "Review: " + "; ".join(OVERLAYS[industry]), f"Commission a regulatory review of these items for {industry} in {r['name']}.", f"industry = {industry}")
+    if not obligations:
+        raise InputError("nothing triggered: set processes_personal_data, sells_in_region, employees or an industry")
+    gaps = [o for o in obligations if o["status"] != "confirmed"]
+    rank = {"Data privacy": 0, "Tax": 1, "Employment": 2}
+    gaps.sort(key=lambda o: (o["status"] != "open", rank.get(o["category"], 3)))
+    verdict = f"PASS: all {len(obligations)} triggered obligations confirmed for {r['name']}" if not gaps else \
+        f"FIX {len(gaps)} of {len(obligations)} triggered obligations open or not confirmed for {r['name']}"
     return {
-        "map_date": datetime.now().strftime("%Y-%m-%d"),
-        "region": reg["region_name"],
-        "region_key": region_key,
-        "industry": industry,
-        "data_processing": data_processing,
-        "regulatory_summary": {
-            "data_privacy": reg["data_privacy"]["regulation"],
-            "max_penalty": reg["data_privacy"]["penalty"],
-            "entity_complexity": reg["entity"]["timeline"],
-            "employment_cost_overhead": reg["employment"]["estimated_cost"]
-        },
-        "compliance_checklist": checklist,
-        "risk_assessment": {
-            "data_privacy_risk": "HIGH" if data_processing else "MEDIUM",
-            "employment_risk": "HIGH" if region_key in ["latam", "eu"] else "MEDIUM",
-            "tax_complexity": "VERY HIGH" if region_key == "latam" else "HIGH" if region_key in ["eu", "apac"] else "MEDIUM",
-            "entity_timeline": reg["entity"]["timeline"]
-        },
-        "recommendations": [
-            f"Engage local legal counsel in {reg['region_name']} before committing resources",
-            f"Budget for {reg['data_privacy']['estimated_cost']} for data privacy compliance",
-            f"Consider EOR for first hires to avoid entity setup delay",
-            f"Start regulatory assessment at T-90 days before planned launch"
-        ]
-    }
+        "verdict": verdict,
+        "read": f"{len(obligations)} obligation(s) triggered; {sum(1 for o in obligations if o['status'] != 'not confirmed')} had a stated control value",
+        "region": r["name"], "privacy_regime": r["privacy"], "max_penalty": r["penalty"], "industry": industry,
+        "disclaimer": "Statutory figures as understood at 2026-12; orientation aid, not legal advice. Verify with local counsel.",
+        "obligations": obligations, "next_actions": [g["fix"] for g in gaps[:3]],
+    }, (1 if gaps else 0)
 
 
-def print_human(result):
-    print(f"\n{'='*70}")
-    print(f"REGULATORY MAP: {result['region']}")
-    print(f"Industry: {result['industry']}  |  Data Processing: {result['data_processing']}")
-    print(f"Date: {result['map_date']}")
-    print(f"{'='*70}\n")
+def load(a):
+    if a.input:
+        try:
+            text = sys.stdin.read() if a.input == "-" else open(a.input, encoding="utf-8").read()
+        except (OSError, UnicodeDecodeError) as exc:
+            raise InputError(f"cannot read {a.input}: {exc.__class__.__name__}")
+        if not text.strip():
+            raise InputError(f"{a.input}: file is empty")
+        try:
+            d = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise InputError(f"{a.input}: invalid JSON ({exc.msg} at line {exc.lineno})")
+        if not isinstance(d, dict):
+            raise InputError(f"{a.input}: expected a JSON object")
+        return d
+    if not a.region:
+        raise InputError("no input: pass a JSON file or --region")
+    return {"region": a.region, "industry": a.industry, "processes_personal_data": a.data_processing == "yes"}
 
-    rs = result["regulatory_summary"]
-    print(f"SUMMARY:")
-    print(f"  Data Privacy: {rs['data_privacy']}")
-    print(f"  Max Penalty: {rs['max_penalty']}")
-    print(f"  Entity Timeline: {rs['entity_complexity']}")
-    print(f"  Employment Overhead: {rs['employment_cost_overhead']}\n")
 
-    for section in result["compliance_checklist"]:
-        print(f"\n--- {section['category'].upper()} ---")
-        if "regulation" in section:
-            print(f"  Regulation: {section['regulation']}")
-        if "penalty" in section:
-            print(f"  Penalty: {section['penalty']}")
-        for item in section["items"]:
-            print(f"  [ ] {item}")
-        if "cost" in section:
-            print(f"  Estimated Cost: {section['cost']}")
-
-    ra = result["risk_assessment"]
-    print(f"\nRISK ASSESSMENT:")
-    print(f"  Data Privacy: {ra['data_privacy_risk']}")
-    print(f"  Employment: {ra['employment_risk']}")
-    print(f"  Tax Complexity: {ra['tax_complexity']}")
-
-    print(f"\nRECOMMENDATIONS:")
-    for r in result["recommendations"]:
-        print(f"  -> {r}")
-    print()
+def print_text(o):
+    print(o["verdict"])
+    print("Read:", o["read"])
+    print(f"Region: {o['region']} | Regime: {o['privacy_regime']}")
+    print(f"Max penalty: {o['max_penalty']}")
+    mark = {"confirmed": "[x]", "open": "[ ]", "not confirmed": "[?]"}
+    cat = None
+    for ob in o["obligations"]:
+        if ob["category"] != cat:
+            cat = ob["category"]
+            print(f"\n--- {cat.upper()} ---")
+        print(f"  {mark[ob['status']]} {ob['obligation']}")
+        print(f"      Triggered by: {ob['triggered_by']}; {ob['input']}")
+        if ob["fix"]:
+            print(f"      Fix: {ob['fix']}")
+    if o["next_actions"]:
+        print("\nNext actions:")
+        for a in o["next_actions"]:
+            print(f"  - {a}")
+    print(f"\n{o['disclaimer']}")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Map regulatory requirements by region")
-    parser.add_argument("--region", required=True, choices=list(REGULATIONS.keys()), help="Target region")
-    parser.add_argument("--industry", default="saas", choices=list(INDUSTRY_OVERLAYS.keys()) + ["other"], help="Industry")
-    parser.add_argument("--data-processing", default="yes", choices=["yes", "no"], help="Does the product process personal data?")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    result = map_regulations(args.region, args.industry, args.data_processing == "yes")
-
-    if args.json:
-        print(json.dumps(result, indent=2))
-    else:
-        print_human(result)
+    ap = argparse.ArgumentParser(description="Regulatory position check by region")
+    ap.add_argument("input", nargs="?", help="position JSON file, or - for stdin")
+    ap.add_argument("--region", choices=list(REGIONS))
+    ap.add_argument("--industry", default="saas", choices=list(OVERLAYS))
+    ap.add_argument("--data-processing", default="yes", choices=["yes", "no"], help="does the product process personal data?")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    a = ap.parse_args()
+    try:
+        out, code = build(load(a))
+    except InputError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        sys.exit(2)
+    print(json.dumps(out, indent=2) if (a.json or a.format == "json") else "", end="\n" if (a.json or a.format == "json") else "")
+    if not (a.json or a.format == "json"):
+        print_text(out)
+    sys.exit(code)
 
 
 if __name__ == "__main__":

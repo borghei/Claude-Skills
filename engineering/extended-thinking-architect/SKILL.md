@@ -2,8 +2,9 @@
 name: extended-thinking-architect
 description: >
   Recommend a reasoning-effort level or thinking budget for an LLM task, or a cheaper model
-  plus a better prompt, and split effort across agent-loop phases. Use when tuning
-  reasoning vs cost or latency, or setting thinking budgets.
+  plus a better prompt, and split effort across agent-loop phases under a budget cap.
+  Use when tuning reasoning vs cost or latency, setting thinking budgets, or checking an agent
+  loop's planned reasoning spend against a cap.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -30,31 +31,51 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
+Every signal is required: the tools assume nothing. Give them as flags, or as a JSON file (or `-` for stdin) such as `assets/sound_task.json`.
+
 ```bash
 # Recommend a reasoning effort level for a single task
-python scripts/reasoning_budget_advisor.py --task-type code-debug \
-  --error-cost high --steps 4 --ambiguity low --latency-budget interactive
+python3 scripts/reasoning_budget_advisor.py assets/sound_task.json
 
-# A cheap, high-volume classification task — expect "cheaper model + better prompt"
-python scripts/reasoning_budget_advisor.py --task-type classification \
-  --error-cost low --latency-budget realtime --json
+# Same, from flags; a cheap classification task routes to a cheaper model
+python3 scripts/reasoning_budget_advisor.py --task-type classification --error-cost low \
+  --steps 1 --ambiguity low --latency-budget realtime --verifiable --format json
 
-# Allocate reasoning effort across the phases of an agent loop
-python scripts/reasoning_loop_allocator.py --difficulty high --steps 8 \
-  --max-budget-multiplier 30
-
-# Tight-latency loop — see effort capped per phase
-python scripts/reasoning_loop_allocator.py --difficulty medium --steps 5 --realtime --json
+# Allocate reasoning effort across the phases of an agent loop (exit 1 when over the cap)
+python3 scripts/reasoning_loop_allocator.py assets/flawed_loop.json
+python3 scripts/reasoning_loop_allocator.py --difficulty medium --steps 5 --max-budget-multiplier 60
 ```
+
+Real output of `python3 scripts/reasoning_loop_allocator.py assets/flawed_loop.json` (excerpt):
+
+```
+Read: difficulty=high, steps=12, max_budget_multiplier=30, realtime=False
+
+FIX 1 issue: projected ~174x exceeds the 30x cap
+...
+Fix:
+  1. No step count fits 30x at difficulty 'high'; raise --max-budget-multiplier to at least 174 for the planned loop or lower --difficulty.
+  2. Or re-run with --difficulty medium if the task is easier than assumed.
+```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Advisor: a recommendation (an effort level or cheaper-model). Allocator: the plan fits the budget cap. |
+| 1 | Advisor: `BLOCKED`, prompt-first (ambiguity is high, fix the request before spending reasoning). Allocator: projected spend exceeds the cap. |
+| 2 | Unusable input: missing signal, bad value, unreadable, empty or malformed JSON (one-line message on stderr). |
+
+Both tools take `--format text|json` (`--json` is a legacy alias). Text output starts with a `Read:` line echoing the signals used, then a `PASS` / `BLOCKED` / `FIX` verdict.
 
 ## Tools Overview
 
-| Tool | Purpose | Key Flags | Exit codes |
-|------|---------|-----------|------------|
-| `reasoning_budget_advisor.py` | Recommend an effort level (none/low/medium/high) or "prompt-first / cheaper-model" for one task, with rationale and an illustrative cost multiplier | `--task-type`, `--error-cost`, `--steps`, `--ambiguity`, `--latency-budget`, `--verifiable`, `--json` | 0, 2 bad arguments |
-| `reasoning_loop_allocator.py` | Allocate reasoning effort across agent-loop phases (plan/act/observe/recover/finalize) under a total budget cap | `--difficulty`, `--steps`, `--max-budget-multiplier`, `--realtime`, `--json` | 0, 2 bad arguments |
+| Tool | Purpose | Inputs (all required except `--realtime`) |
+|------|---------|-----------|
+| `reasoning_budget_advisor.py` | Recommend an effort level (none/low/medium/high), or prompt-first / cheaper-model, for one task | `--task-type`, `--error-cost`, `--steps`, `--ambiguity`, `--latency-budget`, `--verifiable` or `--not-verifiable`; or a JSON file with `task_type`, `error_cost`, `steps`, `ambiguity`, `latency_budget`, `verifiable` |
+| `reasoning_loop_allocator.py` | Allocate effort across agent-loop phases (plan/act/observe/recover/finalize) under a total cap | `--difficulty`, `--steps`, `--max-budget-multiplier`, optional `--realtime`; or JSON with the same keys |
 
-The cost multipliers (for example ~3x-8x for medium) are illustrative rules of thumb, not measurements. Real thinking-token use varies by model, task and provider; run a 20-50 item eval at two effort levels and compare quality, tokens and latency before fixing a budget.
+The cost multipliers (for example 3x-8x for medium, and the allocator's weights none 1 / low 2 / medium 5 / high 15) are internal heuristics, not measurements and not sourced benchmarks. Real thinking-token use varies by model, task and provider; run a 20-50 item eval at two effort levels and compare quality, tokens and latency before fixing a budget.
 
 ## How effort maps to platforms
 
@@ -64,14 +85,14 @@ Current reasoning models expose effort directly: a reasoning-effort setting (low
 
 ### Choosing Effort for a New Task
 1. Identify the task type and whether the output is verifiable (ground truth or a checker exists).
-2. Run `reasoning_budget_advisor.py` with the error cost, step count, ambiguity, and latency budget.
+2. Run `reasoning_budget_advisor.py` with all six signals (task type, error cost, steps, ambiguity, latency budget, verifiability).
 3. If the result is **prompt-first**, fix the prompt/spec (clarify, add examples) before spending any reasoning, then re-run.
 4. If the result is **cheaper-model**, route to a smaller/faster model and invest the savings in a better prompt.
 5. Otherwise adopt the recommended effort, note the cost multiplier, and set a per-call budget cap.
 
 ### Budgeting Reasoning Across an Agent Loop
 1. Estimate overall task difficulty and the expected number of steps.
-2. Run `reasoning_loop_allocator.py` to get per-phase effort (front-loaded at plan/recover, thin at act/observe).
+2. Run `reasoning_loop_allocator.py` with your cap to get per-phase effort (front-loaded at plan/recover, thin at act/observe).
 3. Apply the total budget cap as a hard stop so a stuck loop cannot run away.
 4. Instrument per-phase token spend; if observe/act phases consume high reasoning, that is an overthinking signal — clamp them.
 

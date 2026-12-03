@@ -13,7 +13,7 @@ Review a Playwright test suite for quality issues, coverage gaps, anti-patterns,
 
 Use the `test_analyzer.py` script to scan for anti-patterns:
 ```bash
-python scripts/test_analyzer.py ./tests/e2e/ --severity low
+python3 scripts/test_analyzer.py ./tests/e2e/ --severity low
 ```
 
 This catches: `waitForTimeout`, CSS/XPath selectors, missing assertions, `force:true` clicks, hardcoded URLs.
@@ -38,7 +38,7 @@ Review recent CI runs for:
 
 Use `flaky_detector.py` on CI results:
 ```bash
-python scripts/flaky_detector.py --results-dir ./test-results/ --runs 10
+python3 scripts/flaky_detector.py --results-dir ./test-results/ --runs 10
 ```
 
 ### Step 4: Review Architecture

@@ -242,15 +242,29 @@ class InterviewLoopDesigner:
         """Generate a complete interview loop for the specified role and level."""
         
         # Normalize inputs
-        role_key = role.lower().replace(" ", "_").replace("-", "_")
-        level_key = level.lower()
+        if not role or not role.strip():
+            raise ValueError("role is empty")
+        if not level or not level.strip():
+            raise ValueError("level is empty")
+        role_key = role.lower().strip().replace(" ", "_").replace("-", "_")
+        level_key = level.lower().strip()
         
         # Get role template and competency requirements
         if role_key not in self.competency_frameworks:
             role_key = self._find_closest_role(role_key)
+            if role_key is None:
+                raise ValueError(
+                    f"unrecognised role '{role}': no role family matches. Use a title containing one of: "
+                    + ", ".join(sorted(self.ROLE_KEYWORDS)))
         
         if level_key not in self.competency_frameworks[role_key]:
+            if level_key not in self.LEVEL_ALIASES:
+                raise ValueError(f"unrecognised level '{level}'. Use one of: junior, mid, senior, staff, principal "
+                                 f"(aliases: {', '.join(sorted(a for a in self.LEVEL_ALIASES if a not in ('junior','mid','senior','staff','principal')))})")
+            requested = level_key
             level_key = self._find_closest_level(role_key, level_key)
+            if level_key != requested:
+                print(f"Note: no '{requested}' framework for {role_key}; using '{level_key}'.", file=sys.stderr)
         
         competency_req = self.competency_frameworks[role_key][level_key]
         role_template = self.role_templates.get(role_key, self.role_templates["software_engineer"])
@@ -264,6 +278,8 @@ class InterviewLoopDesigner:
         return {
             "role": role,
             "level": level,
+            "matched_template": role_key,
+            "matched_level": level_key,
             "team": team,
             "generated_at": datetime.now().isoformat(),
             "total_duration_minutes": sum(round_info["duration_minutes"] for round_info in rounds.values()),
@@ -276,9 +292,7 @@ class InterviewLoopDesigner:
             "calibration_notes": self._generate_calibration_notes(role_key, level_key)
         }
     
-    def _find_closest_role(self, role_key: str) -> str:
-        """Find the closest matching role template."""
-        role_mappings = {
+    ROLE_KEYWORDS = {
             "engineer": "software_engineer",
             "developer": "software_engineer",
             "swe": "software_engineer",
@@ -298,13 +312,16 @@ class InterviewLoopDesigner:
             "infrastructure": "devops_engineer",
             "manager": "engineering_manager",
             "lead": "engineering_manager"
-        }
-        
+    }
+    LEVEL_ALIASES = {"junior", "mid", "senior", "staff", "principal", "entry", "associate", "jr", "middle", "sr", "lead", "manager"}
+
+    def _find_closest_role(self, role_key: str) -> Optional[str]:
+        """Find the closest matching role template, or None when nothing matches."""
+        role_mappings = self.ROLE_KEYWORDS
         for key_part in role_key.split("_"):
             if key_part in role_mappings:
                 return role_mappings[key_part]
-        
-        return "software_engineer"  # Default fallback
+        return None
     
     def _find_closest_level(self, role_key: str, level_key: str) -> str:
         """Find the closest matching level for the role."""
@@ -361,12 +378,34 @@ class InterviewLoopDesigner:
         for i, round_type in enumerate(core_rounds, 1):
             if round_type in round_definitions:
                 round_def = round_definitions[round_type].copy()
-                round_def["order"] = i
-                round_def["focus_areas"] = self._customize_focus_areas(round_type, competency_req, custom_competencies)
-                rounds[f"round_{i}_{round_type}"] = round_def
+            else:  # no predefined definition: build one from the role template instead of dropping the round
+                round_def = self._synthesize_round(round_type, role_template, len(core_rounds), competency_req)
+            round_def["order"] = i
+            round_def["focus_areas"] = self._customize_focus_areas(round_type, competency_req, custom_competencies)
+            rounds[f"round_{i}_{round_type}"] = round_def
         
         return rounds
     
+    def _synthesize_round(self, round_type: str, role_template: Dict, n_rounds: int,
+                          competency_req: Dict) -> Dict[str, Any]:
+        """Round definition for a round type with no predefined entry. The duration is the role template's
+        lower total divided across its core rounds, rounded to 15 minutes (a heuristic, flagged in the output)."""
+        low = role_template["total_duration_range"][0]
+        minutes = max(45, min(90, int(round(low / max(n_rounds, 1) / 15.0)) * 15))
+        name = round_type.replace("_", " ").title()
+        required = list(competency_req.get("required", []))
+        return {
+            "name": name,
+            "duration_minutes": minutes,
+            "format": "in_person_or_virtual",
+            "objectives": [f"Assess {c.replace('_', ' ')}" for c in required[:3]] or [f"Assess {name.lower()}"],
+            "question_types": ["structured_questions_from_rubric"],
+            "evaluation_criteria": required[:4],
+            "synthesized": True,
+            "note": "No predefined definition for this round type; duration is a heuristic from the role template. "
+                    "Write the questions with question_bank_generator.py.",
+        }
+
     def _get_round_definitions(self) -> Dict[str, Dict]:
         """Get predefined round definitions with standard durations and formats."""
         return {
@@ -398,7 +437,7 @@ class InterviewLoopDesigner:
                 "name": "Behavioral Interview",
                 "duration_minutes": 45,
                 "format": "conversational",
-                "objectives": ["Assess cultural fit", "Evaluate past experiences", "Review leadership examples"],
+                "objectives": ["Assess values and working-style signals against written, job-related criteria (not 'culture fit')", "Evaluate past experiences", "Review leadership examples"],
                 "question_types": ["star_method_questions", "situational_scenarios", "values_alignment"],
                 "evaluation_criteria": ["communication_skills", "leadership_examples", "cultural_alignment"]
             },
@@ -820,91 +859,104 @@ def format_human_readable(loop_data: Dict[str, Any]) -> str:
     for pitfall in calibration['common_pitfalls']:
         output.append(f"  • {pitfall}")
     
+    output.append("")
+    output.append(f"OK: {loop_data['total_rounds']} rounds, {loop_data['total_duration_minutes']} minutes "
+                  f"(template: {loop_data['matched_template']}, level: {loop_data['matched_level']})")
     return "\n".join(output)
 
 
+def _write_outputs(data, text, output, fmt, role, level, suffix):
+    """Write --output files; returns nothing. A directory gets a derived name, a path is used as the base."""
+    try:
+        if output.endswith(("/", os.sep)):
+            os.makedirs(output, exist_ok=True)
+        elif os.path.dirname(output):
+            os.makedirs(os.path.dirname(output), exist_ok=True)
+    except OSError as e:
+        print(f"Error: cannot create output location '{output}' ({e})", file=sys.stderr)
+        sys.exit(2)
+    if os.path.isdir(output):
+        safe_role = "".join(c for c in role.lower() if c.isalnum() or c in (' ', '-', '_')).replace(' ', '_')
+        base = os.path.join(output, f"{safe_role}_{level}_{suffix}")
+    else:
+        base = output[:-5] if output.endswith('.json') else (output[:-4] if output.endswith('.txt') else output)
+    if fmt in ("json", "both"):
+        with open(base + ".json", 'w') as f:
+            json.dump(data, f, indent=2, default=str)
+        print(f"JSON output written to: {base}.json")
+    if fmt in ("text", "both"):
+        with open(base + ".txt", 'w') as f:
+            f.write(text)
+        print(f"Text output written to: {base}.txt")
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Generate calibrated interview loops for specific roles and levels")
+    parser = argparse.ArgumentParser(
+        description="Design an interview loop (rounds, durations, scorecard, interviewer requirements) for a role "
+                    "and level. Exit 0 on success, 2 on unusable input (unknown role/level, bad file).")
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="Role definition JSON; same as --input")
     parser.add_argument("--role", type=str, help="Job role title (e.g., 'Senior Software Engineer')")
     parser.add_argument("--level", type=str, help="Experience level (junior, mid, senior, staff, principal)")
     parser.add_argument("--team", type=str, help="Team or department (optional)")
     parser.add_argument("--competencies", type=str, help="Comma-separated list of specific competencies to focus on")
-    parser.add_argument("--input", type=str, help="Input JSON file with role definition")
-    parser.add_argument("--output", type=str, help="Output directory or file path")
-    parser.add_argument("--format", choices=["json", "text", "both"], default="both", help="Output format")
-    
+    parser.add_argument("--input", type=str, help="Input JSON file with role definition (a list uses its first entry)")
+    parser.add_argument("--output", type=str, help="Write files to this directory or path instead of stdout")
+    parser.add_argument("--format", choices=["json", "text", "both"], default="text",
+                        help="Output format (text by default; 'both' only matters with --output)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
-    
+    if args.json:
+        args.format = "json"
+
     designer = InterviewLoopDesigner()
-    
-    # Handle input
-    if args.input:
+    path = args.input or args.input_pos
+    if path:
         try:
-            with open(args.input, 'r') as f:
+            with open(path, 'r') as f:
                 role_data = json.load(f)
             if isinstance(role_data, list):  # e.g. assets/sample_role_definitions.json
-                print(f"Note: {args.input} holds {len(role_data)} roles; using the first. "
+                if not role_data:
+                    raise ValueError("the file holds an empty list of roles")
+                print(f"Note: {path} holds {len(role_data)} roles; using the first. "
                       "Pass a single object to pick another.", file=sys.stderr)
                 role_data = role_data[0]
-            role = role_data.get('role') or role_data.get('title', '')
-            level = role_data.get('level', 'senior')
+            if not isinstance(role_data, dict):
+                raise ValueError("expected a JSON object with 'role' (or 'title') and 'level'")
+            role = role_data.get('role') or role_data.get('title') or ''
+            level = role_data.get('level') or ''
+            if not role or not level:
+                raise ValueError("the role definition needs both 'role' (or 'title') and 'level'")
             team = role_data.get('team')
             competencies = role_data.get('competencies')
-        except Exception as e:
-            print(f"Error reading input file: {e}", file=sys.stderr)
+            if competencies is not None and not isinstance(competencies, list):
+                raise ValueError("'competencies' must be a list of names")
+        except (OSError, ValueError, UnicodeDecodeError) as e:  # JSONDecodeError is a ValueError
+            print(f"Error reading input file {path}: {e}", file=sys.stderr)
             sys.exit(2)
     else:
         if not args.role or not args.level:
-            print("Error: --role and --level are required when not using --input", file=sys.stderr)
+            print("Error: --role and --level are required when not using an input file", file=sys.stderr)
             sys.exit(2)
-        
-        role = args.role
-        level = args.level
-        team = args.team
-        competencies = args.competencies.split(',') if args.competencies else None
-    
-    # Generate interview loop
+        role, level, team = args.role, args.level, args.team
+        competencies = [c.strip() for c in args.competencies.split(',') if c.strip()] if args.competencies else None
+
     try:
-        loop_data = designer.generate_interview_loop(role, level, team, competencies)
-        
-        # Handle output
-        if args.output:
-            output_path = args.output
-            if os.path.isdir(output_path):
-                safe_role = "".join(c for c in role.lower() if c.isalnum() or c in (' ', '-', '_')).replace(' ', '_')
-                base_filename = f"{safe_role}_{level}_interview_loop"
-                json_path = os.path.join(output_path, f"{base_filename}.json")
-                text_path = os.path.join(output_path, f"{base_filename}.txt")
-            else:
-                # Use provided path as base
-                json_path = output_path if output_path.endswith('.json') else f"{output_path}.json"
-                text_path = output_path.replace('.json', '.txt') if output_path.endswith('.json') else f"{output_path}.txt"
-        else:  # no --output: print to stdout, write nothing
-            print(json.dumps(loop_data, indent=2, default=str) if args.format == "json"
-                  else format_human_readable(loop_data))
-            return
-        
-        # Write outputs
-        if args.format in ["json", "both"]:
-            with open(json_path, 'w') as f:
-                json.dump(loop_data, f, indent=2, default=str)
-            print(f"JSON output written to: {json_path}")
-        
-        if args.format in ["text", "both"]:
-            with open(text_path, 'w') as f:
-                f.write(format_human_readable(loop_data))
-            print(f"Text output written to: {text_path}")
-        
-        # Always print summary to stdout
-        print("\nInterview Loop Summary:")
-        print(f"Role: {loop_data['role']} ({loop_data['level'].title()})")
-        print(f"Total Duration: {loop_data['total_duration_minutes']} minutes")
-        print(f"Number of Rounds: {loop_data['total_rounds']}")
-        print(f"Schedule Type: {loop_data['suggested_schedule']['type'].replace('_', ' ').title()}")
-        
-    except Exception as e:
-        print(f"Error generating interview loop: {e}", file=sys.stderr)
+        loop_data = designer.generate_interview_loop(str(role), str(level), team, competencies)
+    except ValueError as e:
+        print(f"Error: {e}", file=sys.stderr)
         sys.exit(2)
+    except Exception as e:
+        print(f"Error: could not design a loop from this input ({e})", file=sys.stderr)
+        sys.exit(2)
+
+    text = format_human_readable(loop_data)
+    if args.output:
+        _write_outputs(loop_data, text, args.output, args.format, str(role), str(level), "interview_loop")
+    else:
+        print(json.dumps(loop_data, indent=2, default=str) if args.format == "json" else text)
+        return
+    print(f"\nOK: {loop_data['total_rounds']} rounds, {loop_data['total_duration_minutes']} minutes "
+          f"(template: {loop_data['matched_template']}, level: {loop_data['matched_level']})")
 
 
 if __name__ == "__main__":

@@ -18,6 +18,9 @@ import re
 import sys
 from typing import Dict, List, Tuple
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from nda_common import CARVEOUT_FIXES, read_nda, search, write_output  # noqa: E402
+
 
 # Standard carveouts that should be present in every NDA
 STANDARD_CARVEOUTS = {
@@ -181,7 +184,7 @@ RED_FLAG_PROVISIONS = [
         ],
         "severity": "YELLOW",
         "description": "Perpetual or indefinite confidentiality obligations",
-        "recommendation": "Limit obligations to 3-5 years from disclosure or termination",
+        "recommendation": "Replace with a fixed term (many commercial NDAs use 2-5 years; internal heuristic, not a legal rule) and keep trade secrets protected for as long as they stay secret",
     },
     {
         "id": "overbroad_definition",
@@ -242,23 +245,11 @@ STRUCTURE_PATTERNS = {
     ],
     "permitted_disclosures": [
         r"permitted\s+disclos",
+        r"need[- ]to[- ]know",
         r"(?:representatives?|advisors?|agents?|employees?|officers?|directors?)\s+(?:who\s+)?(?:have\s+a\s+)?need[- ]to[- ]know",
         r"disclose\s+to\s+(?:its\s+)?(?:representatives?|advisors?|counsel|accountants?)",
     ],
 }
-
-
-def read_nda(file_path: str) -> str:
-    """Read NDA text from file."""
-    if not os.path.isfile(file_path):
-        print(f"Error: File not found: {file_path}", file=sys.stderr)
-        sys.exit(1)
-    try:
-        with open(file_path, "r", encoding="utf-8") as f:
-            return f.read()
-    except UnicodeDecodeError:
-        with open(file_path, "r", encoding="latin-1") as f:
-            return f.read()
 
 
 def check_carveouts(text: str) -> Dict[str, bool]:
@@ -276,28 +267,19 @@ def check_carveouts(text: str) -> Dict[str, bool]:
 
 
 def detect_red_flags(text: str) -> List[Dict]:
-    """Detect problematic provisions in NDA text."""
+    """Detect problematic provisions; quotes the matching text; ignores negated mentions."""
     text_lower = text.lower()
     flags: List[Dict] = []
-
     for provision in RED_FLAG_PROVISIONS:
-        for pattern in provision["patterns"]:
-            match = re.search(pattern, text_lower)
-            if match:
-                # Extract context around the match
-                start = max(0, match.start() - 50)
-                end = min(len(text_lower), match.end() + 50)
-                context = text[start:end].strip().replace("\n", " ")
-
-                flags.append({
-                    "id": provision["id"],
-                    "severity": provision["severity"],
-                    "description": provision["description"],
-                    "recommendation": provision["recommendation"],
-                    "context": context[:200],
-                })
-                break  # One match per provision
-
+        found, quote = search(provision["patterns"], text_lower, text, skip_negated=True)
+        if found:
+            flags.append({
+                "id": provision["id"],
+                "severity": provision["severity"],
+                "description": provision["description"],
+                "fix": provision["recommendation"],
+                "quote": quote,
+            })
     return flags
 
 
@@ -359,96 +341,87 @@ def classify_nda(carveouts: Dict[str, bool], red_flags: List[Dict],
     return "GREEN", summary
 
 
+def next_actions(result: Dict) -> List[str]:
+    actions: List[str] = []
+    for f in result["red_flags"]:
+        if f["severity"] == "RED":
+            actions.append(f"{f['fix']} (quote: \"{f['quote']}\")")
+    for c in result["missing_carveouts"]:
+        actions.append(c["fix"])
+    for f in result["red_flags"]:
+        if f["severity"] == "YELLOW":
+            actions.append(f"{f['fix']} (quote: \"{f['quote']}\")")
+    return actions[:3]
+
+
 def format_text_output(result: Dict) -> str:
-    """Format screening results as human-readable text."""
-    lines = []
-    lines.append("NDA SCREENING REPORT")
-    lines.append("=" * 50)
-    lines.append(f"File: {result['file']}")
-    lines.append(f"Classification: {result['classification']}")
-    lines.append(f"Summary: {result['summary']}")
+    lines = [f"NDA SCREENING: {result['file']} ({result['words_read']} words read)", ""]
+    lines.append("Carveouts: " + ", ".join(
+        f"{k}={'yes' if v else 'MISSING'}" for k, v in result["carveouts"].items()))
+    lines.append("Structure: " + ", ".join(
+        f"{k}={'yes' if v else 'no'}" for k, v in result["structure"].items()))
     lines.append("")
-
-    # Carveouts
-    lines.append("STANDARD CARVEOUTS")
-    lines.append("-" * 30)
-    for carveout_id, present in result["carveouts"].items():
-        status = "PRESENT" if present else "MISSING"
-        desc = STANDARD_CARVEOUTS[carveout_id]["description"]
-        marker = "  [+]" if present else "  [!]"
-        lines.append(f"{marker} {desc}: {status}")
-    lines.append("")
-
-    # Structure
-    lines.append("STRUCTURE")
-    lines.append("-" * 30)
-    for element, detected in result["structure"].items():
-        status = "Yes" if detected else "No"
-        lines.append(f"  {element.replace('_', ' ').title()}: {status}")
-    lines.append("")
-
-    # Red flags
     if result["red_flags"]:
-        lines.append("RED FLAGS")
-        lines.append("-" * 30)
-        for flag in result["red_flags"]:
-            lines.append(f"  [{flag['severity']}] {flag['description']}")
-            lines.append(f"         Recommendation: {flag['recommendation']}")
-            if flag.get("context"):
-                lines.append(f"         Context: ...{flag['context']}...")
+        lines.append("FLAGGED PROVISIONS")
+        for f in result["red_flags"]:
+            lines.append(f"  [{f['severity']}] {f['description']}")
+            lines.append(f"    quote: \"{f['quote']}\"")
+            lines.append(f"    fix:   {f['fix']}")
         lines.append("")
-    else:
-        lines.append("RED FLAGS: None detected")
+    if result["missing_carveouts"]:
+        lines.append("MISSING CARVEOUTS")
+        for c in result["missing_carveouts"]:
+            lines.append(f"  [!] {c['description']}")
+            lines.append(f"    fix: {c['fix']}")
         lines.append("")
-
+    if result["next_actions"]:
+        lines.append("NEXT ACTIONS (max 3, by impact)")
+        for i, a in enumerate(result["next_actions"], 1):
+            lines.append(f"  {i}. {a}")
+        lines.append("")
+    lines.append(result["verdict"])
     return "\n".join(lines)
 
 
 def screen_nda(file_path: str) -> Dict:
-    """Main screening pipeline."""
     text = read_nda(file_path)
     carveouts = check_carveouts(text)
     red_flags = detect_red_flags(text)
     structure = detect_structure(text)
     classification, summary = classify_nda(carveouts, red_flags, structure)
-
-    return {
+    n_issues = len(red_flags) + sum(1 for v in carveouts.values() if not v)
+    result = {
         "file": os.path.basename(file_path),
+        "words_read": len(text.split()),
         "classification": classification,
         "summary": summary,
         "carveouts": carveouts,
+        "missing_carveouts": [
+            {"id": k, "description": STANDARD_CARVEOUTS[k]["description"], "fix": CARVEOUT_FIXES[k]}
+            for k, v in carveouts.items() if not v],
         "red_flags": red_flags,
         "structure": structure,
     }
+    result["next_actions"] = next_actions(result)
+    result["verdict"] = (f"{classification}: {summary}" if classification == "GREEN"
+                         else f"{classification} ({n_issues} issues): {summary}")
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Screen NDA text for red flags and classify as GREEN/YELLOW/RED."
-    )
+        description="Screen NDA text for red flags and classify as GREEN/YELLOW/RED. "
+                    "Exit 0 GREEN, 1 YELLOW or RED, 2 unusable input.")
     parser.add_argument("nda_file", help="Path to NDA text file (.txt or .md)")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
     parser.add_argument("--json", action="store_true", dest="json_output",
-                        help="Output in JSON format")
+                        help="Alias for --format json")
     parser.add_argument("-o", "--output", help="Write output to file")
-
     args = parser.parse_args()
     result = screen_nda(args.nda_file)
-
-    if args.json_output:
-        output = json.dumps(result, indent=2)
-    else:
-        output = format_text_output(result)
-
-    if args.output:
-        try:
-            with open(args.output, "w", encoding="utf-8") as f:
-                f.write(output)
-            print(f"Output written to {args.output}")
-        except IOError as e:
-            print(f"Error writing to {args.output}: {e}", file=sys.stderr)
-            sys.exit(1)
-    else:
-        print(output)
+    as_json = args.json_output or args.format == "json"
+    write_output(json.dumps(result, indent=2) if as_json else format_text_output(result), args.output)
+    sys.exit(0 if result["classification"] == "GREEN" else 1)
 
 
 if __name__ == "__main__":

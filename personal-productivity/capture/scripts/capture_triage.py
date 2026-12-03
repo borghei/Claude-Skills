@@ -4,10 +4,15 @@
 Reads a capture log (JSON list or newline-delimited markdown bullets) and
 assigns each item an outcome bucket plus a suggested next action phrased as a
 concrete verb. Deterministic: no clock reads, no network, no randomness.
+Bucket rules are keyword heuristics, not a benchmark.
 
 Usage:
     python3 capture_triage.py --input assets/sample_capture_log.json
     python3 capture_triage.py --input log.md --today 2026-07-21 --format json
+
+Exit codes: 0 every item is clear and fresh, 1 findings (low-confidence items to
+rewrite, stale or rotten items, bad dates), 2 unusable input (missing, empty or
+malformed log).
 """
 
 import argparse
@@ -41,6 +46,7 @@ DROP_MARKERS = ("nvm", "never mind", "no longer", "cancelled", "obsolete", "dupl
 # Vague nouns that signal the capture was never turned into an outcome.
 VAGUE_HEADS = ("stuff", "things", "notes", "thoughts", "misc", "follow up", "followup")
 
+# Internal heuristics (not external benchmarks): a weekly pass should not leave items older than this.
 STALE_DAYS = 14
 ROTTEN_DAYS = 45
 
@@ -59,28 +65,43 @@ class TriagedItem:
     confidence: str
 
 
+def check_items(items: List[Any], name: str) -> List[Dict[str, Any]]:
+    """Reject empty logs and entries that are not objects with a text field."""
+    if not items:
+        raise ValueError(f"{name} holds no capture items - nothing to triage")
+    for n, item in enumerate(items, start=1):
+        if not isinstance(item, dict):
+            raise ValueError(f"{name} entry {n} is {json.dumps(item)[:40]}, not an object with a 'text' field")
+        if not str(item.get("text", "")).strip():
+            raise ValueError(f"{name} entry {n} (id {item.get('id', '?')}) has no 'text'")
+    return items
+
+
 def parse_log(path: Path) -> List[Dict[str, Any]]:
     """Load a capture log from JSON or from markdown bullet lines."""
     raw = path.read_text(encoding="utf-8")
     if path.suffix.lower() == ".json":
-        data = json.loads(raw)
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"{path.name} is not valid JSON ({exc.msg} at line {exc.lineno})")
         if isinstance(data, dict):
             if "items" not in data:
                 raise ValueError(
                     f"{path.name} is a JSON object with no 'items' key "
-                    f"(found: {', '.join(sorted(data)) or 'nothing'}) — expected a capture log")
+                    f"(found: {', '.join(sorted(data)) or 'nothing'}) - expected a capture log")
             items = data["items"]
         else:
             items = data
         if not isinstance(items, list):
             raise ValueError("JSON log must be a list, or an object with an 'items' list")
-        return items
+        return check_items(items, path.name)
     items = []
     for n, line in enumerate(raw.splitlines(), start=1):
         stripped = line.strip().lstrip("-*").strip()
         if stripped:
             items.append({"id": f"L{n}", "text": stripped})
-    return items
+    return check_items(items, path.name)
 
 
 def age_in_days(captured_at: Optional[str], today: Optional[date]) -> Optional[int]:
@@ -88,7 +109,7 @@ def age_in_days(captured_at: Optional[str], today: Optional[date]) -> Optional[i
     if not captured_at or today is None:
         return None
     try:
-        captured = datetime.strptime(captured_at[:10], "%Y-%m-%d").date()
+        captured = datetime.strptime(str(captured_at)[:10], "%Y-%m-%d").date()
     except ValueError:
         return None
     return (today - captured).days
@@ -110,13 +131,16 @@ def suggest_next_action(text: str, bucket: str, verb: Optional[str]) -> str:
         return clean[0].upper() + clean[1:]
     if bucket == "action":
         return f"Do: {clean}"
+    if bucket == "project" and verb is None:
+        return (f'Rewrite "{clean}" as "<verb> <object> <qualifier>", e.g. "Call/Email/Draft ... re: {clean}"; '
+                f"if no physical step exists, file it as 'Decide whether to ... by <date>'")
     if bucket == "project":
-        return f"Decide and schedule the first step toward: {clean}"
+        return f'Write the first physical step, e.g. "Draft the outline for: {clean}"'
     if bucket == "reference":
         return f"File in reference under a retrievable topic: {clean}"
     if bucket == "someday":
         return f"Park on the someday list with a review date: {clean}"
-    return f"Delete — no outcome attached: {clean}"
+    return f"Delete - no outcome attached: {clean}"
 
 
 def classify(item: Dict[str, Any], today: Optional[date]) -> TriagedItem:
@@ -146,12 +170,16 @@ def classify(item: Dict[str, Any], today: Optional[date]) -> TriagedItem:
         bucket, confidence = "project", "low"
         flags.append("no-verb")
 
-    if words <= 2 and bucket != "reference":
+    if words <= 2 and bucket != "reference" and verb is None:
         flags.append("too-terse")
         confidence = "low"
 
     age = age_in_days(item.get("captured_at"), today)
-    if age is not None:
+    if today is not None and item.get("captured_at") and age is None:
+        flags.append("bad-date")
+    elif age is not None and age < 0:
+        flags.append("future-date")
+    elif age is not None:
         if age >= ROTTEN_DAYS:
             flags.append("rotten")
         elif age >= STALE_DAYS:
@@ -171,17 +199,38 @@ def classify(item: Dict[str, Any], today: Optional[date]) -> TriagedItem:
     )
 
 
+def next_actions(results: List[TriagedItem]) -> List[str]:
+    """At most three ranked next steps for the weekly pass."""
+    steps: List[str] = []
+    quick = [r for r in results if r.two_minute]
+    if quick:
+        steps.append(f"Do the {len(quick)} two-minute item(s) now: " + ", ".join(r.id for r in quick))
+    rewrite = [r for r in results if r.confidence == "low"]
+    if rewrite:
+        steps.append(f"Rewrite {len(rewrite)} low-confidence item(s): " + ", ".join(r.id for r in rewrite))
+    old = [r for r in results if "rotten" in r.flags or "stale" in r.flags]
+    if old:
+        steps.append(f"Do, delegate with a date, or drop {len(old)} stale item(s): " + ", ".join(r.id for r in old))
+    return steps[:3]
+
+
 def triage(items: List[Dict[str, Any]], today: Optional[date]) -> Dict[str, Any]:
     """Classify every item and summarise the resulting distribution."""
     results = [classify(i, today) for i in items]
     counts: Dict[str, int] = {}
     for r in results:
         counts[r.bucket] = counts.get(r.bucket, 0) + 1
+    bad = {"stale", "rotten", "bad-date", "future-date"}
+    flagged = [r for r in results if r.confidence == "low" or bad & set(r.flags)]
     return {
         "total": len(results),
+        "dated": sum(1 for r in results if r.age_days is not None),
+        "ageing": today is not None,
+        "findings": len(flagged),
         "counts": counts,
         "two_minute_count": sum(1 for r in results if r.two_minute),
         "needs_rewrite": sum(1 for r in results if r.confidence == "low"),
+        "next_actions": next_actions(results),
         "items": [asdict(r) for r in results],
     }
 
@@ -191,7 +240,8 @@ def output(report: Dict[str, Any], fmt: str) -> None:
     if fmt == "json":
         print(json.dumps(report, indent=2))
         return
-    print(f"Capture triage — {report['total']} items")
+    ageing = f"{report['dated']} dated" if report["ageing"] else "ageing skipped, no --today"
+    print(f"Capture triage - read {report['total']} items ({ageing})")
     print("-" * 46)
     for bucket, n in sorted(report["counts"].items(), key=lambda kv: -kv[1]):
         print(f"  {bucket:<10} {n:>3}")
@@ -202,32 +252,46 @@ def output(report: Dict[str, Any], fmt: str) -> None:
         quick = " (2-min)" if item["two_minute"] else ""
         print(f"[{item['bucket']}] {item['id']}: {item['text']}{quick} {marks}")
         print(f"    -> {item['next_action']}")
+    if report["next_actions"]:
+        print("\nNext actions:")
+        for n, step in enumerate(report["next_actions"], start=1):
+            print(f"  {n}. {step}")
+    if report["findings"]:
+        print(f"\nFIX {report['findings']} issues (low-confidence phrasing or stale items; bucket rules are heuristics)")
+    else:
+        print("\nPASS")
 
 
-def main() -> None:
+def main() -> int:
     """Parse arguments, triage the capture log, and emit the report."""
     parser = argparse.ArgumentParser(
         description="Triage a capture log into actions, projects, reference, someday, or drop.",
     )
     parser.add_argument("--input", required=True, help="Path to a .json capture log or a .md bullet list")
     parser.add_argument("--today", help="Reference date YYYY-MM-DD for age calculations (omit to skip ageing)")
-    parser.add_argument("--bucket", help="Show only items landing in this bucket (action, project, reference, someday, drop)")
+    parser.add_argument("--bucket", choices=["action", "project", "reference", "someday", "drop"],
+                        help="Show only items landing in this bucket")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", dest="format", action="store_const", const="json", help="Alias for --format json")
     args = parser.parse_args()
 
     try:
         path = Path(args.input)
         if not path.exists():
             raise FileNotFoundError(f"capture log not found: {path}")
-        today = datetime.strptime(args.today, "%Y-%m-%d").date() if args.today else None
+        try:
+            today = datetime.strptime(args.today, "%Y-%m-%d").date() if args.today else None
+        except ValueError:
+            raise ValueError(f"--today must be YYYY-MM-DD, got {args.today!r}")
         report = triage(parse_log(path), today)
         if args.bucket:
             report["items"] = [i for i in report["items"] if i["bucket"] == args.bucket]
         output(report, args.format)
-    except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
+        return 1 if report["findings"] else 0
+    except (OSError, ValueError, KeyError, UnicodeDecodeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
-        sys.exit(1)
+        return 2
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

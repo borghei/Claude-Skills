@@ -1,0 +1,5 @@
+http://example.com/Old_Page.php
+https://example.com/blog/2019/05/12/archive/post?id=88123
+https://example.com/pricing/
+https://example.com/about
+not a url at all

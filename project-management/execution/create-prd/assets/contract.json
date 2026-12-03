@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "library": [],
+  "runs": [
+    {"tool": "scripts/prd_scaffolder.py", "args": ["--product-name", "SearchBoost", "--objective", "Cut median time-to-first-result from 3 min to 1 min by Q3", "--segments", "Power users, New customers"], "exit": 0},
+    {"tool": "scripts/prd_scaffolder.py", "args": ["--product-name", "Dash", "--objective", "Better", "--segments", "A,B,C,D,E,F", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/prd_scaffolder.py", "args": ["--product-name", "SearchBoost", "--objective", "Cut time-to-first-result from 3 min to 1 min", "--segments", "Power users", "--output", "out.md"], "exit": 0},
+    {"tool": "scripts/prd_scaffolder.py", "args": ["--product-name", "SearchBoost", "--objective", "Cut time", "--segments", " , "], "exit": 2},
+    {"tool": "scripts/prd_scaffolder.py", "args": ["--product-name", "  ", "--objective", "x", "--segments", "a"], "exit": 2}
+  ]
+}

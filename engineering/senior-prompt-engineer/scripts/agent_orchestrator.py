@@ -15,7 +15,10 @@ Usage:
     python agent_orchestrator.py agent.yaml --visualize --format mermaid
     python agent_orchestrator.py agent.yaml --estimate-cost --input-price 0.003 --output-price 0.015  # example prices
 
-Exit codes: 0 ok, 1 --validate found errors, 2 bad input (missing or unparseable config, missing prices).
+Exit codes: 0 ok, 1 --validate found errors (e.g. max_iterations below 1, duplicate tool names,
+missing name), 2 unusable input (missing, empty or unparseable config, wrong types, missing prices).
+--format json (alias --json) prints one JSON document; --diagram picks ascii or mermaid.
+Token figures are heuristics (word count x 1.3, per-tool estimated_tokens from the config), not measurements.
 """
 
 import argparse
@@ -161,18 +164,21 @@ def load_config(path: Path) -> AgentConfig:
     content = path.read_text(encoding='utf-8')
 
     # Try JSON first
-    if path.suffix == '.json':
+    if not content.strip():
+        raise ValueError("config file is empty")
+    if path.suffix == '.json' or content.lstrip().startswith(('{', '[')):
         data = json.loads(content)
     else:
-        # Try YAML
-        try:
-            data = parse_yaml_simple(content)
-        except Exception:
-            # Fallback to JSON if YAML parsing fails
-            data = json.loads(content)
+        data = parse_yaml_simple(content)
+    if not isinstance(data, dict) or not data:
+        raise ValueError("config must be a non-empty mapping (name, pattern, tools, max_iterations ...)")
+    if not any(k in data for k in ('name', 'pattern', 'tools', 'max_iterations', 'system_prompt')):
+        raise ValueError("no agent keys found (expected name, pattern, tools or max_iterations)")
+    if 'tools' in data and not isinstance(data['tools'], list):
+        raise ValueError("'tools' must be a list")
 
     # Parse pattern
-    pattern_str = data.get('pattern', 'react').lower()
+    pattern_str = str(data.get('pattern', 'react')).lower()
     try:
         pattern = AgentPattern(pattern_str)
     except ValueError:
@@ -193,11 +199,11 @@ def load_config(path: Path) -> AgentConfig:
             tools.append(ToolDefinition(name=tool_data, description=''))
 
     return AgentConfig(
-        name=data.get('name', 'agent'),
+        name=str(data.get('name', '')),
         pattern=pattern,
         description=data.get('description', ''),
         tools=tools,
-        max_iterations=int(data.get('max_iterations', 10)),
+        max_iterations=int(data['max_iterations']) if 'max_iterations' in data else 10,
         system_prompt=data.get('system_prompt', ''),
         temperature=float(data['temperature']) if data.get('temperature') is not None else None,
         model=data.get('model', 'unspecified')
@@ -244,8 +250,16 @@ def validate_agent(config: AgentConfig) -> ValidationResult:
         if len(config.tools) < 2:
             warnings.append("Multi-agent pattern typically requires 2+ specialized tools")
 
-    # Check for potential infinite loops
+    # Iteration budget: a loop that can never run, or one with no practical stop
+    if config.max_iterations < 1:
+        errors.append(f"max_iterations is {config.max_iterations}: the agent loop would never run. "
+                      "Set it to at least 1 (typically 5-20 for a tool-using agent)")
     potential_loop = config.max_iterations > 50
+    if potential_loop:
+        warnings.append(f"max_iterations {config.max_iterations} is above 50 (heuristic): add a stop condition "
+                        "or a token budget so a stuck agent cannot loop for long")
+    if config.pattern == AgentPattern.CUSTOM:
+        warnings.append("pattern is not one of react, plan-execute, tool-use, multi-agent: diagrams use the generic layout")
 
     # Estimate tokens
     base_tokens = len(config.system_prompt.split()) * 1.3 if config.system_prompt else 200
@@ -506,16 +520,30 @@ tools:
     parser.add_argument('config', help='Agent configuration file (YAML or JSON)')
     parser.add_argument('--validate', '-V', action='store_true', help='Validate agent configuration')
     parser.add_argument('--visualize', '-v', action='store_true', help='Visualize agent workflow')
-    parser.add_argument('--format', '-f', choices=['ascii', 'mermaid'], default='ascii',
-                       help='Visualization format (default: ascii)')
+    parser.add_argument('--format', '-f', choices=['text', 'json', 'ascii', 'mermaid'], default='text',
+                       help='Output format: text or json (ascii/mermaid kept as aliases for --diagram)')
+    parser.add_argument('--diagram', choices=['ascii', 'mermaid'], default='ascii',
+                       help='Diagram style for --visualize (default: ascii)')
     parser.add_argument('--estimate-cost', '-e', action='store_true', help='Estimate token costs')
     parser.add_argument('--runs', '-r', type=int, default=100, help='Daily runs for cost estimation')
     parser.add_argument('--input-price', type=float, help="Input price per 1K tokens (provider's pricing page)")
     parser.add_argument('--output-price', type=float, help="Output price per 1K tokens (provider's pricing page)")
     parser.add_argument('--output', '-o', help='Output file path')
-    parser.add_argument('--json', '-j', action='store_true', help='Output as JSON')
+    parser.add_argument('--json', '-j', action='store_true', help='Alias for --format json')
 
     args = parser.parse_args()
+    if args.format in ('ascii', 'mermaid'):
+        args.diagram = args.format
+        args.format = 'text'
+    if args.json:
+        args.format = 'json'
+    args.json = args.format == 'json'
+    if args.runs < 1:
+        print("error: --runs must be at least 1", file=sys.stderr)
+        sys.exit(2)
+    if (args.input_price is not None and args.input_price < 0) or (args.output_price is not None and args.output_price < 0):
+        print("error: prices cannot be negative", file=sys.stderr)
+        sys.exit(2)
 
     # Load config
     config_path = Path(args.config)
@@ -538,48 +566,45 @@ tools:
         args.validate = True
 
     output_parts = []
+    doc = {}
+    result = None
 
-    # Validate
     if args.validate:
         result = validate_agent(config)
-        if args.json:
-            output_parts.append(json.dumps(asdict(result), indent=2))
-        else:
-            output_parts.append(format_validation_report(config, result))
+        doc['validation'] = asdict(result)
+        output_parts.append(format_validation_report(config, result))
 
-    # Visualize
     if args.visualize:
-        if args.format == 'mermaid':
-            diagram = generate_mermaid_diagram(config)
-        else:
-            diagram = generate_ascii_diagram(config)
+        diagram = (generate_mermaid_diagram(config) if args.diagram == 'mermaid'
+                   else generate_ascii_diagram(config))
+        doc['diagram'] = diagram
         output_parts.append(diagram)
 
-    # Cost estimation
     if args.estimate_cost:
+        if config.max_iterations < 1:
+            print("error: cannot estimate cost: max_iterations is below 1", file=sys.stderr)
+            sys.exit(2)
         costs = estimate_cost(config, args.runs, args.input_price, args.output_price)
-        if args.json:
-            output_parts.append(json.dumps(costs, indent=2))
-        else:
-            output_parts.append("")
-            output_parts.append("💰 COST ESTIMATION")
-            output_parts.append(f"  Model: {costs['model']}")
-            output_parts.append(f"  Tokens per run: {costs['tokens_per_run']['min']:,} - {costs['tokens_per_run']['max']:,}")
-            output_parts.append(f"  Cost per run: ${costs['cost_per_run']['min']:.4f} - ${costs['cost_per_run']['max']:.4f}")
-            output_parts.append(f"  Monthly ({costs['estimated_monthly']['runs']:,} runs):")
-            output_parts.append(f"    Min: ${costs['estimated_monthly']['cost_min']:.2f}")
-            output_parts.append(f"    Max: ${costs['estimated_monthly']['cost_max']:.2f}")
+        doc['cost'] = costs
+        output_parts.append("\n".join([
+            "", "COST ESTIMATION (heuristic: 60% input / 40% output split, prices as passed)",
+            f"  Model: {costs['model']}",
+            f"  Tokens per run: {costs['tokens_per_run']['min']:,} - {costs['tokens_per_run']['max']:,}",
+            f"  Cost per run: ${costs['cost_per_run']['min']:.4f} - ${costs['cost_per_run']['max']:.4f}",
+            f"  Monthly ({costs['estimated_monthly']['runs']:,} runs at {args.runs}/day):",
+            f"    Min: ${costs['estimated_monthly']['cost_min']:.2f}",
+            f"    Max: ${costs['estimated_monthly']['cost_max']:.2f}"]))
 
-    # Output
-    output = '\n'.join(output_parts)
+    failed = result is not None and not result.is_valid
+    doc['verdict'] = 'FIX ' + str(len(result.errors)) + ' error(s)' if failed else 'PASS'
+    output = json.dumps(doc, indent=2) if args.json else '\n'.join(output_parts) + '\n' + doc['verdict']
     print(output)
 
     if args.output:
         Path(args.output).write_text(output)
-        print(f"\nOutput saved to {args.output}", file=sys.stderr)
+        print(f"Output saved to {args.output}", file=sys.stderr)
 
-    if args.validate and not result.is_valid:
-        sys.exit(1)
+    sys.exit(1 if failed else 0)
 
 
 if __name__ == "__main__":

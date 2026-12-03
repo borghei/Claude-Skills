@@ -1,0 +1,49 @@
+# Sound sample (illustrative data)
+system_name: Support Ticket Triage Model
+sections:
+  system_overview:
+    system_name: documented in AIIA-7 system_overview/system_name
+    purpose: documented in AIIA-7 system_overview/purpose
+    intended_use: documented in AIIA-7 system_overview/intended_use
+    deployment_context: documented in AIIA-7 system_overview/deployment_context
+    system_owner: documented in AIIA-7 system_overview/system_owner
+    developer: documented in AIIA-7 system_overview/developer
+  stakeholder_identification:
+    individuals_affected: documented in AIIA-7 stakeholder_identification/individuals_affected
+    organizational_stakeholders: documented in AIIA-7 stakeholder_identification/organizational_stakeholders
+    societal_stakeholders: documented in AIIA-7 stakeholder_identification/societal_stakeholders
+    stakeholder_engagement_record: documented in AIIA-7 stakeholder_identification/stakeholder_engagement_record
+  potential_impacts:
+    individual_impacts_identified: documented in AIIA-7 potential_impacts/individual_impacts_identified
+    societal_impacts_identified: documented in AIIA-7 potential_impacts/societal_impacts_identified
+    environmental_impacts_identified: documented in AIIA-7 potential_impacts/environmental_impacts_identified
+    positive_impacts: documented in AIIA-7 potential_impacts/positive_impacts
+    negative_impacts: documented in AIIA-7 potential_impacts/negative_impacts
+    magnitude_assessment: documented in AIIA-7 potential_impacts/magnitude_assessment
+    likelihood_assessment: documented in AIIA-7 potential_impacts/likelihood_assessment
+  risk_assessment:
+    risks_identified: documented in AIIA-7 risk_assessment/risks_identified
+    risk_ratings: documented in AIIA-7 risk_assessment/risk_ratings
+    risk_owners: documented in AIIA-7 risk_assessment/risk_owners
+    treatment_decisions: documented in AIIA-7 risk_assessment/treatment_decisions
+    residual_risk_acceptance: documented in AIIA-7 risk_assessment/residual_risk_acceptance
+  mitigations:
+    technical_mitigations: documented in AIIA-7 mitigations/technical_mitigations
+    organizational_mitigations: documented in AIIA-7 mitigations/organizational_mitigations
+    mitigation_owners: documented in AIIA-7 mitigations/mitigation_owners
+    mitigation_effectiveness_planned: documented in AIIA-7 mitigations/mitigation_effectiveness_planned
+  human_oversight:
+    oversight_role_defined: documented in AIIA-7 human_oversight/oversight_role_defined
+    intervention_mechanism: documented in AIIA-7 human_oversight/intervention_mechanism
+    stop_mechanism: documented in AIIA-7 human_oversight/stop_mechanism
+    explainability_mechanism: documented in AIIA-7 human_oversight/explainability_mechanism
+  monitoring_plan:
+    monitoring_metrics: documented in AIIA-7 monitoring_plan/monitoring_metrics
+    monitoring_frequency: documented in AIIA-7 monitoring_plan/monitoring_frequency
+    drift_detection: documented in AIIA-7 monitoring_plan/drift_detection
+    incident_response_link: documented in AIIA-7 monitoring_plan/incident_response_link
+  review_and_approval:
+    reviewed_by_ai_governance: documented in AIIA-7 review_and_approval/reviewed_by_ai_governance
+    approved_by_authorized_person: documented in AIIA-7 review_and_approval/approved_by_authorized_person
+    approval_date: 2025-01-31
+    next_review_date: 2099-01-31

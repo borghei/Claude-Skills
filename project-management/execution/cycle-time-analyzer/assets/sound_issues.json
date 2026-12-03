@@ -1,0 +1,278 @@
+{
+  "issues": [
+    {
+      "id": "OPS-10",
+      "title": "Item 1",
+      "type": "bug",
+      "team": "platform",
+      "created_at": "2026-04-25T10:00:00Z",
+      "status_history": [
+        {
+          "status": "Backlog",
+          "entered_at": "2026-04-25T10:00:00Z"
+        },
+        {
+          "status": "Ready",
+          "entered_at": "2026-04-30T10:00:00Z"
+        },
+        {
+          "status": "In Progress",
+          "entered_at": "2026-05-01T10:00:00Z"
+        },
+        {
+          "status": "In Review",
+          "entered_at": "2026-05-03T10:00:00Z"
+        },
+        {
+          "status": "Done",
+          "entered_at": "2026-05-04T10:00:00Z"
+        }
+      ]
+    },
+    {
+      "id": "OPS-11",
+      "title": "Item 2",
+      "type": "feature",
+      "team": "platform",
+      "created_at": "2026-04-28T10:00:00Z",
+      "status_history": [
+        {
+          "status": "Backlog",
+          "entered_at": "2026-04-28T10:00:00Z"
+        },
+        {
+          "status": "Ready",
+          "entered_at": "2026-05-03T10:00:00Z"
+        },
+        {
+          "status": "In Progress",
+          "entered_at": "2026-05-04T10:00:00Z"
+        },
+        {
+          "status": "In Review",
+          "entered_at": "2026-05-07T10:00:00Z"
+        },
+        {
+          "status": "Done",
+          "entered_at": "2026-05-08T10:00:00Z"
+        }
+      ]
+    },
+    {
+      "id": "OPS-12",
+      "title": "Item 3",
+      "type": "bug",
+      "team": "platform",
+      "created_at": "2026-05-01T10:00:00Z",
+      "status_history": [
+        {
+          "status": "Backlog",
+          "entered_at": "2026-05-01T10:00:00Z"
+        },
+        {
+          "status": "Ready",
+          "entered_at": "2026-05-06T10:00:00Z"
+        },
+        {
+          "status": "In Progress",
+          "entered_at": "2026-05-07T10:00:00Z"
+        },
+        {
+          "status": "In Review",
+          "entered_at": "2026-05-11T10:00:00Z"
+        },
+        {
+          "status": "Done",
+          "entered_at": "2026-05-12T10:00:00Z"
+        }
+      ]
+    },
+    {
+      "id": "OPS-13",
+      "title": "Item 4",
+      "type": "feature",
+      "team": "platform",
+      "created_at": "2026-05-04T10:00:00Z",
+      "status_history": [
+        {
+          "status": "Backlog",
+          "entered_at": "2026-05-04T10:00:00Z"
+        },
+        {
+          "status": "Ready",
+          "entered_at": "2026-05-09T10:00:00Z"
+        },
+        {
+          "status": "In Progress",
+          "entered_at": "2026-05-10T10:00:00Z"
+        },
+        {
+          "status": "In Review",
+          "entered_at": "2026-05-14T10:00:00Z"
+        },
+        {
+          "status": "Done",
+          "entered_at": "2026-05-15T10:00:00Z"
+        }
+      ]
+    },
+    {
+      "id": "OPS-14",
+      "title": "Item 5",
+      "type": "bug",
+      "team": "platform",
+      "created_at": "2026-05-07T10:00:00Z",
+      "status_history": [
+        {
+          "status": "Backlog",
+          "entered_at": "2026-05-07T10:00:00Z"
+        },
+        {
+          "status": "Ready",
+          "entered_at": "2026-05-12T10:00:00Z"
+        },
+        {
+          "status": "In Progress",
+          "entered_at": "2026-05-13T10:00:00Z"
+        },
+        {
+          "status": "In Review",
+          "entered_at": "2026-05-18T10:00:00Z"
+        },
+        {
+          "status": "Done",
+          "entered_at": "2026-05-19T10:00:00Z"
+        }
+      ]
+    },
+    {
+      "id": "OPS-15",
+      "title": "Item 6",
+      "type": "feature",
+      "team": "platform",
+      "created_at": "2026-05-10T10:00:00Z",
+      "status_history": [
+        {
+          "status": "Backlog",
+          "entered_at": "2026-05-10T10:00:00Z"
+        },
+        {
+          "status": "Ready",
+          "entered_at": "2026-05-15T10:00:00Z"
+        },
+        {
+          "status": "In Progress",
+          "entered_at": "2026-05-16T10:00:00Z"
+        },
+        {
+          "status": "In Review",
+          "entered_at": "2026-05-22T10:00:00Z"
+        },
+        {
+          "status": "Done",
+          "entered_at": "2026-05-23T10:00:00Z"
+        }
+      ]
+    },
+    {
+      "id": "OPS-16",
+      "title": "Item 7",
+      "type": "bug",
+      "team": "platform",
+      "created_at": "2026-05-13T10:00:00Z",
+      "status_history": [
+        {
+          "status": "Backlog",
+          "entered_at": "2026-05-13T10:00:00Z"
+        },
+        {
+          "status": "Ready",
+          "entered_at": "2026-05-18T10:00:00Z"
+        },
+        {
+          "status": "In Progress",
+          "entered_at": "2026-05-19T10:00:00Z"
+        },
+        {
+          "status": "In Review",
+          "entered_at": "2026-05-22T10:00:00Z"
+        },
+        {
+          "status": "Done",
+          "entered_at": "2026-05-23T10:00:00Z"
+        }
+      ]
+    },
+    {
+      "id": "OPS-17",
+      "title": "Item 8",
+      "type": "feature",
+      "team": "platform",
+      "created_at": "2026-05-16T10:00:00Z",
+      "status_history": [
+        {
+          "status": "Backlog",
+          "entered_at": "2026-05-16T10:00:00Z"
+        },
+        {
+          "status": "Ready",
+          "entered_at": "2026-05-21T10:00:00Z"
+        },
+        {
+          "status": "In Progress",
+          "entered_at": "2026-05-22T10:00:00Z"
+        },
+        {
+          "status": "In Review",
+          "entered_at": "2026-05-26T10:00:00Z"
+        },
+        {
+          "status": "Done",
+          "entered_at": "2026-05-27T10:00:00Z"
+        }
+      ]
+    },
+    {
+      "id": "OPS-40",
+      "title": "Retry queue",
+      "type": "feature",
+      "team": "platform",
+      "created_at": "2026-05-26T10:00:00Z",
+      "status_history": [
+        {
+          "status": "Backlog",
+          "entered_at": "2026-05-26T10:00:00Z"
+        },
+        {
+          "status": "Ready",
+          "entered_at": "2026-05-28T10:00:00Z"
+        },
+        {
+          "status": "In Progress",
+          "entered_at": "2026-05-29T10:00:00Z"
+        }
+      ]
+    },
+    {
+      "id": "OPS-41",
+      "title": "Export fix",
+      "type": "bug",
+      "team": "platform",
+      "created_at": "2026-05-28T10:00:00Z",
+      "status_history": [
+        {
+          "status": "Backlog",
+          "entered_at": "2026-05-28T10:00:00Z"
+        },
+        {
+          "status": "Ready",
+          "entered_at": "2026-05-29T10:00:00Z"
+        },
+        {
+          "status": "In Progress",
+          "entered_at": "2026-05-30T10:00:00Z"
+        }
+      ]
+    }
+  ]
+}

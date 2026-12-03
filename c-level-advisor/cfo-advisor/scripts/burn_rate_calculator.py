@@ -1,242 +1,246 @@
 #!/usr/bin/env python3
-"""
-Burn Rate Calculator - Models burn rate, runway, and cash-out scenarios.
+"""Burn Rate Calculator - gross/net burn, runway, what-if scenarios, 13-week cash forecast.
 
-Calculates gross burn, net burn, runway under multiple scenarios,
-and generates a 13-week cash flow forecast with action triggers.
+Reads a JSON file (positional or --input, '-' for stdin) and/or flags.
+Exit codes: 0 runway >= 12 months (or not burning), 1 runway below 12 months,
+2 unusable input (missing/empty/invalid fields).
 """
 
 import argparse
 import json
+import os
 import sys
-from datetime import datetime, timedelta
+from datetime import date, timedelta
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cfo_common import InputError, load_object, money, num, run  # noqa: E402
+
+DEMO = {
+    "cash_balance": 5200000, "monthly_revenue": 250000, "monthly_expenses": 600000,
+    "monthly_revenue_growth_pct": 5, "monthly_expense_growth_pct": 2,
+    "headcount": 35, "avg_fully_loaded_salary": 11000, "non_people_monthly": 215000,
+}
+# Runway levers are internal heuristics (company-stage dependent), not an external benchmark.
+TRIGGERS = [
+    (12, "Begin fundraising process"),
+    (9, "Hiring freeze on non-critical roles"),
+    (6, "Discretionary spend freeze + vendor renegotiation"),
+    (4, "Headcount reduction plan + bridge financing"),
+    (2, "Emergency cost reduction + wind-down planning"),
+]
+TARGET_RUNWAY = 18  # heuristic comfort target used for fix values
 
 
-def calculate_burn(data: dict) -> dict:
-    """Calculate burn metrics and runway scenarios."""
-    cash = data.get("cash_balance", 0)
-    monthly_revenue = data.get("monthly_revenue", 0)
-    monthly_expenses = data.get("monthly_expenses", 0)
-    revenue_growth_pct = data.get("monthly_revenue_growth_pct", 3)
-    expense_growth_pct = data.get("monthly_expense_growth_pct", 2)
-    headcount = data.get("headcount", 0)
-    avg_salary = data.get("avg_fully_loaded_salary", 0)
-    non_people_expenses = data.get("non_people_monthly", 0)
+def simulate(cash, rev, exp, rev_g, exp_g, cut_pct=0.0):
+    """Monthly simulation; returns fractional runway months or None when > 36."""
+    exp = exp * (1 - cut_pct / 100)
+    for m in range(1, 37):
+        rev *= 1 + rev_g / 100
+        exp *= 1 + exp_g / 100
+        burn = exp - rev
+        if cash - burn <= 0:
+            return (m - 1) + (cash / burn if burn > 0 else 0), exp - rev
+        cash -= burn
+    return None, exp - rev
 
-    # If detailed breakdown available, compute expenses
-    if headcount > 0 and avg_salary > 0:
-        people_cost = headcount * avg_salary
-        total_expenses = people_cost + non_people_expenses
-    else:
-        total_expenses = monthly_expenses
-        people_cost = total_expenses * 0.65  # typical SaaS split
 
-    gross_burn = total_expenses
-    net_burn = total_expenses - monthly_revenue
+def calculate(data):
+    cash = num(data, "cash_balance", required=True, minimum=0)
+    rev = num(data, "monthly_revenue", required=True, minimum=0)
+    exp = num(data, "monthly_expenses", minimum=0)
+    headcount = num(data, "headcount", minimum=0)
+    salary = num(data, "avg_fully_loaded_salary", minimum=0)
+    non_people = num(data, "non_people_monthly", minimum=0)
+    people = num(data, "people_cost_monthly", minimum=0)
+    rev_g = num(data, "monthly_revenue_growth_pct", minimum=-50, maximum=100)
+    exp_g = num(data, "monthly_expense_growth_pct", minimum=-50, maximum=100)
+    notes, assumptions = [], []
 
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "current_state": {
-            "cash_balance": cash,
-            "monthly_revenue": monthly_revenue,
-            "gross_burn": round(gross_burn),
-            "net_burn": round(net_burn),
-            "people_cost": round(people_cost),
-            "non_people_cost": round(total_expenses - people_cost),
-            "runway_months": round(cash / net_burn, 1) if net_burn > 0 else 999,
-            "gross_margin_pct": round((1 - (monthly_revenue * 0.25) / monthly_revenue) * 100, 1) if monthly_revenue > 0 else 0,
-        },
-        "scenarios": [],
-        "cash_forecast_13_week": [],
-        "action_triggers": [],
-        "preservation_levers": [],
+    derived = None
+    if headcount and salary and non_people is not None:
+        derived = headcount * salary + non_people
+        if people is None:
+            people = headcount * salary
+    if exp is None:
+        if derived is None:
+            raise InputError("need 'monthly_expenses', or 'headcount' + 'avg_fully_loaded_salary' + 'non_people_monthly'")
+        exp = derived
+        notes.append(f"expenses derived: {headcount:.0f} x {money(salary)} + {money(non_people)} = {money(exp)}")
+    elif derived is not None and abs(derived - exp) > 0.1 * exp:
+        notes.append(f"monthly_expenses {money(exp)} differs from headcount build {money(derived)} by >10%; used monthly_expenses")
+    if exp == 0 and rev == 0:
+        raise InputError("monthly_expenses and monthly_revenue are both 0; nothing to analyse")
+    if rev_g is None:
+        rev_g = 0.0
+        assumptions.append("monthly_revenue_growth_pct not given: assumed 0 (flat revenue)")
+    if exp_g is None:
+        exp_g = 0.0
+        assumptions.append("monthly_expense_growth_pct not given: assumed 0 (flat expenses)")
+    if people is not None and people > exp:
+        raise InputError("people cost exceeds total monthly expenses")
+
+    net = exp - rev
+    runway = cash / net if net > 0 else None
+    cs = {
+        "cash_balance": cash, "monthly_revenue": rev, "gross_burn": round(exp), "net_burn": round(net),
+        "people_cost": round(people) if people is not None else None,
+        "runway_months": round(runway, 1) if runway is not None else None,
+        "burning_cash": net > 0,
     }
 
-    # Scenario modeling
-    scenarios = [
-        {"name": "Current Trajectory", "rev_growth": revenue_growth_pct, "exp_growth": expense_growth_pct, "headcount_change": 0},
-        {"name": "Hiring Freeze", "rev_growth": revenue_growth_pct, "exp_growth": 0.5, "headcount_change": 0},
-        {"name": "10% Cost Cut", "rev_growth": revenue_growth_pct * 0.8, "exp_growth": -10, "headcount_change": -round(headcount * 0.1)},
-        {"name": "20% Cost Cut", "rev_growth": revenue_growth_pct * 0.6, "exp_growth": -20, "headcount_change": -round(headcount * 0.2)},
-        {"name": "Revenue Acceleration (+50%)", "rev_growth": revenue_growth_pct * 1.5, "exp_growth": expense_growth_pct * 1.2, "headcount_change": 0},
-    ]
-
-    for sc in scenarios:
-        sc_rev = monthly_revenue
-        sc_exp = total_expenses
-        sc_cash = cash
-        months = 0
-
-        # Apply one-time cuts
-        if sc["exp_growth"] < 0:
-            sc_exp = total_expenses * (1 + sc["exp_growth"] / 100)
-
-        while sc_cash > 0 and months < 36:
-            sc_rev *= (1 + sc["rev_growth"] / 100)
-            if sc["exp_growth"] >= 0:
-                sc_exp *= (1 + sc["exp_growth"] / 100)
-            sc_cash -= (sc_exp - sc_rev)
-            months += 1
-
-        scenario_result = {
-            "name": sc["name"],
-            "runway_months": months if sc_cash <= 0 else 36,
-            "monthly_net_burn_adjusted": round(sc_exp - sc_rev),
-            "headcount_change": sc["headcount_change"],
-            "cash_out_date": (datetime.now() + timedelta(days=months * 30)).strftime("%Y-%m-%d") if sc_cash <= 0 else "36+ months",
-            "runway_extension_vs_current": 0,
-        }
-        results["scenarios"].append(scenario_result)
-
-    # Calculate extension vs current
-    base_runway = results["scenarios"][0]["runway_months"]
-    for sc in results["scenarios"]:
-        sc["runway_extension_vs_current"] = sc["runway_months"] - base_runway
-
-    # 13-week cash flow forecast
-    weekly_revenue = monthly_revenue / 4.33
-    weekly_payroll = people_cost / 4.33
-    weekly_vendors = (total_expenses - people_cost) / 4.33
-    forecast_cash = cash
-
-    for week in range(1, 14):
-        inflow = weekly_revenue * (1 + revenue_growth_pct / 100 * week / 52)
-        # Payroll typically biweekly
-        payroll = weekly_payroll if week % 2 == 0 else weekly_payroll * 0.1
-        vendors = weekly_vendors
-        total_out = payroll + vendors
-        net = inflow - total_out
-        forecast_cash += net
-
-        results["cash_forecast_13_week"].append({
-            "week": week,
-            "date": (datetime.now() + timedelta(weeks=week)).strftime("%Y-%m-%d"),
-            "inflow": round(inflow),
-            "payroll": round(payroll),
-            "vendors": round(vendors),
-            "total_outflow": round(total_out),
-            "net": round(net),
-            "closing_cash": round(forecast_cash),
+    today = date.today()
+    scen_defs = [("Current trajectory", 0, rev_g, exp_g, 0), ("Hiring freeze (expense growth 0)", 0, rev_g, 0.0, 0),
+                 ("10% cost cut", 10, rev_g, exp_g, 0), ("20% cost cut", 20, rev_g, exp_g, 0)]
+    if rev_g > 0:
+        scen_defs.append(("Revenue growth x1.5", 0, rev_g * 1.5, exp_g, 0))
+    scenarios = []
+    for name, cut, rg, eg, _ in scen_defs:
+        months, final_net = simulate(cash, rev, exp, rg, eg, cut)
+        scenarios.append({
+            "name": name, "runway_months": round(months, 1) if months is not None else None,
+            "runway_label": f"{months:.1f}" if months is not None else ">36",
+            "cash_out_date": (today + timedelta(days=round(months * 30.4))).isoformat() if months is not None else ">36 months",
+            "net_burn_at_end": round(final_net),
         })
+    base = scenarios[0]["runway_months"]
+    for s in scenarios:
+        if s["runway_months"] is None or base is None:
+            s["extension_vs_current"] = None
+        else:
+            s["extension_vs_current"] = round(s["runway_months"] - base, 1)
 
-    # Action triggers
-    triggers = [
-        {"runway_threshold": 12, "action": "Begin fundraising process", "severity": "info"},
-        {"runway_threshold": 9, "action": "Hiring freeze on non-critical roles", "severity": "warning"},
-        {"runway_threshold": 6, "action": "Discretionary spend freeze + vendor renegotiation", "severity": "high"},
-        {"runway_threshold": 4, "action": "Headcount reduction plan + bridge financing", "severity": "critical"},
-        {"runway_threshold": 2, "action": "Emergency cost reduction + wind-down planning", "severity": "critical"},
-    ]
-    current_runway = results["current_state"]["runway_months"]
-    for t in triggers:
-        t["triggered"] = current_runway <= t["runway_threshold"]
-        results["action_triggers"].append(t)
+    forecast = []
+    c = cash
+    for w in range(1, 14):
+        f = w / 4.33
+        inflow = rev / 4.33 * (1 + rev_g / 100) ** f
+        out = exp / 4.33 * (1 + exp_g / 100) ** f
+        c += inflow - out
+        forecast.append({"week": w, "date": (today + timedelta(weeks=w)).isoformat(), "inflow": round(inflow),
+                         "outflow": round(out), "net": round(inflow - out), "closing_cash": round(c)})
 
-    # Preservation levers
-    results["preservation_levers"] = [
-        {"lever": "Hiring freeze", "monthly_savings": round(avg_salary * 2), "runway_impact_months": round(avg_salary * 2 * 12 / net_burn, 1) if net_burn > 0 else 0},
-        {"lever": "Vendor renegotiation (15%)", "monthly_savings": round(non_people_expenses * 0.15), "runway_impact_months": round(non_people_expenses * 0.15 * 12 / net_burn, 1) if net_burn > 0 else 0},
-        {"lever": "Discretionary cuts", "monthly_savings": round(total_expenses * 0.05), "runway_impact_months": round(total_expenses * 0.05 * 12 / net_burn, 1) if net_burn > 0 else 0},
-        {"lever": "10% headcount reduction", "monthly_savings": round(people_cost * 0.10), "runway_impact_months": round(people_cost * 0.10 * 12 / net_burn, 1) if net_burn > 0 else 0},
-        {"lever": "Payment term extension (Net-60)", "monthly_savings": round(non_people_expenses * 0.08), "runway_impact_months": round(non_people_expenses * 0.08 * 12 / net_burn, 1) if net_burn > 0 else 0},
-    ]
+    levers = []
+    if net > 0:
+        what_if = [("10% headcount reduction", people * 0.10 if people else None),
+                   ("15% vendor renegotiation", non_people * 0.15 if non_people else None),
+                   ("5% discretionary cut", exp * 0.05)]
+        for name, saving in what_if:
+            if saving:
+                levers.append({"lever": name, "monthly_savings": round(saving),
+                               "runway_added_months": round(cash / (net - saving) - cash / net, 1) if net > saving else None,
+                               "basis": "what-if percentage chosen as a heuristic, not a benchmark"})
 
-    return results
+    findings = []
+    if runway is not None and runway < TRIGGERS[0][0]:
+        fired = [t for t in TRIGGERS if runway <= t[0]]
+        need_burn = cash / TARGET_RUNWAY
+        cut = net - need_burn
+        findings.append({
+            "rule": "runway below 12 months (internal heuristic)",
+            "quote": f"runway {runway:.1f} months = {money(cash)} cash / {money(net)} net burn",
+            "threshold": "12 months to start fundraising; triggers fired: " + ", ".join(f"<= {t[0]} mo: {t[1]}" for t in fired),
+            "fix": f"cut net burn by {money(cut)}/month to {money(need_burn)}/month for {TARGET_RUNWAY} months of runway, "
+                   f"or raise at least {money(net * TARGET_RUNWAY - cash)} at current burn",
+        })
+        cut20 = scenarios[3]["runway_months"]
+        if cut20 is not None and cut20 < 12:
+            findings.append({
+                "rule": "cost cuts alone do not restore 12 months",
+                "quote": f"20% cost cut gives {cut20:.1f} months",
+                "threshold": "12 months",
+                "fix": "plan financing (bridge or round) alongside cuts; cuts alone will not cover the gap",
+            })
+    if not findings and net <= 0:
+        notes.append("monthly revenue covers expenses: not burning cash")
+
+    actions = [f["fix"] for f in findings][:3]
+    verdict = "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
+    return {
+        "verdict": verdict,
+        "read": {"fields_used": sorted(k for k in data if data[k] is not None)},
+        "assumptions": assumptions, "notes": notes,
+        "current_state": cs, "scenarios": scenarios,
+        "action_triggers": [{"runway_threshold": t, "action": a, "triggered": runway is not None and runway <= t}
+                            for t, a in TRIGGERS],
+        "preservation_levers": levers, "cash_forecast_13_week": forecast,
+        "findings": findings, "next_actions": actions,
+    }
 
 
-def format_text(results: dict) -> str:
-    """Format as human-readable report."""
-    cs = results["current_state"]
-    lines = [
-        "=" * 65,
-        "BURN RATE & RUNWAY ANALYSIS",
-        "=" * 65,
-        f"Date: {results['timestamp'][:10]}",
-        "",
-        "CURRENT STATE:",
-        f"  Cash Balance:    ${cs['cash_balance']:>12,.0f}",
-        f"  Monthly Revenue: ${cs['monthly_revenue']:>12,.0f}",
-        f"  Gross Burn:      ${cs['gross_burn']:>12,.0f}",
-        f"  Net Burn:        ${cs['net_burn']:>12,.0f}",
-        f"  Runway:          {cs['runway_months']:>12.1f} months",
-        f"  People Cost:     ${cs['people_cost']:>12,.0f} ({cs['people_cost']/cs['gross_burn']*100:.0f}% of burn)" if cs['gross_burn'] > 0 else "",
-        "",
-        "SCENARIO ANALYSIS:",
-        f"{'Scenario':<30} {'Runway':>8} {'Extension':>10} {'Cash-Out Date':>14}",
-        "-" * 65,
-    ]
-
-    for sc in results["scenarios"]:
-        ext = f"+{sc['runway_extension_vs_current']}" if sc["runway_extension_vs_current"] > 0 else str(sc["runway_extension_vs_current"])
-        lines.append(
-            f"{sc['name']:<30} {sc['runway_months']:>6} mo {ext:>9} mo {sc['cash_out_date']:>14}"
-        )
-
-    lines.extend(["", "ACTION TRIGGERS:"])
-    for t in results["action_triggers"]:
-        icon = "[!!]" if t["triggered"] else "[ ]"
-        lines.append(f"  {icon} At {t['runway_threshold']} months: {t['action']} [{t['severity'].upper()}]")
-
-    lines.extend(["", "CASH PRESERVATION LEVERS:"])
-    for lev in results["preservation_levers"]:
-        lines.append(
-            f"  {lev['lever']:<35} Saves ${lev['monthly_savings']:>8,.0f}/mo  (+{lev['runway_impact_months']:.1f} mo runway)"
-        )
-
-    lines.extend(["", "13-WEEK CASH FORECAST (summary):"])
-    forecast = results["cash_forecast_13_week"]
-    for week_data in [forecast[0], forecast[3], forecast[7], forecast[12]]:
-        lines.append(
-            f"  Week {week_data['week']:>2} ({week_data['date']}): "
-            f"In ${week_data['inflow']:>8,.0f}  Out ${week_data['total_outflow']:>8,.0f}  "
-            f"Balance ${week_data['closing_cash']:>10,.0f}"
-        )
-
-    lines.extend(["", "=" * 65])
-    return "\n".join(lines)
+def format_text(r, demo=False):
+    cs = r["current_state"]
+    L = ["BURN RATE & RUNWAY" + ("  [DEMO DATA]" if demo else ""), "=" * 60]
+    L += [f"Cash          {money(cs['cash_balance']):>14}", f"Revenue/mo    {money(cs['monthly_revenue']):>14}",
+          f"Gross burn    {money(cs['gross_burn']):>14}", f"Net burn      {money(cs['net_burn']):>14}"]
+    L.append("Runway        " + (f"{cs['runway_months']:>11.1f} mo" if cs["runway_months"] is not None else "   not burning"))
+    for a in r["assumptions"]:
+        L.append(f"Assumption: {a}")
+    for n in r["notes"]:
+        L.append(f"Note: {n}")
+    L += ["", "SCENARIOS (what-if, same inputs)", f"{'Scenario':<34}{'Runway':>9}{'vs now':>9}  Cash-out"]
+    for s in r["scenarios"]:
+        ext = "" if s["extension_vs_current"] is None else f"{s['extension_vs_current']:+.1f}"
+        L.append(f"{s['name']:<34}{s['runway_label']:>9}{ext:>9}  {s['cash_out_date']}")
+    L += ["", "ACTION TRIGGERS (internal heuristic)"]
+    for t in r["action_triggers"]:
+        L.append(f"  [{'!!' if t['triggered'] else '  '}] <= {t['runway_threshold']} months: {t['action']}")
+    if r["preservation_levers"]:
+        L += ["", "PRESERVATION LEVERS (what-if percentages)"]
+        for v in r["preservation_levers"]:
+            add = f"+{v['runway_added_months']} mo" if v["runway_added_months"] is not None else "covers the burn"
+            L.append(f"  {v['lever']:<28} saves {money(v['monthly_savings'])}/mo ({add})")
+    L += ["", "13-WEEK CASH (weeks 1, 4, 8, 13)"]
+    for w in (0, 3, 7, 12):
+        f = r["cash_forecast_13_week"][w]
+        L.append(f"  Week {f['week']:>2} {f['date']}: in {money(f['inflow'])}  out {money(f['outflow'])}  cash {money(f['closing_cash'])}")
+    if r["findings"]:
+        L += ["", "FINDINGS"]
+        for i, f in enumerate(r["findings"], 1):
+            L += [f"  {i}. {f['rule']}: {f['quote']} (threshold: {f['threshold']})", f"     Fix: {f['fix']}"]
+        L += ["", "NEXT ACTIONS"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    L += ["", r["verdict"]]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Calculate burn rate, runway, and scenarios")
-    parser.add_argument("--input", "-i", help="JSON file with financial data")
-    parser.add_argument("--cash", type=float, help="Current cash balance")
-    parser.add_argument("--revenue", type=float, help="Monthly revenue")
-    parser.add_argument("--expenses", type=float, help="Monthly expenses")
-    parser.add_argument("--headcount", type=int, help="Current headcount")
-    parser.add_argument("--avg-salary", type=float, help="Average fully-loaded monthly salary")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    if args.input:
-        with open(args.input) as f:
-            data = json.load(f)
-    elif args.cash:
-        data = {
-            "cash_balance": args.cash,
-            "monthly_revenue": args.revenue or 0,
-            "monthly_expenses": args.expenses or 0,
-            "headcount": args.headcount or 0,
-            "avg_fully_loaded_salary": args.avg_salary or 12000,
-            "non_people_monthly": (args.expenses or 0) * 0.35,
-        }
+    p = argparse.ArgumentParser(description="Burn rate, runway, what-if scenarios and 13-week cash forecast")
+    p.add_argument("input", nargs="?", help="JSON file ('-' for stdin)")
+    p.add_argument("--input", "-i", dest="input_opt", help="JSON file (same as positional)")
+    p.add_argument("--cash", type=float, help="cash balance")
+    p.add_argument("--revenue", type=float, help="monthly revenue")
+    p.add_argument("--expenses", type=float, help="monthly expenses")
+    p.add_argument("--headcount", type=float, help="headcount")
+    p.add_argument("--avg-salary", type=float, help="average fully-loaded MONTHLY salary")
+    p.add_argument("--non-people", type=float, help="monthly non-people expenses")
+    p.add_argument("--revenue-growth", type=float, help="monthly revenue growth %%")
+    p.add_argument("--expense-growth", type=float, help="monthly expense growth %%")
+    p.add_argument("--demo", action="store_true", help="run on built-in sample data (labelled DEMO DATA)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    path = a.input_opt or a.input
+    flags = {"cash_balance": a.cash, "monthly_revenue": a.revenue, "monthly_expenses": a.expenses,
+             "headcount": a.headcount, "avg_fully_loaded_salary": a.avg_salary, "non_people_monthly": a.non_people,
+             "monthly_revenue_growth_pct": a.revenue_growth, "monthly_expense_growth_pct": a.expense_growth}
+    flags = {k: v for k, v in flags.items() if v is not None}
+    if a.demo:
+        data = dict(DEMO)
+    elif path:
+        data = load_object(path)
+    elif flags:
+        data = {}
     else:
-        data = {
-            "cash_balance": 5200000,
-            "monthly_revenue": 250000,
-            "monthly_expenses": 600000,
-            "monthly_revenue_growth_pct": 5,
-            "monthly_expense_growth_pct": 2,
-            "headcount": 35,
-            "avg_fully_loaded_salary": 11000,
-            "non_people_monthly": 215000,
-        }
-
-    results = calculate_burn(data)
-    if args.json:
-        print(json.dumps(results, indent=2))
+        raise InputError("no input: give a JSON file, flags (--cash --revenue --expenses), or --demo")
+    data.update(flags)
+    r = calculate(data)
+    if a.json or a.format == "json":
+        if a.demo:
+            r["demo"] = True
+        print(json.dumps(r, indent=2))
     else:
-        print(format_text(results))
+        print(format_text(r, a.demo))
+    return 1 if r["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    run(main)

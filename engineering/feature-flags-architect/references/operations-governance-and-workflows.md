@@ -144,14 +144,14 @@ See [flag-debt-and-cleanup.md](flag-debt-and-cleanup.md) for the full cleanup ru
 3. **Add the kill switch flag** as type `ops`, defaults to feature-on.
 4. **Wrap the dependency call** in a single function gated by the flag.
 5. **Add the fallback path** — what happens when the flag is off. Test it.
-6. **Generate the runbook** with `scripts/kill_switch_runbook.py --flag <name> --feature <name>`.
+6. **Generate the runbook** with `scripts/kill_switch_runbook.py --flag <name> --feature <name> --dependency <dep> --owner-team <team> --oncall <rotation> --flag-console-url <url>`.
 7. **Page oncall** — register the runbook in your incident response wiki.
 8. **Test it in staging** — flip the flag, verify fallback works.
 9. **Add alerting** — when the flag is flipped to off in prod, page the team.
 
 ### Workflow: Audit flag debt before a code-freeze / migration
 
-1. **Run** `scripts/flag_audit.py --path . --format json > flags.json`.
+1. **Run** `scripts/flag_audit.py --path . --flag-export <export.json> --format json > flags.json`.
 2. **Triage** — read the output, classify each flag (still ramping / 100% / 0% / unreferenced).
 3. **Identify zero-risk removals** — unreferenced flags + flags at 100% for > 90 days.
 4. **Open cleanup PRs** in batches of 5-10 flags. Each PR removes the flag, the gated branch, and the now-dead alternate branch.
@@ -187,6 +187,6 @@ See [flag-debt-and-cleanup.md](flag-debt-and-cleanup.md) for the full cleanup ru
 |--------|-------|--------|
 | `scripts/flag_audit.py` | Codebase path, optional flag-system export JSON | List of flag references, age, classification, recommended action. JSON or markdown. |
 | `scripts/rollout_simulator.py` | Total user count, target metric, ramp profile name | Per-step blast radius, time-to-detect estimate, recommended ramp schedule |
-| `scripts/kill_switch_runbook.py` | Flag name, feature description, dependency name, oncall rotation | Markdown runbook with default state, flip procedure, validation, escalation |
+| `scripts/kill_switch_runbook.py` | Flag name, feature, dependency, owner team, oncall rotation, console URL | Markdown runbook with default state, flip procedure, validation, escalation |
 
 All scripts: standard library only, argparse CLI, both JSON and human-readable output. Run `--help` on any for full usage.

@@ -92,19 +92,19 @@ Running the RICE prioritizer on sample features shows:
 ```bash
 # Create a CSV with your features
 # Columns: name,reach,impact,confidence,effort
-python rice_prioritizer.py your_features.csv
+python3 rice_prioritizer.py your_features.csv
 
 # Get a quarterly roadmap
-python rice_prioritizer.py your_features.csv --capacity 15
+python3 rice_prioritizer.py your_features.csv --capacity 15
 ```
 
 2. **Analyze User Interviews**:
 ```bash
 # Extract insights from transcripts
-python customer_interview_analyzer.py interview.txt
+python3 customer_interview_analyzer.py interview.txt
 
 # Get JSON for aggregation
-python customer_interview_analyzer.py interview.txt json
+python3 customer_interview_analyzer.py interview.txt json
 ```
 
 3. **Create PRDs**:

@@ -1,0 +1,76 @@
+{
+  "project_name": "Employee wellbeing scoring",
+  "version": "1.0",
+  "date": "2026-11-02",
+  "controller": {
+    "name": "Praxis Beispiel GmbH",
+    "contact": "datenschutz@praxis-beispiel.example",
+    "dpo_contact": "dpo@praxis-beispiel.example"
+  },
+  "processing_activity": {
+    "description": "Score staff health risk from wearable data",
+    "purposes": [
+      "Appointment reminders"
+    ],
+    "legal_basis": "legitimate_interests",
+    "legal_basis_justification": "",
+    "necessity_justification": ""
+  },
+  "data_subjects": {
+    "categories": [
+      "patients"
+    ],
+    "estimated_number": "about 4,000",
+    "vulnerable_groups": true,
+    "vulnerable_groups_details": "patients"
+  },
+  "personal_data": {
+    "categories": [
+      "name",
+      "phone number",
+      "appointment time"
+    ],
+    "special_categories": [
+      "health (implied by practice)"
+    ],
+    "special_category_condition": "",
+    "source": "Booking form",
+    "retention_period": ""
+  },
+  "processing_operations": {
+    "collection_method": "Online booking form",
+    "storage_location": "EU data centre (Frankfurt)",
+    "access_controls": "",
+    "automated_decisions": true,
+    "profiling": true,
+    "human_review": false
+  },
+  "data_recipients": {
+    "internal": [
+      "reception staff"
+    ],
+    "external_processors": [
+      "SMS gateway provider"
+    ],
+    "processor_agreements_in_place": false,
+    "third_countries": [
+      "United States"
+    ],
+    "transfer_mechanism": ""
+  },
+  "dpia_triggers": [
+    "sensitive_data"
+  ],
+  "identified_risks": [
+    {
+      "description": "Employer discloses score to line managers",
+      "likelihood": "high",
+      "severity": "high",
+      "mitigation": "",
+      "residual_risk": "high"
+    }
+  ],
+  "mitigations_planned": [
+    "Quarterly review of the opt-in log"
+  ]
+}

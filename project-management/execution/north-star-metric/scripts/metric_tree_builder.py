@@ -6,10 +6,16 @@ anti-metrics, and counter-metrics. Emits the spec as a Mermaid `graph TD`
 diagram, structured JSON, formatted Markdown, Confluence storage format,
 Notion-compatible Markdown, or Linear-flavored Markdown.
 
+Before rendering it checks the spec (baselines, targets, formula vs. inputs,
+leading indicators, guardrail thresholds) and reports findings.
+
 Usage:
-    python metric_tree_builder.py --demo --format mermaid
-    python metric_tree_builder.py --input nsm_spec.json --format markdown
-    python metric_tree_builder.py --input nsm_spec.json --format json --output spec.json
+    python3 metric_tree_builder.py --input nsm_spec.json                  # report + markdown
+    python3 metric_tree_builder.py --input nsm_spec.json --format mermaid # artifact only
+    python3 metric_tree_builder.py --input nsm_spec.json --format json    # report as JSON
+    python3 metric_tree_builder.py --demo                                 # labelled DEMO DATA
+
+Exit codes: 0 spec is sound, 1 findings, 2 unusable input.
 
 Standard library only. No external dependencies.
 """
@@ -323,12 +329,12 @@ def fmt_linear(spec: dict[str, Any]) -> str:
             out.append(f"  - lead: {lead}")
 
     out.append("")
-    out.append("**Anti-metrics:** ~~High~~")
+    out.append("**Anti-metrics:**")
     for am in anti:
         out.append(f"- {am.get('name','')} -- {am.get('threshold','')}")
 
     out.append("")
-    out.append("**Counter-metrics:** ~~Medium~~")
+    out.append("**Counter-metrics:**")
     for cm in counter:
         out.append(f"- {cm.get('name','')} -- {cm.get('threshold','')}")
 
@@ -346,58 +352,152 @@ FORMATTERS = {
 
 
 # ============================================================
+# Checks
+# ============================================================
+
+NUM_RE = re.compile(r"\d")
+TOLERANCE = 0.05  # heuristic: inputs reproduce the NSM within 5%
+
+
+def _num(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _f(rule: str, where: str, quote: str, fix: str) -> dict[str, str]:
+    return {"rule": rule, "where": where, "quote": quote, "fix": fix}
+
+
+def _check_metric(label: str, m: dict[str, Any], findings: list[dict[str, str]]) -> None:
+    name = m.get("name") or "(unnamed)"
+    cur, tgt = m.get("current"), m.get("target")
+    if cur is None:
+        findings.append(_f("no-baseline", label, f'"{name}" has no current value',
+                           f'add "current": <today\'s value> (and the last 4 quarters of trend) to {label}'))
+    elif not _num(cur):
+        findings.append(_f("bad-value", label, f'current = {cur!r}', f'make "current" a number on {label}'))
+    if tgt is None:
+        findings.append(_f("no-target", label, f'"{name}" has no target',
+                           f'add "target": <number> to {label}'))
+    elif not _num(tgt):
+        findings.append(_f("bad-value", label, f'target = {tgt!r}', f'make "target" a number on {label}'))
+    if _num(cur) and _num(tgt) and cur == tgt:
+        findings.append(_f("flat-target", label, f'current = target = {cur}',
+                           f'set a target different from the baseline on {label}'))
+
+
+def check_spec(spec: dict[str, Any]) -> list[dict[str, str]]:
+    """Findings ordered by impact (heuristic rules, see SKILL.md)."""
+    findings: list[dict[str, str]] = []
+    nsm = spec["nsm"]
+    inputs = spec["inputs"]
+
+    if not nsm.get("name"):
+        findings.append(_f("no-name", "nsm", "nsm has no name", 'add "name": a customer-value metric'))
+    if not nsm.get("formula"):
+        findings.append(_f("no-formula", "nsm", "nsm has no formula",
+                           'add "formula": e.g. "WAA * publisher rate" that ties the inputs to the NSM'))
+    _check_metric("nsm", nsm, findings)
+    if not nsm.get("due"):
+        findings.append(_f("no-due", "nsm", "nsm has no due date", 'add "due": "YYYY-MM-DD"'))
+
+    n = len(inputs)
+    if n < 2 or n > 5:
+        findings.append(_f("input-count", "inputs", f"{n} input metric(s)",
+                           "use 3-5 inputs (2 is tolerated); a tree of 1 is not a decomposition, more than 5 is a dashboard"))
+
+    for i, inp in enumerate(inputs, 1):
+        label = f"inputs[{i}]"
+        _check_metric(label, inp, findings)
+        if not inp.get("formula_role"):
+            findings.append(_f("no-formula-role", label, f'"{inp["name"]}" has no formula_role',
+                               f'add "formula_role": the symbol this input has in the NSM formula'))
+        leads = inp.get("leading_indicators") or []
+        if not isinstance(leads, list) or not leads:
+            findings.append(_f("no-leading-indicator", label, f'"{inp["name"]}" has no leading indicators',
+                               f"add 2-3 signals that move days before {inp['name']!r} (e.g. day-1 sessions)"))
+        else:
+            for lead in leads:
+                text = lead.get("name", "") if isinstance(lead, dict) else str(lead)
+                if text.strip().lower() == str(inp["name"]).strip().lower():
+                    findings.append(_f("lagging-indicator", label, f'indicator "{text}" repeats the input',
+                                       "replace it with an earlier signal and state how far ahead it moves"))
+
+    curs = [m.get("current") for m in inputs]
+    if _num(nsm.get("current")) and nsm["current"] != 0 and all(_num(c) for c in curs):
+        prod = 1.0
+        for c in curs:
+            prod *= c
+        total = sum(curs)
+        best = min((prod, total), key=lambda x: abs(x - nsm["current"]))
+        if abs(best - nsm["current"]) / abs(nsm["current"]) > TOLERANCE:
+            findings.append(_f("formula-mismatch", "nsm",
+                               f"NSM current {_fmt_value(nsm['current'])}; inputs multiply to {_fmt_value(round(prod, 2))}, add to {_fmt_value(round(total, 2))}",
+                               "correct the NSM or input baselines until the formula reproduces the NSM within 5% (heuristic), or state the funnel/ratio formula explicitly"))
+
+    for key, label in (("anti_metrics", "anti-metric"), ("counter_metrics", "counter-metric")):
+        items = spec.get(key) or []
+        if not items:
+            findings.append(_f(f"no-{label}", key, f"no {label}s",
+                               f'add at least one {label} with a numeric threshold, e.g. "must stay below 4.0%"'))
+        for k, it in enumerate(items, 1):
+            thr = str(it.get("threshold", "")) if isinstance(it, dict) else ""
+            if not NUM_RE.search(thr):
+                nm = it.get("name", "(unnamed)") if isinstance(it, dict) else str(it)
+                findings.append(_f("no-threshold", f"{key}[{k}]", f'"{nm}" threshold = {thr!r}',
+                                   'give a numeric threshold, e.g. "must stay below 4.0%"'))
+    return findings
+
+
+# ============================================================
 # CLI
 # ============================================================
 
+RENDERS = [k for k in FORMATTERS if k != "json"]
 
-def _validate(spec: dict[str, Any]) -> list[str]:
+
+def _validate(spec: Any) -> list[str]:
     errs: list[str] = []
     if not isinstance(spec, dict):
-        return ["Spec must be a JSON object"]
-    if "nsm" not in spec or not isinstance(spec["nsm"], dict):
-        errs.append("Missing or invalid 'nsm' object")
-    if "inputs" not in spec or not isinstance(spec["inputs"], list):
-        errs.append("Missing or invalid 'inputs' array")
+        return ["spec must be a JSON object with 'nsm' and 'inputs'"]
+    if not isinstance(spec.get("nsm"), dict) or not spec["nsm"]:
+        errs.append("missing or empty 'nsm' object")
+    inputs = spec.get("inputs")
+    if not isinstance(inputs, list) or not inputs:
+        errs.append("missing or empty 'inputs' list")
     else:
-        for i, inp in enumerate(spec["inputs"], 1):
-            if not isinstance(inp, dict) or "name" not in inp:
-                errs.append(f"Input #{i} missing 'name'")
+        for i, inp in enumerate(inputs, 1):
+            if not isinstance(inp, dict) or not str(inp.get("name", "")).strip():
+                errs.append(f"input #{i} has no 'name'")
+    for key in ("anti_metrics", "counter_metrics"):
+        v = spec.get(key)
+        if v is not None and (not isinstance(v, list) or not all(isinstance(x, dict) for x in v)):
+            errs.append(f"'{key}' must be a list of objects")
     return errs
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(
-        description=(
-            "Render an NSM spec as Mermaid tree / Markdown / JSON / "
-            "Confluence / Notion / Linear."
-        ),
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=(
-            "Examples:\n"
-            "  python metric_tree_builder.py --demo --format mermaid\n"
-            "  python metric_tree_builder.py --input nsm.json --format markdown\n"
-            "  python metric_tree_builder.py --demo --format json "
-            "--output spec.json\n"
-        ),
+        description="Check an NSM spec and render it (Mermaid / Markdown / Confluence / Notion / Linear).",
+        epilog="Exit codes: 0 sound, 1 findings, 2 unusable input.",
     )
     g = p.add_mutually_exclusive_group(required=True)
-    g.add_argument("--input", help="Path to JSON NSM spec file")
-    g.add_argument("--demo", action="store_true", help="Use built-in demo NSM")
-    p.add_argument(
-        "--format",
-        choices=list(FORMATTERS.keys()),
-        default="mermaid",
-        help="Output format (default: mermaid)",
-    )
-    p.add_argument("--output", help="Write to file instead of stdout")
+    g.add_argument("--input", help="path to the JSON NSM spec")
+    g.add_argument("--demo", action="store_true", help="use the built-in example spec (output labelled DEMO DATA)")
+    p.add_argument("--format", choices=["text", "json"] + RENDERS, default="text",
+                   help="text (report + artifact), json (report as JSON), or one renderer for the bare artifact (default text)")
+    p.add_argument("--render", choices=RENDERS, default="markdown",
+                   help="artifact renderer used with --format text|json (default markdown)")
+    p.add_argument("--json", dest="json_alias", action="store_true", help="alias for --format json")
+    p.add_argument("--output", help="write to file instead of stdout")
     return p.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    fmt = "json" if args.json_alias else args.format
 
     if args.demo:
-        spec = DEMO_SPEC
+        spec: Any = DEMO_SPEC
     else:
         try:
             with open(args.input, "r", encoding="utf-8") as f:
@@ -405,27 +505,54 @@ def main(argv: list[str] | None = None) -> int:
         except OSError as e:
             print(f"ERROR: cannot read {args.input}: {e.strerror or e}", file=sys.stderr)
             return 2
-        except json.JSONDecodeError as e:
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
             print(f"ERROR: invalid JSON in {args.input}: {e}", file=sys.stderr)
             return 2
 
     errs = _validate(spec)
     if errs:
-        for e in errs:
-            print(f"ERROR: {e}", file=sys.stderr)
+        print("ERROR: unusable spec: " + "; ".join(errs), file=sys.stderr)
         return 2
 
-    rendered = FORMATTERS[args.format](spec)
-    if args.output:
-        with open(args.output, "w", encoding="utf-8") as f:
-            f.write(rendered)
-            if not rendered.endswith("\n"):
-                f.write("\n")
+    findings = check_spec(spec)
+    n_in = len(spec["inputs"])
+    n_lead = sum(len(i.get("leading_indicators") or []) for i in spec["inputs"])
+    n_guard = len(spec.get("anti_metrics") or []) + len(spec.get("counter_metrics") or [])
+    read = f"read: 1 NSM, {n_in} inputs, {n_lead} leading indicators, {n_guard} guardrails"
+    verdict = "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
+    demo = "DEMO DATA (built-in example, not your input)\n" if args.demo else ""
+
+    if fmt in RENDERS:
+        out = demo + FORMATTERS[fmt](spec)
+        if findings:
+            for f in findings:
+                print(f"- [{f['rule']}] {f['where']}: {f['quote']} -> {f['fix']}", file=sys.stderr)
+        print(verdict, file=sys.stderr)
     else:
-        sys.stdout.write(rendered)
-        if not rendered.endswith("\n"):
-            sys.stdout.write("\n")
-    return 0
+        artifact = demo + FORMATTERS[args.render](spec)
+        if fmt == "json":
+            out = json.dumps({"schema": SCHEMA, "verdict": verdict, "demo": bool(args.demo), "read": read,
+                              "findings": findings, "next_actions": [f["fix"] for f in findings[:3]],
+                              "artifact_format": args.render, "artifact": artifact, "data": spec}, indent=2)
+        else:
+            lines = [demo.rstrip(), verdict, read] if demo else [verdict, read]
+            for f in findings:
+                lines.append(f"- [{f['rule']}] {f['where']}: {f['quote']}\n    fix: {f['fix']}")
+            if findings:
+                lines.append("Next actions (ranked):")
+                lines += [f"  {i}. {f['fix']}" for i, f in enumerate(findings[:3], 1)]
+            out = "\n".join(lines) + "\n\n" + artifact
+
+    if args.output:
+        try:
+            with open(args.output, "w", encoding="utf-8") as fh:
+                fh.write(out if out.endswith("\n") else out + "\n")
+        except OSError as e:
+            print(f"ERROR: cannot write {args.output}: {e.strerror or e}", file=sys.stderr)
+            return 2
+    else:
+        sys.stdout.write(out if out.endswith("\n") else out + "\n")
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":

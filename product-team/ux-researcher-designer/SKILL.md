@@ -1,9 +1,11 @@
 ---
 name: ux-researcher-designer
 description: >
-  UX research and design toolkit covering persona generation, journey mapping,
-  usability testing, and research synthesis. Use for user research, persona
-  creation, journey mapping, or design validation.
+  UX research toolkit: builds personas only from the interview and survey rows
+  you supply (every attribute cites its rows, gaps are marked "no evidence"),
+  plus journey mapping, usability-test planning and research synthesis methods.
+  Use when turning research data into personas, checking whether a persona is
+  backed by evidence, or planning journey maps and usability tests.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -71,42 +73,33 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 **Steps:**
 
-1. **Prepare user data**
+1. **Prepare research rows** (JSON or CSV, one row per interview or survey response)
 
-   Required format (JSON):
    ```json
-   [
-     {
-       "user_id": "user_1",
-       "age": 32,
-       "usage_frequency": "daily",
-       "features_used": ["dashboard", "reports", "export"],
-       "primary_device": "desktop",
-       "usage_context": "work",
-       "tech_proficiency": 7,
-       "pain_points": ["slow loading", "confusing UI"]
-     }
-   ]
+   {"participants": [
+     {"id": "INT-01", "source": "interview", "segment": "bedside nurses", "age": 58,
+      "occupation": "ward nurse", "primary_device": "tablet", "usage_frequency": "daily",
+      "goals": ["log medication rounds"], "pain_points": ["small tap targets"],
+      "quotes": ["I'm wearing gloves and the buttons are tiny."]}
+   ]}
    ```
+   In CSV, separate list items with `;`. See `assets/sample_research.json`.
 
 2. **Run persona generator**
    ```bash
-   # Human-readable output
-   python scripts/persona_generator.py
-
-   # JSON output for integration
-   python scripts/persona_generator.py json
+   python3 scripts/persona_generator.py assets/sample_research.json --segment-by segment
+   python3 scripts/persona_generator.py assets/sample_research.json --segment-by segment --format json
    ```
 
-3. **Review generated components**
+3. **Review the evidence, not just the card**
 
-   | Component | What to Check |
-   |-----------|---------------|
-   | Archetype | Does it match the data patterns? |
-   | Demographics | Are they derived from actual data? |
-   | Goals | Are they specific and actionable? |
-   | Frustrations | Do they include frequency counts? |
-   | Design implications | Can designers act on these? |
+   | Check | What to look for |
+   |-------|------------------|
+   | Evidence rows | Every attribute lists the row ids behind it |
+   | "no evidence" | Attributes you never asked about. Ask next round; do not fill in |
+   | Single-source | Attributes resting on one row are hypotheses |
+   | Too broad | Age spread over 25 years or no majority value: split with `--segment-by` |
+   | Design implications | Each cites the rows it rests on |
 
 4. **Validate persona**
 
@@ -118,50 +111,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### Proto-Persona Canvas (Lightweight Alternative)
 
-When you lack research data but need a hypothesis-driven persona to align the team, use a proto-persona canvas. Proto-personas are assumption tools -- not validated truth -- meant to be tested and refined.
-
-**Use when:** Starting a new initiative with no research budget, aligning a cross-functional team quickly, or creating a testable hypothesis about your user.
-
-**Proto-Persona Canvas Template:**
-
-```markdown
-### [Alliterative Name] (e.g., "Careful Carlos")
-
-**Bio & Demographics:**
-- Age, geography, social status, career stage
-- Online presence, leisure activities, partner status
-
-**Quotes** (what they say, feel, think):
-- "[Direct quote capturing their perspective]"
-- "[Quote revealing frustration or aspiration]"
-
-**Pains:**
-- [Pain related to the problem space]
-- [Pain related to current workarounds]
-
-**What They're Trying to Accomplish:**
-- [Observable behavior 1]
-- [Observable behavior 2]
-
-**Goals** (wants, needs, dreams):
-- [Short-term goal]
-- [Long-term aspiration]
-
-**Attitudes & Influences:**
-- Decision Making Authority: [Can they buy/adopt your solution?]
-- Decision Influencers: [Who influences their decisions?]
-- Beliefs & Attitudes: [What beliefs impact their choices?]
-
-**Assumptions to Validate:**
-- [Top assumption that must be true for this persona to be viable]
-- [Second assumption]
-- [Third assumption]
-```
-
-**Next steps after proto-persona:**
-1. Generate interview questions to validate assumptions (Recommended)
-2. Generate an anti-persona to define scope boundaries
-3. Convert into a one-page stakeholder brief
+No research data yet? A proto-persona is an assumption tool to align the team, not validated truth. The canvas template and next steps live in `references/persona-methodology.md` (section "Proto-Persona Canvas"). Do not run `persona_generator.py` on invented rows: it will cite them as evidence.
 
 ---
 
@@ -359,69 +309,50 @@ When you lack research data but need a hypothesis-driven persona to align the te
 
 ### persona_generator.py
 
-Generates data-driven personas from user research data.
-
-| Argument | Values | Default | Description |
-|----------|--------|---------|-------------|
-| format | (none), json | (none) | Output format |
-
-**Sample Output:**
+Builds one persona per segment from your research rows. Nothing comes from templates: no archetypes,
+no invented names, no default frustrations. Each attribute shows the value, how many rows support it,
+and the row ids. Missing attributes print as `no evidence`.
 
 ```
-============================================================
-PERSONA: Alex the Power User
-============================================================
-
-📝 A daily user who primarily uses the product for work purposes
-
-Archetype: Power User
-Quote: "I need tools that can keep up with my workflow"
-
-👤 Demographics:
-  • Age Range: 25-34
-  • Location Type: Urban
-  • Tech Proficiency: Advanced
-
-🎯 Goals & Needs:
-  • Complete tasks efficiently
-  • Automate workflows
-  • Access advanced features
-
-😤 Frustrations:
-  • Slow loading times (14/20 users)
-  • No keyboard shortcuts
-  • Limited API access
-
-💡 Design Implications:
-  → Optimize for speed and efficiency
-  → Provide keyboard shortcuts and power features
-  → Expose API and automation capabilities
-
-📈 Data: Based on 45 users
-    Confidence: High
+python3 scripts/persona_generator.py INPUT [--segment-by FIELD] [--min-rows N] [--format text|json]
 ```
 
-**Archetypes Generated:**
+| Argument | Default | Description |
+|----------|---------|-------------|
+| `INPUT` | required | `.json` (`{"participants": [...]}` or a list) or `.csv` |
+| `--segment-by` | none (one persona) | Field to split on, e.g. `segment`, `occupation` |
+| `--min-rows` | 5 | Rows a persona needs before it is trusted (internal heuristic) |
+| `--format` | text | `text` or `json`; `--json` is an alias |
 
-| Archetype | Signals | Design Focus |
-|-----------|---------|--------------|
-| power_user | Daily use, 10+ features | Efficiency, customization |
-| casual_user | Weekly use, 3-5 features | Simplicity, guidance |
-| business_user | Work context, team use | Collaboration, reporting |
-| mobile_first | Mobile primary | Touch, offline, speed |
+Recognised fields: `id`, `source`, `segment`, `age`, `occupation`, `location`, `usage_frequency`,
+`primary_device`, `usage_context`, `tech_proficiency` (1-10 or beginner/intermediate/advanced),
+`goals`, `pain_points`, `motivations`, `features_used`, `quotes`. Other fields are reported as not used.
 
-**Output Components:**
+**Real output (excerpt):**
 
-| Component | Description |
-|-----------|-------------|
-| demographics | Age range, location, occupation, tech level |
-| psychographics | Motivations, values, attitudes, lifestyle |
-| behaviors | Usage patterns, feature preferences |
-| needs_and_goals | Primary, secondary, functional, emotional |
-| frustrations | Pain points with evidence |
-| scenarios | Contextual usage stories |
-| design_implications | Actionable recommendations |
-| data_points | Sample size, confidence level |
+```
+$ python3 scripts/persona_generator.py assets/sample_research.json --segment-by segment
+PASS  personas: 2 from 11 research rows, segmented by segment
+
+## Persona: segment=bedside nurses (6 rows: INT-01, INT-02, INT-03, SRV-14, SRV-22, SRV-31; sources: interview 3, survey 3)
+| Attribute | Value (rows supporting) | Evidence rows |
+| age | median 59 (range 55-64) [6] | INT-01, INT-02, INT-03, SRV-14, SRV-22, SRV-31 |
+| location | no majority: suburban (3), urban (3) [3 of 6] | INT-01, SRV-14, SRV-31 |
+| pain_points | small tap targets (5); logs out mid-round (4) | INT-01, INT-02, SRV-14, SRV-22, SRV-31, INT-03 |
+Design implications (from rows above):
+- Fix "small tap targets" first: raised by 5 of 6 rows (INT-01, INT-02, SRV-14, SRV-22, SRV-31).
+```
+
+A single 70-year-old nurse row produces a persona with age 70 and occupation nurse cited to that row,
+eight attributes marked `no evidence`, and a small-sample finding (exit 1).
+
+**Exit codes**
+
+| Code | Meaning |
+|------|---------|
+| 0 | Every persona has evidence for every attribute, at least `--min-rows` rows, no single-source or too-broad attributes |
+| 1 | Findings: small sample, `no evidence` attributes, single-source attributes, segment too broad |
+| 2 | Unusable input: missing or empty file, `{}`, wrong shape, no recognised field. One line on stderr starting `BLOCKED:` |
 
 ---
 
@@ -439,11 +370,13 @@ Quote: "I need tools that can keep up with my workflow"
 
 ### Persona Confidence Levels
 
-| Sample Size | Confidence | Use Case |
-|-------------|------------|----------|
-| 5-10 users | Low | Exploratory |
-| 11-30 users | Medium | Directional |
-| 31+ users | High | Production |
+Internal heuristic, not a published standard. The generator flags any persona under `--min-rows` (default 5).
+
+| Rows per persona | Confidence | Use Case |
+|------------------|------------|----------|
+| 5-10 | Low | Exploratory |
+| 11-30 | Medium | Directional |
+| 31+ | High | Production |
 
 ### Usability Issue Severity
 
@@ -512,51 +445,16 @@ Detailed reference guides in `references/`:
 
 ---
 
-## Tool Reference
-
-### persona_generator.py
-
-Generates data-driven personas from user research data, classifying users into archetypes with demographics, psychographics, behaviors, goals, frustrations, and design implications.
-
-| Argument | Type | Default | Description |
-|----------|------|---------|-------------|
-| `format` | positional | (none) | Add `json` for JSON output; omit for human-readable |
-
-**Archetypes supported:** power_user, casual_user, business_user, mobile_first
-
-**Output components:** name, archetype, tagline, quote, demographics, psychographics, behaviors, needs_and_goals, frustrations, scenarios, data_points, design_implications
-
-```bash
-python scripts/persona_generator.py           # Human-readable formatted output
-python scripts/persona_generator.py json      # JSON for programmatic use
-```
-
-**Data input format (customize in script):**
-```json
-[{
-  "user_id": "user_1",
-  "age": 32,
-  "usage_frequency": "daily",
-  "features_used": ["dashboard", "reports", "export"],
-  "primary_device": "desktop",
-  "usage_context": "work",
-  "tech_proficiency": 7,
-  "pain_points": ["slow loading", "confusing UI"]
-}]
-```
-
----
-
 ## Troubleshooting
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| Persona confidence level is "Low" | Fewer than 20 users in sample data | Collect more data points; combine quantitative analytics with qualitative interviews |
-| All users classified as same archetype | Insufficient variation in input data | Ensure data includes diverse usage frequencies, devices, and contexts |
-| Frustrations are generic (fallback defaults) | Not enough pain_points in user data | Enrich user data with pain_points from interviews and support tickets |
-| Design implications too vague | Patterns don't strongly differentiate | Add more behavioral signals (features_used, session duration, task completion) |
+| `small_sample` finding | Fewer than `--min-rows` rows in a segment | Recruit more participants in that segment, then re-run |
+| Many attributes say "no evidence" | The field was never asked or recorded | Add the question to the next interview guide or survey; do not fill it in |
+| `too_broad` finding | One persona blends groups (age spread >25 years, no majority value) | Re-run with `--segment-by` on the field named in the finding |
+| No design implications printed | No pain point, goal or device is shared by 2+ rows | Code pain points and goals with consistent wording across rows |
 | Journey map has flat emotion curve | All stages scored similarly | Re-evaluate with actual user data; conduct contextual interviews per stage |
-| Usability test sample too small | Fewer than 5 participants | 5 participants find ~85% of usability issues; recruit to minimum 5 |
+| Usability test sample too small | Fewer than 5 participants | Recruit at least 5 per user group (a commonly cited usability-testing heuristic, not a guarantee of coverage) |
 | Research synthesis has no clear patterns | Data not coded consistently | Use consistent tagging scheme (GOAL, PAIN, BEHAVIOR, CONTEXT, QUOTE) |
 
 ---
@@ -567,7 +465,7 @@ python scripts/persona_generator.py json      # JSON for programmatic use
 |-----------|--------|----------------|
 | Persona validity | Validated by 3+ real users ("sounds like me") | Post-creation validation interviews |
 | Persona coverage | All key segments represented | Count of personas vs identified user segments |
-| Data confidence level | "High" (31+ users) | persona_generator data_points.confidence_level |
+| Persona evidence | persona_generator exits 0 (no "no evidence", single-source or small-sample findings) | `python3 scripts/persona_generator.py data.json --segment-by segment` |
 | Research cadence | 5-8 interviews per segment per quarter | Count of completed research sessions |
 | Insight-to-action rate | >70% of findings result in design changes | Track findings through to implementation |
 | Usability issue resolution | All critical/major issues fixed before release | Issue severity tracking |
@@ -579,7 +477,7 @@ python scripts/persona_generator.py json      # JSON for programmatic use
 
 **In scope:**
 - Data-driven persona generation from user research
-- Archetype classification (power, casual, business, mobile-first)
+- Evidence audit of personas (row citations, gaps, single-source attributes)
 - User journey mapping frameworks
 - Usability test planning and scoring
 - Research synthesis and coding methodology
@@ -601,7 +499,7 @@ python scripts/persona_generator.py json      # JSON for programmatic use
 
 | Tool / Platform | Integration Method | Use Case |
 |-----------------|-------------------|----------|
-| Dovetail / Condens | Export research data, import persona JSON | Centralize research insights |
+| Research repository export | Export coded rows as CSV/JSON, run the generator | Personas cited to repository row ids |
 | Figma / Miro | Paste persona output as design artifact | Reference personas during design work |
 | Notion / Confluence | Human-readable output | Document and share personas with team |
 | product-manager-toolkit | Persona pain points inform RICE scoring | Connect user needs to feature prioritization |

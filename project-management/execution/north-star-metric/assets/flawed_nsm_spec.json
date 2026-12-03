@@ -1,0 +1,8 @@
+{
+  "nsm": {"name": "Revenue", "target": 5000000},
+  "inputs": [
+    {"name": "Marketing launches", "current": 4, "target": 8, "leading_indicators": ["Marketing launches"]},
+    {"name": "NPS", "current": 31, "target": 45}
+  ],
+  "anti_metrics": [{"name": "Churn", "threshold": "keep it low"}]
+}

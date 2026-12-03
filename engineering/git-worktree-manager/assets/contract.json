@@ -1,0 +1,317 @@
+{
+  "schema": 1,
+  "library": [],
+  "runs": [
+    {
+      "tool": "scripts/make_sample_repo.py",
+      "args": [
+        "--out-dir",
+        "fixtures/sound",
+        "--scenario",
+        "sound"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/make_sample_repo.py",
+      "args": [
+        "--out-dir",
+        "fixtures/flawed",
+        "--scenario",
+        "flawed"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/make_sample_repo.py",
+      "args": [
+        "--out-dir",
+        "fixtures/sound",
+        "--scenario",
+        "sound"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/worktree_validator.py",
+      "args": [
+        "--repo",
+        "fixtures/sound/repo"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/worktree_validator.py",
+      "args": [
+        "--repo",
+        "fixtures/flawed/repo"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/worktree_validator.py",
+      "args": [
+        "--repo",
+        "assets/malformed_repo.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/worktree_validator.py",
+      "args": [
+        "--repo",
+        "fixtures/flawed/repo",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/worktree_validator.py",
+      "args": [
+        "--repo",
+        "fixtures/sound/repo",
+        "--checks",
+        "bogus"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/worktree_manager.py",
+      "args": [
+        "list",
+        "--repo",
+        "fixtures/sound/repo"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/worktree_manager.py",
+      "args": [
+        "list",
+        "--repo",
+        "fixtures/flawed/repo"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/worktree_manager.py",
+      "args": [
+        "list",
+        "--repo",
+        "assets/malformed_repo.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/worktree_manager.py",
+      "args": [
+        "list",
+        "--repo",
+        "fixtures/flawed/repo",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/worktree_manager.py",
+      "args": [
+        "cleanup",
+        "--dry-run",
+        "--repo",
+        "fixtures/sound/repo"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/worktree_manager.py",
+      "args": [
+        "cleanup",
+        "--dry-run",
+        "--repo",
+        "fixtures/flawed/repo"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/worktree_manager.py",
+      "args": [
+        "create",
+        "feat/new",
+        "--repo",
+        "fixtures/sound/repo",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/worktree_manager.py",
+      "args": [
+        "create",
+        "feat/new",
+        "--repo",
+        "fixtures/sound/repo"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/worktree_manager.py",
+      "args": [
+        "remove",
+        "fixtures/sound/wt-new",
+        "--repo",
+        "fixtures/sound/repo"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/worktree_manager.py",
+      "args": [
+        "remove",
+        "fixtures/sound/repo",
+        "--repo",
+        "fixtures/sound/repo"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/worktree_manager.py",
+      "args": [
+        "cleanup",
+        "--repo",
+        "fixtures/flawed/repo"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/port_allocator.py",
+      "args": [
+        "status",
+        "--repo",
+        "fixtures/sound/repo"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/port_allocator.py",
+      "args": [
+        "status",
+        "--repo",
+        "fixtures/flawed/repo"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/port_allocator.py",
+      "args": [
+        "status",
+        "--repo",
+        "assets/malformed_repo.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/port_allocator.py",
+      "args": [
+        "status",
+        "--repo",
+        "fixtures/flawed/repo",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/port_allocator.py",
+      "args": [
+        "assign",
+        "wt-new",
+        "--branch",
+        "feat/new",
+        "--repo",
+        "fixtures/sound/repo",
+        "--index",
+        "40"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/port_allocator.py",
+      "args": [
+        "assign",
+        "wt-new",
+        "--repo",
+        "fixtures/sound/repo"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/port_allocator.py",
+      "args": [
+        "check",
+        "--port",
+        "59999",
+        "--repo",
+        "fixtures/sound/repo"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/port_allocator.py",
+      "args": [
+        "check",
+        "--port",
+        "3010",
+        "--repo",
+        "fixtures/sound/repo"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/port_allocator.py",
+      "args": [
+        "check",
+        "--port",
+        "abc",
+        "--repo",
+        "fixtures/sound/repo"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/port_allocator.py",
+      "args": [
+        "release",
+        "wt-new",
+        "--repo",
+        "fixtures/sound/repo"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/port_allocator.py",
+      "args": [
+        "sync",
+        "--dry-run",
+        "--repo",
+        "fixtures/flawed/repo"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/port_allocator.py",
+      "args": [
+        "sync",
+        "--repo",
+        "fixtures/flawed/repo"
+      ],
+      "exit": 0
+    }
+  ]
+}

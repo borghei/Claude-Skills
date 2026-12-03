@@ -1,0 +1,6 @@
+{"triggers": [
+ {"id": "feature_gate_reports", "type": "feature_gate", "timing": "on_click", "cooldown_days": 7, "max_per_month": 3, "max_per_session": 1,
+  "has_escape_hatch": true, "fires_before_activation": false, "fires_during_active_task": false, "decline_text": "Not now"},
+ {"id": "trial_day_13", "type": "trial_expiration", "timing": "session_start", "cooldown_days": 3, "max_per_month": 2, "max_per_session": 1,
+  "has_escape_hatch": true, "fires_before_activation": false, "fires_during_active_task": false, "decline_text": "Maybe later"}
+]}

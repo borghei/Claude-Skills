@@ -1,0 +1,227 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/coverage_analyzer.py",
+    "scripts/fixture_generator.py",
+    "scripts/format_detector.py",
+    "scripts/framework_adapter.py",
+    "scripts/metrics_calculator.py",
+    "scripts/output_formatter.py",
+    "scripts/tdd_workflow.py",
+    "scripts/test_generator.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "coverage",
+        "assets/sample_coverage_report.lcov",
+        "--threshold",
+        "80"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "coverage",
+        "assets/sample_coverage_gaps.lcov",
+        "--threshold",
+        "80"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "coverage",
+        "assets/malformed_coverage.lcov"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "coverage",
+        "assets/sample_coverage_gaps.lcov",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "generate",
+        "assets/sample_input_python.json",
+        "--module",
+        "discount"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "generate",
+        "assets/malformed_input.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "generate",
+        "assets/sample_input_python.json",
+        "--module",
+        "discount",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "quality",
+        "assets/sound_tests.py"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "quality",
+        "assets/flawed_tests.py"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "quality",
+        "assets/malformed_tests.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "quality",
+        "assets/flawed_tests.py",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "phase",
+        "red",
+        "--test",
+        "assets/sample_jest_test.ts",
+        "--status",
+        "failed"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "phase",
+        "red",
+        "--test",
+        "assets/malformed_tests.txt",
+        "--status",
+        "failed"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "phase",
+        "red"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "phase",
+        "red",
+        "--test",
+        "assets/sample_jest_test.ts",
+        "--status",
+        "failed",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "fixtures",
+        "assets/sample_fixture_spec.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "fixtures",
+        "assets/malformed_input.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "fixtures",
+        "assets/sample_fixture_spec.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "convert",
+        "assets/sample_jest_test.ts",
+        "--to",
+        "pytest"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "convert",
+        "assets/malformed_tests.txt",
+        "--to",
+        "pytest"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/tdd.py",
+      "args": [
+        "convert",
+        "assets/sample_jest_test.ts",
+        "--to",
+        "pytest",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

@@ -8,14 +8,14 @@ Run these from the skill folder. Each command works on the sample inputs in `ass
 
 ```bash
 # Size an A/B test: per-arm sample size, power and duration
-python scripts/experiment_designer.py --baseline 0.10 --mde 0.02 --daily-traffic 5000
-python scripts/experiment_designer.py --input assets/experiment_design.json --output results/
+python3 scripts/experiment_designer.py --baseline 0.10 --mde 0.02 --daily-traffic 5000
+python3 scripts/experiment_designer.py --input assets/experiment_design.json --output results/
 
 # Profile a dataset and draft a feature plan
-python scripts/feature_engineering_pipeline.py --input assets/customers_sample.csv --target churned --output features/
+python3 scripts/feature_engineering_pipeline.py --input assets/customers_sample.csv --target churned --output features/
 
 # Compare saved model predictions and check them against thresholds
-python scripts/model_evaluation_suite.py --input assets/predictions_sample.csv --folds 5 --config assets/eval_thresholds.json
+python3 scripts/model_evaluation_suite.py --input assets/predictions_sample.csv --folds 5 --config assets/eval_thresholds.json
 ```
 
 A rerun into an `--output` folder that already holds the report stops with an error unless you add `--force`. Full flags and example output for each tool are in [ds-operations.md](ds-operations.md).
@@ -36,7 +36,7 @@ For a single statistical test, use inline Python (scipy, statsmodels) as in Work
 ## Workflow 1: Design and Analyze an A/B Test
 
 1. **Define hypothesis** -- State the null and alternative hypotheses. Identify the primary metric (e.g., conversion rate, revenue per user).
-2. **Calculate sample size** -- `python scripts/experiment_designer.py --baseline 0.05 --mde 0.10 --mde-type relative --daily-traffic 20000`
+2. **Calculate sample size** -- `python3 scripts/experiment_designer.py --baseline 0.05 --mde 0.10 --mde-type relative --daily-traffic 20000`
    - Specify minimum detectable effect (MDE), significance level (`--alpha`, default 0.05), and power (`--power`, default 0.80). Use `--metric mean --std-dev ...` for a revenue-style metric and `--variants 3` or more for multi-arm tests (alpha is Bonferroni-adjusted).
    - Example: for baseline conversion 5% and a 10% relative lift the tool returns 31,234 users per variant. With three arms the per-arm figure rises to 37,824.
    - Act on its warnings: an underpowered design, a test longer than 28 days, or one shorter than a full week.
@@ -60,7 +60,7 @@ For a single statistical test, use inline Python (scipy, statsmodels) as in Work
 
 ## Workflow 2: Build a Feature Engineering Pipeline
 
-1. **Profile raw data** -- `python scripts/feature_engineering_pipeline.py --input data.csv --target <target> --output features/`
+1. **Profile raw data** -- `python3 scripts/feature_engineering_pipeline.py --input data.csv --target <target> --output features/`
    - Reports type, null rate, cardinality, quantiles and skew per column, highly correlated numeric pairs, and each feature's association with the target. `features/feature_plan.json` holds a keep/transform/drop decision per column.
 2. **Generate candidate features:**
    - Temporal: day-of-week, hour, recency, frequency, monetary (RFM)
@@ -86,7 +86,7 @@ For a single statistical test, use inline Python (scipy, statsmodels) as in Work
    print(classification_report(y_test, y_pred))
    print(f"AUC-ROC: {roc_auc_score(y_test, y_prob):.4f}")
    ```
-   To compare candidates without sklearn, save one prediction column per model next to the actuals and run `python scripts/model_evaluation_suite.py --input test_predictions.csv --target actual --folds 5 --config thresholds.json`. It reports the metrics side by side, the fold spread of the primary metric, and a READY or NOT READY verdict per model against the thresholds.
+   To compare candidates without sklearn, save one prediction column per model next to the actuals and run `python3 scripts/model_evaluation_suite.py --input test_predictions.csv --target actual --folds 5 --config thresholds.json`. It reports the metrics side by side, the fold spread of the primary metric, and a READY or NOT READY verdict per model against the thresholds.
 5. **Validate** -- Check calibration (predicted probabilities match observed rates; the evaluation suite's Brier score is a single-number check). Evaluate fairness metrics across protected groups. Confirm no overfitting (train vs test gap <5%).
 
 ## Workflow 4: Deploy a Model to Production
@@ -137,8 +137,8 @@ python -m black src/
 python -m pylint src/
 
 # Training
-python scripts/train.py --config prod.yaml
-python scripts/evaluate.py --model best.pth
+python3 scripts/train.py --config prod.yaml
+python3 scripts/evaluate.py --model best.pth
 
 # Deployment
 docker build -t service:v1 .
@@ -147,5 +147,5 @@ helm upgrade service ./charts/
 
 # Monitoring
 kubectl logs -f deployment/service
-python scripts/health_check.py
+python3 scripts/health_check.py
 ```

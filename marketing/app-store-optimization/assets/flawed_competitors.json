@@ -1,0 +1,16 @@
+{
+  "category": "Productivity",
+  "platform": "apple",
+  "your_app": {
+    "app_name": "TaskFlow",
+    "title": "TaskFlow",
+    "description": "A simple app for your tasks. Try it.",
+    "rating": 3.9,
+    "ratings_count": 240
+  },
+  "competitors": [
+    {"app_name": "ListPilot", "title": "ListPilot: Task Planner", "description": "Plan tasks with your team.\n\nKEY FEATURES\n• Shared lists that sync instantly across phone, tablet and web\n• Reminders by time and by location\n• Calendar view with drag-and-drop rescheduling\n• Recurring tasks with flexible schedules\n• Natural-language quick add\n\nWHY TEAMS SWITCH\nListPilot replaces scattered chat threads and spreadsheets with one list everyone trusts. Assign owners, set due dates and see progress without a status meeting. Works offline and syncs when you reconnect.\n\nDownload today and plan your first project in under five minutes.", "rating": 4.6, "ratings_count": 12000},
+    {"app_name": "DoneDeck", "title": "DoneDeck - Lists & Planner", "description": "Lists for everything, from groceries to quarterly goals.\n\nFEATURES\n• Shared lists for family and colleagues\n• Planner view that shows the week ahead\n• Templates for packing, shopping and onboarding\n• Widgets for your home screen\n• Dark mode and custom themes\n\nWHAT USERS SAY\nPeople use DoneDeck to keep households and small teams in step. Every list can be shared with a link, and changes appear for everyone at once. Get organised in minutes and stay organised all year.", "rating": 4.5, "ratings_count": 6400},
+    {"app_name": "Tickr", "title": "Tickr Task Lists & Planner", "description": "Fast task lists.\n• Quick add\n• Widgets", "rating": 4.4}
+  ]
+}

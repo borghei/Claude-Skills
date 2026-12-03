@@ -1,8 +1,11 @@
 ---
 name: data-breach-response
 description: >
-  Data breach incident response with ENISA severity scoring, notification
-  timelines, and compliance tracking. Use for breach assessment and response.
+  Scores a personal data breach with the ENISA severity formula, lists the
+  notification duties for the regimes you name, and tracks GDPR/NIS2/PCI deadlines
+  with met/late/expired status. Use when a breach has just been discovered, when you
+  must decide whether to notify the supervisory authority or data subjects, or when
+  you need a timestamped response log from the moment of awareness (T0).
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -50,70 +53,52 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
+Both tools exit `0` (nothing needs action), `1` (findings: notification due, deadline expired, met late or inside its urgent window) or `2` (unusable input: bad value, bad date, unreadable or non-timeline file; one-line message on stderr). Both accept `--format text|json` (`--json` is an alias), and `--now <ISO time>` for reproducible runs.
+
 ### Breach Severity Calculator
 
-Calculates ENISA breach severity score from breach parameters. Determines notification obligations based on severity verdict.
+Scores SE = (DPC x EI) + CB, names the band, lists duties for the regimes you pass in `--regimes` (default `gdpr`; also `ccpa`, `hipaa`, `pci`, `nis2`), and with `--t0` computes which deadlines are open or expired. Each finding quotes the score or deadline and gives the fix. Output ends with `PASS` or `FIX n finding(s)` and a paste-ready breach register entry.
 
 ```bash
-# Calculate severity from parameters
-python scripts/breach_severity_calculator.py \
-  --dpc 3 --ei 0.75 \
-  --confidentiality 0.5 --integrity 0.25 --availability 0 \
-  --malicious
-
-# JSON output
-python scripts/breach_severity_calculator.py \
-  --dpc 2 --ei 0.5 --confidentiality 0.5 --json
-
-# With T0 timestamp for countdown
-python scripts/breach_severity_calculator.py \
-  --dpc 3 --ei 1.0 --confidentiality 0.5 \
-  --t0 "2026-04-10T08:00:00" --json
-
-# Generate input template
-python scripts/breach_severity_calculator.py --template
+python3 scripts/breach_severity_calculator.py --dpc 3 --ei 0.75 --confidentiality 0.5 --malicious \
+  --t0 2026-04-10T08:00:00 --now 2026-04-10T20:00:00 --regimes gdpr,pci
+python3 scripts/breach_severity_calculator.py --input assets/flawed_breach.json --format json
+python3 scripts/breach_severity_calculator.py --template > breach.json   # fill dpc/ei, then --input breach.json
 ```
 
-**Output includes:**
-- ENISA severity score (SE)
-- Severity verdict: LOW / MEDIUM / HIGH / VERY HIGH
-- Notification obligations (SA, data subjects, public)
-- Time remaining for GDPR 72h notification from T0
+Real output (excerpt):
+
+```
+Read: DPC 3, EI 0.75, regimes gdpr, pci, T0 2026-04-10T08:00:00
+SE = (3 x 0.75) + 1.0 = 3.25
+Verdict: HIGH
+Deadlines:
+  [OK] GDPR Art. 33 SA notification (72h): due 2026-04-13T08:00:00 (60.0h)
+  [OK] PCI card-brand notice (24h, contract term): due 2026-04-11T08:00:00 (12.0h)
+Findings:
+  1. [severity-band] SE = (3 x 0.75) + 1.0 = 3.25 (rule: MEDIUM >= 2, HIGH >= 3, VERY HIGH >= 4 (ENISA 2013))
+     Fix: Notify the supervisory authority within 72h of T0; notify data subjects without undue delay
+FIX 1 finding(s): severity HIGH
+```
+
+Limits: ENISA bands are a scoring aid, not the legal test. A LOW score still needs a reasoned entry in the breach register (Art. 33(5)). The PCI 24h figure is a typical contract term (heuristic): check your merchant agreement. Only the regimes you list are assessed; nothing is assumed.
 
 ---
 
 ### Breach Timeline Tracker
 
-Tracks breach response timeline from T0 (moment of awareness). Records events, monitors deadlines, and generates status dashboards.
+Keeps a JSON record from T0. Deadlines you track (`--applies`, default `gdpr_72h_sa`; others: `nis2_24h_ew`, `nis2_72h`, `pci_24h`, `dpa_24h`, `dpa_48h`) are MET, MET LATE, OPEN, URGENT or EXPIRED, judged against the notifications you record with `notify`. Checklist items are ticked only when you pass `--item C1..C14` to `event` (no keyword guessing).
 
 ```bash
-# Initialize a new breach timeline
-python scripts/breach_timeline_tracker.py init \
-  --breach-id "BR-2026-001" --t0 "2026-04-10T08:00:00" \
-  --description "Unauthorized database access" \
-  --output breach_timeline.json
-
-# Record an event
-python scripts/breach_timeline_tracker.py event \
-  --timeline breach_timeline.json \
-  --action "Containment team activated" --category containment
-
-# View status dashboard
-python scripts/breach_timeline_tracker.py status --timeline breach_timeline.json
-
-# Check deadlines
-python scripts/breach_timeline_tracker.py deadlines --timeline breach_timeline.json
-
-# JSON status output
-python scripts/breach_timeline_tracker.py status --timeline breach_timeline.json --json
+python3 scripts/breach_timeline_tracker.py init --breach-id BR-2026-001 --t0 2026-04-10T08:00:00 \
+  --description "Unauthorized database access" --applies gdpr_72h_sa,pci_24h --output breach.json
+python3 scripts/breach_timeline_tracker.py event --timeline breach.json --action "Access revoked" --category containment --item C3
+python3 scripts/breach_timeline_tracker.py notify --timeline breach.json --deadline gdpr_72h_sa --at 2026-04-11T16:00:00
+python3 scripts/breach_timeline_tracker.py status --timeline breach.json
+python3 scripts/breach_timeline_tracker.py deadlines --timeline breach.json --format json
 ```
 
-**Tracks:**
-- GDPR 72-hour SA notification deadline
-- DPA contractual deadlines (24h / 48h processor notification)
-- NIS2 24-hour early warning and 72-hour notification
-- Completed vs. pending response actions
-- Time elapsed and time remaining per deadline
+`init` refuses to overwrite an existing file unless `--force`. `status` prints a markdown timeline table as the artifact.
 
 ---
 
@@ -324,27 +309,26 @@ Quick reference for notification obligations per regulation and severity.
 
 ### breach_severity_calculator.py
 
-Calculates ENISA breach severity score and determines notification obligations.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--dpc <1-4>` | Yes | Data Processing Context: 1=Simple demographic, 2=Behavioral/financial, 3=Sensitive personal, 4=Special category/highly sensitive |
-| `--ei <0.25-1.0>` | Yes | Ease of Identification: 0.25=Negligible, 0.5=Limited, 0.75=Significant, 1.0=Maximum |
-| `--confidentiality <0/0.25/0.5>` | No | Confidentiality loss score (default 0) |
-| `--integrity <0/0.25/0.5>` | No | Integrity loss score (default 0) |
-| `--availability <0/0.25/0.5>` | No | Availability loss score (default 0) |
-| `--malicious` | No | Flag for malicious intent (adds +0.5 to CB) |
-| `--t0 <ISO datetime>` | No | T0 timestamp for deadline calculation |
-| `--template` | No | Generate input template |
-| `--json` | No | Output in JSON format |
+| Flag | Description |
+|------|-------------|
+| `--input <file>` | JSON with the `--template` keys; flags override it |
+| `--dpc <1-4>` | Required (flag or file). 1 demographic, 2 behavioral/financial, 3 sensitive, 4 special category |
+| `--ei <0.25/0.5/0.75/1.0>` | Required (flag or file). Ease of identification |
+| `--confidentiality`, `--integrity`, `--availability <0/0.25/0.5>` | Loss scores, omitted means 0 |
+| `--malicious` | Adds 0.5 to CB |
+| `--t0 <ISO>` | Moment of awareness; enables deadline status |
+| `--regimes <list>` | `gdpr,ccpa,hipaa,pci,nis2` (default `gdpr`) |
+| `--now <ISO>` | Override current time |
+| `--template` | Print an input template, exit 0 |
+| `--format text\|json`, `--json` | Output format |
 
 ### breach_timeline_tracker.py
 
-Tracks breach response timeline, events, and regulatory deadlines.
+| Subcommand | Arguments |
+|------------|-----------|
+| `init` | `--breach-id`, `--t0`, `--description` required; `--applies`, `--output`, `--force` |
+| `event` | `--timeline`, `--action`, `--category` required; `--item C#`, `--at` |
+| `notify` | `--timeline`, `--deadline` required; `--at`, `--note` |
+| `status`, `deadlines` | `--timeline` required; `--now` |
 
-| Subcommand | Description |
-|------------|-------------|
-| `init` | Initialize breach timeline (`--breach-id`, `--t0`, `--description` required, `--output` optional) |
-| `event` | Record event (`--timeline`, `--action`, `--category` required) |
-| `status` | View status dashboard (`--timeline` required, `--json` optional) |
-| `deadlines` | Check deadline status (`--timeline` required, `--json` optional) |
+Samples for every command are in `assets/` (`sound_*`, `flawed_*`, `malformed_*`); `assets/contract.json` lists the runs.

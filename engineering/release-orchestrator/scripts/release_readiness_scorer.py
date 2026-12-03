@@ -65,7 +65,7 @@ CATEGORY_BLOCKER_THRESHOLD = 40
 
 @dataclass
 class CategoryScore:
-    """Score for a single category."""
+    """Score for a single category (weights are an internal heuristic)."""
     name: str
     display_name: str
     score: float  # 0-100
@@ -74,16 +74,17 @@ class CategoryScore:
     checks: Dict[str, Any] = field(default_factory=dict)
     recommendations: List[str] = field(default_factory=list)
     is_blocker: bool = False
+    missing: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict:
         return {
             "name": self.name,
             "display_name": self.display_name,
-            "score": round(self.score, 1),
+            "score": None if self.missing else round(self.score, 1),
             "weight": self.weight,
-            "weighted_score": round(self.weighted_score, 1),
             "checks": self.checks,
-            "recommendations": self.recommendations,
+            "missing": self.missing,
+            "fixes": self.recommendations,
             "is_blocker": self.is_blocker,
         }
 
@@ -93,22 +94,26 @@ class ReadinessReport:
     """Complete readiness assessment."""
     version: Optional[str]
     timestamp: str
-    overall_score: float
-    decision: str  # GO, CONDITIONAL, NO-GO
+    overall_score: Optional[float]  # None when input is incomplete
+    decision: str  # GO, CONDITIONAL, NO-GO, INCOMPLETE
     categories: List[CategoryScore]
     blockers: List[str]
     recommendations: List[str]
     has_category_blocker: bool
+    findings: List[Dict[str, Any]] = field(default_factory=list)
+    missing: List[str] = field(default_factory=list)
+    fields_read: int = 0
 
     def to_dict(self) -> Dict:
         return {
             "version": self.version,
-            "timestamp": self.timestamp,
-            "overall_score": round(self.overall_score, 1),
             "decision": self.decision,
-            "has_category_blocker": self.has_category_blocker,
+            "overall_score": None if self.overall_score is None else round(self.overall_score, 1),
+            "score_note": "weights and penalties are an internal heuristic; hard gates decide NO-GO",
+            "fields_read": self.fields_read,
+            "missing": self.missing,
             "blockers": self.blockers,
-            "recommendations": self.recommendations,
+            "findings": self.findings,
             "categories": [c.to_dict() for c in self.categories],
         }
 
@@ -123,354 +128,227 @@ class TrendEntry:
 
 
 # ---------------------------------------------------------------------------
-# Scoring functions per category
+# Input model: every field is required unless noted; absent fields are
+# reported as missing and never scored as clean.
 # ---------------------------------------------------------------------------
 
-def score_tests(data: Dict) -> CategoryScore:
-    """Score the Tests category (25% weight)."""
-    checks: Dict[str, Any] = {}
-    recommendations: List[str] = []
-    score = 100.0
+NUM, BOOL = "number", "boolean"
 
-    # Test pass rate
-    total_tests = data.get("total_tests", 0)
-    passed_tests = data.get("passed_tests", 0)
-    if total_tests > 0:
-        pass_rate = (passed_tests / total_tests) * 100
-        checks["pass_rate"] = f"{pass_rate:.1f}%"
-        if pass_rate < 100:
-            score -= (100 - pass_rate) * 2  # Heavy penalty for failures
-            recommendations.append(f"Fix {total_tests - passed_tests} failing test(s)")
-    else:
-        checks["pass_rate"] = "No tests found"
-        score -= 50
-        recommendations.append("Add test suite to the project")
-
-    # Coverage
-    coverage = data.get("coverage_percent", None)
-    if coverage is not None:
-        checks["coverage"] = f"{coverage}%"
-        if coverage < 80:
-            score -= (80 - coverage) * 0.5
-            recommendations.append(f"Increase test coverage from {coverage}% to 80%+")
-    else:
-        checks["coverage"] = "Not measured"
-        score -= 15
-        recommendations.append("Configure code coverage reporting")
-
-    # Flaky tests
-    flaky_count = data.get("flaky_tests", 0)
-    checks["flaky_tests"] = flaky_count
-    if flaky_count > 0:
-        score -= flaky_count * 5
-        recommendations.append(f"Investigate {flaky_count} flaky test(s)")
-
-    # Coverage delta
-    coverage_delta = data.get("coverage_delta", None)
-    if coverage_delta is not None:
-        checks["coverage_delta"] = f"{coverage_delta:+.1f}%"
-        if coverage_delta < -2:
-            score -= abs(coverage_delta) * 2
-            recommendations.append(f"Coverage dropped by {abs(coverage_delta):.1f}% since last release")
-
-    score = max(0, min(100, score))
-    weight = CATEGORY_WEIGHTS["tests"]
-
-    return CategoryScore(
-        name="tests",
-        display_name="Tests",
-        score=score,
-        weight=weight,
-        weighted_score=score * weight,
-        checks=checks,
-        recommendations=recommendations,
-        is_blocker=score < CATEGORY_BLOCKER_THRESHOLD,
-    )
+# category -> {field: (type, required)}
+SCHEMA: Dict[str, Dict[str, Tuple[str, bool]]] = {
+    "tests": {"total_tests": (NUM, True), "passed_tests": (NUM, True),
+              "coverage_percent": (NUM, True), "flaky_tests": (NUM, True),
+              "coverage_delta": (NUM, False)},
+    "code_quality": {"lint_errors": (NUM, True), "type_errors": (NUM, True),
+                     "complexity_violations": (NUM, True), "duplication_percent": (NUM, True),
+                     "dead_code_count": (NUM, True)},
+    "documentation": {"readme_updated": (BOOL, True), "api_docs_current": (BOOL, True),
+                      "changelog_generated": (BOOL, True), "migration_guide": (BOOL, True)},
+    "security": {"secrets_found": (NUM, True), "critical_cves": (NUM, True),
+                 "high_cves": (NUM, True), "medium_cves": (NUM, True), "sast_clean": (BOOL, True)},
+    "breaking_changes": {"breaking_changes_count": (NUM, True),
+                         "breaking_changes_documented": (BOOL, False),
+                         "migration_path_provided": (BOOL, False),
+                         "deprecation_notice_given": (BOOL, False)},
+    "dependencies": {"lock_files_consistent": (BOOL, True), "yanked_packages": (NUM, True),
+                     "major_upgrades_pending": (NUM, True), "major_upgrades_reviewed": (BOOL, False),
+                     "outdated_dependencies": (NUM, True)},
+    "rollback_plan": {"rollback_documented": (BOOL, True), "db_migration_reversible": (BOOL, True),
+                      "feature_flags_in_place": (BOOL, True), "monitoring_configured": (BOOL, True)},
+}
 
 
-def score_code_quality(data: Dict) -> CategoryScore:
-    """Score the Code Quality category (20% weight)."""
-    checks: Dict[str, Any] = {}
-    recommendations: List[str] = []
-    score = 100.0
-
-    # Lint errors
-    lint_errors = data.get("lint_errors", 0)
-    checks["lint_errors"] = lint_errors
-    if lint_errors > 0:
-        score -= min(lint_errors * 3, 40)
-        recommendations.append(f"Fix {lint_errors} lint error(s)")
-
-    # Type errors
-    type_errors = data.get("type_errors", 0)
-    checks["type_errors"] = type_errors
-    if type_errors > 0:
-        score -= min(type_errors * 5, 30)
-        recommendations.append(f"Fix {type_errors} type error(s)")
-
-    # Complexity violations
-    complexity_violations = data.get("complexity_violations", 0)
-    checks["complexity_violations"] = complexity_violations
-    if complexity_violations > 0:
-        score -= min(complexity_violations * 4, 25)
-        recommendations.append(f"Refactor {complexity_violations} function(s) with high cyclomatic complexity")
-
-    # Code duplication
-    duplication_percent = data.get("duplication_percent", 0)
-    checks["duplication"] = f"{duplication_percent}%"
-    if duplication_percent > 5:
-        score -= min((duplication_percent - 5) * 2, 20)
-        recommendations.append(f"Reduce code duplication from {duplication_percent}% to under 5%")
-
-    # Dead code
-    dead_code_count = data.get("dead_code_count", 0)
-    checks["dead_code"] = dead_code_count
-    if dead_code_count > 0:
-        score -= min(dead_code_count * 2, 15)
-        recommendations.append(f"Remove {dead_code_count} dead code instance(s)")
-
-    score = max(0, min(100, score))
-    weight = CATEGORY_WEIGHTS["code_quality"]
-
-    return CategoryScore(
-        name="code_quality",
-        display_name="Code Quality",
-        score=score,
-        weight=weight,
-        weighted_score=score * weight,
-        checks=checks,
-        recommendations=recommendations,
-        is_blocker=score < CATEGORY_BLOCKER_THRESHOLD,
-    )
+class InputError(Exception):
+    """Unusable input (exit 2)."""
 
 
-def score_documentation(data: Dict) -> CategoryScore:
-    """Score the Documentation category (15% weight)."""
-    checks: Dict[str, Any] = {}
-    recommendations: List[str] = []
-    score = 100.0
-
-    checklist = {
-        "readme_updated": ("README updated", 20),
-        "api_docs_current": ("API docs current", 25),
-        "changelog_generated": ("Changelog generated", 30),
-        "migration_guide": ("Migration guide present", 25),
-    }
-
-    for key, (label, penalty) in checklist.items():
-        value = data.get(key, False)
-        checks[key] = value
-        if not value:
-            score -= penalty
-            recommendations.append(f"{label}")
-
-    score = max(0, min(100, score))
-    weight = CATEGORY_WEIGHTS["documentation"]
-
-    return CategoryScore(
-        name="documentation",
-        display_name="Documentation",
-        score=score,
-        weight=weight,
-        weighted_score=score * weight,
-        checks=checks,
-        recommendations=recommendations,
-        is_blocker=score < CATEGORY_BLOCKER_THRESHOLD,
-    )
+def validate(data: Any) -> None:
+    """Raise InputError when the shape or a field type is wrong. Absent fields are fine here."""
+    if not isinstance(data, dict):
+        raise InputError("top level must be a JSON object with one key per category")
+    if not any(isinstance(data.get(c), dict) and data[c] for c in SCHEMA):
+        raise InputError("no category data found; expected objects named "
+                         + ", ".join(SCHEMA))
+    for cat, fields in SCHEMA.items():
+        section = data.get(cat)
+        if section is None:
+            continue
+        if not isinstance(section, dict):
+            raise InputError(f"'{cat}' must be an object")
+        for name, (kind, _) in fields.items():
+            if name not in section:
+                continue
+            v = section[name]
+            if kind == BOOL and not isinstance(v, bool):
+                raise InputError(f"{cat}.{name} must be true or false (got {v!r})")
+            if kind == NUM and (isinstance(v, bool) or not isinstance(v, (int, float)) or (v < 0 and name != "coverage_delta")):
+                raise InputError(f"{cat}.{name} must be a non-negative number (got {v!r})")
+    t = data.get("tests") or {}
+    if "passed_tests" in t and "total_tests" in t and t["passed_tests"] > t["total_tests"]:
+        raise InputError(f"tests.passed_tests ({t['passed_tests']}) exceeds tests.total_tests ({t['total_tests']})")
+    for pct in ("coverage_percent",):
+        if pct in t and t[pct] > 100:
+            raise InputError(f"tests.{pct} must be 0-100 (got {t[pct]})")
 
 
-def score_security(data: Dict) -> CategoryScore:
-    """Score the Security category (15% weight)."""
-    checks: Dict[str, Any] = {}
-    recommendations: List[str] = []
-    score = 100.0
-
-    # Secrets in code
-    secrets_found = data.get("secrets_found", 0)
-    checks["secrets_found"] = secrets_found
-    if secrets_found > 0:
-        score -= 50  # Hard penalty
-        recommendations.append(f"Remove {secrets_found} secret(s) from codebase immediately")
-
-    # Dependency CVEs
-    critical_cves = data.get("critical_cves", 0)
-    high_cves = data.get("high_cves", 0)
-    medium_cves = data.get("medium_cves", 0)
-    checks["critical_cves"] = critical_cves
-    checks["high_cves"] = high_cves
-    checks["medium_cves"] = medium_cves
-
-    if critical_cves > 0:
-        score -= critical_cves * 25
-        recommendations.append(f"Resolve {critical_cves} critical CVE(s) before release")
-    if high_cves > 0:
-        score -= high_cves * 10
-        recommendations.append(f"Resolve {high_cves} high-severity CVE(s)")
-    if medium_cves > 0:
-        score -= medium_cves * 3
-        if medium_cves > 3:
-            recommendations.append(f"Review {medium_cves} medium-severity CVE(s)")
-
-    # SAST clean
-    sast_clean = data.get("sast_clean", True)
-    checks["sast_clean"] = sast_clean
-    if not sast_clean:
-        score -= 20
-        recommendations.append("Address SAST findings before release")
-
-    score = max(0, min(100, score))
-    weight = CATEGORY_WEIGHTS["security"]
-
-    return CategoryScore(
-        name="security",
-        display_name="Security",
-        score=score,
-        weight=weight,
-        weighted_score=score * weight,
-        checks=checks,
-        recommendations=recommendations,
-        is_blocker=score < CATEGORY_BLOCKER_THRESHOLD,
-    )
+def _rec(cat: str, field_: str, value: Any, rule: str, fix: str, hard: bool = False) -> Dict[str, Any]:
+    return {"category": cat, "field": field_, "value": value, "rule": rule, "fix": fix, "hard": hard}
 
 
-def score_breaking_changes(data: Dict) -> CategoryScore:
-    """Score the Breaking Changes category (10% weight)."""
-    checks: Dict[str, Any] = {}
-    recommendations: List[str] = []
-    score = 100.0
-
-    breaking_count = data.get("breaking_changes_count", 0)
-    checks["breaking_changes"] = breaking_count
-
-    if breaking_count > 0:
-        # Breaking changes need documentation
-        documented = data.get("breaking_changes_documented", False)
-        checks["documented"] = documented
-        if not documented:
-            score -= 40
-            recommendations.append("Document all breaking changes in release notes")
-
-        migration_provided = data.get("migration_path_provided", False)
-        checks["migration_path"] = migration_provided
-        if not migration_provided:
-            score -= 30
-            recommendations.append("Provide migration path for breaking changes")
-
-        deprecation_notice = data.get("deprecation_notice_given", False)
-        checks["deprecation_notice"] = deprecation_notice
-        if not deprecation_notice:
-            score -= 20
-            recommendations.append("Issue deprecation notices before breaking changes")
-
-        # Penalty scales with number of breaking changes
-        if breaking_count > 3:
-            score -= 10
-            recommendations.append(f"Consider splitting {breaking_count} breaking changes across releases")
-
-    score = max(0, min(100, score))
-    weight = CATEGORY_WEIGHTS["breaking_changes"]
-
-    return CategoryScore(
-        name="breaking_changes",
-        display_name="Breaking Changes",
-        score=score,
-        weight=weight,
-        weighted_score=score * weight,
-        checks=checks,
-        recommendations=recommendations,
-        is_blocker=score < CATEGORY_BLOCKER_THRESHOLD,
-    )
+def _missing(cat: str, section: Dict, data_present: bool) -> List[str]:
+    out = []
+    for name, (_, req) in SCHEMA[cat].items():
+        if req and name not in section:
+            out.append(name)
+    # conditional requirements
+    if cat == "breaking_changes" and section.get("breaking_changes_count", 0) > 0:
+        out += [n for n in ("breaking_changes_documented", "migration_path_provided",
+                            "deprecation_notice_given") if n not in section]
+    if cat == "dependencies" and section.get("major_upgrades_pending", 0) > 0 \
+            and "major_upgrades_reviewed" not in section:
+        out.append("major_upgrades_reviewed")
+    return out
 
 
-def score_dependencies(data: Dict) -> CategoryScore:
-    """Score the Dependencies category (10% weight)."""
-    checks: Dict[str, Any] = {}
-    recommendations: List[str] = []
-    score = 100.0
+# Each rule: (penalty_fn(section) -> penalty, finding or None). Penalties are an internal
+# heuristic; the hard gates, not the score, decide NO-GO.
 
-    # Lock file consistency
-    lock_consistent = data.get("lock_files_consistent", True)
-    checks["lock_consistent"] = lock_consistent
-    if not lock_consistent:
-        score -= 30
-        recommendations.append("Regenerate lock files to ensure consistency")
-
-    # Yanked packages
-    yanked_packages = data.get("yanked_packages", 0)
-    checks["yanked_packages"] = yanked_packages
-    if yanked_packages > 0:
-        score -= yanked_packages * 15
-        recommendations.append(f"Replace {yanked_packages} yanked package(s)")
-
-    # Major upgrades reviewed
-    major_upgrades = data.get("major_upgrades_pending", 0)
-    major_reviewed = data.get("major_upgrades_reviewed", True)
-    checks["major_upgrades_pending"] = major_upgrades
-    checks["major_upgrades_reviewed"] = major_reviewed
-    if major_upgrades > 0 and not major_reviewed:
-        score -= 20
-        recommendations.append(f"Review {major_upgrades} pending major dependency upgrade(s)")
-
-    # Outdated dependencies
-    outdated_count = data.get("outdated_dependencies", 0)
-    checks["outdated"] = outdated_count
-    if outdated_count > 10:
-        score -= 10
-        recommendations.append(f"Update {outdated_count} outdated dependencies")
-
-    score = max(0, min(100, score))
-    weight = CATEGORY_WEIGHTS["dependencies"]
-
-    return CategoryScore(
-        name="dependencies",
-        display_name="Dependencies",
-        score=score,
-        weight=weight,
-        weighted_score=score * weight,
-        checks=checks,
-        recommendations=recommendations,
-        is_blocker=score < CATEGORY_BLOCKER_THRESHOLD,
-    )
+def score_tests(d: Dict) -> Tuple[float, List[Dict]]:
+    pen, f = 0.0, []
+    if "total_tests" in d and "passed_tests" in d:
+        failing = d["total_tests"] - d["passed_tests"]
+        if d["total_tests"] == 0:
+            pen += 50
+            f.append(_rec("tests", "total_tests", 0, "a release needs at least one test",
+                          "run the suite and record its counts", hard=True))
+        elif failing > 0:
+            pen += min(100, failing / d["total_tests"] * 200)
+            f.append(_rec("tests", "passed_tests", f"{d['passed_tests']}/{d['total_tests']}",
+                          "every test must pass (hard gate)",
+                          f"fix or remove the {failing:g} failing test(s), then re-run", hard=True))
+    if "coverage_percent" in d and d["coverage_percent"] < 80:
+        pen += (80 - d["coverage_percent"]) * 0.5
+        f.append(_rec("tests", "coverage_percent", d["coverage_percent"], "coverage >= 80% (internal heuristic)",
+                      f"add tests until coverage reaches 80% (now {d['coverage_percent']}%)"))
+    if d.get("flaky_tests", 0) > 0:
+        pen += d["flaky_tests"] * 5
+        f.append(_rec("tests", "flaky_tests", d["flaky_tests"], "no flaky tests",
+                      "quarantine and fix each flaky test before tagging"))
+    if d.get("coverage_delta", 0) < -2:
+        pen += abs(d["coverage_delta"]) * 2
+        f.append(_rec("tests", "coverage_delta", d["coverage_delta"], "coverage drop <= 2 points",
+                      "restore the tests that were removed or add tests for new code"))
+    return pen, f
 
 
-def score_rollback_plan(data: Dict) -> CategoryScore:
-    """Score the Rollback Plan category (5% weight)."""
-    checks: Dict[str, Any] = {}
-    recommendations: List[str] = []
-    score = 100.0
-
-    checklist = {
-        "rollback_documented": ("Rollback procedure documented", 35),
-        "db_migration_reversible": ("Database migrations reversible", 30),
-        "feature_flags_in_place": ("Feature flags in place for new features", 20),
-        "monitoring_configured": ("Monitoring and alerting configured", 15),
-    }
-
-    for key, (label, penalty) in checklist.items():
-        value = data.get(key, False)
-        checks[key] = value
-        if not value:
-            score -= penalty
-            recommendations.append(label)
-
-    score = max(0, min(100, score))
-    weight = CATEGORY_WEIGHTS["rollback_plan"]
-
-    return CategoryScore(
-        name="rollback_plan",
-        display_name="Rollback Plan",
-        score=score,
-        weight=weight,
-        weighted_score=score * weight,
-        checks=checks,
-        recommendations=recommendations,
-        is_blocker=score < CATEGORY_BLOCKER_THRESHOLD,
-    )
+def score_code_quality(d: Dict) -> Tuple[float, List[Dict]]:
+    pen, f = 0.0, []
+    rules = [("lint_errors", 3, 40, "fix {v} lint error(s)"),
+             ("type_errors", 5, 30, "fix {v} type error(s)"),
+             ("complexity_violations", 4, 25, "split {v} high-complexity function(s)"),
+             ("dead_code_count", 2, 15, "delete {v} dead code block(s)")]
+    for name, per, cap, fix in rules:
+        v = d.get(name, 0)
+        if v > 0:
+            pen += min(v * per, cap)
+            f.append(_rec("code_quality", name, v, f"{name} = 0", fix.format(v=v)))
+    dup = d.get("duplication_percent", 0)
+    if dup > 5:
+        pen += min((dup - 5) * 2, 20)
+        f.append(_rec("code_quality", "duplication_percent", dup, "duplication <= 5% (internal heuristic)",
+                      f"extract shared code to bring duplication from {dup}% to 5%"))
+    return pen, f
 
 
-# ---------------------------------------------------------------------------
-# Scoring engine
-# ---------------------------------------------------------------------------
+def score_documentation(d: Dict) -> Tuple[float, List[Dict]]:
+    pen, f = 0.0, []
+    items = {"readme_updated": (20, "update the README for this release"),
+             "api_docs_current": (25, "regenerate the API docs"),
+             "changelog_generated": (30, "run scripts/changelog_generator.py and commit the result"),
+             "migration_guide": (25, "write a migration guide (docs/MIGRATION.md)")}
+    for name, (per, fix) in items.items():
+        if name in d and d[name] is False:
+            pen += per
+            f.append(_rec("documentation", name, False, f"{name} must be true", fix))
+    return pen, f
+
+
+def score_security(d: Dict) -> Tuple[float, List[Dict]]:
+    pen, f = 0.0, []
+    if d.get("secrets_found", 0) > 0:
+        pen += 50
+        f.append(_rec("security", "secrets_found", d["secrets_found"], "no secrets in the repo (hard gate)",
+                      "rotate each secret, remove it from history, re-run preflight_checker.py", hard=True))
+    if d.get("critical_cves", 0) > 0:
+        pen += d["critical_cves"] * 25
+        f.append(_rec("security", "critical_cves", d["critical_cves"], "no critical CVEs (hard gate)",
+                      "upgrade or replace each affected dependency", hard=True))
+    if d.get("high_cves", 0) > 0:
+        pen += d["high_cves"] * 10
+        f.append(_rec("security", "high_cves", d["high_cves"], "no high-severity CVEs",
+                      "upgrade the affected dependencies or record a signed exception"))
+    if d.get("medium_cves", 0) > 3:
+        pen += d["medium_cves"] * 3
+        f.append(_rec("security", "medium_cves", d["medium_cves"], "at most 3 medium CVEs (internal heuristic)",
+                      "triage the medium CVEs and upgrade the reachable ones"))
+    if d.get("sast_clean") is False:
+        pen += 20
+        f.append(_rec("security", "sast_clean", False, "static analysis must be clean",
+                      "fix or suppress-with-reason each SAST finding"))
+    return pen, f
+
+
+def score_breaking_changes(d: Dict) -> Tuple[float, List[Dict]]:
+    pen, f = 0.0, []
+    n = d.get("breaking_changes_count", 0)
+    if n > 0:
+        for name, per, fix in (("breaking_changes_documented", 40, "list every breaking change in the release notes"),
+                               ("migration_path_provided", 30, "add upgrade steps for each breaking change"),
+                               ("deprecation_notice_given", 20, "ship a deprecation notice one release ahead")):
+            if d.get(name) is False:
+                pen += per
+                f.append(_rec("breaking_changes", name, False, f"{n:g} breaking change(s) need {name}", fix,
+                              hard=(name == "breaking_changes_documented")))
+        if n > 3:
+            pen += 10
+            f.append(_rec("breaking_changes", "breaking_changes_count", n, "at most 3 per release (internal heuristic)",
+                          "split the breaking changes across two releases"))
+    return pen, f
+
+
+def score_dependencies(d: Dict) -> Tuple[float, List[Dict]]:
+    pen, f = 0.0, []
+    if d.get("lock_files_consistent") is False:
+        pen += 30
+        f.append(_rec("dependencies", "lock_files_consistent", False, "lock files match manifests",
+                      "regenerate the lock file and commit it"))
+    if d.get("yanked_packages", 0) > 0:
+        pen += d["yanked_packages"] * 15
+        f.append(_rec("dependencies", "yanked_packages", d["yanked_packages"], "no yanked packages (hard gate)",
+                      "pin each yanked package to a non-yanked release", hard=True))
+    if d.get("major_upgrades_pending", 0) > 0 and d.get("major_upgrades_reviewed") is False:
+        pen += 20
+        f.append(_rec("dependencies", "major_upgrades_reviewed", False, "pending major upgrades need review",
+                      f"review the {d['major_upgrades_pending']:g} pending major upgrade(s) and record the outcome"))
+    if d.get("outdated_dependencies", 0) > 10:
+        pen += 10
+        f.append(_rec("dependencies", "outdated_dependencies", d["outdated_dependencies"],
+                      "at most 10 outdated dependencies (internal heuristic)", "batch-update the outdated dependencies"))
+    return pen, f
+
+
+def score_rollback_plan(d: Dict) -> Tuple[float, List[Dict]]:
+    pen, f = 0.0, []
+    items = {"rollback_documented": (35, "write the rollback runbook (previous tag, command, owner)", True),
+             "db_migration_reversible": (30, "add a down-migration or make the migration additive", False),
+             "feature_flags_in_place": (20, "put new behaviour behind a flag", False),
+             "monitoring_configured": (15, "add an alert on error rate for this release", False)}
+    for name, (per, fix, hard) in items.items():
+        if d.get(name) is False:
+            pen += per
+            f.append(_rec("rollback_plan", name, False, f"{name} must be true", fix, hard=hard))
+    return pen, f
+
 
 SCORERS = {
     "tests": score_tests,
@@ -483,50 +361,63 @@ SCORERS = {
 }
 
 
+# ---------------------------------------------------------------------------
+# Scoring engine
+# ---------------------------------------------------------------------------
+
 def compute_readiness(data: Dict) -> ReadinessReport:
-    """Compute the full readiness report from input data."""
-    version = data.get("version", None)
+    """Compute the readiness report. Missing fields block a GO and are never scored as clean."""
     categories: List[CategoryScore] = []
-    all_recommendations: List[str] = []
-    blockers: List[str] = []
+    findings: List[Dict[str, Any]] = []
+    missing: List[str] = []
+    read = 0
 
     for cat_name, scorer in SCORERS.items():
-        cat_data = data.get(cat_name, {})
-        cat_score = scorer(cat_data)
-        categories.append(cat_score)
+        section = data.get(cat_name)
+        section = section if isinstance(section, dict) else {}
+        read += sum(1 for k in SCHEMA[cat_name] if k in section)
+        miss = _missing(cat_name, section, bool(section))
+        pen, cat_findings = scorer(section)
+        findings.extend(cat_findings)
+        missing.extend(f"{cat_name}.{m}" for m in miss)
+        score = max(0.0, 100.0 - pen)
+        weight = CATEGORY_WEIGHTS[cat_name]
+        categories.append(CategoryScore(
+            name=cat_name, display_name=CATEGORY_DISPLAY_NAMES[cat_name],
+            score=score, weight=weight, weighted_score=score * weight,
+            checks={k: section[k] for k in SCHEMA[cat_name] if k in section},
+            recommendations=[x["fix"] for x in cat_findings],
+            is_blocker=any(x["hard"] for x in cat_findings),
+            missing=miss,
+        ))
 
-        if cat_score.is_blocker:
-            blockers.append(
-                f"{cat_score.display_name} scored {cat_score.score:.0f}/100 "
-                f"(below {CATEGORY_BLOCKER_THRESHOLD} threshold)"
-            )
+    complete = not missing
+    overall = sum(c.weighted_score for c in categories) if complete else None
+    hard = [x for x in findings if x["hard"]]
 
-        all_recommendations.extend(
-            f"{cat_score.display_name}: {r}" for r in cat_score.recommendations
-        )
-
-    overall = sum(c.weighted_score for c in categories)
-
-    has_category_blocker = any(c.is_blocker for c in categories)
-
-    if has_category_blocker:
+    if hard:
         decision = "NO-GO"
-    elif overall >= DECISION_THRESHOLDS["go"]:
-        decision = "GO"
-    elif overall >= DECISION_THRESHOLDS["conditional"]:
+    elif missing:
+        decision = "INCOMPLETE"
+    elif overall < DECISION_THRESHOLDS["conditional"]:
+        decision = "NO-GO"
+    elif findings or overall < DECISION_THRESHOLDS["go"]:
         decision = "CONDITIONAL"
     else:
-        decision = "NO-GO"
+        decision = "GO"
 
     return ReadinessReport(
-        version=version,
-        timestamp=datetime.now().isoformat(),
+        version=data.get("version") if isinstance(data.get("version"), str) else None,
+        timestamp=datetime.now().isoformat(timespec="seconds"),
         overall_score=overall,
         decision=decision,
         categories=categories,
-        blockers=blockers,
-        recommendations=all_recommendations,
-        has_category_blocker=has_category_blocker,
+        blockers=[f"{x['category']}.{x['field']} = {x['value']}: {x['rule']}" for x in hard],
+        recommendations=[f"{x['category']}.{x['field']} = {x['value']}: {x['fix']}" for x in findings],
+        has_category_blocker=bool(hard),
+        findings=findings,
+        missing=missing,
+        fields_read=read,
     )
 
 
@@ -563,7 +454,7 @@ def save_history(filepath: str, history: List[TrendEntry], report: ReadinessRepo
     entries.append({
         "version": report.version or "unreleased",
         "date": datetime.now().strftime("%Y-%m-%d"),
-        "score": round(report.overall_score, 1),
+        "score": None if report.overall_score is None else round(report.overall_score, 1),
         "decision": report.decision,
     })
     with open(filepath, "w") as f:
@@ -580,10 +471,10 @@ def render_trend(history: List[TrendEntry]) -> str:
     lines.append("  " + "-" * 50)
 
     for entry in history[-10:]:  # Last 10 releases
-        bar_len = int(entry.score / 2)
+        bar_len = int((entry.score or 0) / 2)
         bar = "#" * bar_len
         lines.append(
-            f"    {entry.version:12s} {entry.date}  {entry.score:5.1f}  [{entry.decision:11s}]  {bar}"
+            f"    {entry.version:12s} {entry.date}  {(entry.score if entry.score is not None else 0):5.1f}  [{entry.decision:11s}]  {bar}"
         )
 
     if len(history) >= 2:
@@ -598,68 +489,56 @@ def render_trend(history: List[TrendEntry]) -> str:
 # Rendering
 # ---------------------------------------------------------------------------
 
-def render_text_report(report: ReadinessReport, history: Optional[List[TrendEntry]] = None) -> str:
-    """Render the report as human-readable text."""
-    lines: List[str] = []
-    lines.append("=" * 60)
-    lines.append("  RELEASE READINESS REPORT")
-    lines.append("=" * 60)
-
-    if report.version:
-        lines.append(f"  Version: {report.version}")
-    lines.append(f"  Timestamp: {report.timestamp}")
-    lines.append(f"  Overall Score: {report.overall_score:.0f}/100 - {report.decision}")
-    lines.append("")
-
-    # Category breakdown
-    lines.append("  Category Breakdown:")
-    lines.append("  " + "-" * 50)
-    for cat in report.categories:
-        blocker_mark = " [BLOCKER]" if cat.is_blocker else ""
-        lines.append(
-            f"    {cat.display_name:20s} {cat.score:5.0f}/100 ({cat.weight * 100:.0f}%) "
-            f"-> {cat.weighted_score:5.1f}{blocker_mark}"
-        )
-    lines.append("")
-
-    # Blockers
-    if report.blockers:
-        lines.append("  BLOCKERS:")
-        for b in report.blockers:
-            lines.append(f"    [!] {b}")
-        lines.append("")
-
-    # Recommendations
-    if report.recommendations:
-        lines.append("  Recommendations:")
-        for i, r in enumerate(report.recommendations, 1):
-            lines.append(f"    {i:2d}. {r}")
-        lines.append("")
-
-    # Trend
-    if history:
-        lines.append(render_trend(history))
-        lines.append("")
-
-    # Decision box
-    lines.append("-" * 60)
+def verdict_line(report: ReadinessReport) -> str:
+    n = len(report.findings)
     if report.decision == "GO":
-        lines.append("  DECISION: GO - Proceed with deployment")
-    elif report.decision == "CONDITIONAL":
-        lines.append("  DECISION: CONDITIONAL - Proceed with documented mitigations")
-    else:
-        lines.append("  DECISION: NO-GO - Address blockers before release")
-    lines.append("=" * 60)
+        return "GO: all gates clear"
+    if report.decision == "INCOMPLETE":
+        return f"BLOCKED: {len(report.missing)} required field(s) missing, cannot clear a release on absent data"
+    if report.decision == "NO-GO":
+        return f"NO-GO: {len(report.blockers)} hard blocker(s), {n} finding(s)"
+    return f"CONDITIONAL: {n} finding(s) to resolve or accept in writing"
 
+
+def render_text_report(report: ReadinessReport, history: Optional[List[TrendEntry]] = None) -> str:
+    lines: List[str] = []
+    lines.append(f"RELEASE READINESS {report.version or '(no version given)'}")
+    lines.append(f"Read {report.fields_read} field(s); {len(report.missing)} required field(s) missing.")
+    score = "n/a (incomplete input)" if report.overall_score is None else f"{report.overall_score:.0f}/100 (heuristic weights)"
+    lines.append(f"Score: {score}")
+    lines.append("")
+    for cat in report.categories:
+        if cat.missing:
+            tag = "MISSING " + ", ".join(cat.missing)
+        else:
+            tag = f"{cat.score:3.0f}/100" + ("  [HARD BLOCKER]" if cat.is_blocker else "")
+        lines.append(f"  {cat.display_name:18s} {tag}")
+    if report.blockers:
+        lines += ["", "Hard blockers:"] + [f"  [!] {b}" for b in report.blockers]
+    if report.findings:
+        lines += ["", "Findings (field = value: fix):"]
+        for x in report.findings:
+            lines.append(f"  - {x['category']}.{x['field']} = {x['value']}  [{x['rule']}]")
+            lines.append(f"      fix: {x['fix']}")
+    if report.missing:
+        lines += ["", "Missing (supply these, then re-run):"] + [f"  - {m}" for m in report.missing]
+    if history:
+        lines += ["", render_trend(history)]
+    nxt = []
+    if report.blockers:
+        nxt.append(report.findings[[x["hard"] for x in report.findings].index(True)]["fix"])
+    if report.missing:
+        nxt.append("fill in the missing fields listed above")
+    if report.findings and not report.blockers:
+        nxt.append(report.findings[0]["fix"])
+    if nxt:
+        lines += ["", "Next actions:"] + [f"  {i}. {t}" for i, t in enumerate(nxt[:3], 1)]
+    lines += ["", verdict_line(report)]
     return "\n".join(lines)
 
 
 def render_summary(report: ReadinessReport) -> str:
-    """Render a one-line summary suitable for notifications."""
-    version = report.version or "unreleased"
-    rec_count = len(report.recommendations)
-    rec_text = f" - {rec_count} recommendation(s)" if rec_count > 0 else ""
-    return f"Release {version} scored {report.overall_score:.0f}/100 ({report.decision}){rec_text}"
+    return f"Release {report.version or 'unversioned'}: {verdict_line(report)}"
 
 
 # ---------------------------------------------------------------------------
@@ -668,47 +547,56 @@ def render_summary(report: ReadinessReport) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Release readiness scorer",
+        description="Release readiness gate: GO / CONDITIONAL / NO-GO from release data. "
+                    "Exit 0 = GO, 1 = CONDITIONAL, NO-GO or INCOMPLETE, 2 = unusable input.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  %(prog)s --input release_data.json
+  %(prog)s assets/sample_release_data.json
+  %(prog)s --input release_data.json --format json
   %(prog)s --input release_data.json --history history.json
-  %(prog)s --input release_data.json --json
   %(prog)s --input release_data.json --format summary
         """,
     )
-    parser.add_argument("--input", "-i", required=True, help="Path to release data JSON file")
-    parser.add_argument("--history", help="Path to release history JSON file for trend tracking")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output as JSON")
-    parser.add_argument("--format", choices=["full", "summary"], default="full", dest="fmt", help="Output format")
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="Path to release data JSON (or use --input)")
+    parser.add_argument("--input", "-i", dest="input_opt", help="Path to release data JSON file")
+    parser.add_argument("--history", help="Release history JSON; the result is appended to it for trend tracking")
+    parser.add_argument("--json", action="store_true", dest="json_output", help="Alias for --format json")
+    parser.add_argument("--format", choices=["text", "json", "summary", "full"], default="text", dest="fmt",
+                        help="Output format (full = text)")
 
     args = parser.parse_args()
-
-    # Load input data
-    input_path = args.input
+    input_path = args.input_opt or args.input_pos
+    if not input_path:
+        print("Error: give the release data file as INPUT or --input", file=sys.stderr)
+        sys.exit(2)
     if not os.path.isfile(input_path):
         print(f"Error: {input_path} not found", file=sys.stderr)
         sys.exit(2)
 
     try:
-        with open(input_path, "r") as f:
+        with open(input_path, "r", encoding="utf-8") as f:
             data = json.load(f)
+        validate(data)
     except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {input_path}: {e}", file=sys.stderr)
+        print(f"Error: invalid JSON in {input_path}: {e}", file=sys.stderr)
+        sys.exit(2)
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"Error: cannot read {input_path}: {e}", file=sys.stderr)
+        sys.exit(2)
+    except InputError as e:
+        print(f"Error: {input_path}: {e}", file=sys.stderr)
         sys.exit(2)
 
-    # Compute readiness
     report = compute_readiness(data)
 
-    # Load history
     history: Optional[List[TrendEntry]] = None
     if args.history:
         history = load_history(args.history)
         save_history(args.history, history, report)
 
-    # Output
-    if args.json_output:
+    fmt = "json" if args.json_output else args.fmt
+    if fmt == "json":
         output = report.to_dict()
         if history:
             output["trend"] = [
@@ -716,18 +604,12 @@ Examples:
                 for e in history
             ]
         print(json.dumps(output, indent=2))
-    elif args.fmt == "summary":
+    elif fmt == "summary":
         print(render_summary(report))
     else:
         print(render_text_report(report, history))
 
-    # Exit code based on decision
-    if report.decision == "GO":
-        sys.exit(0)
-    elif report.decision == "CONDITIONAL":
-        sys.exit(0)  # Conditional is still a pass
-    else:
-        sys.exit(1)
+    sys.exit(0 if report.decision == "GO" else 1)
 
 
 if __name__ == "__main__":

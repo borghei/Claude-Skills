@@ -1,260 +1,166 @@
 #!/usr/bin/env python3
 """
-Capacity Modeler - Model headcount capacity requirements.
+Capacity Modeler - headcount needed per team per quarter.
 
-Uses formula: Required HC = Volume / (Productivity x Utilization).
-Factors in attrition, ramp time, seasonal variation, and growth projections.
-Generates quarterly hiring plans with cost estimates.
+Required HC = Volume / (Productivity x Utilization), then optional attrition,
+ramp and buffer adjustments, growth and seasonality. Every assumption comes from
+your file: nothing is defaulted. Adjustments you do not supply are not applied
+and are listed as such. Costs are only computed from rates you supply.
 
 Usage:
-    python capacity_modeler.py --input capacity_data.json
-    python capacity_modeler.py --input capacity_data.json --json
+    python3 capacity_modeler.py assets/sample_capacity.json
+    python3 capacity_modeler.py --input capacity.json --format json
+
+Exit codes: 0 current headcount covers the plan, 1 hires needed, 2 unusable input.
 """
 
 import argparse
-import json
 import math
 import sys
-from datetime import datetime
+
+from ops_common import BadInput, build_parser, is_num, run
 
 
-def load_data(path):
-    with open(path, "r") as f:
-        return json.load(f)
+def num(d, key, ctx, lo=None, hi=None, required=True):
+    v = d.get(key)
+    if v is None and not required:
+        return None
+    if not is_num(v):
+        raise BadInput(f"{ctx}: '{key}' must be a number (got {v!r})")
+    if lo is not None and v < lo or hi is not None and v >= hi:
+        raise BadInput(f"{ctx}: '{key}'={v} is out of range")
+    return v
 
 
-def calculate_required_hc(volume, productivity, utilization):
-    """Core capacity formula: Required HC = Volume / (Productivity x Utilization)."""
-    if productivity <= 0 or utilization <= 0:
-        return 0
-    return volume / (productivity * utilization)
-
-
-def apply_adjustments(base_hc, adjustments):
-    """Apply adjustment factors to base headcount."""
-    attrition_rate = adjustments.get("attrition_rate_pct", 15) / 100
-    ramp_factor = adjustments.get("ramp_factor", 0.85)
-    buffer_pct = adjustments.get("buffer_pct", 10) / 100
-
-    # Attrition adjustment: need extra HC to cover expected departures
-    attrition_adjusted = base_hc / (1 - attrition_rate)
-
-    # Ramp adjustment: new hires not at full productivity
-    ramp_adjusted = attrition_adjusted / ramp_factor
-
-    # Buffer for unexpected demand
-    buffered = ramp_adjusted * (1 + buffer_pct)
-
-    return {
-        "base_hc": round(base_hc, 1),
-        "after_attrition": round(attrition_adjusted, 1),
-        "after_ramp": round(ramp_adjusted, 1),
-        "with_buffer": round(buffered, 1),
-        "final_required": math.ceil(buffered),
-    }
-
-
-def model_quarters(data):
-    """Model capacity across multiple quarters with growth."""
-    teams = data.get("teams", [])
+def analyze(data):
+    teams = data.get("teams")
+    if not isinstance(teams, list) or not teams:
+        raise BadInput('no "teams" list found; each team needs name, current_headcount, volume_per_period, productivity_per_person, utilization_pct')
     quarters = data.get("quarters", 4)
-    growth_rate_pct = data.get("quarterly_growth_rate_pct", 10)
-    adjustments = data.get("adjustments", {})
-    cost_per_fte = data.get("cost_per_fte_annual", 80000)
-    seasonal_factors = data.get("seasonal_factors", [1.0] * quarters)
-
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "organization": data.get("organization", "Organization"),
-        "quarters_modeled": quarters,
-        "team_models": [],
-        "quarterly_totals": [],
-        "hiring_plan": [],
-        "cost_projection": {},
-        "summary": {},
-        "recommendations": [],
+    if not isinstance(quarters, int) or isinstance(quarters, bool) or not 1 <= quarters <= 12:
+        raise BadInput("'quarters' must be an integer from 1 to 12")
+    growth = data.get("quarterly_growth_rate_pct")
+    seasonal = data.get("seasonal_factors")
+    adj = data.get("adjustments") if isinstance(data.get("adjustments"), dict) else {}
+    attr = num(adj, "attrition_rate_pct", "adjustments", 0, 100, False)
+    ramp = num(adj, "ramp_factor", "adjustments", 0.01, None, False)
+    buf = num(adj, "buffer_pct", "adjustments", 0, None, False)
+    if ramp is not None and ramp > 1:
+        raise BadInput("adjustments: 'ramp_factor' must be in (0, 1]")
+    cost = data.get("cost_per_fte_annual")
+    rec_pct = data.get("recruiting_cost_pct_of_salary")
+    onboard = data.get("onboarding_cost_per_hire")
+    for k, v in (("cost_per_fte_annual", cost), ("recruiting_cost_pct_of_salary", rec_pct), ("onboarding_cost_per_hire", onboard)):
+        if v is not None and (not is_num(v) or v < 0):
+            raise BadInput(f"'{k}' must be a non-negative number")
+    g = growth if is_num(growth) else 0
+    assumptions = {
+        "quarterly_growth_rate_pct": growth if is_num(growth) else "not given: 0 assumed",
+        "seasonal_factors": seasonal if isinstance(seasonal, list) else "not given: 1.0 assumed",
+        "attrition_rate_pct": attr if attr is not None else "not given: not applied",
+        "ramp_factor": ramp if ramp is not None else "not given: not applied",
+        "buffer_pct": buf if buf is not None else "not given: not applied",
+        "cost": "computed from cost_per_fte_annual" if is_num(cost) else "not given: no cost computed",
     }
-
-    grand_total_current = 0
-    grand_total_required = 0
-    total_hiring_cost = 0
-
-    for team in teams:
-        team_name = team.get("name", "Team")
-        current_hc = team.get("current_headcount", 0)
-        base_volume = team.get("volume_per_period", 0)
-        productivity = team.get("productivity_per_person", 1)
-        utilization = team.get("utilization_pct", 80) / 100
-
-        grand_total_current += current_hc
-
-        team_quarters = []
-        prev_required = current_hc
-
+    team_models, findings = [], []
+    totals = [{"quarter": f"Q{q + 1}", "required": 0, "hires": 0} for q in range(quarters)]
+    cur_total = 0
+    for i, t in enumerate(teams):
+        if not isinstance(t, dict):
+            raise BadInput(f"teams[{i}] must be an object")
+        name = t.get("name") or f"teams[{i}]"
+        ctx = f"team '{name}'"
+        cur = num(t, "current_headcount", ctx, 0)
+        vol = num(t, "volume_per_period", ctx, 0)
+        prod = num(t, "productivity_per_person", ctx, 0.0000001)
+        util = num(t, "utilization_pct", ctx, 0.0000001, 100.0000001)
+        cur_total += cur
+        prev = cur
+        rows = []
         for q in range(quarters):
-            growth_mult = (1 + growth_rate_pct / 100) ** q
-            seasonal = seasonal_factors[q] if q < len(seasonal_factors) else 1.0
-            projected_volume = base_volume * growth_mult * seasonal
-
-            raw_hc = calculate_required_hc(projected_volume, productivity, utilization)
-            adjusted = apply_adjustments(raw_hc, adjustments)
-
-            gap = adjusted["final_required"] - current_hc if q == 0 else adjusted["final_required"] - prev_required
-            hires_needed = max(0, gap)
-
-            team_quarters.append({
-                "quarter": f"Q{q + 1}",
-                "projected_volume": round(projected_volume, 0),
-                "raw_required": round(raw_hc, 1),
-                "adjusted_required": adjusted["final_required"],
-                "gap": gap,
-                "hires_needed": math.ceil(hires_needed) if hires_needed > 0 else 0,
-                "adjustments": adjusted,
+            s = seasonal[q] if isinstance(seasonal, list) and q < len(seasonal) and is_num(seasonal[q]) else 1.0
+            v = vol * (1 + g / 100) ** q * s
+            hc = v / (prod * util / 100)
+            if attr is not None:
+                hc /= (1 - attr / 100)
+            if ramp is not None:
+                hc /= ramp
+            if buf is not None:
+                hc *= 1 + buf / 100
+            req = math.ceil(round(hc, 6))
+            hires = max(0, req - prev)
+            rows.append({"quarter": f"Q{q + 1}", "volume": round(v, 1), "required": req, "hires": hires})
+            totals[q]["required"] += req
+            totals[q]["hires"] += hires
+            prev = max(prev, req)
+        total_hires = sum(r["hires"] for r in rows)
+        team_models.append({"name": name, "current": cur, "final_required": rows[-1]["required"],
+                            "total_hires": total_hires, "quarters": rows})
+        if total_hires > 0:
+            first = next(r for r in rows if r["hires"] > 0)
+            findings.append({
+                "team": name,
+                "rule": "required headcount exceeds current headcount",
+                "quote": f"current {fmt(cur)}; {first['quarter']} needs {first['required']} for volume {fmt(first['volume'])} at {fmt(prod)}/person and {fmt(util)}% utilization",
+                "fix": f"hire {total_hires} over {quarters} quarters (first {first['hires']} in {first['quarter']}), or raise productivity_per_person above {fmt(prod)} to cut the need",
+                "hires": total_hires,
             })
-
-            prev_required = adjusted["final_required"]
-
-        total_hires = sum(q["hires_needed"] for q in team_quarters)
-        final_hc = team_quarters[-1]["adjusted_required"] if team_quarters else current_hc
-
-        team_model = {
-            "name": team_name,
-            "current_headcount": current_hc,
-            "final_required": final_hc,
-            "total_hires_needed": total_hires,
-            "quarters": team_quarters,
-        }
-        results["team_models"].append(team_model)
-        grand_total_required += final_hc
-
-    # Aggregate quarterly totals
-    for q in range(quarters):
-        q_total_required = 0
-        q_total_hires = 0
-        for team in results["team_models"]:
-            if q < len(team["quarters"]):
-                q_total_required += team["quarters"][q]["adjusted_required"]
-                q_total_hires += team["quarters"][q]["hires_needed"]
-
-        results["quarterly_totals"].append({
-            "quarter": f"Q{q + 1}",
-            "total_required": q_total_required,
-            "total_hires": q_total_hires,
-            "quarterly_cost": round(q_total_hires * cost_per_fte * 0.25, 0),
-        })
-
-    # Cost projection
-    total_hires = sum(qt["total_hires"] for qt in results["quarterly_totals"])
-    total_hiring_cost = total_hires * cost_per_fte
-    recruiting_cost = total_hires * cost_per_fte * 0.2
-    onboarding_cost = total_hires * 10000
-
-    results["cost_projection"] = {
-        "total_new_hires": total_hires,
-        "annual_salary_cost": round(total_hiring_cost, 0),
-        "recruiting_cost": round(recruiting_cost, 0),
-        "onboarding_cost": round(onboarding_cost, 0),
-        "total_investment": round(total_hiring_cost + recruiting_cost + onboarding_cost, 0),
-        "cost_per_fte": cost_per_fte,
-    }
-
-    # Summary
-    results["summary"] = {
-        "current_total_hc": grand_total_current,
-        "projected_required_hc": grand_total_required,
-        "total_hiring_gap": grand_total_required - grand_total_current,
-        "growth_percentage": round(((grand_total_required / max(grand_total_current, 1)) - 1) * 100, 1),
-        "teams_modeled": len(teams),
-    }
-
-    # Recommendations
-    recs = results["recommendations"]
-    growth = results["summary"]["growth_percentage"]
-    if growth > 50:
-        recs.append(f"High growth ({growth}%) -- implement structured onboarding and mentorship programs")
-        recs.append("Consider phased hiring to avoid diluting team quality")
-    if growth > 100:
-        recs.append("CAUTION: >100% growth planned -- review if timeline is realistic given recruiting capacity")
-
-    max_quarterly_hires = max((qt["total_hires"] for qt in results["quarterly_totals"]), default=0)
-    if max_quarterly_hires > grand_total_current * 0.25:
-        recs.append(f"Peak quarter needs {max_quarterly_hires} hires -- ensure recruiting capacity (1 recruiter per 15-20 hires/quarter)")
-
-    attrition = adjustments.get("attrition_rate_pct", 15)
-    if attrition > 20:
-        recs.append(f"Attrition rate {attrition}% is high -- address retention before scaling")
-
-    return results
+    plan = ["| Quarter | Required HC | Hires |", "|---|---|---|"] + [f"| {t['quarter']} | {t['required']} | {t['hires']} |" for t in totals]
+    hires_all = sum(t["hires"] for t in totals)
+    costs = None
+    if is_num(cost):
+        recruiting = hires_all * cost * rec_pct / 100 if is_num(rec_pct) else None
+        onboarding = hires_all * onboard if is_num(onboard) else None
+        costs = {"new_hires": hires_all, "annual_salary_of_new_hires": round(hires_all * cost),
+                 "recruiting": None if recruiting is None else round(recruiting),
+                 "onboarding": None if onboarding is None else round(onboarding),
+                 "note": "recruiting/onboarding are null unless recruiting_cost_pct_of_salary / onboarding_cost_per_hire are supplied"}
+    findings.sort(key=lambda f: -f["hires"])
+    for f in findings:
+        f.pop("hires")
+    actions = [f"{f['team']}: {f['fix']}" for f in findings[:3]]
+    return {"verdict": "PASS: current headcount covers the plan" if not findings else f"FIX {len(findings)} issues",
+            "organization": data.get("organization"),
+            "read": {"teams": len(teams), "quarters": quarters, "current_headcount": cur_total},
+            "assumptions": assumptions, "team_models": team_models, "quarterly_totals": totals,
+            "hiring_plan_markdown": "\n".join(plan), "cost": costs,
+            "findings": findings, "next_actions": actions}
 
 
-def format_text(results):
-    lines = [
-        "=" * 60,
-        "CAPACITY MODEL",
-        "=" * 60,
-        f"Organization: {results['organization']}",
-        f"Quarters Modeled: {results['quarters_modeled']}",
-        f"Analysis Date: {results['timestamp'][:10]}",
-        "",
-        "SUMMARY",
-        f"  Current Headcount: {results['summary']['current_total_hc']}",
-        f"  Projected Required: {results['summary']['projected_required_hc']}",
-        f"  Hiring Gap: {results['summary']['total_hiring_gap']}",
-        f"  Growth: {results['summary']['growth_percentage']}%",
-        "",
-        "QUARTERLY TOTALS",
-    ]
+def na(v):
+    return "not applied (rate not supplied)" if v is None else f"{v:,}"
 
-    for qt in results["quarterly_totals"]:
-        lines.append(f"  {qt['quarter']}: {qt['total_required']} required (+{qt['total_hires']} hires, ${qt['quarterly_cost']:,.0f})")
 
-    lines.append("")
-    lines.append("TEAM DETAIL")
-    for team in results["team_models"]:
-        lines.append(f"\n  {team['name']}")
-        lines.append(f"    Current: {team['current_headcount']} | Target: {team['final_required']} | Hires: {team['total_hires_needed']}")
-        for q in team["quarters"]:
-            lines.append(
-                f"      {q['quarter']}: volume={q['projected_volume']:.0f}, "
-                f"required={q['adjusted_required']}, hires={q['hires_needed']}"
-            )
+def fmt(v):
+    return f"{v:g}"
 
-    lines.append("")
-    lines.append("COST PROJECTION")
-    cp = results["cost_projection"]
-    lines.append(f"  Total New Hires: {cp['total_new_hires']}")
-    lines.append(f"  Annual Salary Cost: ${cp['annual_salary_cost']:,.0f}")
-    lines.append(f"  Recruiting Cost: ${cp['recruiting_cost']:,.0f}")
-    lines.append(f"  Onboarding Cost: ${cp['onboarding_cost']:,.0f}")
-    lines.append(f"  Total Investment: ${cp['total_investment']:,.0f}")
 
-    if results["recommendations"]:
-        lines.append("")
-        lines.append("RECOMMENDATIONS")
-        for rec in results["recommendations"]:
-            lines.append(f"  * {rec}")
-
+def render(r):
+    lines = [f"CAPACITY MODEL  {r['organization'] or ''}".rstrip(),
+             f"Read: {r['read']['teams']} teams, {r['read']['quarters']} quarters, current headcount {r['read']['current_headcount']}",
+             "", "ASSUMPTIONS (from your file; gaps stated)"]
+    lines += [f"  {k}: {v}" for k, v in r["assumptions"].items()]
+    lines += ["", "TEAMS"]
+    for t in r["team_models"]:
+        lines.append(f"  {t['name']}: current {t['current']} -> required {t['final_required']} (hires {t['total_hires']})")
+        for q in t["quarters"]:
+            lines.append(f"    {q['quarter']}: volume {fmt(q['volume'])}, required {q['required']}, hires {q['hires']}")
+    lines += ["", "HIRING PLAN", r["hiring_plan_markdown"]]
+    if r["cost"]:
+        c = r["cost"]
+        lines += ["", f"COST: {c['new_hires']} hires, salary {c['annual_salary_of_new_hires']:,}/yr; recruiting {na(c['recruiting'])}; onboarding {na(c['onboarding'])}"]
+    if r["findings"]:
+        lines += ["", "FINDINGS"]
+        for i, f in enumerate(r["findings"], 1):
+            lines += [f"  {i}. {f['team']}: {f['quote']}", f"     rule: {f['rule']}", f"     fix: {f['fix']}"]
+        lines += ["", "NEXT ACTIONS"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    lines += ["", r["verdict"]]
     return "\n".join(lines)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Model headcount capacity requirements with growth projections")
-    parser.add_argument("--input", required=True, help="Path to JSON capacity data file")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-    args = parser.parse_args()
-
-    try:
-        data = load_data(args.input)
-    except (FileNotFoundError, json.JSONDecodeError) as e:
-        print(f"Error loading input file: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    results = model_quarters(data)
-
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+    p: argparse.ArgumentParser = build_parser("Model headcount needs per team per quarter", "JSON file with teams, volume, productivity and utilization")
+    sys.exit(run(p.parse_args(), analyze, render))
 
 
 if __name__ == "__main__":

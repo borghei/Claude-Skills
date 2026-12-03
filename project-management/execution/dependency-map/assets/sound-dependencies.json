@@ -1,0 +1,54 @@
+{
+  "program": "Billing Revamp",
+  "as_of": "2026-05-25",
+  "dependencies": [
+    {
+      "id": "DEP-101",
+      "from_team": "Web",
+      "to_team": "Platform",
+      "description": "Invoice API v2 endpoints",
+      "needed_by": "2026-07-10",
+      "expected_delivery": "2026-06-26",
+      "status": "in_progress",
+      "criticality": "high",
+      "owner": "Dana Cho",
+      "notes": "Contract agreed"
+    },
+    {
+      "id": "DEP-102",
+      "from_team": "Platform",
+      "to_team": "Data",
+      "description": "Invoice event schema",
+      "needed_by": "2026-07-15",
+      "expected_delivery": "2026-07-01",
+      "status": "in_progress",
+      "criticality": "medium",
+      "owner": "Rui Tan",
+      "notes": ""
+    },
+    {
+      "id": "DEP-103",
+      "from_team": "Support",
+      "to_team": "Web",
+      "description": "Billing FAQ screenshots",
+      "needed_by": "2026-08-20",
+      "expected_delivery": "2026-08-10",
+      "status": "not_started",
+      "criticality": "low",
+      "owner": "Ines Lopez",
+      "notes": ""
+    },
+    {
+      "id": "DEP-104",
+      "from_team": "Web",
+      "to_team": "Design",
+      "description": "Invoice page mockups",
+      "needed_by": "2026-06-01",
+      "expected_delivery": "2026-05-20",
+      "status": "done",
+      "criticality": "medium",
+      "owner": "Kai Weber",
+      "notes": "Signed off"
+    }
+  ]
+}

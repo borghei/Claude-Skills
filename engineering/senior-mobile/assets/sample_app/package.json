@@ -1,0 +1,1 @@
+{"name": "sample-app", "dependencies": {"expo": "~58.0.0", "react-native": "0.88.0", "dayjs": "^1.11.0"}}

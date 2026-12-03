@@ -233,13 +233,13 @@ Twelve of the artifact-generating PM skills now have **deterministic eval rubric
 
 ```bash
 # Score all worked examples
-python evals/run.py --all --threshold 70
+python3 evals/run.py --all --threshold 70
 
 # Score one skill against its own example
-python evals/run.py --skill post-mortem
+python3 evals/run.py --skill post-mortem
 
 # Score a custom artifact
-python evals/run.py --skill create-prd --artifact ./my-prd.md
+python3 evals/run.py --skill create-prd --artifact ./my-prd.md
 ```
 
 Skills with rubrics: `create-prd`, `prfaq`, `ai-feature-prd`, `brainstorm-okrs`, `status-update-generator`, `post-mortem`, `north-star-metric`, `product-vision`, `pricing-prd`, `roadmap-communication`, `release-notes`, `customer-feedback-triage`.
@@ -277,7 +277,7 @@ Five [`pipelines/`](../pipelines/) at the repo root chain multiple PM skills int
 | [`pipelines/launch-coordination.py`](../pipelines/launch-coordination.py) | beta-program → feature-flag-strategy → launch-playbook → release-notes | Coordinated GA launch |
 
 ```bash
-python pipelines/feature-end-to-end.py --demo --output ./my-feature
+python3 pipelines/feature-end-to-end.py --demo --output ./my-feature
 # Produces: 01-assumptions.md, 02-experiments.md, 03-pre-mortem.md,
 #           04-prd.md, 05-okrs.md, 06-priorities.md, 07-release-notes.md,
 #           summary.md
@@ -291,15 +291,15 @@ PM tools all consume JSON. To remove the "first get the data" friction, ship ada
 
 ```bash
 # Jira -> status-update-generator
-python tools/adapters/jira_to_json.py --jql "sprint in openSprints()" --format status-update \
+python3 tools/adapters/jira_to_json.py --jql "sprint in openSprints()" --format status-update \
   | python project-management/execution/status-update-generator/scripts/status_generator.py --input -
 
 # Linear -> cycle-time-analyzer
-python tools/adapters/linear_to_json.py --team ENG --cycle previous --format cycle-time \
+python3 tools/adapters/linear_to_json.py --team ENG --cycle previous --format cycle-time \
   | python project-management/execution/cycle-time-analyzer/scripts/flow_metrics.py --input -
 
 # Notion -> customer-feedback-triage
-python tools/adapters/notion_to_json.py --database-id <uuid> --format feedback \
+python3 tools/adapters/notion_to_json.py --database-id <uuid> --format feedback \
   | python project-management/execution/customer-feedback-triage/scripts/feedback_triage.py --input -
 ```
 
@@ -338,38 +338,38 @@ Every PM Python tool supports `--format json|markdown|mermaid|confluence|notion|
 
 ## Python tools (15+)
 
-All tools are CLI-first, standard library only, with `--help`, `--demo`, and `--format` support.
+All tools are CLI-first, standard library only, with `--help` and `--format` support. Each tool reads a JSON/CSV file (samples in the skill's `assets/`); exit codes are 0 clean, 1 findings, 2 bad input.
 
 ```bash
 # Discovery
-python discovery/brainstorm-experiments/scripts/experiment_designer.py --demo
-python discovery/identify-assumptions/scripts/assumption_tracker.py --demo
-python discovery/pre-mortem/scripts/risk_categorizer.py --demo
-python discovery/interview-synthesis/scripts/interview_synthesizer.py --demo
+python3 discovery/brainstorm-experiments/scripts/experiment_designer.py --demo
+python3 discovery/identify-assumptions/scripts/assumption_tracker.py --demo
+python3 discovery/pre-mortem/scripts/risk_categorizer.py --demo
+python3 discovery/interview-synthesis/scripts/interview_synthesizer.py --demo
 
 # Execution
-python execution/create-prd/scripts/prd_scaffolder.py --demo
-python execution/brainstorm-okrs/scripts/okr_validator.py --demo
-python execution/outcome-roadmap/scripts/roadmap_transformer.py --demo
-python execution/prioritization-frameworks/scripts/prioritization_scorer.py --demo --framework rice
-python execution/release-notes/scripts/release_notes_generator.py --demo
-python execution/backlog-refinement/scripts/refinement_scorer.py --demo
-python execution/status-update-generator/scripts/status_generator.py --demo
-python execution/north-star-metric/scripts/metric_tree_builder.py --demo
-python execution/cycle-time-analyzer/scripts/flow_metrics.py --demo
-python execution/dependency-map/scripts/dependency_graph.py --demo
+python3 execution/create-prd/scripts/prd_scaffolder.py --product-name "Shared Dashboards" --objective "Cut time-to-first-result from 3 min to 1 min by Q3" --segments "Analysts,Managers"
+python3 execution/brainstorm-okrs/scripts/okr_validator.py --demo
+python3 execution/outcome-roadmap/scripts/roadmap_transformer.py --demo
+python3 execution/prioritization-frameworks/scripts/prioritization_scorer.py --demo --framework rice
+python3 execution/release-notes/scripts/release_notes_generator.py execution/release-notes/assets/sample_release_entries.json --product-name Acme --version 1.2.0
+python3 execution/backlog-refinement/scripts/refinement_scorer.py --demo
+python3 execution/status-update-generator/scripts/status_generator.py --demo
+python3 execution/north-star-metric/scripts/metric_tree_builder.py --demo
+python3 execution/cycle-time-analyzer/scripts/flow_metrics.py --demo
+python3 execution/dependency-map/scripts/dependency_graph.py --demo
 
 # Senior PM
-python senior-pm/scripts/stakeholder_mapper.py --demo
-python senior-pm/scripts/risk_matrix_analyzer.py --demo
-python senior-pm/scripts/project_health_dashboard.py --demo
-python senior-pm/scripts/resource_capacity_planner.py --demo
+python3 senior-pm/scripts/stakeholder_mapper.py --demo
+python3 senior-pm/scripts/risk_matrix_analyzer.py senior-pm/assets/sound_portfolio.json
+python3 senior-pm/scripts/project_health_dashboard.py senior-pm/assets/sound_portfolio.json
+python3 senior-pm/scripts/resource_capacity_planner.py senior-pm/assets/sound_portfolio.json
 
 # Scrum Master
-python scrum-master/scripts/sprint_capacity_calculator.py --demo
-python scrum-master/scripts/velocity_analyzer.py --demo
-python scrum-master/scripts/sprint_health_scorer.py --demo
-python scrum-master/scripts/retrospective_analyzer.py --demo
+python3 scrum-master/scripts/sprint_capacity_calculator.py --demo
+python3 scrum-master/scripts/velocity_analyzer.py scrum-master/assets/sound_sprint_data.json
+python3 scrum-master/scripts/sprint_health_scorer.py scrum-master/assets/sound_sprint_data.json
+python3 scrum-master/scripts/retrospective_analyzer.py scrum-master/assets/sound_sprint_data.json
 ```
 
 ---
@@ -379,14 +379,23 @@ python scrum-master/scripts/retrospective_analyzer.py --demo
 ### Quick Install (Recommended)
 
 ```bash
-# Install all PM skills (54)
-npx @borghei/claude-skills add pm-starter-pack
+# Claude Code plugin: all 74 PM skills
+/plugin marketplace add borghei/Claude-Skills
+/plugin install pm-skills@claude-code-skills
 
-# Install individual skills
+# Any assistant: one skill at a time
 npx @borghei/claude-skills add senior-pm
-npx @borghei/claude-skills add status-update-generator
-npx @borghei/claude-skills add pm-interview-prep
+
+# The 10-skill starter pack (the CLI installs one skill per call)
+for s in create-prd prfaq prioritization-frameworks backlog-refinement \
+         status-update-generator north-star-metric identify-assumptions \
+         interview-synthesis senior-pm pm-interview-prep; do
+  npx @borghei/claude-skills add "$s"
+done
 ```
+
+The other bundles (`pm-scrum-master`, `pm-discovery-coach`, `pm-career-track`) are skill lists in
+[`bundles.json`](../bundles.json); install them the same way.
 
 **Supported assistants:** Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, Cline, Aider, Goose, OpenCode
 
@@ -409,18 +418,18 @@ status-update-generator → (weekly exec comms)
 ### Pattern 2: Sprint Planning (Data-Driven)
 
 ```bash
-python scrum-master/scripts/sprint_capacity_calculator.py team.json
-python scrum-master/scripts/velocity_analyzer.py sprints.json
-python execution/prioritization-frameworks/scripts/prioritization_scorer.py backlog.json --framework rice
-python execution/cycle-time-analyzer/scripts/flow_metrics.py issues.json
+python3 scrum-master/scripts/sprint_capacity_calculator.py scrum-master/assets/sample_team_data.json
+python3 scrum-master/scripts/velocity_analyzer.py scrum-master/assets/sample_sprint_data.json
+python3 execution/prioritization-frameworks/scripts/prioritization_scorer.py --input execution/prioritization-frameworks/assets/sample_rice_items.json --framework rice
+python3 execution/cycle-time-analyzer/scripts/flow_metrics.py execution/cycle-time-analyzer/assets/sample_issues.json
 ```
 
 ### Pattern 3: Cross-Team Coordination
 
 ```bash
-python execution/dependency-map/scripts/dependency_graph.py deps.json --format mermaid
-python execution/daci-framework/...  # Document decision rights
-python execution/status-update-generator/scripts/status_generator.py --format confluence
+python3 execution/dependency-map/scripts/dependency_graph.py --input execution/dependency-map/assets/sound-dependencies.json --format mermaid
+# Document decision rights: execution/daci-framework (guidance only, no script)
+python3 execution/status-update-generator/scripts/status_generator.py --input execution/status-update-generator/assets/sample_status.json --format confluence
 ```
 
 ---

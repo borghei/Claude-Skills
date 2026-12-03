@@ -8,7 +8,7 @@ Read this when running any of the senior-mobile scripts, configuring their flags
 
 **Usage:**
 ```bash
-python scripts/mobile_scaffold.py <name> --platform <platform> [options]
+python3 scripts/mobile_scaffold.py <name> --platform <platform> [options]
 ```
 
 **Parameters:**
@@ -20,18 +20,18 @@ python scripts/mobile_scaffold.py <name> --platform <platform> [options]
 | `--typescript`, `-t` | flag | No | `False` (auto-enabled for react-native) | Use TypeScript (React Native only) |
 | `--state`, `-s` | string | No | `none` | State management library. React Native: `zustand`, `redux`, `jotai`, `none`. Flutter: `riverpod`, `bloc`, `provider`, `none`. Not applicable for native platforms. |
 | `--output-dir`, `-o` | path | No | `.` (current directory) | Parent directory for the generated project |
-| `--json` | flag | No | `False` | Output result as JSON instead of human-readable summary |
+| `--format` | text/json | No | `text` | Output format; `--json` is an alias for `--format json` |
 
 **Example:**
 ```bash
 # Scaffold a React Native app with Zustand state management
-python scripts/mobile_scaffold.py MyApp --platform react-native --state zustand
+python3 scripts/mobile_scaffold.py MyApp --platform react-native --state zustand
 
 # Scaffold a Flutter app with Riverpod, output as JSON
-python scripts/mobile_scaffold.py my-flutter-app --platform flutter --state riverpod --json
+python3 scripts/mobile_scaffold.py my_flutter_app --platform flutter --state riverpod --format json
 
 # Scaffold an iOS native app in a specific directory
-python scripts/mobile_scaffold.py HealthTracker --platform ios-native --output-dir ~/Projects
+python3 scripts/mobile_scaffold.py HealthTracker --platform ios-native --output-dir ~/Projects
 ```
 
 **Output Formats:**
@@ -46,7 +46,7 @@ python scripts/mobile_scaffold.py HealthTracker --platform ios-native --output-d
 
 **Usage:**
 ```bash
-python scripts/store_metadata_generator.py --app-name <name> --category <category> --features <features> [options]
+python3 scripts/store_metadata_generator.py --app-name <name> --category <category> --features <features> [options]
 ```
 
 **Parameters:**
@@ -57,15 +57,15 @@ python scripts/store_metadata_generator.py --app-name <name> --category <categor
 | `--category` | choice | Yes | -- | Primary app category. Choices: `business`, `education`, `entertainment`, `finance`, `food`, `games`, `health`, `lifestyle`, `music`, `navigation`, `news`, `photo`, `productivity`, `shopping`, `social`, `sports`, `travel`, `utilities`, `weather` |
 | `--features` | string | Yes | -- | Comma-separated list of features (e.g., `"offline,sync,biometric"`). Recognized features expand into keywords and trigger privacy/age-rating guidance. |
 | `--description` | string | No | `""` | Short app description used in generated store copy |
-| `--json` | flag | No | `False` | Output results as JSON |
+| `--format` | text/json | No | `text` | Output format; `--json` is an alias |
 
 **Example:**
 ```bash
 # Generate metadata for a health app
-python scripts/store_metadata_generator.py --app-name "FitTrack" --category health --features "workout,tracking,social" --description "Track your workouts"
+python3 scripts/store_metadata_generator.py --app-name "FitTrack" --category health --features "workout,tracking,social" --description "Track your workouts"
 
 # JSON output for CI integration
-python scripts/store_metadata_generator.py --app-name "BudgetPal" --category finance --features "payment,offline,biometric,push" --json
+python3 scripts/store_metadata_generator.py --app-name "BudgetPal" --category finance --features "payment,offline,biometric,push" --format json
 ```
 
 **Output Formats:**
@@ -80,7 +80,7 @@ python scripts/store_metadata_generator.py --app-name "BudgetPal" --category fin
 
 **Usage:**
 ```bash
-python scripts/app_performance_analyzer.py <project_dir> [options]
+python3 scripts/app_performance_analyzer.py <project_dir> [options]
 ```
 
 **Parameters:**
@@ -89,20 +89,20 @@ python scripts/app_performance_analyzer.py <project_dir> [options]
 |-----------|------|----------|---------|-------------|
 | `project_dir` | positional | Yes | -- | Path to the mobile project directory to analyze |
 | `--platform`, `-p` | choice | No | Auto-detected | Target platform: `react-native`, `flutter`, `ios-native`, `android-native`. Auto-detected from project files if omitted. |
-| `--json` | flag | No | `False` | Output results as JSON |
+| `--format` | text/json | No | `text` | Output format; `--json` is an alias |
 
 **Example:**
 ```bash
 # Analyze with auto-detected platform
-python scripts/app_performance_analyzer.py ./my-app
+python3 scripts/app_performance_analyzer.py ./my-app
 
 # Analyze a React Native project explicitly
-python scripts/app_performance_analyzer.py ./my-app --platform react-native
+python3 scripts/app_performance_analyzer.py ./my-app --platform react-native
 
 # JSON output for CI pipeline integration
-python scripts/app_performance_analyzer.py ./my-app --platform flutter --json
+python3 scripts/app_performance_analyzer.py ./my-app --platform flutter --format json
 ```
 
 **Output Formats:**
-- **Human-readable (default):** Performance score (0-100 with letter grade), issue summary (critical/warning/info counts), bundle size estimate, detailed issues grouped by category, and platform-specific recommendations.
-- **JSON (`--json`):** Full report object including `performance_score`, `summary`, `bundle_estimate` (source code size, asset size, file counts), `issues_by_category`, and the flat `issues` array with `category`, `severity`, `file`, `line`, and `message` per issue.
+- **Human-readable (default):** a verdict line (`PASS` or `FIX n issues`), what was read (source files, lines), severity counts, up to three ranked next actions, a disk-size estimate, and every finding with its quoted source line and a concrete fix. No score or letter grade: thresholds are heuristics, not measurements.
+- **JSON (`--json`):** Full report object including `verdict`, `read`, `next_actions`, `summary`, `bundle_estimate` (source code size, asset size, file counts), `issues_by_category`, and the flat `issues` array with `category`, `severity`, `file`, `line`, `message`, `excerpt` and `fix` per issue. Exit codes: 0 clean, 1 findings, 2 unusable input (not a directory, platform not detected, no source files).

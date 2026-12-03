@@ -1,0 +1,5 @@
+{"employees":[
+{"name":"Cy Dahl","role":"Sr Engineer","department":"Engineering","manager":"Lee","key_person":true,"comp_competitiveness":3,"manager_relationship":3,"career_growth":3,"engagement":2,"tenure_risk":3,"external_demand":3},
+{"name":"Di Fox","role":"DevOps","department":"Engineering","manager":"Lee","comp_competitiveness":3,"manager_relationship":3,"career_growth":2,"engagement":2,"tenure_risk":2,"external_demand":3},
+{"name":"Eli Ng","role":"SDR","department":"Sales","manager":"Tom","comp_competitiveness":2,"manager_relationship":2,"career_growth":2,"engagement":2,"tenure_risk":2,"external_demand":2},
+{"name":"Flo Ito","role":"PM","department":"Product","manager":"Kim","comp_competitiveness":2,"manager_relationship":1}]}

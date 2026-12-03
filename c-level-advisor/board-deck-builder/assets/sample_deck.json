@@ -1,0 +1,77 @@
+{
+  "type": "quarterly",
+  "slide_count": 24,
+  "sections": {
+    "executive_summary": {
+      "three_sentence_rule": true,
+      "forward_looking": true,
+      "no_vague_language": true
+    },
+    "metrics_dashboard": {
+      "has_targets": true,
+      "has_status_indicators": true,
+      "max_8_metrics": true
+    },
+    "financial_update": {
+      "pnl_summary": true,
+      "cash_position": true,
+      "variance_explanations": true,
+      "forecast": true
+    },
+    "revenue_pipeline": {
+      "arr_waterfall": true,
+      "nrr_trend": true,
+      "pipeline_by_stage": true,
+      "forecast_confidence": true
+    },
+    "product_update": {
+      "shipped_items": true,
+      "upcoming_items": true,
+      "pmf_signals": true
+    },
+    "growth_marketing": {
+      "cac_by_channel": true,
+      "pipeline_contribution": true,
+      "experiments": true
+    },
+    "engineering_technical": {
+      "delivery_velocity": true,
+      "tech_debt": true,
+      "infrastructure": true
+    },
+    "team_people": {
+      "headcount_vs_plan": true,
+      "hiring_pipeline": true,
+      "attrition": true,
+      "engagement": true
+    },
+    "risk_security": {
+      "security_posture": true,
+      "compliance_status": true,
+      "incidents": true,
+      "top_risks": true
+    },
+    "strategic_outlook": {
+      "next_quarter_priorities": true,
+      "board_decisions_needed": true,
+      "specific_asks": true
+    },
+    "appendix": {
+      "financial_model": true,
+      "pipeline_data": true,
+      "cohort_charts": true
+    }
+  },
+  "quality_flags": {
+    "narrative_throughline": true,
+    "opening_by_slide_3": true,
+    "no_vague_asks": true,
+    "numbers_consistent": true,
+    "bad_news_souf": true,
+    "max_6_lines_per_slide": true,
+    "variance_explained": true,
+    "action_items_from_last": true,
+    "consistent_formatting": true,
+    "pre_read_ready": true
+  }
+}

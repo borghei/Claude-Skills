@@ -295,7 +295,7 @@ FEATURE_PHRASES = {
     "chat": "Real-Time Chat",
     "payment": "Easy Payments",
     "social": "Social Features",
-    "tracking": "Smart Tracking",
+    "tracking": "Tracking",
     "workout": "Workout Tracking",
     "map": "Location Services",
     "camera": "Camera Ready",
@@ -305,15 +305,15 @@ FEATURE_PHRASES = {
     "search": "Quick Search",
     "share": "Easy Sharing",
     "video": "Video Support",
-    "security": "Bank-Level Security",
+    "security": "Secure by Design",
     "widget": "Home Screen Widgets",
-    "accessibility": "Fully Accessible",
+    "accessibility": "Accessibility Support",
     "multilingual": "Multi-Language",
 }
 
 
 def generate_titles(app_name: str, category: str, features: list) -> dict:
-    """Generate title variants for store listings."""
+    """Generate title variants for store listings, each checked against its limit."""
     clean_name = app_name.strip()
     tagline = CATEGORY_TAGLINES.get(category, "Simplify Your Life")
 
@@ -323,16 +323,45 @@ def generate_titles(app_name: str, category: str, features: list) -> dict:
         if f_lower in FEATURE_PHRASES:
             feature_phrases.append(FEATURE_PHRASES[f_lower])
 
+    feature_phrases = list(dict.fromkeys(feature_phrases))
+    feature_phrases = [a for a in feature_phrases if not any(a != b and a in b for b in feature_phrases)]
+    with_tagline = f"{clean_name} - {tagline}"
+    # Greedy: add feature phrases only while the whole title stays within 30 characters.
+    with_features = None
+    chosen = []
+    for ph in feature_phrases:
+        cand = f"{clean_name}: " + " | ".join(chosen + [ph])
+        if len(cand) <= 30:
+            chosen.append(ph)
+            with_features = cand
     subtitle = " | ".join(feature_phrases[:3]) if feature_phrases else tagline
+    short_desc = _truncate(f"{clean_name}: {subtitle}.", 80)
+    omitted = {}
+    if len(with_tagline) > 30:
+        omitted["title_with_tagline"] = (f'"{with_tagline}" is {len(with_tagline)} characters (limit 30); '
+                                         f'use "{clean_name}" as the title and "{tagline}" as the subtitle.')
+        with_tagline = None
+    if with_features is None:
+        omitted["title_with_features"] = (f'no feature phrase fits "{clean_name}: ..." in 30 characters; '
+                                          f'use "{clean_name}" alone and put features in the subtitle.')
+    checks = {}
+    for key, text, limit in (
+        ("title_with_tagline", with_tagline, 30),
+        ("title_with_features", with_features, 30),
+        ("ios_subtitle", tagline, 30),
+        ("play_store_short_description", short_desc, 80),
+    ):
+        if text is not None:
+            checks[key] = {"length": len(text), "limit": limit, "fits": len(text) <= limit}
 
     return {
         "primary_title": clean_name,
-        "title_with_tagline": f"{clean_name} - {tagline}",
-        "title_with_features": f"{clean_name}: {subtitle}",
+        "title_with_tagline": with_tagline,
+        "title_with_features": with_features,
         "ios_subtitle": tagline[:30],
-        "play_store_short_description": _truncate(
-            f"{clean_name} helps you {tagline.lower()}. {subtitle}.", 80
-        ),
+        "play_store_short_description": short_desc,
+        "omitted_variants": omitted,
+        "length_checks": checks,
         "guidelines": {
             "ios_title_max": "30 characters",
             "ios_subtitle_max": "30 characters",
@@ -620,12 +649,12 @@ def generate_description(app_name: str, category: str, description: str, feature
         We built {app_name} because we believe {cat_label.lower()} tools should be both powerful and delightful to use. Every detail is carefully crafted to help you achieve more with less effort.
 
         PRIVACY & SECURITY
-        Your data is yours. {app_name} uses industry-standard encryption and never sells your personal information.
+        [WRITE THIS YOURSELF: state only what your app does, matching your privacy policy and the store privacy labels.]
 
         GET STARTED
         Download {app_name} today and experience the difference. We improve based on user feedback - your input shapes the future of {app_name}.
 
-        Questions or feedback? Contact us at support@example.com
+        Questions or feedback? [ADD YOUR SUPPORT CONTACT]
     """)
 
     return {
@@ -649,13 +678,34 @@ def generate_description(app_name: str, category: str, description: str, feature
 
 def generate_metadata(app_name: str, category: str, description: str, features: list) -> dict:
     """Generate complete store metadata."""
+    known = set(FEATURE_KEYWORDS) | set(FEATURE_PHRASES) | set(PRIVACY_DATA_TYPES) | set(AGE_RATING_FLAGS)
+    unrecognised = [f for f in features if f.lower() not in known]
+    warnings = []
+    if len(app_name) > 30:
+        warnings.append({
+            "finding": f'App name "{app_name}" is {len(app_name)} characters; both stores cap titles at 30.',
+            "fix": "Pick a store title of 30 characters or fewer; keep the full name in the description."})
+    for f in unrecognised:
+        warnings.append({
+            "finding": f'Feature "{f}" is not in the built-in vocabulary: no keywords, privacy label or age flag were derived from it.',
+            "fix": f'Add its keywords by hand, and decide whether "{f}" collects data (privacy label) or needs an age flag. '
+                   f'Known features: {", ".join(sorted(known))}.'})
+    titles = generate_titles(app_name, category, features)
+    for key, chk in titles["length_checks"].items():
+        if not chk["fits"]:
+            warnings.append({
+                "finding": f'{key} is {chk["length"]} characters (limit {chk["limit"]}): "{titles[key]}"',
+                "fix": "Use primary_title alone in the title field and put the tagline in the subtitle field."})
     return {
+        "verdict": "DONE" if not warnings else f"DONE with {len(warnings)} warnings",
+        "warnings": warnings,
+        "recognised_features": [f for f in features if f.lower() in known],
         "app_name": app_name,
         "input_category": category,
         "input_description": description,
         "input_features": features,
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "titles": generate_titles(app_name, category, features),
+        "titles": titles,
         "keywords": generate_keywords(app_name, category, features),
         "categories": recommend_categories(category, features),
         "descriptions": generate_description(app_name, category, description, features),
@@ -715,6 +765,11 @@ def generate_metadata(app_name: str, category: str, description: str, features: 
 
 def print_human_report(metadata: dict):
     """Print metadata in human-readable format."""
+    print(f"{metadata['verdict']}: store listing draft for {metadata['app_name']}")
+    for w in metadata["warnings"]:
+        print(f"  WARNING: {w['finding']}")
+        print(f"    fix: {w['fix']}")
+    print("  Store limits and screenshot sizes change; confirm them in App Store Connect and Play Console before submitting.")
     print("=" * 70)
     print("  APP STORE METADATA GENERATOR")
     print("=" * 70)
@@ -732,8 +787,10 @@ def print_human_report(metadata: dict):
     print("  TITLE VARIANTS")
     print("-" * 70)
     print(f"  Primary:          {titles['primary_title']}")
-    print(f"  With Tagline:     {titles['title_with_tagline']}")
-    print(f"  With Features:    {titles['title_with_features']}")
+    print(f"  With Tagline:     {titles['title_with_tagline'] or '(omitted: over 30 characters)'}")
+    print(f"  With Features:    {titles['title_with_features'] or '(omitted: nothing fits in 30 characters)'}")
+    for why in titles.get("omitted_variants", {}).values():
+        print(f"    note: {why}")
     print(f"  iOS Subtitle:     {titles['ios_subtitle']}")
     print(f"  Play Short Desc:  {titles['play_store_short_description']}")
     print()
@@ -826,7 +883,7 @@ def parse_args(argv=None):
         epilog=(
             'Example: python store_metadata_generator.py '
             '--app-name "My App" --category productivity '
-            '--features "offline,sync,biometric" --json'
+            '--features "offline,sync,biometric" --format json'
         ),
     )
     parser.add_argument(
@@ -851,10 +908,16 @@ def parse_args(argv=None):
         help='Comma-separated list of features (e.g., "offline,sync,biometric")',
     )
     parser.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="Output format (default: text)",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         default=False,
-        help="Output results as JSON",
+        help="Alias for --format json",
     )
     return parser.parse_args(argv)
 
@@ -868,16 +931,16 @@ def main(argv=None):
     features = [f.strip() for f in args.features.split(",") if f.strip()]
 
     if not app_name:
-        sys.stderr.write("Error: --app-name cannot be empty.\n")
+        sys.stderr.write("BLOCKED: --app-name cannot be empty.\n")
         sys.exit(2)
 
     if not features:
-        sys.stderr.write("Error: --features must contain at least one feature.\n")
+        sys.stderr.write("BLOCKED: --features must contain at least one feature.\n")
         sys.exit(2)
 
     metadata = generate_metadata(app_name, category, description, features)
 
-    if args.json:
+    if args.json or args.format == "json":
         print(json.dumps(metadata, indent=2))
     else:
         print_human_report(metadata)

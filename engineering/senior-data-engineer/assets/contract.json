@@ -1,0 +1,371 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/data_quality_validator.py",
+      "args": [
+        "validate",
+        "assets/sample_orders_clean.csv",
+        "--schema",
+        "assets/sample_schema.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/data_quality_validator.py",
+      "args": [
+        "validate",
+        "assets/sample_orders_flawed.csv",
+        "--schema",
+        "assets/sample_schema.json",
+        "--detect-anomalies"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/data_quality_validator.py",
+      "args": [
+        "validate",
+        "assets/malformed_orders.csv",
+        "--schema",
+        "assets/sample_schema.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/data_quality_validator.py",
+      "args": [
+        "validate",
+        "assets/sample_orders_flawed.csv",
+        "--schema",
+        "assets/sample_schema.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/data_quality_validator.py",
+      "args": [
+        "profile",
+        "assets/sample_orders_clean.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/data_quality_validator.py",
+      "args": [
+        "profile",
+        "assets/sample_orders_clean.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/data_quality_validator.py",
+      "args": [
+        "profile",
+        "assets/malformed_orders.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/data_quality_validator.py",
+      "args": [
+        "generate-suite",
+        "assets/sample_orders_clean.csv"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/data_quality_validator.py",
+      "args": [
+        "generate-suite",
+        "assets/malformed_orders.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/data_quality_validator.py",
+      "args": [
+        "schema",
+        "assets/sample_orders_clean.csv"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/data_quality_validator.py",
+      "args": [
+        "schema",
+        "assets/malformed_orders.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/data_quality_validator.py",
+      "args": [
+        "contract",
+        "assets/sample_orders_clean.csv",
+        "--contract",
+        "assets/sample_contract.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/data_quality_validator.py",
+      "args": [
+        "contract",
+        "assets/sample_orders_flawed.csv",
+        "--contract",
+        "assets/sample_contract.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/data_quality_validator.py",
+      "args": [
+        "contract",
+        "assets/sample_orders_clean.csv",
+        "--contract",
+        "assets/malformed_contract.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/etl_performance_optimizer.py",
+      "args": [
+        "analyze-sql",
+        "assets/sound_query.sql"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/etl_performance_optimizer.py",
+      "args": [
+        "analyze-sql",
+        "assets/sample_query.sql"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/etl_performance_optimizer.py",
+      "args": [
+        "analyze-sql",
+        "assets/malformed_query.sql"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/etl_performance_optimizer.py",
+      "args": [
+        "analyze-sql",
+        "assets/sample_query.sql",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/etl_performance_optimizer.py",
+      "args": [
+        "analyze-spark",
+        "assets/sample_spark_metrics.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/etl_performance_optimizer.py",
+      "args": [
+        "analyze-spark",
+        "assets/flawed_spark_metrics.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/etl_performance_optimizer.py",
+      "args": [
+        "analyze-spark",
+        "assets/malformed_spark_metrics.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/etl_performance_optimizer.py",
+      "args": [
+        "analyze-spark",
+        "assets/flawed_spark_metrics.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/etl_performance_optimizer.py",
+      "args": [
+        "optimize-partition",
+        "assets/sample_stats.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/etl_performance_optimizer.py",
+      "args": [
+        "optimize-partition",
+        "assets/sample_stats.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/etl_performance_optimizer.py",
+      "args": [
+        "optimize-partition",
+        "assets/malformed_stats.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/etl_performance_optimizer.py",
+      "args": [
+        "estimate-cost",
+        "assets/sample_query.sql",
+        "--warehouse",
+        "snowflake",
+        "--stats",
+        "assets/sample_stats.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/etl_performance_optimizer.py",
+      "args": [
+        "estimate-cost",
+        "assets/sample_query.sql",
+        "--warehouse",
+        "snowflake"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/etl_performance_optimizer.py",
+      "args": [
+        "estimate-cost",
+        "assets/sample_query.sql",
+        "--warehouse",
+        "bigquery",
+        "--stats",
+        "assets/sample_stats.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/etl_performance_optimizer.py",
+      "args": [
+        "template",
+        "data_stats"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/pipeline_orchestrator.py",
+      "args": [
+        "validate",
+        "--dag",
+        "assets/sample_dag.py",
+        "--type",
+        "airflow"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/pipeline_orchestrator.py",
+      "args": [
+        "validate",
+        "--dag",
+        "assets/flawed_dag.py",
+        "--type",
+        "airflow"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/pipeline_orchestrator.py",
+      "args": [
+        "validate",
+        "--dag",
+        "assets/malformed_dag.py",
+        "--type",
+        "airflow"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/pipeline_orchestrator.py",
+      "args": [
+        "validate",
+        "--dag",
+        "assets/flawed_dag.py",
+        "--type",
+        "airflow",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/pipeline_orchestrator.py",
+      "args": [
+        "generate",
+        "--type",
+        "airflow",
+        "--source",
+        "postgres",
+        "--destination",
+        "snowflake",
+        "--tables",
+        "orders,customers"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/pipeline_orchestrator.py",
+      "args": [
+        "generate",
+        "--type",
+        "airflow"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/pipeline_orchestrator.py",
+      "args": [
+        "template",
+        "--pattern",
+        "extract-load",
+        "--type",
+        "prefect",
+        "--source",
+        "postgres",
+        "--destination",
+        "snowflake",
+        "--tables",
+        "orders"
+      ],
+      "exit": 0
+    }
+  ]
+}

@@ -1,8 +1,8 @@
 ---
 name: brainstorm-experiments
 description: >
-  Designs cheap experiments with a pre-set pass bar (at least X% of Y will do Z) and
-  picks the method. Use when validating an idea before building, testing willingness to
+  Checks a hypothesis for a pre-set pass bar (at least X% of Y will do Z within T), flags
+  what is missing with a rewrite, and picks the method. Use when validating an idea before building, testing willingness to
   pay, or choosing between fake door, landing page and A/B test.
 license: MIT + Commons Clause
 metadata:
@@ -57,13 +57,38 @@ Ask about the two or three inputs that matter most for this request, not the who
 3. Record method, X% pass bar, minimum sample, counter-metric and timebox in `assets/experiment_plan_template.md` before launch.
 4. Done when the result is called pass, fail or inconclusive against the bar written before launch, with the counter-metric checked.
 
+Run it from the repository root:
+
 ```bash
-python3 project-management/discovery/brainstorm-experiments/scripts/experiment_designer.py project-management/discovery/brainstorm-experiments/assets/sample_hypotheses.json         # exit 0
-python3 project-management/discovery/brainstorm-experiments/scripts/experiment_designer.py project-management/discovery/brainstorm-experiments/assets/sample_hypotheses_flawed.json  # exit 1: no X%
-python3 project-management/discovery/brainstorm-experiments/scripts/experiment_designer.py --demo --format json
+python3 project-management/discovery/brainstorm-experiments/scripts/experiment_designer.py project-management/discovery/brainstorm-experiments/assets/sample_hypotheses_flawed.json
 ```
 
-Each hypothesis needs `hypothesis_text`, `target_segment`, and `product_type` (`new`/`existing`). The tool suggests up to 3 methods by keyword match (treat them as suggestions, not a ranking you must follow) and sets each method's pass bar to the hypothesis's own X%, showing the method's typical range only as context. Exit codes: 0 every hypothesis has an X% bar, 1 at least one has none, 2 bad input (missing file, invalid JSON, no hypotheses).
+Real output (excerpt):
+
+```
+Read 1 hypothesis
+
+--- Hypothesis 1: Trial users will love the new Upgrade flow and convert more
+  Segment: trial users on free plan | Type: existing | Signals: conversion, willingness_to_pay
+  FINDING: no X% pass bar in the hypothesis
+    input: Trial users will love the new Upgrade flow and convert more
+    fix:   Rewrite as "At least X% of <segment> will <action> within <time>" and pick X before launch.
+  FINDING: no timebox (T) in the hypothesis
+...
+FIX 2 issues
+```
+
+Other runs: `assets/sample_hypotheses.json` (exit 0), `--format json` (or legacy `--json`), `--input FILE`, and `--demo` (built-in sample, labelled `DEMO DATA`).
+
+Each hypothesis needs `hypothesis_text`, `target_segment` and `product_type` (`new` or `existing`; nothing is assumed when missing). The tool checks for an X% bar, a recognisable action, a timebox, a segment and a valid product type, quoting the offending text with a rewrite for each. When the hypothesis is testable it suggests up to 3 methods by whole-word keyword match (suggestions, not a ranking) and sets each method's pass bar to the hypothesis's own X%; the method's typical range is a labelled heuristic, not a benchmark.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Every hypothesis has an X%, segment, action, timebox and valid product type |
+| 1 | At least one finding; the output lists each with its fix |
+| 2 | Unusable input: missing file, invalid JSON, no `hypotheses` list, or an entry without `hypothesis_text` |
 
 ## Prototype-First Experiments
 
@@ -109,7 +134,8 @@ Load the reference that matches the task — keep this file lean and pull detail
 | File | Purpose |
 |------|---------|
 | `scripts/experiment_designer.py` | Method suggestions with metric, pass bar, effort, duration and SITG level per hypothesis |
-| `assets/sample_hypotheses.json`, `assets/sample_hypotheses_flawed.json` | Runnable inputs: sound (exit 0) and missing pass bar (exit 1) |
+| `assets/sample_hypotheses.json`, `assets/sample_hypotheses_flawed.json`, `assets/malformed_hypotheses.json` | Runnable inputs: sound (exit 0), missing pass bar and timebox (exit 1), wrong shape (exit 2) |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/experiment_plan_template.md` | Experiment plan to fill in before launch |
 | `examples/ai-summarization-willingness-to-pay-experiment.md` | Worked example |
 | `references/*.md` | See References |

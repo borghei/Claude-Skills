@@ -1,0 +1,26 @@
+{
+  "total_size_bytes": 10737418240,
+  "row_count": 10000000,
+  "columns": {
+    "id": {
+      "data_type": "integer",
+      "cardinality": 10000000,
+      "null_percentage": 0
+    },
+    "created_at": {
+      "data_type": "timestamp",
+      "cardinality": 1000000,
+      "null_percentage": 0
+    },
+    "category": {
+      "data_type": "string",
+      "cardinality": 50,
+      "null_percentage": 2
+    },
+    "amount": {
+      "data_type": "float",
+      "cardinality": 100000,
+      "null_percentage": 5
+    }
+  }
+}

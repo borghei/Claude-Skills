@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Activation Funnel - Claude Skills</title>
-  <meta name="description" content="Designs and analyzes activation funnels: stage conversion, drop-off, bottlenecks and the aha event that predicts retention. Use when a funnel leaks, signups grow but activation is flat, or you must pi">
+  <meta name="description" content="Designs and analyzes activation funnels from a JSON of stage counts: conversion, drop-off, bottlenecks, grounded findings with fixes. Use when a funnel leaks, signups grow but activation is flat, or y">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/project-management/activation-funnel.html">
   <meta property="og:title" content="Activation Funnel - Claude Skills">
-  <meta property="og:description" content="Designs and analyzes activation funnels: stage conversion, drop-off, bottlenecks and the aha event that predicts retention. Use when a funnel leaks, signups grow but activation is flat, or you must pi">
+  <meta property="og:description" content="Designs and analyzes activation funnels from a JSON of stage counts: conversion, drop-off, bottlenecks, grounded findings with fixes. Use when a funnel leaks, signups grow but activation is flat, or y">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/project-management/activation-funnel.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Activation Funnel", "description": "Designs and analyzes activation funnels: stage conversion, drop-off, bottlenecks and the aha event that predicts retention. Use when a funnel leaks, signups grow but activation is flat, or you must pick an activation event.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/activation-funnel.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Activation Funnel", "description": "Designs and analyzes activation funnels from a JSON of stage counts: conversion, drop-off, bottlenecks, grounded findings with fixes. Use when a funnel leaks, signups grow but activation is flat, or you must pick an activation event.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/activation-funnel.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Activation Funnel</h1>
-    <p class="page-subtitle">Designs and analyzes activation funnels: stage conversion, drop-off, bottlenecks and the aha event that predicts retention. Use when a funnel leaks, signups grow but activation is flat, or you must pick an activation event.</p>
+    <p class="page-subtitle">Designs and analyzes activation funnels from a JSON of stage counts: conversion, drop-off, bottlenecks, grounded findings with fixes. Use when a funnel leaks, signups grow but activation is flat, or you must pick an activation event.</p>
     <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v1.0.1</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">activation</span><span class="tag">funnel</span><span class="tag">aarrr</span><span class="tag">conversion</span><span class="tag">drop-off</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Activation Funnel (Project Management domain).
 
-Designs and analyzes activation funnels: stage conversion, drop-off, bottlenecks and the aha event that predicts retention. Use when a funnel leaks, signups grow but activation is flat, or you must pick an activation event.
+Designs and analyzes activation funnels from a JSON of stage counts: conversion, drop-off, bottlenecks, grounded findings with fixes. Use when a funnel leaks, signups grow but activation is flat, or you must pick an activation event.
 
 A funnel is the single most useful diagnostic tool a growth or onboarding PM owns. It turns a fuzzy product story (&quot;users drop off somewhere&quot;) into a numbered, actionable picture (&quot;76% land, 41% start setup, 9% finish setup, 4% take the activation action -- the biggest drop is between start and fini
 
@@ -420,7 +422,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Activation Funnel (Project Management domain).
 
-Designs and analyzes activation funnels: stage conversion, drop-off, bottlenecks and the aha event that predicts retention. Use when a funnel leaks, signups grow but activation is flat, or you must pick an activation event.
+Designs and analyzes activation funnels from a JSON of stage counts: conversion, drop-off, bottlenecks, grounded findings with fixes. Use when a funnel leaks, signups grow but activation is flat, or you must pick an activation event.
 
 A funnel is the single most useful diagnostic tool a growth or onboarding PM owns. It turns a fuzzy product story (&quot;users drop off somewhere&quot;) into a numbered, actionable picture (&quot;76% land, 41% start setup, 9% finish setup, 4% take the activation action -- the biggest drop is between start and fini
 
@@ -461,7 +463,7 @@ I want you to help me set up a reusable AI skill that I can use in future conver
 
 A funnel is the single most useful diagnostic tool a growth or onboarding PM owns. It turns a fuzzy product story (&quot;users drop off somewhere&quot;) into a numbered, actionable picture (&quot;76% land, 41% start setup, 9% finish setup, 4% take the activation action -- the biggest drop is between start and finish setup at 32 percentage points&quot;).
 
-This skill specifies funnel structures using **Dave McClure&#x27;s AARRR** (Acquisition, Activation, Retention, Revenue, Referral) and its broader cousin **AAARRR** (which adds Awareness on the front), and analyzes them with a stdlib Python tool (`funnel_analyzer.py`). The tool ingests a JSON funnel definition (stages with counts) and outputs stage-by-stage conversion and drop-off, a Mermaid flowchart, and a bottleneck call-out — in all six SHARED_OUTPUT_SCHEMA formats so the analysis travels into Jira, Linear, Confluence, Notion, or a PR.
+This skill specifies funnel structures using **Dave McClure&#x27;s AARRR** (Acquisition, Activation, Retention, Revenue, Referral) and its broader cousin **AAARRR** (which adds Awareness on the front), and analyzes them with a stdlib Python tool (`funnel_analyzer.py`). The tool ingests a JSON funnel definition (stages with counts) and outputs stage-by-stage conversion and drop-off, a Mermaid flowchart, and a bottleneck call-out — in six output formats so the analysis travels into Jira, Linear, Confluence, Notion, or a PR.
 
 The activation step is the centerpiece. Sean Ellis defined the &quot;activated user&quot; as one who has done the thing that statistically predicts retention (Slack&#x27;s 2000 messages, Facebook&#x27;s &quot;7 friends in 10 days&quot;, Dropbox&#x27;s &quot;1 file in 1 folder on 1 device&quot;). Pin the activation event before you optimize the funnel that leads to it.
 
@@ -501,11 +503,33 @@ Ask about the two or three inputs that matter most for this request, not the who
 4. Done when the chosen bottleneck has a hypothesis, a primary metric and a counter-metric, and the activation event is shown to predict retention.
 
 ```bash
-python3 project-management/execution/activation-funnel/scripts/funnel_analyzer.py --input project-management/execution/activation-funnel/assets/sample_funnel.json --format markdown
-python3 project-management/execution/activation-funnel/scripts/funnel_analyzer.py --demo --format mermaid
+python3 project-management/execution/activation-funnel/scripts/funnel_analyzer.py project-management/execution/activation-funnel/assets/flawed_funnel.json
+python3 project-management/execution/activation-funnel/scripts/funnel_analyzer.py project-management/execution/activation-funnel/assets/sample_funnel.json --format json
+python3 project-management/execution/activation-funnel/scripts/funnel_analyzer.py --demo --format mermaid   # labelled DEMO DATA
 ```
 
-Formats: `markdown`, `json`, `mermaid`, `confluence`, `notion`, `linear` (the past-acquisition bottleneck appears in `markdown` and `json`). Exit 0 on success, 2 on bad input (missing file, invalid JSON, malformed stages).
+Real output (excerpt) for `assets/flawed_funnel.json`:
+
+```
+FIX 4 issue(s) -- read 5 stages from assets/flawed_funnel.json
+...
+1. **nested-counts** (stage: Weekly active in week 4)
+   Evidence: &#x27;Weekly active in week 4&#x27; has 61 users, more than the prior stage &#x27;Invited a teammate&#x27; (49).
+2. **post-acquisition conversion below 20.0% (internal heuristic)** (stage: Invited a teammate)
+   Evidence: &#x27;Project created&#x27; -&gt; &#x27;Invited a teammate&#x27;: 620 -&gt; 49 = 7.9%.
+```
+
+Input is a positional path or `--input`. Formats: `text` (default, same as `markdown`), `markdown`, `json` (`--json` is an alias), `mermaid`, `confluence`, `notion`, `linear`. Every format except `mermaid` carries the findings and next actions. Findings: counts that grow between stages, post-acquisition steps under 20% conversion (internal heuristic, not a benchmark), bottleneck without a counter-metric, stages under 30 users (heuristic), no `activation` stage, no cohort.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to act on (`FIX n issue(s)`) |
+| 2 | Unusable input: missing file, invalid JSON, non-object, malformed or non-numeric stages, top stage 0, no input given |
+
+Samples: `assets/sample_funnel.json` (exit 0), `assets/flawed_funnel.json` (exit 1), `assets/malformed_funnel.json` (exit 2); runs are declared in `assets/contract.json`.
 
 ## Anti-Patterns
 
@@ -582,7 +606,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Activation Funnel&quot;**
-   - Description: &quot;Designs and analyzes activation funnels: stage conversion, drop-off, bottlenecks and the aha event that predicts retention. Use when a funnel leaks, signups grow but activation is flat, or you must pick an activation event.&quot;
+   - Description: &quot;Designs and analyzes activation funnels from a JSON of stage counts: conversion, drop-off, bottlenecks, grounded findings with fixes. Use when a funnel leaks, signups grow but activation is flat, or you must pick an activation event.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -611,7 +635,7 @@ I want you to help me set up a reusable AI skill that I can use in future conver
 
 A funnel is the single most useful diagnostic tool a growth or onboarding PM owns. It turns a fuzzy product story (&quot;users drop off somewhere&quot;) into a numbered, actionable picture (&quot;76% land, 41% start setup, 9% finish setup, 4% take the activation action -- the biggest drop is between start and finish setup at 32 percentage points&quot;).
 
-This skill specifies funnel structures using **Dave McClure&#x27;s AARRR** (Acquisition, Activation, Retention, Revenue, Referral) and its broader cousin **AAARRR** (which adds Awareness on the front), and analyzes them with a stdlib Python tool (`funnel_analyzer.py`). The tool ingests a JSON funnel definition (stages with counts) and outputs stage-by-stage conversion and drop-off, a Mermaid flowchart, and a bottleneck call-out — in all six SHARED_OUTPUT_SCHEMA formats so the analysis travels into Jira, Linear, Confluence, Notion, or a PR.
+This skill specifies funnel structures using **Dave McClure&#x27;s AARRR** (Acquisition, Activation, Retention, Revenue, Referral) and its broader cousin **AAARRR** (which adds Awareness on the front), and analyzes them with a stdlib Python tool (`funnel_analyzer.py`). The tool ingests a JSON funnel definition (stages with counts) and outputs stage-by-stage conversion and drop-off, a Mermaid flowchart, and a bottleneck call-out — in six output formats so the analysis travels into Jira, Linear, Confluence, Notion, or a PR.
 
 The activation step is the centerpiece. Sean Ellis defined the &quot;activated user&quot; as one who has done the thing that statistically predicts retention (Slack&#x27;s 2000 messages, Facebook&#x27;s &quot;7 friends in 10 days&quot;, Dropbox&#x27;s &quot;1 file in 1 folder on 1 device&quot;). Pin the activation event before you optimize the funnel that leads to it.
 
@@ -651,11 +675,33 @@ Ask about the two or three inputs that matter most for this request, not the who
 4. Done when the chosen bottleneck has a hypothesis, a primary metric and a counter-metric, and the activation event is shown to predict retention.
 
 ```bash
-python3 project-management/execution/activation-funnel/scripts/funnel_analyzer.py --input project-management/execution/activation-funnel/assets/sample_funnel.json --format markdown
-python3 project-management/execution/activation-funnel/scripts/funnel_analyzer.py --demo --format mermaid
+python3 project-management/execution/activation-funnel/scripts/funnel_analyzer.py project-management/execution/activation-funnel/assets/flawed_funnel.json
+python3 project-management/execution/activation-funnel/scripts/funnel_analyzer.py project-management/execution/activation-funnel/assets/sample_funnel.json --format json
+python3 project-management/execution/activation-funnel/scripts/funnel_analyzer.py --demo --format mermaid   # labelled DEMO DATA
 ```
 
-Formats: `markdown`, `json`, `mermaid`, `confluence`, `notion`, `linear` (the past-acquisition bottleneck appears in `markdown` and `json`). Exit 0 on success, 2 on bad input (missing file, invalid JSON, malformed stages).
+Real output (excerpt) for `assets/flawed_funnel.json`:
+
+```
+FIX 4 issue(s) -- read 5 stages from assets/flawed_funnel.json
+...
+1. **nested-counts** (stage: Weekly active in week 4)
+   Evidence: &#x27;Weekly active in week 4&#x27; has 61 users, more than the prior stage &#x27;Invited a teammate&#x27; (49).
+2. **post-acquisition conversion below 20.0% (internal heuristic)** (stage: Invited a teammate)
+   Evidence: &#x27;Project created&#x27; -&gt; &#x27;Invited a teammate&#x27;: 620 -&gt; 49 = 7.9%.
+```
+
+Input is a positional path or `--input`. Formats: `text` (default, same as `markdown`), `markdown`, `json` (`--json` is an alias), `mermaid`, `confluence`, `notion`, `linear`. Every format except `mermaid` carries the findings and next actions. Findings: counts that grow between stages, post-acquisition steps under 20% conversion (internal heuristic, not a benchmark), bottleneck without a counter-metric, stages under 30 users (heuristic), no `activation` stage, no cohort.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to act on (`FIX n issue(s)`) |
+| 2 | Unusable input: missing file, invalid JSON, non-object, malformed or non-numeric stages, top stage 0, no input given |
+
+Samples: `assets/sample_funnel.json` (exit 0), `assets/flawed_funnel.json` (exit 1), `assets/malformed_funnel.json` (exit 2); runs are declared in `assets/contract.json`.
 
 ## Anti-Patterns
 
@@ -732,7 +778,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Activation Funnel&quot;**
-   - Description: &quot;Designs and analyzes activation funnels: stage conversion, drop-off, bottlenecks and the aha event that predicts retention. Use when a funnel leaks, signups grow but activation is flat, or you must pick an activation event.&quot;
+   - Description: &quot;Designs and analyzes activation funnels from a JSON of stage counts: conversion, drop-off, bottlenecks, grounded findings with fixes. Use when a funnel leaks, signups grow but activation is flat, or you must pick an activation event.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 

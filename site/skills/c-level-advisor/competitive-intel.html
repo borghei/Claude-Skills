@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Competitive Intel - Claude Skills</title>
-  <meta name="description" content="Systematic competitor tracking that feeds positioning, battlecards, and roadmap decisions. Use when analyzing competitors, building battlecards, tracking market moves, conducting win/loss analysis, or">
+  <meta name="description" content="Systematic competitor tracking that feeds positioning, battlecards, and roadmap decisions, with three offline scripts that read your JSON: landscape tiers and gaps, snapshot-to-snapshot movement alert">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/competitive-intel.html">
   <meta property="og:title" content="Competitive Intel - Claude Skills">
-  <meta property="og:description" content="Systematic competitor tracking that feeds positioning, battlecards, and roadmap decisions. Use when analyzing competitors, building battlecards, tracking market moves, conducting win/loss analysis, or">
+  <meta property="og:description" content="Systematic competitor tracking that feeds positioning, battlecards, and roadmap decisions, with three offline scripts that read your JSON: landscape tiers and gaps, snapshot-to-snapshot movement alert">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/competitive-intel.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Competitive Intel", "description": "Systematic competitor tracking that feeds positioning, battlecards, and roadmap decisions. Use when analyzing competitors, building battlecards, tracking market moves, conducting win/loss analysis, or updating positioning.", "applicationCategory": "C-Level Advisory", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/c-level-advisor/competitive-intel.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Competitive Intel", "description": "Systematic competitor tracking that feeds positioning, battlecards, and roadmap decisions, with three offline scripts that read your JSON: landscape tiers and gaps, snapshot-to-snapshot movement alerts, and SWOT ranking. Use when analyzing competitors, building battlecards, tracking market moves, running win/loss analysis, or updating positioning.", "applicationCategory": "C-Level Advisory", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/c-level-advisor/competitive-intel.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Competitive Intel</h1>
-    <p class="page-subtitle">Systematic competitor tracking that feeds positioning, battlecards, and roadmap decisions. Use when analyzing competitors, building battlecards, tracking market moves, conducting win/loss analysis, or updating positioning.</p>
+    <p class="page-subtitle">Systematic competitor tracking that feeds positioning, battlecards, and roadmap decisions, with three offline scripts that read your JSON: landscape tiers and gaps, snapshot-to-snapshot movement alerts, and SWOT ranking. Use when analyzing competitors, building battlecards, tracking market moves, running win/loss analysis, or updating positioning.</p>
     <div class="badge-bar"><span class="badge badge-domain">C-Level Advisory</span> <span class="badge badge-version">v2.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">competitive-intelligence</span><span class="tag">battlecards</span><span class="tag">positioning</span><span class="tag">market-monitoring</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Competitive Intel (C-Level Advisory domain).
 
-Systematic competitor tracking that feeds positioning, battlecards, and roadmap decisions. Use when analyzing competitors, building battlecards, tracking market moves, conducting win/loss analysis, or updating positioning.
+Systematic competitor tracking that feeds positioning, battlecards, and roadmap decisions, with three offline scripts that read your JSON: landscape tiers and gaps, snapshot-to-snapshot movement alerts, and SWOT ranking. Use when analyzing competitors, building battlecards, tracking market moves, running win/loss analysis, or updating positioning.
 
 Systematic competitor tracking. Not obsession -- intelligence that drives real decisions. Know competitors well enough to win against them. Do not let them set your agenda. competitive intelligence, competitor analysis, battlecard, win/loss analysis, competitive positioning, competitive tracking, ma
 
@@ -428,7 +430,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Competitive Intel (C-Level Advisory domain).
 
-Systematic competitor tracking that feeds positioning, battlecards, and roadmap decisions. Use when analyzing competitors, building battlecards, tracking market moves, conducting win/loss analysis, or updating positioning.
+Systematic competitor tracking that feeds positioning, battlecards, and roadmap decisions, with three offline scripts that read your JSON: landscape tiers and gaps, snapshot-to-snapshot movement alerts, and SWOT ranking. Use when analyzing competitors, building battlecards, tracking market moves, running win/loss analysis, or updating positioning.
 
 Systematic competitor tracking. Not obsession -- intelligence that drives real decisions. Know competitors well enough to win against them. Do not let them set your agenda. competitive intelligence, competitor analysis, battlecard, win/loss analysis, competitive positioning, competitive tracking, ma
 
@@ -748,47 +750,54 @@ RISK WATCH
 
 ## Tool Reference
 
+All three tools read a JSON file you supply (`--input`, or the path as the first argument), accept
+`--format text|json` (`--json` is a legacy alias), report what they read, and never default missing
+data to zero. Sample inputs live in `assets/`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no findings |
+| 1 | Findings to act on (each quotes your input and gives a fix) |
+| 2 | Unusable input: missing, empty, invalid JSON, wrong shape or out-of-range number (one-line message on stderr) |
+
 ### 1. market_landscape_mapper.py
 
-Maps the competitive landscape across configurable dimensions, classifying competitors by tier, plotting market positioning, and identifying whitespace opportunities.
+Tiers competitors from `icp_overlap` (high/medium/low) and `same_problem`, finds whitespace (no competitor at 7/10 or above) and positioning gaps (you trail the competitor average by 1 or more points). The 0-100 threat score is a heuristic weighting of tier, funding, growth and share, computed only from fields you provide; a competitor with too few fields is &quot;unrated&quot;. Dimensions default to the union of the score keys in your file.
 
 ```bash
-python scripts/market_landscape_mapper.py --input competitors.json --json
-python scripts/market_landscape_mapper.py --input competitors.json
+python3 scripts/market_landscape_mapper.py --input assets/flawed_landscape.json
 ```
-
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with competitor data (name, tier, dimensions, scores) |
-| `--json` | optional | Output in JSON format instead of human-readable text |
 
 ### 2. competitor_tracker.py
 
-Tracks competitor movements over time across 8 dimensions (product, pricing, funding, hiring, partnerships, customers, messaging, market share). Detects significant changes and generates alerts.
+Compares each competitor&#x27;s two latest dated snapshots (0-10 scores for product, pricing, funding, hiring, partnerships, customers, messaging, market_share). Alerts when a dimension moves past a heuristic threshold (HIGH at 3+ points). A competitor with fewer than two snapshots is reported, not scored.
 
 ```bash
-python scripts/competitor_tracker.py --input tracking_data.json --json
-python scripts/competitor_tracker.py --input tracking_data.json
+python3 scripts/competitor_tracker.py --input assets/flawed_tracking.json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with competitor tracking entries over time |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+Real output (excerpt):
+
+```
+TRACKING: read 2 competitors; 1 alerts; 1 without two snapshots
+
+[HIGH] Rival One product: 5 -&gt; 8 (2026-09-01 to 2026-10-01)
+  rule: absolute move 3 &gt;= 2 (heuristic threshold for product; HIGH at 3+)
+  fix: review their release notes and update the feature-gap table and battlecard
+
+Newcomer: 1 snapshot(s); need 2 or more to compare
+FIX 2 issues
+```
 
 ### 3. swot_analyzer.py
 
-Performs structured SWOT analysis with weighted scoring, cross-impact assessment (SO/WO/ST/WT strategies), and strategic priority recommendations.
+Ranks SWOT items by impact x confidence (both 1-10, required, no default) and pairs top items into SO/WO/ST/WT prompts. Flags empty quadrants, critical weaknesses and threats (score 7 or above, heuristic), and high-impact items with low confidence.
 
 ```bash
-python scripts/swot_analyzer.py --input swot_data.json --json
-python scripts/swot_analyzer.py --input swot_data.json
+python3 scripts/swot_analyzer.py --input assets/sample_swot.json --format json
 ```
-
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with strengths, weaknesses, opportunities, threats (each with description, impact 1-10, confidence 1-10) |
-| `--json` | optional | Output in JSON format instead of human-readable text |
 
 ---
 
@@ -863,7 +872,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Competitive Intel&quot;**
-   - Description: &quot;Systematic competitor tracking that feeds positioning, battlecards, and roadmap decisions. Use when analyzing competitors, building battlecards, tracking market moves, conducting win/loss analysis, or updating positioning.&quot;
+   - Description: &quot;Systematic competitor tracking that feeds positioning, battlecards, and roadmap decisions, with three offline scripts that read your JSON: landscape tiers and gaps, snapshot-to-snapshot movement alerts, and SWOT ranking. Use when analyzing competitors, building battlecards, tracking market moves, running win/loss analysis, or updating positioning.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1163,47 +1172,54 @@ RISK WATCH
 
 ## Tool Reference
 
+All three tools read a JSON file you supply (`--input`, or the path as the first argument), accept
+`--format text|json` (`--json` is a legacy alias), report what they read, and never default missing
+data to zero. Sample inputs live in `assets/`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no findings |
+| 1 | Findings to act on (each quotes your input and gives a fix) |
+| 2 | Unusable input: missing, empty, invalid JSON, wrong shape or out-of-range number (one-line message on stderr) |
+
 ### 1. market_landscape_mapper.py
 
-Maps the competitive landscape across configurable dimensions, classifying competitors by tier, plotting market positioning, and identifying whitespace opportunities.
+Tiers competitors from `icp_overlap` (high/medium/low) and `same_problem`, finds whitespace (no competitor at 7/10 or above) and positioning gaps (you trail the competitor average by 1 or more points). The 0-100 threat score is a heuristic weighting of tier, funding, growth and share, computed only from fields you provide; a competitor with too few fields is &quot;unrated&quot;. Dimensions default to the union of the score keys in your file.
 
 ```bash
-python scripts/market_landscape_mapper.py --input competitors.json --json
-python scripts/market_landscape_mapper.py --input competitors.json
+python3 scripts/market_landscape_mapper.py --input assets/flawed_landscape.json
 ```
-
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with competitor data (name, tier, dimensions, scores) |
-| `--json` | optional | Output in JSON format instead of human-readable text |
 
 ### 2. competitor_tracker.py
 
-Tracks competitor movements over time across 8 dimensions (product, pricing, funding, hiring, partnerships, customers, messaging, market share). Detects significant changes and generates alerts.
+Compares each competitor&#x27;s two latest dated snapshots (0-10 scores for product, pricing, funding, hiring, partnerships, customers, messaging, market_share). Alerts when a dimension moves past a heuristic threshold (HIGH at 3+ points). A competitor with fewer than two snapshots is reported, not scored.
 
 ```bash
-python scripts/competitor_tracker.py --input tracking_data.json --json
-python scripts/competitor_tracker.py --input tracking_data.json
+python3 scripts/competitor_tracker.py --input assets/flawed_tracking.json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with competitor tracking entries over time |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+Real output (excerpt):
+
+```
+TRACKING: read 2 competitors; 1 alerts; 1 without two snapshots
+
+[HIGH] Rival One product: 5 -&gt; 8 (2026-09-01 to 2026-10-01)
+  rule: absolute move 3 &gt;= 2 (heuristic threshold for product; HIGH at 3+)
+  fix: review their release notes and update the feature-gap table and battlecard
+
+Newcomer: 1 snapshot(s); need 2 or more to compare
+FIX 2 issues
+```
 
 ### 3. swot_analyzer.py
 
-Performs structured SWOT analysis with weighted scoring, cross-impact assessment (SO/WO/ST/WT strategies), and strategic priority recommendations.
+Ranks SWOT items by impact x confidence (both 1-10, required, no default) and pairs top items into SO/WO/ST/WT prompts. Flags empty quadrants, critical weaknesses and threats (score 7 or above, heuristic), and high-impact items with low confidence.
 
 ```bash
-python scripts/swot_analyzer.py --input swot_data.json --json
-python scripts/swot_analyzer.py --input swot_data.json
+python3 scripts/swot_analyzer.py --input assets/sample_swot.json --format json
 ```
-
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with strengths, weaknesses, opportunities, threats (each with description, impact 1-10, confidence 1-10) |
-| `--json` | optional | Output in JSON format instead of human-readable text |
 
 ---
 
@@ -1278,7 +1294,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Competitive Intel&quot;**
-   - Description: &quot;Systematic competitor tracking that feeds positioning, battlecards, and roadmap decisions. Use when analyzing competitors, building battlecards, tracking market moves, conducting win/loss analysis, or updating positioning.&quot;
+   - Description: &quot;Systematic competitor tracking that feeds positioning, battlecards, and roadmap decisions, with three offline scripts that read your JSON: landscape tiers and gaps, snapshot-to-snapshot movement alerts, and SWOT ranking. Use when analyzing competitors, building battlecards, tracking market moves, running win/loss analysis, or updating positioning.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1339,7 +1355,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python c-level-advisor/competitive-intel/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in C-Level Advisory</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-deck-builder.html" class="skill-card" style="text-decoration:none"><h3>Board Deck Builder</h3><p>Assembles board and investor update decks by pulling perspectives from all C-suite roles. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-meeting.html" class="skill-card" style="text-decoration:none"><h3>Board Meeting</h3><p>Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/ceo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ceo Advisor</h3><p>Executive leadership guidance for strategic decisions, org development, and stakeholder...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/cfo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Cfo Advisor</h3><p>Financial leadership advisor on financial planning, fundraising, investor reporting, and unit...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/change-management.html" class="skill-card" style="text-decoration:none"><h3>Change Management</h3><p>Framework for rolling out organizational changes without chaos, using ADKAR adapted for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-ai-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Ai Officer Advisor</h3><p>AI leadership advisor on AI strategy, governance, risk, investment, and org design. Use when...</p></a></div>
+  <h2>Related Skills in C-Level Advisory</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-deck-builder.html" class="skill-card" style="text-decoration:none"><h3>Board Deck Builder</h3><p>Assembles board and investor update decks by pulling perspectives from all C-suite roles, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/board-meeting.html" class="skill-card" style="text-decoration:none"><h3>Board Meeting</h3><p>Multi-agent board meeting protocol running a structured 6-phase deliberation with isolated...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/ceo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ceo Advisor</h3><p>Executive leadership guidance for strategic decisions, org development, and stakeholder...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/cfo-advisor.html" class="skill-card" style="text-decoration:none"><h3>Cfo Advisor</h3><p>Financial leadership advisor with three calculators: SaaS health scorecard, burn and runway...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/change-management.html" class="skill-card" style="text-decoration:none"><h3>Change Management</h3><p>Framework and three offline tools for rolling out organizational changes using ADKAR adapted for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/c-level-advisor/chief-ai-officer-advisor.html" class="skill-card" style="text-decoration:none"><h3>Chief Ai Officer Advisor</h3><p>AI leadership advisor on AI strategy, governance, risk, investment, and org design, with three...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/c-level-advisor/competitive-intel/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

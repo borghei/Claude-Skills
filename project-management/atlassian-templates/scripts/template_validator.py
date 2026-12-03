@@ -1,225 +1,198 @@
 #!/usr/bin/env python3
-"""Template Validator - Validate templates against quality standards.
-
-Reads a template and checks it against quality criteria including
-structure, instructions, completeness, and maintainability.
+"""Template Validator - check a Jira/Confluence template definition against eleven quality checks.
 
 Usage:
-    python template_validator.py --template template.json
-    python template_validator.py --template template.json --json
-    python template_validator.py --example
+    template_validator.py template.json
+    template_validator.py --template template.json --format json
+    template_validator.py --example          # prints the input shape
+
+Exit codes: 0 every check passes, 1 at least one check fails, 2 unusable input
+(missing file, invalid JSON, not an object, or no template fields at all).
+
+Weights are an internal heuristic, not an external benchmark. The 12-month freshness
+window is also a house rule. "has_example" and "has_dynamic_content" are author
+declarations; dynamic content is additionally detected in section text.
 """
 
 import argparse
 import json
+import re
 import sys
 from datetime import datetime
 
-
-QUALITY_CHECKS = [
-    {"id": "name", "weight": 10, "description": "Template has a descriptive name (>5 chars)"},
-    {"id": "owner", "weight": 10, "description": "Template has a designated owner"},
-    {"id": "description", "weight": 10, "description": "Template has a usage description"},
-    {"id": "sections", "weight": 15, "description": "Template has 3+ structured sections"},
-    {"id": "instructions", "weight": 15, "description": "Sections include inline instructions or placeholders"},
-    {"id": "example", "weight": 10, "description": "A completed example is available"},
-    {"id": "dynamic", "weight": 10, "description": "Uses dynamic content (macros, dates, Jira queries)"},
-    {"id": "version", "weight": 5, "description": "Version number is tracked"},
-    {"id": "freshness", "weight": 10, "description": "Updated within the last 12 months"},
-    {"id": "labels", "weight": 5, "description": "Template has categorization labels"},
-]
+KNOWN_KEYS = {"name", "owner", "description", "sections", "version", "last_updated", "labels",
+              "has_example", "has_dynamic_content"}
+PLACEHOLDER = re.compile(r"\[(?!\s*[xX ]?\s*\])[^\]]+\]")  # [Something], not a [ ] checkbox
+DYNAMIC = re.compile(r"\{[a-z][\w-]*(?::[^}]*)?\}|\{\{[^}]+\}\}|\bjql\b|currentUser\(\)", re.I)
+EMPTY_WORDS = {"", "tbd", "todo", "n/a", "na", "-"}
 
 
-def load_data(path: str) -> dict:
-    with open(path, "r") as f:
-        return json.load(f)
+class InputError(Exception):
+    pass
 
 
-def validate_template(data: dict) -> dict:
-    name = data.get("name", "")
-    results = []
-    total_weight = 0
-    earned_weight = 0
+def load_data(path):
+    try:
+        text = sys.stdin.read() if path == "-" else open(path, "r", encoding="utf-8").read()
+    except UnicodeDecodeError:
+        raise InputError(f"{path} is not UTF-8 text (binary input?)")
+    except OSError as exc:
+        raise InputError(f"cannot read {path}: {exc.strerror or exc}")
+    try:
+        data = json.loads(text)
+    except ValueError as exc:
+        raise InputError(f"{path} is not valid JSON ({exc})")
+    if not isinstance(data, dict):
+        raise InputError("template must be a JSON object")
+    if not KNOWN_KEYS & set(data):
+        raise InputError("no template fields found (expected name, owner, description, sections, ...); run --example")
+    for key in ("name", "owner", "description", "version", "last_updated", "as_of"):
+        if key in data and data[key] is not None and not isinstance(data[key], str):
+            raise InputError(f"'{key}' must be a string, got {type(data[key]).__name__}")
+    for key in ("has_example", "has_dynamic_content"):
+        if key in data and data[key] is not None and not isinstance(data[key], bool):
+            raise InputError(f"'{key}' must be true or false")
+    labels = data.get("labels")
+    if labels is not None and (not isinstance(labels, list) or not all(isinstance(x, str) for x in labels)):
+        raise InputError("'labels' must be a list of strings")
+    secs = data.get("sections")
+    if secs is not None:
+        if not isinstance(secs, list):
+            raise InputError("'sections' must be a list of objects")
+        for i, s in enumerate(secs, 1):
+            if not isinstance(s, dict):
+                raise InputError(f"section {i} is not an object")
+            if not isinstance(s.get("title"), str) or not s["title"].strip():
+                raise InputError(f"section {i} has no string 'title'")
+            if "content" in s and s["content"] is not None and not isinstance(s["content"], str):
+                raise InputError(f"section {i} 'content' must be a string")
+    return data
 
-    # Name check
-    check = {"id": "name", "weight": 10}
-    passed = len(name.strip()) > 5
-    results.append({"check": "name", "passed": passed, "weight": 10, "detail": f"Name: '{name}'"})
-    total_weight += 10
-    if passed:
-        earned_weight += 10
 
-    # Owner
-    passed = bool(data.get("owner", "").strip())
-    results.append({"check": "owner", "passed": passed, "weight": 10, "detail": f"Owner: {data.get('owner', 'Not set')}"})
-    total_weight += 10
-    if passed:
-        earned_weight += 10
+def validate_template(data):
+    name = str(data.get("name") or "")
+    owner = str(data.get("owner") or "")
+    desc = str(data.get("description") or "")
+    sections = [s for s in (data.get("sections") or []) if isinstance(s, dict)]
+    titles = [str(s.get("title", "?")) for s in sections]
+    labels = [str(x) for x in (data.get("labels") or [])]
+    checks = []
 
-    # Description
-    desc = data.get("description", "")
-    passed = len(desc.strip()) > 20
-    results.append({"check": "description", "passed": passed, "weight": 10, "detail": f"Description length: {len(desc)} chars"})
-    total_weight += 10
-    if passed:
-        earned_weight += 10
+    def add(cid, weight, text, passed, detail, fix):
+        checks.append({"check": cid, "weight": weight, "description": text, "passed": bool(passed),
+                       "detail": detail, "fix": None if passed else fix})
 
-    # Sections
-    sections = data.get("sections", [])
-    passed = len(sections) >= 3
-    results.append({"check": "sections", "passed": passed, "weight": 15, "detail": f"Sections: {len(sections)}"})
-    total_weight += 15
-    if passed:
-        earned_weight += 15
-
-    # Instructions
-    has_instructions = sum(1 for s in sections if s.get("has_instructions", False) or "[" in s.get("content", ""))
-    passed = has_instructions >= len(sections) * 0.5 if sections else False
-    results.append({"check": "instructions", "passed": passed, "weight": 15, "detail": f"Sections with instructions: {has_instructions}/{len(sections)}"})
-    total_weight += 15
-    if passed:
-        earned_weight += 15
-
-    # Example
-    passed = data.get("has_example", False)
-    results.append({"check": "example", "passed": passed, "weight": 10})
-    total_weight += 10
-    if passed:
-        earned_weight += 10
-
-    # Dynamic content
-    passed = data.get("has_dynamic_content", False)
-    results.append({"check": "dynamic", "passed": passed, "weight": 10})
-    total_weight += 10
-    if passed:
-        earned_weight += 10
-
-    # Version
-    passed = bool(data.get("version", ""))
-    results.append({"check": "version", "passed": passed, "weight": 5, "detail": f"Version: {data.get('version', 'Not set')}"})
-    total_weight += 5
-    if passed:
-        earned_weight += 5
-
-    # Freshness
-    last_updated = data.get("last_updated", "")
-    freshness_passed = False
-    if last_updated:
-        try:
-            updated_dt = datetime.strptime(last_updated, "%Y-%m-%d")
-            # "as_of" in the file pins the reference date so a sample does not age out
-            as_of = datetime.strptime(data["as_of"], "%Y-%m-%d") if data.get("as_of") else datetime.now()
-            days = (as_of - updated_dt).days
-            freshness_passed = days <= 365
-        except ValueError:
-            pass
-    results.append({"check": "freshness", "passed": freshness_passed, "weight": 10, "detail": f"Last updated: {last_updated or 'Unknown'}"})
-    total_weight += 10
-    if freshness_passed:
-        earned_weight += 10
-
-    # Labels
-    labels = data.get("labels", [])
-    passed = len(labels) >= 1
-    results.append({"check": "labels", "passed": passed, "weight": 5, "detail": f"Labels: {', '.join(labels) if labels else 'None'}"})
-    total_weight += 5
-    if passed:
-        earned_weight += 5
-
-    score = round(earned_weight / total_weight * 100, 1) if total_weight > 0 else 0
-    if score >= 85:
-        rating = "Production Ready"
-    elif score >= 65:
-        rating = "Needs Minor Fixes"
-    elif score >= 40:
-        rating = "Needs Improvement"
+    add("name", 10, "Descriptive name (more than 5 characters)", len(name.strip()) > 5, f"name = '{name}'",
+        f"Set \"name\": \"{(name.strip() or 'Team') + ' Template'}\" (say what the page is for).")
+    add("owner", 10, "Designated owner", owner.strip(), f"owner = '{owner}'",
+        "Set \"owner\": \"<person or team that maintains it>\".")
+    short = f"Use this template to <purpose>; covers {', '.join(titles[:3])}." if titles else "Use this template to <purpose>."
+    add("description", 10, "Usage description (more than 20 characters)", len(desc.strip()) > 20,
+        f"description = '{desc}' ({len(desc.strip())} chars)", f"Set \"description\": \"{short}\"")
+    add("sections", 15, "Three or more sections", len(sections) >= 3, f"{len(sections)} section(s): {', '.join(titles) or 'none'}",
+        f"Add {max(3 - len(sections), 1)} more section(s); {'a retro needs e.g. What went well / Challenges / Action items' if not sections else 'split the content into separate headed sections'}.")
+    with_instr = [t for s, t in zip(sections, titles)
+                  if s.get("has_instructions") is True or PLACEHOLDER.search(str(s.get("content", "")))]
+    without = [t for t in titles if t not in with_instr]
+    add("instructions", 15, "At least half of the sections carry inline instructions or [placeholders]",
+        bool(sections) and len(with_instr) >= len(sections) / 2,
+        f"{len(with_instr)}/{len(sections)} sections; missing: {', '.join(without) or 'none'}",
+        "Put a bracketed prompt in each section's content, e.g. \"[What happened and why it matters]\": "
+        + (", ".join(without[:3]) or "all sections") + ".")
+    empties = [t for s, t in zip(sections, titles) if str(s.get("content", "")).strip().lower() in EMPTY_WORDS]
+    add("content", 5, "No section is empty or 'TBD'", not empties,
+        f"empty/TBD: {', '.join(empties) or 'none'}", "Replace the empty content with a prompt or example text in: " + ", ".join(empties) + ".")
+    add("example", 10, "A completed example exists", data.get("has_example") is True,
+        f"has_example = {data.get('has_example')!r}", "Add one filled-in page and set \"has_example\": true.")
+    found = [t for s, t in zip(sections, titles) if DYNAMIC.search(str(s.get("content", "")))]
+    dyn = data.get("has_dynamic_content") is True or bool(found)
+    add("dynamic", 10, "Uses dynamic content (macros, dates, Jira queries)", dyn,
+        f"declared = {data.get('has_dynamic_content')!r}; macros found in: {', '.join(found) or 'no section'}",
+        "Add a macro such as {date} or a {jira:jql=project = KEY AND sprint in openSprints()} block, then set \"has_dynamic_content\": true.")
+    ver = str(data.get("version") or "")
+    add("version", 5, "Version number tracked", ver.strip(), f"version = '{ver}'", "Set \"version\": \"1.0\".")
+    lu = str(data.get("last_updated") or "")
+    fresh, detail, fix = False, f"last_updated = '{lu}'", None
+    if not lu:
+        fix = "Set \"last_updated\": \"YYYY-MM-DD\"."
+        detail += " (missing)"
     else:
-        rating = "Not Ready"
+        try:
+            upd = datetime.strptime(lu, "%Y-%m-%d")
+            as_of = datetime.strptime(str(data["as_of"]), "%Y-%m-%d") if data.get("as_of") else datetime.now()
+            days = (as_of - upd).days
+            fresh = days <= 365
+            detail += f", {days} days before {as_of:%Y-%m-%d}"
+            fix = f"Review the content and set \"last_updated\": \"{as_of:%Y-%m-%d}\" (limit 365 days, internal rule)."
+        except ValueError:
+            fix = "last_updated must be YYYY-MM-DD."
+            detail += " (not a date)"
+    add("freshness", 10, "Updated within 12 months", fresh, detail, fix)
+    add("labels", 5, "Categorisation labels", labels, f"labels = {labels}", "Add at least one label, e.g. \"labels\": [\"retro\"].")
 
-    failures = [r for r in results if not r["passed"]]
-    recs = []
-    for f in failures:
-        check_def = next((c for c in QUALITY_CHECKS if c["id"] == f["check"]), None)
-        if check_def:
-            recs.append(f"Fix: {check_def['description']}")
-
+    total = sum(c["weight"] for c in checks)
+    earned = sum(c["weight"] for c in checks if c["passed"])
+    failed = [c for c in checks if not c["passed"]]
+    failed.sort(key=lambda c: -c["weight"])
     return {
-        "template_name": name,
-        "score": score,
-        "rating": rating,
-        "checks_passed": sum(1 for r in results if r["passed"]),
-        "checks_total": len(results),
-        "results": results,
-        "recommendations": recs,
+        "template_name": name, "checks_passed": len(checks) - len(failed), "checks_total": len(checks),
+        "score": round(earned / total * 100, 1), "score_note": "weights are an internal heuristic",
+        "verdict": "PASS" if not failed else f"FIX {len(failed)} issues",
+        "results": checks,
+        "next_actions": [f"{c['check']}: {c['fix']}" for c in failed[:3]],
     }
 
 
-def print_report(result: dict) -> None:
-    print(f"\nTemplate Validation: {result['template_name']}")
+def print_report(r):
+    print(f"Template validation: {r['template_name'] or '(unnamed)'}")
     print("=" * 55)
-    print(f"Score: {result['score']:.0f}/100 ({result['rating']})")
-    print(f"Checks: {result['checks_passed']}/{result['checks_total']} passed")
-
-    print(f"\nChecks:")
-    for r in result["results"]:
-        status = "PASS" if r["passed"] else "FAIL"
-        detail = f"  ({r.get('detail', '')})" if r.get("detail") else ""
-        check_def = next((c for c in QUALITY_CHECKS if c["id"] == r["check"]), {})
-        print(f"  [{status}] {check_def.get('description', r['check'])}{detail}")
-
-    if result["recommendations"]:
-        print(f"\nActions Needed:")
-        for i, r in enumerate(result["recommendations"], 1):
-            print(f"  {i}. {r}")
-    print()
+    print(f"Checks: {r['checks_passed']}/{r['checks_total']} passed   weighted score {r['score']:.0f}/100 ({r['score_note']})")
+    for c in r["results"]:
+        print(f"  [{'PASS' if c['passed'] else 'FAIL'}] {c['description']}  ({c['detail']})")
+        if c["fix"]:
+            print(f"         fix: {c['fix']}")
+    if r["next_actions"]:
+        print("\nNext actions (highest weight first):")
+        for i, a in enumerate(r["next_actions"], 1):
+            print(f"  {i}. {a}")
+    print(f"\n{r['verdict']}")
 
 
-def print_example() -> None:
-    example = {
-        "name": "Sprint Retrospective Template",
-        "owner": "Jane Smith",
-        "description": "Standard template for sprint retrospective meetings. Covers what went well, challenges, and action items.",
-        "version": "2.1",
-        "last_updated": "2026-02-15",
-        "as_of": "2026-03-21",
-        "labels": ["sprint", "retro", "agile"],
-        "has_example": True,
-        "has_dynamic_content": True,
-        "sections": [
-            {"title": "Sprint Overview", "content": "**Sprint**: [Number]\n**Velocity**: [X points]", "has_instructions": True},
-            {"title": "What Went Well", "content": "- [Positive item]", "has_instructions": True},
-            {"title": "Challenges", "content": "- [Challenge]", "has_instructions": True},
-            {"title": "Action Items", "content": "- [ ] [Action] - @owner - [Date]", "has_instructions": True},
-        ],
-    }
-    print(json.dumps(example, indent=2))
+def print_example():
+    print(json.dumps({
+        "name": "Sprint Retrospective Template", "owner": "Jane Smith",
+        "description": "Standard template for sprint retrospective meetings.",
+        "version": "2.1", "last_updated": "2026-02-15", "as_of": "2026-03-21",
+        "labels": ["sprint", "retro"], "has_example": True, "has_dynamic_content": True,
+        "sections": [{"title": "What Went Well", "content": "- [Positive item]", "has_instructions": True}],
+    }, indent=2))
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Validate templates against quality standards.")
-    parser.add_argument("--template", type=str, help="Path to template JSON file")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    parser.add_argument("--example", action="store_true", help="Print example and exit")
-    args = parser.parse_args()
-
-    if args.example:
+    p = argparse.ArgumentParser(description="Validate a template definition against eleven quality checks.")
+    p.add_argument("input", nargs="?", help="template JSON file ('-' for stdin)")
+    p.add_argument("--template", "--input", dest="template", help="template JSON file (same as the positional argument)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--example", action="store_true", help="print the input shape and exit")
+    a = p.parse_args()
+    if a.example:
         print_example()
-        return
-    if not args.template:
-        parser.error("--template is required")
-
-    data = load_data(args.template)
-    result = validate_template(data)
-    if args.json:
-        print(json.dumps(result, indent=2))
+        return 0
+    path = a.template or a.input
+    if not path:
+        p.error("a template file is required (positional or --template)")
+    r = validate_template(load_data(path))
+    if a.json or a.format == "json":
+        print(json.dumps(r, indent=2))
     else:
-        print_report(result)
-    sys.exit(0 if result["checks_passed"] == result["checks_total"] else 1)
+        print_report(r)
+    return 0 if r["checks_passed"] == r["checks_total"] else 1
 
 
 if __name__ == "__main__":
     try:
-        main()
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
-        print(f"error: bad input ({type(exc).__name__}): {exc}", file=sys.stderr)
+        sys.exit(main())
+    except InputError as exc:
+        print(f"error: {exc}", file=sys.stderr)
         sys.exit(2)

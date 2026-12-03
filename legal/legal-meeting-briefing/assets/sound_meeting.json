@@ -1,0 +1,78 @@
+{
+  "type": "deal-review",
+  "title": "Series B Term Sheet Review",
+  "date": "2026-04-15",
+  "time": "14:00 CET",
+  "location": "Video link, room 4",
+  "participants": [
+    {
+      "name": "Jane Smith",
+      "org": "Legal",
+      "role": "Lead Counsel",
+      "interests": "liquidation preference, protective provisions"
+    },
+    {
+      "name": "Marco Bianchi",
+      "org": "Northwind Capital",
+      "role": "Lead investor counsel",
+      "interests": "board seat, 2x preference"
+    }
+  ],
+  "agenda": [
+    "Liquidation preference",
+    "Protective provisions",
+    "Closing timeline"
+  ],
+  "background": "Northwind offered a $12M Series B term sheet on 2026-03-28; our counter is due before signing.",
+  "legal_considerations": [
+    "2x participating preference exceeds the 1x in the current charter",
+    "Protective provisions need existing preferred holder consent"
+  ],
+  "documents": [
+    {
+      "name": "Series B term sheet",
+      "version": "v3",
+      "status": "Redline",
+      "location": "DMS/Series-B/term-sheet-v3.docx"
+    }
+  ],
+  "open_issues": [
+    {
+      "issue": "Participation cap",
+      "status": "Open",
+      "owner": "Jane Smith",
+      "priority": "High"
+    }
+  ],
+  "talking_points": [
+    {
+      "topic": "Preference",
+      "context": "Hold at 1x non-participating; offer a 1.5x cap as fallback"
+    }
+  ],
+  "questions": [
+    {
+      "question": "Will the investor accept a 1x preference?",
+      "why": "Decides whether the valuation holds"
+    }
+  ],
+  "decisions": [
+    {
+      "decision": "Accept 1.5x capped participation",
+      "options": "Accept / reject",
+      "recommendation": "Accept only with a 3x total cap",
+      "deadline": "2026-04-15"
+    }
+  ],
+  "prior_actions": [],
+  "sections": {
+    "Deal Summary": "Series B, preferred stock, $12M, target close 2026-05-15, stage: term sheet.",
+    "Contract Status": "Term sheet v3 in redline; 4 open points.",
+    "Approval Requirements": "Board approval needed above $5M; CFO sign-off on dilution.",
+    "Counterparty Dynamics": "Investor wants a board seat; prior round closed in 6 weeks.",
+    "Red Lines": [
+      "No pay-to-play clause",
+      "Founders keep majority of board"
+    ]
+  }
+}

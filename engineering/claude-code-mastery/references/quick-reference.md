@@ -56,11 +56,11 @@ Read this for the at-a-glance tables (slash commands, permission modes, CLAUDE.m
 | Hook not firing after tool use | Matcher in `.claude/settings.json` does not match the tool name | Verify the `matcher` regex matches the exact tool name (e.g., `Edit\|Write`, not `edit\|write`) |
 | Subagent exceeds scope and edits unrelated files | `tools` is missing (inherits every tool), too permissive, or written as `allowed-tools` (ignored for agents) | Set `tools: Read, Glob, Grep` and add write tools only when necessary |
 | Scaffolder fails with "Directory already exists" | Target skill directory already present on disk | Remove or rename the existing directory, or choose a different skill name |
-| Optimizer reports low score despite good structure | Token count exceeds the default 6000 limit | Pass `--token-limit` matching your actual budget (e.g., `--token-limit 10000`) |
+| Optimizer reports a token-budget finding despite good structure | Token count exceeds the default 6000 limit | Pass `--token-limit` matching your actual budget (e.g., `--token-limit 10000`) |
 
 ## Success Criteria
 
-- CLAUDE.md optimizer score of 80+ on all project CLAUDE.md files
+- `claudemd_optimizer.py` prints `PASS` (exit 0) on all project CLAUDE.md files
 - Root CLAUDE.md stays under 4000 tokens (verified by `claudemd_optimizer.py --token-limit 4000`)
 - Auto-loaded configuration (all CLAUDE.md files combined) consumes less than 10% of the context window
 - Every new skill scaffolded passes the optimizer with zero "critical" missing sections

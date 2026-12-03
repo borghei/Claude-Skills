@@ -1,0 +1,71 @@
+{
+  "organization": {
+    "name": "Acme Retail Inc. (sample)"
+  },
+  "data_systems": [
+    {
+      "system_name": "Web Store DB",
+      "system_type": "database",
+      "pi_categories": [
+        "identifiers",
+        "commercial_information",
+        "internet_activity"
+      ],
+      "spi_categories": [
+        "login_credentials"
+      ],
+      "collection_sources": [
+        "consumer",
+        "website cookies"
+      ],
+      "business_purposes": [
+        "order fulfilment",
+        "fraud prevention"
+      ],
+      "shared_with": [
+        "Ad Network X"
+      ],
+      "sold_to": [],
+      "service_providers": [
+        "Payment Processor Y"
+      ],
+      "third_parties": [
+        "Ad Network X"
+      ],
+      "retention_period": "24 months after last order",
+      "cross_border_transfer": true,
+      "transfer_destinations": [
+        "Ireland"
+      ],
+      "encryption_at_rest": true,
+      "encryption_in_transit": true,
+      "access_controls": true,
+      "consumer_count_estimate": 310000
+    },
+    {
+      "system_name": "HR Portal",
+      "system_type": "saas",
+      "pi_categories": [
+        "identifiers",
+        "professional_info"
+      ],
+      "spi_categories": [
+        "ssn_gov_id"
+      ],
+      "collection_sources": [
+        "employee"
+      ],
+      "business_purposes": [
+        "payroll"
+      ],
+      "service_providers": [
+        "Payroll Vendor Z"
+      ],
+      "retention_period": "7 years after termination",
+      "encryption_at_rest": true,
+      "encryption_in_transit": true,
+      "access_controls": true,
+      "consumer_count_estimate": 420
+    }
+  ]
+}

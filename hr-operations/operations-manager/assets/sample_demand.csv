@@ -1,0 +1,7 @@
+period,team,demand_hours,priority,project
+Week 1,Support,150,medium,Inbox
+Week 2,Support,160,high,Inbox
+Week 1,Fulfilment,160,medium,Orders
+Week 2,Fulfilment,170,critical,Orders
+Week 1,Finance Ops,70,medium,Close
+Week 2,Finance Ops,75,medium,Close

@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Handoff - Claude Skills</title>
-  <meta name="description" content="Package in-progress work into a self-contained context doc or a background agent&#x27;s prompt. Use when handing work off, switching off a task, or delegating to a fresh or background agent.">
+  <meta name="description" content="Package in-progress work into a self-contained context doc or a background agent&#x27;s prompt, and check the doc is ready (sections present, no placeholders or secrets). Use when handing work off, switchi">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/workflow/handoff.html">
   <meta property="og:title" content="Handoff - Claude Skills">
-  <meta property="og:description" content="Package in-progress work into a self-contained context doc or a background agent&#x27;s prompt. Use when handing work off, switching off a task, or delegating to a fresh or background agent.">
+  <meta property="og:description" content="Package in-progress work into a self-contained context doc or a background agent&#x27;s prompt, and check the doc is ready (sections present, no placeholders or secrets). Use when handing work off, switchi">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/workflow/handoff.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Handoff", "description": "Package in-progress work into a self-contained context doc or a background agent's prompt. Use when handing work off, switching off a task, or delegating to a fresh or background agent.", "applicationCategory": "Workflow", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/workflow/handoff.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Handoff", "description": "Package in-progress work into a self-contained context doc or a background agent's prompt, and check the doc is ready (sections present, no placeholders or secrets). Use when handing work off, switching off a task, or delegating to a fresh or background agent.", "applicationCategory": "Workflow", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/workflow/handoff.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Handoff</h1>
-    <p class="page-subtitle">Package in-progress work into a self-contained context doc or a background agent&#x27;s prompt. Use when handing work off, switching off a task, or delegating to a fresh or background agent.</p>
+    <p class="page-subtitle">Package in-progress work into a self-contained context doc or a background agent&#x27;s prompt, and check the doc is ready (sections present, no placeholders or secrets). Use when handing work off, switching off a task, or delegating to a fresh or background agent.</p>
     <div class="badge-bar"><span class="badge badge-domain">Workflow</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">handoff</span><span class="tag">delegation</span><span class="tag">context</span><span class="tag">continuity</span><span class="tag">background-agent</span><span class="tag">async</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Handoff (Workflow domain).
 
-Package in-progress work into a self-contained context doc or a background agent&#x27;s prompt. Use when handing work off, switching off a task, or delegating to a fresh or background agent.
+Package in-progress work into a self-contained context doc or a background agent&#x27;s prompt, and check the doc is ready (sections present, no placeholders or secrets). Use when handing work off, switching off a task, or delegating to a fresh or background agent.
 
 A handoff is a self-contained context package that lets a different person — or a fresh AI agent — pick up in-progress work without re-deriving everything. Most delegation fails not because the next person lacks skill, but because the *context*
 
@@ -423,7 +425,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Handoff (Workflow domain).
 
-Package in-progress work into a self-contained context doc or a background agent&#x27;s prompt. Use when handing work off, switching off a task, or delegating to a fresh or background agent.
+Package in-progress work into a self-contained context doc or a background agent&#x27;s prompt, and check the doc is ready (sections present, no placeholders or secrets). Use when handing work off, switching off a task, or delegating to a fresh or background agent.
 
 A handoff is a self-contained context package that lets a different person — or a fresh AI agent — pick up in-progress work without re-deriving everything. Most delegation fails not because the next person lacks skill, but because the *context*
 
@@ -500,7 +502,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 # Gather objective state (git branch, recent commits, changed/untracked files) to seed the handoff
-python scripts/handoff_context.py --repo . --format markdown
+python3 scripts/handoff_context.py --repo . --format markdown
 ```
 
 1. Run `handoff_context.py` to capture the objective state (git status, recent commits, changed files).
@@ -523,7 +525,7 @@ platform and safety notes: [references/background-agent-handoff.md](references/b
 6. After the user confirms, launch a named background session with the doc as its prompt, from the same directory.
 
 ```bash
-python scripts/handoff_context.py --check assets/sample_background_handoff.md --name &quot;Exporter dry-run&quot;
+python3 scripts/handoff_context.py --check assets/sample_background_handoff.md --name &quot;Exporter dry-run&quot;
 claude --bg --name &quot;Exporter dry-run&quot; -- &quot;$(cat /tmp/handoff.md)&quot;   # flags vary by version: check --help
 ```
 
@@ -567,10 +569,33 @@ claude --bg --name &quot;Exporter dry-run&quot; -- &quot;$(cat /tmp/handoff.md)&
 
 ## Tools Overview
 
-`scripts/handoff_context.py` has two modes. Default: print the branch, recent commits and
-changed files as a seed block (`--format markdown|json`). With `--check FILE`: validate a
-handoff doc for background use and print launch commands; exit 0 ready, 1 not ready, 2
-unreadable file. It never launches anything itself.
+`scripts/handoff_context.py` has two modes, both with `--format text|json` (`markdown` is accepted as text).
+Default: print the branch, recent commits and changed files of `--repo` as a seed block.
+With `--check FILE`: validate a handoff doc for background use. Each problem quotes the
+offending text, gives the line number and a fix; a ready doc prints launch commands. It never
+launches anything itself.
+
+Real output on the flawed sample:
+
+```
+$ python3 scripts/handoff_context.py --check assets/flawed_background_handoff.md
+NOT READY: assets/flawed_background_handoff.md - 5 problem(s), 304 chars
+  - missing section: start here: (not found in any heading)
+      fix: add a line &#x27;**Start here:** step 1 - &lt;the first action&gt;&#x27;
+  ...
+  - unfilled placeholder (line 10): &lt;ticket-link&gt;
+      fix: replace &lt;ticket-link&gt; with the real value, or delete the line
+  - possible secret: inline credential (line 13): passwo...
+      fix: delete it and name where the secret lives (for example &#x27;read DB_URL from .env&#x27;)
+```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Seed block printed, or `--check` says READY |
+| 1 | `--check` found problems (NOT READY) |
+| 2 | Unusable input: missing, empty or non-text file; `--repo` is not a git repository |
 
 ## Scope &amp; Limitations
 
@@ -618,7 +643,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Handoff&quot;**
-   - Description: &quot;Package in-progress work into a self-contained context doc or a background agent&#x27;s prompt. Use when handing work off, switching off a task, or delegating to a fresh or background agent.&quot;
+   - Description: &quot;Package in-progress work into a self-contained context doc or a background agent&#x27;s prompt, and check the doc is ready (sections present, no placeholders or secrets). Use when handing work off, switching off a task, or delegating to a fresh or background agent.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -680,7 +705,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 # Gather objective state (git branch, recent commits, changed/untracked files) to seed the handoff
-python scripts/handoff_context.py --repo . --format markdown
+python3 scripts/handoff_context.py --repo . --format markdown
 ```
 
 1. Run `handoff_context.py` to capture the objective state (git status, recent commits, changed files).
@@ -703,7 +728,7 @@ platform and safety notes: [references/background-agent-handoff.md](references/b
 6. After the user confirms, launch a named background session with the doc as its prompt, from the same directory.
 
 ```bash
-python scripts/handoff_context.py --check assets/sample_background_handoff.md --name &quot;Exporter dry-run&quot;
+python3 scripts/handoff_context.py --check assets/sample_background_handoff.md --name &quot;Exporter dry-run&quot;
 claude --bg --name &quot;Exporter dry-run&quot; -- &quot;$(cat /tmp/handoff.md)&quot;   # flags vary by version: check --help
 ```
 
@@ -747,10 +772,33 @@ claude --bg --name &quot;Exporter dry-run&quot; -- &quot;$(cat /tmp/handoff.md)&
 
 ## Tools Overview
 
-`scripts/handoff_context.py` has two modes. Default: print the branch, recent commits and
-changed files as a seed block (`--format markdown|json`). With `--check FILE`: validate a
-handoff doc for background use and print launch commands; exit 0 ready, 1 not ready, 2
-unreadable file. It never launches anything itself.
+`scripts/handoff_context.py` has two modes, both with `--format text|json` (`markdown` is accepted as text).
+Default: print the branch, recent commits and changed files of `--repo` as a seed block.
+With `--check FILE`: validate a handoff doc for background use. Each problem quotes the
+offending text, gives the line number and a fix; a ready doc prints launch commands. It never
+launches anything itself.
+
+Real output on the flawed sample:
+
+```
+$ python3 scripts/handoff_context.py --check assets/flawed_background_handoff.md
+NOT READY: assets/flawed_background_handoff.md - 5 problem(s), 304 chars
+  - missing section: start here: (not found in any heading)
+      fix: add a line &#x27;**Start here:** step 1 - &lt;the first action&gt;&#x27;
+  ...
+  - unfilled placeholder (line 10): &lt;ticket-link&gt;
+      fix: replace &lt;ticket-link&gt; with the real value, or delete the line
+  - possible secret: inline credential (line 13): passwo...
+      fix: delete it and name where the secret lives (for example &#x27;read DB_URL from .env&#x27;)
+```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Seed block printed, or `--check` says READY |
+| 1 | `--check` found problems (NOT READY) |
+| 2 | Unusable input: missing, empty or non-text file; `--repo` is not a git repository |
 
 ## Scope &amp; Limitations
 
@@ -798,7 +846,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Handoff&quot;**
-   - Description: &quot;Package in-progress work into a self-contained context doc or a background agent&#x27;s prompt. Use when handing work off, switching off a task, or delegating to a fresh or background agent.&quot;
+   - Description: &quot;Package in-progress work into a self-contained context doc or a background agent&#x27;s prompt, and check the doc is ready (sections present, no placeholders or secrets). Use when handing work off, switching off a task, or delegating to a fresh or background agent.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -859,7 +907,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python workflow/handoff/scripts/tool_name.py --help</code></pre>
   
   <h2>Quick Start</h2><pre><code># Gather objective state (git branch, recent commits, changed/untracked files) to seed the handoff
-python scripts/handoff_context.py --repo . --format markdown
+python3 scripts/handoff_context.py --repo . --format markdown
 </code></pre>
 
 1. Run `handoff_context.py` to capture the objective state (git status, recent commits, changed files).
@@ -867,7 +915,7 @@ python scripts/handoff_context.py --repo . --format markdown
 3. Make every open item **actionable**: a verb, a file/location, and the expected outcome.
 4. List abandoned approaches and *why* — this is the highest-value, most-often-omitted section.
 5. End with the single recommended next action so the receiver has zero ambiguity about step 1.
-  <h2>Related Skills in Workflow</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/workflow/session-retro.html" class="skill-card" style="text-decoration:none"><h3>Session Retro</h3><p>Review a coding-agent session and turn its failures and waste into ranked fixes to the agent&#x27;s...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/workflow/skill-router.html" class="skill-card" style="text-decoration:none"><h3>Skill Router</h3><p>This skill should be used when the user has a vague or cross-domain request and asks &quot;which...</p></a></div>
+  <h2>Related Skills in Workflow</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/workflow/session-retro.html" class="skill-card" style="text-decoration:none"><h3>Session Retro</h3><p>Review a coding-agent session and turn its failures and waste into ranked fixes to the agent&#x27;s...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/workflow/skill-router.html" class="skill-card" style="text-decoration:none"><h3>Skill Router</h3><p>Matches a free-text intent against the skills catalog and recommends the best-fit skill(s). Use...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/workflow/handoff/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

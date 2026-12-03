@@ -2,15 +2,28 @@
 """
 DORA Incident Classifier
 
-Classifies ICT-related incidents per DORA (EU 2022/2554) Article 18 criteria,
-determines whether an incident qualifies as "major," calculates reporting
-deadlines, and generates incident notification templates.
+Classifies an ICT-related incident against the major-incident criteria of DORA
+(Regulation (EU) 2022/2554, Art. 18) as specified in Commission Delegated
+Regulation (EU) 2024/1772 (classification RTS), and lays out the Art. 19
+reporting stages. Nothing is assumed: criteria you do not supply are reported
+as "not provided", and the verdict says UNDETERMINED when they could change it.
+
+Simplified reading of the RTS (verify against the legal text, Art. 1-8):
+  - clients: > 10% of clients using the service, or > 50,000 clients
+  - duration > 24 h; service downtime > 2 h (critical services)
+  - geographical spread: significant impact in 2 or more Member States
+  - data losses: any impact on availability/authenticity/integrity/confidentiality
+  - economic impact: gross direct+indirect costs > EUR 100,000
+  - critical services affected: a critical or important function is hit
+  Major = critical services affected AND (data losses OR two other criteria met).
+
+Exit codes: 0 not major, 1 major or undetermined, 2 unusable input.
 
 Usage:
-    python dora_incident_classifier.py --clients-affected 5000 --duration-hours 4 --data-loss yes --services-critical yes --economic-impact 500000
-    python dora_incident_classifier.py --config incident.json --json
-    python dora_incident_classifier.py --config incident.json --generate-template --output notification.json
-    python dora_incident_classifier.py --template > incident_input.json
+    dora_incident_classifier.py incident.json
+    dora_incident_classifier.py --clients-affected 60000 --duration-hours 30 --services-critical critical
+    dora_incident_classifier.py incident.json --format json
+    dora_incident_classifier.py --template > incident.json
 """
 
 import argparse
@@ -19,268 +32,187 @@ import sys
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
-# --- DORA Incident Classification Criteria (Article 18) ---
+SOURCE = "Delegated Regulation (EU) 2024/1772 (RTS on incident classification), 2024"
+GEO = ["local", "national", "eu_multiple", "global"]
+DATA = ["none", "availability", "authenticity", "integrity", "confidentiality", "multiple"]
+CRIT = ["non_critical", "important", "critical", "multiple_critical"]
+SPREAD_MET = {"eu_multiple", "global"}
+CRIT_MET = {"important", "critical", "multiple_critical"}
 
-CLASSIFICATION_CRITERIA = {
-    "clients_affected": {
-        "name": "Number of Clients/Financial Counterparts Affected",
-        "article": "Article 18(1)(a)",
-        "thresholds": {
-            "low": {"max": 100, "score": 1, "label": "Low (< 100 clients)"},
-            "medium": {"max": 1000, "score": 2, "label": "Medium (100–1,000 clients)"},
-            "high": {"max": 10000, "score": 3, "label": "High (1,000–10,000 clients)"},
-            "very_high": {"max": float("inf"), "score": 4, "label": "Very High (> 10,000 clients)"},
-        },
-    },
-    "duration_hours": {
-        "name": "Duration of the Incident",
-        "article": "Article 18(1)(b)",
-        "thresholds": {
-            "low": {"max": 2, "score": 1, "label": "Low (< 2 hours)"},
-            "medium": {"max": 12, "score": 2, "label": "Medium (2–12 hours)"},
-            "high": {"max": 24, "score": 3, "label": "High (12–24 hours)"},
-            "very_high": {"max": float("inf"), "score": 4, "label": "Very High (> 24 hours)"},
-        },
-    },
-    "geographic_spread": {
-        "name": "Geographic Spread",
-        "article": "Article 18(1)(c)",
-        "levels": {
-            "local": {"score": 1, "label": "Local (single office/region)"},
-            "national": {"score": 2, "label": "National (single Member State)"},
-            "eu_multiple": {"score": 3, "label": "EU Multiple (2+ Member States)"},
-            "global": {"score": 4, "label": "Global (beyond EU)"},
-        },
-    },
-    "data_loss": {
-        "name": "Data Losses (Availability, Authenticity, Integrity, Confidentiality)",
-        "article": "Article 18(1)(d)",
-        "levels": {
-            "none": {"score": 0, "label": "No data loss"},
-            "availability": {"score": 2, "label": "Availability impact (service disruption)"},
-            "integrity": {"score": 3, "label": "Integrity compromise (data modified/corrupted)"},
-            "confidentiality": {"score": 4, "label": "Confidentiality breach (data exposed/exfiltrated)"},
-            "multiple": {"score": 4, "label": "Multiple data dimensions affected"},
-        },
-    },
-    "services_critical": {
-        "name": "Criticality of Services Affected",
-        "article": "Article 18(1)(e)",
-        "levels": {
-            "non_critical": {"score": 1, "label": "Non-critical services only"},
-            "important": {"score": 2, "label": "Important (but not critical) functions"},
-            "critical": {"score": 3, "label": "Critical functions affected"},
-            "multiple_critical": {"score": 4, "label": "Multiple critical functions affected"},
-        },
-    },
-    "economic_impact": {
-        "name": "Economic Impact",
-        "article": "Article 18(1)(f)",
-        "thresholds": {
-            "low": {"max": 100000, "score": 1, "label": "Low (< EUR 100K)"},
-            "medium": {"max": 500000, "score": 2, "label": "Medium (EUR 100K–500K)"},
-            "high": {"max": 5000000, "score": 3, "label": "High (EUR 500K–5M)"},
-            "very_high": {"max": float("inf"), "score": 4, "label": "Very High (> EUR 5M)"},
-        },
-    },
-}
-
-# Major incident threshold: total score across all criteria
-MAJOR_INCIDENT_THRESHOLD = 14  # Out of maximum 24
-HIGH_SEVERITY_THRESHOLD = 18
+CLIENT_PCT, CLIENT_ABS = 10.0, 50000
+DURATION_H, DOWNTIME_H, ECON_EUR = 24.0, 2.0, 100000
 
 
-def classify_numeric(value: float, thresholds: Dict) -> Dict:
-    """Classify a numeric value against thresholds."""
-    for level_name, level_data in thresholds.items():
-        if value <= level_data["max"]:
-            return {"level": level_name, "score": level_data["score"], "label": level_data["label"]}
-    # Fallback to highest
-    last = list(thresholds.values())[-1]
-    return {"level": list(thresholds.keys())[-1], "score": last["score"], "label": last["label"]}
+class InputError(Exception):
+    pass
 
 
-def classify_categorical(value: str, levels: Dict) -> Dict:
-    """Classify a categorical value."""
-    if value in levels:
-        return {"level": value, "score": levels[value]["score"], "label": levels[value]["label"]}
-    return {"level": "unknown", "score": 0, "label": f"Unknown value: {value}"}
+def _num(cfg: Dict[str, Any], key: str, alias: Optional[str] = None) -> Optional[float]:
+    v = cfg.get(key, cfg.get(alias) if alias else None)
+    if v is None:
+        return None
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise InputError(f"{key} must be a number, got {v!r}")
+    if v < 0:
+        raise InputError(f"{key} must not be negative, got {v}")
+    return float(v)
 
 
-def classify_incident(
-    clients_affected: int = 0,
-    duration_hours: float = 0,
-    geographic_spread: str = "local",
-    data_loss: str = "none",
-    services_critical: str = "non_critical",
-    economic_impact: float = 0,
-    detection_time: Optional[str] = None,
-    incident_description: str = "",
-    malicious: Optional[bool] = None,
-) -> Dict[str, Any]:
-    """Classify an ICT incident per DORA Article 18 criteria."""
+def _enum(cfg: Dict[str, Any], key: str, allowed: List[str]) -> Optional[str]:
+    v = cfg.get(key)
+    if v is None:
+        return None
+    if v not in allowed:
+        raise InputError(f"{key}={v!r} is not one of {', '.join(allowed)}")
+    return v
 
-    now = datetime.now()
-    detection_dt = None
-    if detection_time:
-        try:
-            detection_dt = datetime.fromisoformat(detection_time)
-        except ValueError:
-            detection_dt = now
 
-    result = {
-        "timestamp": now.isoformat(),
-        "input": {
-            "clients_affected": clients_affected,
-            "duration_hours": duration_hours,
-            "geographic_spread": geographic_spread,
-            "data_loss": data_loss,
-            "services_critical": services_critical,
-            "economic_impact_eur": economic_impact,
-            "detection_time": detection_time,
-            "incident_description": incident_description,
-            "suspected_malicious": malicious,
-        },
-        "classification": {},
-        "severity": {},
-        "reporting": {},
-        "notification_template": {},
+def _time(cfg: Dict[str, Any], key: str) -> Optional[datetime]:
+    v = cfg.get(key)
+    if v is None:
+        return None
+    try:
+        return datetime.fromisoformat(str(v))
+    except ValueError:
+        raise InputError(f"{key}={v!r} is not ISO 8601 (YYYY-MM-DDTHH:MM:SS)")
+
+
+def normalise(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """Validate raw input; unknown values stay None (never defaulted)."""
+    if not isinstance(cfg, dict):
+        raise InputError("incident input must be a JSON object")
+    inp = {
+        "clients_affected": _num(cfg, "clients_affected"),
+        "clients_affected_pct": _num(cfg, "clients_affected_pct"),
+        "duration_hours": _num(cfg, "duration_hours"),
+        "service_downtime_hours": _num(cfg, "service_downtime_hours"),
+        "geographic_spread": _enum(cfg, "geographic_spread", GEO),
+        "data_loss": _enum(cfg, "data_loss", DATA),
+        "services_critical": _enum(cfg, "services_critical", CRIT),
+        "economic_impact_eur": _num(cfg, "economic_impact_eur", "economic_impact"),
+        "detection_time": cfg.get("detection_time"),
+        "classification_time": cfg.get("classification_time"),
+        "incident_description": cfg.get("incident_description", cfg.get("description", "")) or "",
+        "suspected_malicious": cfg.get("suspected_malicious"),
     }
+    d = _time(cfg, "detection_time")
+    c = _time(cfg, "classification_time")
+    if d and c and c < d:
+        raise InputError(f"classification_time {cfg['classification_time']} is earlier than detection_time {cfg['detection_time']}")
+    if not any(inp[k] is not None for k in (
+            "clients_affected", "clients_affected_pct", "duration_hours", "service_downtime_hours",
+            "geographic_spread", "data_loss", "services_critical", "economic_impact_eur")):
+        raise InputError("no incident facts supplied (give at least one criterion; see --template)")
+    return inp
 
-    # Classify each criterion
-    criteria_results = {}
-    total_score = 0
 
-    # Clients affected
-    c = classify_numeric(clients_affected, CLASSIFICATION_CRITERIA["clients_affected"]["thresholds"])
-    criteria_results["clients_affected"] = {
-        "criterion": CLASSIFICATION_CRITERIA["clients_affected"]["name"],
-        "article": CLASSIFICATION_CRITERIA["clients_affected"]["article"],
-        "value": clients_affected,
-        **c,
-    }
-    total_score += c["score"]
+def _tri(cond: List[Optional[bool]]) -> Optional[bool]:
+    if any(c is True for c in cond):
+        return True
+    if all(c is False for c in cond):
+        return False
+    return None
 
-    # Duration
-    c = classify_numeric(duration_hours, CLASSIFICATION_CRITERIA["duration_hours"]["thresholds"])
-    criteria_results["duration"] = {
-        "criterion": CLASSIFICATION_CRITERIA["duration_hours"]["name"],
-        "article": CLASSIFICATION_CRITERIA["duration_hours"]["article"],
-        "value": f"{duration_hours} hours",
-        **c,
-    }
-    total_score += c["score"]
 
-    # Geographic spread
-    c = classify_categorical(geographic_spread, CLASSIFICATION_CRITERIA["geographic_spread"]["levels"])
-    criteria_results["geographic_spread"] = {
-        "criterion": CLASSIFICATION_CRITERIA["geographic_spread"]["name"],
-        "article": CLASSIFICATION_CRITERIA["geographic_spread"]["article"],
-        "value": geographic_spread,
-        **c,
-    }
-    total_score += c["score"]
+def evaluate(inp: Dict[str, Any]) -> Dict[str, Any]:
+    """Return per-criterion met flags (True/False/None=not provided) and the verdict."""
+    crit = {}
 
-    # Data loss
-    c = classify_categorical(data_loss, CLASSIFICATION_CRITERIA["data_loss"]["levels"])
-    criteria_results["data_loss"] = {
-        "criterion": CLASSIFICATION_CRITERIA["data_loss"]["name"],
-        "article": CLASSIFICATION_CRITERIA["data_loss"]["article"],
-        "value": data_loss,
-        **c,
-    }
-    total_score += c["score"]
+    def row(name, met, value, rule, fix_missing):
+        crit[name] = {"met": met, "value": value, "rule": rule, "source": SOURCE,
+                      "missing": fix_missing if met is None else None}
 
-    # Services criticality
-    c = classify_categorical(services_critical, CLASSIFICATION_CRITERIA["services_critical"]["levels"])
-    criteria_results["services_critical"] = {
-        "criterion": CLASSIFICATION_CRITERIA["services_critical"]["name"],
-        "article": CLASSIFICATION_CRITERIA["services_critical"]["article"],
-        "value": services_critical,
-        **c,
-    }
-    total_score += c["score"]
+    c_pct = None if inp["clients_affected_pct"] is None else inp["clients_affected_pct"] > CLIENT_PCT
+    c_abs = None if inp["clients_affected"] is None else inp["clients_affected"] > CLIENT_ABS
+    row("clients", _tri([c_pct, c_abs]),
+        {"clients_affected": inp["clients_affected"], "clients_affected_pct": inp["clients_affected_pct"]},
+        f"> {CLIENT_PCT:.0f}% of clients using the service or > {CLIENT_ABS:,} clients",
+        "add clients_affected and clients_affected_pct")
+    d = None if inp["duration_hours"] is None else inp["duration_hours"] > DURATION_H
+    dt = None if inp["service_downtime_hours"] is None else inp["service_downtime_hours"] > DOWNTIME_H
+    row("duration_downtime", _tri([d, dt]),
+        {"duration_hours": inp["duration_hours"], "service_downtime_hours": inp["service_downtime_hours"]},
+        f"incident duration > {DURATION_H:.0f} h or service downtime > {DOWNTIME_H:.0f} h",
+        "add duration_hours and service_downtime_hours")
+    g = inp["geographic_spread"]
+    row("geographic_spread", None if g is None else g in SPREAD_MET, g,
+        "significant impact in 2 or more Member States (eu_multiple, global)", "add geographic_spread")
+    dl = inp["data_loss"]
+    row("data_losses", None if dl is None else dl != "none", dl,
+        "any impact on availability, authenticity, integrity or confidentiality of data", "add data_loss")
+    e = inp["economic_impact_eur"]
+    row("economic_impact", None if e is None else e > ECON_EUR, e,
+        f"gross direct+indirect costs > EUR {ECON_EUR:,}", "add economic_impact_eur")
+    s = inp["services_critical"]
+    row("critical_services", None if s is None else s in CRIT_MET, s,
+        "a critical or important function / service is affected", "add services_critical")
 
-    # Economic impact
-    c = classify_numeric(economic_impact, CLASSIFICATION_CRITERIA["economic_impact"]["thresholds"])
-    criteria_results["economic_impact"] = {
-        "criterion": CLASSIFICATION_CRITERIA["economic_impact"]["name"],
-        "article": CLASSIFICATION_CRITERIA["economic_impact"]["article"],
-        "value": f"EUR {economic_impact:,.0f}",
-        **c,
-    }
-    total_score += c["score"]
-
-    result["classification"]["criteria"] = criteria_results
-    result["classification"]["total_score"] = total_score
-    result["classification"]["max_score"] = 24
-
-    # Determine if major
-    is_major = total_score >= MAJOR_INCIDENT_THRESHOLD
-    result["severity"]["is_major_incident"] = is_major
-    result["severity"]["total_score"] = total_score
-
-    if total_score >= HIGH_SEVERITY_THRESHOLD:
-        result["severity"]["level"] = "critical"
-        result["severity"]["description"] = "Critical incident — highest priority, immediate executive escalation required"
-    elif total_score >= MAJOR_INCIDENT_THRESHOLD:
-        result["severity"]["level"] = "major"
-        result["severity"]["description"] = "Major incident — mandatory DORA reporting to competent authority"
-    elif total_score >= 8:
-        result["severity"]["level"] = "significant"
-        result["severity"]["description"] = "Significant incident — internal escalation, monitor for escalation to major"
+    cs = crit["critical_services"]["met"]
+    dloss = crit["data_losses"]["met"]
+    others = [crit[k]["met"] for k in ("clients", "duration_downtime", "geographic_spread", "economic_impact")]
+    n_true = sum(1 for o in others if o is True)
+    n_unk = sum(1 for o in others if o is None)
+    best_other = (dloss is True) or n_true >= 2
+    possible_other = (dloss is not False) or (n_true + n_unk >= 2)
+    if cs is False or not possible_other:
+        status = "not_major"
+    elif cs is True and best_other:
+        status = "major"
     else:
-        result["severity"]["level"] = "standard"
-        result["severity"]["description"] = "Standard incident — handle per normal incident management process"
+        status = "undetermined"
+    missing = sorted({v["missing"] for v in crit.values() if v["missing"]}) if status == "undetermined" else []
+    return {"criteria": crit, "status": status, "missing": missing,
+            "criteria_met": n_true + (1 if dloss is True else 0) + (1 if cs is True else 0)}
 
-    # Reporting deadlines
-    if is_major:
-        classification_time = detection_dt if detection_dt else now
-        # 4 hours from classification (or 24 hours from detection)
-        initial_deadline = classification_time + timedelta(hours=4)
-        detection_fallback = (detection_dt or now) + timedelta(hours=24)
-        actual_initial = min(initial_deadline, detection_fallback)
 
-        intermediate_deadline = actual_initial + timedelta(hours=72)
-        final_deadline = intermediate_deadline + timedelta(days=30)
-
-        result["reporting"] = {
-            "mandatory": True,
-            "classification_as_major": classification_time.isoformat(),
-            "deadlines": {
-                "initial_notification": {
-                    "deadline": actual_initial.isoformat(),
-                    "requirement": "Within 4 hours of classifying as major (or 24 hours from detection)",
-                    "article": "Article 19(4)(a)",
-                    "content": "Basic facts, initial classification, estimated impact",
-                },
-                "intermediate_report": {
-                    "deadline": intermediate_deadline.isoformat(),
-                    "requirement": "Within 72 hours of initial notification",
-                    "article": "Article 19(4)(b)",
-                    "content": "Updated severity, root cause assessment, recovery status, indicators of compromise",
-                },
-                "final_report": {
-                    "deadline": final_deadline.isoformat(),
-                    "requirement": "Within 1 month of intermediate report",
-                    "article": "Article 19(4)(c)",
-                    "content": "Root cause analysis, complete impact assessment, mitigation measures, lessons learned",
-                },
-            },
-            "client_notification": {
-                "required": True,
-                "requirement": "Without undue delay if incident affects clients' financial interests",
-                "article": "Article 19(1)",
-            },
-        }
+def reporting_plan(inp: Dict[str, Any], status: str) -> Dict[str, Any]:
+    if status == "not_major":
+        return {"mandatory": False,
+                "note": "Not a major incident on the supplied facts; handle internally. "
+                        "Voluntary notification of significant cyber threats is possible (Art. 19(2))."}
+    det = _time(inp, "detection_time")
+    cls = _time(inp, "classification_time")
+    plan = {"mandatory": status == "major",
+            "conditional": status == "undetermined",
+            "stages": {
+                "initial_notification": {"rule": "within 4 hours of classifying the incident as major and no later than 24 hours after becoming aware of it",
+                                         "article": "Art. 19(4)(a), RTS/ITS on reporting (2025)"},
+                "intermediate_report": {"rule": "within 72 hours of the initial notification (and on each material update)",
+                                        "article": "Art. 19(4)(b)"},
+                "final_report": {"rule": "within one month of the latest intermediate report (or incident resolution)",
+                                 "article": "Art. 19(4)(c)"}}}
+    init = None
+    if cls:
+        init = cls + timedelta(hours=4)
+    if det:
+        cap = det + timedelta(hours=24)
+        init = min(init, cap) if init else cap
+        plan["stages"]["initial_notification"]["outer_limit_from_awareness"] = cap.isoformat()
+    if init:
+        inter = init + timedelta(hours=72)
+        plan["stages"]["initial_notification"]["latest"] = init.isoformat()
+        plan["stages"]["intermediate_report"]["latest"] = inter.isoformat()
+        plan["stages"]["final_report"]["latest"] = (inter + timedelta(days=30)).isoformat()
+        plan["note"] = "Dates assume each report is filed at its latest time; file earlier if you can (final stage approximated as 30 days)."
     else:
-        result["reporting"] = {
-            "mandatory": False,
-            "note": "Incident does not meet major incident threshold. Handle per internal incident management process.",
-            "voluntary_reporting": "Consider voluntary reporting if incident reveals significant cyber threats (Article 19(2))",
-        }
+        plan["note"] = "Add detection_time and/or classification_time to get calendar deadlines."
+    plan["client_notification"] = "Inform affected clients without undue delay where their financial interests are impacted (Art. 19(3))."
+    return plan
 
-    return result
+
+def classify(inp: Dict[str, Any]) -> Dict[str, Any]:
+    ev = evaluate(inp)
+    status = ev["status"]
+    fixes = []
+    if status == "undetermined":
+        fixes.append("Supply the missing facts: " + "; ".join(ev["missing"]) + ".")
+    if status == "major":
+        fixes.append("File the initial notification inside 4h of classification (24h from awareness at the latest).")
+        fixes.append("Brief the management body and the incident owner; start the intermediate report (72h).")
+    return {"verdict": status, "is_major_incident": status == "major", "input": inp,
+            "classification": ev["criteria"], "criteria_met": ev["criteria_met"],
+            "missing": ev["missing"], "reporting": reporting_plan(inp, status),
+            "next_actions": fixes[:3], "basis": SOURCE}
 
 
 def generate_notification_template(result: Dict[str, Any]) -> Dict[str, Any]:
@@ -294,16 +226,17 @@ def generate_notification_template(result: Dict[str, Any]) -> Dict[str, Any]:
             "_instructions": "Submit within 4 hours of classifying as major incident",
             "reporting_entity": {
                 "entity_name": "[ENTITY NAME]",
-                "entity_lei": "[LEI CODE]",
+                "entity_lei": None,
+                "_note": "entity_lei and contact_* are null: the reporting entity must supply its own values",
                 "entity_type": "[e.g., credit_institution]",
-                "contact_person": "[NAME]",
-                "contact_email": "[EMAIL]",
-                "contact_phone": "[PHONE]",
+                "contact_person": None,
+                "contact_email": None,
+                "contact_phone": None,
             },
             "incident_details": {
                 "incident_id": "[INTERNAL REFERENCE]",
                 "detection_date_time": inp.get("detection_time", "[YYYY-MM-DDTHH:MM:SS]"),
-                "classification_date_time": result.get("timestamp", ""),
+                "classification_date_time": inp.get("classification_time") or "[YYYY-MM-DDTHH:MM:SS]",
                 "incident_description": inp.get("incident_description", "[BRIEF DESCRIPTION]"),
                 "suspected_malicious": inp.get("suspected_malicious"),
                 "services_affected": "[LIST AFFECTED SERVICES]",
@@ -403,218 +336,146 @@ def generate_notification_template(result: Dict[str, Any]) -> Dict[str, Any]:
     return template
 
 
-def format_text_report(result: Dict[str, Any]) -> str:
-    """Format classification result as human-readable text."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("DORA INCIDENT CLASSIFICATION REPORT")
-    lines.append("=" * 70)
-    lines.append(f"Generated: {result['timestamp']}")
-    lines.append("")
+def verdict_line(r: Dict[str, Any]) -> str:
+    v = r["verdict"]
+    if v == "major":
+        return "MAJOR INCIDENT: report to the competent authority (initial notification within 4h of classification)"
+    if v == "undetermined":
+        return "UNDETERMINED: cannot rule major in or out; missing " + "; ".join(r["missing"])
+    return "NOT MAJOR on the supplied facts: no mandatory DORA notification"
 
-    # Input summary
-    inp = result["input"]
-    lines.append("INCIDENT DETAILS")
-    lines.append("-" * 40)
-    if inp.get("incident_description"):
-        lines.append(f"  Description:    {inp['incident_description']}")
-    if inp.get("detection_time"):
-        lines.append(f"  Detected:       {inp['detection_time']}")
-    if inp.get("suspected_malicious") is not None:
-        lines.append(f"  Malicious:      {'Yes' if inp['suspected_malicious'] else 'No'}")
-    lines.append("")
 
-    # Classification criteria
-    lines.append("CLASSIFICATION CRITERIA (Article 18)")
-    lines.append("-" * 40)
-    criteria = result.get("classification", {}).get("criteria", {})
-    for key, criterion in criteria.items():
-        lines.append(f"  {criterion['criterion']}")
-        lines.append(f"    Value:  {criterion.get('value', 'N/A')}")
-        lines.append(f"    Level:  {criterion.get('label', 'N/A')}")
-        lines.append(f"    Score:  {criterion.get('score', 0)}/4")
-        lines.append("")
-
-    total = result.get("classification", {}).get("total_score", 0)
-    max_score = result.get("classification", {}).get("max_score", 24)
-    lines.append(f"  TOTAL SCORE: {total}/{max_score}")
-    lines.append(f"  Major incident threshold: {MAJOR_INCIDENT_THRESHOLD}/{max_score}")
-    lines.append("")
-
-    # Severity
-    severity = result.get("severity", {})
-    lines.append("SEVERITY DETERMINATION")
-    lines.append("-" * 40)
-    is_major = severity.get("is_major_incident", False)
-    lines.append(f"  Major incident:  {'YES' if is_major else 'NO'}")
-    lines.append(f"  Severity level:  {severity.get('level', 'N/A').upper()}")
-    lines.append(f"  Assessment:      {severity.get('description', 'N/A')}")
-    lines.append("")
-
-    # Reporting
-    reporting = result.get("reporting", {})
-    lines.append("REPORTING OBLIGATIONS")
-    lines.append("-" * 40)
-    if reporting.get("mandatory"):
-        lines.append("  MANDATORY REPORTING REQUIRED")
-        lines.append("")
-        deadlines = reporting.get("deadlines", {})
-        for stage_key, stage_data in deadlines.items():
-            lines.append(f"  {stage_key.replace('_', ' ').title()}")
-            lines.append(f"    Deadline:    {stage_data.get('deadline', 'N/A')}")
-            lines.append(f"    Requirement: {stage_data.get('requirement', 'N/A')}")
-            lines.append(f"    Content:     {stage_data.get('content', 'N/A')}")
-            lines.append(f"    Reference:   {stage_data.get('article', 'N/A')}")
-            lines.append("")
-
-        client = reporting.get("client_notification", {})
-        if client.get("required"):
-            lines.append("  Client Notification")
-            lines.append(f"    Required: Yes — {client.get('requirement', '')}")
-            lines.append(f"    Reference: {client.get('article', '')}")
+def format_text_report(r: Dict[str, Any]) -> str:
+    L = ["DORA INCIDENT CLASSIFICATION", "Basis: " + r["basis"]]
+    inp = r["input"]
+    if inp["incident_description"]:
+        L.append("Incident: " + str(inp["incident_description"]))
+    L.append("Read: %d of 8 criterion inputs provided" % sum(
+        1 for k in ("clients_affected", "clients_affected_pct", "duration_hours", "service_downtime_hours",
+                    "geographic_spread", "data_loss", "services_critical", "economic_impact_eur")
+        if inp[k] is not None))
+    L.append("")
+    for name, c in r["classification"].items():
+        mark = {True: "MET", False: "not met", None: "NOT PROVIDED"}[c["met"]]
+        L.append(f"  {name:<18} {mark:<13} value={json.dumps(c['value'])}  rule: {c['rule']}")
+        if c["missing"]:
+            L.append(f"  {'':<18} fix: {c['missing']}")
+    L.append("")
+    rep = r["reporting"]
+    if rep.get("mandatory") or rep.get("conditional"):
+        L.append("REPORTING" + (" (applies if confirmed major)" if rep.get("conditional") else ""))
+        for k, s in rep["stages"].items():
+            L.append(f"  {k}: {s['rule']} [{s['article']}]" + (f" -> latest {s['latest']}" if s.get("latest") else ""))
+        L.append("  " + rep["note"])
+        L.append("  " + rep["client_notification"])
     else:
-        lines.append(f"  {reporting.get('note', 'No mandatory reporting required.')}")
-        if reporting.get("voluntary_reporting"):
-            lines.append(f"  Note: {reporting['voluntary_reporting']}")
-
-    lines.append("")
-    lines.append("=" * 70)
-    return "\n".join(lines)
+        L.append(rep["note"])
+    if r["next_actions"]:
+        L.append("")
+        L.append("NEXT ACTIONS")
+        for i, a in enumerate(r["next_actions"], 1):
+            L.append(f"  {i}. {a}")
+    L.append("")
+    L.append(verdict_line(r))
+    return "\n".join(L)
 
 
 def generate_input_template() -> Dict[str, Any]:
-    """Generate an incident input template."""
     return {
-        "_instructions": "Fill in incident details. See field descriptions for accepted values.",
+        "_instructions": "Fill in what you know; delete keys you do not know (they are reported as not provided).",
         "clients_affected": 0,
+        "clients_affected_pct": 0,
         "duration_hours": 0,
+        "service_downtime_hours": 0,
         "geographic_spread": "local | national | eu_multiple | global",
-        "data_loss": "none | availability | integrity | confidentiality | multiple",
+        "data_loss": "none | availability | authenticity | integrity | confidentiality | multiple",
         "services_critical": "non_critical | important | critical | multiple_critical",
         "economic_impact_eur": 0,
-        "detection_time": "YYYY-MM-DDTHH:MM:SS (ISO 8601 format)",
+        "detection_time": "YYYY-MM-DDTHH:MM:SS",
+        "classification_time": "YYYY-MM-DDTHH:MM:SS",
         "incident_description": "Brief description of the incident",
         "suspected_malicious": False,
     }
 
 
+def fail(msg: str) -> None:
+    print(f"error: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
 def main():
-    parser = argparse.ArgumentParser(
-        description="DORA Incident Classifier — Classify ICT incidents per DORA Article 18",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""
-Examples:
-  %(prog)s --clients-affected 5000 --duration-hours 4 --data-loss confidentiality --services-critical critical --economic-impact 500000
-  %(prog)s --config incident.json --json
-  %(prog)s --config incident.json --generate-template --output notification.json
-  %(prog)s --template > incident_input.json
+    p = argparse.ArgumentParser(
+        description="Classify an ICT incident against DORA major-incident criteria (Art. 18, RTS 2024/1772). "
+                    "Exit 0 not major, 1 major/undetermined, 2 unusable input.")
+    p.add_argument("input", nargs="?", help="incident JSON file (same as --config)")
+    p.add_argument("--config", help="incident JSON file")
+    p.add_argument("--clients-affected", type=int, dest="clients_affected")
+    p.add_argument("--clients-affected-pct", type=float, dest="clients_affected_pct",
+                   help="percent of clients using the affected service")
+    p.add_argument("--duration-hours", type=float, dest="duration_hours")
+    p.add_argument("--service-downtime-hours", type=float, dest="service_downtime_hours")
+    p.add_argument("--geographic-spread", dest="geographic_spread", choices=GEO)
+    p.add_argument("--data-loss", dest="data_loss", choices=DATA)
+    p.add_argument("--services-critical", dest="services_critical", choices=CRIT)
+    p.add_argument("--economic-impact", type=float, dest="economic_impact", help="EUR")
+    p.add_argument("--detection-time", dest="detection_time", help="ISO 8601")
+    p.add_argument("--classification-time", dest="classification_time", help="ISO 8601")
+    p.add_argument("--description")
+    p.add_argument("--malicious", action="store_true")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--output", help="write output to file")
+    p.add_argument("--generate-template", action="store_true", dest="generate_template",
+                   help="emit notification templates for the three reporting stages (JSON)")
+    p.add_argument("--template", action="store_true", help="print an input template (JSON)")
+    args = p.parse_args()
 
-Geographic spread values: local, national, eu_multiple, global
-Data loss values: none, availability, integrity, confidentiality, multiple
-Services criticality values: non_critical, important, critical, multiple_critical
-        """,
-    )
-
-    parser.add_argument("--clients-affected", type=int, dest="clients_affected",
-                        help="Number of clients/counterparts affected")
-    parser.add_argument("--duration-hours", type=float, dest="duration_hours",
-                        help="Duration of incident in hours")
-    parser.add_argument("--geographic-spread", dest="geographic_spread",
-                        choices=["local", "national", "eu_multiple", "global"],
-                        help="Geographic spread of the incident")
-    parser.add_argument("--data-loss", dest="data_loss",
-                        choices=["none", "availability", "integrity", "confidentiality", "multiple"],
-                        help="Type of data loss")
-    parser.add_argument("--services-critical", dest="services_critical",
-                        choices=["non_critical", "important", "critical", "multiple_critical"],
-                        help="Criticality of affected services")
-    parser.add_argument("--economic-impact", type=float, dest="economic_impact",
-                        help="Estimated economic impact in EUR")
-    parser.add_argument("--detection-time", dest="detection_time",
-                        help="Time incident was detected (ISO 8601)")
-    parser.add_argument("--description", help="Brief incident description")
-    parser.add_argument("--malicious", action="store_true", help="Incident is suspected malicious")
-    parser.add_argument("--config", help="Path to JSON incident description file")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-    parser.add_argument("--output", help="Write output to file")
-    parser.add_argument("--generate-template", action="store_true", dest="generate_template",
-                        help="Generate incident notification templates based on classification")
-    parser.add_argument("--template", action="store_true",
-                        help="Generate incident input template")
-
-    args = parser.parse_args()
-
-    # Input template mode
     if args.template:
         print(json.dumps(generate_input_template(), indent=2))
         return
 
-    # Load from config or CLI args
-    if args.config:
+    path = args.input or args.config
+    cfg: Dict[str, Any] = {}
+    if path:
         try:
-            with open(args.config) as f:
-                config = json.load(f)
-        except (FileNotFoundError, json.JSONDecodeError) as e:
-            print(f"Error loading config file: {e}", file=sys.stderr)
-            sys.exit(1)
-
-        clients_affected = config.get("clients_affected", 0)
-        duration_hours = config.get("duration_hours", 0)
-        geographic_spread = config.get("geographic_spread", "local")
-        data_loss = config.get("data_loss", "none")
-        services_critical = config.get("services_critical", "non_critical")
-        economic_impact = config.get("economic_impact_eur", config.get("economic_impact", 0))
-        detection_time = config.get("detection_time")
-        description = config.get("incident_description", config.get("description", ""))
-        malicious = config.get("suspected_malicious", False)
+            with open(path, encoding="utf-8") as f:
+                cfg = json.load(f)
+        except OSError as e:
+            fail(f"cannot read {path}: {e.strerror}")
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
+            fail(f"{path} is not valid JSON: {e}")
     else:
-        clients_affected = args.clients_affected or 0
-        duration_hours = args.duration_hours or 0
-        geographic_spread = args.geographic_spread or "local"
-        data_loss = args.data_loss or "none"
-        services_critical = args.services_critical or "non_critical"
-        economic_impact = args.economic_impact or 0
-        detection_time = args.detection_time
-        description = args.description or ""
-        malicious = args.malicious
+        for k in ("clients_affected", "clients_affected_pct", "duration_hours", "service_downtime_hours",
+                  "geographic_spread", "data_loss", "services_critical", "detection_time",
+                  "classification_time"):
+            v = getattr(args, k)
+            if v is not None:
+                cfg[k] = v
+        if args.economic_impact is not None:
+            cfg["economic_impact_eur"] = args.economic_impact
+        if args.description:
+            cfg["incident_description"] = args.description
+        if args.malicious:
+            cfg["suspected_malicious"] = True
+    try:
+        inp = normalise(cfg)
+        result = classify(inp)
+    except InputError as e:
+        fail(str(e))
 
-    # Classify
-    result = classify_incident(
-        clients_affected=clients_affected,
-        duration_hours=duration_hours,
-        geographic_spread=geographic_spread,
-        data_loss=data_loss,
-        services_critical=services_critical,
-        economic_impact=economic_impact,
-        detection_time=detection_time,
-        incident_description=description,
-        malicious=malicious,
-    )
-
-    # Generate notification template if requested
     if args.generate_template:
-        template = generate_notification_template(result)
-        output = json.dumps(template, indent=2)
-        if args.output:
-            with open(args.output, "w") as f:
-                f.write(output)
-            print(f"Notification templates written to {args.output}")
-        else:
-            print(output)
-        return
-
-    # Format output
-    if args.json:
+        output = json.dumps(generate_notification_template(result), indent=2)
+    elif args.format == "json" or args.json:
         output = json.dumps(result, indent=2)
     else:
         output = format_text_report(result)
-
     if args.output:
-        with open(args.output, "w") as f:
-            f.write(output)
-        print(f"Report written to {args.output}")
+        with open(args.output, "w", encoding="utf-8") as f:
+            f.write(output + "\n")
+        print(f"written to {args.output}")
     else:
         print(output)
+    sys.exit(0 if result["verdict"] == "not_major" else 1)
 
 
 if __name__ == "__main__":

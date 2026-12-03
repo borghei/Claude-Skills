@@ -1,0 +1,1 @@
+Our app lets consumers send money to family abroad. We hold customer funds in a wallet balance until the recipient collects, and we issue a prepaid card linked to that balance. Users can also buy bitcoin in the app and we offer a small loan against their balance. Customers in the EU pay in EUR via SEPA transfer.

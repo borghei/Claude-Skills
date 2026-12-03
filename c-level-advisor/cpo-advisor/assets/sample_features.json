@@ -1,0 +1,6 @@
+{"company": "Acme", "features": [
+ {"name": "Bulk import", "reach": 800, "impact": 2, "confidence": 80, "effort": 3, "category": "onboarding"},
+ {"name": "SSO", "reach": 300, "impact": 3, "confidence": 90, "effort": 4, "category": "enterprise"},
+ {"name": "Dark mode", "reach": 1500, "impact": 0.5, "confidence": 70, "effort": 2, "category": "ux"},
+ {"name": "Audit log", "reach": 200, "impact": 2, "confidence": 60, "effort": 3, "category": "enterprise"}
+]}

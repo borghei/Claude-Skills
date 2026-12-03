@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/cro_io.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/activation_funnel_analyzer.py",
+      "args": [
+        "assets/sample_funnel.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/activation_funnel_analyzer.py",
+      "args": [
+        "assets/flawed_funnel.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/activation_funnel_analyzer.py",
+      "args": [
+        "assets/malformed_funnel.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/activation_funnel_analyzer.py",
+      "args": [
+        "assets/flawed_funnel.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/onboarding_checklist_scorer.py",
+      "args": [
+        "assets/sample_checklist.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/onboarding_checklist_scorer.py",
+      "args": [
+        "assets/flawed_checklist.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/onboarding_checklist_scorer.py",
+      "args": [
+        "assets/malformed_checklist.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/onboarding_checklist_scorer.py",
+      "args": [
+        "assets/flawed_checklist.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/ttv_estimator.py",
+      "args": [
+        "assets/sample_steps.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ttv_estimator.py",
+      "args": [
+        "assets/flawed_steps.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ttv_estimator.py",
+      "args": [
+        "assets/malformed_steps.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ttv_estimator.py",
+      "args": [
+        "assets/flawed_steps.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

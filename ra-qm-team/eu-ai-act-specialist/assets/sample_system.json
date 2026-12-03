@@ -1,0 +1,9 @@
+{
+  "name": "Mail Spam Filter",
+  "description": "Ranks inbound email by spam likelihood for a company mail server",
+  "domain": "productivity",
+  "interacts_with_persons": false,
+  "uses_biometrics": false,
+  "social_scoring": false,
+  "is_gpai": false
+}

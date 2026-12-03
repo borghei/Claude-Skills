@@ -384,8 +384,58 @@ Watch for these signs that narrative is fracturing:
 
 ## Python Tools
 
-| Tool | Purpose | Usage |
-|------|---------|-------|
-| `scripts/narrative_consistency_checker.py` | Check two or more communication texts for factual contradictions and tone mismatches | `python scripts/narrative_consistency_checker.py --texts investor_update.txt allhands_deck.txt --json` |
-| `scripts/messaging_framework_generator.py` | Generate an audience translation matrix from a core narrative statement | `python scripts/messaging_framework_generator.py --narrative "We are shifting from product A to product B" --audiences employees,investors,customers --json` |
-| `scripts/stakeholder_mapper.py` | Map stakeholders by influence, interest, and communication needs | `python scripts/stakeholder_mapper.py add --name "Board of Directors" --influence high --interest high --frequency quarterly --json` |
+All three tools are standard-library only, read your input (files, arguments, or a store), and
+never invent data. Files are written only by `stakeholder_mapper.py` (its `--store`, default
+`./stakeholder_data.json` in the current directory).
+
+| Tool | Use it to | Command |
+|------|-----------|---------|
+| `scripts/narrative_consistency_checker.py` | Find contradictions, conflicting metrics and tone gaps across two or more texts | `python3 scripts/narrative_consistency_checker.py investor_update.txt allhands.txt` |
+| `scripts/messaging_framework_generator.py` | Turn one core narrative into per-audience drafts plus a send order | `python3 scripts/messaging_framework_generator.py --narrative "We missed Q2 targets by 15%" --audiences employees,investors` |
+| `scripts/stakeholder_mapper.py` | Keep an influence/interest map and report communication gaps | `python3 scripts/stakeholder_mapper.py report --store stakeholders.json` |
+
+Every tool takes `--format text|json` (`--json` still works) and `--help`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean (checker, mapper report) or drafts written (generator) |
+| 1 | Findings to act on (checker contradictions; mapper report gaps) |
+| 2 | Unusable input: unreadable or too-short text, unclassifiable narrative, unknown audience, corrupt or empty store, duplicate or unknown stakeholder, bad date. One-line message, no traceback |
+
+### Real run
+
+```bash
+python3 scripts/narrative_consistency_checker.py assets/flawed_investor_update.txt assets/flawed_allhands_deck.txt
+```
+
+```
+3. [HIGH] metric-conflict: runway
+   rule: same metric name, different value (check both refer to the same period)
+   flawed_allhands_deck.txt: "Our runway is 9 months, so we need to raise soon and cash is tight."
+   flawed_investor_update.txt: "We have a strong runway of 24 months and we are a market leader with a strong pipeline."
+   fix: Use one runway figure: 9 months in flawed_allhands_deck.txt vs 24 months in flawed_investor_update.txt. ...
+...
+FIX 5 issues
+```
+
+What the checker knows: a fixed list of positive/negative signal phrases per topic (growth strategy,
+revenue, team, market, financial health, product), a handful of named metrics (runway, ARR, MRR,
+revenue, headcount, burn, churn, NRR, customers, employees, cash), and tone words. These are internal
+heuristics. `PASS` means none of those were contradicted, not that the texts are consistent; a text
+pair with no known phrases or metrics exits 2 instead of passing. Metric conflicts need a human check
+that both figures describe the same period.
+
+The generator classifies the narrative from the words in it (missed, shifting, evaluating, launched, ...)
+and exits 2 if none match; pass `--type negative_change|strategic_shift|uncertainty|positive_change` to
+override. Its send order (employees, investors, partners, customers, candidates) is a heuristic.
+
+The mapper treats `medium` as high when placing the quadrant. Record contacts with
+`stakeholder_mapper.py contact --name "Board" --date 2026-11-20`; `report --today YYYY-MM-DD` makes a
+report reproducible. Its cadence rule (high/high at least monthly, high influence at least quarterly)
+is an internal heuristic.
+
+Samples and the run contract live in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2;
+`assets/contract.json`). Check with `python3 scripts/skill_contract_check.py --skill c-level-advisor/internal-narrative`
+from the repository root.

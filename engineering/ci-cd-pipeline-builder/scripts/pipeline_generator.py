@@ -578,13 +578,16 @@ def main():
                         default="github", help="Target CI platform (default: github)")
     parser.add_argument("--deploy", action="store_true",
                         help="Include deployment stages (staging + production)")
+    parser.add_argument("--format", choices=["text", "json"], default="text",
+                        help="Output format (default: text; json includes detected stack info)")
     parser.add_argument("--json", action="store_true", dest="json_output",
-                        help="Output results as JSON (includes detected stack info)")
+                        help="Alias for --format json")
     parser.add_argument("--detect-only", action="store_true",
                         help="Only detect stack, do not generate pipeline")
     parser.add_argument("--branches", default=None,
                         help="Comma-separated trigger branches (default: the repo's default branch, else main)")
     args = parser.parse_args()
+    args.json_output = args.json_output or args.format == "json"
 
     project_dir = os.path.abspath(args.project_dir)
     if not os.path.isdir(project_dir):
@@ -592,6 +595,11 @@ def main():
         sys.exit(2)
     BRANCHES[:] = ([b.strip() for b in args.branches.split(",") if b.strip()] if args.branches
                    else [detect_default_branch(project_dir) or "main"])
+
+    if detect_stack(project_dir)["language"] is None:
+        print(f"BLOCKED: no stack signals (lockfile or manifest) found in '{project_dir}'; "
+              "nothing to generate from", file=sys.stderr)
+        sys.exit(2)
 
     if args.detect_only:
         stack = detect_stack(project_dir)
@@ -607,6 +615,10 @@ def main():
         sys.exit(0)
 
     result = generate_pipeline(project_dir, platform=args.platform, deploy=args.deploy)
+    if result["yaml"].startswith("# Could not detect stack"):
+        print(f"BLOCKED: no {args.platform} template for language '{result['stack']['language']}'; "
+              "use --platform github (generic template) or see references/", file=sys.stderr)
+        sys.exit(2)
 
     if args.json_output:
         print(json.dumps({

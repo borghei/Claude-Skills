@@ -2,8 +2,10 @@
 name: isms-audit-expert
 description: >
   ISMS auditing for ISO 27001 compliance, control assessment, and certification
-  support. Use for ISMS audit programs, internal/external ISO 27001 audits, ISO
-  27002 Annex A control testing, and Stage 1/Stage 2 certification audits.
+  support, with a scheduler that turns a control risk CSV into an annual audit
+  plan and checks Annex A coverage. Use when planning an ISMS audit programme,
+  scheduling internal audits by control risk, testing ISO 27002 Annex A
+  controls, or preparing Stage 1/Stage 2 certification audits.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -52,34 +54,25 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### Example: Annual Audit Plan Output
 
+Real output of `python3 scripts/isms_audit_scheduler.py assets/sample_controls.csv --year 2026` (excerpt; the full plan has one table per quarter). Auditor names, approver and date are not generated: add them when the plan is approved.
+
 ```
-ISMS AUDIT PLAN 2026
+# ISMS Audit Plan 2026
 
-Prepared by: Information Security Manager
-Approved by: CISO
-Date: 2026-01-15
+Verdict: PASS
+Read: 93 rows from assets/sample_controls.csv; 93 scheduled, 0 rejected.
+Coverage: 93/93 Annex A controls; 113 audits planned (heuristic frequency: critical 4x, high 2x, medium/low 1x per year).
+Risk mix: critical 4, high 8, medium 81, low 0
 
-Q1 2026 (January-March)
-  Scope: Privileged access (A.8.2, A.8.18), Logging (A.8.15, A.8.16)
-  Auditor: External consultant (independence required)
-  Risk level: Critical
+## Q1: January-March (29 audits)
 
-Q2 2026 (April-June)
-  Scope: Access control (A.8.3-A.8.5), Incident response (A.5.24-A.5.28)
-  Auditor: Internal audit team
-  Risk level: High
-
-Q3 2026 (July-September)
-  Scope: Physical security (A.7.1-A.7.14), HR security (A.6.1-A.6.8)
-  Auditor: Internal audit team
-  Risk level: Medium
-
-Q4 2026 (October-December)
-  Scope: Policies (A.5.1-A.5.8), Asset management (A.5.9-A.5.14)
-  Auditor: Internal audit team
-  Risk level: Medium-Low
-
-Coverage: 93/93 Annex A controls scheduled across 4 quarters
+| Control | Name | Risk | Date |
+|---|---|---|---|
+| A.8.15 | Logging | critical | 2026-02-15 |
+| A.8.2 | Privileged access rights | critical | 2026-02-15 |
+| A.8.5 | Secure authentication | critical | 2026-02-15 |
+| A.8.8 | Management of technical vulnerabilities | critical | 2026-02-15 |
+...
 ```
 
 ---
@@ -246,20 +239,39 @@ Recommendation:
 
 ## Tools
 
-| Script | Purpose | Usage |
-|--------|---------|-------|
-| `isms_audit_scheduler.py` | Generate risk-based audit plans | `python scripts/isms_audit_scheduler.py --year 2026 --format markdown` |
+| Script | Purpose |
+|--------|---------|
+| `scripts/isms_audit_scheduler.py` | Validate a control risk CSV against the 93 Annex A controls and generate the risk-based annual audit schedule |
 
 ```bash
-# Generate annual audit plan
-python scripts/isms_audit_scheduler.py --year 2026 --output audit_plan.json
+# Plan from your control register (columns: control_id, name, risk)
+python3 scripts/isms_audit_scheduler.py assets/sample_controls.csv --year 2026
 
-# With custom control risk ratings
-python scripts/isms_audit_scheduler.py --controls controls.csv --format markdown
+# JSON, only Q1 and Q2, written to a file
+python3 scripts/isms_audit_scheduler.py controls.csv --format json --quarters Q1 Q2 --output plan.json
 
-# Generate plan for specific quarters only
-python scripts/isms_audit_scheduler.py --year 2026 --quarters Q1 Q2 --format json
+# Illustration with 4 built-in controls (output is labelled DEMO DATA)
+python3 scripts/isms_audit_scheduler.py --demo
 ```
+
+Real output on the flawed sample (`assets/flawed_controls.csv`, exit 1):
+
+```
+Verdict: FIX 5 issues
+Read: 6 rows from assets/flawed_controls.csv; 2 scheduled, 4 rejected.
+Coverage: 2/93 Annex A controls; 5 audits planned (heuristic frequency: critical 4x, high 2x, medium/low 1x per year).
+- line 4: `A.8.15 risk='severe'` - risk must be critical, high, medium or low; control not scheduled. Fix: set the risk of A.8.15 to one of critical|high|medium|low.
+- line 6: `A.9.9` - control id must be an ISO 27001:2022 Annex A id (A.5.1-A.5.37, A.6.1-A.6.8, A.7.1-A.7.14, A.8.1-A.8.34). Fix: replace 'A.9.9' with a real Annex A id or remove the row.
+- `2/93 Annex A controls scheduled` - plan must cover all 93 Annex A controls within the certification cycle (ISO/IEC 27001:2022). Fix: add rows with a risk rating for: A.5.2, A.5.3, A.5.4, A.5.5, A.5.6, A.5.7, A.5.8, A.5.9 ... (+83 more).
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Plan is complete: all 93 Annex A controls scheduled, no rejected rows |
+| 1 | Findings: coverage gaps, invalid or duplicate control ids, missing or unknown risk values (plan is still printed) |
+| 2 | Unusable input: no input, unreadable or empty file, missing `control_id`/`risk` columns, bad year, bad `--quarters` value or `--demo` combined with an input file (one-line `BLOCKED:` message) |
 
 ---
 
@@ -299,7 +311,7 @@ python scripts/isms_audit_scheduler.py --year 2026 --quarters Q1 Q2 --format jso
 
 | Problem | Possible Cause | Resolution |
 |---------|---------------|------------|
-| Audit plan does not cover all 93 Annex A controls within the certification cycle | Controls not inventoried against the 2022 four-theme structure or risk-based scheduling gaps | Use `isms_audit_scheduler.py` with a complete controls CSV covering all 93 controls; ensure the 3-year cycle allocates quarterly audits for critical controls and annual coverage for all others |
+| Audit plan does not cover all 93 Annex A controls within the certification cycle | Controls not inventoried against the 2022 four-theme structure or risk-based scheduling gaps | Run `python3 scripts/isms_audit_scheduler.py controls.csv`; its Coverage line and the missing-id finding show which of the 93 controls are unscheduled |
 | Major nonconformity found during certification audit | Systemic control failure or complete absence of a required ISMS element | Conduct immediate root cause analysis; develop corrective action plan with 30-day target; re-test the control with fresh evidence; schedule verification audit with certification body |
 | Auditor independence challenged by certification body | Internal auditors assigned to areas they manage or operate | Establish clear auditor independence policy; never assign auditors to areas they are responsible for; consider external consultants for high-risk control areas; document independence verification for each audit |
 | Evidence collection incomplete for technological controls (A.8) | Technical configurations not captured, logs not retained, or screenshots not timestamped | Prepare control-specific evidence checklists before audit; request system administrators to export configurations; ensure log retention covers the audit period; timestamp all evidence artifacts |
@@ -340,7 +352,6 @@ python scripts/isms_audit_scheduler.py --year 2026 --quarters Q1 Q2 --format jso
 
 **Important Notes:**
 - ISO 27001:2013 certifications expired after October 2025; all audits must now conform to the 2022 edition with 93 controls across 4 themes
-- 81% of organizations are pursuing ISO 27001 certification as of 2025 (up from 67% in 2024), reflecting heightened market demand for certified security programs
 - Best practice is to embed ISMS audit findings into continuous improvement rather than treating audits as periodic compliance events
 
 ---
@@ -360,20 +371,15 @@ python scripts/isms_audit_scheduler.py --year 2026 --quarters Q1 Q2 --format jso
 
 ### isms_audit_scheduler.py
 
-Generates risk-based annual audit plans with quarterly scheduling based on control risk ratings.
+Reads the control risk CSV, rejects bad rows with the line number and a fix, reports Annex A coverage (scheduled/93, with the missing ids), and spreads audits across quarters.
 
 | Flag | Required | Description |
 |------|----------|-------------|
-| `--year <year>` | No | Target year for audit plan (default: current year) |
-| `--controls <file>` | No | CSV file with custom control risk ratings (columns: `control_id`, `name`, `risk`); defaults to built-in risk ratings for 18 key controls |
-| `--quarters <list>` | No | Generate plan for specific quarters only (e.g., `--quarters Q1 Q2`) |
-| `--format <fmt>` | No | Output format: `json` (default) or `markdown` |
-| `--output <file>` | No | Export audit plan to specified file path |
+| `<file>` or `--controls <file>` | Yes (unless `--demo`) | CSV with columns `control_id`, `name`, `risk` (`id` accepted for `control_id`) |
+| `--year <year>` | No | Plan year (default: current year) |
+| `--quarters <Q1..Q4>` | No | List only these quarters |
+| `--format text\|json` | No | Markdown plan (default) or JSON; `--json` is an alias, `markdown` is accepted as text |
+| `--output <file>` | No | Write the plan to a file |
+| `--demo` | No | Four built-in controls, labelled DEMO DATA; the verdict reads DEMO, not PASS, and the coverage gap is not flagged; cannot be combined with an input file |
 
-**Audit Frequency by Risk Level:**
-- `critical`: Quarterly (4x per year) -- e.g., A.8.2 Privileged access, A.8.5 Authentication, A.8.8 Vulnerabilities, A.8.15 Logging
-- `high`: Semi-annual (2x per year) -- e.g., A.5.15 Access control, A.5.24 Incident management, A.8.7 Malware protection
-- `medium`: Annual (1x per year) -- e.g., A.5.1 Policies, A.6.3 Awareness training, A.7.1 Physical perimeters
-- `low`: Annual (1x per year) -- e.g., Documentation, asset inventory
-
-**Output:** Quarterly audit schedule with control assignments, auditor allocation guidance, risk-based prioritization, and coverage tracking ensuring all controls are scheduled within the certification cycle.
+**Audit frequency by risk (internal heuristic, not from ISO 27001):** critical 4x/year, high 2x/year, medium and low 1x/year. Single and twice-yearly audits rotate across quarters so the load is even; the plan date is the 15th of the audit month.

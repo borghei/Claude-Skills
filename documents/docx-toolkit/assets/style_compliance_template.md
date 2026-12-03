@@ -32,7 +32,7 @@ Anything not on the allowed list. Common drift offenders:
 
 ## Validation Workflow
 
-1. Run auditor: `python scripts/docx_auditor.py document.docx`
+1. Run auditor: `python3 scripts/docx_auditor.py document.docx`
 2. Compare `styles_used` output against this template
 3. Any style not on the allowed list → reformat the offending paragraphs
 4. Re-run audit until `styles_used` is a subset of the allowed list

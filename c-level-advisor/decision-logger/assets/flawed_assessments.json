@@ -1,0 +1,4 @@
+{"organization": "Acme", "assessments": [
+ {"title": "Open a Berlin office", "date": "2026-03-01", "scores": {"framing": 4, "alternatives": 2, "information": 3, "reasoning": 5, "commitment": 6}, "outcome": {"success": false}},
+ {"title": "Switch cloud provider", "date": "2026-04-01", "scores": {"framing": 6, "alternatives": 3, "information": 6, "reasoning": 4, "commitment": 7, "metacognition": 2}}
+]}

@@ -1,0 +1,284 @@
+{
+  "execution_logs": [
+    {
+      "task_id": "t000",
+      "agent_id": "worker_1",
+      "task_type": "summarise",
+      "start_time": "2026-11-01T09:00:00Z",
+      "end_time": "2026-11-01T09:00:04Z",
+      "duration_ms": 3000,
+      "status": "success",
+      "cost_usd": 0.012,
+      "tokens_used": {
+        "total_tokens": 1500
+      },
+      "actions": []
+    },
+    {
+      "task_id": "t001",
+      "agent_id": "worker_2",
+      "task_type": "summarise",
+      "start_time": "2026-11-02T09:01:00Z",
+      "end_time": "2026-11-02T09:01:04Z",
+      "duration_ms": 3050,
+      "status": "success",
+      "cost_usd": 0.0125,
+      "tokens_used": {
+        "total_tokens": 1510
+      },
+      "actions": []
+    },
+    {
+      "task_id": "t002",
+      "agent_id": "worker_3",
+      "task_type": "summarise",
+      "start_time": "2026-11-03T09:02:00Z",
+      "end_time": "2026-11-03T09:02:04Z",
+      "duration_ms": 3100,
+      "status": "success",
+      "cost_usd": 0.013000000000000001,
+      "tokens_used": {
+        "total_tokens": 1520
+      },
+      "actions": []
+    },
+    {
+      "task_id": "t003",
+      "agent_id": "worker_1",
+      "task_type": "summarise",
+      "start_time": "2026-11-04T09:03:00Z",
+      "end_time": "2026-11-04T09:03:04Z",
+      "duration_ms": 3150,
+      "status": "success",
+      "cost_usd": 0.0135,
+      "tokens_used": {
+        "total_tokens": 1530
+      },
+      "actions": []
+    },
+    {
+      "task_id": "t004",
+      "agent_id": "worker_2",
+      "task_type": "summarise",
+      "start_time": "2026-11-05T09:04:00Z",
+      "end_time": "2026-11-05T09:04:04Z",
+      "duration_ms": 3200,
+      "status": "success",
+      "cost_usd": 0.014,
+      "tokens_used": {
+        "total_tokens": 1540
+      },
+      "actions": []
+    },
+    {
+      "task_id": "t005",
+      "agent_id": "worker_3",
+      "task_type": "summarise",
+      "start_time": "2026-11-01T09:05:00Z",
+      "end_time": "2026-11-01T09:05:04Z",
+      "duration_ms": 3250,
+      "status": "success",
+      "cost_usd": 0.0145,
+      "tokens_used": {
+        "total_tokens": 1550
+      },
+      "actions": []
+    },
+    {
+      "task_id": "t006",
+      "agent_id": "worker_1",
+      "task_type": "summarise",
+      "start_time": "2026-11-02T09:06:00Z",
+      "end_time": "2026-11-02T09:06:04Z",
+      "duration_ms": 3300,
+      "status": "success",
+      "cost_usd": 0.015,
+      "tokens_used": {
+        "total_tokens": 1560
+      },
+      "actions": []
+    },
+    {
+      "task_id": "t007",
+      "agent_id": "worker_2",
+      "task_type": "summarise",
+      "start_time": "2026-11-03T09:07:00Z",
+      "end_time": "2026-11-03T09:07:04Z",
+      "duration_ms": 3350,
+      "status": "partial",
+      "cost_usd": 0.0155,
+      "tokens_used": {
+        "total_tokens": 1570
+      },
+      "actions": []
+    },
+    {
+      "task_id": "t008",
+      "agent_id": "worker_3",
+      "task_type": "summarise",
+      "start_time": "2026-11-04T09:08:00Z",
+      "end_time": "2026-11-04T09:08:04Z",
+      "duration_ms": 3400,
+      "status": "success",
+      "cost_usd": 0.016,
+      "tokens_used": {
+        "total_tokens": 1580
+      },
+      "actions": []
+    },
+    {
+      "task_id": "t009",
+      "agent_id": "worker_1",
+      "task_type": "summarise",
+      "start_time": "2026-11-05T09:09:00Z",
+      "end_time": "2026-11-05T09:09:04Z",
+      "duration_ms": 3450,
+      "status": "success",
+      "cost_usd": 0.0165,
+      "tokens_used": {
+        "total_tokens": 1590
+      },
+      "actions": []
+    },
+    {
+      "task_id": "t010",
+      "agent_id": "worker_2",
+      "task_type": "summarise",
+      "start_time": "2026-11-01T09:10:00Z",
+      "end_time": "2026-11-01T09:10:04Z",
+      "duration_ms": 3500,
+      "status": "success",
+      "cost_usd": 0.017,
+      "tokens_used": {
+        "total_tokens": 1600
+      },
+      "actions": []
+    },
+    {
+      "task_id": "t011",
+      "agent_id": "worker_3",
+      "task_type": "summarise",
+      "start_time": "2026-11-02T09:11:00Z",
+      "end_time": "2026-11-02T09:11:04Z",
+      "duration_ms": 3550,
+      "status": "success",
+      "cost_usd": 0.0175,
+      "tokens_used": {
+        "total_tokens": 1610
+      },
+      "actions": []
+    },
+    {
+      "task_id": "t012",
+      "agent_id": "worker_1",
+      "task_type": "summarise",
+      "start_time": "2026-11-03T09:12:00Z",
+      "end_time": "2026-11-03T09:12:04Z",
+      "duration_ms": 3600,
+      "status": "success",
+      "cost_usd": 0.018000000000000002,
+      "tokens_used": {
+        "total_tokens": 1620
+      },
+      "actions": []
+    },
+    {
+      "task_id": "t013",
+      "agent_id": "worker_2",
+      "task_type": "summarise",
+      "start_time": "2026-11-04T09:13:00Z",
+      "end_time": "2026-11-04T09:13:04Z",
+      "duration_ms": 3650,
+      "status": "success",
+      "cost_usd": 0.018500000000000003,
+      "tokens_used": {
+        "total_tokens": 1630
+      },
+      "actions": []
+    },
+    {
+      "task_id": "t014",
+      "agent_id": "worker_3",
+      "task_type": "summarise",
+      "start_time": "2026-11-05T09:14:00Z",
+      "end_time": "2026-11-05T09:14:04Z",
+      "duration_ms": 3700,
+      "status": "success",
+      "cost_usd": 0.019,
+      "tokens_used": {
+        "total_tokens": 1640
+      },
+      "actions": []
+    },
+    {
+      "task_id": "t015",
+      "agent_id": "worker_1",
+      "task_type": "summarise",
+      "start_time": "2026-11-01T09:15:00Z",
+      "end_time": "2026-11-01T09:15:04Z",
+      "duration_ms": 3750,
+      "status": "success",
+      "cost_usd": 0.0195,
+      "tokens_used": {
+        "total_tokens": 1650
+      },
+      "actions": []
+    },
+    {
+      "task_id": "t016",
+      "agent_id": "worker_2",
+      "task_type": "summarise",
+      "start_time": "2026-11-02T09:16:00Z",
+      "end_time": "2026-11-02T09:16:04Z",
+      "duration_ms": 3800,
+      "status": "success",
+      "cost_usd": 0.02,
+      "tokens_used": {
+        "total_tokens": 1660
+      },
+      "actions": []
+    },
+    {
+      "task_id": "t017",
+      "agent_id": "worker_3",
+      "task_type": "summarise",
+      "start_time": "2026-11-03T09:17:00Z",
+      "end_time": "2026-11-03T09:17:04Z",
+      "duration_ms": 3850,
+      "status": "success",
+      "cost_usd": 0.0205,
+      "tokens_used": {
+        "total_tokens": 1670
+      },
+      "actions": []
+    },
+    {
+      "task_id": "t018",
+      "agent_id": "worker_1",
+      "task_type": "summarise",
+      "start_time": "2026-11-04T09:18:00Z",
+      "end_time": "2026-11-04T09:18:04Z",
+      "duration_ms": 3900,
+      "status": "success",
+      "cost_usd": 0.021,
+      "tokens_used": {
+        "total_tokens": 1680
+      },
+      "actions": []
+    },
+    {
+      "task_id": "t019",
+      "agent_id": "worker_2",
+      "task_type": "summarise",
+      "start_time": "2026-11-05T09:19:00Z",
+      "end_time": "2026-11-05T09:19:04Z",
+      "duration_ms": 3950,
+      "status": "success",
+      "cost_usd": 0.0215,
+      "tokens_used": {
+        "total_tokens": 1690
+      },
+      "actions": []
+    }
+  ]
+}

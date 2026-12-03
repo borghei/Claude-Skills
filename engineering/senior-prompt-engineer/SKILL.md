@@ -70,7 +70,8 @@ are heuristics for finding problems; confirm with an eval set.
 
 Exit codes: `0` ok; `1` `rag_evaluator.py` faithfulness below `--min-faithfulness`, or
 `agent_orchestrator.py --validate` found errors; `2` bad input (missing or empty file,
-invalid JSON, wrong shape, `--estimate-cost` without prices).
+invalid JSON, wrong shape, `--estimate-cost` without prices, or more than one `prompt_optimizer.py`
+mode among `--analyze` (the default), `--tokens`, `--optimize` and `--extract-examples`).
 
 Samples: `sample_prompt_flawed.txt` (vague verbs, "think step by step", four shouted
 imperatives, no output format) against `sample_prompt_clean.txt` (goal, context, criteria,

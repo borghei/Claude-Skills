@@ -1,9 +1,11 @@
 ---
 name: gdpr-dsgvo-expert
 description: >
-  GDPR and German DSGVO compliance. Use for GDPR compliance assessments, privacy
-  audits, scanning codebases for privacy risks, DPIA generation, data protection
-  planning, and data subject rights management.
+  GDPR and German DSGVO/BDSG compliance toolkit. Use when scanning a codebase for
+  privacy findings (hardcoded personal data, secrets, logging of PII, tracking
+  without consent), drafting a DPIA (Art. 35) from a processing-activity JSON, or
+  tracking data subject requests (Art. 15-22) against the Art. 12(3) one-month
+  deadline.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -32,102 +34,114 @@ Tools and guidance for EU General Data Protection Regulation (GDPR) and German B
 
 ## Tools
 
+All three tools use the Python standard library only, accept `--format text|json`
+(`--json` is an alias), and share one exit-code contract.
+
+| Exit | Meaning |
+|------|---------|
+| 0 | clean: no findings / DPIA drafted with no gaps / no overdue requests |
+| 1 | findings you must act on (listed with a fix each) |
+| 2 | unusable input: missing path, no scannable files, invalid JSON, blank required fields, corrupt ledger, unknown request ID. One-line message, no traceback |
+
 ### GDPR Compliance Checker
 
-Scans codebases for potential GDPR compliance issues including personal data patterns and risky code practices.
+Static scan of a project directory or one file. Every finding quotes the line (secrets,
+card numbers and IBANs are masked), names the GDPR article and gives a fix. There is no
+compliance score: a pattern scan cannot show compliance, only things that need attention.
+An empty directory exits 2 instead of passing.
 
 ```bash
-# Scan a project directory
-python scripts/gdpr_compliance_checker.py /path/to/project
-
-# JSON output for CI/CD integration
-python scripts/gdpr_compliance_checker.py . --json --output report.json
+python3 scripts/gdpr_compliance_checker.py assets/flawed_project
+python3 scripts/gdpr_compliance_checker.py . --format json --output report.json
 ```
 
-**Detects:**
-- Personal data patterns (email, phone, IP addresses)
-- Special category data (health, biometric, religion)
-- Financial data (credit cards, IBAN)
-- Risky code patterns:
-  - Logging personal data
-  - Missing consent mechanisms
-  - Indefinite data retention
-  - Unencrypted sensitive data
-  - Disabled deletion functionality
+Real output (excerpt):
 
-**Output:**
-- Compliance score (0-100)
-- Risk categorization (critical, high, medium)
-- Prioritized recommendations with GDPR article references
+```
+GDPR COMPLIANCE SCAN
+Read 3 files, skipped 0.
+Findings: 1 critical, 6 high, 4 medium
 
----
+[CRITICAL] hardcoded_secret  app.py:4
+  rule: Art. 32(1)
+  found: db_password = "****"
+  fix: Move the secret to an environment variable or secret manager and rotate it, since it is in version control
+...
+FIX 11 findings
+```
+
+Rules: hardcoded secrets; real e-mail addresses (placeholder domains ignored); payment
+card numbers (Luhn-checked); IBANs (mod-97-checked); `+` international phone numbers;
+public IP addresses near IP-like names; national ID numbers next to an ID keyword;
+special-category and date-of-birth field names; personal data in log calls; indefinite
+retention settings; TODO/FIXME on deletion; tracking scripts with no consent mention
+anywhere in the scan; analytics/cookie config files missing the consent or
+IP-anonymization setting. Limits: it sees code and config only, skips files over 2 MB and
+`node_modules`/`vendor`/`.git`/build folders, and cannot judge processing outside the code.
 
 ### DPIA Generator
 
-Generates Data Protection Impact Assessment documentation following Art. 35 requirements.
+Builds a DPIA (Art. 35) as markdown from a JSON description, and checks it for gaps:
+missing retention period, necessity justification, Art. 9(2) condition for special
+categories, transfer mechanism, processor agreement (Art. 28), human review for automated
+decisions (Art. 22(3)), access controls, unrated risks, and residual high risk (Art. 36
+prior consultation). Risk ratings are only what you supply; the tool offers risk prompts
+when you list none. A blank template is refused (exit 2).
+
+Threshold: any Art. 35(3)(a)-(c) case requires a DPIA; otherwise two or more WP248 rev.01
+criteria (Art. 29 Working Party, EDPB-endorsed, 2017) make one likely required. Declared
+`dpia_triggers`, special categories, vulnerable groups, profiling and automated decisions
+count; large scale cannot be inferred, so declare it.
 
 ```bash
-# Get input template
-python scripts/dpia_generator.py --template > input.json
-
-# Generate DPIA report
-python scripts/dpia_generator.py --input input.json --output dpia_report.md
+python3 scripts/dpia_generator.py --template > input.json     # fill it in
+python3 scripts/dpia_generator.py input.json --output dpia.md
+python3 scripts/dpia_generator.py assets/flawed_processing_activity.json
 ```
 
-**Features:**
-- Automatic DPIA threshold assessment
-- Risk identification based on processing characteristics
-- Legal basis requirements documentation
-- Mitigation recommendations
-- Markdown report generation
+Real output (excerpt, flawed sample):
 
-**DPIA Triggers Assessed:**
-- Systematic monitoring (Art. 35(3)(c))
-- Large-scale special category data (Art. 35(3)(b))
-- Automated decision-making (Art. 35(3)(a))
-- WP29 high-risk criteria
-
----
+```
+Next actions:
+  1. personal_data.retention_period: Set a concrete period, e.g. "customer data: 3 years after contract end (limitation period)", and the deletion mechanism
+  ...
+FIX 10 gaps before sign-off; DPIA required
+```
 
 ### Data Subject Rights Tracker
 
-Manages data subject rights requests under GDPR Articles 15-22.
+JSON ledger of requests (`--data-file`, default `dsr_requests.json` in the current
+directory). Deadline is one calendar month from receipt (Art. 12(3)); `--update extended`
+adds two further months, once only, and requires `--note` with the reason you must give
+the subject. `report` flags overdue open requests, late answers, requests due within 7
+days and ledger gaps, and exits 1 on any of the first, second or last.
 
 ```bash
-# Add new request
-python scripts/data_subject_rights_tracker.py add \
-  --type access --subject "John Doe" --email "john@example.com"
-
-# List all requests
-python scripts/data_subject_rights_tracker.py list
-
-# Update status
-python scripts/data_subject_rights_tracker.py status --id DSR-202601-0001 --update verified
-
-# Generate compliance report
-python scripts/data_subject_rights_tracker.py report --output compliance.json
-
-# Generate response template
-python scripts/data_subject_rights_tracker.py template --id DSR-202601-0001
+python3 scripts/data_subject_rights_tracker.py add --type access --subject "Jane Roe" --email jane@example.org
+python3 scripts/data_subject_rights_tracker.py list --overdue
+python3 scripts/data_subject_rights_tracker.py status --id DSR-202612-0001 --update verified
+python3 scripts/data_subject_rights_tracker.py template --id DSR-202612-0001
+python3 scripts/data_subject_rights_tracker.py report --data-file assets/flawed_dsr_ledger.json
 ```
 
-**Supported Rights:**
+Real output (excerpt):
 
-| Right | Article | Deadline |
-|-------|---------|----------|
-| Access | Art. 15 | 30 days |
-| Rectification | Art. 16 | 30 days |
-| Erasure | Art. 17 | 30 days |
-| Restriction | Art. 18 | 30 days |
-| Portability | Art. 20 | 30 days |
-| Objection | Art. 21 | 30 days |
-| Automated decisions | Art. 22 | 30 days |
+```
+OVERDUE DSR-202401-0001 access (Art. 15) for Jane Roe: due 2024-02-05, 1031 days late
+  fix: Reply now and record it: status --id DSR-202401-0001 --update completed. ...
+...
+FIX 4 issues: 2 overdue, 1 answered late, 1 ledger gaps
+```
 
-**Features:**
-- Deadline tracking with overdue alerts
-- Identity verification workflow
-- Response template generation
-- Compliance reporting
+(Days overdue depend on the run date.) Types: `access`, `rectification`, `erasure`,
+`restriction`, `portability`, `objection`, `automated`. Statuses: `received`, `verified`,
+`in_progress`, `pending_info`, `extended`, `completed`, `refused`, `escalated`. The
+on-time rate is `n/a` until a request is closed; it is never defaulted to 100%.
+
+### Samples
+
+`assets/` holds sound, flawed and malformed inputs for each tool, and `assets/contract.json`
+lists the runs checked by `python3 scripts/skill_contract_check.py --skill ra-qm-team/gdpr-dsgvo-expert`.
 
 ---
 
@@ -184,18 +198,18 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```
 Step 1: Run compliance checker on codebase
-        → python scripts/gdpr_compliance_checker.py /path/to/code
+        → python3 scripts/gdpr_compliance_checker.py /path/to/code
 
-Step 2: Review findings and compliance score
+Step 2: Review findings (each has a fix); there is no score
         → Address critical and high issues
 
 Step 3: Determine if DPIA required
         → Check references/dpia_methodology.md threshold criteria
 
 Step 4: If DPIA required, generate assessment
-        → python scripts/dpia_generator.py --template > input.json
+        → python3 scripts/dpia_generator.py --template > input.json
         → Fill in processing details
-        → python scripts/dpia_generator.py --input input.json --output dpia.md
+        → python3 scripts/dpia_generator.py input.json --output dpia.md
 
 Step 5: Document in records of processing activities
 ```
@@ -204,22 +218,22 @@ Step 5: Document in records of processing activities
 
 ```
 Step 1: Log request in tracker
-        → python scripts/data_subject_rights_tracker.py add --type [type] ...
+        → python3 scripts/data_subject_rights_tracker.py add --type [type] --subject [name] --email [email]
 
 Step 2: Verify identity (proportionate measures)
-        → python scripts/data_subject_rights_tracker.py status --id [ID] --update verified
+        → python3 scripts/data_subject_rights_tracker.py status --id [ID] --update verified
 
 Step 3: Gather data from systems
-        → python scripts/data_subject_rights_tracker.py status --id [ID] --update in_progress
+        → python3 scripts/data_subject_rights_tracker.py status --id [ID] --update in_progress
 
 Step 4: Generate response
-        → python scripts/data_subject_rights_tracker.py template --id [ID]
+        → python3 scripts/data_subject_rights_tracker.py template --id [ID]
 
 Step 5: Send response and complete
-        → python scripts/data_subject_rights_tracker.py status --id [ID] --update completed
+        → python3 scripts/data_subject_rights_tracker.py status --id [ID] --update completed
 
 Step 6: Monitor compliance
-        → python scripts/data_subject_rights_tracker.py report
+        → python3 scripts/data_subject_rights_tracker.py report
 ```
 
 ### Workflow 3: German BDSG Compliance Check
@@ -551,7 +565,7 @@ Step 6: DPO and Supervisory Authority Consultation
 
 | Problem | Possible Cause | Resolution |
 |---------|---------------|------------|
-| Compliance checker reports critical findings for special category data | Code processes health, biometric, or religious data without explicit consent or Art. 9(2) exception | Identify all special category data processing; secure explicit consent or document applicable Art. 9(2) exception; implement field-level encryption for sensitive fields |
+| Compliance checker reports high findings for special category data | Code processes health, biometric, or religious data without explicit consent or Art. 9(2) exception | Identify all special category data processing; secure explicit consent or document applicable Art. 9(2) exception; implement field-level encryption for sensitive fields |
 | DPIA generator determines assessment required but organization has no DPIA process | Processing triggers Art. 35(3) criteria (systematic monitoring, large-scale special categories, or automated decision-making) | Follow the DPIA methodology in `references/dpia_methodology.md`; generate template with `dpia_generator.py --template`; consult DPO before proceeding; consider prior consultation with supervisory authority if high residual risk (Art. 36) |
 | Data subject rights requests consistently exceed 30-day deadline | Manual fulfillment without tracking system, unclear data location, or complex verification requirements | Deploy `data_subject_rights_tracker.py` for automated deadline monitoring; map all personal data locations using data inventory; streamline identity verification to proportionate measures |
 | Cross-border transfer mechanism invalidated or uncertain | Reliance on deprecated mechanism or Transfer Impact Assessment not completed for SCCs | Review current adequacy decisions (UK, Japan, South Korea, US via DPF); for SCCs, complete Transfer Impact Assessment per Schrems II requirements; document supplementary measures (encryption, pseudonymization) |
@@ -563,7 +577,7 @@ Step 6: DPO and Supervisory Authority Consultation
 
 ## Success Criteria
 
-- **Compliance score of 80+ on codebase scan** -- indicating no critical personal data exposure issues, with all high-risk patterns addressed and documented
+- **Zero critical or high findings on the codebase scan** -- every remaining finding is documented with a reason
 - **All data subject rights requests fulfilled within 30 days** -- tracked via `data_subject_rights_tracker.py` with identity verification completed, response templates generated, and compliance reports showing zero overdue requests
 - **DPIA completed for all high-risk processing activities** -- covering Art. 35(3) triggers, WP29 criteria, risk mitigation measures, and DPO consultation; prior SA consultation documented where required
 - **Records of Processing Activities (Art. 30) maintained and current** -- covering all processing activities with purposes, legal bases, data categories, recipients, retention periods, and transfer mechanisms
@@ -593,7 +607,6 @@ Step 6: DPO and Supervisory Authority Consultation
 - German Landesdatenschutzgesetze (state-level data protection laws) beyond general guidance
 
 **Important Notes:**
-- GDPR enforcement fines reached EUR 2.3 billion in 2025, a 38% year-over-year increase; healthcare violations spiked with average penalties of EUR 203,000
 - The EU AI Act creates dual obligations for AI systems processing personal data -- both DPIA (GDPR Art. 35) and conformity assessment (AI Act) may apply simultaneously
 - Dark patterns in consent interfaces are under heightened enforcement scrutiny; regulators are penalizing cookie walls, manipulative UI, and buried reject options
 
@@ -611,52 +624,4 @@ Step 6: DPO and Supervisory Authority Consultation
 
 ---
 
-## Tool Reference
-
-### gdpr_compliance_checker.py
-
-Scans codebases for potential GDPR compliance issues including personal data patterns and risky code practices.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `<project_dir>` | Yes | Path to project directory to scan |
-| `--json` | No | Output results in JSON format for CI/CD integration |
-| `--output <file>` | No | Export report to specified file path |
-
-**Detects:** Email, phone, IP address, credit card, IBAN, German ID patterns; special category data (health, biometric, religion); risky code patterns (logging PII, missing consent, indefinite retention, unencrypted sensitive data, disabled deletion). **Output:** Compliance score (0-100), risk categorization (critical/high/medium), and prioritized recommendations with GDPR article references.
-
-### dpia_generator.py
-
-Generates Data Protection Impact Assessment documentation following Art. 35 requirements.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--template` | No | Generate blank DPIA input template to stdout |
-| `--input <file>` | Yes (unless `--template` or `--interactive`) | Path to JSON processing activity description |
-| `--output <file>` | No | Export DPIA report to specified file path (markdown format) |
-| `--interactive` | No | Launch interactive mode for guided DPIA creation |
-
-**Features:** Automatic DPIA threshold assessment against Art. 35(3) triggers and WP29 criteria, risk identification based on processing characteristics, legal basis documentation, mitigation recommendations, and markdown report generation.
-
-### data_subject_rights_tracker.py
-
-Manages data subject rights requests under GDPR Articles 15-22 with deadline tracking and response templates.
-
-| Subcommand | Description |
-|------------|-------------|
-| `add` | Add new request (`--type`, `--subject`, `--email` required) |
-| `list` | List all tracked requests |
-| `status` | View or update request status (`--id` required, `--update` to change status) |
-| `report` | Generate compliance report (`--output` for file export) |
-| `template` | Generate response template for specific request (`--id` required) |
-
-| Flag | Description |
-|------|-------------|
-| `--type <right>` | Right type: `access`, `rectification`, `erasure`, `restriction`, `portability`, `objection`, `automated` |
-| `--subject <name>` | Data subject name |
-| `--email <email>` | Data subject email address |
-| `--id <request_id>` | Request identifier (e.g., `DSR-202601-0001`) |
-| `--update <status>` | New status: `received`, `verified`, `in_progress`, `completed`, `denied`, `extended` |
-| `--output <file>` | Export report or template to specified file path |
-
-**Features:** 30-day deadline tracking with overdue alerts, identity verification workflow, response template generation per right type, and compliance reporting with metrics.
+See the Tools section above for flags, exit codes and real output. Run any script with `--help` for the full flag list.

@@ -8,7 +8,11 @@ Performance Efficiency), 10 checks per pillar.
 
 Outputs per-pillar score 0-100, overall average, and findings sorted by severity.
 
-Stdlib only. Markdown or JSON output.
+Stdlib only. Text (markdown) or JSON output.
+
+A field the spec does not declare is reported as undeclared and left out of the score; it is
+never scored as a pass or a fail. Exit codes: 0 no failed critical check and at least half the
+checks declared, 1 a failed critical check or too little declared, 2 unusable input.
 
 Usage:
     python3 azure_waf_scorer.py --workload-config workload.yaml
@@ -138,7 +142,7 @@ class Check:
     pillar: str
     question: str
     severity: str  # info=1, warning=2, critical=3
-    pass_: bool
+    pass_: Any  # True, False, or None when the spec does not declare the field
     detail: str
     recommendation: str
 
@@ -157,7 +161,7 @@ def get(spec: dict[str, Any], path: str, default=None):
 
 
 def check_reliability(spec: dict[str, Any]) -> list[Check]:
-    tier = spec.get("tier", 2)
+    tier = spec.get("tier")
     cb = []
     cb.append(Check("R1", "Reliability", "Deployed across at least 2 AZs?",
                     "critical", bool(get(spec, "compute.zone_redundant")),
@@ -238,12 +242,12 @@ def check_security(spec: dict[str, Any]) -> list[Check]:
                     f"network.nsg_least_privilege={get(spec, 'network.nsg_least_privilege')}",
                     "Audit NSGs for 0.0.0.0/0 inbound on management ports; restrict to known sources."))
     cb.append(Check("S9", "Security", "Encryption at rest enabled?",
-                    "critical", bool(get(spec, "security.encryption_at_rest", True)),
-                    f"security.encryption_at_rest={get(spec, 'security.encryption_at_rest', True)}",
-                    "Confirm encryption at rest (default for most PaaS; explicit for VMs)."))
+                    "critical", bool(get(spec, "security.encryption_at_rest")),
+                    f"security.encryption_at_rest={get(spec, 'security.encryption_at_rest')}",
+                    "Set security.encryption_at_rest: true once confirmed (on by default for most PaaS; explicit for VMs)."))
     cb.append(Check("S10", "Security", "TLS 1.2+ enforced?",
-                    "warning", bool(get(spec, "security.min_tls_1_2", True)),
-                    f"security.min_tls_1_2={get(spec, 'security.min_tls_1_2', True)}",
+                    "warning", bool(get(spec, "security.min_tls_1_2")),
+                    f"security.min_tls_1_2={get(spec, 'security.min_tls_1_2')}",
                     "Set minimumTlsVersion: '1.2' on all services that expose it."))
     return cb
 
@@ -257,7 +261,7 @@ def check_cost(spec: dict[str, Any]) -> list[Check]:
     cb.append(Check("C2", "Cost", "Reserved Instances / Savings Plans for predictable workloads?",
                     "warning", bool(get(spec, "cost.reservations_purchased")),
                     f"cost.reservations_purchased={get(spec, 'cost.reservations_purchased')}",
-                    "Buy 1-yr or 3-yr commitments for steady baseline; up to 72% savings."))
+                    "Buy 1-yr or 3-yr commitments for steady baseline; Microsoft advertises savings up to ~72% depending on term/SKU."))
     cb.append(Check("C3", "Cost", "Autoscaling enabled?",
                     "warning", bool(get(spec, "compute.autoscale")),
                     f"compute.autoscale={get(spec, 'compute.autoscale')}",
@@ -265,7 +269,7 @@ def check_cost(spec: dict[str, Any]) -> list[Check]:
     cb.append(Check("C4", "Cost", "Spot / Low-Priority used for fault-tolerant workloads?",
                     "info", bool(get(spec, "cost.spot_used")),
                     f"cost.spot_used={get(spec, 'cost.spot_used')}",
-                    "Use spot for batch jobs, CI, dev fleets — up to 90% savings."))
+                    "Use spot for batch jobs, CI, dev fleets — Microsoft advertises savings up to ~90% for spot."))
     cb.append(Check("C5", "Cost", "Storage tiered (Hot/Cool/Cold/Archive) per access pattern?",
                     "warning", bool(get(spec, "cost.storage_tiered")),
                     f"cost.storage_tiered={get(spec, 'cost.storage_tiered')}",
@@ -383,11 +387,65 @@ def check_performance(spec: dict[str, Any]) -> list[Check]:
     return cb
 
 
-def score(checks: list[Check]) -> int:
-    total_weight = sum(SEVERITY_WEIGHT[c.severity] for c in checks)
+
+# Spec paths each check depends on. A check whose paths are all absent is "undeclared".
+# "data" means the data list; "any" = at least one path declared is enough to judge.
+CHECK_PATHS: dict[str, list[str]] = {
+    "R1": ["compute.zone_redundant"], "R2": ["reliability.rpo_minutes", "reliability.rto_minutes"],
+    "R3": ["data"], "R4": ["compute.multi_region"], "R5": ["operations.health_probes"],
+    "R6": ["compute.autoscale"], "R7": ["operations.retry_policies"], "R8": ["data"],
+    "R9": ["compute.zone_redundant"], "R10": ["operations.chaos_last_run"],
+    "S1": ["network.private_endpoints"], "S2": ["security.key_vault"],
+    "S3": ["identity.managed_identity"], "S4": ["security.mfa_enforced"],
+    "S5": ["security.defender_for_cloud"], "S6": ["observability.log_analytics"],
+    "S7": ["identity.rbac_scope"], "S8": ["network.nsg_least_privilege"],
+    "S9": ["security.encryption_at_rest"], "S10": ["security.min_tls_1_2"],
+    "C1": ["cost.right_sized"], "C2": ["cost.reservations_purchased"], "C3": ["compute.autoscale"],
+    "C4": ["cost.spot_used"], "C5": ["cost.storage_tiered"], "C6": ["cost.devtest_schedule"],
+    "C7": ["cost.orphans_cleaned"], "C8": ["cost.db_throughput_right_sized"],
+    "C9": ["cost.log_retention_tuned"], "C10": ["cost.budgets_configured"],
+    "O1": ["operations.iac"], "O2": ["operations.ci_cd"], "O3": ["operations.staging_env"],
+    "O4": ["observability.slo_alerts"], "O5": ["operations.runbooks"],
+    "O6": ["operations.gradual_rollout"], "O7": ["operations.on_call_defined"],
+    "O8": ["operations.blameless_pir"], "O9": ["operations.azure_policy"],
+    "O10": ["operations.deployment_slots"],
+    "P1": ["performance.load_tested"], "P2": ["performance.caching"], "P3": ["performance.db_optimized"],
+    "P4": ["performance.data_partitioned"], "P5": ["performance.async_io"], "P6": ["compute.autoscale"],
+    "P7": ["performance.cdn_assets"], "P8": ["performance.profiled"], "P9": ["performance.payload_reviewed"],
+    "P10": ["performance.slos_defined"],
+}
+KNOWN_TOP = {"name", "tier", "compute", "data", "network", "identity", "security", "observability",
+             "operations", "reliability", "cost", "performance"}
+
+
+def declared(spec: dict[str, Any], path: str) -> bool:
+    if path == "data":
+        data = spec.get("data")
+        return isinstance(data, list) and any(isinstance(d, dict) for d in data)
+    v = get(spec, path)
+    return v is not None and v != {}
+
+
+def apply_declared(spec: dict[str, Any], checks: list[Check]) -> None:
+    for c in checks:
+        paths = CHECK_PATHS.get(c.id, [])
+        if paths and not any(declared(spec, p) for p in paths):
+            c.pass_ = None
+            c.detail = "not declared in the spec: " + ", ".join(paths)
+        elif c.id in ("R3", "R8"):
+            bad = [str(d.get("service", "?")) for d in spec["data"] if isinstance(d, dict) and not (
+                d.get("backup_tested") if c.id == "R3" else (d.get("zone_redundant") or d.get("ha")))]
+            c.detail = ("failing data services: " + ", ".join(bad)) if bad else "all data services declare it"
+            if bad:
+                c.recommendation = c.recommendation + " Failing: " + ", ".join(bad) + "."
+
+
+def score(checks: list[Check]) -> int | None:
+    judged = [c for c in checks if c.pass_ is not None]
+    total_weight = sum(SEVERITY_WEIGHT[c.severity] for c in judged)
     if total_weight == 0:
-        return 0
-    passed_weight = sum(SEVERITY_WEIGHT[c.severity] for c in checks if c.pass_)
+        return None
+    passed_weight = sum(SEVERITY_WEIGHT[c.severity] for c in judged if c.pass_)
     return int(100 * passed_weight / total_weight)
 
 
@@ -397,21 +455,31 @@ def parse_args() -> argparse.Namespace:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
-    p.add_argument("--workload-config", required=True, help="Path to workload YAML spec")
-    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    p.add_argument("workload", nargs="?", help="Path to workload YAML spec (same as --workload-config)")
+    p.add_argument("--workload-config", help="Path to workload YAML spec")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     p.add_argument("--output", help="Output file path")
     return p.parse_args()
 
 
 def main() -> int:
     args = parse_args()
+    path = args.workload_config or args.workload
+    if not path:
+        print("error: give a workload YAML spec (positional or --workload-config)", file=sys.stderr)
+        return 2
     try:
-        spec = parse_yaml(Path(args.workload_config).read_text())
+        spec = parse_yaml(Path(path).read_text())
     except (OSError, ValueError, IndexError) as e:
-        print(f"error: cannot read {args.workload_config}: {e}", file=sys.stderr)
+        print(f"error: cannot read {path}: {e}", file=sys.stderr)
         return 2
     if not isinstance(spec, dict) or not spec:
-        print(f"error: {args.workload_config} is not a workload spec (expected a YAML mapping)", file=sys.stderr)
+        print(f"error: {path} is not a workload spec (expected a YAML mapping)", file=sys.stderr)
+        return 2
+    if not (set(spec) & KNOWN_TOP):
+        print(f"error: {path} has none of the spec sections ({', '.join(sorted(KNOWN_TOP))}); "
+              "see references/workload-spec.md", file=sys.stderr)
         return 2
 
     pillars = {
@@ -421,41 +489,84 @@ def main() -> int:
         "Operations": check_operations(spec),
         "Performance": check_performance(spec),
     }
+    for checks in pillars.values():
+        apply_declared(spec, checks)
+    allc = [c for checks in pillars.values() for c in checks]
+    judged = [c for c in allc if c.pass_ is not None]
+    if not judged:
+        print(f"error: {path} declares none of the fields the 50 checks read; see references/workload-spec.md",
+              file=sys.stderr)
+        return 2
     scores = {name: score(checks) for name, checks in pillars.items()}
-    overall = sum(scores.values()) // len(scores)
-    failed = [c for checks in pillars.values() for c in checks if not c.pass_]
+    scored = [v for v in scores.values() if v is not None]
+    coverage = len(judged) / len(allc)
+    overall = sum(scored) // len(scored) if coverage >= 0.5 else None
+    failed = [c for c in judged if not c.pass_]
     failed.sort(key=lambda c: -SEVERITY_WEIGHT[c.severity])
+    undeclared = [c for c in allc if c.pass_ is None]
+    crit_failed = [c for c in failed if c.severity == "critical"]
+    tier = spec.get("tier")
+    tier_note = "not declared (R4 treated as warning)" if tier is None else str(tier)
 
-    if args.format == "json":
+    if crit_failed:
+        verdict = f"FIX {len(crit_failed)} critical check(s) failed ({len(failed)} failed in total)"
+    elif coverage < 0.5:
+        verdict = f"INCOMPLETE: only {len(judged)}/{len(allc)} checks declared; no overall score"
+    else:
+        verdict = f"PASS: no critical check failed ({len(failed)} lower-severity failures)"
+    nxt = [f"{c.id} ({c.severity}): {c.recommendation}" for c in (failed or [])[:3]]
+    if not nxt:
+        nxt = [f"{c.id}: declare {', '.join(CHECK_PATHS[c.id])} (true/false, with evidence)" for c in undeclared[:3]]
+
+    if args.json or args.format == "json":
         out = json.dumps(
             {
-                "workload_name": spec.get("name", "unnamed"),
-                "tier": spec.get("tier", 2),
+                "verdict": verdict,
+                "workload_name": spec.get("name"),
+                "tier": tier,
+                "checks_declared": len(judged),
+                "checks_total": len(allc),
                 "scores": scores,
                 "overall_score": overall,
                 "failed_checks": [asdict(c) for c in failed],
+                "undeclared_checks": [{"id": c.id, "pillar": c.pillar, "fields": CHECK_PATHS[c.id]} for c in undeclared],
+                "next_actions": nxt,
             },
             indent=2,
         )
     else:
-        lines = ["# Azure WAF Assessment", ""]
+        lines = ["# Azure WAF Assessment", "", f"**Verdict:** {verdict}", ""]
         lines.append(f"**Workload:** {spec.get('name', 'unnamed')}  ")
-        lines.append(f"**Tier:** {spec.get('tier', 2)}")
+        lines.append(f"**Tier:** {tier_note}  ")
+        lines.append(f"**Read:** {len(judged)} of {len(allc)} checks declared in the spec; "
+                     f"{len(undeclared)} undeclared and left out of the scores")
         lines.append("")
-        lines.append(f"## Overall Score: {overall}/100")
+        lines.append("## Overall Score: " + (f"{overall}/100" if overall is not None else "n/a (fewer than half the checks declared)"))
         lines.append("")
-        lines.append("| Pillar | Score |")
-        lines.append("|--------|-------|")
+        lines.append("| Pillar | Score | Declared |")
+        lines.append("|--------|-------|----------|")
         for name, sc in scores.items():
-            lines.append(f"| {name} | {sc}/100 |")
+            n = sum(1 for c in pillars[name] if c.pass_ is not None)
+            lines.append(f"| {name} | {str(sc) + '/100' if sc is not None else 'n/a'} | {n}/{len(pillars[name])} |")
         lines.append("")
         if failed:
             lines.append(f"## Failed Checks ({len(failed)})")
             lines.append("")
-            lines.append("| ID | Pillar | Severity | Question | Recommendation |")
-            lines.append("|----|--------|----------|----------|----------------|")
+            lines.append("| ID | Severity | Spec says | Fix |")
+            lines.append("|----|----------|-----------|-----|")
             for c in failed:
-                lines.append(f"| {c.id} | {c.pillar} | {c.severity} | {c.question} | {c.recommendation[:80]} |")
+                lines.append(f"| {c.id} {c.question} | {c.severity} | `{c.detail}` | {c.recommendation} |")
+            lines.append("")
+        if undeclared:
+            lines.append(f"## Undeclared ({len(undeclared)})")
+            lines.append("")
+            lines.append(", ".join(f"{c.id} ({c.severity})" for c in undeclared))
+            lines.append("")
+        lines.append("## Next actions")
+        for i, a in enumerate(nxt, 1):
+            lines.append(f"{i}. {a}")
+        lines.append("")
+        lines.append("Each `true` in the spec is a claim; the score is only as honest as the spec.")
         out = "\n".join(lines)
 
     if args.output:
@@ -463,7 +574,7 @@ def main() -> int:
         print(f"wrote {args.output}", file=sys.stderr)
     else:
         print(out)
-    return 0
+    return 1 if (crit_failed or coverage < 0.5) else 0
 
 
 if __name__ == "__main__":

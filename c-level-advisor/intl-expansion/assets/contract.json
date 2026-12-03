@@ -1,0 +1,140 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/market_readiness_scorer.py",
+      "args": [
+        "assets/sample_markets.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/market_readiness_scorer.py",
+      "args": [
+        "assets/flawed_markets.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/market_readiness_scorer.py",
+      "args": [
+        "assets/malformed_markets.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/market_readiness_scorer.py",
+      "args": [
+        "assets/flawed_markets.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/localization_checklist.py",
+      "args": [
+        "assets/sample_readiness.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/localization_checklist.py",
+      "args": [
+        "assets/flawed_readiness.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/localization_checklist.py",
+      "args": [
+        "assets/malformed_readiness.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/localization_checklist.py",
+      "args": [
+        "assets/flawed_readiness.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/regulatory_mapper.py",
+      "args": [
+        "assets/sample_position.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/regulatory_mapper.py",
+      "args": [
+        "assets/flawed_position.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/regulatory_mapper.py",
+      "args": [
+        "assets/malformed_position.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/regulatory_mapper.py",
+      "args": [
+        "assets/flawed_position.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/market_readiness_scorer.py",
+      "args": [
+        "--market",
+        "Germany",
+        "--market-size",
+        "4",
+        "--competition",
+        "3",
+        "--regulatory",
+        "2",
+        "--cultural-distance",
+        "3",
+        "--traction",
+        "4",
+        "--operational",
+        "3"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/localization_checklist.py",
+      "args": [
+        "--market",
+        "Japan",
+        "--current-languages",
+        "en"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/regulatory_mapper.py",
+      "args": [
+        "--region",
+        "eu",
+        "--industry",
+        "saas",
+        "--data-processing",
+        "yes"
+      ],
+      "exit": 1
+    }
+  ]
+}

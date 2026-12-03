@@ -1,0 +1,341 @@
+{
+  "aws": {
+    "iam": {
+      "root_mfa_enabled": true,
+      "root_access_keys": false,
+      "wildcard_policies_exist": false,
+      "all_users_mfa": true,
+      "min_password_length": 16,
+      "unused_credentials_disabled": true,
+      "access_analyzer_enabled": true
+    },
+    "s3": {
+      "account_block_public_access": true,
+      "public_buckets_exist": false,
+      "encryption_enabled": true,
+      "access_logging_enabled": true
+    },
+    "vpc": {
+      "flow_logs_enabled": true,
+      "open_ssh_rdp": false,
+      "db_private_subnets": true
+    },
+    "rds": {
+      "encryption_at_rest": true,
+      "ssl_enforced": true,
+      "publicly_accessible": false
+    },
+    "cloudtrail": {
+      "enabled_all_regions": true,
+      "log_validation": true
+    },
+    "guardduty": {
+      "enabled": true
+    },
+    "config": {
+      "enabled": true
+    },
+    "kms": {
+      "customer_managed_keys": true,
+      "key_rotation_enabled": true
+    }
+  },
+  "azure": {
+    "ad": {
+      "global_admin_mfa": true,
+      "pim_enabled": true
+    },
+    "network": {
+      "nsg_least_privilege": true
+    },
+    "keyvault": {
+      "soft_delete_purge_protection": true
+    },
+    "defender": {
+      "enabled": true
+    },
+    "storage": {
+      "public_access_disabled": true
+    }
+  },
+  "gcp": {
+    "iam": {
+      "no_owner_editor_sa": true
+    },
+    "vpc": {
+      "no_open_ssh_rdp": true
+    },
+    "scc": {
+      "enabled": true
+    },
+    "audit_logs": {
+      "enabled": true
+    }
+  },
+  "dns": {
+    "spf": {
+      "exists": true,
+      "hard_fail": true,
+      "lookup_count_ok": true,
+      "no_plus_all": true
+    },
+    "dkim": {
+      "exists": true,
+      "min_2048_bit": true
+    },
+    "dmarc": {
+      "exists": true,
+      "policy_reject": true,
+      "rua_configured": true
+    },
+    "dnssec": {
+      "enabled": true
+    },
+    "caa": {
+      "exists": true
+    },
+    "mta_sts": {
+      "enabled": true
+    },
+    "domain": {
+      "registrar_lock": true,
+      "registrar_2fa": true,
+      "subdomain_inventory": true,
+      "no_dangling_cnames": true
+    }
+  },
+  "tls": {
+    "min_version_1_2": true,
+    "tls_1_3_preferred": true,
+    "forward_secrecy": true,
+    "aead_only": true,
+    "no_weak_ciphers": true,
+    "hsts": {
+      "max_age_1_year": true,
+      "include_subdomains": true,
+      "preload": true
+    },
+    "cert": {
+      "trusted_ca": true,
+      "automated_renewal": true,
+      "expiry_monitoring": true,
+      "ocsp_stapling": true
+    },
+    "internal": {
+      "mtls": true,
+      "db_tls": true
+    }
+  },
+  "endpoint": {
+    "mdm": {
+      "deployed": true,
+      "all_enrolled": true
+    },
+    "encryption": {
+      "full_disk": true,
+      "keys_escrowed": true
+    },
+    "edr": {
+      "deployed": true,
+      "realtime_protection": true
+    },
+    "patching": {
+      "critical_24h": true,
+      "high_72h": true
+    },
+    "screen_lock": {
+      "5_min": true
+    },
+    "usb": {
+      "controlled": true
+    },
+    "remote_wipe": {
+      "enabled": true
+    },
+    "firewall": {
+      "enabled": true
+    }
+  },
+  "access": {
+    "idp": {
+      "deployed": true,
+      "admin_hardware_mfa": true
+    },
+    "sso": {
+      "saml_oidc": true,
+      "scim_enabled": true,
+      "deprovision_revoke": true
+    },
+    "mfa": {
+      "enforced_all": true,
+      "phishing_resistant_admins": true,
+      "sms_prohibited": true,
+      "hardware_keys_admins": true
+    },
+    "pam": {
+      "jit_enabled": true,
+      "session_recording": true,
+      "inventory_reviewed": true
+    },
+    "rbac": {
+      "documented": true,
+      "quarterly_review": true,
+      "sod_enforced": true
+    },
+    "service_accounts": {
+      "no_shared_creds": true,
+      "rotation_90d": true,
+      "inventory": true
+    },
+    "ssh": {
+      "strong_keys": true,
+      "root_login_disabled": true,
+      "password_auth_disabled": true
+    },
+    "zero_trust": {
+      "identity_based": true,
+      "device_posture": true
+    }
+  },
+  "network": {
+    "firewall": {
+      "default_deny": true,
+      "egress_filtering": true,
+      "no_any_any": true
+    },
+    "segmentation": {
+      "env_isolation": true,
+      "db_isolated": true
+    },
+    "waf": {
+      "deployed": true,
+      "owasp_rules": true,
+      "blocking_mode": true
+    },
+    "ddos": {
+      "protection_enabled": true
+    },
+    "vpn": {
+      "secure_protocol": true,
+      "mfa_required": true
+    },
+    "ids": {
+      "deployed": true
+    }
+  },
+  "k8s": {
+    "images": {
+      "no_root": true,
+      "vulnerability_scanning": true,
+      "no_secrets": true,
+      "signing_verified": true
+    },
+    "runtime": {
+      "no_privileged": true
+    },
+    "rbac": {
+      "least_privilege": true,
+      "no_cluster_admin_apps": true
+    },
+    "network": {
+      "policies_defined": true,
+      "default_deny": true
+    },
+    "pods": {
+      "security_standards": true
+    },
+    "secrets": {
+      "external_operator": true,
+      "etcd_encrypted": true
+    },
+    "admission": {
+      "controllers_enabled": true
+    },
+    "registry": {
+      "private": true
+    }
+  },
+  "cicd": {
+    "scm": {
+      "branch_protection": true,
+      "min_2_approvals": true,
+      "signed_commits": true,
+      "no_force_push": true
+    },
+    "scanning": {
+      "secret_scanning": true,
+      "precommit_hooks": true,
+      "dependency_scanning": true,
+      "sast": true,
+      "dast": true,
+      "container_images": true,
+      "iac": true
+    },
+    "supply_chain": {
+      "sbom": true,
+      "artifact_signing": true
+    },
+    "deploy": {
+      "approval_gates": true,
+      "audit_trail": true,
+      "secrets_manager": true
+    }
+  },
+  "secrets": {
+    "manager": {
+      "deployed": true,
+      "access_audited": true,
+      "dynamic_secrets": true
+    },
+    "rotation": {
+      "db_90d": true,
+      "api_keys_90d": true,
+      "automated": true
+    },
+    "code": {
+      "no_secrets_in_code": true,
+      "env_gitignored": true,
+      "precommit_hooks": true,
+      "historical_rotated": true
+    },
+    "hsm": {
+      "root_ca_keys": true
+    }
+  },
+  "logging": {
+    "centralized": {
+      "deployed": true,
+      "coverage": true,
+      "required_fields": true,
+      "ntp_sync": true
+    },
+    "siem": {
+      "deployed": true,
+      "response_procedures": true
+    },
+    "retention": {
+      "min_1_year": true,
+      "immutable": true
+    },
+    "alerting": {
+      "security_alerts": true,
+      "escalation_matrix": true,
+      "fim_deployed": true
+    }
+  },
+  "physical": {
+    "datacenter": {
+      "soc2_report_reviewed": true,
+      "access_restricted": true
+    },
+    "office": {
+      "badge_access": true,
+      "server_room_locked": true
+    },
+    "disposal": {
+      "nist_800_88": true,
+      "certificate": true,
+      "crypto_erase": true
+    }
+  }
+}

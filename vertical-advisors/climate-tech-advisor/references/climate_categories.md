@@ -27,7 +27,7 @@ These shape company-building decisions across team, capital, and timeline.
 
 **Time to impact:** Years (manufacturing, deployment). Operational projects: immediate.
 
-**Magnitude:** Highest absolute potential. US grid alone is ~25% of total emissions; cleaning the grid affects every other Scope 2.
+**Magnitude:** Highest absolute potential: energy supply was ~34% of 2019 global GHG (IPCC AR6 WGIII, 2022); cleaning the grid reduces every other Scope 2.
 
 **Funding:** DOE Loan Programs Office, IRA Section 45/48, project finance, equity.
 
@@ -59,7 +59,7 @@ These shape company-building decisions across team, capital, and timeline.
 
 **Capital intensity:** Very high for OEMs; moderate for charging infrastructure; varies for fuels.
 
-**Magnitude:** ~25% of US emissions; specific sub-sectors (aviation, shipping, heavy trucking) hard-to-abate.
+**Magnitude:** Transport was ~15% of 2019 global GHG (IPCC AR6 WGIII, 2022); sub-sectors (aviation, shipping, heavy trucking) are hard-to-abate.
 
 **Funding:** IRA EV credits, infrastructure investment, project finance.
 
@@ -75,7 +75,7 @@ These shape company-building decisions across team, capital, and timeline.
 
 **Capital intensity:** Highest — industrial scale-up requires hundreds of millions to billions per facility.
 
-**Magnitude:** ~30% of global emissions; cement and steel alone are ~14%.
+**Magnitude:** Industry was ~24% of 2019 global GHG (IPCC AR6 WGIII, 2022); cement and steel are among the hardest sub-sectors.
 
 **Funding:** DOE Industrial Demonstrations Program, IRA credits, project finance.
 
@@ -91,7 +91,7 @@ These shape company-building decisions across team, capital, and timeline.
 
 **Capital intensity:** Moderate.
 
-**Magnitude:** Buildings are ~30% of US emissions. Per-building small; aggregated very large.
+**Magnitude:** Buildings were ~6% of 2019 global GHG direct, ~16% including indirect electricity and heat (IPCC AR6 WGIII, 2022). Per-building small; aggregated large.
 
 **Funding:** Utility rebates, IRA Section 25C / 25D, state programs.
 
@@ -107,7 +107,7 @@ These shape company-building decisions across team, capital, and timeline.
 
 **Capital intensity:** Moderate to high (manufacturing for alt-protein), low for software/data.
 
-**Magnitude:** Food systems are ~30% of global emissions; livestock methane alone is ~14%.
+**Magnitude:** Agriculture, forestry and other land use was ~22% of 2019 global GHG (IPCC AR6 WGIII, 2022); livestock methane is a large share of it.
 
 **Funding:** USDA programs, climate VC, EU CAP.
 

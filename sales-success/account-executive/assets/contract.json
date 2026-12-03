@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "library": ["scripts/deal_io.py"],
+  "runs": [
+    {"tool": "scripts/deal_scorer.py", "args": ["assets/sample_deals.csv"], "exit": 0},
+    {"tool": "scripts/deal_scorer.py", "args": ["assets/flawed_deals.csv"], "exit": 1},
+    {"tool": "scripts/deal_scorer.py", "args": ["assets/malformed_deals.csv"], "exit": 2},
+    {"tool": "scripts/deal_scorer.py", "args": ["assets/malformed_deals.json"], "exit": 2},
+    {"tool": "scripts/deal_scorer.py", "args": ["assets/flawed_deals.csv", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/pipeline_analyzer.py", "args": ["assets/sample_opportunities.csv", "--quota", "1000000", "--period", "late", "--as-of", "2026-03-01"], "exit": 0},
+    {"tool": "scripts/pipeline_analyzer.py", "args": ["assets/flawed_opportunities.csv", "--quota", "1000000", "--as-of", "2026-03-01"], "exit": 1},
+    {"tool": "scripts/pipeline_analyzer.py", "args": ["assets/malformed_opportunities.csv", "--quota", "1000000"], "exit": 2},
+    {"tool": "scripts/pipeline_analyzer.py", "args": ["assets/flawed_opportunities.csv", "--quota", "1000000", "--as-of", "2026-03-01", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/win_loss_analyzer.py", "args": ["assets/balanced_closed_deals.csv"], "exit": 0},
+    {"tool": "scripts/win_loss_analyzer.py", "args": ["assets/sample_closed_deals.csv"], "exit": 1},
+    {"tool": "scripts/win_loss_analyzer.py", "args": ["assets/malformed_closed_deals.csv"], "exit": 2},
+    {"tool": "scripts/win_loss_analyzer.py", "args": ["assets/sample_closed_deals.csv", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

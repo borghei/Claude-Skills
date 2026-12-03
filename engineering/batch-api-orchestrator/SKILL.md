@@ -35,37 +35,55 @@ Before recommending or designing a batch job, settle the inputs below. When one 
 
 - **Latency tolerance:** is a human waiting (interactive), or can results land in minutes/hours? (sets `--latency-tolerance` and the batch-vs-realtime verdict).
 - **Volume & token shape:** how many requests, and the average input/output tokens each? (sets `--requests`, `--avg-input-tokens`, `--avg-output-tokens` for the cost estimate).
-- **Pricing & discount:** your realtime per-token prices and the batch discount your vendor offers (sets `--realtime-input-price`, `--realtime-output-price`, `--batch-discount`; defaults are neutral placeholders, not real prices).
+- **Pricing & discount:** your realtime per-token prices and the batch discount your vendor offers (sets `--realtime-input-price`, `--realtime-output-price`, `--batch-discount`; there are no default prices).
 
 Ask about the two or three inputs that matter most for this request. If the user says "just draft it," proceed and list your assumptions.
 
 ## Quick Start
 
+Run from the repository root.
+
 ```bash
-cd engineering/batch-api-orchestrator
+# 1. Should this be batch or realtime, and what does it cost? (prices are yours, per 1M tokens)
+python3 engineering/batch-api-orchestrator/scripts/batch_cost_estimator.py \
+  --input engineering/batch-api-orchestrator/assets/sample_job.json
 
-# 1. Should this be batch or realtime, and what does it cost?
-python scripts/batch_cost_estimator.py \
-  --requests 50000 --avg-input-tokens 800 --avg-output-tokens 200 \
-  --realtime-input-price 3.0 --realtime-output-price 15.0 \
-  --batch-discount 0.5 --latency-tolerance hours
+# 2. Plan chunking / idempotency / retries, checked against your provider's request limit
+python3 engineering/batch-api-orchestrator/scripts/batch_job_planner.py \
+  --total-items 50000 --max-batch-size 10000 --provider-max-requests 100000
+```
 
-# 2. Plan the chunking / idempotency / retry strategy for the job
-python scripts/batch_job_planner.py \
-  --total-items 50000 --max-batch-size 10000 --retry-policy exponential --json
+Real output of command 1:
+
+```
+Batch vs. Realtime Cost Estimate
+Read: 50,000 requests, 800 in / 200 out tokens each, $3.0 / $15.0 per 1M, discount 50%, tolerance hours
+Realtime: $270.00  (input $120.00, output $150.00)
+Batch:    $135.00
+Saving if batched: $135.00 (50.0%)
+PASS: batch recommended, saves $135.00
 ```
 
 ## Tools Overview
 
 | Tool | Purpose | Key Flags |
 |------|---------|-----------|
-| `scripts/batch_cost_estimator.py` | Compare realtime vs batch cost, show savings, and recommend batch or realtime given latency tolerance | `--requests`, `--avg-input-tokens`, `--avg-output-tokens`, `--realtime-input-price`, `--realtime-output-price`, `--batch-discount`, `--latency-tolerance`, `--json` |
-| `scripts/batch_job_planner.py` | Produce a chunking + idempotency + partial-failure plan for a bulk job | `--total-items`, `--max-batch-size`, `--retry-policy`, `--max-retries`, `--json` |
+| `scripts/batch_cost_estimator.py` | Compare realtime vs batch cost and decide batch or realtime from latency tolerance | `--input job.json` or `--requests`, `--avg-input-tokens`, `--avg-output-tokens`, `--realtime-input-price`, `--realtime-output-price`, `--batch-discount`, `--latency-tolerance`, `--format text\|json` |
+| `scripts/batch_job_planner.py` | Chunking, idempotency-key, retry and reconciliation plan; flags oversize or single-chunk jobs | `--total-items`, `--max-batch-size`, `--provider-max-requests`, `--retry-policy`, `--max-retries`, `--format text\|json` |
 
-Both scripts: Python 3 standard library only, argparse CLI, `--json` and human-readable output. Run `--help` for full usage.
+Python 3 standard library only. `--json` remains an alias for `--format json`. The estimator has no
+default prices or discount: you must supply all of them, so the result is never based on a guess.
+The `--input` file is a JSON object with the flag names in snake_case (see `assets/sample_job.json`).
 
-**Exit codes (both).** `0` estimate or plan printed; `2` invalid arguments (negative or zero counts,
-discount outside 0-1, unknown latency tolerance or retry policy).
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Estimator: batch is appropriate and saves money. Planner: plan is sound. |
+| 1 | Findings. Estimator: workload is `realtime` or the discount is 0, so stay on realtime. Planner: batch size above `--provider-max-requests`, the whole job in one chunk of 1,000+ items (internal heuristic), or retry policy `none`. Each finding quotes the input and gives the fix. |
+| 2 | Unusable input: missing price or count, zero or negative counts, discount outside [0, 1), unreadable or non-object `--input` file. One-line message on stderr. |
+
+Samples: `assets/sample_job.json` (exit 0), `assets/flawed_job.json` (exit 1), `assets/malformed_job.json` (exit 2); `assets/contract.json` lists all runs.
 
 ### Provider limits to check (as of 2026-11, from the providers' batch API docs; confirm before sizing a job)
 
@@ -77,11 +95,11 @@ discount outside 0-1, unknown latency tolerance or retry policy).
 | Result retention | 29 days | output file deleted 30 days after the batch completes (set 1 hour to 30 days with `output_expires_after`) |
 | Prompt caching | stacks with the batch discount | check current docs |
 
-Use these to set `--max-batch-size` and `--batch-discount`. Limits change, so read the provider's
+Use these to set `--max-batch-size`, `--provider-max-requests` and `--batch-discount`. Limits change, so read the provider's
 batch documentation before sizing a production job.
 
 **Done when:**
-1. The cost comparison used your provider's current prices and discount, not the placeholders.
+1. The cost comparison used your provider's current prices and discount.
 2. Every request carries an idempotency key and every result is joined back to its request by id.
 3. A small pilot batch (a few hundred items) completed, and failed items were retried on their own.
 
@@ -91,7 +109,7 @@ batch documentation before sizing a production job.
 
 1. Gather volume and token shape (`--requests`, `--avg-input-tokens`, `--avg-output-tokens`).
 2. Plug in *your* vendor prices and batch discount — never assume them.
-3. Run `batch_cost_estimator.py` with the real `--latency-tolerance` (`realtime`, `minutes`, or `hours`).
+3. Run `batch_cost_estimator.py` with the real `--latency-tolerance` (`realtime`, `minutes`, `hours` or `days`).
 4. Read the verdict: if work is interactive, the tool recommends realtime regardless of savings; otherwise it quantifies the batch savings.
 5. Sanity-check against the decision tree in `references/batch-patterns-and-decision-tree.md`.
 
@@ -118,7 +136,7 @@ batch documentation before sizing a production job.
 - Streaming and interactive request handling
 
 **Important Caveats:**
-- The default prices in `batch_cost_estimator.py` are neutral placeholders, not real prices. Estimates mean something only after the user supplies current vendor prices and discount.
+- `batch_cost_estimator.py` has no built-in prices; the estimate is only as good as the current vendor prices and discount you supply.
 - The roughly half-price batch discount is a rule of thumb. Discounts, maximum batch sizes, completion windows and result retention differ by vendor and change over time.
 - Estimates assume every request costs the average token count. Long-tail inputs, retries and failed items add cost the model does not show.
 

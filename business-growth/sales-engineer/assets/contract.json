@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/se_common.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/rfp_response_analyzer.py",
+      "args": [
+        "assets/sample_rfp_data.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/rfp_response_analyzer.py",
+      "args": [
+        "assets/flawed_rfp_data.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/rfp_response_analyzer.py",
+      "args": [
+        "assets/malformed_rfp_data.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/rfp_response_analyzer.py",
+      "args": [
+        "assets/flawed_rfp_data.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/rfp_response_analyzer.py",
+      "args": [
+        "assets/sample_rfp_data.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/competitive_matrix_builder.py",
+      "args": [
+        "assets/sample_competitive_data.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/competitive_matrix_builder.py",
+      "args": [
+        "assets/flawed_competitive_data.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/competitive_matrix_builder.py",
+      "args": [
+        "assets/malformed_competitive_data.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/competitive_matrix_builder.py",
+      "args": [
+        "assets/flawed_competitive_data.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/competitive_matrix_builder.py",
+      "args": [
+        "assets/sample_competitive_data.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/poc_planner.py",
+      "args": [
+        "assets/sample_poc_brief.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/poc_planner.py",
+      "args": [
+        "assets/flawed_poc_brief.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/poc_planner.py",
+      "args": [
+        "assets/malformed_poc_brief.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/poc_planner.py",
+      "args": [
+        "assets/flawed_poc_brief.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/poc_planner.py",
+      "args": [
+        "assets/sample_poc_brief.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

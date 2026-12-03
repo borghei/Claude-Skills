@@ -1,0 +1,5 @@
+{"audits": [
+ {"channel": "website", "color_usage": 5, "typography": 4, "logo_usage": 5, "voice_consistency": 4, "imagery_style": 4, "layout_patterns": 5, "content_quality": 4},
+ {"channel": "email", "color_usage": 4, "typography": 4, "logo_usage": 4, "voice_consistency": 5, "imagery_style": 4, "layout_patterns": 4, "content_quality": 4},
+ {"channel": "social_media", "color_usage": 4, "typography": 5, "logo_usage": 4, "voice_consistency": 4, "imagery_style": 5, "layout_patterns": 4, "content_quality": 5}
+]}

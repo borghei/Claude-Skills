@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -495,10 +497,24 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/carbon_impact_estimator.py business_description.txt
+python3 scripts/carbon_impact_estimator.py assets/sample_description.txt
 ```
 
-Estimates rough order-of-magnitude carbon impact category and surfaces verification considerations. **Not** a verified carbon accounting result.
+Real output (excerpt):
+
+```
+Read 52 words; 1 category detected.
+- Buildings (matched: heat pumps, retrofit)
+    share: buildings ~6% direct, ~16% incl. indirect (IPCC AR6 WGIII, 2022)
+    ...
+PASS
+```
+
+On `assets/flawed_description.txt` it prints `[vague-claim] &quot;...&quot;` findings with a fix each and ends `FIX 3 issues`.
+
+Classifies the description and checks the impact claim. **Not** a verified carbon accounting result.
+
+**Exit codes:** `0` clean, `1` findings (no category, vague claim, no tonnage, tonnage without a basis, no mechanism), `2` unusable input (missing, binary, or under 8 words). Text output ends with a verdict line (`PASS` / `FIX n issues` / `BLOCKED: reason`).
 
 ---
 
@@ -535,11 +551,12 @@ Estimates rough order-of-magnitude carbon impact category and surfaces verificat
 
 ### carbon_impact_estimator.py
 
-Classifies a business description into climate categories and provides order-of-magnitude impact ranges and verification considerations.
+Matches mechanism words (not marketing words) to eight climate categories, then flags vague claims (&quot;carbon neutral&quot;, &quot;eco-friendly&quot;), a missing tonnage, a tonnage with no baseline or method, and a missing mechanism. Each finding quotes your text and gives a rewrite. Sector shares cite IPCC AR6 WGIII (2022).
 
 ```bash
-python scripts/carbon_impact_estimator.py description.txt
-python scripts/carbon_impact_estimator.py description.txt --json
+python3 scripts/carbon_impact_estimator.py description.txt
+python3 scripts/carbon_impact_estimator.py --input description.txt --format json
+cat description.txt | python3 scripts/carbon_impact_estimator.py -
 ```
 
 **This is a categorization tool, not a verified carbon-accounting calculator.** Real GHG accounting requires methodology selection, data collection, and (for credit issuance) third-party verification.
@@ -564,7 +581,7 @@ python scripts/carbon_impact_estimator.py description.txt --json
 
 - **Quantify in tons, not adjectives.** &quot;Significant climate impact&quot; means nothing. &quot;1 Mt CO2e abated annually at $50/ton&quot; is a real claim.
 - **Pick a verifiable methodology.** Voluntary carbon markets (Verra, Gold Standard, Puro.earth, Isometric) have specific methodologies. Pick before building.
-- **Avoid greenwashing.** Lifecycle assessment (LCA) often shows products are 20-50% less green than initial claims. Be honest in modeling.
+- **Avoid greenwashing.** Run a lifecycle assessment (LCA) before publishing a claim; it often shows a smaller benefit than the first estimate. Be honest in modeling.
 - **Plan for IRA / IRA expiration.** US IRA tax credits drove much of the 2023-2025 climate-tech boom. Policy can shift; build for value beyond subsidy where possible.
 - **Customer-side ESG reporting matters.** Selling to a CSRD-reporting customer requires you to provide audit-grade data on Scope 3 — this is a competitive advantage if you&#x27;re ready and a deal-killer if you&#x27;re not.
 
@@ -574,7 +591,7 @@ python scripts/carbon_impact_estimator.py description.txt --json
 
 **In Scope:**
 - Category selection across energy, storage, transport, industry, buildings, food and agriculture, carbon removal, and software and data
-- Keyword-based classification of a business description, with order-of-magnitude impact ranges and verification considerations, from `carbon_impact_estimator.py`
+- Keyword-based classification of a business description, with claim-quality findings and verification considerations, from `carbon_impact_estimator.py`
 - Funding strategy that blends grants, tax credits, dilutive equity and later project finance, mapped to US and EU sources
 - GHG accounting orientation (Scope 1/2/3, GHG Protocol, MRV) and how customer reporting under CSRD, the SEC climate rule or voluntary frameworks shapes the product
 
@@ -585,7 +602,7 @@ python scripts/carbon_impact_estimator.py description.txt --json
 - Grant writing or applications for a specific program
 
 **Important Caveats:**
-- `carbon_impact_estimator.py` is a categorization tool. It matches keywords in your text, and its impact ranges are rough orders of magnitude, not a tonnage you can claim.
+- `carbon_impact_estimator.py` is a categorization tool. It matches keywords in your text, and it never produces a tonnage; any number it accepts must come from you, with a basis.
 - Impact claims for credits or audit-grade customer data need a recognized methodology and third-party verification, as the disclaimer above states.
 - Funding programs, tax credits and reporting rules change with policy. Check current program terms and rule status before planning around them.
 
@@ -676,10 +693,24 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/carbon_impact_estimator.py business_description.txt
+python3 scripts/carbon_impact_estimator.py assets/sample_description.txt
 ```
 
-Estimates rough order-of-magnitude carbon impact category and surfaces verification considerations. **Not** a verified carbon accounting result.
+Real output (excerpt):
+
+```
+Read 52 words; 1 category detected.
+- Buildings (matched: heat pumps, retrofit)
+    share: buildings ~6% direct, ~16% incl. indirect (IPCC AR6 WGIII, 2022)
+    ...
+PASS
+```
+
+On `assets/flawed_description.txt` it prints `[vague-claim] &quot;...&quot;` findings with a fix each and ends `FIX 3 issues`.
+
+Classifies the description and checks the impact claim. **Not** a verified carbon accounting result.
+
+**Exit codes:** `0` clean, `1` findings (no category, vague claim, no tonnage, tonnage without a basis, no mechanism), `2` unusable input (missing, binary, or under 8 words). Text output ends with a verdict line (`PASS` / `FIX n issues` / `BLOCKED: reason`).
 
 ---
 
@@ -716,11 +747,12 @@ Estimates rough order-of-magnitude carbon impact category and surfaces verificat
 
 ### carbon_impact_estimator.py
 
-Classifies a business description into climate categories and provides order-of-magnitude impact ranges and verification considerations.
+Matches mechanism words (not marketing words) to eight climate categories, then flags vague claims (&quot;carbon neutral&quot;, &quot;eco-friendly&quot;), a missing tonnage, a tonnage with no baseline or method, and a missing mechanism. Each finding quotes your text and gives a rewrite. Sector shares cite IPCC AR6 WGIII (2022).
 
 ```bash
-python scripts/carbon_impact_estimator.py description.txt
-python scripts/carbon_impact_estimator.py description.txt --json
+python3 scripts/carbon_impact_estimator.py description.txt
+python3 scripts/carbon_impact_estimator.py --input description.txt --format json
+cat description.txt | python3 scripts/carbon_impact_estimator.py -
 ```
 
 **This is a categorization tool, not a verified carbon-accounting calculator.** Real GHG accounting requires methodology selection, data collection, and (for credit issuance) third-party verification.
@@ -745,7 +777,7 @@ python scripts/carbon_impact_estimator.py description.txt --json
 
 - **Quantify in tons, not adjectives.** &quot;Significant climate impact&quot; means nothing. &quot;1 Mt CO2e abated annually at $50/ton&quot; is a real claim.
 - **Pick a verifiable methodology.** Voluntary carbon markets (Verra, Gold Standard, Puro.earth, Isometric) have specific methodologies. Pick before building.
-- **Avoid greenwashing.** Lifecycle assessment (LCA) often shows products are 20-50% less green than initial claims. Be honest in modeling.
+- **Avoid greenwashing.** Run a lifecycle assessment (LCA) before publishing a claim; it often shows a smaller benefit than the first estimate. Be honest in modeling.
 - **Plan for IRA / IRA expiration.** US IRA tax credits drove much of the 2023-2025 climate-tech boom. Policy can shift; build for value beyond subsidy where possible.
 - **Customer-side ESG reporting matters.** Selling to a CSRD-reporting customer requires you to provide audit-grade data on Scope 3 — this is a competitive advantage if you&#x27;re ready and a deal-killer if you&#x27;re not.
 
@@ -755,7 +787,7 @@ python scripts/carbon_impact_estimator.py description.txt --json
 
 **In Scope:**
 - Category selection across energy, storage, transport, industry, buildings, food and agriculture, carbon removal, and software and data
-- Keyword-based classification of a business description, with order-of-magnitude impact ranges and verification considerations, from `carbon_impact_estimator.py`
+- Keyword-based classification of a business description, with claim-quality findings and verification considerations, from `carbon_impact_estimator.py`
 - Funding strategy that blends grants, tax credits, dilutive equity and later project finance, mapped to US and EU sources
 - GHG accounting orientation (Scope 1/2/3, GHG Protocol, MRV) and how customer reporting under CSRD, the SEC climate rule or voluntary frameworks shapes the product
 
@@ -766,7 +798,7 @@ python scripts/carbon_impact_estimator.py description.txt --json
 - Grant writing or applications for a specific program
 
 **Important Caveats:**
-- `carbon_impact_estimator.py` is a categorization tool. It matches keywords in your text, and its impact ranges are rough orders of magnitude, not a tonnage you can claim.
+- `carbon_impact_estimator.py` is a categorization tool. It matches keywords in your text, and it never produces a tonnage; any number it accepts must come from you, with a basis.
 - Impact claims for credits or audit-grade customer data need a recognized methodology and third-party verification, as the disclaimer above states.
 - Funding programs, tax credits and reporting rules change with policy. Check current program terms and rule status before planning around them.
 
@@ -864,10 +896,23 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python vertical-advisors/climate-tech-advisor/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code>python scripts/carbon_impact_estimator.py business_description.txt
+  <h2>Quick Start</h2><pre><code>python3 scripts/carbon_impact_estimator.py assets/sample_description.txt
 </code></pre>
 
-Estimates rough order-of-magnitude carbon impact category and surfaces verification considerations. **Not** a verified carbon accounting result.
+Real output (excerpt):
+
+<pre><code>Read 52 words; 1 category detected.
+- Buildings (matched: heat pumps, retrofit)
+    share: buildings ~6% direct, ~16% incl. indirect (IPCC AR6 WGIII, 2022)
+    ...
+PASS
+</code></pre>
+
+On `assets/flawed_description.txt` it prints `[vague-claim] "..."` findings with a fix each and ends `FIX 3 issues`.
+
+Classifies the description and checks the impact claim. **Not** a verified carbon accounting result.
+
+**Exit codes:** `0` clean, `1` findings (no category, vague claim, no tonnage, tonnage without a basis, no mechanism), `2` unusable input (missing, binary, or under 8 words). Text output ends with a verdict line (`PASS` / `FIX n issues` / `BLOCKED: reason`).
 
 ---
   <h2>Related Skills in Vertical Advisors</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/ecommerce-advisor.html" class="skill-card" style="text-decoration:none"><h3>Ecommerce Advisor</h3><p>Strategic advisory for e-commerce founders on unit economics, fulfillment models, payments, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/edtech-advisor.html" class="skill-card" style="text-decoration:none"><h3>Edtech Advisor</h3><p>Strategic advisory for edtech founders on FERPA/COPPA compliance, K-12 vs higher-ed vs L&amp;D...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/fintech-advisor.html" class="skill-card" style="text-decoration:none"><h3>Fintech Advisor</h3><p>Strategic advisory for fintech founders on US/EU regulatory triggers, license-vs-partner,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/healthtech-advisor.html" class="skill-card" style="text-decoration:none"><h3>Healthtech Advisor</h3><p>Strategic advisory for digital health founders on HIPAA scope, FDA SaMD classification, EHR...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/marketplace-advisor.html" class="skill-card" style="text-decoration:none"><h3>Marketplace Advisor</h3><p>Strategic advisory for two-sided marketplace founders on chicken-and-egg, take rates, liquidity,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/vertical-advisors/proptech-advisor.html" class="skill-card" style="text-decoration:none"><h3>Proptech Advisor</h3><p>Strategic advisory for proptech founders on real-estate segments, MLS/brokerage models,...</p></a></div>

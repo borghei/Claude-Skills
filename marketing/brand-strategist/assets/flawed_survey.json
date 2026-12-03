@@ -1,0 +1,3 @@
+{"current": {"unaided_awareness": 30, "aided_awareness": 25, "top_of_mind": 12, "nps": 18, "brand_sentiment": 70, "repeat_purchase_rate": 55},
+ "previous": {"unaided_awareness": 38, "aided_awareness": 40, "top_of_mind": 15, "nps": 32, "brand_sentiment": 71, "repeat_purchase_rate": 60},
+ "targets": {"nps": 40}}

@@ -203,7 +203,7 @@ CATEGORY_TRIGGERS: Dict[str, List[Dict[str, Any]]] = {
     "subpoena": [
         {
             "id": "SUB-001", "name": "Always Escalate Subpoena",
-            "patterns": [r".*"],  # Always matches
+            "patterns": [r"[\s\S]+"],  # Matches any non-empty text; category rule
             "severity": "CRITICAL", "routing": "General Counsel (Immediate)",
             "reason": "ALL subpoena/legal process matters require counsel review",
         },
@@ -236,8 +236,11 @@ def check_triggers(text: str, triggers: List[Dict[str, Any]]) -> List[Dict[str, 
 
     for trigger in triggers:
         for pattern in trigger["patterns"]:
-            if re.search(pattern, text_lower):
+            m = re.search(pattern, text_lower)
+            if m:
+                quote = m.group(0) if m.group(0) else text.strip()[:60]
                 matched.append({
+                    "quote": quote[:80],
                     "id": trigger["id"],
                     "name": trigger["name"],
                     "severity": trigger["severity"],
@@ -288,7 +291,8 @@ def detect_escalation(text: str, category: Optional[str] = None) -> Dict[str, An
 def _build_action(escalate: bool, severity: str, routing: List[str]) -> str:
     """Build recommended action string."""
     if not escalate:
-        return "No escalation needed. Proceed with standard template response."
+        return ("No keyword trigger matched. This is not a legal clearance: keyword matching misses "
+                "paraphrase. Read the inquiry yourself before using a template.")
 
     if severity == "CRITICAL":
         return (f"IMMEDIATE ESCALATION REQUIRED. Route to: {', '.join(routing)}. "
@@ -304,71 +308,83 @@ def _build_action(escalate: bool, severity: str, routing: List[str]) -> str:
 def format_text(result: Dict[str, Any]) -> str:
     """Format escalation result as human-readable text."""
     lines = []
-    lines.append("=" * 70)
-    lines.append("ESCALATION ANALYSIS")
-    lines.append("=" * 70)
-    lines.append(f"Date:     {result['analysis_date']}")
-    lines.append(f"Category: {result['category'] or 'All (universal only)'}")
-    lines.append(f"Input:    {result['input_text']}")
+    lines.append(f"Read: {result['words']} words; category: {result['category'] or 'none (universal triggers only)'}")
+    lines.append(f"Input: {result['input_text']}")
     lines.append("")
-
     if result["escalate"]:
-        lines.append(">>> ESCALATION REQUIRED <<<")
+        lines.append(f"ESCALATE ({result['max_severity']}): {result['trigger_count']} trigger(s) "
+                     f"({result['universal_triggers']} universal, {result['category_triggers']} category)")
+        for t in result["matched_triggers"]:
+            lines.append(f"  [{t['severity']}] {t['id']} {t['name']}: matched \"{t['quote']}\"")
+            lines.append(f"      why: {t['reason']}")
+            lines.append(f"      fix: route to {t['routing']}; send no templated reply")
     else:
-        lines.append("No escalation triggers detected.")
-
-    lines.append("")
-    lines.append(f"Severity:   {result['max_severity']}")
-    lines.append(f"Triggers:   {result['trigger_count']} "
-                 f"({result['universal_triggers']} universal, "
-                 f"{result['category_triggers']} category-specific)")
+        lines.append("NO TRIGGER MATCHED")
     lines.append("")
     lines.append(f"ACTION: {result['action']}")
-
-    if result.get("recommended_routing"):
-        lines.append("")
-        lines.append("RECOMMENDED ROUTING:")
-        for route in result["recommended_routing"]:
-            lines.append(f"  -> {route}")
-
-    if result.get("matched_triggers"):
-        lines.append("")
-        lines.append("-" * 70)
-        lines.append("MATCHED TRIGGERS:")
-        lines.append("-" * 70)
-        for trigger in result["matched_triggers"]:
-            lines.append(f"  [{trigger['severity']}] {trigger['id']}: {trigger['name']}")
-            lines.append(f"           {trigger['reason']}")
-
-    lines.append("")
-    lines.append("=" * 70)
+    lines.append("Method: keyword/regex heuristic, internal; it is not legal advice.")
     return "\n".join(lines)
 
 
-def main() -> None:
+def read_text(args: argparse.Namespace) -> str:
+    if args.text is not None:
+        return args.text
+    src = args.input
+    if src in (None, "-"):
+        if src is None and sys.stdin.isatty():
+            return ""
+        return sys.stdin.read()
+    try:
+        with open(src, encoding="utf-8") as fh:
+            return fh.read()
+    except (OSError, UnicodeDecodeError) as e:
+        raise ValueError(f"cannot read {src}: {e}")
+
+
+COMMON_WORDS = {"the", "a", "an", "and", "or", "of", "to", "in", "is", "are", "we", "you", "i",
+                "our", "your", "my", "this", "that", "for", "with", "on", "about", "from",
+                "have", "has", "received", "request", "please", "was", "be", "not", "it"}
+
+
+def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Analyze inquiry text for legal escalation triggers."
+        description="Analyze inquiry text for legal escalation triggers. "
+                    "Exit 0 = no trigger matched, 1 = escalate, 2 = unusable input."
     )
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-    parser.add_argument("--text", required=True,
-                        help="Inquiry text to analyze for escalation triggers")
+    parser.add_argument("input", nargs="?", default=None,
+                        help="File with the inquiry text ('-' for stdin); alternative to --text")
+    parser.add_argument("--text", default=None, help="Inquiry text to analyze")
+    parser.add_argument("--format", choices=["text", "json"], default="text",
+                        help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument("--category", default=None,
                         choices=["dsr", "discovery", "privacy", "vendor",
                                  "nda", "subpoena", "insurance"],
                         help="Optional category for category-specific triggers")
 
     args = parser.parse_args()
-
     try:
-        result = detect_escalation(args.text, args.category)
-        if args.json:
-            print(json.dumps(result, indent=2))
-        else:
-            print(format_text(result))
-    except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+        text = read_text(args)
+    except ValueError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 2
+    if not re.search(r"\w{2,}", text):
+        print("ERROR: no inquiry text given (use --text, a file path, or stdin)", file=sys.stderr)
+        return 2
+
+    tokens = set(re.findall(r"[a-z']+", text.lower()))
+    if len(tokens) < 3 or not tokens & COMMON_WORDS:
+        print("ERROR: input does not look like an English inquiry (too short or no "
+              "recognisable words); refusing to screen it, which would read as a clearance",
+              file=sys.stderr)
+        return 2
+
+    result = detect_escalation(text, args.category)
+    result["words"] = len(text.split())
+    print(json.dumps(result, indent=2) if (args.json or args.format == "json")
+          else format_text(result))
+    return 1 if result["escalate"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

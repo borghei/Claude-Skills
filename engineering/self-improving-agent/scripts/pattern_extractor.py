@@ -17,35 +17,26 @@ Usage:
 """
 
 import argparse
-import json
 import re
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
-from pathlib import Path
+
+from common import add_format, as_number, die, finish, load_records, parse_ts
 
 
 def load_sessions(path, max_days=None):
-    """Load session log entries from JSONL file."""
-    entries = []
-    with open(path, "r") as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                entry = json.loads(line)
-                if "timestamp" in entry:
-                    entry["_dt"] = datetime.fromisoformat(entry["timestamp"])
-                entries.append(entry)
-            except json.JSONDecodeError:
-                continue
-
-    if max_days and entries:
+    """Load session entries (JSONL or JSON array). Returns (entries, skipped_lines, undated_dropped)."""
+    entries, skipped = load_records(path, require="outcome")
+    for e in entries:
+        e["_dt"] = parse_ts(e.get("timestamp"))
+    undated = 0
+    if max_days:
         cutoff = datetime.now() - timedelta(days=max_days)
-        entries = [e for e in entries if e.get("_dt", datetime.max) >= cutoff]
-
-    return entries
+        kept = [e for e in entries if e["_dt"] and e["_dt"] >= cutoff]
+        undated = sum(1 for e in entries if not e["_dt"])
+        entries = kept
+    return entries, skipped, undated
 
 
 def tokenize(text):
@@ -152,50 +143,45 @@ def extract_tool_patterns(entries, min_count=2):
 
 
 def score_pattern(cluster):
-    """Score a pattern cluster on frequency, consistency, and impact."""
+    """Score a pattern cluster. Weights are an internal heuristic, not a published benchmark."""
     entries = [item["entry"] for item in cluster]
     count = len(entries)
-
-    # Frequency score (0-1)
-    if count >= 7:
-        frequency = 1.0
-    elif count >= 4:
-        frequency = 0.7
-    elif count >= 2:
-        frequency = 0.4
-    else:
-        frequency = 0.1
-
-    # Consistency score: what fraction had the same outcome
-    outcomes = [e.get("outcome", "unknown") for e in entries]
-    most_common_outcome = Counter(outcomes).most_common(1)[0]
-    consistency = most_common_outcome[1] / len(outcomes) if outcomes else 0
-
-    # Impact score: based on outcome quality
+    frequency = 1.0 if count >= 7 else 0.7 if count >= 4 else 0.4 if count >= 2 else 0.1
     successes = sum(1 for e in entries if e.get("outcome") == "SUCCESS")
-    zero_corrections = sum(1 for e in entries if e.get("corrections", 0) == 0 and e.get("outcome") == "SUCCESS")
-    impact = zero_corrections / count if count > 0 else 0
-
-    composite = round(frequency * 0.3 + consistency * 0.4 + impact * 0.3, 3)
-
+    success_rate = successes / count
+    clean = sum(1 for e in entries if e.get("outcome") == "SUCCESS" and as_number(e.get("corrections")) == 0)
+    impact = clean / count
+    composite = round(frequency * 0.3 + success_rate * 0.4 + impact * 0.3, 3)
     return {
         "frequency": round(frequency, 3),
-        "consistency": round(consistency, 3),
+        "success_rate": round(success_rate, 3),
         "impact": round(impact, 3),
         "composite": composite,
     }
 
 
 def determine_recommendation(score, count):
-    """Determine recommended action based on score."""
-    if score["composite"] >= 0.7 and count >= 3:
+    """PROMOTE only a recurring approach that mostly succeeds; AVOID one that mostly fails."""
+    if count >= 3 and score["success_rate"] < 0.5:
+        return "AVOID"
+    if score["composite"] >= 0.7 and count >= 3 and score["success_rate"] >= 0.8:
         return "PROMOTE"
-    elif score["composite"] >= 0.5 and count >= 5:
+    if score["composite"] >= 0.5 and count >= 5 and score["success_rate"] >= 0.8:
         return "PROMOTE"
-    elif score["composite"] >= 0.4:
+    if score["composite"] >= 0.4:
         return "KEEP"
-    else:
-        return "MONITOR"
+    return "MONITOR"
+
+
+def fix_for(recommendation, text):
+    snippet = text[:100].replace('"', "'")
+    if recommendation == "PROMOTE":
+        return (f"python3 scripts/rule_manager.py add --rule \"{snippet}\" --source observed, "
+                f"then review with rule_promoter.py before it goes into CLAUDE.md")
+    if recommendation == "AVOID":
+        return (f"python3 scripts/rule_manager.py add --rule \"Do not: {snippet}\" --source observed "
+                f"(this approach mostly fails)")
+    return "No action yet; re-run after more sessions."
 
 
 def extract_patterns(entries, min_occurrences):
@@ -220,6 +206,7 @@ def extract_patterns(entries, min_occurrences):
             "task_types": task_types,
             "scores": score,
             "recommendation": recommendation,
+            "fix": fix_for(recommendation, representative),
         })
 
     approach_patterns.sort(key=lambda p: -p["scores"]["composite"])
@@ -247,11 +234,12 @@ def format_human(results, total_entries):
         output.append("APPROACH PATTERNS (ranked by composite score)")
         output.append("-" * 60)
         for i, p in enumerate(results["approach_patterns"], 1):
-            rec_marker = {"PROMOTE": ">>", "KEEP": "  ", "MONITOR": ".."}
+            rec_marker = {"PROMOTE": ">>", "AVOID": "!!", "KEEP": "  ", "MONITOR": ".."}
             marker = rec_marker.get(p["recommendation"], "  ")
             output.append(f"  {marker} {i}. [{p['recommendation']}] (score={p['scores']['composite']:.2f}, n={p['occurrences']})")
             output.append(f"     {p['pattern'][:70]}")
             output.append(f"     Tasks: {', '.join(p['task_types'][:4])}")
+            output.append(f"     Success rate {p['scores']['success_rate']:.0%}; fix: {p['fix']}")
             output.append("")
 
     if results["error_patterns"]:
@@ -269,42 +257,42 @@ def format_human(results, total_entries):
             output.append(f"  [{count}x] {seq}")
         output.append("")
 
-    promote_count = sum(1 for p in results["approach_patterns"] if p["recommendation"] == "PROMOTE")
-    if promote_count:
-        output.append(f"ACTION: {promote_count} patterns ready for promotion review")
-    else:
-        output.append("ACTION: No patterns ready for promotion yet -- continue monitoring")
-
+    n = actionable(results)
+    output.append(f"FIX {n} pattern{'s' if n != 1 else ''}: promote or avoid (see fixes above)" if n else "PASS: nothing recurring needs a rule yet")
     return "\n".join(output)
+
+
+def actionable(results):
+    return sum(1 for p in results["approach_patterns"] if p["recommendation"] in ("PROMOTE", "AVOID"))
 
 
 def main():
     parser = argparse.ArgumentParser(
         description="Extract reusable patterns from agent session logs.",
-        epilog="Example: python pattern_extractor.py --input sessions.jsonl --min-occurrences 3",
+        epilog="Exit codes: 0 nothing to promote or avoid, 1 patterns found, 2 unusable input. "
+               "Example: python3 pattern_extractor.py --input sessions.jsonl --min-occurrences 3",
     )
-    parser.add_argument("--input", required=True, help="Path to JSONL session log file")
+    parser.add_argument("--input", required=True, help="Path to JSONL session log file (entries need 'outcome')")
     parser.add_argument("--min-occurrences", type=int, default=2, help="Minimum pattern frequency (default: 2)")
-    parser.add_argument("--days", type=int, default=None, help="Only analyze sessions within N days")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output as JSON")
-
+    parser.add_argument("--days", type=int, default=None, help="Only analyze sessions within N days (undated entries are dropped)")
+    add_format(parser)
     args = parser.parse_args()
 
-    if not Path(args.input).exists():
-        print(f"Error: Input file '{args.input}' not found.", file=sys.stderr)
-        sys.exit(2)
-
-    entries = load_sessions(args.input, max_days=args.days)
+    if args.min_occurrences < 1:
+        die("--min-occurrences must be at least 1")
+    entries, skipped, undated = load_sessions(args.input, max_days=args.days)
     if not entries:
-        print("No session entries found.", file=sys.stderr)
-        sys.exit(2)
+        die(f"no sessions left after the --days {args.days} filter ({undated} had no usable timestamp)")
 
     results = extract_patterns(entries, args.min_occurrences)
-
-    if args.json_output:
-        print(json.dumps(results, indent=2, default=str))
-    else:
-        print(format_human(results, len(entries)))
+    results["read"] = {"sessions": len(entries), "skipped_lines": skipped, "undated_dropped": undated,
+                       "with_approach_text": sum(1 for e in entries if e.get("approach") or e.get("notes"))}
+    n = actionable(results)
+    results["findings"] = [p for p in results["approach_patterns"] if p["recommendation"] in ("PROMOTE", "AVOID")]
+    text = format_human(results, len(entries))
+    text += (f"\n  Read {len(entries)} sessions; {results['read']['with_approach_text']} had approach/notes text"
+             + (f"; skipped {len(skipped)} unusable line(s)" if skipped else "") + ".")
+    finish(args, results, text, 1 if n else 0)
 
 
 if __name__ == "__main__":

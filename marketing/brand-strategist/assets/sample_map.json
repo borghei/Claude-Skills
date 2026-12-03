@@ -1,0 +1,2 @@
+{"our_brand": "Us", "x_axis": {"label": "Innovation", "low": "Traditional", "high": "Innovative"}, "y_axis": {"label": "Price", "low": "Affordable", "high": "Premium"},
+ "brands": [{"name": "Us", "x": 75, "y": 60}, {"name": "CompA", "x": 30, "y": 80}, {"name": "CompB", "x": 80, "y": 90}, {"name": "CompC", "x": 25, "y": 30}, {"name": "CompD", "x": 60, "y": 25}]}

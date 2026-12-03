@@ -243,8 +243,8 @@ Team capacity:
 Total: 158 hrs = ~20 person-days
 
 Commitment target (80%): 126 hrs
-Stretch (15%): 24 hrs
-Reserve (5%): 8 hrs
+Stretch (10%): 16 hrs
+Reserve (10%): 16 hrs
 
 Velocity over last 3 sprints: 40, 42, 38 pts = avg 40
 Commit ratio: 0.85

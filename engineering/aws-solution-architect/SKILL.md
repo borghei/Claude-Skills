@@ -1,9 +1,6 @@
 ---
 name: aws-solution-architect
-description: >
-  Design AWS serverless architectures for startups with IaC. Use when designing serverless
-  architecture, writing CloudFormation, optimizing AWS costs, setting up CI/CD, or migrating
-  to AWS across Lambda, API Gateway, and DynamoDB.
+description: Recommends an AWS architecture pattern from requirements, checks it against budget and team, generates SAM/CDK/Terraform serverless templates, and finds cost savings in a resource inventory. Use when designing AWS architecture, writing CloudFormation/CDK/Terraform, or reducing an AWS bill.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -46,35 +43,52 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start Workflow
 
-Each script is a command-line tool and an importable class. Every CLI prints an input template
-with `--example` and supports `--format json`. Full parameters:
+Each script is a command-line tool and an importable class. `--example` prints an input
+template; `--format json` gives machine output. Full parameters:
 [references/tool-reference.md](references/tool-reference.md).
 
 ```bash
-# 1. Pattern, service stack and rough monthly cost from requirements
-python scripts/architecture_designer.py --input assets/sample_input.json          # Modern Three-Tier
-python scripts/architecture_designer.py --input assets/sample_input.json --format json   # = assets/expected_output.json
+# 1. Pattern, service stack, rough monthly cost, and conflicts with your budget/team
+python3 scripts/architecture_designer.py assets/sample_input_fits.json
+python3 scripts/architecture_designer.py assets/flawed_input.json --format json
 
-# 2. Serverless IaC skeleton (SAM, CDK TypeScript or Terraform)
-python scripts/serverless_stack.py --app-name orders-api --region eu-west-1 --format terraform --output /tmp/main.tf
+# 2. Serverless IaC skeleton (CloudFormation SAM, CDK TypeScript or Terraform)
+python3 scripts/serverless_stack.py --app-name orders-api --region eu-west-1 --template terraform --output main.tf
 
 # 3. Savings from a resource inventory and current spend
-python scripts/cost_optimizer.py --resources assets/sample_resources.json --monthly-spend 2000
+python3 scripts/cost_optimizer.py assets/sample_resources.json --monthly-spend 2000
+```
+
+Real output of the third command (trimmed):
+
+```
+FIX 8 findings: potential savings $159.15/month of $2,000.00 (7.96%)
+Read: cloudwatch_log_groups, ec2_instances, elastic_ips, has_budget_alerts, ...
+Savings are heuristics (flat percentages of the costs you supplied), not AWS quotes.
+- [high] EC2: EC2 instances with <10% CPU utilization: t3.large (8% CPU)
+    Fix: Stop or terminate idle instances, or downsize to smaller instance types (saves ~$30/month)
 ```
 
 ## Tools Overview
 
 | Tool | Purpose | Notes |
 |------|---------|-------|
-| `architecture_designer.py` | Recommend a pattern + service stack + cost estimate from requirements | `--example` prints the requirements fields |
-| `serverless_stack.py` | Generate CloudFormation (SAM) / CDK / Terraform serverless templates | `--app-name` must be lowercase letters, digits and hyphens; `--region` must look like `us-east-1` |
-| `cost_optimizer.py` | Analyze inventory + spend into prioritized savings recommendations | `--example` prints the inventory shape |
+| `architecture_designer.py` | Recommend a pattern + service stack + cost estimate, then check it against your budget and team | Requires `application_type` and `expected_users`; other missing fields are listed as assumed defaults. `--example` prints the shape |
+| `serverless_stack.py` | Generate CloudFormation (SAM) / CDK / Terraform serverless templates | `--app-name` lowercase letters, digits, hyphens; `--region` like `us-east-1`; `--template` picks the type |
+| `cost_optimizer.py` | Inventory + spend into prioritized savings findings | Needs a resources JSON with at least one known key and `--monthly-spend`. `--example` prints the shape |
 
-**Exit codes (all three):** `0` output written; `2` missing or invalid input file, invalid
-`--app-name` or `--region`. They are advisory: a costly design still exits 0.
+## Exit codes
 
-Cost figures are rough list-price ranges for comparing options, not a quote; price the final
-design in the AWS Pricing Calculator.
+| Code | `architecture_designer.py` | `cost_optimizer.py` | `serverless_stack.py` |
+|------|---------------------------|---------------------|-----------------------|
+| 0 | recommendation fits your budget and team | no findings | template generated |
+| 1 | conflicts found (budget, team fit) | savings or hygiene findings | not used |
+| 2 | missing/invalid input file, unknown `application_type`, non-positive numbers | unreadable file, no known keys, listed costs exceed `--monthly-spend` | invalid `--app-name` or `--region` |
+
+Text output starts with a verdict line (`PASS` or `FIX n ...`). Cost figures are heuristic
+list-price estimates for comparing options, not a quote; the optimizer's savings are flat
+percentages of the costs you supply (30% for commitment pricing, 50% for downsizing idle
+instances). Price the final design in the AWS Pricing Calculator.
 
 **Done when:**
 1. The chosen pattern is justified against the requirements (traffic, data, team skills, budget), not only the designer's pick.
@@ -102,7 +116,7 @@ design in the AWS Pricing Calculator.
 ## Files
 
 - `scripts/architecture_designer.py`, `scripts/serverless_stack.py`, `scripts/cost_optimizer.py` — the three CLIs above.
-- `assets/sample_input.json` and `assets/expected_output.json` (designer input and its JSON output), `assets/sample_resources.json` (optimizer input).
+- `assets/` — samples per exit code (`sample_input_fits.json`, `flawed_input.json`, `malformed_input.json`, `nonsense_input.json`, `sample_resources.json`, `clean_resources.json`, `malformed_resources.json`), `sample_input.json` + `expected_output.json`, and `contract.json`.
 - `references/` — workflow, patterns, service selection, best practices, tool reference.
 
 ## Reference Documentation

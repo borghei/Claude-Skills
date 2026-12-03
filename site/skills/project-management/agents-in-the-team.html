@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Agents In The Team - Claude Skills</title>
-  <meta name="description" content="Run delivery when AI coding and ops agents take tickets. Use when setting agent delegation policy, writing agent-ready tickets, planning review capacity, measuring agent vs human delivery, or rolling ">
+  <meta name="description" content="Score backlog tickets for AI-agent eligibility, check planned agent work against review capacity, and compare agent vs human delivery metrics. Use when setting agent delegation policy, writing agent-r">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/project-management/agents-in-the-team.html">
   <meta property="og:title" content="Agents In The Team - Claude Skills">
-  <meta property="og:description" content="Run delivery when AI coding and ops agents take tickets. Use when setting agent delegation policy, writing agent-ready tickets, planning review capacity, measuring agent vs human delivery, or rolling ">
+  <meta property="og:description" content="Score backlog tickets for AI-agent eligibility, check planned agent work against review capacity, and compare agent vs human delivery metrics. Use when setting agent delegation policy, writing agent-r">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/project-management/agents-in-the-team.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Agents In The Team", "description": "Run delivery when AI coding and ops agents take tickets. Use when setting agent delegation policy, writing agent-ready tickets, planning review capacity, measuring agent vs human delivery, or rolling agents out safely.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/agents-in-the-team.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Agents In The Team", "description": "Score backlog tickets for AI-agent eligibility, check planned agent work against review capacity, and compare agent vs human delivery metrics. Use when setting agent delegation policy, writing agent-ready tickets, planning review capacity, measuring agent vs human delivery, or rolling agents out safely.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/agents-in-the-team.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Agents In The Team</h1>
-    <p class="page-subtitle">Run delivery when AI coding and ops agents take tickets. Use when setting agent delegation policy, writing agent-ready tickets, planning review capacity, measuring agent vs human delivery, or rolling agents out safely.</p>
+    <p class="page-subtitle">Score backlog tickets for AI-agent eligibility, check planned agent work against review capacity, and compare agent vs human delivery metrics. Use when setting agent delegation policy, writing agent-ready tickets, planning review capacity, measuring agent vs human delivery, or rolling agents out safely.</p>
     <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">ai-agents</span><span class="tag">delegation</span><span class="tag">agent-ready-tickets</span><span class="tag">review-capacity</span><span class="tag">delivery</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Agents In The Team (Project Management domain).
 
-Run delivery when AI coding and ops agents take tickets. Use when setting agent delegation policy, writing agent-ready tickets, planning review capacity, measuring agent vs human delivery, or rolling agents out safely.
+Score backlog tickets for AI-agent eligibility, check planned agent work against review capacity, and compare agent vs human delivery metrics. Use when setting agent delegation policy, writing agent-ready tickets, planning review capacity, measuring agent vs human delivery, or rolling agents out safely.
 
 AI coding and ops agents now take tickets directly from issue trackers: Linear delegates issues to agents, Jira work items can be handed to Rovo and partner agents, and GitHub issues can be assigned to Copilot. The agent opens a pull request; a human still has to decide whether it is right. That mov
 
@@ -423,7 +425,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Agents In The Team (Project Management domain).
 
-Run delivery when AI coding and ops agents take tickets. Use when setting agent delegation policy, writing agent-ready tickets, planning review capacity, measuring agent vs human delivery, or rolling agents out safely.
+Score backlog tickets for AI-agent eligibility, check planned agent work against review capacity, and compare agent vs human delivery metrics. Use when setting agent delegation policy, writing agent-ready tickets, planning review capacity, measuring agent vs human delivery, or rolling agents out safely.
 
 AI coding and ops agents now take tickets directly from issue trackers: Linear delegates issues to agents, Jira work items can be handed to Rovo and partner agents, and GitHub issues can be assigned to Copilot. The agent opens a pull request; a human still has to decide whether it is right. That mov
 
@@ -491,34 +493,57 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
+Run from the repository root.
+
 ```bash
-# Sprint planning: score tickets, check review capacity (exit 2 = over capacity or policy breach)
+# Sprint planning: score tickets, check review capacity
 python3 project-management/execution/agents-in-the-team/scripts/agent_delegation_scorer.py \
-  --input project-management/execution/agents-in-the-team/assets/backlog_within_capacity.json   # exit 0
-python3 project-management/execution/agents-in-the-team/scripts/agent_delegation_scorer.py \
-  --input project-management/execution/agents-in-the-team/assets/backlog_sample.json            # exit 2
+  --input project-management/execution/agents-in-the-team/assets/backlog_sample.json   # exit 1: over capacity
 
 # Monthly: delivery metrics split human vs agent, DORA split, optional regression gate
 python3 project-management/execution/agents-in-the-team/scripts/agent_delivery_metrics.py \
-  --input project-management/execution/agents-in-the-team/assets/delivery_records_sample.json --gate --tolerance 0.05   # exit 2
+  --input project-management/execution/agents-in-the-team/assets/delivery_records_sample.json --gate --tolerance 0.05   # exit 1
 ```
+
+Real output of the second command (excerpt):
+
+```
+FIX 3 issues
+
+# Agent Delivery Metrics 2026-08-03 to 2026-08-31
+
+Read 30 PRs, 13 deployments, 3 defects.
+...
+## Findings
+
+- agent post_merge_rework_rate 0.2 exceeds human 0.071 by more than 0.05
+- agent change_fail_rate 0.333 exceeds human 0.143 by more than 0.05
+
+## Next actions (by impact)
+
+1. Review the agent PRs behind the rework/defects first: A-2, A-6
+```
+
+Both tools take `--format text|json` (`markdown` and `--json` are aliases; JSON is wrapped as `{&quot;schema&quot;, &quot;generated_at&quot;, &quot;data&quot;}`) and `--output &lt;file&gt;`.
 
 ## Tools Overview
 
-| Tool | Input | Output | Gate (exit 2) |
+| Tool | Input | Output | Gate (exit 1) |
 |------|-------|--------|---------------|
-| `scripts/agent_delegation_scorer.py` | Backlog JSON: tickets (type, risk, blast radius, test coverage, acceptance criteria, context, constraints, touches, points, planned assignee) + team reviewers and review model | Per-ticket 0-100 score, band (agent-eligible / agent-assisted / human-only) with reasons, review hours; review load vs budget | Planned agent review hours exceed `reviewer hours x max utilization`, or a ticket planned for an agent is human-only / hard-blocked |
+| `scripts/agent_delegation_scorer.py` | Backlog JSON: tickets (type, risk, blast radius, test coverage, acceptance criteria, context, constraints, touches, points, planned assignee) + team reviewers and review model | Per-ticket 0-100 score, band (agent-eligible / agent-assisted / human-only) with reasons and a fix per reason, review hours; review load vs budget; up to three next actions | Planned agent review hours exceed `reviewer hours x max utilization`, or a ticket planned for an agent is human-only / hard-blocked |
 | `scripts/agent_delivery_metrics.py` | PRs (author type, state, timestamps, changes requested, review minutes, `fix_of`, reverted), deployments (PRs, failed, recovered, unplanned), production defects | By author: acceptance, review rework, post-merge rework, time to first review, open-to-merge, reviewer minutes, escaped defects; DORA change fail rate, deployment rework rate, failed deployment recovery time split by deployments with vs without agent changes | With `--gate`: agent cohort exceeds human cohort by more than `--tolerance` on post-merge rework, change fail rate or escaped defects |
 
-Both support `--format markdown` (default) or `--format json` (wrapped as `{&quot;schema&quot;, &quot;generated_at&quot;, &quot;data&quot;}` per `SHARED_OUTPUT_SCHEMA.md`) and `--output &lt;file&gt;`.
+Ticket fields that are missing (risk, blast radius, test coverage, type, points) are reported as missing and score 0 for that factor; nothing is defaulted. Both tools state how many tickets, PRs, deployments and defects they read.
 
 ### Exit code contract [PROVEN]
 
 | Code | Meaning | Who fixes it |
 |------|---------|--------------|
-| 0 | Pass | Nobody |
-| 1 | Tool error: bad path, invalid JSON, invalid enum or timestamp | Whoever produced the input |
-| 2 | Gate failed: over review capacity / policy breach (scorer), agent regression beyond tolerance (metrics, `--gate` only) | Delivery lead: cut or re-plan agent work, narrow the bands |
+| 0 | Pass (metrics without `--gate` always exit 0 and print any regressions as REPORT) | Nobody |
+| 1 | Gate failed: over review capacity / policy breach (scorer), agent regression beyond tolerance (metrics, `--gate` only) | Delivery lead: cut or re-plan agent work, narrow the bands |
+| 2 | Unusable input: bad path, invalid JSON, wrong shape, invalid enum or timestamp, `--gate` with no human or no agent PRs. One-line message on stderr | Whoever produced the input |
+
+Samples in `assets/`: `backlog_within_capacity.json` (0), `backlog_sample.json` (1), `backlog_malformed.json` (2), `delivery_records_sound.json` (0 with `--gate`), `delivery_records_sample.json` (1 with `--gate`), `delivery_records_malformed.json` (2). `assets/contract.json` runs them all; check with `python3 scripts/skill_contract_check.py --skill project-management/execution/agents-in-the-team`.
 
 ## Workflow
 
@@ -578,10 +603,10 @@ Baseline (no agents) -&gt; pilot (one team, agent-eligible only) -&gt; expand ti
 
 | Command | Exit | Why |
 |---------|------|-----|
-| `agent_delegation_scorer.py --input assets/backlog_sample.json` | 2 | 7 tickets planned for the agent need 30.88 review hours vs a 12.8-hour budget; PAY-105 touches payments and secrets (hard block) |
+| `agent_delegation_scorer.py --input assets/backlog_sample.json` | 1 | 7 tickets planned for the agent need 30.88 review hours vs a 12.8-hour budget; PAY-105 touches payments and secrets (hard block) |
 | `agent_delegation_scorer.py --input assets/backlog_within_capacity.json` | 0 | Re-planned: 4 agent-eligible tickets, 10.4 review hours |
-| `agent_delivery_metrics.py --input assets/delivery_records_sample.json` | 0 | Report only; findings listed |
-| `agent_delivery_metrics.py --input assets/delivery_records_sample.json --gate` | 2 | Agent post-merge rework, change fail rate and escaped defects exceed human cohort by more than 0.05 |
+| `agent_delivery_metrics.py --input assets/delivery_records_sample.json` | 0 | Report only; regressions listed as REPORT |
+| `agent_delivery_metrics.py --input assets/delivery_records_sample.json --gate` | 1 | Agent post-merge rework, change fail rate and escaped defects exceed human cohort by more than 0.05 |
 
 ## Scoring rubric - agent delivery maturity
 
@@ -652,7 +677,7 @@ Score each 0-2; 10+ of 14 is ready to expand beyond a pilot.
 - [references/metrics-and-capacity.md](references/metrics-and-capacity.md) - DORA 2025 AI findings, DORA AI Capabilities Model mapping, the five DORA metrics, agent-specific metric definitions, the capacity formula and tuning
 - [references/security-and-rollout.md](references/security-and-rollout.md) - threat table, prompt injection controls, vendor control checklist, phased rollout rules
 - `assets/agent_ticket_template.md`, `assets/delegation_policy_template.md`, `assets/rollout_plan_template.md`
-- `assets/backlog_sample.json` (gate fail), `assets/backlog_within_capacity.json` (pass), `assets/delivery_records_sample.json`
+- `assets/backlog_sample.json` (gate fail), `assets/backlog_within_capacity.json` (pass), `assets/delivery_records_sample.json` (gate fail), `assets/delivery_records_sound.json` (pass), the `*_malformed.json` samples (exit 2)
 
 ## Related skills
 
@@ -694,7 +719,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Agents In The Team&quot;**
-   - Description: &quot;Run delivery when AI coding and ops agents take tickets. Use when setting agent delegation policy, writing agent-ready tickets, planning review capacity, measuring agent vs human delivery, or rolling agents out safely.&quot;
+   - Description: &quot;Score backlog tickets for AI-agent eligibility, check planned agent work against review capacity, and compare agent vs human delivery metrics. Use when setting agent delegation policy, writing agent-ready tickets, planning review capacity, measuring agent vs human delivery, or rolling agents out safely.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -747,34 +772,57 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
+Run from the repository root.
+
 ```bash
-# Sprint planning: score tickets, check review capacity (exit 2 = over capacity or policy breach)
+# Sprint planning: score tickets, check review capacity
 python3 project-management/execution/agents-in-the-team/scripts/agent_delegation_scorer.py \
-  --input project-management/execution/agents-in-the-team/assets/backlog_within_capacity.json   # exit 0
-python3 project-management/execution/agents-in-the-team/scripts/agent_delegation_scorer.py \
-  --input project-management/execution/agents-in-the-team/assets/backlog_sample.json            # exit 2
+  --input project-management/execution/agents-in-the-team/assets/backlog_sample.json   # exit 1: over capacity
 
 # Monthly: delivery metrics split human vs agent, DORA split, optional regression gate
 python3 project-management/execution/agents-in-the-team/scripts/agent_delivery_metrics.py \
-  --input project-management/execution/agents-in-the-team/assets/delivery_records_sample.json --gate --tolerance 0.05   # exit 2
+  --input project-management/execution/agents-in-the-team/assets/delivery_records_sample.json --gate --tolerance 0.05   # exit 1
 ```
+
+Real output of the second command (excerpt):
+
+```
+FIX 3 issues
+
+# Agent Delivery Metrics 2026-08-03 to 2026-08-31
+
+Read 30 PRs, 13 deployments, 3 defects.
+...
+## Findings
+
+- agent post_merge_rework_rate 0.2 exceeds human 0.071 by more than 0.05
+- agent change_fail_rate 0.333 exceeds human 0.143 by more than 0.05
+
+## Next actions (by impact)
+
+1. Review the agent PRs behind the rework/defects first: A-2, A-6
+```
+
+Both tools take `--format text|json` (`markdown` and `--json` are aliases; JSON is wrapped as `{&quot;schema&quot;, &quot;generated_at&quot;, &quot;data&quot;}`) and `--output &lt;file&gt;`.
 
 ## Tools Overview
 
-| Tool | Input | Output | Gate (exit 2) |
+| Tool | Input | Output | Gate (exit 1) |
 |------|-------|--------|---------------|
-| `scripts/agent_delegation_scorer.py` | Backlog JSON: tickets (type, risk, blast radius, test coverage, acceptance criteria, context, constraints, touches, points, planned assignee) + team reviewers and review model | Per-ticket 0-100 score, band (agent-eligible / agent-assisted / human-only) with reasons, review hours; review load vs budget | Planned agent review hours exceed `reviewer hours x max utilization`, or a ticket planned for an agent is human-only / hard-blocked |
+| `scripts/agent_delegation_scorer.py` | Backlog JSON: tickets (type, risk, blast radius, test coverage, acceptance criteria, context, constraints, touches, points, planned assignee) + team reviewers and review model | Per-ticket 0-100 score, band (agent-eligible / agent-assisted / human-only) with reasons and a fix per reason, review hours; review load vs budget; up to three next actions | Planned agent review hours exceed `reviewer hours x max utilization`, or a ticket planned for an agent is human-only / hard-blocked |
 | `scripts/agent_delivery_metrics.py` | PRs (author type, state, timestamps, changes requested, review minutes, `fix_of`, reverted), deployments (PRs, failed, recovered, unplanned), production defects | By author: acceptance, review rework, post-merge rework, time to first review, open-to-merge, reviewer minutes, escaped defects; DORA change fail rate, deployment rework rate, failed deployment recovery time split by deployments with vs without agent changes | With `--gate`: agent cohort exceeds human cohort by more than `--tolerance` on post-merge rework, change fail rate or escaped defects |
 
-Both support `--format markdown` (default) or `--format json` (wrapped as `{&quot;schema&quot;, &quot;generated_at&quot;, &quot;data&quot;}` per `SHARED_OUTPUT_SCHEMA.md`) and `--output &lt;file&gt;`.
+Ticket fields that are missing (risk, blast radius, test coverage, type, points) are reported as missing and score 0 for that factor; nothing is defaulted. Both tools state how many tickets, PRs, deployments and defects they read.
 
 ### Exit code contract [PROVEN]
 
 | Code | Meaning | Who fixes it |
 |------|---------|--------------|
-| 0 | Pass | Nobody |
-| 1 | Tool error: bad path, invalid JSON, invalid enum or timestamp | Whoever produced the input |
-| 2 | Gate failed: over review capacity / policy breach (scorer), agent regression beyond tolerance (metrics, `--gate` only) | Delivery lead: cut or re-plan agent work, narrow the bands |
+| 0 | Pass (metrics without `--gate` always exit 0 and print any regressions as REPORT) | Nobody |
+| 1 | Gate failed: over review capacity / policy breach (scorer), agent regression beyond tolerance (metrics, `--gate` only) | Delivery lead: cut or re-plan agent work, narrow the bands |
+| 2 | Unusable input: bad path, invalid JSON, wrong shape, invalid enum or timestamp, `--gate` with no human or no agent PRs. One-line message on stderr | Whoever produced the input |
+
+Samples in `assets/`: `backlog_within_capacity.json` (0), `backlog_sample.json` (1), `backlog_malformed.json` (2), `delivery_records_sound.json` (0 with `--gate`), `delivery_records_sample.json` (1 with `--gate`), `delivery_records_malformed.json` (2). `assets/contract.json` runs them all; check with `python3 scripts/skill_contract_check.py --skill project-management/execution/agents-in-the-team`.
 
 ## Workflow
 
@@ -834,10 +882,10 @@ Baseline (no agents) -&gt; pilot (one team, agent-eligible only) -&gt; expand ti
 
 | Command | Exit | Why |
 |---------|------|-----|
-| `agent_delegation_scorer.py --input assets/backlog_sample.json` | 2 | 7 tickets planned for the agent need 30.88 review hours vs a 12.8-hour budget; PAY-105 touches payments and secrets (hard block) |
+| `agent_delegation_scorer.py --input assets/backlog_sample.json` | 1 | 7 tickets planned for the agent need 30.88 review hours vs a 12.8-hour budget; PAY-105 touches payments and secrets (hard block) |
 | `agent_delegation_scorer.py --input assets/backlog_within_capacity.json` | 0 | Re-planned: 4 agent-eligible tickets, 10.4 review hours |
-| `agent_delivery_metrics.py --input assets/delivery_records_sample.json` | 0 | Report only; findings listed |
-| `agent_delivery_metrics.py --input assets/delivery_records_sample.json --gate` | 2 | Agent post-merge rework, change fail rate and escaped defects exceed human cohort by more than 0.05 |
+| `agent_delivery_metrics.py --input assets/delivery_records_sample.json` | 0 | Report only; regressions listed as REPORT |
+| `agent_delivery_metrics.py --input assets/delivery_records_sample.json --gate` | 1 | Agent post-merge rework, change fail rate and escaped defects exceed human cohort by more than 0.05 |
 
 ## Scoring rubric - agent delivery maturity
 
@@ -908,7 +956,7 @@ Score each 0-2; 10+ of 14 is ready to expand beyond a pilot.
 - [references/metrics-and-capacity.md](references/metrics-and-capacity.md) - DORA 2025 AI findings, DORA AI Capabilities Model mapping, the five DORA metrics, agent-specific metric definitions, the capacity formula and tuning
 - [references/security-and-rollout.md](references/security-and-rollout.md) - threat table, prompt injection controls, vendor control checklist, phased rollout rules
 - `assets/agent_ticket_template.md`, `assets/delegation_policy_template.md`, `assets/rollout_plan_template.md`
-- `assets/backlog_sample.json` (gate fail), `assets/backlog_within_capacity.json` (pass), `assets/delivery_records_sample.json`
+- `assets/backlog_sample.json` (gate fail), `assets/backlog_within_capacity.json` (pass), `assets/delivery_records_sample.json` (gate fail), `assets/delivery_records_sound.json` (pass), the `*_malformed.json` samples (exit 2)
 
 ## Related skills
 
@@ -950,7 +998,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Agents In The Team&quot;**
-   - Description: &quot;Run delivery when AI coding and ops agents take tickets. Use when setting agent delegation policy, writing agent-ready tickets, planning review capacity, measuring agent vs human delivery, or rolling agents out safely.&quot;
+   - Description: &quot;Score backlog tickets for AI-agent eligibility, check planned agent work against review capacity, and compare agent vs human delivery metrics. Use when setting agent delegation policy, writing agent-ready tickets, planning review capacity, measuring agent vs human delivery, or rolling agents out safely.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1010,16 +1058,26 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python project-management/execution/agents-in-the-team/scripts/tool_name.py --help</code></pre>
   <h2>Python Tools</h2><div class="tool-item"><h4>Exit code contract [PROVEN]</h4><p>| Code | Meaning | Who fixes it |</p></div>
-  <h2>Quick Start</h2><pre><code># Sprint planning: score tickets, check review capacity (exit 2 = over capacity or policy breach)
+  <h2>Quick Start</h2>Run from the repository root.
+
+<pre><code># Sprint planning: score tickets, check review capacity
 python3 project-management/execution/agents-in-the-team/scripts/agent_delegation_scorer.py \
-  --input project-management/execution/agents-in-the-team/assets/backlog_within_capacity.json   # exit 0
-python3 project-management/execution/agents-in-the-team/scripts/agent_delegation_scorer.py \
-  --input project-management/execution/agents-in-the-team/assets/backlog_sample.json            # exit 2
+  --input project-management/execution/agents-in-the-team/assets/backlog_sample.json   # exit 1: over capacity
 
 # Monthly: delivery metrics split human vs agent, DORA split, optional regression gate
 python3 project-management/execution/agents-in-the-team/scripts/agent_delivery_metrics.py \
-  --input project-management/execution/agents-in-the-team/assets/delivery_records_sample.json --gate --tolerance 0.05   # exit 2
+  --input project-management/execution/agents-in-the-team/assets/delivery_records_sample.json --gate --tolerance 0.05   # exit 1
 </code></pre>
+
+Real output of the second command (excerpt):
+
+```
+FIX 3 issues
+
+# Agent Delivery Metrics 2026-08-03 to 2026-08-31
+
+Read 30 PRs, 13 deployments, 3 defects.
+...
   <h2>Related Skills in Project Management</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/project-management/agile-coach.html" class="skill-card" style="text-decoration:none"><h3>Agile Coach</h3><p>Expert agile coaching: framework selection, maturity assessment, retrospective facilitation,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/atlassian-admin.html" class="skill-card" style="text-decoration:none"><h3>Atlassian Admin</h3><p>Plans and audits Atlassian Cloud or Data Center administration: users, SSO, permissions,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/atlassian-templates.html" class="skill-card" style="text-decoration:none"><h3>Atlassian Templates</h3><p>Builds, validates and retires reusable Jira issue and Confluence page templates. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-1on1s.html" class="skill-card" style="text-decoration:none"><h3>Pm 1on1s</h3><p>Builds 1:1 agendas and kickoff scripts for a PM&#x27;s manager, EM, designer, reports and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-career-ladder.html" class="skill-card" style="text-decoration:none"><h3>Pm Career Ladder</h3><p>Scores a PM against level rubrics from APM to VP/CPO, then builds a gap analysis, 6-month growth...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/project-management/pm-interview-prep.html" class="skill-card" style="text-decoration:none"><h3>Pm Interview Prep</h3><p>Plans PM interview prep across product sense, execution, strategy, behavioral and technical...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/project-management/execution/agents-in-the-team/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>

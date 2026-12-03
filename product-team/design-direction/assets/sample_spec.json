@@ -1,0 +1,795 @@
+{
+  "brief": {
+    "product": "Invoicing and expense tracking SaaS for freelance designers and small studios",
+    "audience": "freelancers who check cash flow weekly on laptop and phone",
+    "platform": "web",
+    "mode": "both",
+    "contrast_target": "AA",
+    "brand_color": "#2F5BEA",
+    "stack": "tailwind",
+    "mood": [
+      "calm",
+      "trustworthy"
+    ],
+    "data_questions": [
+      "revenue trend over the last 12 months",
+      "share of expenses by category",
+      "progress against monthly income goal"
+    ],
+    "must_avoid": [
+      "bold-block"
+    ]
+  },
+  "product_type": {
+    "id": "saas-b2b",
+    "name": "B2B SaaS application",
+    "candidates": [
+      {
+        "id": "saas-b2b",
+        "score": 8
+      },
+      {
+        "id": "saas-marketing",
+        "score": 1
+      },
+      {
+        "id": "personal-finance",
+        "score": 1
+      }
+    ]
+  },
+  "mode": "both",
+  "platform": "web",
+  "density": "comfortable",
+  "motion_tier": "calm",
+  "motion_notes": "fades and small shifts (8px or less)",
+  "direction": {
+    "id": "swiss-functional",
+    "name": "Swiss Functional",
+    "summary": "Grid-led layout, type does the work, one accent colour, almost no decoration.",
+    "signatures": [
+      "strict column grid",
+      "large confident headings",
+      "flat surfaces with hairline borders",
+      "one accent used only for action"
+    ],
+    "best_for": [
+      "b2b software",
+      "documentation",
+      "internal tools",
+      "agencies"
+    ],
+    "avoid_when": [
+      "the brand must feel playful",
+      "audience expects warmth over precision"
+    ],
+    "light": "preferred",
+    "dark": "yes",
+    "radius": {
+      "sm": 2,
+      "md": 4,
+      "lg": 6
+    },
+    "elevation": "flat",
+    "motion": "calm",
+    "density": "comfortable",
+    "type_ratio": 1.25,
+    "a11y_risk": "low",
+    "perf_cost": "low",
+    "pitfalls": [
+      "grey-on-grey secondary text",
+      "accent creeping into decoration until it stops meaning action"
+    ],
+    "pairing": "neutral-ui"
+  },
+  "palette": {
+    "id": "harbor+brand",
+    "name": "Harbor",
+    "summary": "Trust blue with a warm signal accent",
+    "checks": {
+      "light": [
+        {
+          "pair": "fg/bg",
+          "ratio": 17.74,
+          "min": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "fg/surface",
+          "ratio": 16.4,
+          "min": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted_fg/bg",
+          "ratio": 7.56,
+          "min": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted_fg/surface",
+          "ratio": 6.98,
+          "min": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "on_primary/primary",
+          "ratio": 5.52,
+          "min": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "on_accent/accent",
+          "ratio": 5.18,
+          "min": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "on_danger/danger",
+          "ratio": 6.47,
+          "min": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "primary/bg",
+          "ratio": 5.52,
+          "min": 3.0,
+          "pass": true
+        },
+        {
+          "pair": "focus/bg",
+          "ratio": 5.52,
+          "min": 3.0,
+          "pass": true
+        },
+        {
+          "pair": "danger/bg",
+          "ratio": 6.47,
+          "min": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "success/bg",
+          "ratio": 5.02,
+          "min": 4.5,
+          "pass": true
+        }
+      ],
+      "dark": [
+        {
+          "pair": "fg/bg",
+          "ratio": 15.53,
+          "min": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "fg/surface",
+          "ratio": 13.74,
+          "min": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted_fg/bg",
+          "ratio": 8.13,
+          "min": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "muted_fg/surface",
+          "ratio": 7.19,
+          "min": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "on_primary/primary",
+          "ratio": 4.68,
+          "min": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "on_accent/accent",
+          "ratio": 8.13,
+          "min": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "on_danger/danger",
+          "ratio": 6.65,
+          "min": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "primary/bg",
+          "ratio": 4.68,
+          "min": 3.0,
+          "pass": true
+        },
+        {
+          "pair": "focus/bg",
+          "ratio": 4.68,
+          "min": 3.0,
+          "pass": true
+        },
+        {
+          "pair": "danger/bg",
+          "ratio": 6.65,
+          "min": 4.5,
+          "pass": true
+        },
+        {
+          "pair": "success/bg",
+          "ratio": 10.55,
+          "min": 4.5,
+          "pass": true
+        }
+      ]
+    }
+  },
+  "typography": {
+    "display": "Inter",
+    "body": "Inter",
+    "mono": "JetBrains Mono",
+    "fallback": "system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
+    "why": "One workhorse family keeps load small; tabular figures and a tall x-height suit dense UI.",
+    "reason": "product default",
+    "ratio": 1.25
+  },
+  "tokens": {
+    "contrast_target": "AA",
+    "modes": [
+      "light",
+      "dark"
+    ],
+    "color": {
+      "light": {
+        "primary": "#2F5BEA",
+        "on_primary": "#FFFFFF",
+        "accent": "#C2410C",
+        "on_accent": "#FFFFFF",
+        "bg": "#FFFFFF",
+        "surface": "#F4F6FA",
+        "fg": "#111827",
+        "muted_fg": "#4B5563",
+        "border": "#D7DCE5",
+        "focus": "#2F5BEA",
+        "danger": "#B91C1C",
+        "on_danger": "#FFFFFF",
+        "success": "#15803D"
+      },
+      "dark": {
+        "primary": "#5479EE",
+        "on_primary": "#0E1422",
+        "accent": "#FB923C",
+        "on_accent": "#0E1422",
+        "bg": "#0E1422",
+        "surface": "#172033",
+        "fg": "#E8ECF4",
+        "muted_fg": "#A3ADBF",
+        "border": "#2B3650",
+        "focus": "#5479EE",
+        "danger": "#F87171",
+        "on_danger": "#0E1422",
+        "success": "#4ADE80"
+      }
+    },
+    "font": {
+      "families": [
+        "Inter",
+        "JetBrains Mono"
+      ],
+      "base_size": 16,
+      "line_height": 1.5,
+      "heading_line_height": 1.2,
+      "scale": [
+        13,
+        16,
+        20,
+        25,
+        31,
+        39,
+        49
+      ]
+    },
+    "space": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32,
+      48,
+      64
+    ],
+    "radius": {
+      "sm": 2,
+      "md": 4,
+      "lg": 6,
+      "full": 9999
+    },
+    "elevation": [
+      "none",
+      "0 0 0 1px var(--border)"
+    ],
+    "motion": {
+      "durations_ms": [
+        120,
+        180,
+        240
+      ],
+      "easing": "cubic-bezier(0.2, 0, 0, 1)",
+      "reduced_motion": true
+    },
+    "touch_target": 44,
+    "focus": {
+      "width": 2,
+      "offset": 2
+    },
+    "icon": {
+      "sizes": [
+        16,
+        20,
+        24
+      ],
+      "stroke": 1.5
+    }
+  },
+  "ux_rules": [
+    {
+      "id": "A11Y-01",
+      "category": "accessibility",
+      "severity": "critical",
+      "platform": "all",
+      "rule": "Body text reaches 4.5:1 contrast against its background (7:1 for AAA).",
+      "why": "Below this, low-vision and glare-affected readers lose the text.",
+      "check": "Compute the ratio for every text/background pair in both modes.",
+      "auto": "contrast-text"
+    },
+    {
+      "id": "A11Y-04",
+      "category": "accessibility",
+      "severity": "critical",
+      "platform": "all",
+      "rule": "Text on coloured fills (buttons, badges, banners) reaches 4.5:1.",
+      "why": "White on mid-blue or mid-orange is the most common real-world failure.",
+      "check": "on_primary vs primary, on_accent vs accent, on_danger vs danger.",
+      "auto": "contrast-on-fill"
+    },
+    {
+      "id": "A11Y-05",
+      "category": "accessibility",
+      "severity": "critical",
+      "platform": "all",
+      "rule": "Every interactive element shows a visible focus indicator at least 2px thick.",
+      "why": "Keyboard and switch users navigate by focus alone.",
+      "check": "Tab through the page; token focus width >= 2.",
+      "auto": "focus-ring"
+    },
+    {
+      "id": "A11Y-06",
+      "category": "accessibility",
+      "severity": "critical",
+      "platform": "all",
+      "rule": "Colour is never the only carrier of meaning; pair it with text, icon or pattern.",
+      "why": "About 1 in 12 men have a colour vision deficiency.",
+      "check": "View in greyscale; every status still reads.",
+      "auto": null
+    },
+    {
+      "id": "A11Y-07",
+      "category": "accessibility",
+      "severity": "critical",
+      "platform": "all",
+      "rule": "Icon-only buttons have an accessible name.",
+      "why": "Screen readers announce an unnamed button as 'button'.",
+      "check": "Inspect aria-label / accessibilityLabel on every icon button.",
+      "auto": null
+    },
+    {
+      "id": "FRM-01",
+      "category": "forms",
+      "severity": "critical",
+      "platform": "all",
+      "rule": "Every input has a visible label; placeholder is never the label.",
+      "why": "Placeholders vanish on typing and fail contrast.",
+      "check": "Inspect each field.",
+      "auto": null
+    },
+    {
+      "id": "MOT-04",
+      "category": "motion",
+      "severity": "critical",
+      "platform": "all",
+      "rule": "Nothing flashes more than three times per second.",
+      "why": "Photosensitive seizure risk (WCAG 2.3.1).",
+      "check": "Review every looping or flashing effect.",
+      "auto": null
+    },
+    {
+      "id": "A11Y-02",
+      "category": "accessibility",
+      "severity": "high",
+      "platform": "all",
+      "rule": "Secondary and muted text also reaches 4.5:1; it is not exempt for being less important.",
+      "why": "Muted text usually carries timestamps, hints and errors people need.",
+      "check": "Ratio of muted text against background and against surface.",
+      "auto": "contrast-muted"
+    },
+    {
+      "id": "A11Y-03",
+      "category": "accessibility",
+      "severity": "high",
+      "platform": "all",
+      "rule": "Controls, input borders and focus indicators reach 3:1 against adjacent colours.",
+      "why": "WCAG 1.4.11: users must be able to see where a control is.",
+      "check": "Ratio of primary and focus colour against background.",
+      "auto": "contrast-ui"
+    },
+    {
+      "id": "A11Y-08",
+      "category": "accessibility",
+      "severity": "high",
+      "platform": "web",
+      "rule": "Headings form a logical outline with one h1 and no skipped levels.",
+      "why": "Screen-reader users jump by heading.",
+      "check": "Run a heading outline tool.",
+      "auto": null
+    },
+    {
+      "id": "A11Y-09",
+      "category": "accessibility",
+      "severity": "high",
+      "platform": "all",
+      "rule": "Text scales to 200% (or OS large text) without loss of content.",
+      "why": "WCAG 1.4.4 and native Dynamic Type users.",
+      "check": "Zoom to 200% / largest accessibility size and look for clipping.",
+      "auto": null
+    },
+    {
+      "id": "A11Y-10",
+      "category": "accessibility",
+      "severity": "high",
+      "platform": "web",
+      "rule": "Focused elements are never fully hidden behind sticky headers, footers or banners.",
+      "why": "WCAG 2.2 focus-not-obscured.",
+      "check": "Tab through with sticky elements visible; set scroll-padding.",
+      "auto": null
+    },
+    {
+      "id": "FRM-02",
+      "category": "forms",
+      "severity": "high",
+      "platform": "all",
+      "rule": "Errors appear next to the field, say what to do, and are announced.",
+      "why": "A red border alone tells nobody how to fix it.",
+      "check": "Submit an empty form; read each message aloud.",
+      "auto": null
+    },
+    {
+      "id": "FRM-03",
+      "category": "forms",
+      "severity": "high",
+      "platform": "all",
+      "rule": "Use the right input type and autocomplete tokens.",
+      "why": "Correct keyboards and autofill halve typing on phones.",
+      "check": "type=email/tel/number, autocomplete attributes present.",
+      "auto": null
+    },
+    {
+      "id": "FRM-05",
+      "category": "forms",
+      "severity": "high",
+      "platform": "all",
+      "rule": "Login allows paste and password managers; no cognitive puzzles as the only option.",
+      "why": "WCAG 2.2 accessible authentication.",
+      "check": "Paste into password and code fields.",
+      "auto": null
+    }
+  ],
+  "charts": [
+    {
+      "id": "trend",
+      "question": "How did a value change over time?",
+      "keywords": [
+        "trend",
+        "over time",
+        "time series",
+        "growth",
+        "history",
+        "daily",
+        "monthly"
+      ],
+      "best": "Line chart",
+      "alternatives": [
+        "area chart for one series",
+        "sparkline inside a table"
+      ],
+      "avoid_when": "fewer than four time points (show the numbers) or no time axis",
+      "max": "five series before it tangles; beyond that, small multiples",
+      "a11y": "distinguish series by line style and direct labels, not colour alone; offer the data table",
+      "matched_from": "revenue trend over the last 12 months"
+    },
+    {
+      "id": "part-whole",
+      "question": "What share does each part make up?",
+      "keywords": [
+        "share",
+        "pie",
+        "proportion",
+        "percentage",
+        "breakdown",
+        "composition",
+        "split",
+        "part of whole"
+      ],
+      "best": "Stacked bar (100%) or a single bar split into parts",
+      "alternatives": [
+        "donut with at most five slices",
+        "waffle chart for one share"
+      ],
+      "avoid_when": "parts do not add to a meaningful whole, or there are more than five parts",
+      "max": "five parts; group the rest as 'other'",
+      "a11y": "label each segment with name and percent; avoid adjacent hues that collapse under colour blindness",
+      "matched_from": "share of expenses by category"
+    },
+    {
+      "id": "target",
+      "question": "Are we on track against a goal?",
+      "keywords": [
+        "target",
+        "goal",
+        "progress",
+        "quota",
+        "budget vs actual",
+        "okr",
+        "on track"
+      ],
+      "best": "Bullet chart",
+      "alternatives": [
+        "progress bar with the target marked",
+        "line with a target band"
+      ],
+      "avoid_when": "there is no agreed target",
+      "max": "one bullet per row; stack rows for many goals",
+      "a11y": "state actual, target and percent in text; status needs a word, not just a colour",
+      "matched_from": "progress against monthly income goal"
+    }
+  ],
+  "page_patterns": {
+    "landing": {
+      "id": "problem-solution",
+      "kind": "landing",
+      "name": "Problem, solution, proof",
+      "keywords": [
+        "landing page",
+        "homepage",
+        "saas",
+        "b2b",
+        "explain value",
+        "new category"
+      ],
+      "sections": [
+        "headline naming the outcome",
+        "one-line problem the reader recognises",
+        "how the product solves it (3 steps or 3 capabilities)",
+        "product screenshot or short loop",
+        "proof: customer logos with a quote or a number",
+        "pricing teaser or plan summary",
+        "single call to action",
+        "footer with legal and contact"
+      ],
+      "cta": "header button plus one repeat after proof; same label both times",
+      "proof": "named customer quote or a measured result, not a logo wall alone",
+      "avoid_when": "the reader already knows the category and only compares prices",
+      "motion": "calm"
+    },
+    "screens": [
+      {
+        "id": "dashboard-home",
+        "kind": "screen",
+        "name": "Dashboard home",
+        "keywords": [
+          "dashboard",
+          "overview",
+          "home screen",
+          "analytics",
+          "kpi",
+          "admin"
+        ],
+        "sections": [
+          "page title with date range and filters",
+          "three to five KPI tiles with unit, period and comparison",
+          "one primary trend chart",
+          "table of items that need attention",
+          "recent activity"
+        ],
+        "cta": "the most common next action on the attention table; filters persist in the URL",
+        "proof": "data freshness timestamp and source",
+        "avoid_when": "users come for one task; land them on that task instead",
+        "motion": "calm"
+      },
+      {
+        "id": "list-detail",
+        "kind": "screen",
+        "name": "List and detail",
+        "keywords": [
+          "list",
+          "table",
+          "records",
+          "inbox",
+          "search results",
+          "crm",
+          "orders"
+        ],
+        "sections": [
+          "search and filter bar",
+          "sortable list or table with sticky header",
+          "bulk actions bar when rows are selected",
+          "detail panel or page with the record",
+          "activity history"
+        ],
+        "cta": "primary action on the detail view; bulk actions only after selection",
+        "proof": "row count and active filters always visible",
+        "avoid_when": "fewer than ten records; show cards or a single page",
+        "motion": "calm"
+      },
+      {
+        "id": "settings",
+        "kind": "screen",
+        "name": "Settings and account",
+        "keywords": [
+          "settings",
+          "preferences",
+          "account",
+          "profile",
+          "billing settings",
+          "notifications"
+        ],
+        "sections": [
+          "grouped navigation (account, notifications, billing, security, data)",
+          "one group per page",
+          "save state per section, or autosave with confirmation",
+          "danger zone at the end, separated"
+        ],
+        "cta": "save per section; destructive actions confirm by typing or offer undo",
+        "proof": "show current plan, usage and renewal date",
+        "avoid_when": "fewer than six settings; keep them inline where they apply",
+        "motion": "calm"
+      }
+    ]
+  },
+  "motion_map": [
+    {
+      "id": "press",
+      "name": "Press and hover feedback",
+      "ms": 80,
+      "easing": "ease-out",
+      "animate": [
+        "background-color",
+        "opacity",
+        "transform: scale(0.98) or translateY(-1px)"
+      ],
+      "reduced": "colour change only",
+      "rule": "feedback starts within 100ms of the input; never move neighbouring content"
+    },
+    {
+      "id": "state-change",
+      "name": "Toggle, checkbox and tab switch",
+      "ms": 120,
+      "easing": "standard",
+      "animate": [
+        "transform",
+        "background-color",
+        "opacity"
+      ],
+      "reduced": "instant state change with the colour change kept",
+      "rule": "the new state is readable without the animation; motion only connects old and new"
+    },
+    {
+      "id": "overlay-enter",
+      "name": "Dialog, sheet and popover entry",
+      "ms": 160,
+      "easing": "decelerate",
+      "animate": [
+        "opacity",
+        "transform: translate or scale from 0.96"
+      ],
+      "reduced": "fade only, 120ms or less",
+      "rule": "the trigger and the overlay are spatially linked; exit runs faster than entry"
+    },
+    {
+      "id": "overlay-exit",
+      "name": "Dialog, sheet and popover exit",
+      "ms": 110,
+      "easing": "accelerate",
+      "animate": [
+        "opacity",
+        "transform"
+      ],
+      "reduced": "instant removal",
+      "rule": "focus returns to the element that opened the overlay"
+    },
+    {
+      "id": "toast",
+      "name": "Toast and inline notice",
+      "ms": 160,
+      "easing": "decelerate",
+      "animate": [
+        "opacity",
+        "transform: translateY(8px)"
+      ],
+      "reduced": "fade only",
+      "rule": "stays at least 5s, pauses on hover and focus, and is announced politely"
+    },
+    {
+      "id": "page-transition",
+      "name": "Route or screen change",
+      "ms": 180,
+      "easing": "standard",
+      "animate": [
+        "opacity",
+        "transform: shared element or short slide"
+      ],
+      "reduced": "cross-fade or none",
+      "rule": "navigation is never blocked while the transition runs; back reverses the direction"
+    },
+    {
+      "id": "loading",
+      "name": "Loading and skeletons",
+      "ms": 1200,
+      "easing": "linear loop",
+      "animate": [
+        "opacity pulse",
+        "background-position for shimmer"
+      ],
+      "reduced": "static skeleton with a text status",
+      "rule": "show nothing for the first 300ms to avoid flashes; skeletons match the final layout"
+    },
+    {
+      "id": "drag",
+      "name": "Drag, reorder and swipe",
+      "ms": 120,
+      "easing": "decelerate",
+      "animate": [
+        "transform",
+        "box-shadow on the lifted item"
+      ],
+      "reduced": "item moves without the settle animation",
+      "rule": "the item follows the pointer with no lag; a button or menu offers the same action"
+    }
+  ],
+  "stack": {
+    "id": "tailwind",
+    "name": "Tailwind CSS",
+    "platform": "web",
+    "keywords": [
+      "tailwind",
+      "utility css"
+    ],
+    "notes": [
+      "Map semantic roles to CSS variables and reference them in the theme (bg-bg, text-fg, bg-primary) instead of palette names like blue-600.",
+      "Replace the default spacing and radius scales with the spec's values so off-scale classes are not available.",
+      "Use the motion-safe: and motion-reduce: variants for every animation utility.",
+      "Enable dark mode via a class or data attribute strategy so users can override the OS.",
+      "Keep arbitrary values ([13px]) out of components; each one is a token that skipped review."
+    ]
+  },
+  "avoid": [
+    "decorative gradients on working screens",
+    "marketing-style hero inside the app",
+    "grey-on-grey secondary text",
+    "accent creeping into decoration until it stops meaning action"
+  ],
+  "risks": [
+    "settings pages that sprawl",
+    "empty states with no next step"
+  ],
+  "findings": [
+    {
+      "level": "warn",
+      "code": "brand-adjusted",
+      "message": "dark: brand #2F5BEA is 3.33:1 on #0E1422; use #5479EE for text and controls, keep the original for large decoration only",
+      "rule": "A11Y-03"
+    }
+  ],
+  "verdict": "CONSISTENT"
+}

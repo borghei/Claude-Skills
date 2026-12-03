@@ -18,12 +18,40 @@ import sys
 
 def load_data(path: str) -> dict:
     try:
-        with open(path, "r") as f:
+        with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
-    except (OSError, json.JSONDecodeError) as e:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
         fail(f"cannot read {path}: {e}")
     if not isinstance(data, dict):
         fail(f"{path}: top level must be a JSON object (see --example)")
+    items = data.get("items")
+    if not isinstance(items, list) or not items:
+        fail(f"{path}: needs a non-empty items[] list (see --example)")
+    for i, it in enumerate(items):
+        if not isinstance(it, dict):
+            fail(f"{path}: items[{i}] must be an object")
+        for key in ("title", "why", "what", "design_link", "okr_ref"):
+            if key in it and not isinstance(it[key], str):
+                fail(f"{path}: items[{i}].{key} must be a string")
+        for key in ("acceptance_criteria", "dependencies"):
+            v = it.get(key, [])
+            if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+                fail(f"{path}: items[{i}].{key} must be a list of strings")
+        sp = it.get("story_points")
+        if sp is not None and (isinstance(sp, bool) or not isinstance(sp, (int, float))):
+            fail(f"{path}: items[{i}].story_points must be a number")
+        it.setdefault("title", f"(untitled item {i + 1})")
+        if not it["title"].strip():
+            it["title"] = f"(untitled item {i + 1})"
+    okrs = data.get("okrs")
+    if not isinstance(okrs, list) or not okrs:
+        fail(f"{path}: needs a non-empty okrs[] list with id, name, keywords (see --example)")
+    for i, o in enumerate(okrs):
+        if not isinstance(o, dict) or not isinstance(o.get("id"), str) or not o["id"].strip() \
+                or not isinstance(o.get("name", ""), str) \
+                or not isinstance(o.get("keywords", []), list) \
+                or not all(isinstance(k, str) for k in o.get("keywords", [])):
+            fail(f"{path}: okrs[{i}] needs a string id, a string name and a list-of-strings keywords")
     return data
 
 
@@ -31,6 +59,15 @@ def fail(msg: str) -> None:
     """Bad input: one line on stderr, exit 2."""
     print(f"Error: {msg}", file=sys.stderr)
     sys.exit(2)
+
+
+GENERIC_WORDS = {"reduce", "improve", "increase", "grow", "decrease", "boost", "monthly", "quarterly",
+                 "annual", "customer", "customers", "users", "with", "from", "that", "this", "more", "less"}
+
+
+def mentions(keyword: str, text: str) -> bool:
+    """Whole-word match so 'API' does not match 'capital'."""
+    return re.search(r"(?<!\w)" + re.escape(keyword) + r"(?!\w)", text) is not None
 
 
 def check_alignment(data: dict) -> dict:
@@ -43,7 +80,7 @@ def check_alignment(data: dict) -> dict:
         okr_name = okr.get("name", "")
         keywords = okr.get("keywords", [])
         # Also extract words from the OKR name
-        name_words = [w.lower() for w in re.findall(r'\w+', okr_name) if len(w) > 3]
+        name_words = [w.lower() for w in re.findall(r'\w+', okr_name) if len(w) > 3 and w.lower() not in GENERIC_WORDS]
         okr_keywords[okr_id] = {
             "name": okr_name,
             "keywords": [k.lower() for k in keywords] + name_words,
@@ -60,6 +97,7 @@ def check_alignment(data: dict) -> dict:
         what = item.get("what", "")
         acceptance_criteria = item.get("acceptance_criteria", [])
         explicit_okr = item.get("okr_ref", "")
+        bad_ref = bool(explicit_okr) and explicit_okr not in okr_keywords
 
         # Check explicit OKR reference
         matched_okrs = []
@@ -71,7 +109,7 @@ def check_alignment(data: dict) -> dict:
             if okr_id in matched_okrs:
                 continue
             for kw in okr_info["keywords"]:
-                if kw in why:
+                if kw and mentions(kw, why):
                     matched_okrs.append(okr_id)
                     break
 
@@ -80,12 +118,14 @@ def check_alignment(data: dict) -> dict:
         # Quality checks on Why
         why_quality = "Good"
         why_issues = []
+        if bad_ref:
+            why_issues.append(f'okr_ref "{explicit_okr}" matches no okrs[].id ({", ".join(okr_keywords)}). Fix: use one of those ids')
         if not why or len(why) < 20:
             why_quality = "Missing"
-            why_issues.append("Why statement is missing or too short")
+            why_issues.append(f'Why "{why}" is missing or under 20 chars. Fix: "Supports <OKR>: <evidence with a number>"')
         elif any(phrase in why for phrase in ["customer asked", "best practice", "need this", "just because"]):
             why_quality = "Weak"
-            why_issues.append("Why uses generic rationale -- connect to a specific metric or OKR")
+            why_issues.append(f'Why "{item.get("why", "")[:70]}" is generic rationale. Fix: name the OKR it moves and the evidence')
 
         # WWAS completeness
         has_why = len(why) >= 20
@@ -122,15 +162,16 @@ def check_alignment(data: dict) -> dict:
 
     recs = []
     if unaligned > 0:
-        recs.append(f"{unaligned} backlog item(s) not aligned to any OKR. Review and either connect to objectives or deprioritize.")
+        orphans = [r["title"] for r in results if not r["is_aligned"]]
+        recs.append(f"Unaligned: {', '.join(repr(t) for t in orphans[:3])}. Fix: add okr_ref to the item (or an OKR keyword to its Why), or drop it from the sprint.")
     if uncovered_okrs:
-        recs.append(f"OKRs with no backlog items: {', '.join(uncovered_okrs[:3])}. Create WWAS items to support these objectives.")
+        recs.append(f"OKRs with no items: {', '.join(repr(o) for o in uncovered_okrs[:3])}. Fix: write at least one WWAS item per OKR, or confirm the OKR needs no backlog work this period.")
     if heavily_loaded:
         for name, count in heavily_loaded:
-            recs.append(f"OKR '{name}' has {count} items. Check if scope is too broad or items need re-scoping.")
+            recs.append(f"OKR '{name}' has {count} items (over 5, heuristic). Fix: check the OKR is not too broad; split it into key results.")
     weak_whys = [r for r in results if r["why_quality"] == "Weak"]
     if weak_whys:
-        recs.append(f"{len(weak_whys)} item(s) with weak Why statements. Strengthen with specific metrics, OKR references, or customer evidence.")
+        recs.append(f"{len(weak_whys)} item(s) with a generic Why: {', '.join(repr(r['title']) for r in weak_whys[:3])}. Fix: rewrite each with a metric or OKR.")
 
     return {
         "total_items": len(items),
@@ -140,13 +181,15 @@ def check_alignment(data: dict) -> dict:
         "okr_coverage": {okr_keywords[oid]["name"]: count for oid, count in okr_coverage.items()},
         "uncovered_okrs": uncovered_okrs,
         "items": results,
-        "recommendations": recs,
+        "recommendations": recs[:3],
+        "verdict": "PASS" if not (unaligned or uncovered_okrs or any(r["why_issues"] for r in results))
+                   else f"FIX {unaligned} unaligned item(s), {len(uncovered_okrs)} OKR(s) without items",
     }
 
 
 def print_report(result: dict) -> None:
     print(f"\nBacklog Alignment Check")
-    print(f"Items: {result['total_items']}  |  Alignment: {result['alignment_rate_pct']:.0f}%")
+    print(f"Read: {result['total_items']} item(s)  |  Alignment: {result['alignment_rate_pct']:.0f}%")
     print("=" * 65)
     print(f"Aligned: {result['aligned']}  |  Unaligned: {result['unaligned']}")
 
@@ -165,10 +208,10 @@ def print_report(result: dict) -> None:
             print(f"       ! {issue}")
 
     if result["recommendations"]:
-        print(f"\nRecommendations:")
+        print(f"\nNext actions:")
         for i, r in enumerate(result["recommendations"], 1):
             print(f"  {i}. {r}")
-    print()
+    print(f"\n{result['verdict']}")
 
 
 def print_example() -> None:
@@ -205,6 +248,7 @@ def print_example() -> None:
 
 def main():
     parser = argparse.ArgumentParser(description="Check WWAS backlog alignment with OKRs.")
+    parser.add_argument("input", nargs="?", help="Path to backlog JSON file (same as --backlog)")
     parser.add_argument("--backlog", type=str, help="Path to backlog JSON file")
     parser.add_argument("--json", action="store_true", help="Output as JSON")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (--json is the same as --format json)")
@@ -214,10 +258,11 @@ def main():
     if args.example:
         print_example()
         return
-    if not args.backlog:
-        parser.error("--backlog is required")
+    path = args.backlog or args.input
+    if not path:
+        parser.error("a backlog JSON file is required (--backlog FILE or positional)")
 
-    data = load_data(args.backlog)
+    data = load_data(path)
     try:
         result = check_alignment(data)
     except (AttributeError, TypeError, KeyError, ValueError) as e:
@@ -226,6 +271,7 @@ def main():
         print(json.dumps(result, indent=2))
     else:
         print_report(result)
+    sys.exit(0 if result["verdict"] == "PASS" else 1)
 
 
 if __name__ == "__main__":

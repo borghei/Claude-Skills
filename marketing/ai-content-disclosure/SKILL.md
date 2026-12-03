@@ -2,8 +2,9 @@
 name: ai-content-disclosure
 description: >
   Check AI-generated marketing content and reviews for required disclosures under
-  the EU AI Act, FTC rules and platform AI-label policies. Use when labelling AI
-  ads, deepfakes, chatbots, influencer posts or testimonials.
+  the EU AI Act, FTC rules and platform AI-label policies. Use when you have a
+  list of AI-made ads, deepfakes, chatbots, influencer posts or testimonials to
+  clear before publishing, or a set of customer reviews to vet for fakes.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -55,7 +56,7 @@ Ask about the two or three inputs that matter most for this request. If the user
 # 1. Fill the manifest (one entry per asset)
 cp assets/content_manifest_template.json my_campaign.json
 
-# 2. Check disclosures — exits 2 if any high-risk item is unresolved
+# 2. Check disclosures — exits 1 if any high-risk item is unresolved
 python3 scripts/disclosure_checker.py my_campaign.json
 python3 scripts/disclosure_checker.py my_campaign.json --format json --fail-on medium
 
@@ -66,7 +67,21 @@ python3 scripts/review_authenticity_linter.py reviews.json
 #    in assets/disclosure-label-templates.md (§1 asset disclosure record)
 ```
 
-The shipped samples fail on purpose: `sample_content_manifest.json` exits **2** with 7 unresolved high-risk findings (a deepfake without an on-asset label, an unreviewed AI press note, AI-written testimonials, an undisclosed employee review); `sample_reviews.json` exits **2** with 6 high-risk findings.
+Samples in `assets/`: `sound_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2. The flawed manifest has 7 unresolved high-risk findings (a deepfake without an on-asset label, an unreviewed AI press note, AI-written testimonials, an undisclosed employee review); the flawed review set has 6. Both scripts also read stdin when the path is `-`.
+
+Real output of `python3 scripts/disclosure_checker.py assets/flawed_content_manifest.json` (excerpt):
+
+```
+[hero-video-eu]
+  FIX HIGH   EU-AIA-50(4)-deepfake (EU)
+       Asset: "Launch hero video with AI-generated city scene"
+       Deployer must disclose that realistic image/audio/video content is artificially generated or manipulated
+       Fix: add one of ['ai_label'] to disclosures_present, wording: "AI-generated. This scene did not take place."
+...
+FIX 7 unresolved finding(s) at or above high (8 assets read)
+```
+
+The manifest is validated strictly: an unknown `type`, `channel`, region, disclosure key or a non-boolean flag exits 2 with a message naming the asset, instead of silently skipping rules.
 
 ---
 
@@ -141,10 +156,10 @@ Both scripts share the same contract so they can run as CI gates:
 | Code | Meaning | Who fixes it |
 |------|---------|--------------|
 | 0 | No unresolved findings at or above `--fail-on` (default `high`) | Nobody |
-| 1 | Tool error — bad path, malformed JSON, missing `id`/`type`/`text` | Whoever maintains the manifest |
-| 2 | Gate failed — unresolved findings at or above `--fail-on` | Asset owner / campaign lead |
+| 1 | Gate failed: findings at or above `--fail-on` | Asset owner / campaign lead |
+| 2 | Unusable input: bad path, malformed JSON, missing `id`/`type`/`text`/`regions`, unknown values | Whoever maintains the manifest |
 
-Keep 1 and 2 distinct. A malformed manifest is a pipeline problem; a missing label is a content problem.
+Keep 1 and 2 distinct. A malformed manifest is a pipeline problem; a missing label is a content problem. Text output ends with a verdict line (`PASS` or `FIX n ...`).
 
 ---
 
@@ -181,8 +196,8 @@ Keep 1 and 2 distinct. A malformed manifest is a pipeline problem; a missing lab
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| Asset shows "no disclosure rule triggered" but used AI | `ai_involvement` set to `assistive` or `regions` empty | Re-classify; add every audience region |
-| Checker exits 1 | Missing `id`/`type` or invalid JSON | Validate against `assets/content_manifest_template.json` |
+| Asset shows "no disclosure rule triggered" but used AI | `ai_involvement` set to `assistive`, or no rule covers that type and region | Re-classify; add every audience region |
+| Checker exits 2 | Missing `id`/`type`/`regions`, an unknown value, or invalid JSON | Validate against `assets/content_manifest_template.json` |
 | Finding stays `FIX` after adding a label | Disclosure key not in `needs_one_of` | Use one of the listed keys in `disclosures_present` |
 | Linter misses an obvious disclosure | Disclosure phrased unusually | Put the exact text in `disclosure_text`; extend `DISCLOSURE_RE` |
 | Too many `near-duplicate` hits on short reviews | Short texts share phrases | Raise `--dup-threshold` to 0.7-0.8 |
@@ -203,7 +218,7 @@ Both: Python 3.8+ standard library only, `--format text|json`, `--fail-on high|m
 **In Scope:**
 - Asset-by-asset disclosure decisions for AI-generated or AI-assisted marketing content under EU AI Act Article 50, FTC 16 CFR Parts 465 and 255, EU UCPD and UK DMCC review rules, New York's synthetic performer ad law and India's IT Rules
 - Platform AI-label rules for YouTube, TikTok, Meta and Google Ads
-- A pre-publication gate with `scripts/disclosure_checker.py`, which maps a content manifest to required disclosures by jurisdiction and platform and exits 2 on unresolved findings at the chosen risk level
+- A pre-publication gate with `scripts/disclosure_checker.py`, which maps a content manifest to required disclosures by jurisdiction and platform and exits 1 on unresolved findings at the chosen risk level
 - Review and testimonial checks with `scripts/review_authenticity_linter.py`: AI or fake reviews, insider and incentivised reviews, sentiment-conditioned incentives, suppression, hijacking, near-duplicates and posting bursts
 - A decision tree, wording library and evidence templates for recording what was disclosed and where
 
@@ -230,6 +245,7 @@ Both: Python 3.8+ standard library only, `--format text|json`, `--fail-on high|m
 ## Assets
 
 - `assets/content_manifest_template.json` — manifest schema with field guide
-- `assets/sample_content_manifest.json` — failing sample campaign (exit 2)
-- `assets/sample_reviews.json` — failing sample review set (exit 2)
+- `assets/sound_content_manifest.json`, `flawed_content_manifest.json`, `malformed_content_manifest.json` — exit 0, 1, 2
+- `assets/sound_reviews.json`, `flawed_reviews.json`, `malformed_reviews.json` — exit 0, 1, 2
+- `assets/contract.json` — runs checked by `scripts/skill_contract_check.py`
 - `assets/disclosure-label-templates.md` — evidence record, visual tag spec, bylines, chatbot opener, influencer clause

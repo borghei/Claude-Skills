@@ -1,0 +1,22 @@
+{
+  "company": "Northwind Logistics",
+  "industry": "Logistics",
+  "deal_size": "$80,000",
+  "account_executive": "Sam Ortiz",
+  "demo_date": "2026-12-10",
+  "attendees": [
+    {"name": "Dana Roe", "role": "CISO", "priority": "audit evidence for SOC 2"},
+    {"name": "Kim Ito", "role": "Head of Ops", "priority": "fewer manual dispatch steps"}
+  ],
+  "use_cases": [
+    {"use_case": "Automated audit-log export", "pain_point": "Audit evidence is gathered by hand every quarter", "priority": "critical"},
+    {"use_case": "Dispatch workflow automation", "pain_point": "Dispatchers re-key orders between two systems", "priority": "high"},
+    {"use_case": "Executive dashboard", "pain_point": "Weekly KPI deck is built in spreadsheets", "priority": "low"}
+  ],
+  "objections": [{"objection": "Migration will disrupt peak season", "response": "Phased cutover after Jan 15; reference customer ran the same schedule"}],
+  "competitors": ["RouteCo"],
+  "differentiators": ["Live audit-log export to the customer's SIEM, shown on screen"],
+  "tech_stack": ["AWS", "Okta"],
+  "demo_environment": "demo-northwind tenant, loaded with 3 months of dispatch data",
+  "success_criteria": "Champion confirms audit-log fit and agrees a POC kickoff date"
+}

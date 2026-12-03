@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Api Design Reviewer - Claude Skills</title>
-  <meta name="description" content="Review REST API designs for quality, consistency, and breaking changes. Lints OpenAPI specs, generates scorecards, and detects breaking changes between versions. Use when designing APIs, reviewing con">
+  <meta name="description" content="Lint OpenAPI/Swagger JSON specs for REST conventions, diff two spec versions for breaking changes, and grade design maturity. Use when designing or reviewing an API contract, before merging a change t">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/api-design-reviewer.html">
   <meta property="og:title" content="Api Design Reviewer - Claude Skills">
-  <meta property="og:description" content="Review REST API designs for quality, consistency, and breaking changes. Lints OpenAPI specs, generates scorecards, and detects breaking changes between versions. Use when designing APIs, reviewing con">
+  <meta property="og:description" content="Lint OpenAPI/Swagger JSON specs for REST conventions, diff two spec versions for breaking changes, and grade design maturity. Use when designing or reviewing an API contract, before merging a change t">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/api-design-reviewer.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Api Design Reviewer", "description": "Review REST API designs for quality, consistency, and breaking changes. Lints OpenAPI specs, generates scorecards, and detects breaking changes between versions. Use when designing APIs, reviewing contracts, or managing API versioning.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/api-design-reviewer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Api Design Reviewer", "description": "Lint OpenAPI/Swagger JSON specs for REST conventions, diff two spec versions for breaking changes, and grade design maturity. Use when designing or reviewing an API contract, before merging a change to an OpenAPI file, or when a release must not break existing clients.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/api-design-reviewer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Api Design Reviewer</h1>
-    <p class="page-subtitle">Review REST API designs for quality, consistency, and breaking changes. Lints OpenAPI specs, generates scorecards, and detects breaking changes between versions. Use when designing APIs, reviewing contracts, or managing API versioning.</p>
+    <p class="page-subtitle">Lint OpenAPI/Swagger JSON specs for REST conventions, diff two spec versions for breaking changes, and grade design maturity. Use when designing or reviewing an API contract, before merging a change to an OpenAPI file, or when a release must not break existing clients.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">api-design</span><span class="tag">rest</span><span class="tag">openapi</span><span class="tag">breaking-changes</span><span class="tag">linting</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Api Design Reviewer (Engineering domain).
 
-Review REST API designs for quality, consistency, and breaking changes. Lints OpenAPI specs, generates scorecards, and detects breaking changes between versions. Use when designing APIs, reviewing contracts, or managing API versioning.
+Lint OpenAPI/Swagger JSON specs for REST conventions, diff two spec versions for breaking changes, and grade design maturity. Use when designing or reviewing an API contract, before merging a change to an OpenAPI file, or when a release must not break existing clients.
 
 Comprehensive analysis and review of REST API designs against conventions, best practices, and industry standards. Helps engineering teams build consistent, maintainable, well-designed APIs through automated linting, breaking-change detection, and design scorecards. - **API linting &amp; convention anal
 
@@ -420,7 +422,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Api Design Reviewer (Engineering domain).
 
-Review REST API designs for quality, consistency, and breaking changes. Lints OpenAPI specs, generates scorecards, and detects breaking changes between versions. Use when designing APIs, reviewing contracts, or managing API versioning.
+Lint OpenAPI/Swagger JSON specs for REST conventions, diff two spec versions for breaking changes, and grade design maturity. Use when designing or reviewing an API contract, before merging a change to an OpenAPI file, or when a release must not break existing clients.
 
 Comprehensive analysis and review of REST API designs against conventions, best practices, and industry standards. Helps engineering teams build consistent, maintainable, well-designed APIs through automated linting, breaking-change detection, and design scorecards. - **API linting &amp; convention anal
 
@@ -486,15 +488,27 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 # 1. Lint conventions (naming, methods, status codes, error format, docs coverage)
-python scripts/api_linter.py assets/sample_openapi_v1.json                 # 93/100, 0 errors, exit 0
+python3 scripts/api_linter.py assets/flawed_api.json        # exit 1: 2 errors, 15 warnings
 
 # 2. Diff two versions for breaking changes, with migration notes
-python scripts/breaking_change_detector.py assets/sample_openapi_v1.json assets/sample_openapi_v2.json --exit-on-breaking
-#    -&gt; 3 breaking (DELETE removed, User.id integer-&gt;string, new required field), exit 1
+python3 scripts/breaking_change_detector.py assets/sample_openapi_v1.json assets/sample_openapi_v2.json
+#    -&gt; 3 breaking changes, exit 1
 
-# 3. Score overall design maturity across five weighted dimensions
-python scripts/api_scorecard.py assets/sample_openapi_v1.json --min-grade C   # F (51/100), exit 1
+# 3. Grade design maturity across five weighted dimensions; gate with --min-grade
+python3 scripts/api_scorecard.py assets/sample_good_api.json --min-grade C   # C (79.5/100), exit 0
 ```
+
+Real output of `python3 scripts/api_linter.py assets/flawed_api.json` (excerpt):
+
+```text
+🔴 ERROR: Missing required info field: version
+🔴 ERROR: Missing success response for PUT /orders
+...
+FIX 2 error(s), 15 warning(s): errors gate the build (exit 1)
+```
+
+Every finding carries its path in the spec and a suggestion. Inputs that are not OpenAPI/Swagger
+documents (no `openapi`/`swagger` field, or no `paths`) are rejected with exit 2 instead of being scored.
 
 ## Tools Overview
 
@@ -511,9 +525,17 @@ a complete, well-documented API?&quot;.
 
 All three take `--format text|json` and `--output FILE`.
 
-**Exit codes.** `0` pass; `1` linter errors found, breaking changes found (with
-`--exit-on-breaking`) or grade below `--min-grade`; `2` missing or unreadable spec, invalid JSON,
-or a spec the tool cannot analyse.
+## Exit codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `api_linter.py` | no error-level issues (warnings are listed, not gated) | one or more errors | missing file, invalid JSON, not an OpenAPI/Swagger document, no paths |
+| `breaking_change_detector.py` | no breaking or potentially-breaking change | any breaking or potentially-breaking change (`--exit-on-breaking` is a kept-for-compatibility no-op) | either spec missing, invalid, or not OpenAPI |
+| `api_scorecard.py` | grade at or above `--min-grade`, or no `--min-grade` given | grade below `--min-grade` | same as the linter |
+
+Use `--raw-endpoints` with the linter for a plain `{&quot;endpoints&quot;: {...}}` file. Parameter `$ref`s to
+`#/components/parameters/*` are resolved before checking. Score weights and thresholds are internal
+heuristics of this skill, not an industry benchmark.
 
 **Done when:**
 1. The linter reports no errors and every warning is fixed or accepted with a reason.
@@ -541,6 +563,7 @@ or a spec the tool cannot analyse.
 
 - `scripts/api_linter.py`, `scripts/breaking_change_detector.py`, `scripts/api_scorecard.py` — the three CLIs above.
 - `assets/sample_openapi_v1.json` (Users API) and `assets/sample_openapi_v2.json` (same API with three breaking changes and a verb path).
+- `assets/sample_good_api.json` (well-documented), `assets/flawed_api.json` (errors), `assets/malformed_api.json` (not a spec, exit 2) and `assets/contract.json` (the runs `scripts/skill_contract_check.py` replays).
 - `references/` — REST design patterns, rules, anti-patterns, tooling and CI integration.
 
 ## Reference Documentation
@@ -603,7 +626,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Api Design Reviewer&quot;**
-   - Description: &quot;Review REST API designs for quality, consistency, and breaking changes. Lints OpenAPI specs, generates scorecards, and detects breaking changes between versions. Use when designing APIs, reviewing contracts, or managing API versioning.&quot;
+   - Description: &quot;Lint OpenAPI/Swagger JSON specs for REST conventions, diff two spec versions for breaking changes, and grade design maturity. Use when designing or reviewing an API contract, before merging a change to an OpenAPI file, or when a release must not break existing clients.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -657,15 +680,27 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 # 1. Lint conventions (naming, methods, status codes, error format, docs coverage)
-python scripts/api_linter.py assets/sample_openapi_v1.json                 # 93/100, 0 errors, exit 0
+python3 scripts/api_linter.py assets/flawed_api.json        # exit 1: 2 errors, 15 warnings
 
 # 2. Diff two versions for breaking changes, with migration notes
-python scripts/breaking_change_detector.py assets/sample_openapi_v1.json assets/sample_openapi_v2.json --exit-on-breaking
-#    -&gt; 3 breaking (DELETE removed, User.id integer-&gt;string, new required field), exit 1
+python3 scripts/breaking_change_detector.py assets/sample_openapi_v1.json assets/sample_openapi_v2.json
+#    -&gt; 3 breaking changes, exit 1
 
-# 3. Score overall design maturity across five weighted dimensions
-python scripts/api_scorecard.py assets/sample_openapi_v1.json --min-grade C   # F (51/100), exit 1
+# 3. Grade design maturity across five weighted dimensions; gate with --min-grade
+python3 scripts/api_scorecard.py assets/sample_good_api.json --min-grade C   # C (79.5/100), exit 0
 ```
+
+Real output of `python3 scripts/api_linter.py assets/flawed_api.json` (excerpt):
+
+```text
+🔴 ERROR: Missing required info field: version
+🔴 ERROR: Missing success response for PUT /orders
+...
+FIX 2 error(s), 15 warning(s): errors gate the build (exit 1)
+```
+
+Every finding carries its path in the spec and a suggestion. Inputs that are not OpenAPI/Swagger
+documents (no `openapi`/`swagger` field, or no `paths`) are rejected with exit 2 instead of being scored.
 
 ## Tools Overview
 
@@ -682,9 +717,17 @@ a complete, well-documented API?&quot;.
 
 All three take `--format text|json` and `--output FILE`.
 
-**Exit codes.** `0` pass; `1` linter errors found, breaking changes found (with
-`--exit-on-breaking`) or grade below `--min-grade`; `2` missing or unreadable spec, invalid JSON,
-or a spec the tool cannot analyse.
+## Exit codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `api_linter.py` | no error-level issues (warnings are listed, not gated) | one or more errors | missing file, invalid JSON, not an OpenAPI/Swagger document, no paths |
+| `breaking_change_detector.py` | no breaking or potentially-breaking change | any breaking or potentially-breaking change (`--exit-on-breaking` is a kept-for-compatibility no-op) | either spec missing, invalid, or not OpenAPI |
+| `api_scorecard.py` | grade at or above `--min-grade`, or no `--min-grade` given | grade below `--min-grade` | same as the linter |
+
+Use `--raw-endpoints` with the linter for a plain `{&quot;endpoints&quot;: {...}}` file. Parameter `$ref`s to
+`#/components/parameters/*` are resolved before checking. Score weights and thresholds are internal
+heuristics of this skill, not an industry benchmark.
 
 **Done when:**
 1. The linter reports no errors and every warning is fixed or accepted with a reason.
@@ -712,6 +755,7 @@ or a spec the tool cannot analyse.
 
 - `scripts/api_linter.py`, `scripts/breaking_change_detector.py`, `scripts/api_scorecard.py` — the three CLIs above.
 - `assets/sample_openapi_v1.json` (Users API) and `assets/sample_openapi_v2.json` (same API with three breaking changes and a verb path).
+- `assets/sample_good_api.json` (well-documented), `assets/flawed_api.json` (errors), `assets/malformed_api.json` (not a spec, exit 2) and `assets/contract.json` (the runs `scripts/skill_contract_check.py` replays).
 - `references/` — REST design patterns, rules, anti-patterns, tooling and CI integration.
 
 ## Reference Documentation
@@ -774,7 +818,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Api Design Reviewer&quot;**
-   - Description: &quot;Review REST API designs for quality, consistency, and breaking changes. Lints OpenAPI specs, generates scorecards, and detects breaking changes between versions. Use when designing APIs, reviewing contracts, or managing API versioning.&quot;
+   - Description: &quot;Lint OpenAPI/Swagger JSON specs for REST conventions, diff two spec versions for breaking changes, and grade design maturity. Use when designing or reviewing an API contract, before merging a change to an OpenAPI file, or when a release must not break existing clients.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -835,16 +879,27 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python engineering/api-design-reviewer/scripts/tool_name.py --help</code></pre>
   
   <h2>Quick Start</h2><pre><code># 1. Lint conventions (naming, methods, status codes, error format, docs coverage)
-python scripts/api_linter.py assets/sample_openapi_v1.json                 # 93/100, 0 errors, exit 0
+python3 scripts/api_linter.py assets/flawed_api.json        # exit 1: 2 errors, 15 warnings
 
 # 2. Diff two versions for breaking changes, with migration notes
-python scripts/breaking_change_detector.py assets/sample_openapi_v1.json assets/sample_openapi_v2.json --exit-on-breaking
-#    -&gt; 3 breaking (DELETE removed, User.id integer-&gt;string, new required field), exit 1
+python3 scripts/breaking_change_detector.py assets/sample_openapi_v1.json assets/sample_openapi_v2.json
+#    -&gt; 3 breaking changes, exit 1
 
-# 3. Score overall design maturity across five weighted dimensions
-python scripts/api_scorecard.py assets/sample_openapi_v1.json --min-grade C   # F (51/100), exit 1
+# 3. Grade design maturity across five weighted dimensions; gate with --min-grade
+python3 scripts/api_scorecard.py assets/sample_good_api.json --min-grade C   # C (79.5/100), exit 0
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+
+Real output of `python3 scripts/api_linter.py assets/flawed_api.json` (excerpt):
+
+<pre><code>🔴 ERROR: Missing required info field: version
+🔴 ERROR: Missing success response for PUT /orders
+...
+FIX 2 error(s), 15 warning(s): errors gate the build (exit 1)
+</code></pre>
+
+Every finding carries its path in the spec and a suggestion. Inputs that are not OpenAPI/Swagger
+documents (no `openapi`/`swagger` field, or no `paths`) are rejected with exit 2 instead of being scored.
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/api-design-reviewer/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

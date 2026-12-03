@@ -20,6 +20,48 @@ metadata:
 ---
 # Landing Page Generator
 
+## What you get
+
+Paste your landing page HTML; get every weak CTA quoted with its position and a verdict you can act on.
+
+**Before** (`assets/flawed_landing_page.html`, the only buttons on the page):
+
+```html
+<h2>Why teams choose us</h2>
+<a class="btn" href="#">Learn more</a>
+<a class="btn" href="#">Explore</a>
+<a class="btn" href="#">Click here</a>
+```
+
+**After running `cta_analyzer.py`** (exit 1):
+
+```
+  Score: 35/100 (F) | CTAs Found: 3
+  Placement: Above-fold: 0 | Mid-page: 0 | Bottom: 3
+
+    "Learn more" | vague | bottom (94.5%) | Score: 20
+    "Explore" | vague | bottom (96.7%) | Score: 20
+    "Click here" | vague | bottom (97.8%) | Score: 20
+
+  Issues:
+    ! No CTA above the fold. Primary CTA must be visible without scrolling.
+    ! Vague CTA label: Learn more, Explore, Click here
+```
+
+Apply the fix (one verb-plus-outcome CTA above the fold and repeated at the bottom) and the same tool on `assets/sample_landing_page.html` scores 90/100 (A), `"Start my free trial"` twice, exit 0.
+
+**Quick start** (from this skill folder):
+
+```bash
+python3 scripts/cta_analyzer.py assets/flawed_landing_page.html
+python3 scripts/conversion_checklist.py assets/flawed_landing_page.html
+python3 scripts/page_speed_estimator.py assets/flawed_landing_page.html
+```
+
+For the whole job end to end, use the `cs-growth-marketer` agent (installed with the plugin, or `npx @borghei/claude-skills add-agent cs-growth-marketer`).
+
+---
+
 Design and build high-converting landing pages using proven copy frameworks, section patterns, and conversion optimization techniques. The agent settles the single goal first, builds only the sections the offer has material for, and checks CTAs, conversion basics and page weight with the bundled tools before launch.
 
 ---

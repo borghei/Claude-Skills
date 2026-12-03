@@ -1,0 +1,38 @@
+{
+  "requests": [
+    {
+      "id": "DSR-0001",
+      "type": "access",
+      "regulation": "gdpr",
+      "subject": "Ana Rivera",
+      "email": "ana@example.com",
+      "status": "processing",
+      "received_date": "2026-11-20",
+      "is_extended": false,
+      "status_history": []
+    },
+    {
+      "id": "DSR-0002",
+      "type": "deletion",
+      "regulation": "ccpa",
+      "subject": "Ben Okafor",
+      "email": "ben@example.com",
+      "status": "verified",
+      "received_date": "2026-11-25",
+      "is_extended": false,
+      "status_history": []
+    },
+    {
+      "id": "DSR-0003",
+      "type": "access",
+      "regulation": "lgpd",
+      "subject": "Chen Wei",
+      "email": "chen@example.com",
+      "status": "completed",
+      "received_date": "2026-10-01",
+      "is_extended": false,
+      "status_history": []
+    }
+  ],
+  "next_id": 4
+}

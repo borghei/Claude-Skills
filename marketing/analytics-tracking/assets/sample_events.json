@@ -1,0 +1,6 @@
+[
+  {"event": "signup_completed", "params": {"method": "google_oauth", "user_id": "usr_abc123", "plan_name": "trial"}},
+  {"event": "checkout_completed", "params": {"value": 99.0, "currency": "USD", "transaction_id": "T-1048577", "plan_name": "professional"}},
+  {"event": "form_submitted", "params": {"form_name": "contact", "form_location": "footer"}},
+  {"event": "pricing_viewed", "params": {"source": "nav"}}
+]

@@ -7,7 +7,7 @@ Read this for the end-to-end worked pipelines with copy-pasteable code: batch ET
 **Step 1 -- Generate extraction config.**
 
 ```bash
-python scripts/pipeline_orchestrator.py generate \
+python3 scripts/pipeline_orchestrator.py generate \
   --type airflow --source postgres --tables orders,customers,products \
   --mode incremental --watermark updated_at --output dags/extract_source.py
 ```
@@ -51,7 +51,7 @@ with DAG('daily_etl', schedule='0 5 * * *', catchup=False, tags=['etl']) as dag:
 **Step 5 -- Validate.**
 
 ```bash
-python scripts/data_quality_validator.py validate --table fct_orders --checks all --output report.json
+python3 scripts/data_quality_validator.py validate --table fct_orders --checks all --output report.json
 ```
 
 **Validation checkpoint:** DAG runs end-to-end. Data quality report shows 0 failures on uniqueness, completeness, and freshness.
@@ -109,7 +109,7 @@ def process_with_dlq(batch_df, batch_id):
 **Step 1 -- Generate a Great Expectations suite from data.**
 
 ```bash
-python scripts/data_quality_validator.py generate-suite data.csv --output expectations.json
+python3 scripts/data_quality_validator.py generate-suite data.csv --output expectations.json
 ```
 
 **Step 2 -- Validate against a data contract.**
@@ -131,7 +131,7 @@ sla:
 ```
 
 ```bash
-python scripts/data_quality_validator.py contract data.csv --contract orders_contract.yaml --json
+python3 scripts/data_quality_validator.py contract data.csv --contract orders_contract.yaml --json
 ```
 
 **Step 3 -- Add dbt tests for ongoing validation.**

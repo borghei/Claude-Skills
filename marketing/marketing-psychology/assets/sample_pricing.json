@@ -1,0 +1,4 @@
+{"tiers": [{"name": "Starter", "price": 19, "features": 5, "highlighted": false},
+           {"name": "Pro", "price": 49, "features": 20, "highlighted": true},
+           {"name": "Enterprise", "price": 149, "features": 50, "highlighted": false}],
+ "annual_discount_pct": 20, "has_free_tier": false}

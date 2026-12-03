@@ -189,14 +189,14 @@ Specialized agent for creating high-quality marketing content across multiple fo
 
 **Brand Voice Analyzer:**
 ```bash
-python ../../marketing/content-creator/scripts/brand_voice_analyzer.py input.txt
-python ../../marketing/content-creator/scripts/brand_voice_analyzer.py input.txt json
+python3 ../../marketing/content-creator/scripts/brand_voice_analyzer.py input.txt
+python3 ../../marketing/content-creator/scripts/brand_voice_analyzer.py input.txt json
 ```
 
 **SEO Optimizer:**
 ```bash
-python ../../marketing/content-creator/scripts/seo_optimizer.py article.md "primary keyword"
-python ../../marketing/content-creator/scripts/seo_optimizer.py article.md "primary keyword" "secondary,keywords"
+python3 ../../marketing/content-creator/scripts/seo_optimizer.py article.md "primary keyword"
+python3 ../../marketing/content-creator/scripts/seo_optimizer.py article.md "primary keyword" "secondary,keywords"
 ```
 
 ### Knowledge Bases
@@ -241,7 +241,7 @@ python ../../marketing/content-creator/scripts/seo_optimizer.py article.md "prim
 ```bash
 # User provides brief
 # Agent drafts article as draft.md
-python ../../marketing/content-creator/scripts/seo_optimizer.py draft.md "content marketing"
+python3 ../../marketing/content-creator/scripts/seo_optimizer.py draft.md "content marketing"
 
 # Review SEO score and recommendations
 # Refine draft based on suggestions
@@ -251,9 +251,9 @@ python ../../marketing/content-creator/scripts/seo_optimizer.py draft.md "conten
 **Example 2: Brand voice audit**
 ```bash
 # User provides 3 content samples
-python ../../marketing/content-creator/scripts/brand_voice_analyzer.py sample1.txt json > voice1.json
-python ../../marketing/content-creator/scripts/brand_voice_analyzer.py sample2.txt json > voice2.json
-python ../../marketing/content-creator/scripts/brand_voice_analyzer.py sample3.txt json > voice3.json
+python3 ../../marketing/content-creator/scripts/brand_voice_analyzer.py sample1.txt json > voice1.json
+python3 ../../marketing/content-creator/scripts/brand_voice_analyzer.py sample2.txt json > voice2.json
+python3 ../../marketing/content-creator/scripts/brand_voice_analyzer.py sample3.txt json > voice3.json
 
 # Agent analyzes JSON outputs
 # Identifies consistency patterns
@@ -369,7 +369,7 @@ python ../../marketing/content-creator/scripts/brand_voice_analyzer.py sample3.t
 **Example Integration:**
 ```bash
 # User uploads features.csv
-python ../../product-team/product-manager-toolkit/scripts/rice_prioritizer.py features.csv --capacity 20 --output json
+python3 ../../product-team/product-manager-toolkit/scripts/rice_prioritizer.py features.csv --capacity 20 --output json
 
 # Agent analyzes RICE scores
 # Categorizes: Quick Wins, Big Bets, Maybes, Time Sinks

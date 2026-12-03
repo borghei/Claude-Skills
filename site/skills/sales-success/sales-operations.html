@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sales Operations - Claude Skills</title>
-  <meta name="description" content="Sales operations across CRM, analytics, territory planning, and compensation. Use when building pipeline reports, designing territories, setting quotas, creating comp plans, or auditing CRM data quali">
+  <meta name="description" content="Sales operations toolkit: check forecast accuracy and bias from quarterly history, track quota attainment and pacing per rep, and assign accounts to balanced territories, plus frameworks for CRM hygie">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/sales-success/sales-operations.html">
   <meta property="og:title" content="Sales Operations - Claude Skills">
-  <meta property="og:description" content="Sales operations across CRM, analytics, territory planning, and compensation. Use when building pipeline reports, designing territories, setting quotas, creating comp plans, or auditing CRM data quali">
+  <meta property="og:description" content="Sales operations toolkit: check forecast accuracy and bias from quarterly history, track quota attainment and pacing per rep, and assign accounts to balanced territories, plus frameworks for CRM hygie">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/sales-success/sales-operations.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sales Operations", "description": "Sales operations across CRM, analytics, territory planning, and compensation. Use when building pipeline reports, designing territories, setting quotas, creating comp plans, or auditing CRM data quality.", "applicationCategory": "Sales", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/sales-success/sales-operations.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sales Operations", "description": "Sales operations toolkit: check forecast accuracy and bias from quarterly history, track quota attainment and pacing per rep, and assign accounts to balanced territories, plus frameworks for CRM hygiene, quota models and comp plans. Use when you have a forecast history, rep bookings or an account list as CSV/JSON and need flagged problems with concrete fixes, or when designing quotas, territories or comp plans.", "applicationCategory": "Sales", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/sales-success/sales-operations.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Sales Operations</h1>
-    <p class="page-subtitle">Sales operations across CRM, analytics, territory planning, and compensation. Use when building pipeline reports, designing territories, setting quotas, creating comp plans, or auditing CRM data quality.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Sales</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span></div>
+    <p class="page-subtitle">Sales operations toolkit: check forecast accuracy and bias from quarterly history, track quota attainment and pacing per rep, and assign accounts to balanced territories, plus frameworks for CRM hygiene, quota models and comp plans. Use when you have a forecast history, rep bookings or an account list as CSV/JSON and need flagged problems with concrete fixes, or when designing quotas, territories or comp plans.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Sales</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">sales-ops</span><span class="tag">crm</span><span class="tag">analytics</span><span class="tag">territory</span><span class="tag">compensation</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Sales Operations (Sales domain).
 
-Sales operations across CRM, analytics, territory planning, and compensation. Use when building pipeline reports, designing territories, setting quotas, creating comp plans, or auditing CRM data quality.
+Sales operations toolkit: check forecast accuracy and bias from quarterly history, track quota attainment and pacing per rep, and assign accounts to balanced territories, plus frameworks for CRM hygiene, quota models and comp plans. Use when you have a forecast history, rep bookings or an account list as CSV/JSON and need flagged problems with concrete fixes, or when designing quotas, territories or comp plans.
 
 The agent operates as an expert sales operations professional, delivering revenue infrastructure through analytics, territory design, quota modeling, compensation architecture, and process optimization. Before generating, settle the inputs below. When one is missing or vague and would change the res
 
@@ -402,6 +404,7 @@ The agent operates as an expert sales operations professional, delivering revenu
 - Bottom-Up Model
 - Forecast Categories
 - Sales Process Audit Framework
+- Exit codes
 
 ## Frameworks &amp; Templates You Know
 - Sales Metrics Framework
@@ -425,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Sales Operations (Sales domain).
 
-Sales operations across CRM, analytics, territory planning, and compensation. Use when building pipeline reports, designing territories, setting quotas, creating comp plans, or auditing CRM data quality.
+Sales operations toolkit: check forecast accuracy and bias from quarterly history, track quota attainment and pacing per rep, and assign accounts to balanced territories, plus frameworks for CRM hygiene, quota models and comp plans. Use when you have a forecast history, rep bookings or an account list as CSV/JSON and need flagged problems with concrete fixes, or when designing quotas, territories or comp plans.
 
 The agent operates as an expert sales operations professional, delivering revenue infrastructure through analytics, territory design, quota modeling, compensation architecture, and process optimization. Before generating, settle the inputs below. When one is missing or vague and would change the res
 
@@ -434,6 +437,7 @@ The agent operates as an expert sales operations professional, delivering revenu
 - Bottom-Up Model
 - Forecast Categories
 - Sales Process Audit Framework
+- Exit codes
 
 ## Frameworks &amp; Templates You Know
 - Sales Metrics Framework
@@ -492,6 +496,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Sales Metrics Framework
 
+Targets in the tables below are rules of thumb to calibrate against your own history, not published benchmarks.
+
 **Activity Metrics:**
 
 | Metric | Formula | Target |
@@ -519,39 +525,12 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Account Scoring
 
-```python
-def score_account(account):
-    &quot;&quot;&quot;Score accounts for territory assignment and prioritization.&quot;&quot;&quot;
-    score = 0
-
-    # Company size (0-30 points)
-    if account[&#x27;employees&#x27;] &gt; 5000:
-        score += 30
-    elif account[&#x27;employees&#x27;] &gt; 1000:
-        score += 20
-    elif account[&#x27;employees&#x27;] &gt; 200:
-        score += 10
-
-    # Industry fit (0-25 points)
-    if account[&#x27;industry&#x27;] in [&#x27;Technology&#x27;, &#x27;Finance&#x27;]:
-        score += 25
-    elif account[&#x27;industry&#x27;] in [&#x27;Healthcare&#x27;, &#x27;Manufacturing&#x27;]:
-        score += 15
-
-    # Engagement (0-25 points)
-    if account[&#x27;website_visits&#x27;] &gt; 10:
-        score += 15
-    if account[&#x27;content_downloads&#x27;] &gt; 0:
-        score += 10
-
-    # Intent signals (0-20 points)
-    if account[&#x27;intent_score&#x27;] &gt; 80:
-        score += 20
-    elif account[&#x27;intent_score&#x27;] &gt; 50:
-        score += 10
-
-    return score  # Max 100; 70+ = Tier 1, 40-69 = Tier 2, &lt;40 = Tier 3
-```
+`scripts/territory_planner.py` computes a heuristic 0-100 priority score per account from the
+columns present in your file (employees 30, potential 25, industry fit 25, engagement 20),
+normalised to the components available, then tiers it (70+ Tier 1, 40-69 Tier 2, below 40
+Tier 3). The weights are an internal heuristic, not a benchmark; tune `INDUSTRY_POINTS` and
+the thresholds in the script to your ICP. The score is for prioritising accounts; balance is
+always computed on `potential`.
 
 ## Territory Design
 
@@ -608,7 +587,7 @@ TOTAL ON-TARGET EARNINGS (OTE)
       Quarterly accelerators
       SPIFs
 
-COMMISSION RATE TIERS
+COMMISSION RATE TIERS (illustrative; set your own)
   0-50% quota:   0.5x rate
   50-100% quota:  1.0x rate
   100-150% quota: 1.5x rate
@@ -618,6 +597,8 @@ COMMISSION RATE TIERS
 ## Forecasting
 
 ### Forecast Categories
+
+Weights are illustrative defaults; calibrate them with `forecast_analyzer.py` on your own history.
 
 | Category | Definition | Weighting |
 |----------|------------|-----------|
@@ -680,16 +661,51 @@ TOOL UTILIZATION
 
 ## Scripts
 
+All three read CSV or JSON, use only the standard library and never invent data: a missing
+column stops the run, and unreadable rows are listed and left out of every figure.
+
 ```bash
-# Territory planner
-python scripts/territory_planner.py --accounts accounts.csv --reps 10
-
-# Quota calculator
-python scripts/quota_calculator.py --data team.csv --quarter Q4-2026
-
-# Forecast analyzer
-python scripts/forecast_analyzer.py --data forecast_history.csv --quarters 4
+python3 scripts/forecast_analyzer.py assets/flawed_forecast_history.csv --quarters 4
+python3 scripts/quota_calculator.py assets/flawed_team.csv --weeks-elapsed 8 --total-weeks 13
+python3 scripts/territory_planner.py assets/flawed_accounts.csv --reps assets/sample_reps.csv --strategy geographic
 ```
+
+| Tool | Input columns | Key flags |
+|------|---------------|-----------|
+| `forecast_analyzer.py` | `quarter`, `forecast`, `actual`; optional `rep`, `category` | `--quarters N`, `--threshold 15` |
+| `quota_calculator.py` | `rep`, `quota`, `closed`; optional `commit`, `best_case`, `pipeline`, `ramping` | `--weeks-elapsed`, `--total-weeks` (both or neither), `--target 100`, `--min-coverage 3` |
+| `territory_planner.py` | `name`, `potential`; optional `region`, `industry`, `employees`, `engagement_score` | `--reps` (a count or a roster file with `name`, `region`, `capacity`), `--strategy balanced or geographic`, `--tolerance 15` |
+
+Every tool takes `--format text|json` (`--json` is an alias). Thresholds marked &quot;heuristic&quot;
+(15% forecast error, 20% rep bias, 3x pipeline coverage, 15% territory deviation) are internal
+rules of thumb, not published benchmarks; change them with the flags.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to act on (`FIX n issue(s)`) |
+| 2 | Unusable input: missing file, wrong type, empty, required column absent (`BLOCKED: &lt;reason&gt;` on stderr) |
+
+### Example: real output
+
+```
+$ python3 scripts/quota_calculator.py assets/flawed_team.csv --weeks-elapsed 8 --total-weeks 13
+Read 4 rows: 3 reps used, 1 skipped. Pacing: computed.
+Team: $540,000 of $1,400,000 (38.6%), gap $860,000, 0 rep(s) at 100%+. Projected 62.7%.
+...
+1. [projected-miss] Ben: closed $120,000 of $500,000 after 8/13 weeks; run rate $15,000/wk projects 39.0%
+   Rule: projected attainment &lt; 100% of quota
+   Fix: Close $380,000 more: that is $76,000/wk for 5 weeks versus $15,000/wk so far.
+2. [pipeline-below-gap] Ben: gap $380,000 but open pipeline only $180,000
+   Fix: Add at least $200,000 of qualified pipeline, or re-forecast to $300,000 at a 100% win rate.
+...
+FIX 5 issue(s)
+```
+
+The territory planner also prints a paste-ready assignment table (account, rep, potential, tier).
+Samples: `assets/sample_*` exit 0, `assets/flawed_*` exit 1, `assets/malformed_*` exit 2.
 
 ## Troubleshooting
 
@@ -788,7 +804,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Sales Operations&quot;**
-   - Description: &quot;Sales operations across CRM, analytics, territory planning, and compensation. Use when building pipeline reports, designing territories, setting quotas, creating comp plans, or auditing CRM data quality.&quot;
+   - Description: &quot;Sales operations toolkit: check forecast accuracy and bias from quarterly history, track quota attainment and pacing per rep, and assign accounts to balanced territories, plus frameworks for CRM hygiene, quota models and comp plans. Use when you have a forecast history, rep bookings or an account list as CSV/JSON and need flagged problems with concrete fixes, or when designing quotas, territories or comp plans.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -838,6 +854,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Sales Metrics Framework
 
+Targets in the tables below are rules of thumb to calibrate against your own history, not published benchmarks.
+
 **Activity Metrics:**
 
 | Metric | Formula | Target |
@@ -865,39 +883,12 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Account Scoring
 
-```python
-def score_account(account):
-    &quot;&quot;&quot;Score accounts for territory assignment and prioritization.&quot;&quot;&quot;
-    score = 0
-
-    # Company size (0-30 points)
-    if account[&#x27;employees&#x27;] &gt; 5000:
-        score += 30
-    elif account[&#x27;employees&#x27;] &gt; 1000:
-        score += 20
-    elif account[&#x27;employees&#x27;] &gt; 200:
-        score += 10
-
-    # Industry fit (0-25 points)
-    if account[&#x27;industry&#x27;] in [&#x27;Technology&#x27;, &#x27;Finance&#x27;]:
-        score += 25
-    elif account[&#x27;industry&#x27;] in [&#x27;Healthcare&#x27;, &#x27;Manufacturing&#x27;]:
-        score += 15
-
-    # Engagement (0-25 points)
-    if account[&#x27;website_visits&#x27;] &gt; 10:
-        score += 15
-    if account[&#x27;content_downloads&#x27;] &gt; 0:
-        score += 10
-
-    # Intent signals (0-20 points)
-    if account[&#x27;intent_score&#x27;] &gt; 80:
-        score += 20
-    elif account[&#x27;intent_score&#x27;] &gt; 50:
-        score += 10
-
-    return score  # Max 100; 70+ = Tier 1, 40-69 = Tier 2, &lt;40 = Tier 3
-```
+`scripts/territory_planner.py` computes a heuristic 0-100 priority score per account from the
+columns present in your file (employees 30, potential 25, industry fit 25, engagement 20),
+normalised to the components available, then tiers it (70+ Tier 1, 40-69 Tier 2, below 40
+Tier 3). The weights are an internal heuristic, not a benchmark; tune `INDUSTRY_POINTS` and
+the thresholds in the script to your ICP. The score is for prioritising accounts; balance is
+always computed on `potential`.
 
 ## Territory Design
 
@@ -954,7 +945,7 @@ TOTAL ON-TARGET EARNINGS (OTE)
       Quarterly accelerators
       SPIFs
 
-COMMISSION RATE TIERS
+COMMISSION RATE TIERS (illustrative; set your own)
   0-50% quota:   0.5x rate
   50-100% quota:  1.0x rate
   100-150% quota: 1.5x rate
@@ -964,6 +955,8 @@ COMMISSION RATE TIERS
 ## Forecasting
 
 ### Forecast Categories
+
+Weights are illustrative defaults; calibrate them with `forecast_analyzer.py` on your own history.
 
 | Category | Definition | Weighting |
 |----------|------------|-----------|
@@ -1026,16 +1019,51 @@ TOOL UTILIZATION
 
 ## Scripts
 
+All three read CSV or JSON, use only the standard library and never invent data: a missing
+column stops the run, and unreadable rows are listed and left out of every figure.
+
 ```bash
-# Territory planner
-python scripts/territory_planner.py --accounts accounts.csv --reps 10
-
-# Quota calculator
-python scripts/quota_calculator.py --data team.csv --quarter Q4-2026
-
-# Forecast analyzer
-python scripts/forecast_analyzer.py --data forecast_history.csv --quarters 4
+python3 scripts/forecast_analyzer.py assets/flawed_forecast_history.csv --quarters 4
+python3 scripts/quota_calculator.py assets/flawed_team.csv --weeks-elapsed 8 --total-weeks 13
+python3 scripts/territory_planner.py assets/flawed_accounts.csv --reps assets/sample_reps.csv --strategy geographic
 ```
+
+| Tool | Input columns | Key flags |
+|------|---------------|-----------|
+| `forecast_analyzer.py` | `quarter`, `forecast`, `actual`; optional `rep`, `category` | `--quarters N`, `--threshold 15` |
+| `quota_calculator.py` | `rep`, `quota`, `closed`; optional `commit`, `best_case`, `pipeline`, `ramping` | `--weeks-elapsed`, `--total-weeks` (both or neither), `--target 100`, `--min-coverage 3` |
+| `territory_planner.py` | `name`, `potential`; optional `region`, `industry`, `employees`, `engagement_score` | `--reps` (a count or a roster file with `name`, `region`, `capacity`), `--strategy balanced or geographic`, `--tolerance 15` |
+
+Every tool takes `--format text|json` (`--json` is an alias). Thresholds marked &quot;heuristic&quot;
+(15% forecast error, 20% rep bias, 3x pipeline coverage, 15% territory deviation) are internal
+rules of thumb, not published benchmarks; change them with the flags.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to act on (`FIX n issue(s)`) |
+| 2 | Unusable input: missing file, wrong type, empty, required column absent (`BLOCKED: &lt;reason&gt;` on stderr) |
+
+### Example: real output
+
+```
+$ python3 scripts/quota_calculator.py assets/flawed_team.csv --weeks-elapsed 8 --total-weeks 13
+Read 4 rows: 3 reps used, 1 skipped. Pacing: computed.
+Team: $540,000 of $1,400,000 (38.6%), gap $860,000, 0 rep(s) at 100%+. Projected 62.7%.
+...
+1. [projected-miss] Ben: closed $120,000 of $500,000 after 8/13 weeks; run rate $15,000/wk projects 39.0%
+   Rule: projected attainment &lt; 100% of quota
+   Fix: Close $380,000 more: that is $76,000/wk for 5 weeks versus $15,000/wk so far.
+2. [pipeline-below-gap] Ben: gap $380,000 but open pipeline only $180,000
+   Fix: Add at least $200,000 of qualified pipeline, or re-forecast to $300,000 at a 100% win rate.
+...
+FIX 5 issue(s)
+```
+
+The territory planner also prints a paste-ready assignment table (account, rep, potential, tier).
+Samples: `assets/sample_*` exit 0, `assets/flawed_*` exit 1, `assets/malformed_*` exit 2.
 
 ## Troubleshooting
 
@@ -1134,7 +1162,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Sales Operations&quot;**
-   - Description: &quot;Sales operations across CRM, analytics, territory planning, and compensation. Use when building pipeline reports, designing territories, setting quotas, creating comp plans, or auditing CRM data quality.&quot;
+   - Description: &quot;Sales operations toolkit: check forecast accuracy and bias from quarterly history, track quota attainment and pacing per rep, and assign accounts to balanced territories, plus frameworks for CRM hygiene, quota models and comp plans. Use when you have a forecast history, rep bookings or an account list as CSV/JSON and need flagged problems with concrete fixes, or when designing quotas, territories or comp plans.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1195,7 +1223,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python sales-success/sales-operations/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Sales</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/account-executive.html" class="skill-card" style="text-decoration:none"><h3>Account Executive</h3><p>Sales execution across pipeline, discovery, demos, negotiation, and closing. Use when qualifying...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/customer-success-manager.html" class="skill-card" style="text-decoration:none"><h3>Customer Success Manager</h3><p>Customer success across onboarding, adoption, retention, and expansion. Use when designing...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/sales-engineer.html" class="skill-card" style="text-decoration:none"><h3>Sales Engineer</h3><p>Technical sales engineering: demos, solution design, RFP responses, and POC management. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/solutions-architect.html" class="skill-card" style="text-decoration:none"><h3>Solutions Architect</h3><p>Solutions architecture for technical pre-sales. Use when running technical discovery, designing...</p></a></div>
+  <h2>Related Skills in Sales</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/account-executive.html" class="skill-card" style="text-decoration:none"><h3>Account Executive</h3><p>Sales execution across pipeline, discovery, demos, negotiation, and closing, plus three offline...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/customer-success-manager.html" class="skill-card" style="text-decoration:none"><h3>Customer Success Manager</h3><p>Customer success across onboarding, adoption, retention, and expansion. Use when you have a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/sales-engineer.html" class="skill-card" style="text-decoration:none"><h3>Sales Engineer</h3><p>Technical sales engineering: demo plans, RFP response scoring, technical fit qualification, POC...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/solutions-architect.html" class="skill-card" style="text-decoration:none"><h3>Solutions Architect</h3><p>Solutions architecture for technical pre-sales, with scripts that score an architecture, size...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/sales-success/sales-operations/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

@@ -1,9 +1,10 @@
 ---
 name: chief-customer-officer-advisor
 description: >
-  Customer leadership advisor on CX strategy, retention and expansion, and
-  voice-of-customer programs. Use when defining a CX strategy, scoring CX
-  maturity, planning churn interventions, or designing a VoC program.
+  Scores CX maturity, ranks at-risk accounts with matched save actions, and
+  assesses a voice-of-customer program from JSON you supply, with a 12-month
+  rollout. Use when defining a CX strategy, scoring CX maturity, planning churn
+  interventions for a portfolio, or designing a VoC program.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -56,12 +57,12 @@ If `~/.claude/company-context.md` exists (written by `cs-onboard`), start from i
 
 1. Pull current CX state across 6 dimensions (strategy, segmentation, journey,
    voice, operations, talent).
-2. Run `cx_maturity_scorer.py` against the populated JSON.
+2. Run `cx_maturity_scorer.py` against the populated JSON (template: `assets/sample_cx_state.json`; leave a field out if you do not know it, it is reported as missing, not scored as zero).
 3. Translate prioritized gaps into a quarterly CX OKR.
 
 ```bash
-python3 chief-customer-officer-advisor/scripts/cx_maturity_scorer.py \
-  --input cx_state.json --format markdown
+python3 scripts/cx_maturity_scorer.py cx_state.json
+python3 scripts/cx_maturity_scorer.py assets/flawed_cx_state.json --format json
 ```
 
 ### Workflow 2 — Plan churn interventions for the portfolio
@@ -72,8 +73,8 @@ python3 chief-customer-officer-advisor/scripts/cx_maturity_scorer.py \
 3. Use output for the weekly save-room and the CSM dashboards.
 
 ```bash
-python3 chief-customer-officer-advisor/scripts/churn_intervention_planner.py \
-  --input at_risk_accounts.json --format markdown
+python3 scripts/churn_intervention_planner.py at_risk_accounts.json
+python3 scripts/churn_intervention_planner.py assets/flawed_at_risk_accounts.json --format json
 ```
 
 ### Workflow 3 — Design or refresh the VoC program
@@ -84,9 +85,38 @@ python3 chief-customer-officer-advisor/scripts/churn_intervention_planner.py \
 3. Use output to align CX, product, marketing, and support on a shared VoC plan.
 
 ```bash
-python3 chief-customer-officer-advisor/scripts/voc_program_designer.py \
-  --input voc_state.json --format markdown
+python3 scripts/voc_program_designer.py voc_state.json
+python3 scripts/voc_program_designer.py assets/flawed_voc_state.json --format json
 ```
+
+## Exit codes
+
+All three scripts: `0` no gaps, `1` gaps or flagged accounts found, `2` unusable input (unreadable file, invalid JSON,
+no recognised keys, wrong type, unknown driver or instrument; one-line message on stderr). Text is the default
+output; `--format json` (alias `--json`) gives the same content as JSON. `--input -` reads stdin.
+
+## Example run
+
+```bash
+python3 scripts/churn_intervention_planner.py assets/flawed_at_risk_accounts.json
+```
+
+```
+# Churn intervention plan 2026-11-30
+Read 3 accounts; ARR at risk $344,000.
+
+| Rank | Account | Segment | ARR | Health | Renewal | Priority (heuristic) | Recoverability |
+| 1 | Acme Inc | enterprise | $250,000 | red | 25d | 0.975 | 0.00 |
+| 2 | Initech | mid-market | $90,000 | red | 50d | 0.409 | 0.65 |
+| 3 | Globex | plg | $4,000 | yellow | 200d | 0.044 | 0.70 |
+...
+1. Acme Inc: Adoption deep-dive workshop with power users (owner CSM, within 14 days)
+2. Initech: Win-loss style discovery + competitive battlecard refresh (owner CSM + Product Marketing, within 14 days)
+
+FIX 5 flags across 2 accounts
+```
+
+Scores are internal heuristics (weights stated in each script's docstring), not benchmarks. Ranking is by exposure and renewal urgency; recoverability is shown beside it and does not lower the rank. `cx_maturity_scorer.py` exits 2 with one stderr line and no report when fewer than half the fields are supplied, and withholds a dimension score unless at least half of that dimension's fields are present. `churn_intervention_planner.py` exits 2 on an empty `risk_drivers` list (no driver, no intervention to match).
 
 ## Decision frameworks
 
@@ -143,7 +173,7 @@ explicitly.
 
 NRR is the single most predictive metric of long-term outcomes. Drivers:
 
-- **Onboarding-to-first-value time** (every week of delay = ~1–2% NRR drag at scale)
+- **Onboarding-to-first-value time** (practitioner heuristic: slower first value drags NRR; measure your own)
 - **Adoption depth** in the first 90 days
 - **Feature/usage-driven expansion paths**
 - **Pricing model alignment with value** (per-seat works when seats grow; consumption when usage grows)
@@ -203,7 +233,7 @@ Things often credited for NRR that don't move the needle:
 **Important Caveats:**
 - The tools read JSON you prepare by hand. They do not connect to a CRM, CS platform or survey tool, so results are only as current as the export behind them.
 - Priority scores and intervention choices come from a fixed catalog keyed by risk driver and segment. They are heuristics, not a churn prediction model.
-- CSM coverage ratios and NRR benchmarks are rough guides that vary by company. Treat them as a starting point, not a target.
+- CSM coverage ratios, the NRR thresholds and the NRR-drag-per-week figure are practitioner rules of thumb with no published source; treat them as heuristics, not targets.
 
 ## References
 

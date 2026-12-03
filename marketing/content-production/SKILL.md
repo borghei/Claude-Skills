@@ -1,9 +1,11 @@
 ---
 name: content-production
 description: >
-  Full content production pipeline from blank page to publish-ready piece:
-  research, briefs, drafting, SEO, readability, and editorial gates. Use when
-  writing blog posts, articles, guides, or long-form content end-to-end at scale.
+  Content production pipeline from blank page to publish-ready piece, with scripts
+  that build a brief from a keyword, check headlines against length/weak-word/keyword
+  rules, and flag long sentences, passive voice and long paragraphs in a draft.
+  Use when producing a blog post, article or guide, when you need a brief or headline
+  check before drafting, or when a draft needs a readability pass before publishing.
 license: MIT
 metadata:
   version: 1.0.0
@@ -212,7 +214,7 @@ Run these passes in order on every draft:
 - [ ] Jargon explained on first use for non-expert audiences
 - [ ] At least one visual element (image, table, diagram) per 500 words
 - [ ] Subheadings visible every 200-300 words
-- [ ] Readability score target: 60-70 (Flesch-Kincaid)
+- [ ] Readability target: Flesch Reading Ease 60-70 (heuristic for web copy)
 
 **Pass 3: Structure Audit**
 
@@ -437,13 +439,39 @@ Every piece must pass these gates before publishing:
 
 ## Scripts
 
+All three are standard-library Python. Each prints a verdict line and quotes the input.
+
 ```bash
-# Score content readability with detailed metrics
-python scripts/readability_scorer.py article.md --json
+# Brief from a keyword (audience optional; missing inputs are listed, not invented)
+python3 scripts/content_brief_generator.py --keyword "cloud cost optimization" --audience "CTOs"
 
-# Generate a content brief from keyword research
-python scripts/content_brief_generator.py --keyword "cloud cost optimization" --json
+# Headlines, one per line, optionally checked for a keyword
+python3 scripts/headline_analyzer.py assets/flawed_headlines.txt --keyword "cloud costs"
 
-# Analyze headline options for a new piece
-python scripts/headline_analyzer.py --headlines headlines.txt --json
+# Draft readability: Flesch, long sentences (with a proposed split), passive voice, paragraphs
+python3 scripts/readability_scorer.py assets/flawed_article.md --format json
 ```
+
+Real output (excerpt) of `python3 scripts/readability_scorer.py assets/flawed_article.md`:
+
+```text
+Read 109 words, 9 sentences, 1 paragraphs from assets/flawed_article.md
+Flesch Reading Ease 10.6 (Very difficult), Flesch-Kincaid grade 14.8
+- passive voice: 77.8% of sentences are passive, over 15% (heuristic)
+  quote: "Alerts are ignored by everyone."
+FIX 8 issues
+```
+
+Thresholds other than the Flesch formulas are internal heuristics, labelled as such in the output.
+Results depend only on the keyword, headline or file you pass; there is no demo mode.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean (analyzers) or brief written (generator) |
+| 1 | Findings to act on (headline and readability tools) |
+| 2 | Unusable input: missing or empty file, fewer than 50 words / 3 sentences, keyword with no words |
+
+`--format text|json` on all three (`--json` still works). In the brief generator a content type
+is now `--type guide|comparison|listicle|how_to`; passing one to `--format` is still accepted.

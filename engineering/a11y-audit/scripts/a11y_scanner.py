@@ -126,7 +126,7 @@ class A11yHTMLParser(HTMLParser):
                 input_id = attr_dict.get("id", "")
                 has_aria = "aria-label" in attr_dict or "aria-labelledby" in attr_dict
                 has_title = "title" in attr_dict
-                if input_id:
+                if input_id and not self._in_label:
                     self.input_ids.append((input_id, line))
                 if has_aria:
                     if input_id:
@@ -144,7 +144,7 @@ class A11yHTMLParser(HTMLParser):
 
         if tag == "textarea" or tag == "select":
             input_id = attr_dict.get("id", "")
-            if input_id:
+            if input_id and not self._in_label:
                 self.input_ids.append((input_id, line))
             if "aria-label" in attr_dict or "aria-labelledby" in attr_dict:
                 if input_id:
@@ -259,6 +259,34 @@ class A11yHTMLParser(HTMLParser):
             ))
 
 
+HTML_TAG_RE = re.compile(
+    r"<(?:!doctype\s+html|html|head|body|main|div|section|article|nav|header|footer|p|h[1-6]|"
+    r"ul|ol|table|form|img|a|button|input|span|label|select|textarea|iframe|video)\b[^>]*>",
+    re.I,
+)
+
+
+def unusable_reason(path: Path):
+    """Return a one-line reason the file cannot be scanned as HTML, else None.
+
+    The content decides, never the extension."""
+    try:
+        raw = path.read_bytes()
+    except OSError as exc:
+        return f"cannot be read ({exc.strerror})"
+    if not raw.strip():
+        return "is empty"
+    if b"\x00" in raw[:4096]:
+        return "is binary, not HTML"
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return "is not valid UTF-8 text, so it is not HTML"
+    if not HTML_TAG_RE.search(text):
+        return "does not look like HTML (no complete HTML tag found)"
+    return None
+
+
 def scan_file(filepath: Path) -> List[Finding]:
     """Scan a single HTML file."""
     content = filepath.read_text(errors="replace")
@@ -314,6 +342,13 @@ def format_text(all_findings: Dict[str, List[Finding]]) -> str:
         lines.append("\nNo issues found for the checks this scanner runs; manual review is still needed.")
 
     lines.append("\n" + "=" * 60)
+    crit = sum(1 for fs in all_findings.values() for f in fs if f.severity == "critical")
+    if crit:
+        lines.append(f"FIX {crit} Level A issue(s) ({total} finding(s) in total)")
+    elif total:
+        lines.append(f"REVIEW {total} non-critical finding(s); no Level A failures")
+    else:
+        lines.append("PASS: no findings from the checks this scanner runs")
     return "\n".join(lines)
 
 
@@ -341,13 +376,16 @@ def main():
         description="Scan HTML files for WCAG 2.1 accessibility violations."
     )
     group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--file", "-f", help="Path to a single HTML file")
+    group.add_argument("--file", "-f", "--input", dest="file", help="Path to a single HTML file")
     group.add_argument("--dir", "-d", help="Path to directory of HTML files")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument("--level", choices=["A", "AA", "AAA"], default="AAA",
                        help="Minimum WCAG level to report")
     parser.add_argument("--strict", action="store_true", help="Exit non-zero on any finding at level")
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
 
     level_map = {"A": {"critical"}, "AA": {"critical", "warning"}, "AAA": {"critical", "warning", "info"}}
     include_severities = level_map[args.level]
@@ -359,9 +397,12 @@ def main():
         if not path.exists():
             print(f"Error: File not found: {args.file}", file=sys.stderr)
             sys.exit(2)
-        head = path.read_text(errors="replace")[:4096].lower()
-        if path.suffix.lower() not in (".html", ".htm") and not re.search(r"<(!doctype html|html|body|div|main)\b", head):
-            print(f"Error: {args.file} does not look like HTML", file=sys.stderr)
+        if not path.is_file():
+            print(f"Error: Not a file: {args.file}", file=sys.stderr)
+            sys.exit(2)
+        problem = unusable_reason(path)
+        if problem:
+            print(f"Error: {args.file} {problem}", file=sys.stderr)
             sys.exit(2)
         findings = scan_file(path)
         all_findings[str(path)] = [f for f in findings if f.severity in include_severities]
@@ -374,9 +415,17 @@ def main():
             for fname in files:
                 if fname.endswith((".html", ".htm")):
                     filepath = Path(root) / fname
+                    problem = unusable_reason(filepath)
+                    if problem:
+                        print(f"Skipped {filepath}: {problem}", file=sys.stderr)
+                        continue
                     findings = scan_file(filepath)
                     filtered = [f for f in findings if f.severity in include_severities]
                     all_findings[str(filepath)] = filtered
+
+    if not all_findings:
+        print(f"Error: no scannable .html/.htm files found under {args.dir}", file=sys.stderr)
+        sys.exit(2)
 
     if args.format == "json":
         print(format_json(all_findings))

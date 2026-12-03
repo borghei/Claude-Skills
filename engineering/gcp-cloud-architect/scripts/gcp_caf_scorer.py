@@ -403,17 +403,45 @@ def parse_args() -> argparse.Namespace:
         epilog=__doc__,
     )
     p.add_argument("--workload-config", required=True, help="Path to workload YAML spec")
-    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     p.add_argument("--output", help="Output file path")
     return p.parse_args()
 
 
+
+SHAPE_SECTIONS = ("compute", "observability", "network", "identity", "security", "operations")
+
+
+def shape_error(spec: Any) -> str | None:
+    """Return a one-line reason when the spec is not a mapping of correctly typed sections."""
+    if not isinstance(spec, dict) or not spec:
+        return "workload spec is empty or not a mapping (see assets/sample_workload.yaml)"
+    for sec in SHAPE_SECTIONS:
+        if sec in spec and spec[sec] is not None and not isinstance(spec[sec], dict):
+            return f"section '{sec}' must be a mapping of keys, got {type(spec[sec]).__name__}"
+    data = spec.get("data")
+    if data is not None and (not isinstance(data, list) or not all(isinstance(d, dict) for d in data)):
+        return "section 'data' must be a list of service entries (- service: ...)"
+    return None
+
+
 def main() -> int:
     args = parse_args()
+    if args.json:
+        args.format = "json"
     try:
         spec = parse_yaml(Path(args.workload_config).read_text())
-    except OSError as e:
-        print(f"error: {e}", file=sys.stderr)
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"error: cannot read {args.workload_config}: {e}", file=sys.stderr)
+        return 2
+    err = shape_error(spec)
+    if err:
+        print(f"error: {err}", file=sys.stderr)
+        return 2
+    if not (set(spec) & {"compute", "data", "observability", "network", "identity", "security", "operations"}):
+        print("error: the spec has no workload sections (compute, data, observability, network, identity, "
+              "security, operations); see assets/sample_workload.yaml", file=sys.stderr)
         return 2
     pillars = {
         "Operations": check_operations(spec),
@@ -424,6 +452,10 @@ def main() -> int:
     }
     if not spec:
         print("error: workload spec is empty or not a mapping", file=sys.stderr)
+        return 2
+    if all(is_unknown(c) for checks in pillars.values() for c in checks):
+        print("error: the spec answers none of the 50 checks (no recognised keys); "
+              "see assets/sample_workload.yaml", file=sys.stderr)
         return 2
     scores = {name: score(checks) for name, checks in pillars.items()}
     known = [s for s in scores.values() if s is not None]
@@ -440,6 +472,7 @@ def main() -> int:
                 "overall_score": overall,
                 "failed_checks": [asdict(c) for c in failed],
                 "unknown_checks": [c.id for c in unknown],
+                "verdict": f"FIX {len(failed)} failed checks" if failed else "PASS",
             },
             indent=2,
         )
@@ -461,22 +494,24 @@ def main() -> int:
         if failed:
             lines.append(f"## Failed Checks ({len(failed)})")
             lines.append("")
-            lines.append("| ID | Pillar | Severity | Question | Recommendation |")
-            lines.append("|----|--------|----------|----------|----------------|")
+            lines.append("| ID | Pillar | Severity | Question | Input | Fix |")
+            lines.append("|----|--------|----------|----------|-------|-----|")
             for c in failed:
-                lines.append(f"| {c.id} | {c.pillar} | {c.severity} | {c.question} | {c.recommendation[:80]} |")
+                lines.append(f"| {c.id} | {c.pillar} | {c.severity} | {c.question} | {c.detail} | {c.recommendation} |")
         if unknown:
             lines.append("")
             lines.append(f"## Not Provided ({len(unknown)})")
             lines.append("")
             lines.append(", ".join(f"{c.id} ({c.detail.split('=')[0]})" for c in unknown))
+        lines.append("")
+        lines.append(f"FIX {len(failed)} failed checks" if failed else "PASS no failed checks among the answered ones")
         out = "\n".join(lines)
     if args.output:
         Path(args.output).write_text(out)
         print(f"wrote {args.output}", file=sys.stderr)
     else:
         print(out)
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

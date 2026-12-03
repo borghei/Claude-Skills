@@ -1,0 +1,154 @@
+{
+  "portfolio_metadata": {
+    "organization": "Sample Co",
+    "generated_on": "2026-03-01"
+  },
+  "projects": [
+    {
+      "id": "P1",
+      "name": "Billing Rewrite",
+      "status": "in_progress",
+      "priority": "high",
+      "start_date": "2025-06-01",
+      "planned_end_date": "2026-01-31",
+      "budget": {
+        "planned": 400000,
+        "spent": 380000,
+        "remaining": 20000
+      },
+      "timeline": {
+        "progress_percentage": 45,
+        "days_behind_schedule": 60
+      },
+      "quality_metrics": {
+        "code_coverage": 40.0,
+        "test_pass_rate": 72.0
+      },
+      "scope_change_count": 0,
+      "key_milestones": [
+        {
+          "name": "Design",
+          "planned_date": "2025-09-01",
+          "status": "completed"
+        },
+        {
+          "name": "Alpha",
+          "planned_date": "2025-12-01",
+          "status": "delayed"
+        },
+        {
+          "name": "Beta",
+          "planned_date": "2026-02-01",
+          "status": "delayed"
+        }
+      ]
+    },
+    {
+      "id": "P2",
+      "name": "Partner API",
+      "status": "in_progress",
+      "priority": "medium",
+      "start_date": "2026-01-10",
+      "planned_end_date": "2026-08-31",
+      "budget": {
+        "planned": 300000,
+        "spent": 90000,
+        "remaining": 210000
+      },
+      "timeline": {
+        "progress_percentage": 30,
+        "days_behind_schedule": 0
+      },
+      "quality_metrics": {
+        "code_coverage": 90.0,
+        "test_pass_rate": 97.0
+      },
+      "scope_change_count": 0,
+      "key_milestones": [
+        {
+          "name": "Spec",
+          "planned_date": "2026-02-10",
+          "status": "completed"
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "id": "R1",
+      "name": "Ana Ruiz",
+      "role": "Tech Lead",
+      "hourly_rate": 110,
+      "available_hours": 40,
+      "current_utilization": 1.0,
+      "current_projects": [
+        "P1",
+        "P2"
+      ],
+      "skills": []
+    },
+    {
+      "id": "R2",
+      "name": "Ben Okoye",
+      "role": "Engineer",
+      "hourly_rate": 95,
+      "available_hours": 40,
+      "current_utilization": 0.9,
+      "current_projects": [
+        "P1"
+      ],
+      "skills": []
+    },
+    {
+      "id": "R4",
+      "name": "Dara Novak",
+      "role": "Tech Lead",
+      "hourly_rate": 110,
+      "available_hours": 40,
+      "current_utilization": 0.6,
+      "current_projects": [
+        "P2"
+      ],
+      "skills": []
+    }
+  ],
+  "risks": [
+    {
+      "id": "R-1",
+      "title": "Payment vendor outage",
+      "category": "technical",
+      "probability": 5,
+      "impact": 5,
+      "status": "open",
+      "project_id": "P1",
+      "target_resolution": "2026-01-15",
+      "mitigation_actions": []
+    },
+    {
+      "id": "R-2",
+      "title": "Compliance audit fails",
+      "category": "regulatory",
+      "probability": 4,
+      "impact": 5,
+      "status": "open",
+      "project_id": "P1",
+      "target_resolution": "2026-02-01",
+      "mitigation_actions": [
+        "Pre-audit with counsel"
+      ],
+      "owner": "Ana Ruiz"
+    },
+    {
+      "id": "R-3",
+      "title": "Budget exhausted before beta",
+      "category": "financial",
+      "probability": 4,
+      "impact": 4,
+      "status": "open",
+      "project_id": "P1",
+      "target_resolution": "2026-03-20",
+      "mitigation_actions": [],
+      "owner": "Ben Okoye"
+    }
+  ]
+}

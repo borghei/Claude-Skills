@@ -1,6 +1,21 @@
+#!/usr/bin/env python3
 """
-Competitor analysis module for App Store Optimization.
-Analyzes top competitors' ASO strategies and identifies opportunities.
+Competitor analysis for App Store Optimization.
+Compares your listing with the competitor listings you supply: title keywords two or more
+competitors share that you lack, the rating gap and the description-length gap.
+
+Usage:
+    python3 competitor_analyzer.py competitors.json
+    python3 competitor_analyzer.py competitors.json --format json
+
+Input (JSON):
+    {"category": "Productivity", "platform": "apple",
+     "your_app": {"app_name": "...", "title": "...", "description": "...",
+                  "rating": 4.6, "ratings_count": 5200, "keywords": ["..."]},
+     "competitors": [{...same fields...}, ...]}
+Data comes from the public store pages; nothing is fetched.
+
+Exit codes: 0 no gaps, 1 findings (keyword, rating or content gap; missing data), 2 unusable input.
 """
 
 from typing import Dict, List, Any, Optional
@@ -575,3 +590,159 @@ def analyze_competitor_set(
     """
     analyzer = CompetitorAnalyzer(category, platform)
     return analyzer.compare_competitors(competitors_data)
+
+
+# --------------------------------------------------------------------------- command line
+
+APP_FIELDS = ('app_name', 'title', 'description', 'rating', 'ratings_count')
+
+
+def _clean_app(raw: Any, label: str, not_read: List[str]) -> Optional[Dict[str, Any]]:
+    """Validate one app record. Missing numbers are reported, never set to zero."""
+    from aso_cli import number
+    if not isinstance(raw, dict):
+        not_read.append(f"{label}: not an object")
+        return None
+    app = {'app_name': str(raw.get('app_name') or label), 'title': raw.get('title'),
+           'description': raw.get('description'), 'keywords': raw.get('keywords') or [],
+           'missing': []}
+    for field in ('title', 'description'):
+        if not isinstance(app[field], str) or not app[field].strip():
+            app['missing'].append(field)
+            app[field] = ''
+    if not isinstance(app['keywords'], list):
+        not_read.append(f"{label}.keywords: expected a list")
+        app['keywords'] = []
+    app['keywords'] = [str(k).lower() for k in app['keywords']]
+    for field, kind, lo, hi in (('rating', float, 0, 5), ('ratings_count', int, 0, None)):
+        try:
+            app[field] = number(raw.get(field), field, kind, lo, hi)
+        except ValueError as exc:
+            app['missing'].append(field)
+            app[field] = None
+            if 'missing' not in str(exc):
+                not_read.append(f"{label}.{field}: {exc}")
+    if app['missing']:
+        not_read.append(f"{label} ({app['app_name']}): missing {', '.join(app['missing'])}")
+    return app
+
+
+def main() -> int:
+    from aso_cli import InputError, base_parser, build_report, emit, finding, load_input, require_object
+
+    parser = base_parser(
+        "Compare your listing with competitor listings and report keyword, rating and content gaps.",
+        "JSON with your_app and a competitors list (title, description, rating, ratings_count)",
+    )
+    args = parser.parse_args()
+    data = require_object(load_input(args.input), 'input')
+    comps_raw = data.get('competitors')
+    if not isinstance(comps_raw, list) or not comps_raw:
+        raise InputError("'competitors' must be a non-empty list of competitor listings")
+    if not isinstance(data.get('your_app'), dict):
+        raise InputError("'your_app' must be an object with your own listing")
+    not_read: List[str] = []
+    you = _clean_app(data['your_app'], 'your_app', not_read)
+    comps = [c for c in (_clean_app(r, f"competitors[{i}]", not_read) for i, r in enumerate(comps_raw))
+             if c is not None and c['title']]
+    if not comps:
+        raise InputError("no competitor in the input has a title to compare")
+    if not you['title']:
+        raise InputError("your_app needs a title to compare")
+
+    analyzer = CompetitorAnalyzer(str(data.get('category', 'unspecified')), str(data.get('platform', 'apple')))
+    findings: List[Dict[str, Any]] = []
+    for app in [you] + comps:
+        if app['missing']:
+            findings.append(finding(
+                'missing-data', app['app_name'], 'missing ' + ', '.join(app['missing']),
+                'title, description, rating and ratings_count are needed for every app compared',
+                f"Copy {', '.join(app['missing'])} for {app['app_name']} from its store page and re-run.",
+                impact=1))
+
+    def as_input(app: Dict[str, Any]) -> Dict[str, Any]:
+        return {k: app[k] for k in ('app_name', 'title', 'description', 'keywords')} | {
+            'rating': app['rating'] or 0.0, 'ratings_count': app['ratings_count'] or 0}
+
+    comparison = analyzer.compare_competitors([as_input(c) for c in comps])
+    mine = analyzer.analyze_competitor(as_input(you))
+
+    # Keyword gap: title words (4+ letters) used by at least two competitors and absent from your title
+    your_words = set(mine['keyword_strategy']['primary_keywords']) | set(you['keywords'])
+    your_text = (you['title'] + ' ' + you['description']).lower()
+    missing_kw = [k for k in comparison['common_keywords'] if k not in your_words]
+    for kw in missing_kw[:5]:
+        users = [c['app_name'] for c in comps if kw in c['title'].lower().split()]
+        in_desc = kw in your_text
+        findings.append(finding(
+            'keyword-gap', f"title keyword '{kw}'", f"in the titles of {', '.join(users)}; not in your title "
+            f"\"{you['title']}\"", 'a title word shared by 2+ competitors and missing from yours',
+            f"Test '{kw}' in your subtitle or keyword field" + (" (it is already in your description)." if in_desc else "."),
+            impact=3))
+
+    rated = [c for c in comps if c['rating'] is not None]
+    rating_gap = None
+    if you['rating'] is not None and rated:
+        avg = round(sum(c['rating'] for c in rated) / len(rated), 2)
+        rating_gap = round(avg - you['rating'], 2)
+        if rating_gap > 0.2:
+            findings.append(finding(
+                'rating-gap', 'your_app.rating', f"{you['rating']} vs competitor average {avg}",
+                'a gap above 0.2 stars (the analyzer\'s threshold)',
+                f"Close the {rating_gap}-star gap: run review_analyzer.py on your 1-3 star reviews, fix the "
+                f"top issue category in the next release, then prompt for ratings after a completed task.",
+                impact=4, heuristic=True))
+
+    with_desc = [c for c in comps if c['description']]
+    desc_gap = None
+    if you['description'] and with_desc:
+        avg_len = int(sum(len(c['description']) for c in with_desc) / len(with_desc))
+        desc_gap = avg_len - len(you['description'])
+        if desc_gap > 500:
+            feats = []
+            for c in with_desc:
+                feats.extend(analyzer._extract_features(c['description']))
+            findings.append(finding(
+                'content-gap', 'your_app.description', f"{len(you['description'])} chars vs competitor average {avg_len}",
+                'description more than 500 chars shorter than the competitor average',
+                f"Add about {desc_gap} chars: a feature list"
+                + (f" covering what competitors list (e.g. {'; '.join(feats[:3])})" if feats else "")
+                + " and one paragraph on who the app is for.", impact=2, heuristic=True))
+
+    incomplete = {a['app_name'] for a in [you] + comps if a['missing']}
+    rows = [{'app_name': c['app_name'], 'competitive_strength': c['competitive_strength']}
+            for c in comparison['ranked_competitors']]
+    rows.append({'app_name': you['app_name'], 'you': True, 'competitive_strength': mine['competitive_strength']})
+    for r in rows:
+        if r['app_name'] in incomplete:
+            r['competitive_strength'] = None  # not scored: a missing number would count as zero
+    ranked = sorted(rows, key=lambda x: -(x['competitive_strength'] if x['competitive_strength'] is not None else -1))
+    result = {
+        'category': analyzer.category,
+        'common_competitor_title_keywords': comparison['common_keywords'],
+        'missing_from_your_title': missing_kw,
+        'rating_gap': rating_gap,
+        'description_length_gap': desc_gap,
+        'strength_ranking': ranked,
+        'strength_note': ('competitive strength (0-100) = rating 40% + ratings volume 30% (capped at 10,000) '
+                          '+ description length 30% (capped at 2,000 chars). Internal heuristic.'),
+    }
+    report = build_report('competitor_analyzer', args.input,
+                          {'competitors': len(comps), 'your app': you['app_name']},
+                          not_read, findings, result)
+
+    def render(r: Dict[str, Any]) -> List[str]:
+        out = ['Shared competitor title keywords: ' + (', '.join(r['common_competitor_title_keywords']) or 'none'),
+               '', '| App | Strength (heuristic) |', '|---|---:|']
+        out.extend(f"| {x['app_name']}{' (you)' if x.get('you') else ''} | "
+                   f"{x['competitive_strength'] if x['competitive_strength'] is not None else 'not scored: missing data'} |"
+                   for x in r['strength_ranking'])
+        out.append(r['strength_note'])
+        return out
+
+    return emit(report, args.format, render)
+
+
+if __name__ == '__main__':
+    from aso_cli import run
+    run(main)

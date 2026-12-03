@@ -1,0 +1,5 @@
+{"test_name": "Checkout trust badge", "hypothesis": "",
+ "metric_primary": "purchase_rate", "metric_secondary": ["aov", "refund_rate", "nps", "cart_adds"],
+ "baseline_rate": 0.008, "minimum_detectable_effect": 0.05, "daily_traffic": 800,
+ "variants": [{"name": "control", "description": "Current"}, {"name": "treatment", "description": "Badge"}],
+ "concurrent_tests": ["Free shipping banner"]}

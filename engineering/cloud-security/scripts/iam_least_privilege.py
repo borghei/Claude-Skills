@@ -7,9 +7,13 @@ credentials, and missing MFA — with an effective-privilege tier and risk score
 per principal.
 
 Usage:
-    python3 iam_least_privilege.py --input iam_export.json
+    python3 iam_least_privilege.py iam_export.json
     python3 iam_least_privilege.py --input iam_export.json --format json \
         --stale-days 60 --fail-on critical
+    python3 iam_least_privilege.py --list-rules
+
+Exit codes: 0 no findings, 1 findings (at or above --fail-on when given),
+2 unusable input.
 """
 
 import argparse
@@ -21,7 +25,7 @@ from typing import Any, Dict, List
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from iam_rules import (  # noqa: E402
     SEVERITY_RANK, SEVERITY_WEIGHT, WRITE_VERBS, finding, granted_actions,
-    matched_escalations, privilege_tier)
+    matched_escalations, privilege_tier, rule_catalog)
 
 
 def load_export(path: Path) -> Dict[str, Any]:
@@ -31,16 +35,25 @@ def load_export(path: Path) -> Dict[str, Any]:
             data = json.load(handle)
     except FileNotFoundError:
         print(f"ERROR: IAM export not found: {path}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     except json.JSONDecodeError as exc:
         print(f"ERROR: {path} is not valid JSON (line {exc.lineno}): {exc.msg}",
               file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
     if not isinstance(data, dict) or "principals" not in data:
         print("ERROR: export must be a JSON object with a 'principals' array. "
               "See assets/sample_iam_export.json for the expected shape.",
               file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
+    items = data["principals"]
+    if not isinstance(items, list) or not items:
+        print("ERROR: 'principals' must be a non-empty array; nothing to review.",
+              file=sys.stderr)
+        sys.exit(2)
+    if not all(isinstance(p, dict) for p in items):
+        print("ERROR: every entry in 'principals' must be a JSON object.",
+              file=sys.stderr)
+        sys.exit(2)
     return data
 
 
@@ -127,7 +140,7 @@ def check_principal(principal: Dict[str, Any], stale_days: int) -> List[Dict[str
             "(OIDC / workload identity). If a static key is unavoidable, rotate "
             "on a 90-day maximum and alert on use from new networks."))
 
-    if ptype in {"user", "human"} and not principal.get("mfa", False):
+    if ptype in {"user", "human"} and "mfa" in principal and not principal["mfa"]:
         out.append(finding(
             "IAM-040", "high", name,
             "Human principal without MFA",
@@ -145,6 +158,20 @@ def check_principal(principal: Dict[str, Any], stale_days: int) -> List[Dict[str
             "principal can ever reach, so a policy mistake cannot become account "
             "takeover."))
     return out
+
+
+def next_actions(findings: List[Dict[str, Any]]) -> List[str]:
+    """Up to three actions, one per finding class, most severe first."""
+    seen, acts = set(), []
+    for f in findings:
+        if f["id"] in seen:
+            continue
+        seen.add(f["id"])
+        n = sum(1 for g in findings if g["id"] == f["id"])
+        acts.append(f"{f['id']} ({n}x, {f['severity']}): {f['remediation']}")
+        if len(acts) == 3:
+            break
+    return acts
 
 
 def audit(export: Dict[str, Any], stale_days: int) -> Dict[str, Any]:
@@ -166,8 +193,14 @@ def audit(export: Dict[str, Any], stale_days: int) -> Dict[str, Any]:
     summary.sort(key=lambda s: -s["risk_score"])
     counts = {sev: sum(1 for f in findings if f["severity"] == sev)
               for sev in SEVERITY_RANK}
+    not_assessed = [f"MFA of {p.get('name', '<unnamed>')} (no 'mfa' field)"
+                    for p in export["principals"]
+                    if str(p.get("type", "role")).lower() in {"user", "human"}
+                    and "mfa" not in p]
     return {
         "provider": provider,
+        "not_assessed": not_assessed,
+        "next_actions": next_actions(findings),
         "account_id": export.get("account_id", "unknown"),
         "principals_reviewed": len(export.get("principals", [])),
         "counts": counts,
@@ -186,7 +219,7 @@ def output(report: Dict[str, Any], fmt: str, min_severity: str) -> None:
     print(f"IAM least-privilege review — {report['provider'].upper()} "
           f"account {report['account_id']}")
     counts = report["counts"]
-    print(f"Principals reviewed: {report['principals_reviewed']}   "
+    print(f"Read: {report['principals_reviewed']} principals.   "
           f"{counts['critical']} critical, {counts['high']} high, "
           f"{counts['medium']} medium, {counts['low']} low")
     print("=" * 72)
@@ -200,38 +233,55 @@ def output(report: Dict[str, Any], fmt: str, min_severity: str) -> None:
         print(f"           {item['title']}")
         print(f"           evidence: {item['evidence']}")
         print(f"           fix: {item['remediation']}")
-    if not shown:
-        print(f"No findings at or above severity '{min_severity}'.")
+    if report["not_assessed"]:
+        print("NOT ASSESSED (missing from the export): " + "; ".join(report["not_assessed"]))
+    if report["next_actions"]:
+        print("Next actions:")
+        for i, act in enumerate(report["next_actions"], 1):
+            print(f"  {i}. {act}")
 
 
 def main() -> None:
     """Parse arguments, run the IAM review, and emit the report."""
     parser = argparse.ArgumentParser(
-        description="Review cloud IAM principals for least-privilege violations.")
-    parser.add_argument("--input", required=True,
-                        help="Path to the IAM principal export JSON.")
+        description="Review cloud IAM principals for least-privilege violations. "
+                    "Exit 0 no findings, 1 findings, 2 unusable input.")
+    parser.add_argument("path", nargs="?", help="IAM export JSON (or use --input).")
+    parser.add_argument("--input", help="Path to the IAM principal export JSON.")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="Output format (default: text).")
+    parser.add_argument("--json", dest="format", action="store_const", const="json",
+                        help="Alias for --format json.")
     parser.add_argument("--min-severity", choices=list(SEVERITY_RANK), default="low",
-                        help="Lowest severity to display (default: low).")
+                        help="Lowest severity to display and count (default: low).")
     parser.add_argument("--stale-days", type=int, default=90,
                         help="Days of non-use before a credential is stale "
                              "(default: 90).")
     parser.add_argument("--fail-on", choices=list(SEVERITY_RANK), default=None,
-                        help="Exit 2 if any finding at or above this severity exists.")
+                        help="Exit 1 only if a finding at or above this severity exists.")
+    parser.add_argument("--list-rules", action="store_true",
+                        help="Print the rule inputs (weights, escalation paths) and exit.")
     args = parser.parse_args()
 
+    if args.list_rules:
+        print(json.dumps(rule_catalog(), indent=2))
+        return
+    src = args.input or args.path
+    if not src:
+        print("ERROR: give an IAM export file (positional or --input).", file=sys.stderr)
+        sys.exit(2)
     if args.stale_days < 1:
         print("ERROR: --stale-days must be a positive integer.", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(2)
 
-    report = audit(load_export(Path(args.input)), args.stale_days)
+    report = audit(load_export(Path(src)), args.stale_days)
     output(report, args.format, args.min_severity)
 
-    if args.fail_on:
-        limit = SEVERITY_RANK[args.fail_on]
-        if any(SEVERITY_RANK[f["severity"]] <= limit for f in report["findings"]):
-            sys.exit(2)
+    limit = SEVERITY_RANK[args.fail_on or args.min_severity]
+    bad = [f for f in report["findings"] if SEVERITY_RANK[f["severity"]] <= limit]
+    if args.format == "text":
+        print(f"FIX {len(bad)} findings" if bad else "PASS: no findings")
+    sys.exit(1 if bad else 0)
 
 
 if __name__ == "__main__":

@@ -131,7 +131,7 @@ Every NSM should ship with at least 2 anti-metrics and at least 1 counter-metric
 | Tool | Purpose | Command |
 |------|---------|---------|
 | `metric_tree_builder.py` | Build the NSM + inputs + leaders + anti/counter metric spec; render as Mermaid, JSON, or Markdown | `python scripts/metric_tree_builder.py --input nsm_spec.json --format mermaid` |
-| `metric_tree_builder.py --demo` | Inspect a worked example for a SaaS productivity NSM | `python scripts/metric_tree_builder.py --demo --format markdown` |
+| `metric_tree_builder.py --demo` | Inspect a worked example for a SaaS productivity NSM | `python scripts/metric_tree_builder.py --demo` |
 
 ## Troubleshooting
 
@@ -166,7 +166,8 @@ Builds a Mermaid tree of the NSM + inputs + leading indicators + anti-metrics + 
 |------|------|---------|-------------|
 | `--input` | string | (required unless `--demo`) | Path to JSON NSM spec file |
 | `--demo` | flag | false | Use built-in SaaS productivity demo NSM |
-| `--format` | choice | mermaid | Output: json, markdown, mermaid, confluence, notion, linear |
+| `--format` | choice | text | `text` (verdict, findings, then artifact), `json` (report), or a bare renderer: markdown, mermaid, confluence, notion, linear |
+| `--render` | choice | markdown | Artifact renderer used with `--format text` or `json` |
 | `--output` | string | stdout | Output file path |
 
 ### Input JSON shape

@@ -1,8 +1,10 @@
 ---
 name: tech-contract-negotiation
 description: >
-  Negotiation frameworks for technology services agreements, B2B contracts,
-  and professional services deals. Use when reviewing or negotiating tech contracts.
+  Classifies a technology contract draft clause by clause as provider-favorable, balanced or
+  client-favorable (quoting each term with an opening ask) and scores deal complexity into a tier.
+  Use when you receive a vendor or client draft for a SaaS, services or B2B technology deal and
+  need to know what to push back on, or when sizing the effort and approvals for a deal.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -44,35 +46,50 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Tools
 
+Both tools read your file, exit `0` / `1` / `2` (see Exit codes), and take `--format text|json` (`--json` is an alias).
+
 ### 1. Negotiation Position Analyzer (`scripts/negotiation_position_analyzer.py`)
 
-Analyzes contract text and classifies each provision as provider-favorable, balanced, or client-favorable based on keyword patterns and structural analysis. Generates a position map and recommended negotiation priorities.
+Reads contract text, finds terms in five provisions (liability, IP, payment, SLA, warranties) and flags every term that works against your side. Each finding quotes the sentence, names the rule, and gives an opening ask. Weights are an internal heuristic.
 
 ```bash
-# Analyze a contract draft
-python scripts/negotiation_position_analyzer.py contract_draft.txt
+python3 scripts/negotiation_position_analyzer.py assets/flawed_vendor_contract.txt
+python3 scripts/negotiation_position_analyzer.py contract.txt --perspective provider
+python3 scripts/negotiation_position_analyzer.py contract.txt --format json
+```
 
-# JSON output for integration
-python scripts/negotiation_position_analyzer.py contract_draft.txt --json
+Real output (excerpt, `assets/flawed_vendor_contract.txt`):
 
-# Analyze from a specific party's perspective
-python scripts/negotiation_position_analyzer.py contract_draft.txt --perspective client
+```
+NEGOTIATION POSITION ANALYSIS (perspective: client)
+Read: 23 sentences, 17 recognised terms.
+  1. [HIGH] ip_ownership: Provider retains all IP favors provider
+     Quote: "Provider shall retain all intellectual property in the services and any work product."
+     Fix: Ask that the client owns deliverables created for it (assignment on payment), ...
+FIX 14 issues
 ```
 
 ### 2. Deal Complexity Scorer (`scripts/deal_complexity_scorer.py`)
 
-Takes deal parameters and scores complexity across 7 dimensions. Recommends deal tier (1-5), expected timeline, number of rounds, and key focus areas.
+Scores 7 dimensions from a JSON file and reports tier, timeline, rounds and focus areas (planning heuristics, not market benchmarks). All eight required fields must be present; nothing is defaulted. Findings are dimensions scoring 4+ and contradictory inputs, each with a fix.
 
 ```bash
-# Score deal complexity from parameters file
-python scripts/deal_complexity_scorer.py deal_params.json
-
-# JSON output
-python scripts/deal_complexity_scorer.py deal_params.json --json
-
-# Override deal value for quick what-if
-python scripts/deal_complexity_scorer.py deal_params.json --deal-value 5000000
+python3 scripts/deal_complexity_scorer.py assets/sample_deal.json
+python3 scripts/deal_complexity_scorer.py assets/flawed_deal.json --format json
+python3 scripts/deal_complexity_scorer.py deal_params.json --deal-value 5000000
 ```
+
+Required fields: `deal_value`, `duration_months`, `parties`, `regulatory_requirements` (list), `multi_jurisdictional`, `technical_complexity` (low|moderate|high|very_high), `strategic_importance` (low|moderate|high|strategic), `ip_sensitivity` (low|moderate|high|critical). Optional booleans: `custom_development`, `data_processing`, `system_integration`.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Analyzer: no term works against your side. Scorer: no dimension at 4+ and no contradictions. |
+| 1 | Findings to act on (verdict line `FIX n issues`). |
+| 2 | Unusable input: missing or unreadable file, text under 50 characters, no contract terms found, invalid or incomplete JSON. One-line message on stderr. |
+
+Samples in `assets/` cover each outcome; `assets/contract.json` lists the runs the contract checker executes.
 
 ## Reference Guides
 
@@ -112,7 +129,7 @@ python scripts/deal_complexity_scorer.py deal_params.json --deal-value 5000000
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| Analyzer flags everything as "provider-favorable" | Input is a vendor's first draft (expected behavior) | Use `--perspective provider` to flip the analysis; compare against balanced baseline |
+| Analyzer flags everything as provider-favorable | Input is a vendor's first draft (expected) | That is the point: work the findings by severity. Use `--perspective provider` if you are the vendor |
 | Complexity scorer returns Tier 5 for a small deal | High regulatory or multi-jurisdictional flags triggered | Review the regulatory and jurisdiction inputs; lower if overestimated |
 | Position map shows no IP provisions detected | Contract uses non-standard terminology for IP clauses | Check for terms like "work product," "deliverables ownership," or "background IP" manually |
 | Deal timeline estimate seems too short | Scorer does not account for internal approval delays | Add internal review buffer (typically 1-2 weeks per approval level) to the estimated timeline |
@@ -121,7 +138,9 @@ python scripts/deal_complexity_scorer.py deal_params.json --deal-value 5000000
 
 ## Success Criteria
 
-- **Position Accuracy**: Analyzer correctly classifies 85%+ of provisions when validated against expert review
+Targets below are internal goals, not measured results.
+
+- **Position Accuracy**: Analyzer classifications agree with expert review (target; not yet measured)
 - **Deal Tier Alignment**: Complexity scorer tier matches actual negotiation effort within one tier for 90% of deals
 - **Negotiation Efficiency**: Average number of negotiation rounds reduced by 30% compared to ad-hoc approach
 - **Concession Tracking**: 100% of material concessions documented with rationale and trade-off analysis
@@ -157,42 +176,6 @@ python scripts/deal_complexity_scorer.py deal_params.json --deal-value 5000000
 
 ## Tool Reference
 
-### `scripts/negotiation_position_analyzer.py`
+Run either script with `--help` for the full option list. Options: `--format {text,json}`, `--json` (alias), analyzer `--perspective {provider,client}` (default client), scorer `--deal-value N` (override, must be positive).
 
-Analyze contract text and classify provisions by negotiation position.
-
-```
-usage: negotiation_position_analyzer.py [-h] [--json] [--perspective {provider,client}]
-                                         input_file
-
-positional arguments:
-  input_file            Path to contract text file (.txt or .md)
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output results as JSON
-  --perspective {provider,client}
-                        Analysis perspective (default: client)
-```
-
-**Outputs:** Provision-by-provision position classification (provider-favorable / balanced / client-favorable), overall position score, position distribution summary, and prioritized negotiation recommendations.
-
-### `scripts/deal_complexity_scorer.py`
-
-Score deal complexity across 7 dimensions and recommend negotiation parameters.
-
-```
-usage: deal_complexity_scorer.py [-h] [--json] [--deal-value DEAL_VALUE]
-                                  input_file
-
-positional arguments:
-  input_file            Path to JSON file with deal parameters
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output results as JSON
-  --deal-value DEAL_VALUE
-                        Override deal value in dollars
-```
-
-**Outputs:** 7-dimension complexity breakdown (value, regulatory, technical, multi-party, duration, strategic importance, IP sensitivity), composite score, deal tier (1-5), recommended timeline, expected negotiation rounds, and key focus areas.
+**Outputs:** analyzer gives what was read, position per provision, findings (quote, rule, fix), at most three next actions and a verdict. Scorer gives the 7 dimension scores, composite, tier, timeline, rounds, findings (quote, rule, fix), at most three next actions and a verdict.

@@ -1,0 +1,4 @@
+{"tests": [
+ {"test_name": "CTA colour", "variants": {"control": {"visitors": 12500, "conversions": 563}, "treatment": {"visitors": 12480, "conversions": 702}}},
+ {"test_name": "Footer links", "variants": {"control": {"visitors": 9000, "conversions": 410}, "treatment": {"visitors": 9010, "conversions": 421}}}
+]}

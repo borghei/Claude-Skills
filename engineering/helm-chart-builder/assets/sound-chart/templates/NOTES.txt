@@ -1,0 +1,1 @@
+Installed {{ .Chart.Name }} in {{ .Release.Namespace }}.

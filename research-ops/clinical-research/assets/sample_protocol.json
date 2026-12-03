@@ -14,7 +14,10 @@
     "statistics",
     "source_data_access",
     "ethics",
-    "data_handling"
+    "data_handling",
+    "quality_control",
+    "financing_insurance",
+    "publication_policy"
   ],
   "endpoints": [
     {
@@ -34,9 +37,9 @@
     {
       "name": "Participant-reported benefit",
       "role": "secondary",
-      "measure": "benefit",
-      "timepoint": null,
-      "analysis_population": null
+      "measure": "Change from baseline in a validated 7-item benefit questionnaire",
+      "timepoint": "week 12",
+      "analysis_population": "ITT"
     }
   ],
   "eligibility": {
@@ -51,16 +54,19 @@
       "Pregnancy or breastfeeding",
       "Participation in another interventional study within 30 days",
       "Known contraindication to the index therapy",
-      "Cognitive impairment preventing use of the study application",
-      "Not able to provide written informed consent"
+      "Cognitive impairment preventing use of the study application"
     ]
   },
   "statistics": {
     "sample_size_justified": true,
-    "analysis_populations": ["ITT", "PP", "Safety"],
+    "analysis_populations": [
+      "ITT",
+      "PP",
+      "Safety"
+    ],
     "missing_data_strategy": "Multiple imputation under missing-at-random, with tipping-point sensitivity analysis",
     "interim_analyses": 1,
-    "alpha_spending_function": null,
+    "alpha_spending_function": "O'Brien-Fleming",
     "multiple_primary_comparisons": false,
     "multiplicity_adjustment": null
   },
@@ -68,11 +74,11 @@
     "ae_reporting_defined": true,
     "sae_reporting_window_hours": 24,
     "dsmb": true,
-    "stopping_rules_defined": false
+    "stopping_rules_defined": true
   },
   "governance": {
     "ethics_submission_planned": true,
-    "registered": false,
+    "registered": true,
     "informed_consent_process_described": true
   }
 }

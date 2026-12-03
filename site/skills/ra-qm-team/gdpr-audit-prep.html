@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Gdpr Audit Prep - Claude Skills</title>
-  <meta name="description" content="GDPR audit-prep playbook: sprint to prepare for a supervisory authority inquiry, DPA audit, or internal review. Use when an audit is scheduled, when readiness gaps surface, or when ROPA (Records of Pr">
+  <meta name="description" content="Scores GDPR audit readiness from a controls YAML and checks a ROPA against Article 30, quoting each gap with a concrete fix, plus 4/8/12-week sprint plans and a DPO playbook. Use when a supervisory au">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/gdpr-audit-prep.html">
   <meta property="og:title" content="Gdpr Audit Prep - Claude Skills">
-  <meta property="og:description" content="GDPR audit-prep playbook: sprint to prepare for a supervisory authority inquiry, DPA audit, or internal review. Use when an audit is scheduled, when readiness gaps surface, or when ROPA (Records of Pr">
+  <meta property="og:description" content="Scores GDPR audit readiness from a controls YAML and checks a ROPA against Article 30, quoting each gap with a concrete fix, plus 4/8/12-week sprint plans and a DPO playbook. Use when a supervisory au">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/gdpr-audit-prep.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Gdpr Audit Prep", "description": "GDPR audit-prep playbook: sprint to prepare for a supervisory authority inquiry, DPA audit, or internal review. Use when an audit is scheduled, when readiness gaps surface, or when ROPA (Records of Processing Activities) needs completion.", "applicationCategory": "Compliance", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/ra-qm-team/gdpr-audit-prep.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Gdpr Audit Prep", "description": "Scores GDPR audit readiness from a controls YAML and checks a ROPA against Article 30, quoting each gap with a concrete fix, plus 4/8/12-week sprint plans and a DPO playbook. Use when a supervisory authority inquiry, customer DPA audit or internal GDPR audit is 4-12 weeks away, when readiness gaps surface, or when the ROPA needs completing.", "applicationCategory": "Compliance", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/ra-qm-team/gdpr-audit-prep.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Gdpr Audit Prep</h1>
-    <p class="page-subtitle">GDPR audit-prep playbook: sprint to prepare for a supervisory authority inquiry, DPA audit, or internal review. Use when an audit is scheduled, when readiness gaps surface, or when ROPA (Records of Processing Activities) needs completion.</p>
+    <p class="page-subtitle">Scores GDPR audit readiness from a controls YAML and checks a ROPA against Article 30, quoting each gap with a concrete fix, plus 4/8/12-week sprint plans and a DPO playbook. Use when a supervisory authority inquiry, customer DPA audit or internal GDPR audit is 4-12 weeks away, when readiness gaps surface, or when the ROPA needs completing.</p>
     <div class="badge-bar"><span class="badge badge-domain">Compliance</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">gdpr</span><span class="tag">audit-prep</span><span class="tag">ropa</span><span class="tag">dpia</span><span class="tag">data-protection</span><span class="tag">dpo-engagement</span><span class="tag">eu-privacy</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Gdpr Audit Prep (Compliance domain).
 
-GDPR audit-prep playbook: sprint to prepare for a supervisory authority inquiry, DPA audit, or internal review. Use when an audit is scheduled, when readiness gaps surface, or when ROPA (Records of Processing Activities) needs completion.
+Scores GDPR audit readiness from a controls YAML and checks a ROPA against Article 30, quoting each gap with a concrete fix, plus 4/8/12-week sprint plans and a DPO playbook. Use when a supervisory authority inquiry, customer DPA audit or internal GDPR audit is 4-12 weeks away, when readiness gaps surface, or when the ROPA needs completing.
 
 Operational playbook for GDPR audit preparation — whether triggered by a Data Protection Authority (DPA) inquiry, customer-side DPA review, internal compliance audit, or annual self-assessment. When to use this skill vs. gdpr-dsgvo-expert: - **This skill**: audit imminent (4-12 weeks); need executio
 
@@ -423,7 +425,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Gdpr Audit Prep (Compliance domain).
 
-GDPR audit-prep playbook: sprint to prepare for a supervisory authority inquiry, DPA audit, or internal review. Use when an audit is scheduled, when readiness gaps surface, or when ROPA (Records of Processing Activities) needs completion.
+Scores GDPR audit readiness from a controls YAML and checks a ROPA against Article 30, quoting each gap with a concrete fix, plus 4/8/12-week sprint plans and a DPO playbook. Use when a supervisory authority inquiry, customer DPA audit or internal GDPR audit is 4-12 weeks away, when readiness gaps surface, or when the ROPA needs completing.
 
 Operational playbook for GDPR audit preparation — whether triggered by a Data Protection Authority (DPA) inquiry, customer-side DPA review, internal compliance audit, or annual self-assessment. When to use this skill vs. gdpr-dsgvo-expert: - **This skill**: audit imminent (4-12 weeks); need executio
 
@@ -591,10 +593,52 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick start
 
-1. **Run readiness score**: `python3 scripts/gdpr_readiness_score.py --config gdpr-controls.yaml`
-2. **Check ROPA completeness**: `python3 scripts/ropa_completeness_checker.py --ropa ropa.yaml`
-3. **Engage DPO**: Walk through findings with DPO; finalize sprint scope
-4. **Execute sprint** per [references/gdpr-pre-audit-checklist.md](references/gdpr-pre-audit-checklist.md)
+Run from the skill folder. The `assets/` samples run as written; replace them with your own files.
+
+```bash
+cd ra-qm-team/audit-prep/gdpr-audit-prep
+python3 scripts/gdpr_readiness_score.py --config assets/controls_flawed.yaml
+python3 scripts/ropa_completeness_checker.py --ropa assets/ropa_flawed.yaml
+python3 scripts/gdpr_readiness_score.py assets/controls_sound.yaml --format json
+```
+
+1. **Readiness score**: copy `assets/controls_sound.yaml`, set each control to `true` or `false`, run the first command on your copy.
+2. **ROPA completeness**: copy `assets/ropa_sound.yaml`, one entry per processing activity, run the second command on your copy.
+3. **Engage DPO**: walk through the findings and finalize sprint scope.
+4. **Execute sprint** per [references/gdpr-pre-audit-checklist.md](references/gdpr-pre-audit-checklist.md).
+
+Real output (`ropa_completeness_checker.py assets/ropa_flawed.yaml`, trimmed):
+
+```
+**Verdict**: FIX 18 issues across 2 of 2 activities
+
+| Activity | Fields present | Findings |
+| Wellness programme | 77% | 7 |
+| Website analytics | 15% | 11 |
+
+- **Wellness programme / transfer_mechanism**: `international_transfers: United States; transfer_mechanism: &lt;absent&gt;`
+  - Rule: Art. 30(1)(e) and Chapter V: a transfer needs a safeguard
+  - Fix: Add transfer_mechanism: adequacy | SCCs-2021 | BCRs, per recipient country.
+```
+
+## Input format
+
+Both tools take one YAML file as a positional argument or via `--config` / `--ropa`.
+
+- **Controls** (`gdpr_readiness_score.py`): top-level `areas:` mapping of area name to control name to `true` / `false`. A control left out counts as &quot;not reported&quot;, not as met. See `assets/controls_sound.yaml`.
+- **ROPA** (`ropa_completeness_checker.py`): top-level `activities:` list; each entry has `name`, `purpose`, `data_subjects`, `data_categories`, `recipients`, `international_transfers`, `transfer_mechanism`, `retention_period`, `security_measures`, `lawful_basis`, `dpia_reference`, `special_category_data_flag`, `controller_contact`, `dpo_contact`, `last_updated`. Lawful-basis names are normalised (`legitimate interest`, `legitimate-interests` and `legitimate_interests` are the same). See `assets/ropa_sound.yaml`.
+
+Options: `--format text|markdown|json` (`--json` is an alias), `--output FILE` to write the report.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: all controls met / ROPA complete |
+| 1 | Findings: gaps reported, each with the quoted input and a fix |
+| 2 | Unusable input (missing file, empty, wrong shape): one-line error, no traceback |
+
+Samples in `assets/`: `*_sound.yaml` exits 0, `*_flawed.yaml` exits 1, `*_malformed.yaml` exits 2. `assets/contract.json` lists every run, checked by `python3 scripts/skill_contract_check.py --skill ra-qm-team/audit-prep/gdpr-audit-prep`.
 
 ---
 
@@ -682,7 +726,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Gdpr Audit Prep&quot;**
-   - Description: &quot;GDPR audit-prep playbook: sprint to prepare for a supervisory authority inquiry, DPA audit, or internal review. Use when an audit is scheduled, when readiness gaps surface, or when ROPA (Records of Processing Activities) needs completion.&quot;
+   - Description: &quot;Scores GDPR audit readiness from a controls YAML and checks a ROPA against Article 30, quoting each gap with a concrete fix, plus 4/8/12-week sprint plans and a DPO playbook. Use when a supervisory authority inquiry, customer DPA audit or internal GDPR audit is 4-12 weeks away, when readiness gaps surface, or when the ROPA needs completing.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -835,10 +879,52 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick start
 
-1. **Run readiness score**: `python3 scripts/gdpr_readiness_score.py --config gdpr-controls.yaml`
-2. **Check ROPA completeness**: `python3 scripts/ropa_completeness_checker.py --ropa ropa.yaml`
-3. **Engage DPO**: Walk through findings with DPO; finalize sprint scope
-4. **Execute sprint** per [references/gdpr-pre-audit-checklist.md](references/gdpr-pre-audit-checklist.md)
+Run from the skill folder. The `assets/` samples run as written; replace them with your own files.
+
+```bash
+cd ra-qm-team/audit-prep/gdpr-audit-prep
+python3 scripts/gdpr_readiness_score.py --config assets/controls_flawed.yaml
+python3 scripts/ropa_completeness_checker.py --ropa assets/ropa_flawed.yaml
+python3 scripts/gdpr_readiness_score.py assets/controls_sound.yaml --format json
+```
+
+1. **Readiness score**: copy `assets/controls_sound.yaml`, set each control to `true` or `false`, run the first command on your copy.
+2. **ROPA completeness**: copy `assets/ropa_sound.yaml`, one entry per processing activity, run the second command on your copy.
+3. **Engage DPO**: walk through the findings and finalize sprint scope.
+4. **Execute sprint** per [references/gdpr-pre-audit-checklist.md](references/gdpr-pre-audit-checklist.md).
+
+Real output (`ropa_completeness_checker.py assets/ropa_flawed.yaml`, trimmed):
+
+```
+**Verdict**: FIX 18 issues across 2 of 2 activities
+
+| Activity | Fields present | Findings |
+| Wellness programme | 77% | 7 |
+| Website analytics | 15% | 11 |
+
+- **Wellness programme / transfer_mechanism**: `international_transfers: United States; transfer_mechanism: &lt;absent&gt;`
+  - Rule: Art. 30(1)(e) and Chapter V: a transfer needs a safeguard
+  - Fix: Add transfer_mechanism: adequacy | SCCs-2021 | BCRs, per recipient country.
+```
+
+## Input format
+
+Both tools take one YAML file as a positional argument or via `--config` / `--ropa`.
+
+- **Controls** (`gdpr_readiness_score.py`): top-level `areas:` mapping of area name to control name to `true` / `false`. A control left out counts as &quot;not reported&quot;, not as met. See `assets/controls_sound.yaml`.
+- **ROPA** (`ropa_completeness_checker.py`): top-level `activities:` list; each entry has `name`, `purpose`, `data_subjects`, `data_categories`, `recipients`, `international_transfers`, `transfer_mechanism`, `retention_period`, `security_measures`, `lawful_basis`, `dpia_reference`, `special_category_data_flag`, `controller_contact`, `dpo_contact`, `last_updated`. Lawful-basis names are normalised (`legitimate interest`, `legitimate-interests` and `legitimate_interests` are the same). See `assets/ropa_sound.yaml`.
+
+Options: `--format text|markdown|json` (`--json` is an alias), `--output FILE` to write the report.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: all controls met / ROPA complete |
+| 1 | Findings: gaps reported, each with the quoted input and a fix |
+| 2 | Unusable input (missing file, empty, wrong shape): one-line error, no traceback |
+
+Samples in `assets/`: `*_sound.yaml` exits 0, `*_flawed.yaml` exits 1, `*_malformed.yaml` exits 2. `assets/contract.json` lists every run, checked by `python3 scripts/skill_contract_check.py --skill ra-qm-team/audit-prep/gdpr-audit-prep`.
 
 ---
 
@@ -926,7 +1012,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Gdpr Audit Prep&quot;**
-   - Description: &quot;GDPR audit-prep playbook: sprint to prepare for a supervisory authority inquiry, DPA audit, or internal review. Use when an audit is scheduled, when readiness gaps surface, or when ROPA (Records of Processing Activities) needs completion.&quot;
+   - Description: &quot;Scores GDPR audit readiness from a controls YAML and checks a ROPA against Article 30, quoting each gap with a concrete fix, plus 4/8/12-week sprint plans and a DPO playbook. Use when a supervisory authority inquiry, customer DPA audit or internal GDPR audit is 4-12 weeks away, when readiness gaps surface, or when the ROPA needs completing.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -986,13 +1072,32 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python ra-qm-team/audit-prep/gdpr-audit-prep/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2>1. **Run readiness score**: `python3 scripts/gdpr_readiness_score.py --config gdpr-controls.yaml`
-2. **Check ROPA completeness**: `python3 scripts/ropa_completeness_checker.py --ropa ropa.yaml`
-3. **Engage DPO**: Walk through findings with DPO; finalize sprint scope
-4. **Execute sprint** per [references/gdpr-pre-audit-checklist.md](references/gdpr-pre-audit-checklist.md)
+  <h2>Quick Start</h2>Run from the skill folder. The `assets/` samples run as written; replace them with your own files.
 
----
-  <h2>Related Skills in Compliance</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/ai-act-readiness.html" class="skill-card" style="text-decoration:none"><h3>Ai Act Readiness</h3><p>EU AI Act readiness assessment and sprint playbook. Use when preparing for the high-risk AI...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/aims-audit.html" class="skill-card" style="text-decoration:none"><h3>Aims Audit</h3><p>ISO 42001 AI Management System (AIMS) audit-prep playbook. Use when an ISO 42001 certification...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/compliance-readiness.html" class="skill-card" style="text-decoration:none"><h3>Compliance Readiness</h3><p>Cross-framework compliance readiness orchestrator. Use when preparing for multi-framework...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/fda-qsr-audit-prep.html" class="skill-card" style="text-decoration:none"><h3>Fda Qsr Audit Prep</h3><p>FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/soc2-audit-prep.html" class="skill-card" style="text-decoration:none"><h3>Soc2 Audit Prep</h3><p>SOC 2 audit-prep playbook: the 4/8/12-week sprint to audit-ready for a Type I or Type II...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/capa-officer.html" class="skill-card" style="text-decoration:none"><h3>Capa Officer</h3><p>CAPA system management for medical device QMS, covering root cause analysis, corrective action...</p></a></div>
+<pre><code>cd ra-qm-team/audit-prep/gdpr-audit-prep
+python3 scripts/gdpr_readiness_score.py --config assets/controls_flawed.yaml
+python3 scripts/ropa_completeness_checker.py --ropa assets/ropa_flawed.yaml
+python3 scripts/gdpr_readiness_score.py assets/controls_sound.yaml --format json
+</code></pre>
+
+1. **Readiness score**: copy `assets/controls_sound.yaml`, set each control to `true` or `false`, run the first command on your copy.
+2. **ROPA completeness**: copy `assets/ropa_sound.yaml`, one entry per processing activity, run the second command on your copy.
+3. **Engage DPO**: walk through the findings and finalize sprint scope.
+4. **Execute sprint** per [references/gdpr-pre-audit-checklist.md](references/gdpr-pre-audit-checklist.md).
+
+Real output (`ropa_completeness_checker.py assets/ropa_flawed.yaml`, trimmed):
+
+<pre><code>**Verdict**: FIX 18 issues across 2 of 2 activities
+
+| Activity | Fields present | Findings |
+| Wellness programme | 77% | 7 |
+| Website analytics | 15% | 11 |
+
+- **Wellness programme / transfer_mechanism**: `international_transfers: United States; transfer_mechanism: &lt;absent&gt;`
+  - Rule: Art. 30(1)(e) and Chapter V: a transfer needs a safeguard
+  - Fix: Add transfer_mechanism: adequacy | SCCs-2021 | BCRs, per recipient country.
+</code></pre>
+  <h2>Related Skills in Compliance</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/ai-act-readiness.html" class="skill-card" style="text-decoration:none"><h3>Ai Act Readiness</h3><p>Checks a declared EU AI Act readiness file article by article (high-risk Arts. 4, 9-17, 72-73)...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/aims-audit.html" class="skill-card" style="text-decoration:none"><h3>Aims Audit</h3><p>ISO 42001 AI Management System (AIMS) audit-prep playbook with two checkers: a controls-YAML...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/compliance-readiness.html" class="skill-card" style="text-decoration:none"><h3>Compliance Readiness</h3><p>Cross-framework compliance readiness: scores readiness from a controls YAML you fill in, finds...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/fda-qsr-audit-prep.html" class="skill-card" style="text-decoration:none"><h3>Fda Qsr Audit Prep</h3><p>FDA Quality System Regulation (21 CFR 820 / QMSR) audit-prep playbook for medical devices, with...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/soc2-audit-prep.html" class="skill-card" style="text-decoration:none"><h3>Soc2 Audit Prep</h3><p>SOC 2 audit-prep playbook plus two checkers: score a controls file per Trust Services Criterion...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/ra-qm-team/capa-officer.html" class="skill-card" style="text-decoration:none"><h3>Capa Officer</h3><p>CAPA system management for medical device QMS: root cause analysis, corrective action planning,...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/ra-qm-team/audit-prep/gdpr-audit-prep/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

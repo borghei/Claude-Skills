@@ -1,315 +1,204 @@
 #!/usr/bin/env python3
 """
-event_taxonomy_auditor.py — Audit a product event taxonomy for naming
-consistency, PII risk, duplication, gaps, undocumented events, and
-schema discipline.
+event_taxonomy_auditor.py - audit an analytics event inventory.
 
-Reads a JSON of events with properties; produces issue list + remediation
-backlog.
+Checks naming consistency, PII risk in property names, duplicate events,
+missing documentation, gaps against expected events, and critical events fired
+only client-side. Each finding quotes the event or property and gives a fix.
+PII detection matches whole words in property names (email, phone, ssn, ...);
+it can miss personal data stored under neutral names. Rules are internal
+heuristics.
 
-Stdlib only. JSON or markdown output.
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 
 Usage:
-    python3 event_taxonomy_auditor.py --input event_inventory.json
-    python3 event_taxonomy_auditor.py --input event_inventory.json --format markdown
+    python3 event_taxonomy_auditor.py assets/sample_events.json
+    python3 event_taxonomy_auditor.py --input event_inventory.json --format json
 
 Input schema:
 {
-  "as_of": "2026-05-27",
-  "expected_naming_convention": "snake_case_object_action",   # informational
-  "events": [
-      {
-          "name": "message_sent",
-          "category": "core_action",        # lifecycle|core_action|engagement|system|other
-          "owner": "Messaging team",
-          "documented": true,
-          "fired_from": ["server"],         # client, server
-          "usage_per_day_p50": 250000,
-          "properties": [
-              {"name": "user_id", "type": "string", "pii_tier": "internal"},
-              {"name": "message_length", "type": "int", "pii_tier": "public"},
-              {"name": "channel_type", "type": "string", "pii_tier": "public"}
-          ]
-      }
-  ],
-  "expected_events": ["message_sent","user_signed_up","subscription_started"]
+  "as_of": "2026-05-27", "expected_naming_convention": "snake_case",
+  "events": [{"name": "message_sent", "category": "core_action", "owner": "Messaging",
+              "documented": true, "fired_from": ["server"],
+              "properties": [{"name": "user_id", "type": "string", "pii_tier": "internal"}]}],
+  "expected_events": ["message_sent", "user_signed_up"]
 }
+pii_tier is one of public|internal|confidential|restricted.
 """
-
 from __future__ import annotations
 
 import argparse
-import json
 import re
-import sys
-from collections import Counter, defaultdict
-from dataclasses import dataclass, field
-from pathlib import Path
+from collections import Counter
 from typing import Any
 
+import common
+from common import Unusable, finding
 
-SNAKE_CASE = re.compile(r"^[a-z][a-z0-9_]*[a-z0-9]$")
-CAMEL_CASE = re.compile(r"^[a-z][a-zA-Z0-9]*$")
-HAS_UPPER = re.compile(r"[A-Z]")
-HAS_DASH = re.compile(r"-")
-HAS_SPACE = re.compile(r"\s")
-
-PII_RISK_KEYWORDS = {
-    "email": "high", "phone": "high", "ssn": "critical", "address": "high",
-    "credit": "high", "card": "high", "password": "critical", "secret": "critical",
-    "name": "medium", "ip": "medium", "ip_address": "medium",
-    "search_query": "medium", "free_text": "medium", "message_content": "medium",
-    "first_name": "high", "last_name": "high",
-}
-
-
-@dataclass
-class Issue:
-    severity: str
-    event: str
-    issue_type: str
-    message: str
+SNAKE = re.compile(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$")
+PII_WORDS = {"email": "high", "phone": "high", "ssn": "critical", "address": "high", "password": "critical",
+             "secret": "critical", "token": "high", "passport": "critical", "dob": "high", "birthday": "high",
+             "firstname": "high", "lastname": "high", "fullname": "high", "ip": "medium", "ipaddress": "medium",
+             "query": "medium", "iban": "high", "creditcard": "critical", "cardnumber": "critical"}
+PII_PAIRS = {("first", "name"): "high", ("last", "name"): "high", ("full", "name"): "high", ("credit", "card"): "critical",
+             ("card", "number"): "critical", ("ip", "address"): "medium", ("search", "query"): "medium",
+             ("free", "text"): "medium", ("message", "content"): "medium", ("date", "birth"): "high",
+             ("user", "name"): "medium", ("display", "name"): "medium"}
+TIERS = {"public", "internal", "confidential", "restricted"}
 
 
-def detect_naming_issues(events: list[dict[str, Any]]) -> tuple[list[Issue], str]:
-    issues: list[Issue] = []
-    naming_styles: Counter[str] = Counter()
-    for e in events:
-        name = e.get("name", "")
-        if HAS_SPACE.search(name):
-            issues.append(Issue("fail", name, "naming", "contains whitespace"))
-            naming_styles["invalid"] += 1
-        elif HAS_DASH.search(name):
-            issues.append(Issue("warn", name, "naming", "uses dash (prefer snake_case)"))
-            naming_styles["kebab-case"] += 1
-        elif SNAKE_CASE.match(name):
-            naming_styles["snake_case"] += 1
-        elif CAMEL_CASE.match(name) and HAS_UPPER.search(name):
-            issues.append(Issue("warn", name, "naming", "camelCase (prefer snake_case)"))
-            naming_styles["camelCase"] += 1
+def words(name: str) -> list[str]:
+    name = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name)
+    return [w for w in re.split(r"[^A-Za-z0-9]+", name.lower()) if w]
+
+
+def snake(name: str) -> str:
+    return "_".join(words(name))
+
+
+def pii_risk(pname: str) -> tuple[str, str] | None:
+    w = words(pname)
+    for a, b in zip(w, w[1:]):
+        if (a, b) in PII_PAIRS:
+            return a + " " + b, PII_PAIRS[(a, b)]
+    for x in w:
+        if x in PII_WORDS:
+            return x, PII_WORDS[x]
+    return None
+
+
+def analyze(state: Any) -> dict[str, Any]:
+    if not isinstance(state, dict) or not isinstance(state.get("events"), list) or not state["events"]:
+        raise Unusable("need a JSON object with a non-empty 'events' list")
+    f: list[dict[str, str]] = []
+    events: list[dict[str, Any]] = []
+    for i, e in enumerate(state["events"]):
+        if not isinstance(e, dict) or not isinstance(e.get("name"), str) or not e["name"].strip():
+            f.append(finding("fail", f"events[{i}]", repr(e)[:60], "event has no name", "give every event a unique snake_case name"))
         else:
-            issues.append(Issue("warn", name, "naming", "unclear naming convention"))
-            naming_styles["unknown"] += 1
-
-    # If multiple naming styles in use, that's an issue
-    used_styles = [k for k, v in naming_styles.items() if v > 0 and k != "invalid"]
-    if len(used_styles) > 1:
-        issues.append(Issue("warn", "(taxonomy)", "naming",
-                          f"multiple naming styles in use: {', '.join(used_styles)}"))
-
-    dominant = naming_styles.most_common(1)[0][0] if naming_styles else "unknown"
-    return issues, dominant
-
-
-def detect_pii_issues(events: list[dict[str, Any]]) -> list[Issue]:
-    issues: list[Issue] = []
+            events.append(e)
+    if not events:
+        raise Unusable("no event has a usable 'name'")
+    props_read = 0
+    styles: Counter[str] = Counter()
     for e in events:
-        name = e.get("name", "")
-        props = e.get("properties", []) or []
-        for p in props:
-            pname = (p.get("name") or "").lower()
-            tier = (p.get("pii_tier") or "").lower()
-            for kw, risk in PII_RISK_KEYWORDS.items():
-                if kw in pname and tier in ("public", "internal", ""):
-                    issues.append(Issue("fail" if risk == "critical" else "warn",
-                                       name, "pii",
-                                       f"property '{p.get('name')}' looks like {risk}-risk PII; "
-                                       f"current tier '{tier or 'unset'}'"))
-                    break
-            if tier == "restricted":
-                issues.append(Issue("fail", name, "pii",
-                                  f"property '{p.get('name')}' marked Restricted "
-                                  "— consider whether it should be in analytics at all"))
-    return issues
-
-
-def detect_documentation_issues(events: list[dict[str, Any]]) -> list[Issue]:
-    issues: list[Issue] = []
-    for e in events:
-        name = e.get("name", "")
-        if not e.get("documented"):
-            issues.append(Issue("warn", name, "documentation",
-                              "event not marked documented"))
+        n = e["name"]
+        if re.search(r"\s", n):
+            style = "invalid"
+            f.append(finding("fail", f"event '{n}'", "contains whitespace", "event names must not contain spaces", f"rename to '{snake(n)}'"))
+        elif SNAKE.match(n):
+            style = "snake_case"
+        elif "-" in n:
+            style = "kebab-case"
+            f.append(finding("warn", f"event '{n}'", "uses dashes", "one naming style (snake_case)", f"rename to '{snake(n)}'"))
+        elif re.match(r"^[a-z][a-zA-Z0-9]*$", n) and re.search(r"[A-Z]", n):
+            style = "camelCase"
+            f.append(finding("warn", f"event '{n}'", "camelCase", "one naming style (snake_case)", f"rename to '{snake(n)}'"))
+        elif re.match(r"^[A-Z]", n):
+            style = "PascalCase"
+            f.append(finding("warn", f"event '{n}'", "starts with a capital", "one naming style (snake_case)", f"rename to '{snake(n)}'"))
+        else:
+            style = "other"
+            f.append(finding("warn", f"event '{n}'", "unrecognised naming pattern", "one naming style (snake_case)", f"rename to '{snake(n)}'"))
+        styles[style] += 1
+        if e.get("documented") is not True:
+            f.append(finding("warn", f"event '{n}'", f"documented={e.get('documented')!r}", "every event needs documentation",
+                             f"add '{n}' to the tracking plan with trigger, owner and properties and set documented: true"))
         if not e.get("owner"):
-            issues.append(Issue("warn", name, "documentation",
-                              "no owner assigned"))
-        if not e.get("category"):
-            issues.append(Issue("info", name, "documentation",
-                              "no category assigned"))
-        props = e.get("properties", []) or []
-        if not props:
-            issues.append(Issue("info", name, "documentation",
-                              "no properties documented"))
+            f.append(finding("warn", f"event '{n}'", "no owner", "every event needs an owner", "assign the team that ships and maintains it"))
+        props = e.get("properties") or []
+        if not isinstance(props, list):
+            f.append(finding("fail", f"event '{n}'", f"properties={props!r}"[:60], "properties must be a list", "use [{name, type, pii_tier}]"))
+            props = []
         for p in props:
-            if not p.get("type"):
-                issues.append(Issue("warn", name, "documentation",
-                                  f"property '{p.get('name','(unnamed)')}' has no type"))
-            if not p.get("pii_tier"):
-                issues.append(Issue("warn", name, "documentation",
-                                  f"property '{p.get('name','(unnamed)')}' has no PII tier"))
-    return issues
-
-
-def detect_duplication(events: list[dict[str, Any]]) -> list[Issue]:
-    issues: list[Issue] = []
-    name_counts = Counter(e.get("name", "") for e in events)
-    for name, count in name_counts.items():
-        if count > 1:
-            issues.append(Issue("fail", name, "duplication",
-                              f"event name appears {count} times"))
-
-    # Find near-duplicates (similar names)
-    names = [e.get("name", "") for e in events]
-    seen_pairs = set()
-    for i, n1 in enumerate(names):
-        n1_norm = n1.replace("_", "")
-        for n2 in names[i+1:]:
-            n2_norm = n2.replace("_", "")
-            if n1 == n2 or (n1, n2) in seen_pairs or (n2, n1) in seen_pairs:
+            if not isinstance(p, dict) or not isinstance(p.get("name"), str):
+                f.append(finding("fail", f"event '{n}'", repr(p)[:60], "property has no name", "give it a name"))
                 continue
-            if n1_norm == n2_norm:
-                issues.append(Issue("warn", f"{n1}/{n2}", "duplication",
-                                  "events differ only in underscores; likely duplicates"))
-                seen_pairs.add((n1, n2))
-            # Action variants like sent/sending/send
-            base1 = n1.split("_")[0] if "_" in n1 else n1
-            base2 = n2.split("_")[0] if "_" in n2 else n2
-            if (base1 == base2 and n1 != n2
-                and any(t in n1 for t in ["_sent","_sending","_send"])
-                and any(t in n2 for t in ["_sent","_sending","_send"])):
-                issues.append(Issue("warn", f"{n1}/{n2}", "duplication",
-                                  "tense variation: pick one of past/imperative/present-continuous"))
-                seen_pairs.add((n1, n2))
-    return issues
+            props_read += 1
+            pn, tier = p["name"], str(p.get("pii_tier") or "").lower()
+            if not p.get("type"):
+                f.append(finding("warn", f"event '{n}' property '{pn}'", "no type", "every property needs a type", "declare string/int/bool/timestamp"))
+            if not tier:
+                f.append(finding("warn", f"event '{n}' property '{pn}'", "no pii_tier", "every property needs a PII tier",
+                                 "set pii_tier to public, internal, confidential or restricted"))
+            elif tier not in TIERS:
+                f.append(finding("warn", f"event '{n}' property '{pn}'", f"pii_tier '{tier}'", "unknown tier",
+                                 "use public, internal, confidential or restricted"))
+            hit = pii_risk(pn)
+            if hit and tier in ("public", "internal", ""):
+                f.append(finding("fail" if hit[1] == "critical" else "warn", f"event '{n}' property '{pn}'",
+                                 f"'{hit[0]}' looks like {hit[1]}-risk personal data, tier is '{tier or 'unset'}'",
+                                 "personal data must carry a confidential or restricted tier",
+                                 f"drop '{pn}' from the event or hash/tokenise it and set pii_tier to confidential"))
+            if tier == "restricted":
+                f.append(finding("fail", f"event '{n}' property '{pn}'", "tier restricted", "restricted data should not be in analytics",
+                                 f"remove '{pn}' from the event payload; join it server-side if needed"))
+        cat = str(e.get("category") or "").lower()
+        src = [str(x).lower() for x in (e.get("fired_from") or [])] if isinstance(e.get("fired_from") or [], list) else []
+        if cat in ("lifecycle", "core_action") and src and "server" not in src:
+            f.append(finding("warn", f"event '{n}'", f"{cat} event fired from {src} only", "critical events lost to ad blockers and network drops",
+                             f"also fire '{n}' from the server"))
+    used = [k for k in styles if k != "invalid"]
+    if len(used) > 1:
+        f.append(finding("warn", "taxonomy", "mixed naming styles: " + ", ".join(f"{k} x{v}" for k, v in styles.items()),
+                         "one naming style across the taxonomy", "migrate all event names to snake_case"))
+    names = [e["name"] for e in events]
+    for n, c in Counter(names).items():
+        if c > 1:
+            f.append(finding("fail", f"event '{n}'", f"listed {c} times", "event names must be unique", "merge the entries or rename one"))
+    uniq = sorted(set(names))
+    for i, a in enumerate(uniq):
+        for b in uniq[i + 1:]:
+            if snake(a).replace("_", "") == snake(b).replace("_", ""):
+                f.append(finding("warn", f"events '{a}' / '{b}'", "differ only in case or separators", "likely duplicates",
+                                 f"keep one (suggest '{snake(a)}') and migrate the other"))
+    tense = ("_sent", "_sending", "_send")
+    for i, a in enumerate(uniq):
+        for b in uniq[i + 1:]:
+            if a.split("_")[0] == b.split("_")[0] and any(t in a for t in tense) and any(t in b for t in tense) \
+                    and snake(a).replace("_", "") != snake(b).replace("_", ""):
+                f.append(finding("warn", f"events '{a}' / '{b}'", "same object, different tense", "one tense (past) for events",
+                                 "keep the past-tense name and migrate the other"))
+    expected = state.get("expected_events") or []
+    if isinstance(expected, list):
+        for x in expected:
+            if x not in names:
+                f.append(finding("warn", f"expected event '{x}'", "missing from inventory", "expected events must exist",
+                                 f"instrument '{x}' or remove it from expected_events"))
+    return {"as_of": str(state.get("as_of", "")), "events": len(events), "properties": props_read,
+            "dominant_style": styles.most_common(1)[0][0], "findings": f}
 
 
-def detect_gaps(events: list[dict[str, Any]], expected: list[str]) -> list[Issue]:
-    if not expected:
-        return []
-    actual = {e.get("name", "") for e in events}
-    issues: list[Issue] = []
-    for exp in expected:
-        if exp not in actual:
-            issues.append(Issue("warn", exp, "gap",
-                              "expected event missing from inventory"))
-    return issues
-
-
-def detect_client_only_critical(events: list[dict[str, Any]]) -> list[Issue]:
-    issues: list[Issue] = []
-    critical_categories = {"lifecycle", "core_action"}
-    for e in events:
-        cat = (e.get("category") or "").lower()
-        sources = [s.lower() for s in (e.get("fired_from") or [])]
-        if cat in critical_categories and sources and "server" not in sources:
-            issues.append(Issue("warn", e.get("name", ""), "fragility",
-                              f"{cat} event fired only client-side — vulnerable to ad blockers / network"))
-    return issues
-
-
-def analyze(state: dict[str, Any]) -> dict[str, Any]:
-    events = state.get("events", []) or []
-    expected = state.get("expected_events", []) or []
-
-    naming_issues, dominant_naming = detect_naming_issues(events)
-    pii_issues = detect_pii_issues(events)
-    doc_issues = detect_documentation_issues(events)
-    dup_issues = detect_duplication(events)
-    gap_issues = detect_gaps(events, expected)
-    fragility_issues = detect_client_only_critical(events)
-
-    all_issues = (naming_issues + pii_issues + doc_issues +
-                  dup_issues + gap_issues + fragility_issues)
-
-    sev_counts = Counter(i.severity for i in all_issues)
-
-    type_counts: dict[str, int] = defaultdict(int)
-    for i in all_issues:
-        type_counts[i.issue_type] += 1
-
-    return {
-        "as_of": state.get("as_of", ""),
-        "event_count": len(events),
-        "dominant_naming_style": dominant_naming,
-        "expected_naming_convention": state.get("expected_naming_convention", ""),
-        "severity_summary": dict(sev_counts),
-        "issue_type_summary": dict(type_counts),
-        "issues": [
-            {
-                "severity": i.severity, "event": i.event,
-                "issue_type": i.issue_type, "message": i.message,
-            }
-            for i in all_issues
-        ],
-    }
-
-
-def render_markdown(report: dict[str, Any]) -> str:
-    lines = []
-    lines.append("# Event Taxonomy Audit")
-    lines.append(f"_as of {report['as_of']}_\n")
-    lines.append("## Summary")
-    lines.append(f"- Events audited: {report['event_count']}")
-    lines.append(f"- Dominant naming style: {report['dominant_naming_style']}")
-    if report['expected_naming_convention']:
-        lines.append(f"- Expected convention: {report['expected_naming_convention']}")
-    sev = report["severity_summary"]
-    lines.append(f"- Severity: fail {sev.get('fail',0)} | warn {sev.get('warn',0)} | info {sev.get('info',0)}\n")
-    types = report["issue_type_summary"]
-    if types:
-        lines.append("## Issue types")
-        lines.append("| Type | Count |")
-        lines.append("|------|-------|")
-        for k, v in sorted(types.items(), key=lambda x: -x[1]):
-            lines.append(f"| {k} | {v} |")
-        lines.append("")
-    severity_order = {"fail": 0, "warn": 1, "info": 2}
-    sorted_issues = sorted(report["issues"],
-                          key=lambda i: (severity_order.get(i["severity"], 9), i["issue_type"]))
-    lines.append("## Issues")
-    if not sorted_issues:
-        lines.append("_No issues detected._")
-    else:
-        lines.append("| Severity | Type | Event | Message |")
-        lines.append("|----------|------|-------|---------|")
-        for i in sorted_issues:
-            lines.append(f"| {i['severity']} | {i['issue_type']} | {i['event']} | {i['message']} |")
-    return "\n".join(lines)
-
-
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Audit an event taxonomy for naming, PII, gaps, duplication",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--input", required=True, help="JSON event inventory")
-    p.add_argument("--format", choices=["json", "markdown"], default="json")
-    p.add_argument("--output", help="Write to file instead of stdout")
-    return p.parse_args()
+def backlog(f: list[dict[str, str]]) -> str:
+    order = {"fail": 0, "warn": 1, "info": 2}
+    rows = ["| # | Severity | Where | Fix | Owner |", "|---|---|---|---|---|"]
+    for i, x in enumerate(sorted(f, key=lambda x: order.get(x["severity"], 9)), 1):
+        rows.append(f"| {i} | {x['severity']} | {x['where']} | {x['fix']} |  |")
+    return "\n".join(rows)
 
 
 def main() -> int:
-    args = parse_args()
-    try:
-        state = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    except OSError as e:
-        print(f"error: cannot read input: {e}", file=sys.stderr)
-        return 2
-    except json.JSONDecodeError as e:
-        print(f"error: invalid JSON: {e}", file=sys.stderr)
-        return 2
-
-    report = analyze(state)
-    out = render_markdown(report) if args.format == "markdown" else json.dumps(report, indent=2)
-
-    if args.output:
-        Path(args.output).write_text(out, encoding="utf-8")
-        print(f"wrote {args.output}", file=sys.stderr)
-    else:
-        print(out)
-    return 0
+    ap = common.build_parser("Audit an analytics event taxonomy", __doc__)
+    args: argparse.Namespace = ap.parse_args()
+    r = analyze(common.load_json(args))
+    f = r["findings"]
+    verdict, code = common.verdict_line(f)
+    top = Counter(x["rule"] for x in f if x["severity"] == "fail") or Counter(x["rule"] for x in f if x["severity"] == "warn")
+    actions = []
+    for rule, _ in top.most_common(3):
+        x = next(i for i in f if i["rule"] == rule)
+        actions.append(f"{x['fix']} (rule: {rule}; {sum(1 for i in f if i['rule'] == rule)} occurrence(s))")
+    report = {"verdict": verdict, "read": {"events": r["events"], "properties": r["properties"], "dominant_style": r["dominant_style"]},
+              "findings": f, "next_actions": actions, "artifact_markdown": backlog(f)}
+    lines = [f"Event taxonomy audit {r['as_of']}".rstrip(),
+             f"Read: {r['events']} events, {r['properties']} properties, dominant style {r['dominant_style']}", ""]
+    lines += common.findings_text(f) or ["No findings."]
+    if actions:
+        lines += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(actions, 1)]
+    lines += ["", "Remediation backlog:", backlog(f), "", verdict]
+    common.emit(args, report, "\n".join(lines))
+    return code
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    common.run(main)

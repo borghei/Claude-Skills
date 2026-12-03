@@ -2,18 +2,20 @@
 """
 Tweet Performance Analyzer
 
-Analyzes tweet performance patterns from exported X/Twitter analytics data.
-Identifies top-performing content types, optimal posting times, engagement
-patterns, and actionable content insights.
+Reads an exported X/Twitter analytics CSV and reports which of YOUR tweets
+under-performed against YOUR own median, which habits correlate with lower
+engagement, and when your engagement is best. Nothing is compared to an
+outside benchmark.
 
-Expected CSV columns: tweet_id, text, created_at, impressions, engagements,
-  likes, retweets, replies, type, has_media
+Columns (aliases in brackets): text [content], impressions, and either
+engagements or likes+retweets+replies. Optional: created_at [date], type,
+has_media, tweet_id. Lines starting with '#' are ignored.
+
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 
 Usage:
-    python tweet_analyzer.py tweets.csv
-    python tweet_analyzer.py tweets.csv --format json
-    python tweet_analyzer.py tweets.csv --min-impressions 500
-    python tweet_analyzer.py tweets.csv --top 20
+    python3 tweet_analyzer.py tweets.csv
+    python3 tweet_analyzer.py tweets.csv --format json --top 5
 """
 
 import argparse
@@ -22,355 +24,298 @@ import json
 import re
 import statistics
 import sys
-from collections import Counter, defaultdict
+from collections import defaultdict
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
+
+MIN_ROWS = 5            # heuristic: fewer tweets cannot show a pattern
+MIN_GROUP = 5           # heuristic: min tweets on each side of a comparison
+UNDER_RATIO = 0.5       # heuristic: finding when engagement rate < 50% of own median
+DRAG_LIFT = -25.0       # heuristic: pattern flagged when lift <= -25%
+URL_RE = re.compile(r"https?://\S+")
+MEDIA_TYPES = {"image", "video", "gif", "photo"}
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
-def parse_datetime(dt_str: str) -> Optional[datetime]:
-    """Parse datetime from common formats."""
-    if not dt_str or dt_str.strip() == "":
-        return None
-    for fmt in (
-        "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M",
-        "%m/%d/%Y %H:%M", "%Y-%m-%dT%H:%M:%SZ",
-    ):
+class InputError(Exception):
+    pass
+
+
+def parse_datetime(s: str):
+    """Return (datetime or None, has_time_of_day)."""
+    s = (s or "").strip()
+    if not s:
+        return None, False
+    for fmt, has_time in (("%Y-%m-%d %H:%M:%S", True), ("%Y-%m-%dT%H:%M:%S", True),
+                          ("%Y-%m-%d %H:%M", True), ("%m/%d/%Y %H:%M", True),
+                          ("%Y-%m-%dT%H:%M:%SZ", True), ("%Y-%m-%d", False),
+                          ("%m/%d/%Y", False)):
         try:
-            return datetime.strptime(dt_str.strip(), fmt)
+            return datetime.strptime(s, fmt), has_time
         except ValueError:
             continue
-    return None
+    return None, False
 
 
-def safe_int(val: str, default: int = 0) -> int:
+def to_int(v) -> Optional[int]:
     try:
-        return int(val)
+        return int(float(str(v).replace(",", "").strip()))
     except (ValueError, TypeError):
-        return default
+        return None
 
 
-def safe_float(val: str, default: float = 0.0) -> float:
+def load_tweets(path: str) -> Dict[str, Any]:
     try:
-        return float(val)
-    except (ValueError, TypeError):
-        return default
+        with open(path, "r", newline="", encoding="utf-8") as f:
+            lines = [ln for ln in f if ln.strip() and not ln.lstrip().startswith("#")]
+    except FileNotFoundError:
+        raise InputError(f"file not found: {path}")
+    except (UnicodeDecodeError, OSError) as e:
+        raise InputError(f"cannot read {path}: {e}")
+    if not lines:
+        raise InputError("file is empty")
+    reader = csv.DictReader(lines)
+    cols = [c.strip().lower() for c in (reader.fieldnames or [])]
+    reader.fieldnames = cols
+    text_col = "text" if "text" in cols else ("content" if "content" in cols else None)
+    date_col = "created_at" if "created_at" in cols else ("date" if "date" in cols else None)
+    has_eng = "engagements" in cols
+    has_parts = any(c in cols for c in ("likes", "retweets", "replies"))
+    missing = []
+    if not text_col:
+        missing.append("text (or content)")
+    if "impressions" not in cols:
+        missing.append("impressions")
+    if not has_eng and not has_parts:
+        missing.append("engagements (or likes/retweets/replies)")
+    if missing:
+        raise InputError("missing required column(s): " + ", ".join(missing)
+                         + f"; found: {', '.join(cols)}")
 
-
-def load_tweets(filepath: str) -> List[Dict[str, Any]]:
-    """Load tweet data from CSV."""
-    tweets = []
-    with open(filepath, "r", newline="", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            dt = parse_datetime(row.get("created_at", ""))
-            impressions = safe_int(row.get("impressions", "0"))
-            engagements = safe_int(row.get("engagements", "0"))
-            likes = safe_int(row.get("likes", "0"))
-            retweets = safe_int(row.get("retweets", "0"))
-            replies = safe_int(row.get("replies", "0"))
-
-            eng_rate = (engagements / impressions * 100) if impressions > 0 else 0
-
-            tweet = {
-                "tweet_id": row.get("tweet_id", "").strip(),
-                "text": row.get("text", "").strip(),
-                "created_at": dt,
-                "impressions": impressions,
-                "engagements": engagements,
-                "likes": likes,
-                "retweets": retweets,
-                "replies": replies,
-                "engagement_rate": round(eng_rate, 2),
-                "type": row.get("type", "single").strip().lower(),
-                "has_media": row.get("has_media", "").strip().lower() in ("yes", "true", "1"),
-                "hour": dt.hour if dt else None,
-                "day_of_week": dt.strftime("%A") if dt else None,
-            }
-            tweets.append(tweet)
-    return tweets
-
-
-def analyze_overall(tweets: List[Dict]) -> Dict[str, Any]:
-    """Calculate overall performance metrics."""
-    impressions = [t["impressions"] for t in tweets]
-    eng_rates = [t["engagement_rate"] for t in tweets]
-    likes = [t["likes"] for t in tweets]
-    retweets = [t["retweets"] for t in tweets]
-    replies = [t["replies"] for t in tweets]
-
-    return {
-        "total_tweets": len(tweets),
-        "total_impressions": sum(impressions),
-        "avg_impressions": round(statistics.mean(impressions), 0) if impressions else 0,
-        "median_impressions": round(statistics.median(impressions), 0) if impressions else 0,
-        "avg_engagement_rate": round(statistics.mean(eng_rates), 2) if eng_rates else 0,
-        "median_engagement_rate": round(statistics.median(eng_rates), 2) if eng_rates else 0,
-        "avg_likes": round(statistics.mean(likes), 1) if likes else 0,
-        "avg_retweets": round(statistics.mean(retweets), 1) if retweets else 0,
-        "avg_replies": round(statistics.mean(replies), 1) if replies else 0,
-        "total_likes": sum(likes),
-        "total_retweets": sum(retweets),
-        "total_replies": sum(replies),
-    }
-
-
-def analyze_by_type(tweets: List[Dict]) -> Dict[str, Any]:
-    """Analyze performance by tweet type."""
-    type_groups = defaultdict(list)
-    for t in tweets:
-        type_groups[t["type"]].append(t)
-
-    result = {}
-    for tweet_type, group in sorted(type_groups.items()):
-        eng_rates = [t["engagement_rate"] for t in group]
-        impressions = [t["impressions"] for t in group]
-        result[tweet_type] = {
-            "count": len(group),
-            "avg_engagement_rate": round(statistics.mean(eng_rates), 2),
-            "avg_impressions": round(statistics.mean(impressions), 0),
-            "total_impressions": sum(impressions),
-        }
-    return result
-
-
-def analyze_by_media(tweets: List[Dict]) -> Dict[str, Any]:
-    """Analyze performance by media presence."""
-    with_media = [t for t in tweets if t["has_media"]]
-    without_media = [t for t in tweets if not t["has_media"]]
-
-    def stats(group):
-        if not group:
-            return {"count": 0, "avg_engagement_rate": 0, "avg_impressions": 0}
-        eng = [t["engagement_rate"] for t in group]
-        imp = [t["impressions"] for t in group]
-        return {
-            "count": len(group),
-            "avg_engagement_rate": round(statistics.mean(eng), 2),
-            "avg_impressions": round(statistics.mean(imp), 0),
-        }
-
-    return {"with_media": stats(with_media), "without_media": stats(without_media)}
-
-
-def analyze_posting_times(tweets: List[Dict]) -> Dict[str, Any]:
-    """Analyze performance by posting time."""
-    hour_groups = defaultdict(list)
-    day_groups = defaultdict(list)
-
-    for t in tweets:
-        if t["hour"] is not None:
-            hour_groups[t["hour"]].append(t["engagement_rate"])
-        if t["day_of_week"]:
-            day_groups[t["day_of_week"]].append(t["engagement_rate"])
-
-    # Best hours
-    hour_stats = {}
-    for hour, rates in sorted(hour_groups.items()):
-        hour_stats[f"{hour:02d}:00"] = {
-            "count": len(rates),
-            "avg_engagement_rate": round(statistics.mean(rates), 2),
-        }
-
-    # Best days
-    day_order = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-    day_stats = {}
-    for day in day_order:
-        if day in day_groups:
-            rates = day_groups[day]
-            day_stats[day] = {
-                "count": len(rates),
-                "avg_engagement_rate": round(statistics.mean(rates), 2),
-            }
-
-    # Find best posting windows
-    best_hours = sorted(hour_stats.items(), key=lambda x: x[1]["avg_engagement_rate"], reverse=True)[:5]
-    best_days = sorted(day_stats.items(), key=lambda x: x[1]["avg_engagement_rate"], reverse=True)[:3]
-
-    return {
-        "by_hour": hour_stats,
-        "by_day": day_stats,
-        "best_hours": [{"hour": h, "avg_eng_rate": s["avg_engagement_rate"], "tweets": s["count"]}
-                       for h, s in best_hours],
-        "best_days": [{"day": d, "avg_eng_rate": s["avg_engagement_rate"], "tweets": s["count"]}
-                      for d, s in best_days],
-    }
-
-
-def analyze_text_patterns(tweets: List[Dict]) -> Dict[str, Any]:
-    """Analyze text content patterns correlated with performance."""
-    patterns = {
-        "has_question": {"pattern": r"\?", "with": [], "without": []},
-        "has_number": {"pattern": r"\d+", "with": [], "without": []},
-        "has_emoji": {"pattern": r"[\U0001F600-\U0001F9FF]", "with": [], "without": []},
-        "starts_with_hook": {"pattern": r"^(Here's|I just|Most people|The secret|Why do|How to|What if)",
-                             "with": [], "without": []},
-        "has_thread_marker": {"pattern": r"(thread|🧵|\d+/)", "with": [], "without": []},
-    }
-
-    for t in tweets:
-        text = t["text"]
-        eng = t["engagement_rate"]
-        for key, p in patterns.items():
-            if re.search(p["pattern"], text, re.IGNORECASE):
-                p["with"].append(eng)
-            else:
-                p["without"].append(eng)
-
-    results = {}
-    for key, p in patterns.items():
-        with_avg = round(statistics.mean(p["with"]), 2) if p["with"] else 0
-        without_avg = round(statistics.mean(p["without"]), 2) if p["without"] else 0
-        lift = ((with_avg - without_avg) / without_avg * 100) if without_avg > 0 else 0
-        results[key] = {
-            "with_count": len(p["with"]),
-            "without_count": len(p["without"]),
-            "with_avg_engagement": with_avg,
-            "without_avg_engagement": without_avg,
-            "lift_pct": round(lift, 1),
-        }
-
-    # Tweet length analysis
-    length_buckets = {"short (<100)": [], "medium (100-200)": [], "long (200-280)": []}
-    for t in tweets:
-        text_len = len(t["text"])
-        eng = t["engagement_rate"]
-        if text_len < 100:
-            length_buckets["short (<100)"].append(eng)
-        elif text_len < 200:
-            length_buckets["medium (100-200)"].append(eng)
+    tweets, skipped = [], 0
+    any_time = False
+    for row in reader:
+        imp = to_int(row.get("impressions"))
+        if has_eng:
+            eng = to_int(row.get("engagements"))
         else:
-            length_buckets["long (200-280)"].append(eng)
-
-    length_stats = {}
-    for bucket, rates in length_buckets.items():
-        length_stats[bucket] = {
-            "count": len(rates),
-            "avg_engagement_rate": round(statistics.mean(rates), 2) if rates else 0,
-        }
-
-    results["length_analysis"] = length_stats
-    return results
-
-
-def get_top_tweets(tweets: List[Dict], n: int = 10) -> List[Dict]:
-    """Get top performing tweets by engagement rate."""
-    return sorted(tweets, key=lambda t: t["engagement_rate"], reverse=True)[:n]
-
-
-def print_human(overall: Dict, type_analysis: Dict, media_analysis: Dict,
-                time_analysis: Dict, text_analysis: Dict, top_tweets: List[Dict]) -> None:
-    """Print analysis in human-readable format."""
-    print("=" * 70)
-    print("  X/Twitter Performance Analysis")
-    print("=" * 70)
-
-    o = overall
-    print(f"\n  --- Overall Metrics ---")
-    print(f"  Total Tweets:        {o['total_tweets']}")
-    print(f"  Total Impressions:   {o['total_impressions']:,}")
-    print(f"  Avg Impressions:     {o['avg_impressions']:,.0f}")
-    print(f"  Avg Engagement Rate: {o['avg_engagement_rate']:.2f}%")
-    print(f"  Avg Likes:           {o['avg_likes']:.1f}")
-    print(f"  Avg Retweets:        {o['avg_retweets']:.1f}")
-    print(f"  Avg Replies:         {o['avg_replies']:.1f}")
-
-    # By type
-    print(f"\n  --- By Content Type ---")
-    print(f"  {'Type':<20} {'Count':>6} {'Avg Eng%':>9} {'Avg Impressions':>16}")
-    for t_type, stats in sorted(type_analysis.items(), key=lambda x: x[1]["avg_engagement_rate"], reverse=True):
-        print(f"  {t_type:<20} {stats['count']:>6} {stats['avg_engagement_rate']:>8.2f}% {stats['avg_impressions']:>15,.0f}")
-
-    # Media
-    print(f"\n  --- Media Impact ---")
-    wm = media_analysis["with_media"]
-    wom = media_analysis["without_media"]
-    print(f"  With media:    {wm['avg_engagement_rate']:.2f}% eng rate (n={wm['count']})")
-    print(f"  Without media: {wom['avg_engagement_rate']:.2f}% eng rate (n={wom['count']})")
-    if wom["avg_engagement_rate"] > 0:
-        lift = (wm["avg_engagement_rate"] - wom["avg_engagement_rate"]) / wom["avg_engagement_rate"] * 100
-        direction = "+" if lift > 0 else ""
-        print(f"  Media lift:    {direction}{lift:.1f}%")
-
-    # Best times
-    print(f"\n  --- Best Posting Times ---")
-    for h in time_analysis["best_hours"][:3]:
-        print(f"  {h['hour']}: {h['avg_eng_rate']:.2f}% avg engagement (n={h['tweets']})")
-    print()
-    for d in time_analysis["best_days"][:3]:
-        print(f"  {d['day']}: {d['avg_eng_rate']:.2f}% avg engagement (n={d['tweets']})")
-
-    # Text patterns
-    print(f"\n  --- Content Patterns ---")
-    for key, stats in text_analysis.items():
-        if key == "length_analysis":
+            parts = [to_int(row.get(c)) for c in ("likes", "retweets", "replies")]
+            eng = sum(p for p in parts if p is not None) if any(p is not None for p in parts) else None
+        text = (row.get(text_col) or "").strip()
+        if imp is None or imp <= 0 or eng is None or not text:
+            skipped += 1
             continue
-        if stats["with_count"] >= 3:
-            label = key.replace("_", " ").title()
-            direction = "+" if stats["lift_pct"] > 0 else ""
-            print(f"  {label:<25} {direction}{stats['lift_pct']:.1f}% lift "
-                  f"({stats['with_avg_engagement']:.2f}% vs {stats['without_avg_engagement']:.2f}%)")
+        dt, has_time = (parse_datetime(row.get(date_col, "")) if date_col else (None, False))
+        any_time = any_time or (dt is not None and has_time)
+        ttype = (row.get("type") or "").strip().lower() or None
+        if "has_media" in cols and (row.get("has_media") or "").strip():
+            media = row["has_media"].strip().lower() in ("yes", "true", "1")
+        elif ttype:
+            media = ttype in MEDIA_TYPES
+        else:
+            media = None
+        tweets.append({
+            "tweet_id": (row.get("tweet_id") or "").strip(),
+            "text": text, "created_at": dt, "impressions": imp, "engagements": eng,
+            "engagement_rate": round(eng / imp * 100, 2), "type": ttype, "has_media": media,
+        })
+    return {"tweets": tweets, "skipped": skipped, "has_time": any_time,
+            "engagements_derived": not has_eng, "has_dates": date_col is not None,
+            "has_type": "type" in cols}
 
-    length = text_analysis.get("length_analysis", {})
-    if length:
-        print(f"\n  --- Tweet Length ---")
-        for bucket, stats in length.items():
-            if stats["count"] > 0:
-                bar = "#" * max(1, int(stats["avg_engagement_rate"] * 3))
-                print(f"  {bucket:<20} {stats['avg_engagement_rate']:.2f}% (n={stats['count']})  {bar}")
 
-    # Top tweets
-    print(f"\n  --- Top Performing Tweets ---")
-    for i, t in enumerate(top_tweets[:5], 1):
-        text_preview = t["text"][:60] + "..." if len(t["text"]) > 60 else t["text"]
-        print(f"  {i}. [{t['engagement_rate']:.2f}%] {text_preview}")
-        print(f"     Impressions: {t['impressions']:,} | Likes: {t['likes']} | "
-              f"RT: {t['retweets']} | Replies: {t['replies']}")
+def mean(xs):
+    return round(statistics.mean(xs), 2) if xs else None
 
-    print()
+
+def group_stats(tweets, keyfn):
+    g = defaultdict(list)
+    for t in tweets:
+        k = keyfn(t)
+        if k is not None:
+            g[k].append(t["engagement_rate"])
+    return {k: {"count": len(v), "avg_engagement_rate": mean(v)} for k, v in g.items()}
+
+
+PATTERNS = {
+    "has a question": lambda t: "?" in t,
+    "contains a number": lambda t: bool(re.search(r"\d", URL_RE.sub("", t))),
+    "contains a link": lambda t: bool(URL_RE.search(t)),
+    "over 200 characters": lambda t: len(t) > 200,
+    "contains a hashtag": lambda t: "#" in t,
+}
+PATTERN_FIX = {
+    "has a question": "Questions are costing you here; end with a statement or a specific ask instead.",
+    "contains a number": "Numbers are not helping; lead with the outcome in plain words.",
+    "contains a link": "Keep the link out of the post body: post the text alone and put the URL in the first reply.",
+    "over 200 characters": "Cut to the first sentence; test 10 posts under 200 characters and re-run this tool.",
+    "contains a hashtag": "Drop the hashtags from the next 10 posts and re-run this tool to compare.",
+}
+
+
+def rewrite(text: str) -> str:
+    """Concrete rewrite for an under-performing tweet, chosen by its most likely cause."""
+    if URL_RE.search(text):
+        body = re.sub(r"\s+", " ", URL_RE.sub("", text)).strip()
+        return f"{body}\n[reply 1: {URL_RE.search(text).group(0)}]"
+    if len(text) > 200:
+        first = re.split(r"(?<=[.!?])\s+", text)[0]
+        return first if len(first) < len(text) else text[:140].rstrip() + "..."
+    if "?" not in text:
+        return text.rstrip(".") + ". Which of these have you tried?"
+    return text.rstrip("?") + "? Reply with your number."
+
+
+def analyze(data: Dict[str, Any], top: int) -> Dict[str, Any]:
+    tweets = data["tweets"]
+    rates = [t["engagement_rate"] for t in tweets]
+    med = statistics.median(rates)
+    imps = [t["impressions"] for t in tweets]
+    med_imp = statistics.median(imps)
+    total_imp = sum(imps)
+    total_eng = sum(t["engagements"] for t in tweets)
+    overall = {
+        "tweets_analyzed": len(tweets),
+        "total_impressions": total_imp,
+        "median_engagement_rate": round(med, 2),
+        "pooled_engagement_rate": round(total_eng / total_imp * 100, 2),
+        "median_impressions": med_imp,
+    }
+    findings = []
+
+    # 1. Tweets that got reach but under-engaged (own-median heuristic)
+    under = [t for t in tweets if t["impressions"] >= med_imp and t["engagement_rate"] < med * UNDER_RATIO]
+    under.sort(key=lambda t: t["engagement_rate"])
+    for t in under[:3]:
+        findings.append({
+            "rule": "under-engaged",
+            "evidence": f'"{t["text"][:120]}" got {t["impressions"]:,} impressions but '
+                        f'{t["engagement_rate"]:.2f}% engagement',
+            "threshold": f"below {UNDER_RATIO:.0%} of your median {med:.2f}% with at least median reach (heuristic)",
+            "fix": rewrite(t["text"]),
+        })
+
+    # 2. Habits that correlate with lower engagement
+    patterns = {}
+    for name, fn in PATTERNS.items():
+        w = [t["engagement_rate"] for t in tweets if fn(t["text"])]
+        wo = [t["engagement_rate"] for t in tweets if not fn(t["text"])]
+        if len(w) >= MIN_GROUP and len(wo) >= MIN_GROUP and statistics.mean(wo) > 0:
+            lift = (statistics.mean(w) - statistics.mean(wo)) / statistics.mean(wo) * 100
+            patterns[name] = {"with_n": len(w), "without_n": len(wo),
+                              "with_avg": mean(w), "without_avg": mean(wo), "lift_pct": round(lift, 1)}
+            if lift <= DRAG_LIFT:
+                findings.append({
+                    "rule": "habit-correlates-with-lower-engagement",
+                    "evidence": f"tweets that {name}: {mean(w)}% avg (n={len(w)}) vs {mean(wo)}% without (n={len(wo)})",
+                    "threshold": f"lift <= {DRAG_LIFT:.0f}% with n >= {MIN_GROUP} on each side (heuristic, correlation only)",
+                    "fix": PATTERN_FIX[name],
+                })
+
+    by_type = group_stats(tweets, lambda t: t["type"]) if data["has_type"] else {}
+    media = {}
+    flags = [t["has_media"] for t in tweets]
+    if all(f is not None for f in flags):
+        media = {"with_media": group_stats(tweets, lambda t: "m" if t["has_media"] else None).get("m"),
+                 "without_media": group_stats(tweets, lambda t: "m" if not t["has_media"] else None).get("m")}
+
+    times = {}
+    if data["has_time"]:
+        hours = group_stats(tweets, lambda t: f"{t['created_at'].hour:02d}:00" if t["created_at"] else None)
+        times["best_hours"] = sorted(({"hour": h, **s} for h, s in hours.items() if s["count"] >= 3),
+                                     key=lambda x: -x["avg_engagement_rate"])[:3]
+    if data["has_dates"]:
+        days = group_stats(tweets, lambda t: t["created_at"].strftime("%A") if t["created_at"] else None)
+        times["by_day"] = {d: days[d] for d in DAYS if d in days}
+        times["best_days"] = sorted(({"day": d, **s} for d, s in days.items() if s["count"] >= 3),
+                                    key=lambda x: -x["avg_engagement_rate"])[:3]
+
+    top_tweets = sorted(tweets, key=lambda t: -t["engagement_rate"])[:top]
+    top_out = [{"text": t["text"], "engagement_rate": t["engagement_rate"],
+                "impressions": t["impressions"]} for t in top_tweets]
+
+    actions = []
+    if under:
+        actions.append(f"Post the rewrite above for \"{under[0]['text'][:50]}\" and compare its rate to {med:.2f}%.")
+    for f in findings:
+        if f["rule"].startswith("habit") and len(actions) < 3:
+            actions.append(f["fix"])
+    if times.get("best_days") and len(actions) < 3:
+        actions.append(f"Schedule the next posts on {times['best_days'][0]['day']} "
+                       f"({times['best_days'][0]['avg_engagement_rate']}% avg, n={times['best_days'][0]['count']}).")
+    return {"overall": overall, "by_type": by_type, "media": media, "patterns": patterns,
+            "times": times, "top_tweets": top_out, "findings": findings,
+            "next_actions": actions[:3]}
+
+
+def render(res, data, path):
+    o = res["overall"]
+    out = [f"Read {path}: {o['tweets_analyzed']} tweets analyzed, {data['skipped']} skipped "
+           f"(missing text, impressions or engagement)."]
+    if data["engagements_derived"]:
+        out.append("No engagements column: engagements = likes + retweets + replies.")
+    if not data["has_dates"]:
+        out.append("No date column: posting-time analysis skipped.")
+    elif not data["has_time"]:
+        out.append("Dates have no time of day: hour analysis skipped, day-of-week only.")
+    if not data["has_type"]:
+        out.append("No type column: content-type analysis skipped.")
+    out.append(f"\nMedian engagement rate {o['median_engagement_rate']}% | pooled {o['pooled_engagement_rate']}% "
+               f"| median impressions {o['median_impressions']:,.0f}")
+    if res["by_type"]:
+        out.append("\nBy type (engagement rate, n):")
+        for k, s in sorted(res["by_type"].items(), key=lambda x: -x[1]["avg_engagement_rate"]):
+            out.append(f"  {k:<10} {s['avg_engagement_rate']}%  n={s['count']}")
+    if res["times"].get("best_days"):
+        out.append("\nBest days (n>=3): " + ", ".join(
+            f"{d['day']} {d['avg_engagement_rate']}% (n={d['count']})" for d in res["times"]["best_days"]))
+    if res["times"].get("best_hours"):
+        out.append("Best hours (n>=3): " + ", ".join(
+            f"{d['hour']} {d['avg_engagement_rate']}% (n={d['count']})" for d in res["times"]["best_hours"]))
+    out.append("\nTop tweets:")
+    for t in res["top_tweets"]:
+        out.append(f"  [{t['engagement_rate']}%] {t['text'][:80]}")
+    fs = res["findings"]
+    if fs:
+        out.append("\nFindings:")
+        for i, f in enumerate(fs, 1):
+            out.append(f"  {i}. {f['rule']}: {f['evidence']}\n     rule: {f['threshold']}\n     fix: {f['fix']}")
+        out.append("\nNext actions:")
+        for i, a in enumerate(res["next_actions"], 1):
+            out.append(f"  {i}. {a}")
+        out.append(f"\nFIX {len(fs)} issue{'s' if len(fs) != 1 else ''}")
+    else:
+        out.append("\nPASS: no tweet fell below half your median and no habit shows a clear drag.")
+    return "\n".join(out)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Analyze tweet performance patterns from exported X/Twitter data"
-    )
-    parser.add_argument("file", help="CSV file with tweet data")
-    parser.add_argument("--format", choices=["human", "json"], default="human", help="Output format")
-    parser.add_argument("--min-impressions", type=int, default=0,
-                        help="Minimum impressions filter")
-    parser.add_argument("--top", type=int, default=10, help="Number of top tweets to show")
-    args = parser.parse_args()
-
-    tweets = load_tweets(args.file)
-    if not tweets:
-        print("Error: No valid tweet data found", file=sys.stderr)
-        sys.exit(1)
-
-    if args.min_impressions > 0:
-        tweets = [t for t in tweets if t["impressions"] >= args.min_impressions]
-
-    overall = analyze_overall(tweets)
-    type_analysis = analyze_by_type(tweets)
-    media_analysis = analyze_by_media(tweets)
-    time_analysis = analyze_posting_times(tweets)
-    text_analysis = analyze_text_patterns(tweets)
-    top_tweets = get_top_tweets(tweets, args.top)
-
-    if args.format == "json":
-        # Serialize datetimes
-        for t in top_tweets:
-            t["created_at"] = t["created_at"].isoformat() if t["created_at"] else None
-        output = {
-            "overall": overall,
-            "by_type": type_analysis,
-            "media_impact": media_analysis,
-            "posting_times": time_analysis,
-            "content_patterns": text_analysis,
-            "top_tweets": top_tweets,
-        }
-        print(json.dumps(output, indent=2, default=str))
+    p = argparse.ArgumentParser(description="Analyze tweet performance from an exported CSV")
+    p.add_argument("file", help="CSV file with tweet data")
+    p.add_argument("--format", choices=["text", "human", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--min-impressions", type=int, default=0, help="ignore tweets below this reach")
+    p.add_argument("--top", type=int, default=5, help="top tweets to list (default 5)")
+    a = p.parse_args()
+    fmt = "json" if a.json else a.format
+    try:
+        data = load_tweets(a.file)
+        if a.min_impressions > 0:
+            data["tweets"] = [t for t in data["tweets"] if t["impressions"] >= a.min_impressions]
+        if len(data["tweets"]) < MIN_ROWS:
+            raise InputError(f"need at least {MIN_ROWS} usable tweets, found {len(data['tweets'])}")
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 2
+    res = analyze(data, a.top)
+    res["skipped_rows"] = data["skipped"]
+    res["verdict"] = "PASS" if not res["findings"] else f"FIX {len(res['findings'])} issues"
+    if fmt == "json":
+        print(json.dumps(res, indent=2, default=str))
     else:
-        print_human(overall, type_analysis, media_analysis, time_analysis, text_analysis, top_tweets)
+        print(render(res, data, a.file))
+    return 1 if res["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

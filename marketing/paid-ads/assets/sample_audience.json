@@ -1,0 +1,13 @@
+{
+  "platform": "linkedin",
+  "targeting": "Heads of procurement at 200-1000 staff dental labs, US",
+  "platform_estimate": 38000,
+  "base_population": 120000,
+  "filters": [
+    {"name": "dental labs", "pct": 60},
+    {"name": "200-1000 staff", "pct": 45}
+  ],
+  "daily_budget": 500,
+  "cpm": 48,
+  "flight_days": 30
+}

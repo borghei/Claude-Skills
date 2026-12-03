@@ -1,9 +1,12 @@
 ---
 name: infrastructure-compliance-auditor
 description: >
-  Cross-framework infrastructure security audit across cloud, network, and CI/CD.
-  Use for infrastructure and cloud security audits, security posture assessment,
-  and validating technical controls for SOC 2, ISO 27001, and NIST CSF.
+  Audits a JSON description of your infrastructure (169 controls, 11 domains, 10 frameworks),
+  your identity and access setup (55 controls plus MFA coverage and service-account checks) and a
+  domain's DNS records (SPF, DKIM, DMARC, DNSSEC, CAA, MTA-STS, dangling CNAMEs), then lists each
+  failed control with the value found and the fix. Use when preparing SOC 2, ISO 27001, HIPAA or
+  PCI-DSS technical evidence, reviewing cloud or access-control posture, or checking a domain's
+  email-authentication and takeover risk. Not a scanner: it reads the config or records you give it.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -15,15 +18,15 @@ metadata:
 ---
 # Infrastructure Compliance Auditor
 
-Cross-cutting infrastructure security audit across ALL compliance frameworks. Replaces manual Vanta-style checks with deterministic, repeatable, evidence-generating infrastructure audits covering cloud, DNS, TLS, endpoints, access control, network, containers, CI/CD, secrets, logging, and physical security. Maps 250+ controls to 10 standards (SOC 2, ISO 27001, HIPAA, GDPR, PCI-DSS, NIS2, DORA, NIST CSF, FedRAMP, CCPA) with severity-weighted scoring.
+Cross-cutting infrastructure security audit across ALL compliance frameworks. Replaces manual Vanta-style checks with deterministic, repeatable, evidence-generating infrastructure audits covering cloud, DNS, TLS, endpoints, access control, network, containers, CI/CD, secrets, logging, and physical security. Maps 169 infrastructure controls and 55 access controls to 10 standards (SOC 2, ISO 27001, HIPAA, GDPR, PCI-DSS, NIS2, DORA, NIST CSF, FedRAMP, CCPA) with severity-weighted scoring (heuristic weights).
 
 ## Core Capabilities
 
 - **11 audit domains** — cloud (AWS/Azure/GCP), DNS, TLS/SSL, endpoints, access control, network, container/K8s, CI/CD, secrets, logging/monitoring, physical security
-- **250+ controls** — each with a check ID, severity rating, and multi-framework mapping
+- **224 controls** (169 infrastructure, 55 access) — each with a check ID, severity rating, and multi-framework mapping
 - **Framework mapping** — collect-evidence-once, map-to-many strategy across 10 standards
-- **Deterministic scoring** — severity-weighted per-domain and overall scores (0-100) with an audit-readiness rating
-- **Evidence generation** — JSON and markdown reports suitable for auditor consumption
+- **Deterministic scoring** — severity-weighted share of evaluated controls (0-100). The weights and rating bands are an internal heuristic, not a standard; controls with no data are excluded, never scored as pass or fail
+- **Evidence generation** — text, JSON and markdown reports quoting the config value found and the setting to change
 
 ## When to Use
 
@@ -41,36 +44,60 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-### Run Full Infrastructure Audit
+All commands run from this skill folder. Build the config first, then audit it.
 
 ```bash
-python scripts/infra_audit_runner.py --config infrastructure.json --output audit_report.json
+# 1. get a config skeleton: one null per control key (null = not provided, not scored)
+python3 scripts/infra_audit_runner.py --generate-template --output infrastructure.json
+python3 scripts/access_control_auditor.py --generate-template --output access_controls.json
+
+# 2. fill in the real values, then audit
+python3 scripts/infra_audit_runner.py infrastructure.json
+python3 scripts/infra_audit_runner.py infrastructure.json --frameworks soc2,iso27001 --format markdown --output report.md
+python3 scripts/access_control_auditor.py access_controls.json --format json --output access_report.json
+
+# 3. DNS: live lookups with dig, or an offline snapshot of the records
+python3 scripts/dns_security_checker.py --domain example.com --subdomains www,api
+python3 scripts/dns_security_checker.py --records assets/flawed_dns_records.json --subdomains blog,shop
 ```
 
-### Audit DNS Security for a Domain
+### Real output (excerpt)
 
-```bash
-python scripts/dns_security_checker.py --domain example.com --output dns_report.json
+`python3 scripts/infra_audit_runner.py assets/flawed_infrastructure.json`
+
+```text
+FIX 46 failed controls
+
+Infrastructure compliance audit
+Read: 126 controls evaluated, 43 not provided (not scored)
+Score: 59.7/100 (Critical; severity-weighted share of evaluated controls, internal heuristic)
+Failures: 9 Critical, 34 High, 3 Medium, 0 Low
+
+[Critical] AC-MFA-002 Phishing-resistant MFA for privileged accounts
+  Domain: access_control; frameworks: soc2, iso27001, nist_csf, fedramp
+  found: access.mfa.phishing_resistant_admins = false (expected true)
+  fix: Deploy FIDO2/WebAuthn hardware security keys for all admin accounts. Disable TOTP/SMS fallback for admins.
 ```
 
-### Audit Access Controls
+### Exit codes
 
-```bash
-python scripts/access_control_auditor.py --config access_controls.json --output access_report.json
-```
+| Code | Meaning |
+|------|---------|
+| 0 | Input read, no failed controls (or no failed DNS checks) |
+| 1 | At least one failed control; findings printed |
+| 2 | Unusable input, one line on stderr: unreadable/empty/invalid JSON, not a JSON object, none of the known keys, unknown `--frameworks` id, invalid domain, `dig` missing, domain does not resolve, DNS lookups failed |
 
-### Generate Compliance-Mapped Report
+Every command accepts `--format text|json|markdown` (text default; `--json` is an alias) and `--output FILE`.
+A missing key or `null` means "not provided": it is reported as skipped, not scored. Boolean strings such as `"false"` are parsed, not treated as truthy.
 
-```bash
-python scripts/infra_audit_runner.py --config infrastructure.json --frameworks soc2,iso27001,hipaa --format markdown --output compliance_report.md
-```
+Samples in `assets/`: `sample_*` exits 0, `flawed_*` exits 1, `malformed_*` exits 2, for each tool; `assets/contract.json` lists the runs.
 
 ## Tools
 
 | Tool | Purpose | Input |
 |------|---------|-------|
 | `infra_audit_runner.py` | Full infrastructure audit across all 11 domains | JSON config describing infrastructure |
-| `dns_security_checker.py` | DNS-specific security audit (SPF, DKIM, DMARC, DNSSEC, CAA, MTA-STS) | Domain name |
+| `dns_security_checker.py` | DNS-specific security audit (SPF, DKIM, DMARC, DNSSEC, CAA, MTA-STS) | Domain name (live `dig`) or `--records` JSON snapshot |
 | `access_control_auditor.py` | Access control, MFA, SSO, PAM, RBAC audit | JSON config describing access controls |
 
 ## References
@@ -89,20 +116,19 @@ Load the reference that matches the task — keep this file lean and pull detail
 **In Scope:**
 - Infrastructure security audit across 11 domains: Cloud, DNS, TLS/SSL, Endpoints, Access Control, Network, Containers/K8s, CI/CD, Secrets, Logging/Monitoring, Physical Security
 - Framework mapping to 10 compliance standards: SOC 2, ISO 27001, HIPAA, GDPR, PCI-DSS, NIS2, DORA, NIST CSF, FedRAMP, CCPA
-- 250+ individual control checks with severity-weighted scoring
+- 224 individual control checks with severity-weighted scoring (heuristic weights)
 - DNS security validation including SPF, DKIM, DMARC, DNSSEC, CAA, MTA-STS, and subdomain takeover risk
 - Access control audit covering IdP, SSO, MFA, FIDO2/hardware keys, PAM, RBAC, service accounts, SSH keys, API keys, and Zero Trust
 - Evidence-generating reports in JSON and markdown formats for auditor consumption
 
 **Out of Scope:**
 - Actual penetration testing, vulnerability scanning, or active exploitation -- this skill performs configuration-based assessment, not active testing
-- Cloud provider API calls or live infrastructure scanning -- the tool works with JSON configuration input describing your infrastructure state
+- Cloud provider API calls or live infrastructure scanning -- the tools read the JSON you supply; the only network use is `dig` DNS lookups in live DNS mode
 - Compliance certification or attestation -- this skill identifies gaps but does not replace formal SOC 2, ISO 27001, or PCI-DSS audits
 - Application security testing (SAST/DAST) beyond CI/CD pipeline configuration checks
 - Compliance program management, policy writing, or governance documentation
 
 **Important Notes:**
-- SOC 2 2026 best practices demand real-time monitoring dashboards flagging control deficiencies within 48 hours; periodic spot-checks are no longer sufficient
 - Zero Trust architecture is increasingly expected across all frameworks; perimeter-based security alone is insufficient for SOC 2, ISO 27001, and NIS2
 - Compliance automation platforms (Drata, Vanta, Sprinto) complement but do not replace the deterministic checks this tool provides
 

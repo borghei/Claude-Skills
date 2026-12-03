@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "library": ["scripts/slide_render.py"],
+  "runs": [
+    {"tool": "scripts/md_to_slides.py", "args": ["assets/sample_deck.md"], "exit": 0},
+    {"tool": "scripts/md_to_slides.py", "args": ["assets/flawed_deck.md", "--out", "build/flawed.html"], "exit": 0},
+    {"tool": "scripts/md_to_slides.py", "args": ["assets/malformed_deck.md"], "exit": 2},
+    {"tool": "scripts/md_to_slides.py", "args": ["assets/sample_deck.md", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/slide_density_linter.py", "args": ["assets/sample_deck.md"], "exit": 0},
+    {"tool": "scripts/slide_density_linter.py", "args": ["assets/flawed_deck.md"], "exit": 1},
+    {"tool": "scripts/slide_density_linter.py", "args": ["assets/malformed_deck.md"], "exit": 2},
+    {"tool": "scripts/slide_density_linter.py", "args": ["assets/flawed_deck.md", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/notes_runsheet.py", "args": ["assets/sample_deck.md"], "exit": 0},
+    {"tool": "scripts/notes_runsheet.py", "args": ["assets/flawed_deck.md", "--target-minutes", "1"], "exit": 1},
+    {"tool": "scripts/notes_runsheet.py", "args": ["assets/malformed_deck.md"], "exit": 2},
+    {"tool": "scripts/notes_runsheet.py", "args": ["assets/flawed_deck.md", "--target-minutes", "1", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

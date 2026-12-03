@@ -19,7 +19,7 @@ Complete reference for the 5x5 Severity x Likelihood risk scoring matrix, classi
 
 ## Severity Scale
 
-Severity measures the potential impact if the risk materializes. Each level corresponds to a financial exposure range relative to annual revenue.
+Severity measures the potential impact if the risk materializes. Each level corresponds to a financial exposure range relative to annual revenue. The bands, dollar examples and probability ranges in this file are heuristic defaults, not published benchmarks: calibrate them to your organisation's risk appetite before relying on them.
 
 | Level | Label | Financial Exposure | Description | Examples |
 |-------|-------|--------------------|-------------|----------|

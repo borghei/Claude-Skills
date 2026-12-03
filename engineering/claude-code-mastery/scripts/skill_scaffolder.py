@@ -6,8 +6,8 @@ Creates a new skill directory with SKILL.md template, scripts/, references/,
 assets/ directories, and properly formatted YAML frontmatter.
 
 Usage:
-    python skill_scaffolder.py my-skill --domain engineering --description "Brief desc"
-    python skill_scaffolder.py my-skill --domain marketing --description "Campaign tools" --json
+    python skill_scaffolder.py my-skill --domain engineering --description "Brief desc" -o .
+    python skill_scaffolder.py my-skill --domain marketing --description "Campaign tools" --format json -o .
     python skill_scaffolder.py my-skill -d product --description "User research" -o /path/to/skills/
 """
 
@@ -70,27 +70,25 @@ metadata:
 ## Quick Start
 
 ```bash
-# TODO: Add quick start commands
-python scripts/example_tool.py --help
+python scripts/{script_name} --help
 ```
 
 ---
 
 ## Tools Overview
 
-### 1. Example Tool
+### 1. {title} Tool
 
-Description of what this tool does.
+Starter tool: reads a file and reports lines and words. Replace with the real analysis.
 
 ```bash
-python scripts/example_tool.py input --option value
-python scripts/example_tool.py input --json
+python scripts/{script_name} input_file
+python scripts/{script_name} input_file --json
 ```
 
 | Parameter | Description |
 |-----------|-------------|
-| `input` | Description of input parameter |
-| `--option` | Description of option |
+| `input` | Path to the file to analyze |
 | `--json` | Output in JSON format |
 
 ---
@@ -133,8 +131,8 @@ SCRIPT_TEMPLATE = textwrap.dedent('''\
 
 Usage:
     python {filename} --help
-    python {filename} input_arg
-    python {filename} input_arg --json
+    python {filename} input_file
+    python {filename} input_file --json
 """
 
 import argparse
@@ -149,22 +147,35 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-    python {filename} example_input
-    python {filename} example_input --json
+    python {filename} notes.txt
+    python {filename} notes.txt --json
         """,
     )
-    parser.add_argument("input", help="Input to process")
+    parser.add_argument("input", help="Path to the file to analyze")
     parser.add_argument("--json", action="store_true", help="Output in JSON format")
     args = parser.parse_args()
 
-    result = {{"input": args.input, "status": "success", "message": "TODO: Implement"}}
+    path = Path(args.input)
+    if not path.is_file():
+        print(f"ERROR: not a file: {{args.input}}", file=sys.stderr)
+        sys.exit(2)
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (UnicodeDecodeError, OSError):
+        print(f"ERROR: cannot read {{args.input}} as UTF-8 text", file=sys.stderr)
+        sys.exit(2)
+    if not text.strip():
+        print(f"ERROR: empty file: {{args.input}}", file=sys.stderr)
+        sys.exit(2)
+
+    # TODO: replace this starter check with the skill's real analysis.
+    result = {{"input": str(path), "lines": len(text.splitlines()), "words": len(text.split())}}
 
     if args.json:
         print(json.dumps(result, indent=2))
     else:
-        print(f"Input: {{result['input']}}")
-        print(f"Status: {{result['status']}}")
-        print(f"Message: {{result['message']}}")
+        print(f"Read {{result['lines']}} lines, {{result['words']}} words from {{result['input']}}")
+        print("PASS")
 
 
 if __name__ == "__main__":
@@ -288,6 +299,7 @@ def create_skill_directory(
         summary=f"{title} skill with automation tools and reference guides.",
         keywords=keywords,
         date=today,
+        script_name=skill_name.replace("-", "_") + "_tool.py",
     )
     skill_md_path = skill_path / "SKILL.md"
     skill_md_path.write_text(skill_md_content)
@@ -370,8 +382,8 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=textwrap.dedent("""\
 Examples:
-    python skill_scaffolder.py my-skill --domain engineering --description "Brief desc"
-    python skill_scaffolder.py api-analyzer -d engineering --description "API analysis" --json
+    python skill_scaffolder.py my-skill --domain engineering --description "Brief desc" -o .
+    python skill_scaffolder.py api-analyzer -d engineering --description "API analysis" -o . --format json
     python skill_scaffolder.py campaign-planner -d marketing --description "Campaign planning" -o /skills/
         """),
     )
@@ -409,16 +421,14 @@ Examples:
     parser.add_argument(
         "--output",
         "-o",
-        default=".",
-        help="Parent directory for the skill folder (default: current directory)",
+        required=True,
+        help="Existing parent directory for the skill folder (required; use . for the current directory)",
     )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        help="Output results in JSON format",
-    )
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
 
     args = parser.parse_args()
+    args.json = args.json or args.format == "json"
 
     # Validate skill name
     error = validate_skill_name(args.skill_name)
@@ -431,9 +441,8 @@ Examples:
 
     # Validate domain
     if args.domain not in VALID_DOMAINS:
-        warning = f"Warning: '{args.domain}' is not a standard domain. Standard domains: {', '.join(VALID_DOMAINS)}"
-        if not args.json:
-            print(warning)
+        print(f"Warning: '{args.domain}' is not a standard domain. Standard domains: {', '.join(VALID_DOMAINS)}",
+              file=sys.stderr)
 
     # Generate default description if not provided
     description = args.description
@@ -445,11 +454,13 @@ Examples:
 
     # Validate output directory
     output_path = Path(args.output)
-    if not output_path.exists():
+    if not output_path.is_dir():
+        reason = "is not a directory" if output_path.exists() else "does not exist"
+        msg = f"Output path {reason}: {args.output}"
         if args.json:
-            print(json.dumps({"success": False, "error": f"Output directory does not exist: {args.output}"}))
+            print(json.dumps({"success": False, "error": msg}))
         else:
-            print(f"ERROR: Output directory does not exist: {args.output}", file=sys.stderr)
+            print(f"ERROR: {msg}", file=sys.stderr)
         sys.exit(2)
 
     # Create the skill

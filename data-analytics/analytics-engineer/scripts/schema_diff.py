@@ -1,113 +1,91 @@
 #!/usr/bin/env python3
+"""Compare two dbt catalog.json files and report schema drift.
+
+Breaking drift (dropped model, dropped column, type change) exits 1. Added models/columns
+alone are reported and exit 0. Unreadable or model-less catalogs exit 2.
+"""
 import argparse
 import json
-import os
 import sys
 
-def parse_args():
-    parser = argparse.ArgumentParser(description="Compare two dbt catalog.json files to detect schema drift.")
-    parser.add_argument("--source", required=True, help="Path to source catalog.json (e.g. prod)")
-    parser.add_argument("--target", required=True, help="Path to target catalog.json (e.g. dev)")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-    return parser.parse_args()
+from dbt_common import UsageError, load_json
 
-def load_catalog(path):
-    if not os.path.exists(path):
-        print(f"Error: Catalog not found at {path}", file=sys.stderr)
-        sys.exit(1)
-    with open(path, 'r') as f:
-        return json.load(f)
 
-def build_schema_map(catalog):
-    nodes = catalog.get("nodes", {})
-    schema_map = {}
-    for node_id, data in nodes.items():
-        if node_id.startswith("model."):
-            model_name = data.get("metadata", {}).get("name") or node_id.split(".")[-1]
-            columns = data.get("columns", {})
-            schema_map[model_name] = {
-                c_name.lower(): c_data.get("type", "UNKNOWN").upper()
-                for c_name, c_data in columns.items()
+def build_schema_map(catalog, label):
+    out = {}
+    for node_id, data in (catalog.get("nodes") or {}).items():
+        if node_id.startswith("model.") and isinstance(data, dict):
+            name = (data.get("metadata") or {}).get("name") or node_id.split(".")[-1]
+            out[name] = {
+                c.lower(): str((d or {}).get("type") or "UNKNOWN").upper()
+                for c, d in (data.get("columns") or {}).items()
             }
-    return schema_map
+    if not out:
+        raise UsageError(f"{label} catalog has no model.* nodes (empty or not a dbt catalog.json)")
+    return out
 
-def compare_schemas(source_map, target_map):
-    results = {
-        "new_models": [],
-        "dropped_models": [],
-        "modified_models": {}
-    }
-    
-    for model, s_cols in source_map.items():
-        if model not in target_map:
-            results["dropped_models"].append(model)
-        else:
-            t_cols = target_map[model]
-            model_diff = {"new_columns": [], "dropped_columns": [], "type_changes": []}
-            
-            for c_name, c_type in s_cols.items():
-                if c_name not in t_cols:
-                    model_diff["dropped_columns"].append(c_name)
-                elif t_cols[c_name] != c_type:
-                    model_diff["type_changes"].append({
-                        "column": c_name,
-                        "old_type": c_type,
-                        "new_type": t_cols[c_name]
-                    })
-                    
-            for c_name in t_cols.keys():
-                if c_name not in s_cols:
-                    model_diff["new_columns"].append(c_name)
-                    
-            if any(model_diff.values()):
-                results["modified_models"][model] = model_diff
-                
-    for model in target_map.keys():
-        if model not in source_map:
-            results["new_models"].append(model)
-            
-    return results
 
-def main():
-    args = parse_args()
-    source_cat = load_catalog(args.source)
-    target_cat = load_catalog(args.target)
-    
-    source_map = build_schema_map(source_cat)
-    target_map = build_schema_map(target_cat)
-    
-    diff = compare_schemas(source_map, target_map)
-    
-    if args.json:
-        print(json.dumps(diff, indent=2))
-        return
-        
-    print("Schema Diff Analysis")
-    print("=" * 40)
-    print(f"New Models Added   : {len(diff['new_models'])}")
-    print(f"Models Dropped     : {len(diff['dropped_models'])}")
-    print(f"Models Modified    : {len(diff['modified_models'])}")
+def compare(src, tgt):
+    res = {"new_models": sorted(set(tgt) - set(src)), "dropped_models": sorted(set(src) - set(tgt)),
+           "modified_models": {}}
+    for model in sorted(set(src) & set(tgt)):
+        s, t = src[model], tgt[model]
+        d = {
+            "dropped_columns": sorted(set(s) - set(t)),
+            "new_columns": sorted(set(t) - set(s)),
+            "type_changes": [{"column": c, "old_type": s[c], "new_type": t[c]}
+                             for c in sorted(set(s) & set(t)) if s[c] != t[c]],
+        }
+        if any(d.values()):
+            res["modified_models"][model] = d
+    return res
 
-    if diff["dropped_models"]:
-        print("\n[WARN] Models Dropped:")
-        for m in diff["dropped_models"]:
-            print(f"  - {m}")
 
-    if diff["modified_models"]:
-        print("\nModel Modifications:")
-        for model, changes in diff["modified_models"].items():
-            if changes["dropped_columns"]:
-                print(f"\n  [!] {model} - DROPPED COLUMNS (Breaking Change!):")
-                for c in changes["dropped_columns"]:
-                    print(f"      - {c}")
-            if changes["type_changes"]:
-                print(f"\n  [~] {model} - TYPE CHANGES:")
-                for tc in changes["type_changes"]:
-                    print(f"      - {tc['column']}: {tc['old_type']} -> {tc['new_type']}")
-            if changes["new_columns"]:
-                print(f"\n  [+] {model} - NEW COLUMNS:")
-                for c in changes["new_columns"]:
-                    print(f"      - {c}")
+def findings(diff):
+    out = []
+    for m in diff["dropped_models"]:
+        out.append({"model": m, "issue": f"model '{m}' exists in source but not in target",
+                    "fix": f"restore models/{m}.sql, or deprecate it first and repoint downstream refs"})
+    for m, d in diff["modified_models"].items():
+        for c in d["dropped_columns"]:
+            out.append({"model": m, "issue": f"column '{m}.{c}' dropped",
+                        "fix": f"keep `{c}` (or alias it) until consumers migrate; check `impact_analyzer.py --model {m}`"})
+        for tc in d["type_changes"]:
+            out.append({"model": m, "issue": f"column '{m}.{tc['column']}' type {tc['old_type']} -> {tc['new_type']}",
+                        "fix": f"cast back with `CAST({tc['column']} AS {tc['old_type']})` or version the model"})
+    return out
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description="Compare two dbt catalog.json files to detect schema drift.")
+    p.add_argument("--source", required=True, help="baseline catalog.json (e.g. prod)")
+    p.add_argument("--target", required=True, help="candidate catalog.json (e.g. dev)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args(argv)
+    try:
+        src = build_schema_map(load_json(a.source, "source catalog"), "source")
+        tgt = build_schema_map(load_json(a.target, "target catalog"), "target")
+    except UsageError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    diff = compare(src, tgt)
+    f = findings(diff)
+    verdict = f"FIX {len(f)} breaking change(s)" if f else "PASS no breaking schema drift"
+    if a.format == "json" or a.json:
+        print(json.dumps({"read": {"source_models": len(src), "target_models": len(tgt)}, "diff": diff,
+                          "findings": f, "verdict": verdict}, indent=2))
+    else:
+        print(f"Read: {len(src)} source models, {len(tgt)} target models")
+        print(f"New models: {diff['new_models'] or 'none'}")
+        for m, d in diff["modified_models"].items():
+            if d["new_columns"]:
+                print(f"  [+] {m}: new columns {d['new_columns']}")
+        for x in f:
+            print(f"BREAKING: {x['issue']}\n  Fix: {x['fix']}")
+        print(verdict)
+    return 1 if f else 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

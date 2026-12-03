@@ -9,16 +9,21 @@ Usage:
     python rule_promoter.py --memory ./MEMORY.md --entry-title "Use pnpm" --target claude-md --dry-run
     python rule_promoter.py --memory ./MEMORY.md --entry-title "Use pnpm" --target rules-dir --apply
     python rule_promoter.py --memory ./MEMORY.md --list-candidates
-    python rule_promoter.py --memory ./MEMORY.md --list-candidates --json
+    python rule_promoter.py --memory ./MEMORY.md --list-candidates --format json
+
+Exit codes: 0 entry meets the bar / no candidates, 1 entry blocked or candidates listed,
+2 unusable input (missing file, no '## ' entries, unknown or ambiguous title, --apply without a target).
+Nothing is written unless --apply is given; --dry-run (the default behaviour) states that explicitly.
 """
 
 import argparse
-import json
 import os
 import re
 import sys
 from datetime import datetime
 from pathlib import Path
+
+from common import add_format, die, finish, read_text
 
 
 PROMOTION_CRITERIA = {
@@ -39,11 +44,7 @@ RULE_TEMPLATES = {
 
 def load_memory(path):
     """Load memory file and parse entries."""
-    if not os.path.exists(path):
-        print(f"Error: Memory file '{path}' not found.", file=sys.stderr)
-        sys.exit(2)
-
-    content = Path(path).read_text(encoding="utf-8")
+    content = read_text(path)
     lines = content.split("\n")
     entries = []
     current = None
@@ -72,48 +73,53 @@ def load_memory(path):
         current["content"] = "\n".join(current["raw_lines"])
         entries.append(current)
 
-    if not entries and re.search(r"(?m)^\s*[-*]\s*\[[^\]]+\]\([^)]+\.md\)", content):
-        print("Note: this MEMORY.md is an index of pointers to topic files. This tool promotes "
-              "'## ' section entries only; promote an index entry by moving the topic file's rule into "
-              "CLAUDE.md or .claude/rules/ by hand, then removing the pointer.", file=sys.stderr)
+    if not entries:
+        if re.search(r"(?m)^\s*[-*]\s*\[[^\]]+\]\([^)]+\.md\)", content):
+            die(f"{path} is an index of pointers to topic files; this tool promotes '## ' section entries only. "
+                "Move the topic file's rule into CLAUDE.md or .claude/rules/ by hand, then remove the pointer")
+        die(f"{path} has no '## ' entries to promote")
 
     return content, lines, entries
 
 
 def get_recurrence(entry):
-    """Extract recurrence count from entry metadata."""
-    rec_str = entry["metadata"].get("recurrence", "")
-    match = re.search(r"(\d+)", rec_str)
-    return int(match.group(1)) if match else 1
+    """Recurrence count from the entry's '**Recurrence**: N' line, or None when it is not recorded."""
+    match = re.search(r"(\d+)", entry["metadata"].get("recurrence", ""))
+    return int(match.group(1)) if match else None
 
 
 def validate_promotion(entry):
-    """Check if an entry meets all promotion criteria."""
-    reasons = []
-    passes = True
-
+    """Check an entry against the promotion bar. Missing fields are blockers, never defaults."""
+    reasons, fixes = [], []
     recurrence = get_recurrence(entry)
-    if recurrence < PROMOTION_CRITERIA["min_recurrence"]:
-        passes = False
+    if recurrence is None:
+        reasons.append("No '**Recurrence**: N' line, so how often it recurred is unknown")
+        fixes.append("Add '**Recurrence**: N' with the number of sessions where this came up")
+    elif recurrence < PROMOTION_CRITERIA["min_recurrence"]:
         reasons.append(f"Recurrence {recurrence} < minimum {PROMOTION_CRITERIA['min_recurrence']}")
+        fixes.append(f"Wait until it recurs {PROMOTION_CRITERIA['min_recurrence'] - recurrence} more time(s), "
+                     "or promote by hand on an explicit user instruction")
 
     confidence = entry["metadata"].get("confidence", "").lower()
-    if confidence and confidence not in PROMOTION_CRITERIA["required_confidence"]:
-        passes = False
+    if not confidence:
+        reasons.append("No '**Confidence**: high|medium' line")
+        fixes.append("Add '**Confidence**: high' or 'medium' once you have verified the lesson")
+    elif confidence not in PROMOTION_CRITERIA["required_confidence"]:
         reasons.append(f"Confidence '{confidence}' not in required: {PROMOTION_CRITERIA['required_confidence']}")
+        fixes.append("Verify the lesson again and raise Confidence, or leave it in memory")
 
     action = entry["metadata"].get("action", "").upper()
     if action in PROMOTION_CRITERIA["forbidden_actions"]:
-        passes = False
         reasons.append(f"Action '{action}' is marked for extraction, not promotion")
+        fixes.append("Extract it into its own skill instead (skills/extract.md)")
 
-    # Check clarity: title should be concise
+    blocked = bool(reasons)
     if len(entry["title"]) > 100:
         reasons.append("Title is over 100 characters -- consider making it more concise")
-
     return {
-        "valid": passes,
+        "valid": not blocked,
         "reasons": reasons,
+        "fixes": fixes,
         "recurrence": recurrence,
         "confidence": confidence,
     }
@@ -137,7 +143,7 @@ def generate_rule_text(entry, category="default"):
                 break
 
     template = RULE_TEMPLATES.get(category, RULE_TEMPLATES["default"])
-    return template.format(rule=rule, reason=reason or "proven pattern")
+    return template.format(rule=rule, reason=reason or "reason not recorded in the entry")
 
 
 def find_candidates(entries):
@@ -153,7 +159,7 @@ def find_candidates(entries):
                 "confidence": validation["confidence"],
                 "suggested_rule": generate_rule_text(entry),
             })
-        elif validation["recurrence"] >= 2:
+        elif (validation["recurrence"] or 0) >= 2:
             # Near-ready candidates
             candidates.append({
                 "title": entry["title"],
@@ -162,9 +168,10 @@ def find_candidates(entries):
                 "confidence": validation["confidence"],
                 "suggested_rule": generate_rule_text(entry),
                 "blockers": validation["reasons"],
+                "fixes": validation["fixes"],
             })
 
-    candidates.sort(key=lambda c: -c["recurrence"])
+    candidates.sort(key=lambda c: -(c["recurrence"] or 0))
     return candidates
 
 
@@ -240,7 +247,8 @@ def format_human(result):
             for c in ready:
                 lines.append(f"  >> Line {c['start_line']}: {c['title'][:50]}")
                 lines.append(f"     Recurrence: {c['recurrence']} | Confidence: {c['confidence']}")
-                lines.append(f"     Rule: {c['suggested_rule'][:60]}")
+                lines.append(f"     Rule: {c['suggested_rule']}")
+                lines.append(f"     Fix: python3 scripts/rule_promoter.py --memory <MEMORY.md> --entry-title \"{c['title'][:40]}\" --dry-run")
                 lines.append("")
 
         if near_ready:
@@ -249,6 +257,7 @@ def format_human(result):
             for c in near_ready:
                 lines.append(f"  .. Line {c['start_line']}: {c['title'][:50]}")
                 lines.append(f"     Recurrence: {c['recurrence']} | Blockers: {'; '.join(c['blockers'][:2])}")
+                lines.append(f"     Fix: {'; '.join(c['fixes'][:2])}")
                 lines.append("")
 
     elif "validation" in result:
@@ -256,9 +265,12 @@ def format_human(result):
         status = "READY" if v["valid"] else "NOT READY"
         lines.append(f"Promotion Validation: {status}")
         lines.append(f"  Entry: {result['entry_title']}")
-        lines.append(f"  Recurrence: {v['recurrence']}")
+        lines.append(f"  Mode: {'DRY RUN - nothing written' if result.get('dry_run') else 'not applied'}")
+        lines.append(f"  Recurrence: {v['recurrence'] if v['recurrence'] is not None else 'not recorded'}")
         if v["reasons"]:
             lines.append(f"  Issues: {'; '.join(v['reasons'])}")
+        for fix in v["fixes"]:
+            lines.append(f"  Fix: {fix}")
         if "rule_text" in result:
             lines.append(f"  Generated rule: {result['rule_text']}")
 
@@ -274,53 +286,60 @@ def format_human(result):
 def main():
     parser = argparse.ArgumentParser(
         description="Analyze pattern frequency and promote memory entries to permanent rules.",
+        epilog="Exit codes: 0 meets the bar / no candidates, 1 blocked or candidates listed, 2 unusable input.",
     )
-    parser.add_argument("--memory", required=True, help="Path to MEMORY.md")
+    parser.add_argument("--memory", required=True, help="Path to a '## '-section MEMORY.md")
     parser.add_argument("--list-candidates", action="store_true", help="List all promotion candidates")
-    parser.add_argument("--entry-title", help="Title of specific entry to promote")
-    parser.add_argument("--target", choices=["claude-md", "rules-dir"], help="Promotion target")
-    parser.add_argument("--target-path", help="Path to target file/directory")
-    parser.add_argument("--dry-run", action="store_true", help="Preview without applying")
-    parser.add_argument("--apply", action="store_true", help="Apply the promotion")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output as JSON")
-
+    parser.add_argument("--entry-title", help="Title (or part of it) of the entry to promote")
+    parser.add_argument("--target", choices=["claude-md", "rules-dir"], help="Promotion target (needed with --apply)")
+    parser.add_argument("--target-path", help="Path to the target file or directory (needed with --apply)")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="Preview only; nothing is written (default unless --apply). Cannot be combined with --apply")
+    parser.add_argument("--apply", action="store_true", help="Write the rule and remove the entry from memory")
+    add_format(parser)
     args = parser.parse_args()
+
+    if args.dry_run and args.apply:
+        die("--dry-run and --apply contradict each other; pick one")
+    if args.apply and not (args.entry_title and args.target and args.target_path):
+        die("--apply needs --entry-title, --target and --target-path")
     content, file_lines, entries = load_memory(args.memory)
 
     if args.list_candidates:
         candidates = find_candidates(entries)
-        result = {"candidates": candidates, "total_entries": len(entries)}
+        result = {"candidates": candidates, "total_entries": len(entries), "findings": candidates}
+        code = 1 if candidates else 0
+        text = format_human(result)
+        text += (f"\n  Read {len(entries)} entries from {args.memory}.\n\n"
+                 + (f"FIX {len(candidates)} candidate(s): promote the ready ones, unblock the rest" if candidates
+                    else "PASS: no entry has recurred enough to promote"))
     elif args.entry_title:
-        # Find the specific entry
-        target_entry = None
-        for e in entries:
-            if args.entry_title.lower() in e["title"].lower():
-                target_entry = e
-                break
-        if not target_entry:
-            print(f"Error: Entry matching '{args.entry_title}' not found.", file=sys.stderr)
-            sys.exit(2)
-
-        validation = validate_promotion(target_entry)
-        rule_text = generate_rule_text(target_entry)
-
-        if args.apply and validation["valid"] and args.target and args.target_path:
-            result = apply_promotion(args.memory, target_entry, args.target, args.target_path)
+        needle = args.entry_title.lower()
+        matches = [e for e in entries if needle in e["title"].lower()]
+        if not matches:
+            die(f"no entry title contains '{args.entry_title}' (entries: {', '.join(e['title'][:30] for e in entries[:5])})")
+        if len(matches) > 1:
+            die(f"'{args.entry_title}' matches {len(matches)} entries ({'; '.join(e['title'][:30] for e in matches[:4])}); be more specific")
+        entry = matches[0]
+        validation = validate_promotion(entry)
+        rule_text = generate_rule_text(entry)
+        if args.apply and validation["valid"]:
+            result = apply_promotion(args.memory, entry, args.target, args.target_path)
+            result["findings"] = []
+            code, text = 0, format_human(result) + "\n\nPASS: promoted"
         else:
-            result = {
-                "entry_title": target_entry["title"],
-                "validation": validation,
-                "rule_text": rule_text,
-                "dry_run": True,
-            }
+            result = {"entry_title": entry["title"], "validation": validation, "rule_text": rule_text,
+                      "dry_run": not args.apply, "findings": [] if validation["valid"] else validation["reasons"]}
+            code = 0 if validation["valid"] else 1
+            text = format_human(result)
+            if args.apply:
+                text += "\n  Not applied: the entry does not meet the bar."
+            text += ("\n\nPASS: meets the promotion bar; apply with --apply --target ... --target-path ... after approval"
+                     if code == 0 else f"\n\nFIX {len(validation['reasons'])} blocker(s) before promoting")
     else:
         parser.print_help()
         sys.exit(2)
-
-    if args.json_output:
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_human(result))
+    finish(args, result, text, code)
 
 
 if __name__ == "__main__":

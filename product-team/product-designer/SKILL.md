@@ -16,6 +16,47 @@ metadata:
 
 # Product Designer
 
+## What you get
+
+Describe a flow against 52 checkpoints; get the problems ranked by severity, each quoting your note with a fix.
+
+**Before** (`assets/sample_critique_answers_flawed.json`, one answer):
+
+```json
+"check": "Text meets 4.5:1 contrast ratio (WCAG AA)",
+"pass": false,
+"severity": 3,
+"notes": "Muted grey body text measures 2.9:1 on white"
+```
+
+**After running `design_critique.py`** (exit 1):
+
+```
+  COMPLIANCE SCORE: 61.5%  (Grade: D)
+  Checks: 32 passed / 20 failed / 52 total
+
+  1. [CRITICAL] Undo is available for destructive actions
+     Heuristic: N3 - User control and freedom
+     Notes: Deleting a client removes all their invoices with no undo
+     Fix: Add an 'Undo' toast for 10 seconds after the action, or soft-delete with a restore option.
+  4. [CRITICAL] Text meets 4.5:1 contrast ratio (WCAG AA)
+     Notes: Muted grey body text measures 2.9:1 on white
+     Fix: Darken the text colour until it measures at least 4.5:1 against its background (WCAG 2.2 SC 1.4.3); check with a contrast tool.
+  BLOCKED: fix Critical issues first
+```
+
+Fix the criticals and `assets/sample_critique_answers.json` scores 94.2% (Grade A), exit 0. A file with invented checkpoints, or under half the 52 answered, exits 2 instead of scoring.
+
+**Quick start** (from this skill folder):
+
+```bash
+python3 scripts/design_critique.py --answers assets/sample_critique_answers_flawed.json
+python3 scripts/journey_mapper.py --stages assets/sample_journey.json
+python3 scripts/usability_scorer.py --sus-responses assets/sample_sus.csv --task-data assets/sample_tasks.csv
+```
+
+For the whole job end to end, use the `cs-design-lead` agent (installed with the plugin, or `npx @borghei/claude-skills add-agent cs-design-lead`).
+
 The work between research and pixels: deciding which moment in a journey hurts most, whether a
 flow is usable enough to ship, and which problems to fix first. Three tools do the arithmetic so
 the conclusions rest on the input rather than on impressions. The journey mapper builds the map
@@ -80,6 +121,23 @@ python3 product-team/product-designer/scripts/design_critique.py \
 | `journey_mapper.py` | `--template saas\|ecommerce\|mobile_app` or `--stages file.json` | Emotion curve, stage details, health metrics (average, lowest stage, biggest drops), findings | 0 mapped, 1 a stage at emotion <= 2 has no opportunity, 2 bad input |
 | `usability_scorer.py` | `--sus-responses` CSV (participant, q1-q10) and/or `--task-data` CSV (participant, task, completed, time_seconds, errors); `sample [--out-dir DIR] [--force]` copies a borderline sample there (refuses to overwrite without `--force`) | Per-participant and aggregate SUS with grade, acceptability, spread and per-item averages; per-task completion, mean and median time, errors, severity | 0 SUS >= 68 and no task under 75%, 1 otherwise, 2 bad input |
 | `design_critique.py` | `--checklist` or `--answers file.json` | Empty checklist (52 checkpoints), or compliance score, grade, severity distribution, top five priorities, strengths, all issues | 0 checklist or pass, 1 any Critical or grade D/F, 2 bad input |
+
+Each tool prints a FINDINGS block (the quoted input, the rule, a concrete fix) and ends on a
+verdict line (`PASS`, `FIX n issues`, `BLOCKED: ...`). The mapper fails on placeholder text
+(`'x'`) and warns on flat curves and thin evidence; the scorer fails on straight-lined SUS rows
+and duplicate participants and warns under 5 participants; the critique rejects checkpoints that
+are not in the checklist. The SUS 68 line is the average reported across published SUS studies
+(Sauro, 2011); letter bands are simplified.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: map has no failing finding, SUS >= 68 with no task under 75%, critique has no Critical issue and grade A-C |
+| 1 | Findings to act on (see FINDINGS) |
+| 2 | Unusable input: missing or malformed file, out-of-range value, unknown checkpoint, too few answers |
+
+`journey_mapper.py --template` prints a labelled starting point, not your data.
 
 All three are stdlib-only, offline and deterministic, and take `--format text|json` (`--json`
 still works). Missing or out-of-range values exit 2 instead of being filled in: a neutral 3
@@ -195,6 +253,8 @@ reviewed.
 | `assets/sample_sus_borderline.csv`, `assets/sample_tasks_borderline.csv` | Source for `sample`, which copies them to `--out-dir` (default: current directory) as `sample_sus.csv` / `sample_tasks.csv`, refusing to overwrite unless `--force`: SUS 67.5, just under the line (exit 1) |
 | `assets/sample_critique_answers.json` | Sound critique: 94.2%, grade A (exit 0) |
 | `assets/sample_critique_answers_flawed.json` | Failing critique: 61.5%, five Critical issues (exit 1) |
+| `assets/malformed_journey.json`, `malformed_sus.csv`, `malformed_tasks.csv`, `malformed_critique_answers.json` | Broken or invented input (exit 2) |
+| `assets/contract.json` | Every command with its expected exit code, checked by `scripts/skill_contract_check.py` |
 | `assets/usability-test-plan-template.md` | Test plan with tasks, targets and pass line |
 
 ## Integration Points

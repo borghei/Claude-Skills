@@ -7,9 +7,12 @@ perspective. Generates structured issue log with redlines, fallbacks,
 rationale, owners, and deadlines.
 
 Usage:
-    python nda_clause_reviewer.py nda_draft.txt
-    python nda_clause_reviewer.py nda_draft.txt --perspective discloser
-    python nda_clause_reviewer.py nda_draft.txt --json --output issues.json
+    python3 nda_clause_reviewer.py nda_draft.txt
+    python3 nda_clause_reviewer.py nda_draft.txt --perspective discloser
+    python3 nda_clause_reviewer.py nda_draft.txt --format json --output issues.json
+
+Exit codes: 0 no issues, 1 issues found, 2 unusable input (missing, empty,
+or text that does not look like an NDA).
 """
 
 import argparse
@@ -296,6 +299,8 @@ ISSUE_DEFINITIONS = [
         "clause": "Term & Duration",
         "patterns": [
             r"perpetual(?:ly)?\s+(?:confidential|obligat)",
+            r"obligations?\b[^.]{0,60}\b(?:are|is|be|remain)\s+perpetual",
+            r"continue\s+indefinitely",
             r"obligations?\s+(?:shall\s+)?(?:survive|continue)\s+(?:in\s+)?perpetuit",
             r"indefinite(?:ly)?\s+(?:period|term|duration|obligat)",
             r"forever\s+(?:remain|be\s+kept|maintain)",
@@ -336,6 +341,7 @@ ISSUE_DEFINITIONS = [
         "patterns": [
             r"(?:unlimited|unrestricted)\s+(?:audit|inspection|access)",
             r"audit\s+(?:at\s+any\s+time|without\s+(?:notice|limitation))",
+            r"\baudit\b[^.]{0,80}\b(?:at\s+any\s+time|without\s+(?:prior\s+)?(?:notice|limitation))",
             r"right\s+to\s+inspect.*(?:premises|records|systems)",
             r"audit\s+(?:right|provision|clause)",
         ],
@@ -371,17 +377,50 @@ ISSUE_DEFINITIONS = [
 ]
 
 
+# Words that mark text as a confidentiality agreement at all. Text with fewer
+# than MIN_NDA_SIGNALS distinct signals is refused instead of "reviewed".
+NDA_SIGNALS = [
+    r"confidential", r"non[- ]?disclosure", r"disclos", r"receiving\s+party|recipient",
+    r"disclosing\s+party|discloser", r"agreement", r"\bparty\b|\bparties\b",
+]
+MIN_NDA_SIGNALS = 4
+MIN_WORDS = 40
+
+NEGATION = re.compile(
+    r"(?:\bno\b|\bnot\b|\bnor\b|\bwithout\b|\bnothing\b|\bneither\b|\bexcludes?\b|\bdoes\s+not\b)[^.;\n]{0,60}$"
+)
+
+
+class InputError(Exception):
+    pass
+
+
 def read_nda(file_path: str) -> str:
-    """Read NDA text from file."""
+    """Read NDA text; raise InputError when unusable."""
     if not os.path.isfile(file_path):
-        print(f"Error: File not found: {file_path}", file=sys.stderr)
-        sys.exit(1)
+        raise InputError(f"file not found: {file_path}")
     try:
-        with open(file_path, "r", encoding="utf-8") as f:
-            return f.read()
+        with open(file_path, "rb") as f:
+            raw = f.read()
+    except OSError as e:
+        raise InputError(f"cannot read {file_path}: {e}")
+    if b"\x00" in raw[:4096]:
+        raise InputError(f"{file_path} is binary; export the NDA to .txt or .md first")
+    try:
+        text = raw.decode("utf-8")
     except UnicodeDecodeError:
-        with open(file_path, "r", encoding="latin-1") as f:
-            return f.read()
+        text = raw.decode("latin-1")
+    words = len(text.split())
+    if words == 0:
+        raise InputError(f"{file_path} is empty")
+    low = text.lower()
+    signals = sum(1 for s in NDA_SIGNALS if re.search(s, low))
+    if words < MIN_WORDS or signals < MIN_NDA_SIGNALS:
+        raise InputError(
+            f"{file_path} does not look like an NDA ({words} words, {signals}/{len(NDA_SIGNALS)} "
+            f"confidentiality terms; need >= {MIN_WORDS} words and >= {MIN_NDA_SIGNALS} terms)"
+        )
+    return text
 
 
 def get_value(field, perspective: str) -> str:
@@ -391,165 +430,181 @@ def get_value(field, perspective: str) -> str:
     return str(field)
 
 
+def sentence_at(text: str, start: int, end: int, limit: int = 240) -> str:
+    """Return the sentence/line of `text` containing span [start, end), trimmed."""
+    s = max(text.rfind(".", 0, start), text.rfind("\n", 0, start)) + 1
+    cands = [i for i in (text.find(".", end), text.find("\n", end)) if i != -1]
+    e = (min(cands) + 1) if cands else len(text)
+    out = " ".join(text[s:e].split())
+    if len(out) > limit:
+        out = out[:limit].rstrip() + "..."
+    return out
+
+
+def find_positive(text: str, low: str, patterns: List[str], negation: bool = True) -> Optional[str]:
+    """First non-negated match of any pattern; returns the quoted sentence."""
+    for pattern in patterns:
+        for m in re.finditer(pattern, low):
+            before = low[max(0, m.start() - 80):m.start()]
+            # only the same sentence counts for negation
+            before = re.split(r"[.;\n]", before)[-1]
+            if negation and NEGATION.search(before + " "):
+                continue
+            return sentence_at(text, m.start(), m.end())
+    return None
+
+
+def anchor_quote(text: str, low: str) -> str:
+    """Sentence that defines confidential information, to anchor 'missing' findings."""
+    m = re.search(r"confidential\s+information", low)
+    return sentence_at(text, m.start(), m.end()) if m else ""
+
+
 def detect_issues(text: str, perspective: str) -> List[Dict]:
     """Detect all issues in NDA text from the given perspective."""
-    text_lower = text.lower()
+    low = text.lower()
+    anchor = anchor_quote(text, low)
     issues: List[Dict] = []
-    issue_counter = 0
 
-    for issue_def in ISSUE_DEFINITIONS:
-        triggered = False
-
-        if issue_def.get("negative_check"):
-            # Negative check: issue triggers when positive_patterns are NOT found
-            found = False
-            for pattern in issue_def.get("positive_patterns", []):
-                if re.search(pattern, text_lower):
-                    found = True
-                    break
-            triggered = not found
+    for d in ISSUE_DEFINITIONS:
+        if d.get("negative_check"):
+            if find_positive(text, low, d.get("positive_patterns", []), negation=False) is not None:
+                continue
+            evidence = f"ABSENT: none of {len(d['positive_patterns'])} wording patterns for this protection appear in the {len(text.split())} words read"
+            quote = anchor
         else:
-            # Positive check: issue triggers when patterns ARE found
-            for pattern in issue_def.get("patterns", []):
-                if re.search(pattern, text_lower):
-                    triggered = True
-                    break
+            quote = find_positive(text, low, d.get("patterns", []))
+            if quote is None:
+                continue
+            evidence = "FOUND"
+        risk = d["risk"].get(perspective, d["risk"].get("recipient", "M"))
+        issues.append({
+            "issue_key": d["id"],
+            "clause": d["clause"],
+            "issue": d["issue"],
+            "risk": risk,
+            "evidence": evidence,
+            "quote": quote,
+            "preferred_redline": get_value(d["preferred"], perspective),
+            "fallback": get_value(d["fallback"], perspective),
+            "rationale": get_value(d["rationale"], perspective),
+            "owner": d["owner"],
+            "deadline": d["deadline"],
+        })
 
-        if triggered:
-            issue_counter += 1
-            risk = issue_def["risk"]
-            risk_rating = risk.get(perspective, risk.get("recipient", "M"))
-
-            issues.append({
-                "id": issue_counter,
-                "issue_key": issue_def["id"],
-                "clause": issue_def["clause"],
-                "issue": issue_def["issue"],
-                "risk": risk_rating,
-                "preferred_redline": get_value(issue_def["preferred"], perspective),
-                "fallback": get_value(issue_def["fallback"], perspective),
-                "rationale": get_value(issue_def["rationale"], perspective),
-                "owner": issue_def["owner"],
-                "deadline": issue_def["deadline"],
-            })
-
-    # Sort by risk: H first, then M, then L
-    risk_order = {"H": 0, "M": 1, "L": 2}
-    issues.sort(key=lambda i: (risk_order.get(i["risk"], 1), i["id"]))
-
-    # Re-number after sort
+    order = {"H": 0, "M": 1, "L": 2}
+    issues.sort(key=lambda i: order.get(i["risk"], 1))
     for idx, issue in enumerate(issues, 1):
         issue["id"] = idx
-
     return issues
 
 
 def compute_summary(issues: List[Dict]) -> Dict:
-    """Compute issue summary counts."""
     counts = {"H": 0, "M": 0, "L": 0}
     for issue in issues:
         counts[issue["risk"]] = counts.get(issue["risk"], 0) + 1
-    return {
-        "total_issues": len(issues),
-        "high": counts["H"],
-        "medium": counts["M"],
-        "low": counts["L"],
-    }
+    return {"total_issues": len(issues), "high": counts["H"],
+            "medium": counts["M"], "low": counts["L"]}
+
+
+def next_actions(issues: List[Dict]) -> List[str]:
+    acts = []
+    for i in issues[:3]:
+        acts.append(f"[{i['risk']}] {i['clause']}: {i['preferred_redline']}")
+    return acts
+
+
+def verdict_line(summary: Dict) -> str:
+    n = summary["total_issues"]
+    if n == 0:
+        return "PASS: no issues detected by the clause rules"
+    return f"FIX {n} issue{'s' if n != 1 else ''} (H:{summary['high']} M:{summary['medium']} L:{summary['low']})"
 
 
 def format_text_output(result: Dict) -> str:
-    """Format issue log as human-readable text."""
     lines = []
+    s = result["summary"]
     lines.append("NDA CLAUSE REVIEW -- ISSUE LOG")
     lines.append("=" * 55)
     lines.append(f"File: {result['file']}")
     lines.append(f"Perspective: {result['perspective'].title()}")
-    s = result["summary"]
-    lines.append(f"Issues Found: {s['total_issues']} (H:{s['high']} M:{s['medium']} L:{s['low']})")
+    r = result["read"]
+    lines.append(f"Read: {r['words']} words, {r['sentences']} sentences; "
+                 f"{r['rules_checked']} clause rules checked")
+    lines.append(result["verdict"])
     lines.append("")
-
-    if not result["issues"]:
-        lines.append("No issues detected. NDA appears well-drafted from this perspective.")
-        return "\n".join(lines)
-
     for issue in result["issues"]:
-        lines.append(
-            f" {issue['id']:>2}  [{issue['risk']}]  {issue['clause']}"
-        )
-        lines.append(f"        Issue: {issue['issue']}")
+        lines.append(f" {issue['id']:>2}  [{issue['risk']}]  {issue['clause']}: {issue['issue']}")
+        lines.append(f"        Evidence:  {issue['evidence']}")
+        if issue["quote"]:
+            lines.append(f"        Quote:     \"{issue['quote']}\"")
         lines.append(f"        Preferred: {issue['preferred_redline']}")
         lines.append(f"        Fallback:  {issue['fallback']}")
         lines.append(f"        Rationale: {issue['rationale']}")
         lines.append(f"        Owner: {issue['owner']} | Deadline: {issue['deadline']}")
         lines.append("")
-
-    # Executive summary
-    lines.append("-" * 55)
-    lines.append("EXECUTIVE SUMMARY")
-    lines.append("")
-    if s["high"] > 0:
-        lines.append(f"  {s['high']} HIGH-risk issue(s) must be resolved before signing.")
-    if s["medium"] > 0:
-        lines.append(f"  {s['medium']} MEDIUM-risk issue(s) should be addressed in negotiation.")
-    if s["low"] > 0:
-        lines.append(f"  {s['low']} LOW-risk issue(s) are nice-to-have improvements.")
-    lines.append("")
-
-    if s["high"] > 0:
-        lines.append("  RECOMMENDATION: Do not sign until all HIGH-risk issues are resolved.")
-    elif s["medium"] > 0:
-        lines.append("  RECOMMENDATION: Negotiate MEDIUM-risk items; sign with documented risk acceptance if needed.")
-    else:
-        lines.append("  RECOMMENDATION: LOW-risk issues only. Acceptable to sign with minor improvements.")
-
+    if result["next_actions"]:
+        lines.append("NEXT ACTIONS (ranked)")
+        for i, a in enumerate(result["next_actions"], 1):
+            lines.append(f"  {i}. {a}")
+        lines.append("")
+    lines.append("Pattern-matching aid, not legal advice; a lawyer must confirm every finding.")
     return "\n".join(lines)
 
 
 def review_nda(file_path: str, perspective: str) -> Dict:
-    """Main review pipeline."""
     text = read_nda(file_path)
     issues = detect_issues(text, perspective)
     summary = compute_summary(issues)
-
     return {
         "file": os.path.basename(file_path),
         "perspective": perspective,
+        "read": {
+            "words": len(text.split()),
+            "sentences": len([x for x in re.split(r"[.!?]\s", text) if x.strip()]),
+            "rules_checked": len(ISSUE_DEFINITIONS),
+        },
+        "verdict": verdict_line(summary),
         "issues": issues,
         "summary": summary,
+        "next_actions": next_actions(issues),
     }
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Deep clause-by-clause NDA review with issue log, redlines, and fallbacks."
-    )
+        description="Deep clause-by-clause NDA review with issue log, redlines, and fallbacks. "
+                    "Exit 0 no issues, 1 issues found, 2 unusable input.")
     parser.add_argument("nda_file", help="Path to NDA text file (.txt or .md)")
     parser.add_argument("-p", "--perspective", choices=["recipient", "discloser"],
-                        default="recipient",
-                        help="Review perspective: recipient (default) or discloser")
+                        default="recipient", help="recipient (default) or discloser")
+    parser.add_argument("--format", choices=["text", "json"], default="text",
+                        help="Output format (default text)")
     parser.add_argument("--json", action="store_true", dest="json_output",
-                        help="Output in JSON format")
+                        help="Alias for --format json")
     parser.add_argument("-o", "--output", help="Write output to file")
-
     args = parser.parse_args()
-    result = review_nda(args.nda_file, args.perspective)
 
-    if args.json_output:
-        output = json.dumps(result, indent=2)
-    else:
-        output = format_text_output(result)
+    try:
+        result = review_nda(args.nda_file, args.perspective)
+    except InputError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 2
 
+    as_json = args.json_output or args.format == "json"
+    output = json.dumps(result, indent=2) if as_json else format_text_output(result)
     if args.output:
         try:
             with open(args.output, "w", encoding="utf-8") as f:
-                f.write(output)
-            print(f"Output written to {args.output}")
-        except IOError as e:
-            print(f"Error writing to {args.output}: {e}", file=sys.stderr)
-            sys.exit(1)
+                f.write(output + "\n")
+        except OSError as e:
+            print(f"ERROR: cannot write {args.output}: {e}", file=sys.stderr)
+            return 2
+        print(f"{result['verdict']} -- written to {args.output}")
     else:
         print(output)
+    return 1 if result["summary"]["total_issues"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

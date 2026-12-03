@@ -1,0 +1,63 @@
+{
+  "color": {
+    "light": {
+      "bg": "#FFFFFF",
+      "surface": "#F3F4F6",
+      "fg": "#374151",
+      "muted_fg": "#9CA3AF",
+      "primary": "#60A5FA",
+      "on_primary": "#FFFFFF",
+      "accent": "#FDBA74",
+      "on_accent": "#FFFFFF",
+      "focus": "#60A5FA",
+      "danger": "#F87171"
+    }
+  },
+  "font": {
+    "families": [
+      "Fira Code",
+      "Open Sans",
+      "Playfair Display",
+      "Poppins"
+    ],
+    "scale": [
+      11.0,
+      14.0,
+      18.0,
+      40.0
+    ],
+    "base_size": 14.0,
+    "line_height": 1.25
+  },
+  "space": [
+    5.0,
+    10.0,
+    12.0,
+    15.0,
+    16.0,
+    30.0
+  ],
+  "radius": {
+    "radius-xs": 3.0,
+    "radius-sm": 6.0,
+    "radius-md": 10.0,
+    "radius-lg": 14.0,
+    "radius-xl": 20.0
+  },
+  "motion": {
+    "durations_ms": [
+      300.0,
+      800.0
+    ],
+    "reduced_motion": false
+  },
+  "touch_target": 32.0,
+  "focus": {
+    "width": 1.0
+  },
+  "extraction": {
+    "unresolved": [],
+    "notes": []
+  },
+  "contrast_target": "AA"
+}

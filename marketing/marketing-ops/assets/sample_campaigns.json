@@ -1,0 +1,7 @@
+{"budget": 100000, "campaigns": [
+ {"name":"Paid Search - Brand","priority":"critical","objective":"revenue","historical_roas":4.2,"historical_cpl":45,"strategic_importance":8},
+ {"name":"LinkedIn ABM","priority":"high","objective":"pipeline","historical_roas":2.8,"historical_cpl":120,"strategic_importance":9},
+ {"name":"Content Marketing","priority":"high","objective":"leads","historical_roas":3.5,"historical_cpl":35,"strategic_importance":7},
+ {"name":"Email Nurture","priority":"medium","objective":"revenue","historical_roas":8.5,"historical_cpl":12,"strategic_importance":6},
+ {"name":"Brand Awareness","priority":"low","objective":"awareness","historical_roas":0.5,"historical_cpl":200,"strategic_importance":5}
+]}

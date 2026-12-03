@@ -25,7 +25,7 @@ Measure yours honestly: from "thought occurs" to "text is saved," with your
 phone locked and in your pocket. Most people discover their real latency is
 three times what they assumed.
 
-**[PROVEN] Optimise for latency over organisation at capture time.** A messy
+**[RECOMMENDED] Optimise for latency over organisation at capture time.** A messy
 single inbox processed weekly beats a beautifully structured system you bypass
 under pressure. Organisation is a processing-time concern, not a capture-time
 one.
@@ -54,7 +54,7 @@ review. Six capture surfaces and six review locations is not a system.
 
 ## 3. The one-inbox principle
 
-**[PROVEN] Aim for one processing inbox, not one capture surface.**
+**[RECOMMENDED] Aim for one processing inbox, not one capture surface.**
 
 Multiple capture points are unavoidable. Multiple *processing* points are a
 choice, and they are the reason most systems collapse: with four places to look,
@@ -107,7 +107,7 @@ protect you from.
 weekly processing pass should delete or defer a meaningful share of what you
 captured — if it deletes nothing, you are still filtering too early.
 
-Expect roughly: 15-25% dropped outright, 20-30% filed as reference or someday,
+Rule of thumb (heuristic, no published source): 15-25% dropped outright, 20-30% filed as reference or someday,
 and the remainder converted into actions or projects. A log where 95% becomes an
 action means you are only capturing the obvious.
 
@@ -325,7 +325,7 @@ Three configurations that meet the latency requirement. Pick the row matching
 what you already use rather than adopting a new tool, since tool migration is
 where most system rebuilds die.
 
-### Plain text file `[PROVEN]`
+### Plain text file `[RECOMMENDED]`
 
 The most durable option and the fastest. One file, append-only, one line per
 capture.
@@ -366,7 +366,7 @@ carrying real guilt attached to it.
    structure is not what failed — the processing pass is. Rebuilding the tree
    is procrastination that looks like work.
 2. **Declare bankruptcy on the old backlog.** Move everything older than 60 days
-   to a `backlog-archive` file untouched. You will retrieve under 5% of it, and
+   to a `backlog-archive` file untouched. You will probably retrieve little of it (heuristic, no measured figure), and
    anything genuinely important will resurface on its own via someone asking.
 3. **Run one full gathering pass** on everything from the last 60 days. Expect
    60-90 minutes; this is the longest session you will run.

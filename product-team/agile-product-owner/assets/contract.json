@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/user_story_generator.py", "args": ["assets/sample_epic.json"], "exit": 0},
+    {"tool": "scripts/user_story_generator.py", "args": ["assets/flawed_epic.json"], "exit": 1},
+    {"tool": "scripts/user_story_generator.py", "args": ["assets/malformed_epic.json"], "exit": 2},
+    {"tool": "scripts/user_story_generator.py", "args": ["assets/sample_epic.json", "--capacity", "10", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/user_story_generator.py", "args": ["assets/flawed_epic.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

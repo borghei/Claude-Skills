@@ -1,0 +1,6 @@
+{"risks": [
+  {"severity": 4, "likelihood": 3, "category": "Contract", "description": "Vendor SLA breach on core payment service"},
+  {"severity": 5, "likelihood": 4, "category": "Litigation", "description": "Patent infringement demand letter received"},
+  {"severity": 2, "likelihood": 2, "category": "Employment", "description": "Contractor classification review", "trigger": "government_investigation"},
+  {"severity": 1, "likelihood": 2, "category": "Corporate", "description": "Late board minutes"}
+]}

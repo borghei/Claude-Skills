@@ -1,9 +1,10 @@
 ---
 name: resume-tailor
 description: >
-  Tailor a resume to a job description by extracting keywords, scoring match,
-  and rewriting bullets for impact. Use when applying to a role, optimizing
-  for ATS keyword match, or customizing a cover letter.
+  Tailor a resume to a job description: report keyword coverage, quote the JD
+  line behind each missing keyword and give a fix, then rewrite bullets for
+  impact. Use when applying to a role, checking a resume against a posting
+  before submitting, or pulling evidence for a cover letter.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -67,7 +68,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 2. Save your base resume text as `resume.txt`
 3. Run the matcher:
    ```bash
-   python scripts/resume_matcher.py resume.txt jd.txt
+   python3 scripts/resume_matcher.py resume.txt jd.txt
    ```
 4. Review the keyword-gap report
 5. Rewrite low-scoring bullets using `references/bullet_rewrite_patterns.md`
@@ -83,8 +84,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 **Steps:**
 1. Capture the job description verbatim into `jd.txt`
-2. Run: `python scripts/resume_matcher.py resume.txt jd.txt`
-3. Review the score — anything below 70% means significant gaps
+2. Run: `python3 scripts/resume_matcher.py resume.txt jd.txt`
+3. Review the coverage — below 70% (an internal heuristic cut-off, not an ATS rule) exits 1 with a fix per missing keyword
 4. Read the missing-keywords list; classify each as (a) skills you have but did not list, (b) skills you do not have, (c) buzzwords that do not apply
 5. Add (a) to the resume; ignore (c); be honest about (b)
 
@@ -111,8 +112,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 **Goal:** Pull the strongest 3-5 hooks from the resume that map directly to the top requirements in the job description.
 
 **Steps:**
-1. Run matcher in JSON mode: `python scripts/resume_matcher.py resume.txt jd.txt --json`
-2. Take the top 5 matched keywords by relevance
+1. Run matcher in JSON mode: `python3 scripts/resume_matcher.py resume.txt jd.txt --format json`
+2. Take the top 5 matched keywords from `kept`
 3. For each, find the matching resume bullet
 4. Use them as evidence sentences in the cover letter
 
@@ -126,20 +127,36 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### resume_matcher.py
 
-Reads a resume text file and a job description text file, returns:
+Reads a resume and a job description (plain text) and reports:
 
-- A **match score** (0-100) based on keyword overlap weighted by JD frequency
-- A **kept keywords** list (in both resume and JD)
-- A **missing keywords** list (in JD only)
-- A **resume-only keywords** list (in resume but not JD — candidate to drop)
+- **keyword coverage** (0-100), JD keywords found in the resume, weighted by JD frequency (capped at 3). Filler words are excluded and a crude suffix strip matches mentor/mentored. This is overlap, not an ATS simulation.
+- **findings**: each missing keyword, the JD line it came from (quoted) and a fix
+- **kept** keywords and what was read (token counts, keywords scored)
 
 ```bash
-# Human-readable
-python scripts/resume_matcher.py resume.txt jd.txt
-
-# JSON for programmatic use
-python scripts/resume_matcher.py resume.txt jd.txt --json
+python3 scripts/resume_matcher.py assets/flawed_resume.txt assets/sample_jd.txt
+python3 scripts/resume_matcher.py resume.txt jd.txt --format json --threshold 60 --top 15
 ```
+
+Real output (excerpt, `assets/flawed_resume.txt` against `assets/sample_jd.txt`):
+
+```
+Read: resume 46 tokens, job description 52 tokens, 24 JD keywords scored (filler words excluded)
+Keyword coverage: 0.0% (cut-off 70%, internal heuristic, not an ATS rule)
+- MISSING 'postgresql' (x1 in JD): "We are hiring a backend engineer to build Python services on PostgreSQL and Kubernetes."
+  Fix: If you have done this, name 'postgresql' in your Skills line and in one bullet (CAR: ...). If you have not, leave it out.
+FIX 24 missing keywords
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | coverage at or above `--threshold` (default 70, heuristic); prints `PASS` |
+| 1 | coverage below threshold; prints `FIX N missing keywords` |
+| 2 | unusable input: file missing/unreadable, resume under 20 words, JD under 15 words, or JD only filler; prints `BLOCKED: <reason>` |
+
+Options: `--format text|json` (`--json` is an alias), `--threshold`, `--top`.
 
 ---
 
@@ -191,4 +208,3 @@ python scripts/resume_matcher.py resume.txt jd.txt --json
 
 - Pairs with `personal-productivity/lead-researcher/` for prepping informational interviews
 - Pairs with `marketing/copywriting/` for cover letter prose quality
-- Used by `agents/personas/` workflows when authoring sample profiles

@@ -1,9 +1,11 @@
 ---
 name: capture
 description: >
-  Build a trusted capture-and-triage front door so no commitment lives in your
-  head. Use when open loops keep slipping, an inbox has become a backlog, or
-  vague notes never turn into action.
+  Triage a capture log (JSON or markdown bullets) into action / project /
+  reference / someday / drop with a rewritten next action per item, and audit
+  whether the capture habit works (staleness, unexecutable phrasing, leaky
+  sources). Use when open loops keep slipping, an inbox has become a backlog,
+  or vague notes never turn into action.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -117,7 +119,7 @@ with someone you respect.
    items become permanently stale.
 4. Review projects for missing next actions (8 min), then waiting-for items (5 min).
 5. Record the outcome counts on the checklist. Watch the drop rate specifically:
-   below 15% means you are filtering too early at capture time.
+   below roughly 15% (a rule of thumb, not a published benchmark) suggests you are filtering too early at capture time.
 
 ```bash
 mkdir -p build
@@ -125,6 +127,30 @@ python3 personal-productivity/capture/scripts/capture_triage.py \
   --input personal-productivity/capture/assets/sample_capture_log.json \
   --today 2026-07-21 --format json > build/triaged.json
 ```
+
+## Exit codes
+
+Both tools: `0` clean (no flagged items), `1` findings to act on (low-confidence
+items, stale or rotten action items, unreadable dates, or a non-healthy audit
+status), `2` unusable input (missing file, empty log, malformed JSON, entries
+without `text`, bad `--today`) with a one-line message and no traceback.
+`--format json` (alias `--json`) prints the full report. Every finding quotes the
+item and gives a rewrite or decision; thresholds are internal heuristics, not
+published benchmarks. Items that are links, someday or dropped are exempt from
+the audit's phrasing and staleness counts.
+
+Real output (`capture_audit.py --input assets/flawed_capture_log.json --today 2026-07-21`):
+
+```text
+Capture-log audit - read 5 items - FAILING
+  unactionable     4 of 5 action-intent (80%)
+    F1 (50d): "taxes"  [too-terse, no-concrete-verb]
+        fix: rewrite as "<verb> <object> <qualifier>", e.g. "Email/Call ... about taxes"; 50 days old: do it, delegate it with a date, or drop it this week
+FIX 4 issues (failing)
+```
+
+Samples: `assets/sound_capture_log.json` (exit 0), `assets/flawed_capture_log.json`
+(exit 1), `assets/malformed_capture_log.json` (exit 2).
 
 ## Decision frameworks
 
@@ -144,7 +170,7 @@ doing a 90-second task that should have been deleted.
 
 ### Do / defer / delegate / drop
 
-| Decision | Test | [PROVEN] threshold |
+| Decision | Test | Rule-of-thumb threshold |
 |---|---|---|
 | **Do** | Under 2 min and you are in processing mode | 2 min — filing plus re-contextualising exceeds the task past this point |
 | **Defer** | Yours, over 2 min, no one else can do it | Costs a list slot and a weekly re-read, forever |
@@ -152,7 +178,7 @@ doing a 90-second task that should have been deleted.
 | **Drop** | No meaningful consequence if never done | Survived 3 weekly reviews with no progress = drop it; that is a decision, so record it as one |
 
 **Drop is the most under-used outcome and the highest-leverage one.** A healthy
-pass drops 15-25% of items. Below that you are filtering at capture time, which
+pass drops some items (heuristic, no published benchmark). Below that you are filtering at capture time, which
 uses exactly the tired, distracted judgement that capture exists to protect you
 from.
 
@@ -168,7 +194,7 @@ from.
 
 ### Converting a vague capture
 
-Two questions unstick anything. `[PROVEN]`
+Two questions unstick anything. (rule of thumb)
 
 1. **"What does done look like?"** → produces the outcome. No one-sentence
    answer means it is a project, or an undecided commitment.
@@ -211,6 +237,7 @@ If both fail, it is not a task but an unmade decision. File it as
 | `references/triage-decision-rules.md` | Processing sequence, 2-minute rule constraints, do/defer/delegate/drop tests, vague-to-actionable conversion, weekly pass mechanics |
 | `assets/weekly-processing-pass.md` | Timed 45-minute checklist for the weekly inbox-zero pass with outcome-count targets |
 | `assets/capture-log-template.md` | Capture-log format, quality reminders, and the JSON schema the scripts read |
+| `assets/sound_capture_log.json`, `flawed_capture_log.json`, `malformed_capture_log.json`, `contract.json` | Exit 0 / 1 / 2 samples and the contract run list |
 | `assets/sample_capture_log.json` | 14-item sample log exercising every bucket and flag, so both workflows run out of the box |
 
 ## Scope & Limitations

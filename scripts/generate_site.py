@@ -127,22 +127,14 @@ def parse_quick_start(md_text):
 
 
 def collect_agents():
-    """Collect agent .md files from agents/ directory."""
-    agents_dir = REPO_ROOT / "agents"
-    agents = []
-    if not agents_dir.exists():
-        return agents
-    for md_file in sorted(agents_dir.rglob("*.md")):
-        if md_file.name == "CLAUDE.md":
-            continue
-        rel = md_file.relative_to(REPO_ROOT)
-        text = md_file.read_text(encoding="utf-8")
-        meta = _parse_frontmatter(text)
-        name = meta.get("name", md_file.stem)
-        desc = meta.get("description", "")
-        domain = meta.get("domain", "")
-        agents.append({"name": name, "description": desc, "domain": domain, "path": str(rel)})
-    return agents
+    """Shipped agents, read from the root skills.json (build_manifest.py lists <domain>/agents/*.md there)."""
+    try:
+        data = json.loads((REPO_ROOT / "cli" / "skills.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [{"name": a["name"], "description": a.get("description", ""), "domain": a.get("domain", ""),
+             "path": a["path"], "plugin": a.get("plugin"), "skills": [u["name"] for u in a.get("uses", [])]}
+            for a in data.get("agents", [])]
 
 
 def collect_commands():
@@ -626,6 +618,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -1233,7 +1227,7 @@ function filterSkills(){
 def gen_agents_page(agents):
     """Generate agents catalog page."""
     title = "AI Agents - Claude Skills"
-    description = f"{len(agents)} specialized AI agents for executive and lead roles."
+    description = f"{len(agents)} Claude Code agents that run the library's skills end to end on your own files."
     canonical = f"{BASE_URL}/agents/"
     breadcrumbs = [("Home", f"{BASE_URL}/"), ("Agents", None)]
 
@@ -1246,15 +1240,17 @@ def gen_agents_page(agents):
             f'<div class="agent-card">'
             f'<h3>{escape(pretty_name(a["name"]))}</h3>'
             f'{f"""<div class="badge-bar">{badge}</div>""" if badge else ""}'
-            f'<p>{escape(truncate(a.get("description", ""), 160))}</p>'
-            f'<a href="{GITHUB_URL}/tree/main/{a["path"]}" target="_blank" rel="noopener" class="view-link">View source {ext_icon}</a>'
+            f'<p>{escape(truncate(a.get("description", ""), 220))}</p>'
+            f'<p class="agent-skills">Runs: {escape(", ".join(a.get("skills", [])))}</p>'
+            f'<pre class="agent-install"><code>npx @borghei/claude-skills add-agent {escape(a["name"])}</code></pre>'
+            f'<a href="{GITHUB_URL}/blob/main/{a["path"]}" target="_blank" rel="noopener" class="view-link">View source {ext_icon}</a>'
             f'</div>'
         )
 
     body = f"""
 <div class="page-header">
   <h1 class="page-title">AI Agents <span class="count-badge">{len(agents)}</span></h1>
-  <p class="page-subtitle">Specialized agents for every executive and lead role. Each agent orchestrates multiple skills for comprehensive workflows.</p>
+  <p class="page-subtitle">Each agent runs several skills on your own files, checks its work, and answers with a verdict, the fixes and a paste-ready result. Install one with the CLI, or get it with its domain plugin.</p>
 </div>
 <div class="agents-grid">
 {"".join(cards)}

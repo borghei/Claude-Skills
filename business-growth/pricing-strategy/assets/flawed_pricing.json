@@ -1,0 +1,11 @@
+{
+  "value_metric": "per_seat",
+  "scales_with_customer_value": false,
+  "single_power_user_common": true,
+  "tiers": [
+    {"name": "Basic", "price_monthly": 20, "features": ["Email support", "5 projects"]},
+    {"name": "Plus", "price_monthly": 25, "features": ["Email support"]},
+    {"name": "Max", "price_monthly": 400, "features": ["Priority email"]}
+  ],
+  "signals": {"trial_to_paid_pct": 8, "monthly_churn_pct": 7, "years_since_price_change": 3, "annual_plan_adoption_pct": 15}
+}

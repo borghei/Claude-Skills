@@ -1,0 +1,92 @@
+{
+  "tables": {
+    "customers": {
+      "columns": {
+        "id": {
+          "type": "BIGINT",
+          "nullable": false,
+          "unique": true,
+          "cardinality_estimate": 100000
+        },
+        "email": {
+          "type": "VARCHAR(254)",
+          "nullable": false,
+          "unique": true,
+          "cardinality_estimate": 100000
+        },
+        "status": {
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": "active",
+          "cardinality_estimate": 3
+        },
+        "created_at": {
+          "type": "TIMESTAMP",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "primary_key": [
+        "id"
+      ],
+      "unique_constraints": [
+        [
+          "email"
+        ]
+      ],
+      "check_constraints": {
+        "chk_email_format": "email LIKE '%_@_%'",
+        "chk_status_valid": "status IN ('active','suspended','closed')"
+      },
+      "indexes": []
+    },
+    "orders": {
+      "columns": {
+        "id": {
+          "type": "BIGINT",
+          "nullable": false,
+          "unique": true,
+          "cardinality_estimate": 400000
+        },
+        "customer_id": {
+          "type": "BIGINT",
+          "nullable": false,
+          "foreign_key": "customers.id",
+          "cardinality_estimate": 100000
+        },
+        "status": {
+          "type": "VARCHAR(20)",
+          "nullable": false,
+          "default": "pending",
+          "cardinality_estimate": 5
+        },
+        "total_amount": {
+          "type": "DECIMAL(10,2)",
+          "nullable": false,
+          "cardinality_estimate": 50000
+        },
+        "created_at": {
+          "type": "TIMESTAMP",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "primary_key": [
+        "id"
+      ],
+      "check_constraints": {
+        "chk_total_nonneg": "total_amount >= 0",
+        "chk_status_valid": "status IN ('pending','paid','shipped','cancelled')"
+      },
+      "indexes": [
+        {
+          "name": "idx_orders_customer_status",
+          "columns": [
+            "customer_id",
+            "status"
+          ]
+        }
+      ]
+    }
+  }
+}

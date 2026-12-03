@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/bundle_analyzer.py", "args": ["assets/sample-project-sound", "--verbose"], "exit": 0},
+    {"tool": "scripts/bundle_analyzer.py", "args": ["assets/sample-project-flawed", "--verbose"], "exit": 1},
+    {"tool": "scripts/bundle_analyzer.py", "args": ["assets/sample-project-malformed"], "exit": 2},
+    {"tool": "scripts/bundle_analyzer.py", "args": ["assets/sample-project-empty"], "exit": 2},
+    {"tool": "scripts/bundle_analyzer.py", "args": ["assets/sample-project-flawed", "--verbose", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/component_generator.py", "args": ["ProductCard", "--type", "client", "--with-test", "--with-story", "--framework", "next", "--dir", "out"], "exit": 0},
+    {"tool": "scripts/component_generator.py", "args": ["useCart", "--type", "hook", "--dir", "out", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/component_generator.py", "args": ["9bad name!", "--dir", "out"], "exit": 2},
+    {"tool": "scripts/frontend_scaffolder.py", "args": ["my-app", "--dir", "out", "--template", "nextjs", "--features", "auth,api"], "exit": 0},
+    {"tool": "scripts/frontend_scaffolder.py", "args": ["my-app", "--dir", "out", "--template", "react", "--dry-run", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/frontend_scaffolder.py", "args": ["Bad Name", "--dir", "out"], "exit": 2}
+  ]
+}

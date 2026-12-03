@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/headline_generator.py",
+      "args": [
+        "assets/sample_headline_brief.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/headline_generator.py",
+      "args": [
+        "assets/flawed_headline_brief.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/headline_generator.py",
+      "args": [
+        "assets/malformed_headline_brief.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/headline_generator.py",
+      "args": [
+        "assets/flawed_headline_brief.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/creative_matrix_builder.py",
+      "args": [
+        "assets/sample_brief.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/creative_matrix_builder.py",
+      "args": [
+        "assets/flawed_brief.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/creative_matrix_builder.py",
+      "args": [
+        "assets/malformed_brief.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/creative_matrix_builder.py",
+      "args": [
+        "assets/flawed_brief.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/creative_fatigue_detector.py",
+      "args": [
+        "assets/sample_campaign_healthy.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/creative_fatigue_detector.py",
+      "args": [
+        "assets/flawed_campaign_fatigued.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/creative_fatigue_detector.py",
+      "args": [
+        "assets/malformed_campaign.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/creative_fatigue_detector.py",
+      "args": [
+        "assets/flawed_campaign_fatigued.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/headline_generator.py",
+      "args": [
+        "--value-prop",
+        "Cut churn 30%",
+        "--platform",
+        "meta",
+        "--product",
+        "ChurnGuard"
+      ],
+      "exit": 0
+    }
+  ]
+}

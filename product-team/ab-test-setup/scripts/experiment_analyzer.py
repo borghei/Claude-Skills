@@ -1,290 +1,197 @@
 #!/usr/bin/env python3
-"""
-A/B Test Experiment Analyzer
+"""A/B experiment analyzer: two-proportion z-test per segment, with data-quality checks.
 
-Analyzes A/B test results for statistical significance using the
-normal approximation to the two-proportion z-test.
+Input CSV columns: variant, visitors, conversions (required); segment (optional, default "all").
+Checks: sample ratio mismatch, normal-approximation validity, multiple-variant correction.
 
-Reads experiment data from CSV and produces analysis with confidence
-intervals, p-values, and segment breakdowns.
-
-Uses ONLY Python standard library.
+Exit codes: 0 analysed with no data-quality findings, 1 findings, 2 unusable input.
 
 Usage:
-    python experiment_analyzer.py results.csv
-    python experiment_analyzer.py results.csv --alpha 0.01
-    python experiment_analyzer.py results.csv --json
+    python3 scripts/experiment_analyzer.py assets/sample_results.csv
+    python3 scripts/experiment_analyzer.py assets/flawed_results.csv --format json
 """
-
 import argparse
 import csv
 import json
 import math
 import sys
-from typing import Dict, List, Tuple
+from statistics import NormalDist
+
+ND = NormalDist()
+SRM_P = 0.001  # heuristic threshold commonly used for sample-ratio-mismatch alarms
+MIN_CELL = 10  # normal approximation rule of thumb: expected successes and failures >= 10
 
 
-def z_score(p: float) -> float:
-    """Approximate inverse normal CDF using Abramowitz & Stegun 26.2.23."""
-    if p <= 0 or p >= 1:
-        raise ValueError("p must be between 0 and 1 exclusive")
-    if p > 0.5:
-        return -z_score(1 - p)
-    t = math.sqrt(-2 * math.log(p))
-    c0, c1, c2 = 2.515517, 0.802853, 0.010328
-    d1, d2, d3 = 1.432788, 0.189269, 0.001308
-    return t - (c0 + c1 * t + c2 * t * t) / (1 + d1 * t + d2 * t * t + d3 * t * t * t)
+class InputError(Exception):
+    pass
 
 
-def normal_cdf(x: float) -> float:
-    """Approximate normal CDF using error function approximation."""
-    return 0.5 * (1 + math.erf(x / math.sqrt(2)))
-
-
-def two_proportion_z_test(
-    n_control: int, conv_control: int, n_variant: int, conv_variant: int
-) -> Dict:
-    """Perform two-proportion z-test.
-
-    Returns dict with z-statistic, p-value, confidence interval, and lift.
-    """
-    if n_control == 0 or n_variant == 0:
-        return {"error": "Zero sample size in one or more groups"}
-
-    p_c = conv_control / n_control
-    p_v = conv_variant / n_variant
-    p_pooled = (conv_control + conv_variant) / (n_control + n_variant)
-
-    se_pooled = math.sqrt(p_pooled * (1 - p_pooled) * (1 / n_control + 1 / n_variant))
-
-    if se_pooled == 0:
-        return {"error": "Zero standard error - no variance in data"}
-
-    z = (p_v - p_c) / se_pooled
-    p_value = 2 * (1 - normal_cdf(abs(z)))
-
-    # Confidence interval for the difference (unpooled SE)
-    se_diff = math.sqrt(p_c * (1 - p_c) / n_control + p_v * (1 - p_v) / n_variant)
-    diff = p_v - p_c
-    z_crit = z_score(0.025)  # 95% CI
-    ci_lower = diff - z_crit * se_diff
-    ci_upper = diff + z_crit * se_diff
-
-    lift = ((p_v - p_c) / p_c) * 100 if p_c > 0 else 0
-
-    return {
-        "control_rate": round(p_c, 6),
-        "variant_rate": round(p_v, 6),
-        "absolute_difference": round(diff, 6),
-        "relative_lift": round(lift, 2),
-        "z_statistic": round(z, 4),
-        "p_value": round(p_value, 6),
-        "confidence_interval": {
-            "lower": round(ci_lower, 6),
-            "upper": round(ci_upper, 6),
-        },
-    }
-
-
-def interpret_result(result: Dict, alpha: float) -> Dict:
-    """Interpret statistical test result."""
-    if "error" in result:
-        return {"verdict": "ERROR", "explanation": result["error"]}
-
-    p = result["p_value"]
-    lift = result["relative_lift"]
-
-    if p < alpha:
-        if lift > 0:
-            verdict = "WINNER"
-            explanation = f"Variant wins with {lift:+.2f}% lift (p={p:.4f}). Statistically significant."
-        else:
-            verdict = "LOSER"
-            explanation = f"Variant loses with {lift:+.2f}% change (p={p:.4f}). Keep control."
-    elif p < alpha * 2:
-        verdict = "INCONCLUSIVE"
-        explanation = f"Trending ({lift:+.2f}% lift, p={p:.4f}). Consider running longer."
-    else:
-        if abs(lift) < 2:
-            verdict = "FLAT"
-            explanation = f"No meaningful difference ({lift:+.2f}%, p={p:.4f}). Test bolder changes."
-        else:
-            verdict = "INCONCLUSIVE"
-            explanation = f"Direction unclear ({lift:+.2f}%, p={p:.4f}). Need more traffic."
-
-    return {"verdict": verdict, "explanation": explanation}
-
-
-def load_experiment_csv(filepath: str) -> List[Dict]:
-    """Load experiment data from CSV.
-
-    Expected columns: variant, visitors, conversions
-    Optional columns: segment (for segment analysis)
-    """
-    rows = []
-    with open(filepath, "r") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            rows.append(
-                {
-                    "variant": row.get("variant", "unknown"),
-                    "visitors": int(row.get("visitors", 0)),
-                    "conversions": int(row.get("conversions", 0)),
-                    "segment": row.get("segment", "all"),
-                }
-            )
+def load(path):
+    try:
+        with open(path, newline="", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            fields = [h.strip().lower() for h in (reader.fieldnames or [])]
+            raw = list(reader)
+    except (OSError, UnicodeDecodeError, csv.Error) as e:
+        raise InputError(f"cannot read {path}: {e}")
+    missing = [c for c in ("variant", "visitors", "conversions") if c not in fields]
+    if missing:
+        raise InputError(f"{path}: missing required column(s) {', '.join(missing)}; header is {fields or 'empty'}")
+    rows, seen = [], set()
+    for i, r in enumerate(raw, start=2):
+        r = {(k or "").strip().lower(): (v or "").strip() for k, v in r.items()}
+        if not any(r.values()):
+            continue
+        try:
+            n, c = int(r["visitors"]), int(r["conversions"])
+        except ValueError:
+            raise InputError(f"line {i}: visitors/conversions must be whole numbers, got {r['visitors']!r}/{r['conversions']!r}")
+        if not r["variant"]:
+            raise InputError(f"line {i}: empty variant name")
+        if n <= 0 or c < 0 or c > n:
+            raise InputError(f"line {i}: need 0 <= conversions <= visitors and visitors > 0, got visitors={n} conversions={c}")
+        seg = r.get("segment") or "all"
+        if (seg, r["variant"]) in seen:
+            raise InputError(f"line {i}: duplicate row for variant {r['variant']!r} in segment {seg!r}; aggregate it first")
+        seen.add((seg, r["variant"]))
+        rows.append({"variant": r["variant"], "visitors": n, "conversions": c, "segment": seg})
+    if not rows:
+        raise InputError(f"{path}: no data rows")
     return rows
 
 
-def create_sample_csv(filepath: str):
-    """Create sample experiment CSV for testing."""
-    rows = [
-        ["variant", "visitors", "conversions", "segment"],
-        ["control", "5000", "250", "all"],
-        ["variant_a", "5000", "290", "all"],
-        ["control", "2500", "125", "desktop"],
-        ["variant_a", "2500", "155", "desktop"],
-        ["control", "2500", "125", "mobile"],
-        ["variant_a", "2500", "135", "mobile"],
-    ]
-    with open(filepath, "w", newline="") as f:
-        writer = csv.writer(f)
-        writer.writerows(rows)
-    print(f"Sample CSV created at: {filepath}")
+def ztest(nc, cc, nv, cv, alpha):
+    pc, pv = cc / nc, cv / nv
+    pp = (cc + cv) / (nc + nv)
+    se = math.sqrt(pp * (1 - pp) * (1 / nc + 1 / nv))
+    se_d = math.sqrt(pc * (1 - pc) / nc + pv * (1 - pv) / nv)
+    z = (pv - pc) / se if se else 0.0
+    p = 2 * (1 - ND.cdf(abs(z))) if se else 1.0
+    zc = ND.inv_cdf(1 - alpha / 2)
+    d = pv - pc
+    return {"control_rate": pc, "variant_rate": pv, "absolute_difference": d,
+            "relative_lift_pct": (d / pc * 100) if pc > 0 else None, "z": z, "p_value": p,
+            "ci_lower": d - zc * se_d, "ci_upper": d + zc * se_d, "ci_level": 1 - alpha}
 
 
-def analyze_experiment(rows: List[Dict], alpha: float) -> Dict:
-    """Analyze full experiment with segment breakdown."""
-    segments = {}
-    for row in rows:
-        seg = row["segment"]
-        if seg not in segments:
-            segments[seg] = {}
-        segments[seg][row["variant"]] = row
-
-    analyses = {}
-    for seg_name, seg_data in segments.items():
-        variants = list(seg_data.keys())
-        control_key = next((v for v in variants if "control" in v.lower()), variants[0])
-        control = seg_data[control_key]
-
-        seg_results = []
-        for variant_key, variant_data in seg_data.items():
-            if variant_key == control_key:
-                continue
-
-            result = two_proportion_z_test(
-                control["visitors"],
-                control["conversions"],
-                variant_data["visitors"],
-                variant_data["conversions"],
-            )
-            interpretation = interpret_result(result, alpha)
-            result.update(interpretation)
-            result["variant_name"] = variant_key
-            result["control_name"] = control_key
-            result["control_visitors"] = control["visitors"]
-            result["variant_visitors"] = variant_data["visitors"]
-            seg_results.append(result)
-
-        analyses[seg_name] = seg_results
-
-    return analyses
+def srm(groups):
+    """Chi-square sample ratio mismatch test against an equal split (2 groups only)."""
+    if len(groups) != 2:
+        return None
+    n = sum(g["visitors"] for g in groups)
+    z = (groups[0]["visitors"] - n / 2) / math.sqrt(n / 4)
+    return 2 * (1 - ND.cdf(abs(z)))
 
 
-def format_human_output(analyses: Dict, alpha: float) -> str:
-    """Format analysis results as human-readable text."""
-    lines = []
-    lines.append("=" * 60)
-    lines.append("A/B TEST EXPERIMENT ANALYSIS")
-    lines.append("=" * 60)
-    lines.append(f"  Significance level: {alpha:.0%}")
-
-    for seg_name, results in analyses.items():
-        lines.append(f"\n{'  SEGMENT: ' + seg_name.upper()}")
-        lines.append("  " + "-" * 50)
-
-        for r in results:
-            if "error" in r:
-                lines.append(f"  Error: {r['error']}")
-                continue
-
-            lines.append(f"  {r['control_name']} vs {r['variant_name']}")
-            lines.append(f"    Control:  {r['control_rate']:.2%} ({r['control_visitors']:,} visitors)")
-            lines.append(f"    Variant:  {r['variant_rate']:.2%} ({r['variant_visitors']:,} visitors)")
-            lines.append(f"    Lift:     {r['relative_lift']:+.2f}%")
-            lines.append(f"    p-value:  {r['p_value']:.4f}")
-            ci = r["confidence_interval"]
-            lines.append(f"    95% CI:   [{ci['lower']:+.4f}, {ci['upper']:+.4f}]")
-            lines.append(f"    Verdict:  {r['verdict']}")
-            lines.append(f"    {r['explanation']}")
-            lines.append("")
-
-    # Summary
-    if "all" in analyses:
-        lines.append("-" * 60)
-        lines.append("  RECOMMENDATION")
-        lines.append("-" * 60)
-        for r in analyses["all"]:
-            if r.get("verdict") == "WINNER":
-                lines.append(f"  Ship {r['variant_name']}. Check segment results for consistency.")
-            elif r.get("verdict") == "LOSER":
-                lines.append(f"  Keep {r['control_name']}. Investigate why variant underperformed.")
-            elif r.get("verdict") == "FLAT":
-                lines.append("  No effect detected. Consider testing a bolder change.")
+def analyse(rows, alpha, control_name):
+    segs = {}
+    for r in rows:
+        segs.setdefault(r["segment"], []).append(r)
+    out, findings, notes = {}, [], []
+    for seg, grp in segs.items():
+        names = [g["variant"] for g in grp]
+        if control_name:
+            if control_name not in names:
+                raise InputError(f"--control {control_name!r} not present in segment {seg!r}; variants: {', '.join(names)}")
+            ck = control_name
+        else:
+            ck = next((n for n in names if "control" in n.lower()), names[0])
+            if not any("control" in n.lower() for n in names):
+                notes.append(f"segment {seg}: no variant named 'control'; treating first row {ck!r} as control (use --control to override)")
+        if len(grp) < 2:
+            raise InputError(f"segment {seg!r} has only one variant; need control and at least one variant")
+        control = next(g for g in grp if g["variant"] == ck)
+        others = [g for g in grp if g["variant"] != ck]
+        adj = alpha / len(others)
+        p = srm([control] + others)
+        if p is not None and p < SRM_P:
+            findings.append({"rule": "sample-ratio-mismatch", "input": f"{seg}: {control['variant']}={control['visitors']:,} vs {others[0]['variant']}={others[0]['visitors']:,}",
+                             "message": f"visitor split is far from 50/50 (p={p:.2g} < {SRM_P}, heuristic alarm level); assignment or tracking is likely broken",
+                             "fix": "Do not ship on this result. Audit bucketing, bot filtering and event loss, then rerun."})
+        res = []
+        for o in others:
+            t = ztest(control["visitors"], control["conversions"], o["visitors"], o["conversions"], adj)
+            for g in (control, o):
+                succ, fail = g["conversions"], g["visitors"] - g["conversions"]
+                if succ < MIN_CELL or fail < MIN_CELL:
+                    findings.append({"rule": "normal-approximation", "input": f"{seg}/{g['variant']}: {succ} conversions of {g['visitors']:,}",
+                                     "message": f"fewer than {MIN_CELL} successes or failures; the z-test p-value is unreliable",
+                                     "fix": "Collect more traffic, or use an exact test (Fisher) on these counts."})
+                    break
+            sig = t["p_value"] < adj
+            lift = t["relative_lift_pct"]
+            if sig:
+                verdict = "WINNER" if t["absolute_difference"] > 0 else "LOSER"
+            elif lift is not None and abs(lift) < 2:
+                verdict = "FLAT"
             else:
-                lines.append("  Results inconclusive. Extend the test or increase traffic.")
+                verdict = "INCONCLUSIVE"
+            res.append({"control": control["variant"], "variant": o["variant"], "control_visitors": control["visitors"],
+                        "variant_visitors": o["visitors"], "control_conversions": control["conversions"],
+                        "variant_conversions": o["conversions"], "alpha_used": adj, **{k: round(v, 6) if isinstance(v, float) else v for k, v in t.items()},
+                        "verdict": verdict})
+        out[seg] = res
+    return out, findings, notes
 
-    return "\n".join(lines)
+
+def recommend(out, findings=()):
+    key = "all" if "all" in out else next(iter(out))
+    acts = [f["fix"] for f in findings if f["rule"] == "sample-ratio-mismatch"][:1]
+    for r in out[key]:
+        v = r["verdict"]
+        if v == "WINNER":
+            acts.append(f"Ship {r['variant']} ({r['relative_lift_pct']:+.2f}% lift, p={r['p_value']:.4f}); confirm no guardrail metric regressed.")
+        elif v == "LOSER":
+            acts.append(f"Keep {r['control']}; {r['variant']} lost ({r['relative_lift_pct']:+.2f}%, p={r['p_value']:.4f}).")
+        elif v == "FLAT":
+            acts.append(f"No effect from {r['variant']}; test a bolder change rather than extending.")
+        else:
+            acts.append(f"{r['variant']} is inconclusive; extend to the planned sample size (sample_size_calculator.py) before deciding. Do not stop on a peek.")
+    return acts[:3]
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="Analyze A/B test experiment results for statistical significance",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""
-Examples:
-  # Create sample data
-  python experiment_analyzer.py sample
+def render(path, rows, alpha, out, findings, notes):
+    L = [f"Read {len(rows)} rows from {path}; {len(out)} segment(s); alpha {alpha} (Bonferroni-split across variants)"]
+    L += [f"NOTE: {n}" for n in notes]
+    for seg, res in out.items():
+        L += ["", f"SEGMENT {seg}" + ("  (exploratory: not pre-registered, expect false positives)" if seg != "all" else "")]
+        for r in res:
+            lift = "n/a" if r["relative_lift_pct"] is None else f"{r['relative_lift_pct']:+.2f}%"
+            L += [f"  {r['control']} vs {r['variant']}: {r['verdict']}",
+                  f"    control {r['control_rate']:.2%} ({r['control_conversions']:,}/{r['control_visitors']:,})   variant {r['variant_rate']:.2%} ({r['variant_conversions']:,}/{r['variant_visitors']:,})",
+                  f"    lift {lift}   p={r['p_value']:.4f} (needs < {r['alpha_used']:.4f})   {r['ci_level']:.1%} CI of difference [{r['ci_lower']:+.4f}, {r['ci_upper']:+.4f}]"]
+    for f in findings:
+        L += ["", f"FINDING [{f['rule']}] {f['input']}: {f['message']}", f"  Fix: {f['fix']}"]
+    L += ["", "NEXT:"] + [f"  {i}. {a}" for i, a in enumerate(recommend(out, findings), 1)]
+    L += ["", f"FIX {len(findings)} data-quality issue(s)" if findings else "PASS: no data-quality issues"]
+    return "\n".join(L)
 
-  # Analyze results
-  python experiment_analyzer.py results.csv
 
-  # Stricter significance
-  python experiment_analyzer.py results.csv --alpha 0.01
-
-  # JSON output
-  python experiment_analyzer.py results.csv --json
-
-CSV format:
-  variant,visitors,conversions,segment
-  control,5000,250,all
-  variant_a,5000,290,all
-        """,
-    )
-
-    parser.add_argument("input", help='CSV file with experiment results or "sample" to create sample')
-    parser.add_argument("--alpha", "-a", type=float, default=0.05, help="Significance level (default: 0.05)")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-
-    args = parser.parse_args()
-
-    if args.input == "sample":
-        create_sample_csv("sample_experiment.csv")
-        return
-
-    rows = load_experiment_csv(args.input)
-    if not rows:
-        print("Error: No data found in CSV", file=sys.stderr)
-        sys.exit(1)
-
-    analyses = analyze_experiment(rows, args.alpha)
-
-    if args.json:
-        print(json.dumps(analyses, indent=2))
+def main(argv=None):
+    p = argparse.ArgumentParser(description="Analyse A/B results from a CSV (variant, visitors, conversions[, segment]).",
+                                epilog="Exit codes: 0 clean, 1 data-quality findings, 2 unusable input.")
+    p.add_argument("input", help="CSV file with experiment results")
+    p.add_argument("--alpha", "-a", type=float, default=0.05, help="significance level (default 0.05)")
+    p.add_argument("--control", help="name of the control variant (default: first variant containing 'control')")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args(argv)
+    fmt = "json" if a.json else a.format
+    try:
+        if not 0 < a.alpha < 1:
+            raise InputError("--alpha must be between 0 and 1 exclusive")
+        rows = load(a.input)
+        out, findings, notes = analyse(rows, a.alpha, a.control)
+    except InputError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 2
+    if fmt == "json":
+        print(json.dumps({"verdict": "FIX" if findings else "PASS", "rows_read": len(rows), "alpha": a.alpha, "notes": notes,
+                          "segments": out, "findings": findings, "next_actions": recommend(out, findings)}, indent=2))
     else:
-        print(format_human_output(analyses, args.alpha))
+        print(render(a.input, rows, a.alpha, out, findings, notes))
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

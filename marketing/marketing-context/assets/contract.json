@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/context_completeness_checker.py", "args": ["assets/sample_context.md"], "exit": 0},
+    {"tool": "scripts/context_completeness_checker.py", "args": ["assets/flawed_context.md"], "exit": 1},
+    {"tool": "scripts/context_completeness_checker.py", "args": ["assets/malformed_context.md"], "exit": 2},
+    {"tool": "scripts/context_completeness_checker.py", "args": ["assets/flawed_context.md", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/icp_fit_scorer.py", "args": ["assets/sample_prospects.json", "--icp", "assets/sample_icp.json"], "exit": 0},
+    {"tool": "scripts/icp_fit_scorer.py", "args": ["assets/flawed_prospects.json", "--icp", "assets/sample_icp.json"], "exit": 1},
+    {"tool": "scripts/icp_fit_scorer.py", "args": ["assets/malformed_prospects.json", "--icp", "assets/sample_icp.json"], "exit": 2},
+    {"tool": "scripts/icp_fit_scorer.py", "args": ["assets/flawed_prospects.json", "--icp", "assets/sample_icp.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/competitive_landscape_mapper.py", "args": ["assets/sample_competitors.json"], "exit": 0},
+    {"tool": "scripts/competitive_landscape_mapper.py", "args": ["assets/flawed_competitors.json"], "exit": 1},
+    {"tool": "scripts/competitive_landscape_mapper.py", "args": ["assets/malformed_competitors.json"], "exit": 2},
+    {"tool": "scripts/competitive_landscape_mapper.py", "args": ["assets/flawed_competitors.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

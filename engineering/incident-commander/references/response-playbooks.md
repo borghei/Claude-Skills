@@ -10,19 +10,19 @@ echo '{"description": "Database connections timing out", "affected_users": "80%"
   | python scripts/incident_classifier.py --format text
 
 # Multi-dimensional severity scoring
-python scripts/severity_classifier.py incident.json --format markdown
+python3 scripts/severity_classifier.py incident.json --format markdown
 
-# Reconstruct timeline with phase detection and gap analysis
-python scripts/timeline_reconstructor.py --input events.json --detect-phases --gap-analysis --format markdown
+# Reconstruct timeline (phase detection always runs; --gap-analysis lists every gap)
+python3 scripts/timeline_reconstructor.py --input events.json --gap-analysis --format markdown
 
 # Build structured timeline with MTTD/MTTR metrics
-python scripts/incident_timeline_builder.py incident_data.json --format markdown
+python3 scripts/incident_timeline_builder.py incident_data.json --format markdown
 
 # Generate Post-Incident Review
-python scripts/pir_generator.py --incident incident.json --rca-method fishbone --action-items --format markdown
+python3 scripts/pir_generator.py --incident incident.json --rca-method fishbone --action-items --format markdown
 
-# Generate postmortem with benchmark comparisons
-python scripts/postmortem_generator.py incident_data.json --format markdown
+# Generate postmortem with comparison with heuristic targets
+python3 scripts/postmortem_generator.py incident_data.json --format markdown
 ```
 
 ## Tools Overview
@@ -34,14 +34,14 @@ python scripts/postmortem_generator.py incident_data.json --format markdown
 | `timeline_reconstructor.py` | Timestamped events array | Chronological timeline with phases and gap analysis |
 | `incident_timeline_builder.py` | Incident + events JSON | Timeline with MTTD/MTTR, phase distribution, comms templates |
 | `pir_generator.py` | Incident data + optional timeline | PIR document with RCA (5 Whys, Fishbone, Timeline, Bow Tie) |
-| `postmortem_generator.py` | Incident + resolution + action items | Postmortem with benchmarks, factor analysis, coverage gaps |
+| `postmortem_generator.py` | Incident + resolution + action items | Postmortem with heuristic targets, factor analysis, coverage gaps |
 
 ## Workflow 1: Incident Response (Detection to Resolution)
 
 **Step 1 -- Classify severity.**
 
 ```bash
-python scripts/severity_classifier.py incident.json --format json
+python3 scripts/severity_classifier.py incident.json --format json
 ```
 
 The agent scores across five dimensions: revenue impact (25%), user scope (25%), data/security risk (20%), service criticality (15%), blast radius (15%).
@@ -94,7 +94,7 @@ The agent generates three communication templates per severity:
 **Step 1 -- Reconstruct the timeline.**
 
 ```bash
-python scripts/timeline_reconstructor.py --input events.json --detect-phases --gap-analysis --format markdown
+python3 scripts/timeline_reconstructor.py --input events.json --gap-analysis --format markdown
 ```
 
 The agent accepts events from logs, alerts, Slack messages, and deployment systems. Each event needs a `timestamp` and `description`. Optional fields: `source`, `type`, `actor`, `severity`.
@@ -104,7 +104,7 @@ The agent accepts events from logs, alerts, Slack messages, and deployment syste
 **Step 2 -- Perform root cause analysis.**
 
 ```bash
-python scripts/pir_generator.py --incident incident.json --timeline timeline.json --rca-method five_whys --action-items
+python3 scripts/pir_generator.py --incident incident.json --timeline timeline.json --rca-method five_whys --action-items
 ```
 
 Available RCA methods:
@@ -125,13 +125,13 @@ Each action item includes: title, owner, priority, deadline, success criteria, a
 **Step 4 -- Validate postmortem quality.**
 
 ```bash
-python scripts/postmortem_generator.py incident_data.json --format json
+python3 scripts/postmortem_generator.py incident_data.json --format json
 ```
 
 The agent checks:
 - Every contributing factor has at least one action item (coverage gap detection)
 - Action items have quality scores (0-100) based on specificity
-- MTTD/MTTR benchmarked against industry standards
+- MTTD/MTTR compared with internal heuristic targets (replace with your own SLOs)
 - Missing actions suggested for uncovered themes
 
 **Validation checkpoint:** Zero coverage gaps. All P0 action items have owners and deadlines within 48 hours.

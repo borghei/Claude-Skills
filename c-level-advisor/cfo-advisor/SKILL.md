@@ -1,9 +1,10 @@
 ---
 name: cfo-advisor
 description: >
-  Financial leadership advisor on financial planning, fundraising, investor
-  reporting, and unit economics. Use when building a financial model, preparing
-  for fundraising, calculating unit economics, or managing cash runway.
+  Financial leadership advisor with three calculators: SaaS health scorecard,
+  burn and runway analysis, multi-scenario projections. Use when building a
+  financial model, preparing for fundraising or a board pack, calculating unit
+  economics, or checking cash runway from real figures.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -225,56 +226,53 @@ D&O, E&O, Cyber liability, General liability, Workers compensation, Key person i
 
 ## Tool Reference
 
+All three tools are stdlib-only, read your numbers (JSON file as positional argument or `--input`, `-` for stdin, or flags), and never fall back to canned data. `--demo` runs a built-in sample and labels the output `DEMO DATA`. Add `--format json` (alias `--json`) for machine output. Thresholds in these tools are internal heuristics commonly used in SaaS finance, not a sourced benchmark study; treat them as prompts for discussion, especially for non-SaaS models.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (runway at least 12 months or not burning; no metric rated Poor/Below Average; every scenario keeps cash positive) |
+| 1 | Findings: each quotes your value, the threshold and a concrete fix |
+| 2 | Unusable input: one-line `BLOCKED:` message on stderr (missing/empty file, invalid JSON, non-numeric or missing required field, probabilities not summing to 1) |
+
 ### financial_health_scorer.py
 
-Comprehensive SaaS financial health assessment: Rule of 40, burn multiple, LTV:CAC, CAC payback, NRR, magic number, and composite score with investor-readiness verdict.
+Nine metrics (Rule of 40, burn multiple, LTV:CAC, CAC payback, NRR, gross margin, magic number, ARR per employee, runway). A metric whose inputs are missing is listed as `not computed` with the fields it needs. The composite score appears only when at least 6 metrics are computable. Fields: `arr, prev_quarter_arr, revenue_growth_pct, profit_margin_pct, net_burn_monthly, net_new_arr_quarterly, sales_marketing_spend_quarterly, new_customers_quarterly, arpu_monthly, gross_margin_pct, customer_lifetime_months, nrr_pct, headcount, cash_balance`.
 
 ```bash
-# Run with demo data (Series A SaaS)
-python scripts/financial_health_scorer.py
+python3 scripts/financial_health_scorer.py assets/flawed_health.json
+```
 
-# Quick assessment with key metrics
-python scripts/financial_health_scorer.py --arr 3000000 --revenue-growth 95 --profit-margin -40 --burn 350000 --cash 5200000 --nrr 115 --gross-margin 78 --headcount 35
+Real output (excerpt):
 
-# From JSON file
-python scripts/financial_health_scorer.py --input financials.json
-
-# JSON output
-python scripts/financial_health_scorer.py --input financials.json --json
+```
+COMPOSITE: 14.1/100 (Critical)
+FINDINGS (thresholds are internal heuristics)
+  1. burn_multiple = 8.0 ($400,000*3 quarterly burn / $150,000 net new ARR) [Poor vs heuristic target 1.5]
+     Fix: cut net burn to <= $75,000/month at the current $150,000 quarterly net new ARR, or raise net new ARR to >= $800,000/quarter
+FIX 9 issues
 ```
 
 ### burn_rate_calculator.py
 
-Models burn rate, runway under 5 scenarios (current, hiring freeze, 10% cut, 20% cut, revenue acceleration), generates 13-week cash flow forecast, and identifies action triggers.
+Net burn, runway, what-if scenarios (current, hiring freeze, 10%/20% cost cut, growth x1.5), a 13-week cash forecast and runway triggers. Required: `cash_balance`, `monthly_revenue`, and either `monthly_expenses` or `headcount` + `avg_fully_loaded_salary` (monthly) + `non_people_monthly`. Growth rates not supplied are assumed 0 and the output says so.
 
 ```bash
-# Run with demo data
-python scripts/burn_rate_calculator.py
-
-# Quick calculation
-python scripts/burn_rate_calculator.py --cash 5200000 --revenue 250000 --expenses 600000 --headcount 35
-
-# JSON output
-python scripts/burn_rate_calculator.py --json
+python3 scripts/burn_rate_calculator.py assets/flawed_burn.json
+python3 scripts/burn_rate_calculator.py --cash 1800000 --revenue 120000 --expenses 420000
 ```
 
 ### scenario_modeler.py
 
-Three-scenario financial projection engine with probability weighting, sensitivity analysis, and decision triggers. Projects base, upside, and downside cases over 8 quarters.
+Projects every scenario you define (name, probability, quarterly ARR growth, expense growth, gross margin, churn; probabilities must sum to 1), with probability-weighted outcomes, sensitivity of final ARR and cash to growth, churn and margin, and findings when cash runs out or runway falls under 9 months within four quarters. Cash moves by operating income (no working-capital or capex adjustment). Quick mode needs every assumption flag.
 
 ```bash
-# Run with demo data
-python scripts/scenario_modeler.py
-
-# Quick model from key inputs
-python scripts/scenario_modeler.py --arr 3000000 --expenses 900000 --cash 5200000 --quarters 8
-
-# From JSON with custom scenarios
-python scripts/scenario_modeler.py --input scenarios.json
-
-# JSON output
-python scripts/scenario_modeler.py --json
+python3 scripts/scenario_modeler.py assets/sample_scenarios.json
+python3 scripts/scenario_modeler.py --arr 3000000 --expenses 900000 --cash 5200000 --growth 10 --expense-growth 5 --gross-margin 75 --churn 2
 ```
+
+Samples live in `assets/` (`sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2); `assets/contract.json` lists the runs checked by `scripts/skill_contract_check.py`.
 
 ---
 
@@ -294,7 +292,7 @@ python scripts/scenario_modeler.py --json
 
 ## Success Criteria
 
-- Financial health composite score above 65/100 (measured quarterly via financial_health_scorer.py)
+- Financial health composite score above 65/100 (heuristic; measured quarterly via financial_health_scorer.py)
 - Rule of 40 score maintained above 40% for Series B+ companies
 - Burn multiple below 2.0x (below 1.5x for Series B readiness)
 - CAC payback under 18 months (under 12 months for top-quartile performance)

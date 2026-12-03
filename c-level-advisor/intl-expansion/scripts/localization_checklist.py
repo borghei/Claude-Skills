@@ -1,160 +1,232 @@
 #!/usr/bin/env python3
-"""Localization Checklist - Generate a phased localization checklist for a target market.
+"""Localization Checklist - audit your readiness for a target market and list what is still open.
 
-Creates a prioritized, phased checklist covering product, GTM, operations, and
-compliance localization requirements for a specific target market.
+Input is a JSON file describing where you are today (or flags for the same facts). The tool compares
+it with the market's profile (language, currency, usual payment methods, privacy regime) and reports
+every must-have that is missing, with the exact thing to do. A must-have you did not state is listed
+as "not confirmed", never assumed done. Dollar cost and duration estimates are deliberately left out:
+they were unsourced and vary too much by company; get quotes for the items you decide to do.
+
+Input JSON (all keys except "market" optional):
+    {"market": "germany", "product_type": "saas", "languages": ["en"], "currencies": ["USD"],
+     "payment_methods": ["Credit Card"], "privacy_compliant": false, "local_contract_template": false,
+     "local_pricing": false, "local_icp": false, "has_entity": false, "arr_from_market": 300000}
+  privacy_compliant, local_contract_template, local_pricing, local_icp: true = done, false = not done.
+  Entity/EOR rule: heuristic graduation path of this skill - EOR hire from 200,000 ARR, legal entity
+  from 500,000 ARR, in the same currency as arr_from_market.
 
 Usage:
-    python localization_checklist.py --market "Japan" --product-type saas --current-languages en
-    python localization_checklist.py --market "Germany" --product-type saas --current-languages en,de --has-entity --json
+    python3 localization_checklist.py readiness.json
+    python3 localization_checklist.py --market Japan --current-languages en --currencies USD --format json
+    python3 localization_checklist.py --list-markets
+
+Exit codes: 0 every must-have confirmed done; 1 at least one must-have open or not confirmed;
+2 unusable input (missing/unreadable file, bad JSON, unknown market, wrong types).
 """
 
 import argparse
 import json
 import sys
-from datetime import datetime
 
-MARKET_PROFILES = {
-    "germany": {"region": "eu", "language": "German", "currency": "EUR", "data_privacy": "GDPR", "payment_methods": ["SEPA", "Giropay", "Credit Card"], "cultural_notes": "Enterprise-heavy, formal business culture, strong data privacy expectations", "entity_complexity": "medium", "timezone": "CET (UTC+1)"},
-    "france": {"region": "eu", "language": "French", "currency": "EUR", "data_privacy": "GDPR", "payment_methods": ["Carte Bancaire", "SEPA", "Credit Card"], "cultural_notes": "Language required in business, strong labor laws, relationship-driven", "entity_complexity": "high", "timezone": "CET (UTC+1)"},
-    "uk": {"region": "europe", "language": "English", "currency": "GBP", "data_privacy": "UK GDPR", "payment_methods": ["Direct Debit", "Credit Card"], "cultural_notes": "English-speaking, strong tech ecosystem, post-Brexit regulations", "entity_complexity": "low", "timezone": "GMT (UTC+0)"},
-    "japan": {"region": "apac", "language": "Japanese", "currency": "JPY", "data_privacy": "APPI", "payment_methods": ["Konbini", "Bank Transfer", "Credit Card"], "cultural_notes": "Requires local partner, long sales cycles, relationship-heavy, high quality expectations", "entity_complexity": "very_high", "timezone": "JST (UTC+9)"},
-    "singapore": {"region": "apac", "language": "English", "currency": "SGD", "data_privacy": "PDPA", "payment_methods": ["PayNow", "Credit Card", "Bank Transfer"], "cultural_notes": "Regional hub, English common, diverse market gateway to SEA", "entity_complexity": "low", "timezone": "SGT (UTC+8)"},
-    "australia": {"region": "apac", "language": "English", "currency": "AUD", "data_privacy": "Privacy Act", "payment_methods": ["BPAY", "Direct Debit", "Credit Card"], "cultural_notes": "English-speaking, similar business culture, timezone challenge with US/EU", "entity_complexity": "low", "timezone": "AEST (UTC+10)"},
-    "brazil": {"region": "latam", "language": "Portuguese", "currency": "BRL", "data_privacy": "LGPD", "payment_methods": ["Pix", "Boleto", "Credit Card"], "cultural_notes": "Portuguese required, complex tax system (Nota Fiscal), large opportunity", "entity_complexity": "very_high", "timezone": "BRT (UTC-3)"},
-    "india": {"region": "apac", "language": "English/Hindi", "currency": "INR", "data_privacy": "DPDP Act", "payment_methods": ["UPI", "Net Banking", "Credit Card"], "cultural_notes": "Price-sensitive, English common in business, massive scale potential", "entity_complexity": "high", "timezone": "IST (UTC+5:30)"},
-    "netherlands": {"region": "eu", "language": "Dutch/English", "currency": "EUR", "data_privacy": "GDPR", "payment_methods": ["iDEAL", "SEPA", "Credit Card"], "cultural_notes": "Multilingual, hub for European operations, direct communication style", "entity_complexity": "low", "timezone": "CET (UTC+1)"},
-    "south_korea": {"region": "apac", "language": "Korean", "currency": "KRW", "data_privacy": "PIPA", "payment_methods": ["KakaoPay", "Bank Transfer", "Credit Card"], "cultural_notes": "Tech-savvy, relationship-important, hierarchical business culture", "entity_complexity": "high", "timezone": "KST (UTC+9)"},
+# Profile facts: language, currency, usual local payment rails, privacy regime (public law names)
+MARKETS = {
+    "germany": {"language": "German", "currency": "EUR", "privacy": "GDPR", "payments": ["SEPA", "Giropay", "Credit Card"], "tz": "CET (UTC+1)", "note": "Enterprise-heavy, formal, strong data-privacy expectations", "entity": "medium"},
+    "france": {"language": "French", "currency": "EUR", "privacy": "GDPR", "payments": ["Carte Bancaire", "SEPA", "Credit Card"], "tz": "CET (UTC+1)", "note": "French expected in business, strong labour law, relationship-driven", "entity": "high"},
+    "uk": {"language": "English", "currency": "GBP", "privacy": "UK GDPR", "payments": ["Direct Debit", "Credit Card"], "tz": "GMT (UTC+0)", "note": "English-speaking, post-Brexit data-transfer rules", "entity": "low"},
+    "japan": {"language": "Japanese", "currency": "JPY", "privacy": "APPI", "payments": ["Konbini", "Bank Transfer", "Credit Card"], "tz": "JST (UTC+9)", "note": "Local partner usually needed, long relationship-led sales cycles", "entity": "very_high"},
+    "singapore": {"language": "English", "currency": "SGD", "privacy": "PDPA", "payments": ["PayNow", "Credit Card", "Bank Transfer"], "tz": "SGT (UTC+8)", "note": "Regional hub, English common", "entity": "low"},
+    "australia": {"language": "English", "currency": "AUD", "privacy": "Privacy Act 1988", "payments": ["BPAY", "Direct Debit", "Credit Card"], "tz": "AEST (UTC+10)", "note": "English-speaking, large timezone gap to US/EU", "entity": "low"},
+    "brazil": {"language": "Portuguese", "currency": "BRL", "privacy": "LGPD", "payments": ["Pix", "Boleto", "Credit Card"], "tz": "BRT (UTC-3)", "note": "Portuguese required, complex tax invoicing (Nota Fiscal)", "entity": "very_high"},
+    "india": {"language": "English/Hindi", "currency": "INR", "privacy": "DPDP Act 2023", "payments": ["UPI", "Net Banking", "Credit Card"], "tz": "IST (UTC+5:30)", "note": "Price-sensitive, English common in business", "entity": "high"},
+    "netherlands": {"language": "Dutch/English", "currency": "EUR", "privacy": "GDPR", "payments": ["iDEAL", "SEPA", "Credit Card"], "tz": "CET (UTC+1)", "note": "Multilingual, direct communication style", "entity": "low"},
+    "south_korea": {"language": "Korean", "currency": "KRW", "privacy": "PIPA", "payments": ["KakaoPay", "Bank Transfer", "Credit Card"], "tz": "KST (UTC+9)", "note": "Tech-savvy, hierarchical, relationship-important", "entity": "high"},
+}
+CODES = {"german": "de", "french": "fr", "japanese": "ja", "portuguese": "pt", "korean": "ko", "hindi": "hi", "dutch": "nl", "english": "en"}
+EOR_ARR, ENTITY_ARR = 200_000, 500_000
+FLAGS = {
+    "privacy_compliant": ("compliance", "Data handling meets {p}", "Name an owner and run a gap assessment against {p} (lawful basis, records, transfer mechanism, breach process); `python3 scripts/regulatory_mapper.py` lists the obligations."),
+    "local_contract_template": ("legal", "Contracts reviewed for local law", "Have local counsel adapt your MSA/DPA for {m}: governing law, liability cap, data-processing terms, local-language version if required."),
+    "local_pricing": ("gtm", "Market-specific pricing set from local willingness to pay", "Run 10+ pricing conversations in {m} and publish a {c} price list; do not just convert the USD price."),
+    "local_icp": ("gtm", "Local ICP and value proposition documented", "Write the {m} ICP and top 3 pain points from 10+ local interviews, then adapt the pitch (messaging, not just translation)."),
 }
 
-def get_market_profile(market_name):
-    key = market_name.lower().replace(" ", "_")
-    if key in MARKET_PROFILES:
-        return MARKET_PROFILES[key]
-    # Default profile for unknown markets
+
+class InputError(Exception):
+    pass
+
+
+def norm(name):
+    return str(name).strip().lower().replace(" ", "_").replace("-", "_")
+
+
+def lower_list(v, key):
+    if v is None:
+        return None
+    if isinstance(v, str):
+        v = [x for x in v.split(",") if x.strip()]
+    if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+        raise InputError(f"'{key}' must be a list of text values")
+    return [x.strip().lower() for x in v]
+
+
+def audit(d):
+    key = norm(d.get("market", ""))
+    if not key:
+        raise InputError("missing 'market'")
+    if key not in MARKETS:
+        raise InputError(f"unknown market {d.get('market')!r}; known: {', '.join(sorted(MARKETS))} (no profile is invented for others)")
+    prof = MARKETS[key]
+    m = "UK" if key == "uk" else key.replace("_", " ").title()
+    langs, curs = lower_list(d.get("languages", d.get("current_languages")), "languages"), lower_list(d.get("currencies"), "currencies")
+    pays = lower_list(d.get("payment_methods"), "payment_methods")
+    arr = d.get("arr_from_market")
+    if arr is not None and (isinstance(arr, bool) or not isinstance(arr, (int, float)) or arr < 0):
+        raise InputError("'arr_from_market' must be a number >= 0")
+    for f in FLAGS:
+        if d.get(f) is not None and not isinstance(d[f], bool):
+            raise InputError(f"'{f}' must be true or false")
+    has_entity = d.get("has_entity")
+    items = []  # each: phase, status (done/open/unconfirmed), item, quote, fix
+
+    def add(phase, cat, item, status, quote, fix):
+        items.append({"phase": phase, "category": cat, "item": item, "status": status, "input": quote, "fix": fix})
+
+    wanted = {w.strip().lower() for w in prof["language"].split("/")}
+    wanted |= {CODES[w] for w in list(wanted) if w in CODES}
+    if langs is None:
+        add(1, "product", f"UI in {prof['language']}", "unconfirmed", "languages not provided", f"State supported UI languages; {prof['language']} is the market language.")
+    elif any(l.split("-")[0] in wanted for l in langs):
+        add(1, "product", f"UI in {prof['language']}", "done", f"languages = {langs}", "")
+    else:
+        add(1, "product", f"UI in {prof['language']}", "open", f"languages = {langs}", f"Translate the core product UI and billing/e-mail templates to {prof['language']} (externalise strings first).")
+    if curs is None:
+        add(1, "product", f"Display and charge in {prof['currency']}", "unconfirmed", "currencies not provided", f"State billing currencies; {prof['currency']} is the local one.")
+    elif prof["currency"].lower() in curs:
+        add(1, "product", f"Display and charge in {prof['currency']}", "done", f"currencies = {curs}", "")
+    else:
+        add(1, "product", f"Display and charge in {prof['currency']}", "open", f"currencies = {curs}", f"Enable {prof['currency']} price lists and invoicing in your billing system.")
+    local_rail = prof["payments"][0]
+    if pays is None:
+        add(1, "product", f"Local payment method ({local_rail})", "unconfirmed", "payment_methods not provided", f"State accepted methods; the usual local rail is {local_rail}.")
+    elif any(p.lower() in pays for p in prof["payments"] if p != "Credit Card"):
+        add(1, "product", f"Local payment method ({local_rail})", "done", f"payment_methods = {pays}", "")
+    else:
+        add(1, "product", f"Local payment method ({local_rail})", "open", f"payment_methods = {pays}", f"Add {local_rail} at checkout (alternatives: {', '.join(p for p in prof['payments'][1:] if p != 'Credit Card') or 'none listed'}); cards alone miss local buyers.")
+    for f, (cat, label, fix) in FLAGS.items():
+        label = label.format(p=prof["privacy"], m=m, c=prof["currency"])
+        v = d.get(f)
+        fx = fix.format(p=prof["privacy"], m=m, c=prof["currency"])
+        add(1, cat, label, "unconfirmed" if v is None else "done" if v else "open", f"{f} not provided" if v is None else f"{f} = {str(v).lower()}", fx if not v else "")
+    # entity / EOR gate by ARR (heuristic graduation path)
+    if arr is None:
+        add(1, "legal", "Entity / EOR decision", "unconfirmed", "arr_from_market not provided", f"State ARR from {m}: EOR from {EOR_ARR:,}, entity from {ENTITY_ARR:,} (skill heuristic).")
+    elif arr >= ENTITY_ARR and has_entity is not True:
+        add(1, "legal", f"Legal entity in {m}", "open", f"arr_from_market = {arr:,.0f}, has_entity = {str(has_entity).lower()}", f"ARR is past {ENTITY_ARR:,}: start entity formation (complexity: {prof['entity']}) with local counsel and a bank.")
+    elif arr >= EOR_ARR and has_entity is not True:
+        add(1, "people", "First local hire via EOR", "open", f"arr_from_market = {arr:,.0f}", f"ARR is past {EOR_ARR:,}: hire the first sales/CS person through an Employer of Record; no entity yet.")
+    else:
+        add(1, "legal", "Entity / EOR decision", "done", f"arr_from_market = {arr:,.0f}, has_entity = {str(has_entity).lower()}", "")
+    # Phase 2/3 are informational follow-ups, not scored
+    later = [
+        (2, "gtm", f"Translate marketing site and local SEO content to {prof['language']}"),
+        (2, "product", f"Add remaining local payment methods: {', '.join(p for p in prof['payments'][1:] if p != 'Credit Card') or 'none beyond the first'}"),
+        (2, "gtm", "Publish 2-3 local customer references"),
+        (2, "operations", f"Support coverage for {prof['tz']}"),
+        (3, "people", "Country manager and a 3-8 person local team (only after the entity gate and proven demand)"),
+        (3, "product", "Market-specific features from local feedback"),
+    ]
+    musts = [i for i in items if i["phase"] == 1]
+    gaps = [i for i in musts if i["status"] != "done"]
+    ranked = sorted(gaps, key=lambda i: (i["status"] != "open", ["compliance", "legal", "product", "people", "gtm"].index(i["category"]) if i["category"] in ["compliance", "legal", "product", "people", "gtm"] else 9))
     return {
-        "region": "unknown", "language": "Local language", "currency": "Local currency",
-        "data_privacy": "Research required", "payment_methods": ["Credit Card", "Local methods TBD"],
-        "cultural_notes": "Research local business culture before entry",
-        "entity_complexity": "unknown", "timezone": "Research required"
-    }
+        "verdict": "PASS: all %d must-haves confirmed for %s" % (len(musts), m) if not gaps else
+        "FIX %d of %d must-haves open or unconfirmed for %s" % (len(gaps), len(musts), m),
+        "read": f"market profile for {m}; {sum(1 for i in musts if i['status'] != 'unconfirmed')} of {len(musts)} must-haves had input",
+        "market": m, "profile": {"language": prof["language"], "currency": prof["currency"], "privacy_regime": prof["privacy"],
+                                 "usual_payment_methods": prof["payments"], "timezone": prof["tz"], "notes": prof["note"], "entity_complexity": prof["entity"]},
+        "must_haves": items, "later_phases": [{"phase": p, "category": c, "item": t} for p, c, t in later],
+        "next_actions": [i["fix"] for i in ranked[:3]],
+    }, (1 if gaps else 0)
 
 
-def generate_checklist(market_name, product_type, current_languages, has_entity, arr_from_market):
-    profile = get_market_profile(market_name)
-    needs_translation = profile["language"].split("/")[0].lower() not in [l.lower() for l in current_languages]
-
-    checklist = {
-        "generated_date": datetime.now().strftime("%Y-%m-%d"),
-        "market": market_name,
-        "market_profile": profile,
-        "product_type": product_type,
-        "current_languages": current_languages,
-        "has_entity": has_entity,
-        "translation_needed": needs_translation,
-        "phases": []
-    }
-
-    # Phase 1: Must Have (Pre-Launch)
-    phase1_items = []
-    if needs_translation:
-        phase1_items.append({"item": f"Translate core product UI to {profile['language']}", "category": "product", "priority": "must-have", "est_cost": "$20-50K", "timeline": "4-8 weeks"})
-    phase1_items.append({"item": f"Support {profile['currency']} currency display and charging", "category": "product", "priority": "must-have", "est_cost": "$10-30K", "timeline": "2-4 weeks"})
-    phase1_items.append({"item": f"Integrate local payment method: {profile['payment_methods'][0]}", "category": "product", "priority": "must-have", "est_cost": "$5-20K", "timeline": "2-4 weeks"})
-    phase1_items.append({"item": "Localize date, time, number, and address formats", "category": "product", "priority": "must-have", "est_cost": "$5-15K", "timeline": "1-2 weeks"})
-    phase1_items.append({"item": f"Ensure {profile['data_privacy']} compliance for data handling", "category": "compliance", "priority": "must-have", "est_cost": "$10-50K", "timeline": "4-8 weeks"})
-    phase1_items.append({"item": "Review and adapt contracts for local legal requirements", "category": "legal", "priority": "must-have", "est_cost": "$10-30K", "timeline": "3-6 weeks"})
-    phase1_items.append({"item": f"Adapt value proposition for {market_name} market pain points", "category": "gtm", "priority": "must-have", "est_cost": "$5-15K", "timeline": "2-4 weeks"})
-    phase1_items.append({"item": f"Research and document local ICP definition for {market_name}", "category": "gtm", "priority": "must-have", "est_cost": "$5-10K", "timeline": "2-3 weeks"})
-    phase1_items.append({"item": f"Set market-specific pricing based on local willingness to pay", "category": "gtm", "priority": "must-have", "est_cost": "Internal effort", "timeline": "2-3 weeks"})
-
-    if not has_entity and arr_from_market >= 500000:
-        phase1_items.append({"item": f"Establish legal entity in {market_name}", "category": "legal", "priority": "must-have", "est_cost": "$50-200K", "timeline": "8-16 weeks"})
-    elif not has_entity and arr_from_market >= 200000:
-        phase1_items.append({"item": f"Hire first local person via EOR (Employer of Record)", "category": "people", "priority": "must-have", "est_cost": "$100-300K/year", "timeline": "4-8 weeks"})
-
-    checklist["phases"].append({"phase": 1, "name": "Must Have (Pre-Launch)", "items": phase1_items})
-
-    # Phase 2: Nice to Have (Post-Launch, Revenue-Gated)
-    phase2_items = []
-    if needs_translation:
-        phase2_items.append({"item": f"Translate marketing website to {profile['language']}", "category": "gtm", "priority": "nice-to-have", "est_cost": "$10-25K", "timeline": "3-6 weeks"})
-    phase2_items.append({"item": f"Integrate additional payment methods: {', '.join(profile['payment_methods'][1:])}", "category": "product", "priority": "nice-to-have", "est_cost": "$5-20K per method", "timeline": "2-4 weeks each"})
-    phase2_items.append({"item": "Create local customer case studies and references", "category": "gtm", "priority": "nice-to-have", "est_cost": "$5-10K", "timeline": "4-8 weeks"})
-    phase2_items.append({"item": f"Build local SEO content in {profile['language']}", "category": "gtm", "priority": "nice-to-have", "est_cost": "$10-20K", "timeline": "Ongoing"})
-    phase2_items.append({"item": "Establish local partner/integration ecosystem", "category": "gtm", "priority": "nice-to-have", "est_cost": "Partnership effort", "timeline": "3-6 months"})
-    phase2_items.append({"item": f"Set up customer support coverage for {profile['timezone']}", "category": "operations", "priority": "nice-to-have", "est_cost": "$50-100K/year", "timeline": "4-8 weeks"})
-
-    checklist["phases"].append({"phase": 2, "name": "Nice to Have (Revenue-Gated)", "items": phase2_items})
-
-    # Phase 3: Scale (After proven market)
-    phase3_items = []
-    if profile.get("entity_complexity") in ["high", "very_high"] and not has_entity:
-        phase3_items.append({"item": f"Establish full legal entity with local banking", "category": "legal", "priority": "scale", "est_cost": "$100K-500K", "timeline": "8-20 weeks"})
-    phase3_items.append({"item": "Hire regional leadership (Country Manager or Regional VP)", "category": "people", "priority": "scale", "est_cost": "$150-250K/year", "timeline": "8-12 weeks"})
-    phase3_items.append({"item": "Build local team (3-8 people across sales, CS, marketing)", "category": "people", "priority": "scale", "est_cost": "$500K-1.5M/year", "timeline": "3-6 months"})
-    phase3_items.append({"item": "Develop market-specific product features based on local feedback", "category": "product", "priority": "scale", "est_cost": "Engineering allocation", "timeline": "Ongoing"})
-    phase3_items.append({"item": "Attend regional conferences and events", "category": "gtm", "priority": "scale", "est_cost": "$20-50K/year", "timeline": "Ongoing"})
-
-    checklist["phases"].append({"phase": 3, "name": "Scale (After Market Validation)", "items": phase3_items})
-
-    # Calculate totals
-    total_must_have = len(phase1_items)
-    total_items = sum(len(p["items"]) for p in checklist["phases"])
-
-    checklist["summary"] = {
-        "total_items": total_items,
-        "must_have_items": total_must_have,
-        "translation_needed": needs_translation,
-        "entity_needed": not has_entity and arr_from_market >= 500000,
-        "cultural_notes": profile["cultural_notes"]
-    }
-
-    return checklist
+def load(args):
+    if args.input:
+        try:
+            text = sys.stdin.read() if args.input == "-" else open(args.input, encoding="utf-8").read()
+        except (OSError, UnicodeDecodeError) as exc:
+            raise InputError(f"cannot read {args.input}: {exc.__class__.__name__}")
+        if not text.strip():
+            raise InputError(f"{args.input}: file is empty")
+        try:
+            d = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise InputError(f"{args.input}: invalid JSON ({exc.msg} at line {exc.lineno})")
+        if not isinstance(d, dict):
+            raise InputError(f"{args.input}: expected a JSON object")
+        return d
+    if not args.market:
+        raise InputError("no input: pass a JSON file or --market")
+    d = {"market": args.market}
+    if args.current_languages:
+        d["languages"] = args.current_languages
+    if args.currencies:
+        d["currencies"] = args.currencies
+    if args.payment_methods:
+        d["payment_methods"] = args.payment_methods
+    if args.has_entity:
+        d["has_entity"] = True
+    if args.arr_from_market is not None:
+        d["arr_from_market"] = args.arr_from_market
+    return d
 
 
-def print_human(result):
-    print(f"\n{'='*70}")
-    print(f"LOCALIZATION CHECKLIST: {result['market']}")
-    print(f"Generated: {result['generated_date']}")
-    print(f"{'='*70}\n")
-
-    p = result["market_profile"]
-    print(f"MARKET PROFILE:")
-    print(f"  Language: {p['language']}  |  Currency: {p['currency']}  |  Timezone: {p['timezone']}")
-    print(f"  Data Privacy: {p['data_privacy']}  |  Entity Complexity: {p['entity_complexity']}")
-    print(f"  Cultural Notes: {p['cultural_notes']}\n")
-
-    for phase in result["phases"]:
-        print(f"\n--- PHASE {phase['phase']}: {phase['name']} ---")
-        for item in phase["items"]:
-            print(f"  [ ] [{item['category']:<10s}] {item['item']}")
-            print(f"       Cost: {item['est_cost']}  |  Timeline: {item['timeline']}")
-
-    s = result["summary"]
-    print(f"\nSUMMARY: {s['total_items']} total items, {s['must_have_items']} must-have")
-    print(f"  Translation needed: {'Yes' if s['translation_needed'] else 'No'}")
-    print(f"  Entity needed: {'Yes' if s['entity_needed'] else 'No'}")
-    print()
+def print_text(o):
+    print(o["verdict"])
+    print("Read:", o["read"])
+    p = o["profile"]
+    print(f"Profile: {p['language']} | {p['currency']} | {p['privacy_regime']} | {p['timezone']} | entity complexity {p['entity_complexity']}")
+    print(f"         {p['notes']}")
+    print("\nMust-haves (phase 1):")
+    mark = {"done": "[x]", "open": "[ ]", "unconfirmed": "[?]"}
+    for i in o["must_haves"]:
+        print(f"  {mark[i['status']]} [{i['category']}] {i['item']}  ({i['input']})")
+        if i["fix"]:
+            print(f"      Fix: {i['fix']}")
+    print("\nLater (informational, revenue-gated):")
+    for i in o["later_phases"]:
+        print(f"  - phase {i['phase']} [{i['category']}] {i['item']}")
+    if o["next_actions"]:
+        print("\nNext actions:")
+        for a in o["next_actions"]:
+            print(f"  - {a}")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Generate phased localization checklist")
-    parser.add_argument("--market", required=True, help="Target market name")
-    parser.add_argument("--product-type", default="saas", choices=["saas", "marketplace", "hardware", "services"])
-    parser.add_argument("--current-languages", default="en", help="Comma-separated current supported languages")
-    parser.add_argument("--has-entity", action="store_true", help="Already have legal entity in market")
-    parser.add_argument("--arr-from-market", type=float, default=0, help="Current ARR from this market")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    languages = [l.strip() for l in args.current_languages.split(",")]
-    result = generate_checklist(args.market, args.product_type, languages, args.has_entity, args.arr_from_market)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
+    ap = argparse.ArgumentParser(description="Localization readiness audit for a target market")
+    ap.add_argument("input", nargs="?", help="readiness JSON file, or - for stdin")
+    ap.add_argument("--market")
+    ap.add_argument("--current-languages", help="comma-separated UI languages, e.g. en,de")
+    ap.add_argument("--currencies", help="comma-separated billing currencies, e.g. USD,EUR")
+    ap.add_argument("--payment-methods", help="comma-separated, e.g. 'Credit Card,SEPA'")
+    ap.add_argument("--has-entity", action="store_true")
+    ap.add_argument("--arr-from-market", type=float)
+    ap.add_argument("--list-markets", action="store_true", help="print the markets with a built-in profile")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    a = ap.parse_args()
+    if a.list_markets:
+        print("\n".join(sorted(MARKETS)))
+        return
+    try:
+        out, code = audit(load(a))
+    except InputError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        sys.exit(2)
+    if a.json or a.format == "json":
+        print(json.dumps(out, indent=2))
     else:
-        print_human(result)
+        print_text(out)
+    sys.exit(code)
 
 
 if __name__ == "__main__":

@@ -1,404 +1,364 @@
 #!/usr/bin/env python3
 """
-SEO Content Quality Scorer
+SEO Content Quality Checker
 
-Scores content across SEO dimensions including keyword usage, readability,
-structure, E-E-A-T signals, AI content detection markers, and on-page
-optimization. Produces a weighted score 0-100 with actionable recommendations.
+Checks the visible content of an article (markdown with front matter, or a
+saved HTML page) for the content-side SEO problems: keyword placement and
+stuffing, H1 count and skipped heading levels, thin text, wall-of-text
+paragraphs, missing byline/date, statistics with no source link, AI filler
+words and hedging phrases. HTML is parsed: markup, scripts and JSON-LD are not
+counted as words, and author/date are read from meta tags, JSON-LD or the
+visible byline.
+
+Each finding quotes the text and gives the fix (rewritten sentence, demoted
+heading, or the exact line to add). There is no 0-100 grade: the old weighted
+score did not separate good pages from bad ones, so findings are reported
+instead. Thresholds are internal heuristics unless a source is named.
 
 Usage:
-    python content_scorer.py article.md
-    python content_scorer.py article.md --keyword "cloud cost optimization" --json
-    python content_scorer.py article.md --keyword "SEO audit" --verbose
+    python3 content_scorer.py article.md --keyword "stripe payouts"
+    python3 content_scorer.py page.html --keyword "stripe payouts" --format json
+
+Exit codes: 0 no findings, 1 findings to fix, 2 unusable input.
 """
 
 import argparse
 import json
-import math
 import re
 import sys
+from html import unescape
+from html.parser import HTMLParser
 from pathlib import Path
 
-
-def count_words(text):
-    """Count words in text."""
-    return len(text.split())
-
-
-def count_sentences(text):
-    """Count sentences in text."""
-    sentences = re.split(r'[.!?]+', text)
-    return len([s for s in sentences if s.strip()])
-
-
-def count_syllables(word):
-    """Estimate syllable count for a word."""
-    word = word.lower().strip()
-    if len(word) <= 3:
-        return 1
-    count = 0
-    vowels = 'aeiouy'
-    prev_vowel = False
-    for char in word:
-        is_vowel = char in vowels
-        if is_vowel and not prev_vowel:
-            count += 1
-        prev_vowel = is_vowel
-    if word.endswith('e'):
-        count -= 1
-    if word.endswith('le') and len(word) > 2 and word[-3] not in vowels:
-        count += 1
-    return max(count, 1)
+FILLER = {"delve into": "look at", "delves into": "looks at", "delve": "look at", "delves": "looks at", "tapestry": "mix", "testament": "proof", "embark": "start",
+          "leverage": "use", "leverages": "uses", "leveraging": "using", "utilize": "use", "utilizes": "uses",
+          "utilizing": "using", "seamless": "", "seamlessly": "", "robust": "", "holistic": "", "game-changer": "change",
+          "game-changing": "", "paradigm": "model", "synergy": "fit", "cutting-edge": "", "transformative": "",
+          "unlock": "get", "elevate": "improve", "supercharge": "speed up", "ever-evolving": "changing",
+          "fast-paced": "", "furthermore": "also", "moreover": "also", "pivotal": "key", "crucial": "key"}
+HEDGES = ["it's important to note that", "it is important to note that", "it's worth mentioning that",
+          "it is worth mentioning that", "it's worth noting that", "it is worth noting that", "one might argue that",
+          "it goes without saying that", "needless to say,", "in today's fast-paced world,", "at the end of the day,",
+          "in conclusion,"]
+WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9'’-]*")
+RARE = set("qw wq zx xz xc cv vb bv jk kj qe qr qt qy qs qd qf qg qh qj qk ql qz qx qc qv qb qn qm wx xw jq jx jz vq "
+           "vx vz zj fq gq gx hx kx kz mx px pq sx zq bq cx dx fx fz jv jw kq lq lx mq mz nq nx pz tq tx".split())
 
 
-def flesch_reading_ease(text):
-    """Calculate Flesch Reading Ease score."""
-    words = text.split()
-    word_count = len(words)
-    sentence_count = count_sentences(text)
-    if word_count == 0 or sentence_count == 0:
-        return 0
-
-    syllable_count = sum(count_syllables(w) for w in words)
-    score = 206.835 - 1.015 * (word_count / sentence_count) - 84.6 * (syllable_count / word_count)
-    return round(max(0, min(100, score)), 1)
+def words(t):
+    return WORD.findall(t)
 
 
-def analyze_keyword_usage(text, keyword):
-    """Analyze keyword placement and density."""
-    if not keyword:
-        return {"score": 0, "checks": {}, "detail": "No keyword provided"}
-
-    text_lower = text.lower()
-    keyword_lower = keyword.lower()
-    words = text_lower.split()
-    word_count = len(words)
-
-    checks = {}
-
-    # Keyword density
-    keyword_count = text_lower.count(keyword_lower)
-    density = (keyword_count * len(keyword_lower.split()) / max(word_count, 1)) * 100
-    checks["density"] = {
-        "value": round(density, 2),
-        "pass": 0.5 <= density <= 2.5,
-        "detail": f"Keyword density: {round(density, 2)}% (target: 0.5-2.5%)",
-    }
-
-    # Keyword in first 100 words
-    first_100 = " ".join(words[:100])
-    in_first_100 = keyword_lower in first_100
-    checks["in_first_100_words"] = {
-        "pass": in_first_100,
-        "detail": "Keyword found in first 100 words" if in_first_100
-        else "Keyword NOT in first 100 words",
-    }
-
-    # Keyword in headings
-    headings = re.findall(r'^#{1,3}\s+(.+)', text, re.MULTILINE)
-    headings_with_kw = sum(1 for h in headings if keyword_lower in h.lower())
-    checks["in_headings"] = {
-        "count": headings_with_kw,
-        "total_headings": len(headings),
-        "pass": headings_with_kw >= 1,
-        "detail": f"Keyword in {headings_with_kw}/{len(headings)} headings",
-    }
-
-    # Keyword in H1
-    h1s = re.findall(r'^#\s+(.+)', text, re.MULTILINE)
-    in_h1 = any(keyword_lower in h.lower() for h in h1s)
-    checks["in_h1"] = {
-        "pass": in_h1,
-        "detail": "Keyword found in H1" if in_h1 else "Keyword NOT in H1",
-    }
-
-    passed = sum(1 for c in checks.values() if c["pass"])
-    score = (passed / len(checks)) * 100
-    return {"score": round(score, 1), "checks": checks}
+def clean(t):
+    return re.sub(r"\s+", " ", unescape(t or "").replace(" ", " ")).strip()
 
 
-def analyze_structure(text):
-    """Analyze content structure for SEO."""
-    checks = {}
-
-    lines = text.splitlines()
-    word_count = count_words(text)
-
-    # H1 presence
-    h1s = re.findall(r'^#\s+', text, re.MULTILINE)
-    checks["h1_present"] = {
-        "pass": len(h1s) == 1,
-        "count": len(h1s),
-        "detail": f"{len(h1s)} H1 tag(s) — should be exactly 1",
-    }
-
-    # H2 sections
-    h2s = re.findall(r'^##\s+', text, re.MULTILINE)
-    checks["h2_sections"] = {
-        "pass": len(h2s) >= 3,
-        "count": len(h2s),
-        "detail": f"{len(h2s)} H2 sections found",
-    }
-
-    # Heading hierarchy (no skipped levels)
-    heading_levels = [len(m.group(1)) for m in re.finditer(r'^(#{1,6})\s+', text, re.MULTILINE)]
-    skipped = False
-    for i in range(1, len(heading_levels)):
-        if heading_levels[i] > heading_levels[i-1] + 1:
-            skipped = True
-            break
-    checks["heading_hierarchy"] = {
-        "pass": not skipped,
-        "detail": "Heading hierarchy is clean" if not skipped
-        else "Heading levels are skipped (e.g., H2 to H4)",
-    }
-
-    # Word count
-    checks["word_count"] = {
-        "value": word_count,
-        "pass": word_count >= 800,
-        "detail": f"{word_count} words (minimum 800 for comprehensive content)",
-    }
-
-    # Paragraph length
-    paragraphs = [p for p in re.split(r'\n\s*\n', text) if p.strip() and not p.strip().startswith('#')]
-    long_paragraphs = sum(1 for p in paragraphs if count_words(p) > 150)
-    checks["paragraph_length"] = {
-        "pass": long_paragraphs == 0,
-        "long_count": long_paragraphs,
-        "detail": f"{long_paragraphs} paragraphs exceed 150 words",
-    }
-
-    # Lists present
-    list_items = len(re.findall(r'^\s*[\-\*\d+\.]\s+', text, re.MULTILINE))
-    checks["lists_present"] = {
-        "pass": list_items >= 3,
-        "count": list_items,
-        "detail": f"{list_items} list items found",
-    }
-
-    # Tables present
-    table_rows = len(re.findall(r'^\s*\|.*\|', text, re.MULTILINE))
-    checks["tables_present"] = {
-        "pass": table_rows >= 3,
-        "count": table_rows,
-        "detail": f"{table_rows} table rows found",
-    }
-
-    passed = sum(1 for c in checks.values() if c["pass"])
-    score = (passed / len(checks)) * 100
-    return {"score": round(score, 1), "checks": checks}
+def sentences(t):
+    return [s.strip() for s in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"“])", clean(t)) if words(s)]
 
 
-def analyze_eeat(text):
-    """Analyze E-E-A-T signals in content."""
-    checks = {}
+class Html(HTMLParser):
+    BLOCK = {"p", "li", "blockquote", "td", "th", "figcaption", "dd", "dt"}
 
-    # Author attribution
-    has_author = bool(re.search(
-        r'(author|written by|by\s+[A-Z][a-z]+\s+[A-Z])',
-        text, re.IGNORECASE
-    ))
-    checks["author_attribution"] = {
-        "pass": has_author,
-        "detail": "Author attribution found" if has_author else "No author attribution",
-    }
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.headings, self.paras, self.links, self.meta, self.ld = [], [], [], {}, []
+        self.time = False
+        self._stack, self._skip, self._ld, self._h = [], 0, None, None
 
-    # Date signals
-    has_dates = bool(re.search(r'(published|updated|modified|date).*\d{4}', text, re.IGNORECASE))
-    checks["date_signals"] = {
-        "pass": has_dates,
-        "detail": "Publication date signals found" if has_dates else "No date signals",
-    }
+    def handle_starttag(self, tag, attrs):
+        a = {k.lower(): (v or "") for k, v in attrs}
+        line = self.getpos()[0]
+        if tag == "script" and a.get("type", "").lower() == "application/ld+json":
+            self._ld = []
+        elif tag in ("script", "style", "noscript", "template", "head", "nav", "footer"):
+            self._skip += 1
+        elif tag == "meta":
+            k = (a.get("name") or a.get("property") or "").lower()
+            if k:
+                self.meta[k] = a.get("content", "")
+        elif tag == "time":
+            self.time = True
+        elif tag == "a":
+            self.links.append(a.get("href", ""))
+        elif re.fullmatch(r"h[1-6]", tag) and not self._skip:
+            self._h = [int(tag[1]), [], line]
+        elif tag in self.BLOCK and not self._skip:
+            self._stack.append([[], line])
 
-    # Source citations
-    citations = len(re.findall(
-        r'(according to|source:|cited from|published in|\(\d{4}\)|reported by)',
-        text, re.IGNORECASE
-    ))
-    checks["source_citations"] = {
-        "pass": citations >= 2,
-        "count": citations,
-        "detail": f"{citations} source citations found",
-    }
+    def handle_endtag(self, tag):
+        if tag == "script" and self._ld is not None:
+            self.ld.append("".join(self._ld))
+            self._ld = None
+        elif tag in ("script", "style", "noscript", "template", "head", "nav", "footer"):
+            self._skip = max(0, self._skip - 1)
+        elif self._h and tag == f"h{self._h[0]}":
+            self.headings.append((self._h[0], clean(" ".join(self._h[1])), self._h[2]))
+            self._h = None
+        elif tag in self.BLOCK and self._stack:
+            parts, line = self._stack.pop()
+            if clean(" ".join(parts)):
+                self.paras.append((clean(" ".join(parts)), line))
 
-    # External links
-    ext_links = len(re.findall(r'\[.*?\]\(https?://[^)]+\)', text))
-    checks["external_references"] = {
-        "pass": ext_links >= 1,
-        "count": ext_links,
-        "detail": f"{ext_links} external links found",
-    }
-
-    # Experience markers
-    experience_markers = len(re.findall(
-        r'\b(we found|we tested|we noticed|in our experience|I\'ve seen|'
-        r'we observed|our data shows|in practice|real-world)\b',
-        text, re.IGNORECASE
-    ))
-    checks["experience_signals"] = {
-        "pass": experience_markers >= 1,
-        "count": experience_markers,
-        "detail": f"{experience_markers} first-hand experience markers found",
-    }
-
-    passed = sum(1 for c in checks.values() if c["pass"])
-    score = (passed / len(checks)) * 100
-    return {"score": round(score, 1), "checks": checks}
+    def handle_data(self, data):
+        if self._ld is not None:
+            self._ld.append(data)
+        elif self._skip:
+            return
+        elif self._h:
+            self._h[1].append(data)
+        elif self._stack:
+            self._stack[-1][0].append(data)
 
 
-def analyze_ai_patterns(text):
-    """Detect AI content patterns that may reduce SEO performance."""
-    checks = {}
-    word_count = count_words(text)
-
-    # AI filler words
-    filler_words = [
-        'delve', 'landscape', 'crucial', 'vital', 'pivotal', 'leverage',
-        'robust', 'comprehensive', 'holistic', 'foster', 'facilitate',
-        'utilize', 'furthermore', 'moreover', 'streamline', 'cutting-edge',
-        'game-changer', 'paradigm', 'synergy', 'ecosystem', 'transformative',
-        'seamless', 'navigate', 'embark',
-    ]
-    filler_count = sum(
-        len(re.findall(r'\b' + w + r'\b', text, re.IGNORECASE))
-        for w in filler_words
-    )
-    per_1000 = (filler_count / max(word_count, 1)) * 1000
-    checks["ai_filler_density"] = {
-        "pass": per_1000 < 3,
-        "count": filler_count,
-        "per_1000": round(per_1000, 1),
-        "detail": f"{filler_count} AI filler words ({round(per_1000, 1)} per 1000 words)",
-    }
-
-    # Hedging phrases
-    hedging = len(re.findall(
-        r"(it'?s important to note|it'?s worth mentioning|one might argue|"
-        r"it goes without saying|needless to say)",
-        text, re.IGNORECASE
-    ))
-    checks["hedging_phrases"] = {
-        "pass": hedging == 0,
-        "count": hedging,
-        "detail": f"{hedging} hedging phrases found",
-    }
-
-    # Sentence length uniformity
-    sentences = [s.strip() for s in re.split(r'[.!?]+', text) if s.strip()]
-    if len(sentences) >= 5:
-        lengths = [len(s.split()) for s in sentences]
-        avg = sum(lengths) / len(lengths)
-        variance = sum((l - avg) ** 2 for l in lengths) / len(lengths)
-        std_dev = math.sqrt(variance)
-        checks["sentence_variety"] = {
-            "pass": std_dev > 4,
-            "std_dev": round(std_dev, 1),
-            "detail": f"Sentence length std dev: {round(std_dev, 1)} (>4 is natural variety)",
-        }
+def parse(raw):
+    doc = {"format": "markdown", "headings": [], "paras": [], "links": [], "author": "", "date": ""}
+    if re.search(r"<(html|body|p|h[1-6]|article|div)\b", raw, re.I):
+        p = Html()
+        p.feed(raw)
+        p.close()
+        doc.update(format="html", headings=p.headings, paras=p.paras, links=p.links)
+        doc["author"] = p.meta.get("author", "")
+        doc["date"] = p.meta.get("article:published_time", "") or p.meta.get("article:modified_time", "") or \
+            ("<time>" if p.time else "")
+        for block in p.ld:
+            try:
+                data = json.loads(block)
+            except json.JSONDecodeError:
+                continue
+            for it in (data if isinstance(data, list) else data.get("@graph", [data]) if isinstance(data, dict) else []):
+                if isinstance(it, dict):
+                    au = it.get("author")
+                    au = au[0] if isinstance(au, list) and au else au
+                    if isinstance(au, dict):
+                        au = au.get("name", "")
+                    doc["author"] = doc["author"] or (au if isinstance(au, str) else "")
+                    doc["date"] = doc["date"] or it.get("datePublished", "") or it.get("dateModified", "")
     else:
-        checks["sentence_variety"] = {
-            "pass": True,
-            "detail": "Not enough sentences to analyze variety",
-        }
+        m = re.match(r"\A---\s*\n(.*?)\n---\s*\n", raw, re.S)
+        start = 1
+        if m:
+            fm = m.group(1)
+            am = re.search(r"^(author|authors|byline)\s*:\s*\"?([^\"\n]+)", fm, re.M | re.I)
+            dm = re.search(r"^(date|published|updated|last_modified|lastmod)\s*:\s*\"?([^\"\n]+)", fm, re.M | re.I)
+            doc["author"] = am.group(2).strip() if am else ""
+            doc["date"] = dm.group(2).strip() if dm else ""
+            start = raw.count("\n", 0, m.end()) + 1
+            raw = raw[m.end():]
+        para, pl, code = [], 0, False
+        for n, line in enumerate(raw.splitlines(), start):
+            s = line.strip()
+            if s.startswith("```"):
+                code = not code
+                continue
+            if code:
+                continue
+            doc["links"] += re.findall(r"(?<!!)\[[^\]]+\]\(([^)\s]+)", s)
+            hm = re.match(r"^(#{1,6})\s+(.*?)\s*#*$", s)
+            if hm or not s or re.match(r"^\|", s):
+                if para:
+                    doc["paras"].append((clean(" ".join(para)), pl))
+                    para = []
+                if hm:
+                    doc["headings"].append((len(hm.group(1)), re.sub(r"[*_`]", "", hm.group(2)), n))
+                continue
+            if not para:
+                pl = n
+            para.append(re.sub(r"!\[[^\]]*\]\([^)]*\)", "", re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1",
+                                                                   re.sub(r"^([-*+]|\d+\.)\s+|^>\s*", "", s))))
+        if para:
+            doc["paras"].append((clean(" ".join(para)), pl))
+    text = " ".join(t for t, _ in doc["paras"])
+    if not doc["author"]:
+        m = re.search(r"\b(?:by|written by|author:)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z'-]+)+)", text)
+        doc["author"] = m.group(1) if m else ""
+    if not doc["date"]:
+        m = re.search(r"\b(published|updated|last updated)\b[^.]{0,30}\b(20\d\d|19\d\d)\b", text, re.I)
+        doc["date"] = m.group(0) if m else ""
+    doc["text"] = text
+    return doc
 
-    passed = sum(1 for c in checks.values() if c["pass"])
-    score = (passed / len(checks)) * 100
-    return {"score": round(score, 1), "checks": checks}
+
+def kw_count(text, kw):
+    return len(re.findall(r"\b" + re.escape(kw.lower()) + r"(e?s)?\b", text.lower()))
 
 
-def calculate_overall(keyword_score, structure_score, eeat_score, ai_score, readability):
-    """Calculate weighted overall SEO content score."""
-    # Readability factor (target 60-70)
-    readability_score = 100 if 50 <= readability <= 80 else max(0, 100 - abs(readability - 65) * 2)
+def analyse(doc, kw, min_words):
+    F, passed = [], []
 
-    weighted = (
-        keyword_score * 0.25 +
-        structure_score * 0.25 +
-        eeat_score * 0.20 +
-        ai_score * 0.15 +
-        readability_score * 0.15
-    )
-    return round(weighted, 1)
+    def add(rule, line, quote, problem, fix):
+        F.append({"rule": rule, "line": line, "quote": quote, "problem": problem, "fix": fix})
+
+    html = doc["format"] == "html"
+    h = lambda lvl, t: f"<h{lvl}>{t}</h{lvl}>" if html else f"{'#' * lvl} {t}"
+    text = doc["text"]
+    wc = len(words(text))
+    h1s = [x for x in doc["headings"] if x[0] == 1]
+
+    # keyword
+    if kw:
+        all_text = " ".join(x[1] for x in doc["headings"]) + " " + text
+        n = kw_count(all_text, kw)
+        density = round(n * len(kw.split()) / max(wc, 1) * 100, 2)
+        first = " ".join(words(text)[:100])
+        if n == 0:
+            add("keyword-absent", 0, f"'{kw}' x0", "the target keyword never appears",
+                f"Use '{kw}' in the H1 and in the first sentence: \"{sentences(text)[0][:100] if sentences(text) else ''}\"")
+        else:
+            if not kw_count(first, kw):
+                add("keyword-late", doc["paras"][0][1] if doc["paras"] else 0, f"\"{text[:90].rstrip()}...\"",
+                    "keyword not in the first 100 words", f"Work '{kw}' into the opening sentence")
+            else:
+                passed.append("keyword in first 100 words")
+            if h1s and not any(kw_count(x[1], kw) for x in h1s):
+                add("keyword-not-in-h1", h1s[0][2], h(1, h1s[0][1]), f"H1 lacks '{kw}'",
+                    h(1, f"{kw[:1].upper()}{kw[1:]}: {h1s[0][1]}"))
+            if density > 3 and n >= 3:
+                add("keyword-stuffing", 0, f"'{kw}' x{n} in {wc} words ({density}%)", "over 3% density with 3+ uses "
+                    "reads as stuffing (internal heuristic)",
+                    f"Cut to about {max(1, int(wc * 0.015 / len(kw.split())))} uses; use pronouns or related terms elsewhere")
+            else:
+                passed.append(f"keyword density {density}%")
+
+    # headings
+    if not h1s:
+        add("h1-missing", 0, "(no H1)", "no H1 heading",
+            h(1, doc["headings"][0][1] if doc["headings"] else (kw or "[main heading]")))
+    elif len(h1s) > 1:
+        for x in h1s[1:]:
+            add("h1-duplicate", x[2], h(1, x[1]), f"{len(h1s)} H1 headings; keep one", h(2, x[1]))
+    else:
+        passed.append("one H1")
+    prev = 0
+    for lvl, t, line in doc["headings"]:
+        if prev and lvl > prev + 1:
+            add("heading-skip", line, h(lvl, t), f"jumps from H{prev} to H{lvl}", h(prev + 1, t))
+        prev = lvl
+
+    # length and paragraphs
+    if wc < min_words:
+        add("thin-content", 0, f"{wc} words", f"under {min_words} words of body text (internal heuristic; set --min-words)",
+            f"Add about {min_words - wc} words answering the questions a reader of "
+            f"'{h1s[0][1] if h1s else kw or 'this page'}' asks next")
+    else:
+        passed.append(f"{wc} words")
+    for t, line in doc["paras"]:
+        n = len(words(t))
+        if n > 150:
+            ss = sentences(t)
+            mid = len(ss) // 2
+            add("paragraph-long", line, " ".join(words(t)[:14]) + "...", f"{n}-word paragraph (over 150, internal heuristic)",
+                f"Break after \"{ss[mid - 1][-60:]}\"" if mid else "Split it at the topic change")
+
+    # E-E-A-T signals
+    if doc["author"]:
+        passed.append(f"author: {doc['author']}")
+    else:
+        add("author-missing", 0, "(no byline, meta author or JSON-LD author)", "no visible or structured author",
+            ('<meta name="author" content="[Full Name]"> and a visible "By [Full Name], [role]" under the H1'
+             if html else 'author: "[Full Name]" in the front matter and "By [Full Name], [role]" under the H1'))
+    if doc["date"]:
+        passed.append(f"date: {doc['date']}")
+    else:
+        add("date-missing", 0, "(no published/updated date)", "readers and engines cannot tell how current it is",
+            ('<meta property="article:published_time" content="[YYYY-MM-DD]"> and a visible "Updated [date]"'
+             if html else 'date: [YYYY-MM-DD] in the front matter and a visible "Updated [date]"'))
+    external = [l for l in doc["links"] if re.match(r"https?://", l)]
+    stats = [(s, line) for t, line in doc["paras"] for s in sentences(t)
+             if re.search(r"\d+(\.\d+)?\s*%|\b\d{2,}(,\d{3})*\s+(people|users|companies|teams|respondents|percent)\b"
+                          r"|\b(study|survey|research|report)\s+(found|shows|showed)\b", s, re.I)]
+    if stats and not external:
+        for s, line in stats[:3]:
+            add("unsourced-stat", line, s, "a statistic or study with no source link anywhere on the page",
+                (f'Link the source: ... <a href="[source URL]">[publisher, year]</a>' if html
+                 else "Link the source: ... ([publisher, year]([source URL]))"))
+    elif external:
+        passed.append(f"{len(external)} external link(s)")
+
+    # AI filler and hedging: one finding per sentence, one rewrite that fixes both
+    filler_re = re.compile(r"\b(" + "|".join(re.escape(w) for w in sorted(FILLER, key=len, reverse=True)) + r")\b", re.I)
+    all_sents = [(s_, line) for t, line in doc["paras"] for s_ in sentences(t)]
+    n_fill = sum(len(filler_re.findall(s_)) for s_, _ in all_sents)
+    per_k = round(n_fill / max(wc, 1) * 1000, 1)
+    flag_filler = per_k >= 3
+    if not flag_filler:
+        passed.append(f"filler words {per_k}/1000")
+    for s_, line in all_sents:
+        why, rew = [], s_
+        hp = next((x for x in HEDGES if x in s_.lower()), None)
+        if hp:
+            i = rew.lower().index(hp)
+            rew = (rew[:i] + rew[i + len(hp):]).strip()
+            why.append(f"hedge phrase '{hp.rstrip(',')}' delays the point")
+        ws = sorted({m.group(1).lower() for m in filler_re.finditer(s_)}) if flag_filler else []
+        if ws:
+            def sub(m):
+                rep = FILLER[m.group(1).lower()]
+                return rep if rep else "\x00"
+            rew = filler_re.sub(sub, rew)
+            rew = re.sub(r"\x00,?\s*", "", rew)
+            why.append(f"filler: {', '.join(ws)} ({per_k} per 1,000 words; 3+ reads as generated, internal heuristic)")
+        if why:
+            rew = re.sub(r"\s{2,}", " ", re.sub(r"\s+([,.])", r"\1", rew)).strip(" ,")
+            add("hedging+filler" if hp and ws else "hedging" if hp else "ai-filler", line, s_, "; ".join(why),
+                f"\"{rew[:1].upper() + rew[1:]}\"")
+    return F, passed, wc
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Score content quality for SEO"
-    )
-    parser.add_argument("file", help="Path to content file (Markdown or HTML)")
-    parser.add_argument("--keyword", help="Target keyword to analyze placement")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    parser.add_argument("--verbose", action="store_true", help="Show all check details")
-    args = parser.parse_args()
-
-    filepath = Path(args.file)
-    if not filepath.exists():
-        print(f"Error: File not found: {filepath}", file=sys.stderr)
-        sys.exit(1)
-
-    text = filepath.read_text(encoding="utf-8", errors="replace")
-    word_count = count_words(text)
-    readability = flesch_reading_ease(text)
-
-    keyword_analysis = analyze_keyword_usage(text, args.keyword)
-    structure_analysis = analyze_structure(text)
-    eeat_analysis = analyze_eeat(text)
-    ai_analysis = analyze_ai_patterns(text)
-
-    overall = calculate_overall(
-        keyword_analysis["score"],
-        structure_analysis["score"],
-        eeat_analysis["score"],
-        ai_analysis["score"],
-        readability,
-    )
-
-    grade = "A" if overall >= 85 else "B" if overall >= 70 else "C" if overall >= 55 else "D" if overall >= 40 else "F"
-
-    result = {
-        "file": str(filepath),
-        "word_count": word_count,
-        "readability_score": readability,
-        "overall_score": overall,
-        "grade": grade,
-        "keyword_analysis": keyword_analysis,
-        "structure_analysis": structure_analysis,
-        "eeat_analysis": eeat_analysis,
-        "ai_pattern_analysis": ai_analysis,
-    }
-
-    if args.json:
-        print(json.dumps(result, indent=2))
-    else:
-        print(f"\n{'='*60}")
-        print(f"  SEO CONTENT SCORE: {overall}/100 (Grade: {grade})")
-        print(f"{'='*60}")
-        print(f"  File: {filepath}")
-        print(f"  Words: {word_count}")
-        print(f"  Readability: {readability} (Flesch Reading Ease)")
-        if args.keyword:
-            print(f"  Keyword: {args.keyword}")
-        print()
-        print(f"  Keyword Usage:  {keyword_analysis['score']}/100")
-        print(f"  Structure:      {structure_analysis['score']}/100")
-        print(f"  E-E-A-T:        {eeat_analysis['score']}/100")
-        print(f"  AI Patterns:    {ai_analysis['score']}/100")
-
-        if args.verbose:
-            for label, analysis in [
-                ("Keyword", keyword_analysis),
-                ("Structure", structure_analysis),
-                ("E-E-A-T", eeat_analysis),
-                ("AI Patterns", ai_analysis),
-            ]:
-                print(f"\n  --- {label} Details ---")
-                for key, check in analysis.get("checks", {}).items():
-                    status = "PASS" if check.get("pass") else "FAIL"
-                    print(f"  [{status}] {key}: {check['detail']}")
-
-        print()
+    ap = argparse.ArgumentParser(description="Check article content for SEO and quality problems, with a fix for each.")
+    ap.add_argument("file", help="Markdown (front matter allowed) or saved HTML file")
+    ap.add_argument("--keyword", "-k", default="", help="Target keyword to check placement and density")
+    ap.add_argument("--min-words", type=int, default=300, help="Thin-content threshold in body words (default 300)")
+    ap.add_argument("--verbose", action="store_true", help="Also list the checks that passed")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="Alias for --format json")
+    args = ap.parse_args()
+    try:
+        data = Path(args.file).read_bytes()
+    except OSError as exc:
+        print(f"BLOCKED: cannot read {args.file}: {exc.strerror}", file=sys.stderr)
+        return 2
+    if b"\x00" in data[:4096]:
+        print(f"BLOCKED: {args.file} is binary", file=sys.stderr)
+        return 2
+    doc = parse(data.decode("utf-8", errors="replace"))
+    toks = [w.lower() for w in words(doc["text"]) if len(w) >= 3 and w.isalpha()]
+    junk = sum(1 for w in toks if any(w[i:i + 2] in RARE for i in range(len(w) - 1)) or not re.search(r"[aeiouy]", w))
+    if len(words(doc["text"])) < 30 or (toks and junk / len(toks) >= 0.5):
+        print(f"BLOCKED: {args.file} has no readable article text (under 30 words, or mostly non-words)", file=sys.stderr)
+        return 2
+    F, passed, wc = analyse(doc, args.keyword.strip(), args.min_words)
+    verdict = "PASS" if not F else f"FIX {len(F)} issue{'s' if len(F) != 1 else ''}"
+    seen, nxt = set(), []
+    for f in F:
+        if f["rule"] not in seen and len(nxt) < 3:
+            seen.add(f["rule"])
+            nxt.append(f"{f['rule']}: {f['fix'][:140]}")
+    report = {"verdict": verdict, "read": {"file": args.file, "format": doc["format"], "body_words": wc,
+                                          "headings": len(doc["headings"]), "paragraphs": len(doc["paras"]),
+                                          "links": len(doc["links"]), "author": doc["author"] or None,
+                                          "date": doc["date"] or None, "keyword": args.keyword or None},
+              "findings": F, "passed": passed, "next_actions": nxt}
+    if args.json or args.format == "json":
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return 1 if F else 0
+    rd = report["read"]
+    L = [verdict, f"Read {args.file} ({rd['format']}): {wc} body words, {rd['headings']} headings, {rd['paragraphs']} "
+                  f"paragraphs, {rd['links']} links; author: {rd['author'] or 'none'}; date: {rd['date'] or 'none'}; "
+                  f"keyword: {rd['keyword'] or 'not given'}", ""]
+    for i, f in enumerate(F, 1):
+        L.append(f"{i}. {f['rule']}" + (f" (line {f['line']})" if f["line"] else ""))
+        L.append(f"   Quote: {f['quote']}")
+        L.append(f"   Why:   {f['problem']}")
+        L.append(f"   Fix:   {f['fix']}")
+    if args.verbose and passed:
+        L += ["", "Passed"] + [f"  + {p}" for p in passed]
+    if nxt:
+        L += ["", "Next actions"] + [f"{i}. {a}" for i, a in enumerate(nxt, 1)]
+    print("\n".join(L).rstrip())
+    return 1 if F else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

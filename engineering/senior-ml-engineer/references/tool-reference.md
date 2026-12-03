@@ -13,8 +13,8 @@ Sample inputs live in `assets/`: `deployment_spec.json`, `rag_spec.json`, `monit
 **Usage:**
 
 ```bash
-python scripts/model_deployment_pipeline.py --input assets/deployment_spec.json --output deploy/
-python scripts/model_deployment_pipeline.py --example > my_spec.json
+python3 scripts/model_deployment_pipeline.py --input assets/deployment_spec.json --output deploy/
+python3 scripts/model_deployment_pipeline.py --example > my_spec.json
 ```
 
 | Flag | Short | Required | Description |
@@ -40,7 +40,7 @@ python scripts/model_deployment_pipeline.py --example > my_spec.json
 
 Environment variables are treated as secrets when a whole name segment (split on `_` or `-`) is PASSWORD, PASSWD, PWD, SECRET, TOKEN, APIKEY, CREDENTIAL or CREDENTIALS, or two adjacent segments form API_KEY, ACCESS_KEY, PRIVATE_KEY, SECRET_KEY, SIGNING_KEY or ENCRYPTION_KEY. So `HF_TOKEN` and `DB_PASSWORD` are secrets while `TOKENIZER_PATH` and `PRIMARY_KEYSPACE` are not. Secrets are mapped to a `secretKeyRef` on `<name>-secrets` (which you create), the report lists which variables were treated that way, and a literal value in the spec is dropped with a warning.
 
-**Checks reported:** image or base image with an implicit or `latest` tag, `run_as_root` requested, privileged port below 1024, fewer than 2 minimum replicas, each missing request or limit, missing CPU request (the HPA needs it), liveness and readiness sharing a path, secret-looking env values, GPU requested for a CPU framework. Checks are advisory: the tool still writes the files and exits 0.
+**Checks reported:** image or base image with an implicit or `latest` tag, `run_as_root` requested, privileged port below 1024, fewer than 2 minimum replicas, each missing request or limit, missing CPU request (the HPA needs it), liveness and readiness sharing a path, secret-looking env values, GPU requested for a CPU framework. The files are always written, and each warning carries a `fix` line. The tool exits 1 when any warning (not info) is raised, 0 otherwise.
 
 **Example output:**
 
@@ -53,9 +53,10 @@ Deployment artifacts for churn-classifier -> deploy
 Image registry.example.com/ml/churn-classifier:1.4.0 on python:3.11-slim, port 8080, replicas 2-6, gpu no
 Checks (0 warnings):
   [INFO] treated as secrets (secretKeyRef churn-classifier-secrets): FEATURE_STORE_TOKEN
+PASS: spec has no warnings
 ```
 
-**Exit codes:** 0 success, 1 bad input or files already present without `--force`, 2 usage error.
+**Exit codes:** 0 files written and no warnings, 1 files written but the spec has warnings, 2 bad input, files already present without `--force`, or usage error.
 
 ---
 
@@ -66,8 +67,8 @@ Checks (0 warnings):
 **Usage:**
 
 ```bash
-python scripts/rag_system_builder.py --input assets/rag_spec.json --output rag-plan/
-python scripts/rag_system_builder.py --input assets/rag_spec.json --format json
+python3 scripts/rag_system_builder.py --input assets/rag_spec.json --output rag-plan/
+python3 scripts/rag_system_builder.py --input assets/rag_spec.json --format json
 ```
 
 | Flag | Short | Required | Description |
@@ -114,7 +115,7 @@ wrote rag-plan/pipeline_plan.md
 
 `pipeline_plan.md` lists the nine pipeline stages (ingest, parse, chunk, embed, index, retrieve, rerank, assemble context, update) with the chosen settings, the chunking table with reasons, memory estimates and the evaluation plan. `rag_config.json` holds the same plan as data.
 
-**Exit codes:** 0 success, 1 bad input or files already present without `--force`, 2 usage error.
+**Exit codes:** 0 plan generated, 2 bad input, files already present without `--force`, or usage error.
 
 ---
 
@@ -125,7 +126,7 @@ wrote rag-plan/pipeline_plan.md
 **Usage:**
 
 ```bash
-python scripts/ml_monitoring_suite.py \
+python3 scripts/ml_monitoring_suite.py \
   --baseline assets/monitoring_baseline.csv --current assets/monitoring_current.csv \
   --prediction-col prediction --label-col label --exclude customer_id \
   --model-name churn-classifier --output monitoring/

@@ -92,7 +92,7 @@ Every skill must meet these standards before it can be merged.
 If the quality scorer is available, run it against your skill:
 
 ```bash
-python scripts/skill_quality_scorer.py <domain>/<skill-name>
+python3 scripts/skill_quality_scorer.py <domain>/<skill-name>
 ```
 
 Target a score of **70 or higher**. Skills below 70 will be sent back for revision.
@@ -119,7 +119,7 @@ Python tools are the executable backbone of each skill. Every script must follow
 If the integration test runner is available, run it before submitting:
 
 ```bash
-python scripts/integration_test_runner.py --skill <domain>/<skill-name>
+python3 scripts/integration_test_runner.py --skill <domain>/<skill-name>
 ```
 
 ### Example Tool Skeleton

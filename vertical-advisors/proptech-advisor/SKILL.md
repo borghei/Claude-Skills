@@ -2,8 +2,9 @@
 name: proptech-advisor
 description: >
   Strategic advisory for proptech founders on real-estate segments, MLS/brokerage
-  models, licensing, and business models. Use when scoping a proptech idea or when
-  the user mentions proptech, MLS, brokerage, iBuyer, or RESPA.
+  models, licensing, and business models. Classifies a product description into
+  segments with regulatory notes. Use when scoping a proptech idea, choosing a
+  segment, or when the user mentions proptech, MLS, brokerage, iBuyer, or RESPA.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -51,12 +52,21 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/market_segment_classifier.py description.txt
+python3 scripts/market_segment_classifier.py assets/sample_description.txt
 ```
 
-Classifies a proptech idea by segment (transaction / listings / financing / management / services / data) and surfaces the regulatory and business considerations for that segment.
+Real output (excerpt):
 
----
+```
+Read 40 words; 2 segment(s) matched.
+
+1. Property Management  (4 hits, 80%)
+   Matched terms: apartment, lease, multifamily, tenant
+...
+Next actions:
+  1. State the states you operate in and whether each requires a property-management license.
+PASS: primary segment Property Management
+```
 
 ## Core Workflows
 
@@ -66,7 +76,6 @@ Classifies a proptech idea by segment (transaction / listings / financing / mana
 3. Identify regulatory exposure: state real-estate licensing, RESPA, fair housing, MLS access
 4. Decide go/no-go before deeper investment
 
-**Time Estimate:** 4-6 weeks for first scope.
 
 ### Workflow 2: Brokerage / MLS Strategy
 1. Read `references/mls_and_brokerage.md`
@@ -74,13 +83,11 @@ Classifies a proptech idea by segment (transaction / listings / financing / mana
 3. Plan MLS access strategy (RESO Web API, IDX, VOW, broker reciprocity)
 4. Engage real-estate counsel before customer-facing launch
 
-**Time Estimate:** 4-12 weeks depending on path.
 
 ### Workflow 3: Residential vs Commercial Decision
 1. Each is a different industry. Commercial has different buyers, deal sizes, sales cycles, regulations.
 2. Pick one for first $1M-$5M ARR; expand only after that motion is repeatable.
 
-**Time Estimate:** 4-8 weeks.
 
 ---
 
@@ -88,20 +95,23 @@ Classifies a proptech idea by segment (transaction / listings / financing / mana
 
 ### market_segment_classifier.py
 
-Classifies a proptech business description into one or more proptech segments and surfaces the regulatory considerations for each.
+Classifies a business description (file path, or `-` for stdin) into proptech segments by keyword, with regulatory and business-model notes per segment. A primary segment needs at least 50% of keyword hits (internal heuristic). It exits 1 when no segment is found (nonsense input does not pass) or no segment dominates.
 
 ```bash
-python scripts/market_segment_classifier.py description.txt
-python scripts/market_segment_classifier.py description.txt --json
+python3 scripts/market_segment_classifier.py description.txt
+python3 scripts/market_segment_classifier.py description.txt --format json   # --json also works
 ```
+
+**Exit codes:** `0` one clear primary segment; `1` findings (no segment detected, or no dominant segment; each finding quotes the input and gives a fix); `2` unusable input (missing or unreadable file, fewer than 8 words). Samples: `assets/sample_description.txt` (0), `flawed_description.txt` and `nonsense_description.txt` (1), `malformed_description.txt` (2).
 
 **Segments detected:**
 - Transaction (iBuyer, marketplace, brokerage tech)
-- Listings (search, valuation, comparable analysis)
+- Listings & Search (search, valuation, comparable analysis)
 - Financing (mortgage tech, alt financing, rent-to-own)
-- Management (property management, multifamily ops, tenant experience)
+- Property Management (property management, multifamily ops, tenant experience)
 - Services (insurance, title, escrow, inspection, moving)
 - Data and infrastructure (PropTech B2B SaaS for industry players)
+- Commercial real estate (CRE, REITs, net lease)
 
 ---
 

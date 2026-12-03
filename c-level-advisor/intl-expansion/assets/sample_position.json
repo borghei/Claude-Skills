@@ -1,0 +1,4 @@
+{"region": "eu", "industry": "saas", "processes_personal_data": true, "employees_in_region": 2, "hiring_model": "eor",
+ "contractors_in_region": 0, "sells_in_region": true,
+ "controls": {"lawful_basis": true, "records_of_processing": true, "breach_process": true, "transfer_mechanism": true,
+              "local_representative": true, "tax_registration": true, "employment_terms_reviewed": true, "industry_reviewed": true}}

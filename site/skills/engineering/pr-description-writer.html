@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Pr Description Writer - Claude Skills</title>
-  <meta name="description" content="Write PR descriptions with evidence, verification steps and a one-way/two-way merge-risk call. Use when opening a PR, when asked to write or fix a PR body, or when checking a description before reques">
+  <meta name="description" content="Write PR descriptions with evidence, verification steps and a one-way/two-way merge-risk call, and lint the body against the real changed files. Use when opening a PR, when asked to write or fix a PR ">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/pr-description-writer.html">
   <meta property="og:title" content="Pr Description Writer - Claude Skills">
-  <meta property="og:description" content="Write PR descriptions with evidence, verification steps and a one-way/two-way merge-risk call. Use when opening a PR, when asked to write or fix a PR body, or when checking a description before reques">
+  <meta property="og:description" content="Write PR descriptions with evidence, verification steps and a one-way/two-way merge-risk call, and lint the body against the real changed files. Use when opening a PR, when asked to write or fix a PR ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/pr-description-writer.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Pr Description Writer", "description": "Write PR descriptions with evidence, verification steps and a one-way/two-way merge-risk call. Use when opening a PR, when asked to write or fix a PR body, or when checking a description before requesting review.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/pr-description-writer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Pr Description Writer", "description": "Write PR descriptions with evidence, verification steps and a one-way/two-way merge-risk call, and lint the body against the real changed files. Use when opening a PR, when asked to write or fix a PR body, when a PR touches a migration, API contract or deletion, or before requesting review.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/pr-description-writer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Pr Description Writer</h1>
-    <p class="page-subtitle">Write PR descriptions with evidence, verification steps and a one-way/two-way merge-risk call. Use when opening a PR, when asked to write or fix a PR body, or when checking a description before requesting review.</p>
+    <p class="page-subtitle">Write PR descriptions with evidence, verification steps and a one-way/two-way merge-risk call, and lint the body against the real changed files. Use when opening a PR, when asked to write or fix a PR body, when a PR touches a migration, API contract or deletion, or before requesting review.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">pull-request</span><span class="tag">pr-description</span><span class="tag">code-review</span><span class="tag">merge-risk</span><span class="tag">rollback</span><span class="tag">evidence</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Pr Description Writer (Engineering domain).
 
-Write PR descriptions with evidence, verification steps and a one-way/two-way merge-risk call. Use when opening a PR, when asked to write or fix a PR body, or when checking a description before requesting review.
+Write PR descriptions with evidence, verification steps and a one-way/two-way merge-risk call, and lint the body against the real changed files. Use when opening a PR, when asked to write or fix a PR body, when a PR touches a migration, API contract or deletion, or before requesting review.
 
 A PR description exists so the reviewer can decide how hard to look, where to look, and whether the merge can be undone. Most descriptions fail all three: they narrate the commits, assert &quot;tested, works&quot;, and call the change &quot;low
 
@@ -428,7 +430,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Pr Description Writer (Engineering domain).
 
-Write PR descriptions with evidence, verification steps and a one-way/two-way merge-risk call. Use when opening a PR, when asked to write or fix a PR body, or when checking a description before requesting review.
+Write PR descriptions with evidence, verification steps and a one-way/two-way merge-risk call, and lint the body against the real changed files. Use when opening a PR, when asked to write or fix a PR body, when a PR touches a migration, API contract or deletion, or before requesting review.
 
 A PR description exists so the reviewer can decide how hard to look, where to look, and whether the merge can be undone. Most descriptions fail all three: they narrate the commits, assert &quot;tested, works&quot;, and call the change &quot;low
 
@@ -542,10 +544,36 @@ gh pr create --base main --body-file pr.md
 
 | Tool | Purpose | Exit codes |
 |------|---------|------------|
-| `scripts/risk_classifier.py` | Classify each changed path (schema migration, public API, persisted format, data deletion, infra, auth, deps, CI, config, code, tests/docs), scan the diff for destructive SQL and removed contract fields, compute door and blast radius, and draft a Merge risk section (`--emit-section`) | `0` classified, `1` door at or above `--fail-on`, `2` usage error |
-| `scripts/pr_body_lint.py` | Check the five sections exist and are filled, evidence is concrete, verification is runnable, the door is stated with a rollback for one-way, no credentials leaked, and (with `--files`) that the claimed door matches the files | `0` pass, `1` errors (or warnings with `--strict`), `2` usage error |
+| `scripts/risk_classifier.py` | Classify each changed path (schema migration, public API, persisted format, data deletion, infra, auth, deps, CI, config, code, tests/docs), scan the diff for destructive SQL and removed contract fields, compute door and blast radius, and draft a Merge risk section (`--emit-section`) | `0` classified, `1` door at or above `--fail-on`, `2` unusable input |
+| `scripts/pr_body_lint.py` | Check the five sections exist and are filled, evidence is concrete, verification is runnable, the door is stated with a rollback for one-way, no credentials leaked, and (with `--files`) that the claimed door matches the files | `0` pass, `1` errors (or warnings with `--strict`), `2` unusable input |
 
-Both take `--format text|json`. Both read `-` as stdin, so they chain with
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean: body lints with no errors, or the change was classified (below `--fail-on`) |
+| `1` | Findings to fix (lint errors, or warnings under `--strict`), or door at or above `--fail-on` |
+| `2` | Unusable input: missing or unreadable file, empty body, empty or non-path file list, JSON of the wrong shape. One-line message on stderr |
+
+Text output ends with one verdict line (`PASS`, `FIX 3 issues`, `CLASSIFIED: ...`,
+`BLOCKED: ...`). Every lint finding quotes the offending text and gives a fix.
+There is no numeric score: the pass/fail verdict and the findings are the signal.
+
+Real run on the bundled flawed sample (excerpt):
+
+```
+$ python3 engineering/pr-description-writer/scripts/pr_body_lint.py \
+    --body engineering/pr-description-writer/assets/sample_pr_body_flawed.md \
+    --files engineering/pr-description-writer/assets/sample_changed_files.json
+PR body lint: 88 words read, sections found: evidence, risk, summary, verify, why
+  door claimed: two-way   door from files: one-way (7 files)
+  ERROR  [verify] verification is a claim, not steps a reviewer can repeat: &#x27;Tested locally.&#x27;
+         fix: write numbered steps with the exact command and the expected result
+  ERROR  [risk] claims two-way/reversible (&#x27;Low risk, fully reversible.&#x27;) but the change is one-way: ...
+FIX 3 issues
+```
+
+Both take `--format text|json` (`--json` is an alias). Both read `-` as stdin, so they chain with
 `git diff --name-only` and `gh pr view --json body`.
 
 ## Workflows
@@ -689,6 +717,9 @@ Over-classifying is cheap. Under-classifying is the expensive mistake.
 | `assets/sample_pr_body_good.md` | Passing one-way example (expand-phase migration) |
 | `assets/sample_pr_body_flawed.md` | Deliberately failing example (exit 1) |
 | `assets/sample_changed_files.json` | File list for the sample PR |
+| `assets/sample_pr_body_twoway.md`, `assets/sample_changed_files.txt` | Passing two-way example and its file list |
+| `assets/malformed_*` | Unusable inputs (empty body, non-path list, wrong JSON shape): exit 2 |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/sample_migration.diff` | Diff for the sample PR (migration with a downgrade, removed OpenAPI field) |
 
 ## Scope &amp; Limitations
@@ -736,7 +767,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Pr Description Writer&quot;**
-   - Description: &quot;Write PR descriptions with evidence, verification steps and a one-way/two-way merge-risk call. Use when opening a PR, when asked to write or fix a PR body, or when checking a description before requesting review.&quot;
+   - Description: &quot;Write PR descriptions with evidence, verification steps and a one-way/two-way merge-risk call, and lint the body against the real changed files. Use when opening a PR, when asked to write or fix a PR body, when a PR touches a migration, API contract or deletion, or before requesting review.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -830,10 +861,36 @@ gh pr create --base main --body-file pr.md
 
 | Tool | Purpose | Exit codes |
 |------|---------|------------|
-| `scripts/risk_classifier.py` | Classify each changed path (schema migration, public API, persisted format, data deletion, infra, auth, deps, CI, config, code, tests/docs), scan the diff for destructive SQL and removed contract fields, compute door and blast radius, and draft a Merge risk section (`--emit-section`) | `0` classified, `1` door at or above `--fail-on`, `2` usage error |
-| `scripts/pr_body_lint.py` | Check the five sections exist and are filled, evidence is concrete, verification is runnable, the door is stated with a rollback for one-way, no credentials leaked, and (with `--files`) that the claimed door matches the files | `0` pass, `1` errors (or warnings with `--strict`), `2` usage error |
+| `scripts/risk_classifier.py` | Classify each changed path (schema migration, public API, persisted format, data deletion, infra, auth, deps, CI, config, code, tests/docs), scan the diff for destructive SQL and removed contract fields, compute door and blast radius, and draft a Merge risk section (`--emit-section`) | `0` classified, `1` door at or above `--fail-on`, `2` unusable input |
+| `scripts/pr_body_lint.py` | Check the five sections exist and are filled, evidence is concrete, verification is runnable, the door is stated with a rollback for one-way, no credentials leaked, and (with `--files`) that the claimed door matches the files | `0` pass, `1` errors (or warnings with `--strict`), `2` unusable input |
 
-Both take `--format text|json`. Both read `-` as stdin, so they chain with
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Clean: body lints with no errors, or the change was classified (below `--fail-on`) |
+| `1` | Findings to fix (lint errors, or warnings under `--strict`), or door at or above `--fail-on` |
+| `2` | Unusable input: missing or unreadable file, empty body, empty or non-path file list, JSON of the wrong shape. One-line message on stderr |
+
+Text output ends with one verdict line (`PASS`, `FIX 3 issues`, `CLASSIFIED: ...`,
+`BLOCKED: ...`). Every lint finding quotes the offending text and gives a fix.
+There is no numeric score: the pass/fail verdict and the findings are the signal.
+
+Real run on the bundled flawed sample (excerpt):
+
+```
+$ python3 engineering/pr-description-writer/scripts/pr_body_lint.py \
+    --body engineering/pr-description-writer/assets/sample_pr_body_flawed.md \
+    --files engineering/pr-description-writer/assets/sample_changed_files.json
+PR body lint: 88 words read, sections found: evidence, risk, summary, verify, why
+  door claimed: two-way   door from files: one-way (7 files)
+  ERROR  [verify] verification is a claim, not steps a reviewer can repeat: &#x27;Tested locally.&#x27;
+         fix: write numbered steps with the exact command and the expected result
+  ERROR  [risk] claims two-way/reversible (&#x27;Low risk, fully reversible.&#x27;) but the change is one-way: ...
+FIX 3 issues
+```
+
+Both take `--format text|json` (`--json` is an alias). Both read `-` as stdin, so they chain with
 `git diff --name-only` and `gh pr view --json body`.
 
 ## Workflows
@@ -977,6 +1034,9 @@ Over-classifying is cheap. Under-classifying is the expensive mistake.
 | `assets/sample_pr_body_good.md` | Passing one-way example (expand-phase migration) |
 | `assets/sample_pr_body_flawed.md` | Deliberately failing example (exit 1) |
 | `assets/sample_changed_files.json` | File list for the sample PR |
+| `assets/sample_pr_body_twoway.md`, `assets/sample_changed_files.txt` | Passing two-way example and its file list |
+| `assets/malformed_*` | Unusable inputs (empty body, non-path list, wrong JSON shape): exit 2 |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/sample_migration.diff` | Diff for the sample PR (migration with a downgrade, removed OpenAPI field) |
 
 ## Scope &amp; Limitations
@@ -1024,7 +1084,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Pr Description Writer&quot;**
-   - Description: &quot;Write PR descriptions with evidence, verification steps and a one-way/two-way merge-risk call. Use when opening a PR, when asked to write or fix a PR body, or when checking a description before requesting review.&quot;
+   - Description: &quot;Write PR descriptions with evidence, verification steps and a one-way/two-way merge-risk call, and lint the body against the real changed files. Use when opening a PR, when asked to write or fix a PR body, when a PR touches a migration, API contract or deletion, or before requesting review.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1098,7 +1158,7 @@ python3 engineering/pr-description-writer/scripts/pr_body_lint.py \
 # 3. Open the PR only when the lint passes
 gh pr create --base main --body-file pr.md
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/pr-description-writer/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

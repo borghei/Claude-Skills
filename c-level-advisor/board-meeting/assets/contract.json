@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/complexity_scorer.py", "args": ["--input", "assets/sound_complexity.json"], "exit": 0},
+    {"tool": "scripts/complexity_scorer.py", "args": ["--input", "assets/flawed_complexity.json"], "exit": 1},
+    {"tool": "scripts/complexity_scorer.py", "args": ["--input", "assets/malformed_complexity.json"], "exit": 2},
+    {"tool": "scripts/complexity_scorer.py", "args": ["--topic", "Pricing change", "--domains", "1", "--reversibility", "1", "--financial", "1", "--team", "1", "--urgency", "0"], "exit": 0},
+    {"tool": "scripts/complexity_scorer.py", "args": ["--input", "assets/flawed_complexity.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/decision_tracker.py", "args": ["--input", "assets/sound_decisions.json", "--today", "2026-12-03"], "exit": 0},
+    {"tool": "scripts/decision_tracker.py", "args": ["--input", "assets/flawed_decisions.json", "--today", "2026-12-03"], "exit": 1},
+    {"tool": "scripts/decision_tracker.py", "args": ["--input", "assets/malformed_decisions.json"], "exit": 2},
+    {"tool": "scripts/decision_tracker.py", "args": ["--input", "assets/flawed_decisions.json", "--today", "2026-12-03", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/meeting_simulator.py", "args": ["--input", "assets/sound_meeting.json"], "exit": 0},
+    {"tool": "scripts/meeting_simulator.py", "args": ["--input", "assets/flawed_meeting.json"], "exit": 1},
+    {"tool": "scripts/meeting_simulator.py", "args": ["--input", "assets/malformed_meeting.json"], "exit": 2},
+    {"tool": "scripts/meeting_simulator.py", "args": ["--type", "m_and_a", "--roles", "CEO", "CFO", "CTO"], "exit": 1},
+    {"tool": "scripts/meeting_simulator.py", "args": ["--input", "assets/flawed_meeting.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "epic_name": "Saved searches",
+  "ship_target": "2027-02-01",
+  "team": {"backend": 2, "frontend": 1},
+  "user_capabilities": [
+    {"id": "C-001", "story": "As a user, I can save the current search under a name", "components_touched": ["backend", "frontend"], "estimated_days": 4, "feature_flag_required": true, "cross_team_dependencies": [], "telemetry_events_added": 1, "docs_required": true, "tests_required": true},
+    {"id": "C-002", "story": "As a user, I can run a saved search from a list", "components_touched": ["backend", "frontend"], "estimated_days": 3, "feature_flag_required": false, "telemetry_events_added": 0, "docs_required": false, "tests_required": true}
+  ],
+  "technical_notes": [
+    {"id": "T-001", "description": "Add saved_searches table", "estimated_days": 1, "type": "scaffolding"}
+  ]
+}

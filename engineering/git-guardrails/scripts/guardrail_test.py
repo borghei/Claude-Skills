@@ -168,6 +168,10 @@ def main() -> None:
             raise UsageError(f"hook not found: {args.hook}")
         if args.policy and not args.policy.is_file():
             raise UsageError(f"policy not found: {args.policy}")
+        if not args.branch.strip():
+            raise UsageError("--branch is empty")
+        if args.command is not None and not args.command.strip():
+            raise UsageError("--command is empty")
         if args.command:
             corpus = {"default_branch": args.branch,
                       "cases": [{"command": args.command, "expect": args.expect or "block"}]}

@@ -1,0 +1,5 @@
+{"company":"Acme Sound",
+"revenue":{"net_new_arr_quarter":900000,"new_customers":30,"avg_arr_per_customer":40000,"gross_margin_pct":78,"avg_customer_lifetime_months":60},
+"costs":{"prior_q_sm_spend":1000000,"total_sm_spend_period":900000},
+"pipeline":{"closed_won":40,"closed_lost":100,"avg_sales_cycle_days":55,"cycle_trend":"stable"},
+"rep_attainments":[130,115,105,100,92,85,70,64]}

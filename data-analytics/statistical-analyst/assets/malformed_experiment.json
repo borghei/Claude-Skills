@@ -1,0 +1,7 @@
+{
+  "test": "two_proportion",
+  "description": "Only one arm exported; the variant rows are missing.",
+  "groups": {
+    "control": {"successes": 412, "trials": 5000}
+  }
+}

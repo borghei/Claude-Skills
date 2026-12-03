@@ -1,0 +1,7 @@
+{"steps": [
+ {"name": "Paywall Impression", "users": 10000},
+ {"name": "Click", "users": 1100},
+ {"name": "Plan Select", "users": 900},
+ {"name": "Payment Start", "users": 700},
+ {"name": "Complete", "users": 520}
+]}

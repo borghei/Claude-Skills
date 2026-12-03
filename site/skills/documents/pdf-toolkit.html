@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Pdf Toolkit - Claude Skills</title>
-  <meta name="description" content="Audit PDF files for metadata leakage, page count, encryption, JavaScript, embedded files, and version. Use before sending a PDF externally, when redacting sensitive metadata, or running a PDF security">
+  <meta name="description" content="Audit a PDF for metadata leakage (author, working title, forbidden client names), encryption, JavaScript, launch actions and embedded files, with a fix per finding and exit codes 0/1/2. Use before sen">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/documents/pdf-toolkit.html">
   <meta property="og:title" content="Pdf Toolkit - Claude Skills">
-  <meta property="og:description" content="Audit PDF files for metadata leakage, page count, encryption, JavaScript, embedded files, and version. Use before sending a PDF externally, when redacting sensitive metadata, or running a PDF security">
+  <meta property="og:description" content="Audit a PDF for metadata leakage (author, working title, forbidden client names), encryption, JavaScript, launch actions and embedded files, with a fix per finding and exit codes 0/1/2. Use before sen">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/documents/pdf-toolkit.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Pdf Toolkit", "description": "Audit PDF files for metadata leakage, page count, encryption, JavaScript, embedded files, and version. Use before sending a PDF externally, when redacting sensitive metadata, or running a PDF security review.", "applicationCategory": "Documents", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/documents/pdf-toolkit.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Pdf Toolkit", "description": "Audit a PDF for metadata leakage (author, working title, forbidden client names), encryption, JavaScript, launch actions and embedded files, with a fix per finding and exit codes 0/1/2. Use before sending a PDF externally, when triaging an inbound PDF, or running a PDF security review.", "applicationCategory": "Documents", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/documents/pdf-toolkit.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Pdf Toolkit</h1>
-    <p class="page-subtitle">Audit PDF files for metadata leakage, page count, encryption, JavaScript, embedded files, and version. Use before sending a PDF externally, when redacting sensitive metadata, or running a PDF security review.</p>
+    <p class="page-subtitle">Audit a PDF for metadata leakage (author, working title, forbidden client names), encryption, JavaScript, launch actions and embedded files, with a fix per finding and exit codes 0/1/2. Use before sending a PDF externally, when triaging an inbound PDF, or running a PDF security review.</p>
     <div class="badge-bar"><span class="badge badge-domain">Documents</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">pdf</span><span class="tag">document-audit</span><span class="tag">metadata</span><span class="tag">redaction</span><span class="tag">security</span></div>
   </div>
@@ -393,11 +395,12 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Pdf Toolkit (Documents domain).
 
-Audit PDF files for metadata leakage, page count, encryption, JavaScript, embedded files, and version. Use before sending a PDF externally, when redacting sensitive metadata, or running a PDF security review.
+Audit a PDF for metadata leakage (author, working title, forbidden client names), encryption, JavaScript, launch actions and embedded files, with a fix per finding and exit codes 0/1/2. Use before sending a PDF externally, when triaging an inbound PDF, or running a PDF security review.
 
 Audit `.pdf` files for metadata, page count, encryption status, embedded JavaScript, embedded files, and PDF version — using the standard library only. - [Keywords](#keywords) - [Quick Start](#quick-start)
 
 ## Your Key Capabilities
+- Exit codes
 - Pre-Handoff PDF Metadata Audit
 - PDF Security Triage
 - Bulk Audit of an Outbound Document Set
@@ -425,11 +428,12 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Pdf Toolkit (Documents domain).
 
-Audit PDF files for metadata leakage, page count, encryption, JavaScript, embedded files, and version. Use before sending a PDF externally, when redacting sensitive metadata, or running a PDF security review.
+Audit a PDF for metadata leakage (author, working title, forbidden client names), encryption, JavaScript, launch actions and embedded files, with a fix per finding and exit codes 0/1/2. Use before sending a PDF externally, when triaging an inbound PDF, or running a PDF security review.
 
 Audit `.pdf` files for metadata, page count, encryption status, embedded JavaScript, embedded files, and PDF version — using the standard library only. - [Keywords](#keywords) - [Quick Start](#quick-start)
 
 ## Your Key Capabilities
+- Exit codes
 - Pre-Handoff PDF Metadata Audit
 - PDF Security Triage
 - Bulk Audit of an Outbound Document Set
@@ -503,10 +507,36 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/pdf_auditor.py contract.pdf
+python3 scripts/pdf_auditor.py assets/flawed_leaky.pdf --expected-author &quot;Jane Doe&quot; --forbid Globex
 ```
 
-Outputs: PDF version, page count, file size, metadata (Author, Title, Producer, Creator, dates), encryption status, embedded JavaScript indicators, embedded file indicators.
+Real output (excerpt):
+
+```
+Read: PDF 1.4, 1 page object(s), 386 bytes, 2 Info field(s), 0 XMP field(s)
+  Title         DRAFT - internal pricing
+  Author        Bob (intern), Globex Ltd
+
+1. [high] javascript: /JavaScript /JS (app.alert\(1\)) &gt;&gt; /Names &lt;&lt; /EmbeddedFiles ...
+   rule: any /JS or /JavaScript key
+   fix:  Do not open on a managed laptop. Inspect in a sandbox; ...
+...
+FIX 5 issues
+```
+
+Every finding quotes the value found, the rule, and a fix. The report ends with a verdict line (`PASS: no findings` or `FIX n issues`) and at most three ranked next actions.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings |
+| 1 | Findings to act on |
+| 2 | Unusable input: missing, directory, unreadable, empty, or not a PDF (`BLOCKED: &lt;reason&gt;` on stderr) |
+
+Options: `--expected-author NAME`, `--forbid TERM` (repeatable), `--format text|json` (`--json` is an alias), `--input PATH`.
+
+Samples: `assets/sample_clean.pdf` (exit 0), `assets/flawed_leaky.pdf` (exit 1), `assets/malformed_not_a_pdf.pdf` (exit 2).
 
 ---
 
@@ -517,7 +547,7 @@ Outputs: PDF version, page count, file size, metadata (Author, Title, Producer, 
 **Goal:** Stop leaking author identity, prior client names, or document history when handing a PDF to an external party.
 
 **Steps:**
-1. Run: `python scripts/pdf_auditor.py document.pdf`
+1. Run: `python3 scripts/pdf_auditor.py document.pdf --expected-author &quot;Your Name&quot; --forbid &quot;Prior Client&quot;`
 2. Review metadata fields:
    - `Author` matches the sender (not &quot;Bob&#x27;s intern&quot; from a prior project)
    - `Title` matches the document, not a leftover working title
@@ -545,8 +575,16 @@ Outputs: PDF version, page count, file size, metadata (Author, Title, Producer, 
 **Goal:** Audit every PDF in a folder before zipping for a customer or partner.
 
 **Steps:**
-1. Loop: `for f in *.pdf; do python scripts/pdf_auditor.py &quot;$f&quot; --json; done &gt; audit.jsonl`
-2. Parse the JSON Lines for any metadata leakage or anomalies
+1. Loop (records each exit code; BLOCKED files exit 2 and are logged, not parsed):
+   ```bash
+   : &gt; audit.jsonl; : &gt; audit.blocked
+   for f in *.pdf; do
+     out=$(python3 scripts/pdf_auditor.py &quot;$f&quot; --format json 2&gt;/tmp/audit.err); rc=$?
+     if [ &quot;$rc&quot; -eq 2 ]; then echo &quot;$f: $(cat /tmp/audit.err)&quot; &gt;&gt; audit.blocked
+     else printf &#x27;%s\n&#x27; &quot;$out&quot; &gt;&gt; audit.jsonl; [ &quot;$rc&quot; -eq 1 ] &amp;&amp; echo &quot;findings: $f&quot;; fi
+   done
+   ```
+2. Check each line&#x27;s `verdict` and `findings`
 3. Re-export problem files from source
 4. Re-run audit until clean
 
@@ -565,12 +603,13 @@ Reads a PDF using stdlib parsing — no `pypdf` or `pdfplumber` required. Detect
 - File size
 - Document Info / XMP metadata (Title, Author, Subject, Keywords, Producer, Creator, CreationDate, ModDate)
 - Encryption status (`/Encrypt` reference present)
-- JavaScript indicators (`/JS`, `/JavaScript`, `/AA` keys)
+- JavaScript (`/JS`, `/JavaScript`), additional actions (`/AA`) and `/Launch` actions
+- Findings against `--expected-author` and `--forbid` terms, plus a working-title heuristic
 - Embedded files indicator (`/EmbeddedFiles`)
 
 ```bash
-python scripts/pdf_auditor.py document.pdf
-python scripts/pdf_auditor.py document.pdf --json
+python3 scripts/pdf_auditor.py document.pdf
+python3 scripts/pdf_auditor.py document.pdf --format json
 ```
 
 **Limits:**
@@ -618,7 +657,7 @@ python scripts/pdf_auditor.py document.pdf --json
 **Important Caveats:**
 - The auditor scans the raw file bytes with pattern matching and does not decompress streams. Page counts, metadata and indicators stored inside compressed object streams can be missed, so a clean result is not proof that nothing is there.
 - A JavaScript or embedded-file indicator means the marker is present, not that the file is harmful.
-- Checks such as an &quot;unscrubbed&quot; author or a working-title title are heuristics. Only you know which metadata values are expected for this document.
+- The working-title check (draft/wip/internal/tbd/untitled) is a heuristic. Only you know which author and client names are expected, so pass them with `--expected-author` and `--forbid`; without them the tool does not judge the author.
 
 ---
 
@@ -654,7 +693,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Pdf Toolkit&quot;**
-   - Description: &quot;Audit PDF files for metadata leakage, page count, encryption, JavaScript, embedded files, and version. Use before sending a PDF externally, when redacting sensitive metadata, or running a PDF security review.&quot;
+   - Description: &quot;Audit a PDF for metadata leakage (author, working title, forbidden client names), encryption, JavaScript, launch actions and embedded files, with a fix per finding and exit codes 0/1/2. Use before sending a PDF externally, when triaging an inbound PDF, or running a PDF security review.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -715,10 +754,36 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/pdf_auditor.py contract.pdf
+python3 scripts/pdf_auditor.py assets/flawed_leaky.pdf --expected-author &quot;Jane Doe&quot; --forbid Globex
 ```
 
-Outputs: PDF version, page count, file size, metadata (Author, Title, Producer, Creator, dates), encryption status, embedded JavaScript indicators, embedded file indicators.
+Real output (excerpt):
+
+```
+Read: PDF 1.4, 1 page object(s), 386 bytes, 2 Info field(s), 0 XMP field(s)
+  Title         DRAFT - internal pricing
+  Author        Bob (intern), Globex Ltd
+
+1. [high] javascript: /JavaScript /JS (app.alert\(1\)) &gt;&gt; /Names &lt;&lt; /EmbeddedFiles ...
+   rule: any /JS or /JavaScript key
+   fix:  Do not open on a managed laptop. Inspect in a sandbox; ...
+...
+FIX 5 issues
+```
+
+Every finding quotes the value found, the rule, and a fix. The report ends with a verdict line (`PASS: no findings` or `FIX n issues`) and at most three ranked next actions.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings |
+| 1 | Findings to act on |
+| 2 | Unusable input: missing, directory, unreadable, empty, or not a PDF (`BLOCKED: &lt;reason&gt;` on stderr) |
+
+Options: `--expected-author NAME`, `--forbid TERM` (repeatable), `--format text|json` (`--json` is an alias), `--input PATH`.
+
+Samples: `assets/sample_clean.pdf` (exit 0), `assets/flawed_leaky.pdf` (exit 1), `assets/malformed_not_a_pdf.pdf` (exit 2).
 
 ---
 
@@ -729,7 +794,7 @@ Outputs: PDF version, page count, file size, metadata (Author, Title, Producer, 
 **Goal:** Stop leaking author identity, prior client names, or document history when handing a PDF to an external party.
 
 **Steps:**
-1. Run: `python scripts/pdf_auditor.py document.pdf`
+1. Run: `python3 scripts/pdf_auditor.py document.pdf --expected-author &quot;Your Name&quot; --forbid &quot;Prior Client&quot;`
 2. Review metadata fields:
    - `Author` matches the sender (not &quot;Bob&#x27;s intern&quot; from a prior project)
    - `Title` matches the document, not a leftover working title
@@ -757,8 +822,16 @@ Outputs: PDF version, page count, file size, metadata (Author, Title, Producer, 
 **Goal:** Audit every PDF in a folder before zipping for a customer or partner.
 
 **Steps:**
-1. Loop: `for f in *.pdf; do python scripts/pdf_auditor.py &quot;$f&quot; --json; done &gt; audit.jsonl`
-2. Parse the JSON Lines for any metadata leakage or anomalies
+1. Loop (records each exit code; BLOCKED files exit 2 and are logged, not parsed):
+   ```bash
+   : &gt; audit.jsonl; : &gt; audit.blocked
+   for f in *.pdf; do
+     out=$(python3 scripts/pdf_auditor.py &quot;$f&quot; --format json 2&gt;/tmp/audit.err); rc=$?
+     if [ &quot;$rc&quot; -eq 2 ]; then echo &quot;$f: $(cat /tmp/audit.err)&quot; &gt;&gt; audit.blocked
+     else printf &#x27;%s\n&#x27; &quot;$out&quot; &gt;&gt; audit.jsonl; [ &quot;$rc&quot; -eq 1 ] &amp;&amp; echo &quot;findings: $f&quot;; fi
+   done
+   ```
+2. Check each line&#x27;s `verdict` and `findings`
 3. Re-export problem files from source
 4. Re-run audit until clean
 
@@ -777,12 +850,13 @@ Reads a PDF using stdlib parsing — no `pypdf` or `pdfplumber` required. Detect
 - File size
 - Document Info / XMP metadata (Title, Author, Subject, Keywords, Producer, Creator, CreationDate, ModDate)
 - Encryption status (`/Encrypt` reference present)
-- JavaScript indicators (`/JS`, `/JavaScript`, `/AA` keys)
+- JavaScript (`/JS`, `/JavaScript`), additional actions (`/AA`) and `/Launch` actions
+- Findings against `--expected-author` and `--forbid` terms, plus a working-title heuristic
 - Embedded files indicator (`/EmbeddedFiles`)
 
 ```bash
-python scripts/pdf_auditor.py document.pdf
-python scripts/pdf_auditor.py document.pdf --json
+python3 scripts/pdf_auditor.py document.pdf
+python3 scripts/pdf_auditor.py document.pdf --format json
 ```
 
 **Limits:**
@@ -830,7 +904,7 @@ python scripts/pdf_auditor.py document.pdf --json
 **Important Caveats:**
 - The auditor scans the raw file bytes with pattern matching and does not decompress streams. Page counts, metadata and indicators stored inside compressed object streams can be missed, so a clean result is not proof that nothing is there.
 - A JavaScript or embedded-file indicator means the marker is present, not that the file is harmful.
-- Checks such as an &quot;unscrubbed&quot; author or a working-title title are heuristics. Only you know which metadata values are expected for this document.
+- The working-title check (draft/wip/internal/tbd/untitled) is a heuristic. Only you know which author and client names are expected, so pass them with `--expected-author` and `--forbid`; without them the tool does not judge the author.
 
 ---
 
@@ -866,7 +940,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Pdf Toolkit&quot;**
-   - Description: &quot;Audit PDF files for metadata leakage, page count, encryption, JavaScript, embedded files, and version. Use before sending a PDF externally, when redacting sensitive metadata, or running a PDF security review.&quot;
+   - Description: &quot;Audit a PDF for metadata leakage (author, working title, forbidden client names), encryption, JavaScript, launch actions and embedded files, with a fix per finding and exit codes 0/1/2. Use before sending a PDF externally, when triaging an inbound PDF, or running a PDF security review.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -926,13 +1000,38 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python documents/pdf-toolkit/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code>python scripts/pdf_auditor.py contract.pdf
+  <h2>Quick Start</h2><pre><code>python3 scripts/pdf_auditor.py assets/flawed_leaky.pdf --expected-author &quot;Jane Doe&quot; --forbid Globex
 </code></pre>
 
-Outputs: PDF version, page count, file size, metadata (Author, Title, Producer, Creator, dates), encryption status, embedded JavaScript indicators, embedded file indicators.
+Real output (excerpt):
+
+<pre><code>Read: PDF 1.4, 1 page object(s), 386 bytes, 2 Info field(s), 0 XMP field(s)
+  Title         DRAFT - internal pricing
+  Author        Bob (intern), Globex Ltd
+
+1. [high] javascript: /JavaScript /JS (app.alert\(1\)) &gt;&gt; /Names &lt;&lt; /EmbeddedFiles ...
+   rule: any /JS or /JavaScript key
+   fix:  Do not open on a managed laptop. Inspect in a sandbox; ...
+...
+FIX 5 issues
+</code></pre>
+
+Every finding quotes the value found, the rule, and a fix. The report ends with a verdict line (`PASS: no findings` or `FIX n issues`) and at most three ranked next actions.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings |
+| 1 | Findings to act on |
+| 2 | Unusable input: missing, directory, unreadable, empty, or not a PDF (`BLOCKED: <reason>` on stderr) |
+
+Options: `--expected-author NAME`, `--forbid TERM` (repeatable), `--format text|json` (`--json` is an alias), `--input PATH`.
+
+Samples: `assets/sample_clean.pdf` (exit 0), `assets/flawed_leaky.pdf` (exit 1), `assets/malformed_not_a_pdf.pdf` (exit 2).
 
 ---
-  <h2>Related Skills in Documents</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/documents/docx-toolkit.html" class="skill-card" style="text-decoration:none"><h3>Docx Toolkit</h3><p>Audit Microsoft Word (.docx) documents for heading hierarchy, comments, tracked changes, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/documents/pptx-toolkit.html" class="skill-card" style="text-decoration:none"><h3>Pptx Toolkit</h3><p>Audit PowerPoint (.pptx) decks for slide count, text density, embedded images and fonts, hidden...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/documents/xlsx-toolkit.html" class="skill-card" style="text-decoration:none"><h3>Xlsx Toolkit</h3><p>Audit Microsoft Excel (.xlsx) workbooks for formula density, external references, named ranges,...</p></a></div>
+  <h2>Related Skills in Documents</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/documents/docx-toolkit.html" class="skill-card" style="text-decoration:none"><h3>Docx Toolkit</h3><p>Audit Microsoft Word (.docx) documents for heading hierarchy, comments, tracked changes, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/documents/pptx-toolkit.html" class="skill-card" style="text-decoration:none"><h3>Pptx Toolkit</h3><p>Audit PowerPoint (.pptx) decks for slide count, text density, embedded images hidden slides,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/documents/xlsx-toolkit.html" class="skill-card" style="text-decoration:none"><h3>Xlsx Toolkit</h3><p>Audit Microsoft Excel (.xlsx) workbooks for formula density, external references, named ranges,...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/documents/pdf-toolkit/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

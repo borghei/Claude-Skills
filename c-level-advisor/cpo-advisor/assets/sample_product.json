@@ -1,0 +1,3 @@
+{"product_name": "Acme Planner", "business_model": "b2b_saas",
+ "metrics": {"d30_retention_pct": 72, "d90_retention_pct": 58, "dau_mau_ratio_pct": 34, "nps_score": 48, "sean_ellis_pct": 44, "organic_growth_pct": 45, "activation_rate_pct": 58, "time_to_value_days": 2},
+ "previous_period_metrics": {"d30_retention_pct": 68, "nps_score": 44}}

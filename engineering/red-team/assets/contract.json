@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/engagement_planner.py", "args": ["--type", "pentest", "--target", "api,network", "--duration", "2w", "--start", "2027-01-11", "--compliance", "pci-dss", "--authorization-ref", "<signed ROE id and date>", "--emergency-contact", "<defender on-call name, phone>"], "exit": 0},
+    {"tool": "scripts/engagement_planner.py", "args": ["--type", "red-team", "--target", "web-application,network,api,cloud", "--duration", "3d", "--start", "2027-01-11"], "exit": 1},
+    {"tool": "scripts/engagement_planner.py", "args": ["--type", "pentest", "--target", "junk", "--duration", "soon"], "exit": 2},
+    {"tool": "scripts/engagement_planner.py", "args": ["--type", "red-team", "--target", "full-org", "--duration", "3w", "--start", "2027-01-11", "--authorization-ref", "<signed ROE id>", "--emergency-contact", "<on-call>", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/engagement_planner.py", "args": ["--type", "red-team", "--target", "cloud", "--duration", "3d", "--start", "2027-01-11", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "organization": {
+    "name": "x"
+  },
+  "data_systems": [
+    {
+      "system_name": "A",
+      "pi_categories": "identifiers",
+      "consumer_count_estimate": "many"
+    }
+  ]
+}

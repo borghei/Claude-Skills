@@ -2,14 +2,18 @@
 """
 Legal Risk Scorer
 
-Calculates legal risk scores using a 5x5 Severity x Likelihood matrix.
-Assigns GREEN/YELLOW/ORANGE/RED levels with recommended actions.
-Supports single-risk and batch mode from JSON input.
+Scores legal risks on a 5x5 Severity x Likelihood matrix and assigns
+GREEN/YELLOW/ORANGE/RED levels with a recommended action. Single-risk mode
+or batch mode from a JSON register. An optional "trigger" on a risk
+(active_litigation, government_investigation, criminal_exposure) forces RED,
+because those override the matrix.
 
 Usage:
-    python risk_scorer.py --severity 4 --likelihood 3 --category "Contract" --description "SLA breach"
-    python risk_scorer.py --input risks.json --json
-    python risk_scorer.py --severity 5 --likelihood 4 --category "Litigation" --description "Patent claim" --json
+    python3 risk_scorer.py --severity 4 --likelihood 3 --category Contract --description "SLA breach"
+    python3 risk_scorer.py --input risks.json --format json
+
+Exit codes: 0 no ORANGE/RED risk, 1 at least one ORANGE/RED risk (needs action),
+2 unusable input (one-line message on stderr).
 """
 
 import argparse
@@ -17,9 +21,9 @@ import json
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 
-
+# Heuristic bands (see references/risk_framework.md); not published benchmarks.
 SEVERITY_LABELS: Dict[int, str] = {1: "Negligible", 2: "Minor", 3: "Moderate", 4: "Major", 5: "Critical"}
 SEVERITY_EXPOSURE: Dict[int, str] = {1: "<0.1% revenue", 2: "0.1-1% revenue", 3: "1-5% revenue", 4: "5-15% revenue", 5: ">15% revenue"}
 LIKELIHOOD_LABELS: Dict[int, str] = {1: "Remote", 2: "Unlikely", 3: "Possible", 4: "Likely", 5: "Almost Certain"}
@@ -29,64 +33,61 @@ VALID_CATEGORIES: List[str] = [
     "Contract", "Regulatory", "Litigation", "IP",
     "Data Privacy", "Employment", "Corporate",
 ]
+VALID_TRIGGERS: List[str] = ["active_litigation", "government_investigation", "criminal_exposure"]
+
+ACTIONS: Dict[str, str] = {
+    "GREEN": "Accept — document risk, monitor quarterly, no immediate action required",
+    "YELLOW": "Monitor — assign risk owner, implement controls, review monthly",
+    "ORANGE": "Mitigate — escalate to senior counsel, develop contingency plan, consider outside counsel",
+    "RED": "Escalate — immediate escalation, assemble response team, engage outside counsel, board reporting",
+}
+
+
+class InputError(Exception):
+    """Unusable input; main() turns it into exit 2."""
 
 
 def get_risk_level(score: int) -> str:
-    """Return risk level color based on score."""
     if score <= 4:
         return "GREEN"
-    elif score <= 9:
+    if score <= 9:
         return "YELLOW"
-    elif score <= 15:
+    if score <= 15:
         return "ORANGE"
-    else:
-        return "RED"
+    return "RED"
 
 
 def get_recommended_action(level: str) -> str:
-    """Return recommended action for a risk level."""
-    actions: Dict[str, str] = {
-        "GREEN": "Accept — document risk, monitor quarterly, no immediate action required",
-        "YELLOW": "Monitor — assign risk owner, implement controls, review monthly",
-        "ORANGE": "Mitigate — escalate to senior counsel, develop contingency plan, consider outside counsel",
-        "RED": "Escalate — immediate escalation, assemble response team, engage outside counsel, board reporting",
-    }
-    return actions.get(level, "Unknown")
+    return ACTIONS[level]
 
 
-def validate_risk(risk: Dict[str, Any]) -> Tuple[bool, str]:
-    """Validate a risk entry has required fields and valid values."""
-    required = ["severity", "likelihood", "category", "description"]
-    for field in required:
+def validate_risk(risk: Any) -> Tuple[bool, str]:
+    """Strictly validate one risk entry. No defaults are invented."""
+    if not isinstance(risk, dict):
+        return False, f"entry must be an object, got {type(risk).__name__}"
+    for field in ("severity", "likelihood", "category", "description"):
         if field not in risk:
-            return False, f"Missing required field: {field}"
-
-    sev = risk["severity"]
-    lik = risk["likelihood"]
-
-    if not isinstance(sev, int) or sev < 1 or sev > 5:
-        return False, f"Severity must be integer 1-5, got: {sev}"
-    if not isinstance(lik, int) or lik < 1 or lik > 5:
-        return False, f"Likelihood must be integer 1-5, got: {lik}"
-
-    cat = risk["category"]
-    if cat not in VALID_CATEGORIES:
-        return False, f"Invalid category '{cat}'. Valid: {', '.join(VALID_CATEGORIES)}"
-
-    if not risk["description"].strip():
-        return False, "Description cannot be empty"
-
+            return False, f"missing required field: {field}"
+    for field in ("severity", "likelihood"):
+        v = risk[field]
+        if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 5:
+            return False, f"{field} must be an integer 1-5, got: {v!r}"
+    if risk["category"] not in VALID_CATEGORIES:
+        return False, f"invalid category {risk['category']!r}; valid: {', '.join(VALID_CATEGORIES)}"
+    if not isinstance(risk["description"], str) or not risk["description"].strip():
+        return False, "description must be non-empty text"
+    trig = risk.get("trigger")
+    if trig is not None and trig not in VALID_TRIGGERS:
+        return False, f"invalid trigger {trig!r}; valid: {', '.join(VALID_TRIGGERS)}"
     return True, ""
 
 
 def score_risk(risk: Dict[str, Any]) -> Dict[str, Any]:
-    """Score a single risk and return enriched result."""
-    sev: int = risk["severity"]
-    lik: int = risk["likelihood"]
-    score: int = sev * lik
-    level: str = get_risk_level(score)
-
-    return {
+    sev, lik = risk["severity"], risk["likelihood"]
+    score = sev * lik
+    level = get_risk_level(score)
+    trigger = risk.get("trigger")
+    result: Dict[str, Any] = {
         "description": risk["description"],
         "category": risk["category"],
         "severity": sev,
@@ -96,192 +97,152 @@ def score_risk(risk: Dict[str, Any]) -> Dict[str, Any]:
         "likelihood_label": LIKELIHOOD_LABELS[lik],
         "likelihood_probability": LIKELIHOOD_PROBABILITY[lik],
         "score": score,
-        "level": level,
-        "recommended_action": get_recommended_action(level),
+        "matrix_level": level,
+        "trigger": trigger,
     }
+    if trigger:
+        level = "RED"
+        result["override"] = f"mandatory trigger '{trigger}' forces RED regardless of score {score}"
+    result["level"] = level
+    result["recommended_action"] = get_recommended_action(level)
+    return result
 
 
-def generate_summary(scored_risks: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Generate summary statistics for a list of scored risks."""
-    total: int = len(scored_risks)
-    if total == 0:
-        return {"total": 0, "distribution": {}, "average_score": 0.0, "max_score": 0}
-
-    distribution: Dict[str, int] = {"GREEN": 0, "YELLOW": 0, "ORANGE": 0, "RED": 0}
-    scores: List[int] = []
-
-    for risk in scored_risks:
-        distribution[risk["level"]] += 1
-        scores.append(risk["score"])
-
-    avg_score: float = sum(scores) / total
-    max_score: int = max(scores)
-    max_risk = next(r for r in scored_risks if r["score"] == max_score)
-
+def generate_summary(scored: List[Dict[str, Any]]) -> Dict[str, Any]:
+    total = len(scored)
+    dist = {"GREEN": 0, "YELLOW": 0, "ORANGE": 0, "RED": 0}
+    for r in scored:
+        dist[r["level"]] += 1
+    scores = [r["score"] for r in scored]
+    top = max(scored, key=lambda r: r["score"])
     return {
         "total": total,
-        "distribution": distribution,
-        "average_score": round(avg_score, 1),
-        "max_score": max_score,
-        "highest_risk": max_risk["description"],
-        "red_count": distribution["RED"],
-        "orange_count": distribution["ORANGE"],
-        "requires_escalation": distribution["RED"] > 0,
+        "distribution": dist,
+        "average_score": round(sum(scores) / total, 1),
+        "max_score": max(scores),
+        "highest_risk": top["description"],
+        "red_count": dist["RED"],
+        "orange_count": dist["ORANGE"],
+        "requires_escalation": dist["RED"] > 0,
     }
 
 
-def format_human_single(result: Dict[str, Any]) -> str:
-    """Format a single risk result for human-readable output."""
-    lines: List[str] = [
-        "=" * 60,
-        "LEGAL RISK ASSESSMENT",
-        "=" * 60,
-        "",
-        f"Description:    {result['description']}",
-        f"Category:       {result['category']}",
-        "",
-        f"Severity:       {result['severity']} — {result['severity_label']} ({result['severity_exposure']})",
-        f"Likelihood:     {result['likelihood']} — {result['likelihood_label']} ({result['likelihood_probability']})",
-        "",
-        f"Risk Score:     {result['score']} / 25",
-        f"Risk Level:     {result['level']}",
-        "",
-        f"Action:         {result['recommended_action']}",
-        "",
-        "=" * 60,
-    ]
-    return "\n".join(lines)
-
-
-def format_human_batch(scored_risks: List[Dict[str, Any]], summary: Dict[str, Any]) -> str:
-    """Format batch results for human-readable output."""
-    lines: List[str] = [
-        "=" * 70,
-        "LEGAL RISK REGISTER — SCORED RESULTS",
-        f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}",
-        "=" * 70,
-        "",
-    ]
-
-    # Summary
-    lines.append("SUMMARY")
-    lines.append("-" * 40)
-    lines.append(f"  Total Risks:      {summary['total']}")
-    lines.append(f"  Average Score:    {summary['average_score']}")
-    lines.append(f"  Highest Score:    {summary['max_score']}")
-    lines.append("")
-    lines.append("  Distribution:")
-    for level in ["RED", "ORANGE", "YELLOW", "GREEN"]:
-        count = summary["distribution"][level]
-        bar = "#" * count
-        lines.append(f"    {level:8s}  {count:3d}  {bar}")
-    lines.append("")
-
-    if summary["requires_escalation"]:
-        lines.append("  *** ESCALATION REQUIRED: RED-level risks detected ***")
-        lines.append("")
-
-    # Individual risks sorted by score descending
-    lines.append("RISKS (sorted by score, highest first)")
-    lines.append("-" * 70)
-
-    for i, risk in enumerate(scored_risks, 1):
-        lines.append(f"\n  [{i}] {risk['description']}")
-        lines.append(f"      Category:    {risk['category']}")
-        lines.append(f"      Severity:    {risk['severity']} ({risk['severity_label']})")
-        lines.append(f"      Likelihood:  {risk['likelihood']} ({risk['likelihood_label']})")
-        lines.append(f"      Score:       {risk['score']}  Level: {risk['level']}")
-        lines.append(f"      Action:      {risk['recommended_action']}")
-
-    lines.append("")
-    lines.append("=" * 70)
-    return "\n".join(lines)
-
-
-def load_risks_from_file(filepath: str) -> List[Dict[str, Any]]:
-    """Load risks from a JSON file."""
+def load_risks(filepath: str) -> List[Dict[str, Any]]:
     path = Path(filepath)
-    if not path.exists():
-        print(f"Error: File not found: {filepath}", file=sys.stderr)
-        sys.exit(1)
-
     try:
-        with open(path, "r") as f:
-            data = json.load(f)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {filepath}: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    if isinstance(data, dict) and "risks" in data:
-        return data["risks"]
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise InputError(f"cannot read {filepath}: {exc.__class__.__name__}")
+    if not text.strip():
+        raise InputError(f"{filepath} is empty")
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise InputError(f"invalid JSON in {filepath}: {exc}")
+    if isinstance(data, dict) and isinstance(data.get("risks"), list):
+        risks = data["risks"]
     elif isinstance(data, list):
-        return data
+        risks = data
     else:
-        print("Error: JSON must contain a 'risks' array or be a top-level array", file=sys.stderr)
-        sys.exit(1)
+        raise InputError("JSON must be a top-level array or an object with a 'risks' array")
+    if not risks:
+        raise InputError("no risks in input")
+    for i, r in enumerate(risks, 1):
+        ok, msg = validate_risk(r)
+        if not ok:
+            raise InputError(f"risk #{i}: {msg}")
+    return risks
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Legal Risk Scorer — 5x5 Severity x Likelihood matrix"
-    )
-    parser.add_argument("--severity", type=int, choices=range(1, 6), help="Severity rating (1-5)")
-    parser.add_argument("--likelihood", type=int, choices=range(1, 6), help="Likelihood rating (1-5)")
-    parser.add_argument("--category", type=str, help=f"Risk category: {', '.join(VALID_CATEGORIES)}")
-    parser.add_argument("--description", type=str, help="Risk description")
-    parser.add_argument("--input", type=str, help="JSON file with multiple risks (batch mode)")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
+def format_single(r: Dict[str, Any]) -> str:
+    lines = [
+        "=" * 60, "LEGAL RISK ASSESSMENT", "=" * 60, "",
+        f"Description:    {r['description']}",
+        f"Category:       {r['category']}", "",
+        f"Severity:       {r['severity']} — {r['severity_label']} ({r['severity_exposure']}, heuristic band)",
+        f"Likelihood:     {r['likelihood']} — {r['likelihood_label']} ({r['likelihood_probability']}, heuristic band)", "",
+        f"Risk Score:     {r['score']} / 25",
+        f"Risk Level:     {r['level']}",
+    ]
+    if r.get("override"):
+        lines.append(f"Override:       {r['override']}")
+    lines += ["", f"Action:         {r['recommended_action']}", "", "=" * 60]
+    return "\n".join(lines)
 
-    args = parser.parse_args()
 
-    # Determine mode
+def format_batch(scored: List[Dict[str, Any]], s: Dict[str, Any]) -> str:
+    lines = ["=" * 70, "LEGAL RISK REGISTER — SCORED RESULTS", "=" * 70, "", "SUMMARY", "-" * 40,
+             f"  Total Risks:      {s['total']}",
+             f"  Average Score:    {s['average_score']}",
+             f"  Highest Score:    {s['max_score']} ({s['highest_risk']})", "", "  Distribution:"]
+    for level in ("RED", "ORANGE", "YELLOW", "GREEN"):
+        c = s["distribution"][level]
+        lines.append(f"    {level:8s}  {c:3d}  {'#' * c}")
+    lines.append("")
+    if s["requires_escalation"]:
+        lines += ["  *** ESCALATION REQUIRED: RED-level risks detected ***", ""]
+    lines += ["RISKS (highest score first)", "-" * 70]
+    for i, r in enumerate(scored, 1):
+        lines.append(f"\n  [{i}] {r['description']}")
+        lines.append(f"      Category:    {r['category']}")
+        lines.append(f"      Severity:    {r['severity']} ({r['severity_label']})   Likelihood: {r['likelihood']} ({r['likelihood_label']})")
+        lines.append(f"      Score:       {r['score']}  Level: {r['level']}")
+        if r.get("override"):
+            lines.append(f"      Override:    {r['override']}")
+        lines.append(f"      Action:      {r['recommended_action']}")
+    lines += ["", "=" * 70]
+    return "\n".join(lines)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        description="Legal Risk Scorer — 5x5 Severity x Likelihood matrix. "
+                    "Exit 0 = no ORANGE/RED risk, 1 = ORANGE/RED present, 2 = unusable input.")
+    p.add_argument("--severity", type=int, help="Severity rating (1-5)")
+    p.add_argument("--likelihood", type=int, help="Likelihood rating (1-5)")
+    p.add_argument("--category", type=str, help=f"Risk category: {', '.join(VALID_CATEGORIES)}")
+    p.add_argument("--description", type=str, help="Risk description")
+    p.add_argument("--trigger", type=str, help=f"Optional mandatory trigger forcing RED: {', '.join(VALID_TRIGGERS)}")
+    p.add_argument("--input", type=str, help="JSON risk register (batch mode)")
+    p.add_argument("--format", choices=["text", "json"], default="text", help="output format (default text)")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    return p
+
+
+def run(args: argparse.Namespace) -> int:
+    as_json = args.json or args.format == "json"
     if args.input:
-        # Batch mode
-        risks = load_risks_from_file(args.input)
-        scored: List[Dict[str, Any]] = []
-
-        for idx, risk in enumerate(risks):
-            valid, msg = validate_risk(risk)
-            if not valid:
-                print(f"Error in risk #{idx + 1}: {msg}", file=sys.stderr)
-                sys.exit(1)
-            scored.append(score_risk(risk))
-
-        # Sort by score descending
-        scored.sort(key=lambda r: r["score"], reverse=True)
+        risks = load_risks(args.input)
+        scored = sorted((score_risk(r) for r in risks), key=lambda r: r["score"], reverse=True)
         summary = generate_summary(scored)
-
-        if args.json:
-            output = {"risks": scored, "summary": summary, "generated": datetime.now().isoformat()}
-            print(json.dumps(output, indent=2))
+        if as_json:
+            print(json.dumps({"risks": scored, "summary": summary, "generated": datetime.now().isoformat()}, indent=2))
         else:
-            print(format_human_batch(scored, summary))
+            print(format_batch(scored, summary))
+        return 1 if summary["red_count"] or summary["orange_count"] else 0
+    single = [args.severity, args.likelihood, args.category, args.description]
+    if any(v is None for v in single):
+        raise InputError("give --input FILE, or all of --severity --likelihood --category --description")
+    risk: Dict[str, Any] = {"severity": args.severity, "likelihood": args.likelihood,
+                            "category": args.category, "description": args.description}
+    if args.trigger:
+        risk["trigger"] = args.trigger
+    ok, msg = validate_risk(risk)
+    if not ok:
+        raise InputError(msg)
+    result = score_risk(risk)
+    print(json.dumps(result, indent=2) if as_json else format_single(result))
+    return 1 if result["level"] in ("ORANGE", "RED") else 0
 
-    elif args.severity and args.likelihood and args.category and args.description:
-        # Single risk mode
-        risk = {
-            "severity": args.severity,
-            "likelihood": args.likelihood,
-            "category": args.category,
-            "description": args.description,
-        }
-        valid, msg = validate_risk(risk)
-        if not valid:
-            print(f"Error: {msg}", file=sys.stderr)
-            sys.exit(1)
 
-        result = score_risk(risk)
-
-        if args.json:
-            print(json.dumps(result, indent=2))
-        else:
-            print(format_human_single(result))
-    else:
-        parser.error(
-            "Provide either --input for batch mode, or all of "
-            "--severity, --likelihood, --category, --description for single risk mode"
-        )
+def main() -> int:
+    args = build_parser().parse_args()
+    try:
+        return run(args)
+    except InputError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

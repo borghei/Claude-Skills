@@ -1,0 +1,283 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/aso_cli.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/keyword_analyzer.py",
+      "args": [
+        "assets/sample_keywords.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/keyword_analyzer.py",
+      "args": [
+        "assets/flawed_keywords.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/keyword_analyzer.py",
+      "args": [
+        "assets/malformed_keywords.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/keyword_analyzer.py",
+      "args": [
+        "assets/flawed_keywords.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/metadata_optimizer.py",
+      "args": [
+        "assets/sample_listing.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/metadata_optimizer.py",
+      "args": [
+        "assets/flawed_listing.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/metadata_optimizer.py",
+      "args": [
+        "assets/malformed_listing.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/metadata_optimizer.py",
+      "args": [
+        "assets/flawed_listing.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/competitor_analyzer.py",
+      "args": [
+        "assets/sample_competitors.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/competitor_analyzer.py",
+      "args": [
+        "assets/flawed_competitors.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/competitor_analyzer.py",
+      "args": [
+        "assets/malformed_competitors.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/competitor_analyzer.py",
+      "args": [
+        "assets/flawed_competitors.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/aso_scorer.py",
+      "args": [
+        "assets/sample_metrics.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/aso_scorer.py",
+      "args": [
+        "assets/flawed_metrics.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/aso_scorer.py",
+      "args": [
+        "assets/malformed_metrics.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/aso_scorer.py",
+      "args": [
+        "assets/flawed_metrics.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/ab_test_planner.py",
+      "args": [
+        "assets/sample_ab_test.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ab_test_planner.py",
+      "args": [
+        "assets/flawed_ab_test.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ab_test_planner.py",
+      "args": [
+        "assets/malformed_ab_test.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/ab_test_planner.py",
+      "args": [
+        "assets/flawed_ab_test.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/review_analyzer.py",
+      "args": [
+        "assets/sample_reviews.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/review_analyzer.py",
+      "args": [
+        "assets/flawed_reviews.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/review_analyzer.py",
+      "args": [
+        "assets/malformed_reviews.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/review_analyzer.py",
+      "args": [
+        "assets/flawed_reviews.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/launch_checklist.py",
+      "args": [
+        "assets/sample_launch.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/launch_checklist.py",
+      "args": [
+        "assets/flawed_launch.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/launch_checklist.py",
+      "args": [
+        "assets/malformed_launch.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/launch_checklist.py",
+      "args": [
+        "assets/flawed_launch.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/localization_helper.py",
+      "args": [
+        "assets/sample_locales.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/localization_helper.py",
+      "args": [
+        "assets/flawed_locales.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/localization_helper.py",
+      "args": [
+        "assets/malformed_locales.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/localization_helper.py",
+      "args": [
+        "assets/flawed_locales.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/ab_test_planner.py",
+      "args": [
+        "--cvr",
+        "0.05",
+        "--lift",
+        "0.10",
+        "--daily-visitors",
+        "1500",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/review_analyzer.py",
+      "args": [
+        "assets/sample_reviews.csv",
+        "--format",
+        "json",
+        "--app-name",
+        "TaskFlow"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

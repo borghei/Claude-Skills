@@ -1,0 +1,40 @@
+{
+  "status": "analyzed",
+  "source": "assets/sample_change.diff",
+  "read": {
+    "files": 1,
+    "added_lines_scanned": 6
+  },
+  "summary": {
+    "files_changed": 1,
+    "total_additions": 6,
+    "total_deletions": 2,
+    "commits": null,
+    "complexity_score": 1,
+    "complexity_label": "Simple",
+    "complexity_note": "heuristic review-effort estimate from file count, changed lines and critical/high findings; not a defect measure"
+  },
+  "risks": {
+    "critical": [],
+    "high": [],
+    "medium": [],
+    "low": []
+  },
+  "files": [
+    {
+      "path": "src/orders/service.py",
+      "status": "modified",
+      "category": "medium",
+      "priority_weight": 3,
+      "additions": 6,
+      "deletions": 2,
+      "risks": 0
+    }
+  ],
+  "commit_issues": [],
+  "review_order": [
+    "src/orders/service.py"
+  ],
+  "next_actions": [],
+  "finding_count": 0
+}

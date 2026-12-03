@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Tech Debt Tracker - Claude Skills</title>
-  <meta name="description" content="Scan codebases for technical debt with AST parsing, prioritize by impact, and generate trend dashboards. Use when tracking tech debt, prioritizing refactoring, calculating cost-of- delay, planning spr">
+  <meta name="description" content="Scan a codebase for technical debt (AST for Python, patterns for other languages), rank the inventory by cost of delay, WSJF or RICE, and compare snapshots over time. Use when you need a debt inventor">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/tech-debt-tracker.html">
   <meta property="og:title" content="Tech Debt Tracker - Claude Skills">
-  <meta property="og:description" content="Scan codebases for technical debt with AST parsing, prioritize by impact, and generate trend dashboards. Use when tracking tech debt, prioritizing refactoring, calculating cost-of- delay, planning spr">
+  <meta property="og:description" content="Scan a codebase for technical debt (AST for Python, patterns for other languages), rank the inventory by cost of delay, WSJF or RICE, and compare snapshots over time. Use when you need a debt inventor">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/tech-debt-tracker.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Tech Debt Tracker", "description": "Scan codebases for technical debt with AST parsing, prioritize by impact, and generate trend dashboards. Use when tracking tech debt, prioritizing refactoring, calculating cost-of- delay, planning sprint debt, or reporting debt to execs.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/tech-debt-tracker.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Tech Debt Tracker", "description": "Scan a codebase for technical debt (AST for Python, patterns for other languages), rank the inventory by cost of delay, WSJF or RICE, and compare snapshots over time. Use when you need a debt inventory with file:line evidence and a fix per item, a ranked sprint plan for debt work, or a health trend to justify debt investment to leadership.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/tech-debt-tracker.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Tech Debt Tracker</h1>
-    <p class="page-subtitle">Scan codebases for technical debt with AST parsing, prioritize by impact, and generate trend dashboards. Use when tracking tech debt, prioritizing refactoring, calculating cost-of- delay, planning sprint debt, or reporting debt to execs.</p>
+    <p class="page-subtitle">Scan a codebase for technical debt (AST for Python, patterns for other languages), rank the inventory by cost of delay, WSJF or RICE, and compare snapshots over time. Use when you need a debt inventory with file:line evidence and a fix per item, a ranked sprint plan for debt work, or a health trend to justify debt investment to leadership.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">technical-debt</span><span class="tag">code-quality</span><span class="tag">refactoring</span><span class="tag">ast</span><span class="tag">prioritization</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Tech Debt Tracker (Engineering domain).
 
-Scan codebases for technical debt with AST parsing, prioritize by impact, and generate trend dashboards. Use when tracking tech debt, prioritizing refactoring, calculating cost-of- delay, planning sprint debt, or reporting debt to execs.
+Scan a codebase for technical debt (AST for Python, patterns for other languages), rank the inventory by cost of delay, WSJF or RICE, and compare snapshots over time. Use when you need a debt inventory with file:line evidence and a fix per item, a ranked sprint plan for debt work, or a health trend to justify debt investment to leadership.
 
 The agent identifies, scores, prioritizes, and tracks technical debt across codebases using AST parsing, cost-of-delay analysis, and trend dashboards. - **Detection** — AST parsing (Python) and regex pattern matching (all languages) across six debt categories: code, architecture, test, documentation
 
@@ -420,7 +422,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Tech Debt Tracker (Engineering domain).
 
-Scan codebases for technical debt with AST parsing, prioritize by impact, and generate trend dashboards. Use when tracking tech debt, prioritizing refactoring, calculating cost-of- delay, planning sprint debt, or reporting debt to execs.
+Scan a codebase for technical debt (AST for Python, patterns for other languages), rank the inventory by cost of delay, WSJF or RICE, and compare snapshots over time. Use when you need a debt inventory with file:line evidence and a fix per item, a ranked sprint plan for debt work, or a health trend to justify debt investment to leadership.
 
 The agent identifies, scores, prioritizes, and tracks technical debt across codebases using AST parsing, cost-of-delay analysis, and trend dashboards. - **Detection** — AST parsing (Python) and regex pattern matching (all languages) across six debt categories: code, architecture, test, documentation
 
@@ -486,23 +488,54 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 | Tool | Purpose | Command |
 |------|---------|---------|
-| `debt_scanner.py` | Scan a directory for debt signals; output JSON inventory + text report | `python scripts/debt_scanner.py &lt;dir&gt; --output scan_results --format both` |
-| `debt_prioritizer.py` | Enrich inventory with cost-of-delay/WSJF/RICE and sprint allocation | `python scripts/debt_prioritizer.py scan_results.json --framework wsjf --team-size 8` |
-| `debt_dashboard.py` | Trend analysis, velocity, forecasts, and exec summary across snapshots | `python scripts/debt_dashboard.py --input-dir ./debt_scans/ --period quarterly` |
+| `debt_scanner.py` | Scan a directory; each item has file:line, the quoted source line, the rule and a fix | `python3 scripts/debt_scanner.py &lt;dir&gt; --format json --output scan_results` |
+| `debt_prioritizer.py` | Rank an inventory by cost of delay, WSJF or RICE and fill sprints | `python3 scripts/debt_prioritizer.py scan_results.json --framework wsjf --team-size 8` |
+| `debt_dashboard.py` | Health, trend and velocity across two or more snapshots | `python3 scripts/debt_dashboard.py scan_jan.json scan_feb.json --period monthly` |
+
+All three take `--format text|json` (default `text`; `--json` is an alias), write progress to stderr and
+only write files when you pass `--output`. Unsupported file extensions are skipped and counted in the report.
 
 Runnable on the bundled samples:
 
 ```bash
-python scripts/debt_scanner.py assets/sample_codebase --format text
-python scripts/debt_prioritizer.py assets/sample_debt_inventory.json --framework cost_of_delay
-python scripts/debt_dashboard.py assets/historical_debt_2024-01-15.json assets/historical_debt_2024-02-01.json
+python3 scripts/debt_scanner.py assets/sample_codebase
+python3 scripts/debt_prioritizer.py assets/sample_debt_inventory.json --framework cost_of_delay
+python3 scripts/debt_dashboard.py assets/historical_debt_2024-01-15.json assets/historical_debt_2024-02-01.json
 ```
 
-The scanner reports each duplicated region once (overlapping windows are merged and
-repetitive runs inside one file are ignored), so the 986-line sample yields about 60 items.
-Health score is `100 - severity-weighted items per 1,000 lines` (critical 5, high 3, medium 1,
-low 0.5), so it compares codebases of different sizes. Exit codes: `0` ok; `2` bad input
-(missing directory or file, unreadable inventory).
+Real output of the first command (excerpt):
+
+```
+SUMMARY
+Files Scanned: 3
+Lines Scanned: 986
+Total Debt Items: 61
+Health Score: 52.8/100 (heuristic, severity-weighted items per 1,000 lines)
+
+1. [MEDIUM] DEBT-0015 Function &#x27;process_payment&#x27; has high complexity: 36
+   Where: src/payment_processor.py:20
+   Quote: def process_payment(self, amount, currency, payment_method, ...
+   Rule: cyclomatic complexity above max_complexity
+   Fix: Reduce branches to at most 10: replace nested if/elif chains with early returns ...
+...
+FIX 61 debt items in 3 files
+```
+
+## Exit Codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `debt_scanner.py` | no debt signals | one or more debt items | missing directory, no supported source files, bad config |
+| `debt_prioritizer.py` | no critical or high items | any critical or high item | unreadable inventory, no items with a `type`, bad numeric option |
+| `debt_dashboard.py` | status excellent or good | status fair or poor (any open critical item forces fair) | no usable snapshot |
+
+Exit 1 is a finding, not a crash. In CI, gate on the prioritizer (critical/high only), not on the scanner.
+
+## What the numbers are
+
+- **Scanner health score:** `100 - severity-weighted items per 1,000 lines` (critical 5, high 3, medium 1, low 0.5). A heuristic for comparing scans of the same code over time. An empty or unsupported directory exits 2 instead of scoring 100.
+- **Prioritizer effort, impact and interest:** fixed per-type tables inside the script (heuristic estimates, not measurements). Cost of delay is in developer-hours, not currency. The 20% debt share is a rule of thumb; change it with `--debt-share`.
+- **Dashboard health:** a heuristic composite of debt density, complexity, test/doc/security ratios. If an inventory has no files-scanned count, density is excluded and reported as unknown. Trends are straight-line extrapolations; fewer than 4 snapshots is indicative only. New vs resolved items are inferred from net counts.
 
 ## References
 
@@ -562,8 +595,9 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/debt_scanner.py` | Codebase scan to a debt inventory with health score |
 | `scripts/debt_prioritizer.py` | Cost-of-delay, WSJF or RICE ranking and sprint allocation |
 | `scripts/debt_dashboard.py` | Trends, velocity and forecasts across snapshots |
-| `assets/sample_codebase/` | Three-file codebase with planted debt |
-| `assets/sample_debt_inventory.json`, `historical_debt_*.json` | Inventory and snapshots for the prioritizer and dashboard |
+| `assets/sample_codebase/`, `clean_codebase/`, `malformed_codebase/` | Flawed, sound and unusable scanner inputs |
+| `assets/sample_debt_inventory.json`, `sound_inventory.json`, `malformed_inventory.json` | Flawed, sound and unusable prioritizer inputs |
+| `assets/historical_debt_*.json`, `sound_snapshot_*.json`, `flawed_snapshot_*.json`, `malformed_snapshot.json` | Dashboard inputs; `assets/contract.json` lists every run |
 | `expected_outputs/*.json` | Reference outputs for the samples |
 | `references/*.md` | Methodology, tool reference, dashboards, taxonomy, prioritization, communication templates, quadrant and roadmap |
 
@@ -593,7 +627,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Tech Debt Tracker&quot;**
-   - Description: &quot;Scan codebases for technical debt with AST parsing, prioritize by impact, and generate trend dashboards. Use when tracking tech debt, prioritizing refactoring, calculating cost-of- delay, planning sprint debt, or reporting debt to execs.&quot;
+   - Description: &quot;Scan a codebase for technical debt (AST for Python, patterns for other languages), rank the inventory by cost of delay, WSJF or RICE, and compare snapshots over time. Use when you need a debt inventory with file:line evidence and a fix per item, a ranked sprint plan for debt work, or a health trend to justify debt investment to leadership.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -647,23 +681,54 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 | Tool | Purpose | Command |
 |------|---------|---------|
-| `debt_scanner.py` | Scan a directory for debt signals; output JSON inventory + text report | `python scripts/debt_scanner.py &lt;dir&gt; --output scan_results --format both` |
-| `debt_prioritizer.py` | Enrich inventory with cost-of-delay/WSJF/RICE and sprint allocation | `python scripts/debt_prioritizer.py scan_results.json --framework wsjf --team-size 8` |
-| `debt_dashboard.py` | Trend analysis, velocity, forecasts, and exec summary across snapshots | `python scripts/debt_dashboard.py --input-dir ./debt_scans/ --period quarterly` |
+| `debt_scanner.py` | Scan a directory; each item has file:line, the quoted source line, the rule and a fix | `python3 scripts/debt_scanner.py &lt;dir&gt; --format json --output scan_results` |
+| `debt_prioritizer.py` | Rank an inventory by cost of delay, WSJF or RICE and fill sprints | `python3 scripts/debt_prioritizer.py scan_results.json --framework wsjf --team-size 8` |
+| `debt_dashboard.py` | Health, trend and velocity across two or more snapshots | `python3 scripts/debt_dashboard.py scan_jan.json scan_feb.json --period monthly` |
+
+All three take `--format text|json` (default `text`; `--json` is an alias), write progress to stderr and
+only write files when you pass `--output`. Unsupported file extensions are skipped and counted in the report.
 
 Runnable on the bundled samples:
 
 ```bash
-python scripts/debt_scanner.py assets/sample_codebase --format text
-python scripts/debt_prioritizer.py assets/sample_debt_inventory.json --framework cost_of_delay
-python scripts/debt_dashboard.py assets/historical_debt_2024-01-15.json assets/historical_debt_2024-02-01.json
+python3 scripts/debt_scanner.py assets/sample_codebase
+python3 scripts/debt_prioritizer.py assets/sample_debt_inventory.json --framework cost_of_delay
+python3 scripts/debt_dashboard.py assets/historical_debt_2024-01-15.json assets/historical_debt_2024-02-01.json
 ```
 
-The scanner reports each duplicated region once (overlapping windows are merged and
-repetitive runs inside one file are ignored), so the 986-line sample yields about 60 items.
-Health score is `100 - severity-weighted items per 1,000 lines` (critical 5, high 3, medium 1,
-low 0.5), so it compares codebases of different sizes. Exit codes: `0` ok; `2` bad input
-(missing directory or file, unreadable inventory).
+Real output of the first command (excerpt):
+
+```
+SUMMARY
+Files Scanned: 3
+Lines Scanned: 986
+Total Debt Items: 61
+Health Score: 52.8/100 (heuristic, severity-weighted items per 1,000 lines)
+
+1. [MEDIUM] DEBT-0015 Function &#x27;process_payment&#x27; has high complexity: 36
+   Where: src/payment_processor.py:20
+   Quote: def process_payment(self, amount, currency, payment_method, ...
+   Rule: cyclomatic complexity above max_complexity
+   Fix: Reduce branches to at most 10: replace nested if/elif chains with early returns ...
+...
+FIX 61 debt items in 3 files
+```
+
+## Exit Codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `debt_scanner.py` | no debt signals | one or more debt items | missing directory, no supported source files, bad config |
+| `debt_prioritizer.py` | no critical or high items | any critical or high item | unreadable inventory, no items with a `type`, bad numeric option |
+| `debt_dashboard.py` | status excellent or good | status fair or poor (any open critical item forces fair) | no usable snapshot |
+
+Exit 1 is a finding, not a crash. In CI, gate on the prioritizer (critical/high only), not on the scanner.
+
+## What the numbers are
+
+- **Scanner health score:** `100 - severity-weighted items per 1,000 lines` (critical 5, high 3, medium 1, low 0.5). A heuristic for comparing scans of the same code over time. An empty or unsupported directory exits 2 instead of scoring 100.
+- **Prioritizer effort, impact and interest:** fixed per-type tables inside the script (heuristic estimates, not measurements). Cost of delay is in developer-hours, not currency. The 20% debt share is a rule of thumb; change it with `--debt-share`.
+- **Dashboard health:** a heuristic composite of debt density, complexity, test/doc/security ratios. If an inventory has no files-scanned count, density is excluded and reported as unknown. Trends are straight-line extrapolations; fewer than 4 snapshots is indicative only. New vs resolved items are inferred from net counts.
 
 ## References
 
@@ -723,8 +788,9 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/debt_scanner.py` | Codebase scan to a debt inventory with health score |
 | `scripts/debt_prioritizer.py` | Cost-of-delay, WSJF or RICE ranking and sprint allocation |
 | `scripts/debt_dashboard.py` | Trends, velocity and forecasts across snapshots |
-| `assets/sample_codebase/` | Three-file codebase with planted debt |
-| `assets/sample_debt_inventory.json`, `historical_debt_*.json` | Inventory and snapshots for the prioritizer and dashboard |
+| `assets/sample_codebase/`, `clean_codebase/`, `malformed_codebase/` | Flawed, sound and unusable scanner inputs |
+| `assets/sample_debt_inventory.json`, `sound_inventory.json`, `malformed_inventory.json` | Flawed, sound and unusable prioritizer inputs |
+| `assets/historical_debt_*.json`, `sound_snapshot_*.json`, `flawed_snapshot_*.json`, `malformed_snapshot.json` | Dashboard inputs; `assets/contract.json` lists every run |
 | `expected_outputs/*.json` | Reference outputs for the samples |
 | `references/*.md` | Methodology, tool reference, dashboards, taxonomy, prioritization, communication templates, quadrant and roadmap |
 
@@ -754,7 +820,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Tech Debt Tracker&quot;**
-   - Description: &quot;Scan codebases for technical debt with AST parsing, prioritize by impact, and generate trend dashboards. Use when tracking tech debt, prioritizing refactoring, calculating cost-of- delay, planning sprint debt, or reporting debt to execs.&quot;
+   - Description: &quot;Scan a codebase for technical debt (AST for Python, patterns for other languages), rank the inventory by cost of delay, WSJF or RICE, and compare snapshots over time. Use when you need a debt inventory with file:line evidence and a fix per item, a ranked sprint plan for debt work, or a health trend to justify debt investment to leadership.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -815,7 +881,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python engineering/tech-debt-tracker/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/tech-debt-tracker/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

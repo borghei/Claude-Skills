@@ -1,9 +1,10 @@
 ---
 name: ab-test-setup
 description: >
-  Design and run statistically rigorous A/B tests and experiments. Use when
-  planning experiments, calculating sample sizes, designing test variants,
-  selecting metrics, analyzing results, or when someone says "let's test that."
+  Check an A/B hypothesis, size the test, and analyse results from a CSV with
+  data-quality checks (sample ratio mismatch, small counts, multiple variants).
+  Use when planning an experiment, calculating sample size or duration,
+  reading experiment results, or when someone says "let's test that."
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -136,13 +137,15 @@ Minimum visitors PER VARIANT needed (95% confidence, 80% power):
 
 | Baseline Rate | 5% Lift | 10% Lift | 15% Lift | 20% Lift | 50% Lift |
 |--------------|---------|----------|----------|----------|----------|
-| 1% | 620,000 | 156,000 | 70,000 | 39,000 | 6,400 |
-| 2% | 305,000 | 77,000 | 34,000 | 19,500 | 3,200 |
-| 3% | 200,000 | 51,000 | 23,000 | 12,800 | 2,100 |
-| 5% | 116,000 | 29,500 | 13,200 | 7,500 | 1,250 |
-| 10% | 54,000 | 13,800 | 6,200 | 3,500 | 600 |
-| 20% | 24,000 | 6,200 | 2,800 | 1,600 | 280 |
-| 50% | 6,100 | 1,600 | 720 | 410 | 75 |
+| 1% | 637,010 | 163,095 | 74,193 | 42,693 | 7,750 |
+| 2% | 315,206 | 80,682 | 36,693 | 21,109 | 3,826 |
+| 3% | 207,938 | 53,211 | 24,193 | 13,914 | 2,518 |
+| 5% | 122,124 | 31,234 | 14,193 | 8,158 | 1,471 |
+| 10% | 57,763 | 14,751 | 6,693 | 3,841 | 686 |
+| 20% | 25,583 | 6,510 | 2,943 | 1,683 | 294 |
+| 50% | 6,275 | 1,565 | 693 | 388 | 58 |
+
+Computed by `scripts/sample_size_calculator.py` (two-sided, relative lift); rerun it for your own numbers.
 
 ### Duration Calculation
 
@@ -150,8 +153,8 @@ Minimum visitors PER VARIANT needed (95% confidence, 80% power):
 Duration (days) = (Sample size per variant * Number of variants) / Daily traffic to test page
 ```
 
-**Minimum duration:** 7 days (to capture day-of-week effects)
-**Maximum recommended:** 6 weeks (beyond this, external factors contaminate results)
+**Minimum duration:** 14 days (heuristic: two full weekly cycles)
+**Maximum recommended:** 6 weeks (heuristic: beyond this, external factors contaminate results)
 
 ### What If You Don't Have Enough Traffic?
 
@@ -382,63 +385,69 @@ Rank all test ideas by ICE score. Run highest first.
 
 ## Tool Reference
 
+Run from the skill folder. Samples are in `assets/`; replace them with your own data.
+Every tool: `--format text|json` (`--json` is an alias), `--help`, no network, standard library only.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: plan feasible / results analysed with no data-quality findings |
+| 1 | Findings to act on (each quotes the input and gives a fix) |
+| 2 | Unusable input (missing file, bad CSV, rate outside 0-1): one-line `ERROR:` on stderr |
+
 ### sample_size_calculator.py
 
-Calculates required sample size per variant using the normal approximation to the two-proportion z-test. Includes Bonferroni correction for multi-variant tests and duration estimation.
-
-| Flag | Type | Default | Description |
-|------|------|---------|-------------|
-| `--baseline`, `-b` | float | (required) | Baseline conversion rate (e.g. 0.05 for 5%) |
-| `--mde`, `-m` | float | (required) | Minimum detectable effect as relative lift (e.g. 0.10 for 10%) |
-| `--alpha`, `-a` | float | 0.05 | Significance level |
-| `--power`, `-p` | float | 0.80 | Statistical power |
-| `--variants`, `-v` | int | 2 | Number of variants including control |
-| `--daily-traffic`, `-d` | int | 0 | Daily eligible traffic for duration estimation |
-| `--one-tailed` | flag | False | Use one-tailed test instead of two-tailed |
-| `--json` | flag | False | Output as JSON |
+Visitors per variant (two-proportion z-test, Bonferroni-adjusted alpha for more than 2 variants) and run time.
+Flags: `--baseline/-b`, `--mde/-m` (relative lift), both required; `--alpha`, `--power`, `--variants`, `--daily-traffic`, `--one-tailed`, `--table`.
+Findings: run longer than 42 days (heuristic; the fix names an MDE that fits), power below 0.80.
 
 ```bash
-python scripts/sample_size_calculator.py --baseline 0.05 --mde 0.10
-python scripts/sample_size_calculator.py --baseline 0.12 --mde 0.15 --power 0.9 --daily-traffic 5000
-python scripts/sample_size_calculator.py --baseline 0.05 --mde 0.10 --variants 3 --json
+python3 scripts/sample_size_calculator.py --baseline 0.03 --mde 0.05 --daily-traffic 300
+```
+
+```
+Sample size: baseline 3.00% -> 3.15% (5% relative lift, 0.0015 absolute)
+  PER VARIANT: 207,938 visitors   TOTAL: 415,876
+  Duration at 300/day: 1387 days needed, run at least 1387 (min 14 / max 42 are heuristics)
+
+FINDING [duration] --daily-traffic 300 --baseline 0.03 --mde 0.05: needs 1387 days; limit is 42 days (heuristic: contamination and seasonality risk)
+  Fix: Rerun with --mde 0.31 (6,070/variant, about 41 days), or test a bolder change.
+
+FIX 1 issue(s)
 ```
 
 ### experiment_analyzer.py
 
-Analyzes A/B test results using the two-proportion z-test with confidence intervals and segment breakdown.
-
-| Flag | Type | Default | Description |
-|------|------|---------|-------------|
-| `input` | positional | (required) | CSV file with results or "sample" to create sample |
-| `--alpha`, `-a` | float | 0.05 | Significance level |
-| `--json` | flag | False | Output as JSON |
-
-**CSV format:** `variant,visitors,conversions,segment`
+Reads a CSV `variant,visitors,conversions[,segment]`. Per segment: z-test, CI at your alpha, verdict
+(WINNER / LOSER / FLAT / INCONCLUSIVE). Alpha is split across variants (Bonferroni). Findings:
+sample ratio mismatch (2-arm), fewer than 10 successes or failures. Segments are labelled exploratory.
+The control is the variant named `control*`, else the first row (stated in a NOTE); override with `--control`.
 
 ```bash
-python scripts/experiment_analyzer.py sample
-python scripts/experiment_analyzer.py results.csv
-python scripts/experiment_analyzer.py results.csv --alpha 0.01 --json
+python3 scripts/experiment_analyzer.py assets/sample_results.csv
+python3 scripts/experiment_analyzer.py assets/flawed_results.csv --format json   # exit 1
+```
+
+```
+SEGMENT all
+  control vs variant_a: WINNER
+    control 5.00% (250/5,000)   variant 6.20% (310/5,000)
+    lift +24.00%   p=0.0091 (needs < 0.0500)   95.0% CI of difference [+0.0030, +0.0210]
 ```
 
 ### experiment_planner.py
 
-Generates a structured experiment plan from a hypothesis text, including metric selection, sample size, timeline, risks, and documentation template.
-
-| Flag | Type | Default | Description |
-|------|------|---------|-------------|
-| `--hypothesis`, `-H` | string | (required) | Experiment hypothesis text |
-| `--baseline`, `-b` | float | 0.05 | Baseline conversion rate |
-| `--mde`, `-m` | float | 0.10 | Minimum detectable effect as relative lift |
-| `--daily-traffic`, `-d` | int | 0 | Daily eligible traffic |
-| `--variants`, `-v` | int | 2 | Number of variants including control |
-| `--json` | flag | False | Output as JSON |
+Checks the hypothesis (rationale, direction, metric, audience, agreement between a quoted percentage and `--mde`,
+bundled changes) and emits sample size, timeline, guardrails and a paste-ready experiment doc.
+`--hypothesis`, `--baseline`, `--mde` are required (no invented defaults); optional `--daily-traffic`, `--variants`, `--start-date`.
 
 ```bash
-python scripts/experiment_planner.py --hypothesis "Larger CTA will increase signups by 15%"
-python scripts/experiment_planner.py -H "Simplified checkout boosts conversions" -b 0.08 -m 0.15 -d 3000
-python scripts/experiment_planner.py -H "New pricing page" --json
+python3 scripts/experiment_planner.py --hypothesis "Because 40% of mobile users drop at the form, a 3-field form will raise mobile signup rate by 15%" --baseline 0.08 --mde 0.15 --daily-traffic 3000
+python3 scripts/experiment_planner.py --hypothesis "make the button nicer" --baseline 0.05 --mde 0.1   # exit 1
 ```
+
+ICE scoring stays a manual step (see Experiment Prioritization Framework); the planner no longer guesses scores from keywords.
 
 ---
 

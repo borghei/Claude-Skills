@@ -1,0 +1,9 @@
+{"opportunities": [
+  {"name": "VoltCell Hardware", "type": "equity", "sector": "energy", "stage": "series-a", "amount": 900000,
+   "expected_roi_pct": 12, "risk_level": "very_high", "payback_months": 54, "revenue": 500000,
+   "revenue_growth_pct": 10, "gross_margin_pct": 31, "burn_rate_monthly": 140000, "runway_months": 6},
+  {"name": "Quiet Co", "expected_roi_pct": 18},
+  {"name": "Ledgerline SaaS", "type": "equity", "sector": "technology", "amount": 250000,
+   "expected_roi_pct": 28, "risk_level": "medium", "payback_months": 24, "revenue": 1800000,
+   "revenue_growth_pct": 70, "gross_margin_pct": 80, "burn_rate_monthly": 60000, "runway_months": 20}
+]}

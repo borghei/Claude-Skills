@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/azure_waf_scorer.py",
+      "args": [
+        "--workload-config",
+        "assets/sample_workload.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/azure_waf_scorer.py",
+      "args": [
+        "--workload-config",
+        "assets/sample_workload_flawed.yaml"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/azure_waf_scorer.py",
+      "args": [
+        "--workload-config",
+        "assets/malformed_workload.yaml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/azure_waf_scorer.py",
+      "args": [
+        "--workload-config",
+        "assets/sample_workload_flawed.yaml",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/azure_cost_estimator.py",
+      "args": [
+        "--workload-config",
+        "assets/sample_workload.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/azure_cost_estimator.py",
+      "args": [
+        "--workload-config",
+        "assets/sample_workload_flawed.yaml"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/azure_cost_estimator.py",
+      "args": [
+        "--workload-config",
+        "assets/malformed_workload.yaml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/azure_cost_estimator.py",
+      "args": [
+        "--workload-config",
+        "assets/sample_workload_flawed.yaml",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/azure_architecture_validator.py",
+      "args": [
+        "--workload-config",
+        "assets/sample_workload.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/azure_architecture_validator.py",
+      "args": [
+        "--workload-config",
+        "assets/sample_workload_flawed.yaml"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/azure_architecture_validator.py",
+      "args": [
+        "--workload-config",
+        "assets/malformed_workload.yaml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/azure_architecture_validator.py",
+      "args": [
+        "--workload-config",
+        "assets/sample_workload_flawed.yaml",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/azure_architecture_validator.py",
+      "args": [
+        "--bicep",
+        "assets/sample_sound.bicep"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/azure_architecture_validator.py",
+      "args": [
+        "--bicep",
+        "assets/sample_flawed.bicep"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/azure_architecture_validator.py",
+      "args": [
+        "--bicep",
+        "assets/malformed.bicep"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/azure_architecture_validator.py",
+      "args": [
+        "--bicep",
+        "assets/sample_flawed.bicep",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

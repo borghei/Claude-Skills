@@ -1,0 +1,6 @@
+[
+  {"submission_id": "SUB-2025-010", "product_name": "NeuroBand", "submission_type": "FDA_PMA", "submission_status": "UNDER_REVIEW", "target_approval_date": "2026-06-30", "last_updated": "2026-08-01"},
+  {"submission_id": "SUB-2026-011", "product_name": "PulseWatch", "submission_type": "EU_MDR_CE", "submission_status": "APPROVED", "submission_date": "2026-01-10", "target_approval_date": "2026-11-01", "last_updated": "2026-11-02"},
+  {"submission_id": "SUB-2026-012", "product_name": "SpiroPod", "submission_type": "FDA_510K", "submission_status": "ADDITIONAL_INFO_REQUESTED", "submission_date": "2026-07-01", "target_approval_date": "2026-12-31", "last_updated": "2026-10-01"},
+  {"submission_id": "SUB-2026-013", "product_name": "DermaScan", "submission_type": "FDA_510K", "submission_status": "PLANNING", "target_approval_date": "31/03/2027"}
+]

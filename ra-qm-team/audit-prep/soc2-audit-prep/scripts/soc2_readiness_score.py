@@ -1,347 +1,252 @@
 #!/usr/bin/env python3
 """
-soc2_readiness_score.py — Rapid SOC 2 readiness score (0-100) per TSC.
+soc2_readiness_score.py - SOC 2 readiness check per Trust Services Criterion.
 
-Reads a controls YAML; emits score per Trust Services Criterion + overall +
-recommended sprint length.
+Reads a controls file (YAML subset or JSON) in which each control is answered
+true/false, scores the weighted share of controls met per criterion, lists
+every control not met with the evidence to produce, and suggests a sprint
+length. Unanswered controls are reported as unanswered, not silently met.
 
-Stdlib only. Markdown or JSON output.
+Input shape:
+    in_scope_tscs: [CC1, CC2, ..., CC9, A1]     # optional
+    tsc:
+      CC6:
+        mfa_universal: true
+        sso_enforced: false
+
+Exit codes: 0 every in-scope control met, 1 gaps or invalid answers,
+2 unusable input (missing, empty, not a controls file).
 
 Usage:
-    python3 soc2_readiness_score.py --config controls.yaml
+    python3 soc2_readiness_score.py controls.yaml
     python3 soc2_readiness_score.py --config controls.yaml --format json
 """
-
 from __future__ import annotations
 
 import argparse
 import json
 import sys
-from dataclasses import dataclass, asdict
 from pathlib import Path
-from typing import Any
 
+import miniyaml
 
-# Minimal YAML parser (shared pattern)
-def parse_yaml(text: str) -> dict[str, Any]:
-    lines: list[tuple[int, str]] = []
-    for raw in text.splitlines():
-        line = raw.split("#", 1)[0].rstrip()
-        if not line.strip():
-            continue
-        indent = len(line) - len(line.lstrip(" "))
-        lines.append((indent, line[indent:]))
-    result, _ = _parse_block(lines, 0, 0)
-    return result if isinstance(result, dict) else {}
-
-
-def _parse_block(lines, idx, indent):
-    if idx >= len(lines):
-        return None, idx
-    first_indent = lines[idx][0]
-    if first_indent < indent:
-        return None, idx
-    first_line = lines[idx][1]
-    if first_line.startswith("- "):
-        return _parse_seq(lines, idx, first_indent)
-    return _parse_map(lines, idx, first_indent)
-
-
-def _parse_map(lines, idx, indent):
-    out: dict[str, Any] = {}
-    while idx < len(lines):
-        cur_indent, content = lines[idx]
-        if cur_indent < indent:
-            break
-        if cur_indent > indent:
-            idx += 1
-            continue
-        if ":" not in content:
-            idx += 1
-            continue
-        key, _, rest = content.partition(":")
-        key = key.strip().strip('"').strip("'")
-        rest = rest.strip()
-        if rest:
-            out[key] = _scalar(rest)
-            idx += 1
-        else:
-            idx += 1
-            if idx < len(lines) and lines[idx][0] > indent:
-                value, idx = _parse_block(lines, idx, lines[idx][0])
-                out[key] = value if value is not None else {}
-            else:
-                out[key] = {}
-    return out, idx
-
-
-def _parse_seq(lines, idx, indent):
-    out: list[Any] = []
-    while idx < len(lines):
-        cur_indent, content = lines[idx]
-        if cur_indent < indent:
-            break
-        if not content.startswith("- "):
-            break
-        rest = content[2:].strip()
-        if not rest:
-            idx += 1
-            if idx < len(lines) and lines[idx][0] > indent:
-                value, idx = _parse_block(lines, idx, lines[idx][0])
-                out.append(value if value is not None else {})
-            else:
-                out.append(None)
-        elif ":" in rest:
-            synth = [(indent + 2, rest)]
-            j = idx + 1
-            while j < len(lines) and lines[j][0] > indent:
-                synth.append(lines[j])
-                j += 1
-            value, _ = _parse_map(synth, 0, indent + 2)
-            out.append(value)
-            idx = j
-        else:
-            out.append(_scalar(rest))
-            idx += 1
-    return out, idx
-
-
-def _scalar(s: str):
-    s = s.strip()
-    if s.startswith('"') and s.endswith('"'):
-        return s[1:-1]
-    if s.startswith("'") and s.endswith("'"):
-        return s[1:-1]
-    if s.lower() in ("true", "yes"):
-        return True
-    if s.lower() in ("false", "no"):
-        return False
-    if s.lower() in ("null", "~", ""):
-        return None
-    try:
-        return int(s)
-    except ValueError:
-        pass
-    try:
-        return float(s)
-    except ValueError:
-        pass
-    return s
-
-
-# Per-TSC control checklist with weights (sum = 100 per criterion)
-TSC_CHECKLIST = {
+# control -> (weight, fix). Weights sum to 100 per criterion (internal
+# heuristic weighting, not an AICPA figure).
+CHECKLIST: dict[str, dict[str, tuple[int, str]]] = {
     "CC1": {
-        "policy_approved_recent": 15,
-        "background_checks": 10,
-        "code_of_conduct_signed": 10,
-        "training_completion": 15,
-        "org_chart_current": 10,
-        "security_in_performance": 10,
-        "segregation_of_duties": 15,
-        "ethics_hotline": 15,
+        "policy_approved_recent": (15, "Get the information security policy re-approved and dated within the last 12 months"),
+        "background_checks": (10, "Export background-check completion for every hire in the audit period"),
+        "code_of_conduct_signed": (10, "Collect signed code-of-conduct acknowledgements from all staff"),
+        "training_completion": (15, "Export security-awareness training completion; chase non-completers"),
+        "org_chart_current": (10, "Refresh the org chart so it matches actual reporting lines"),
+        "security_in_performance": (10, "Show security responsibilities in role descriptions or reviews"),
+        "segregation_of_duties": (15, "Document duties that must not sit with one person and the role matrix enforcing it"),
+        "ethics_hotline": (15, "Stand up and publish a way to report ethics/security concerns"),
     },
     "CC2": {
-        "security_policy_published": 25,
-        "incident_communication_paths": 25,
-        "customer_security_docs": 25,
-        "subservice_org_communication": 25,
+        "security_policy_published": (25, "Publish the security policy where all staff can read it"),
+        "incident_communication_paths": (25, "Document who is told what, and how, during an incident"),
+        "customer_security_docs": (25, "Publish customer-facing security documentation (trust page or whitepaper)"),
+        "subservice_org_communication": (25, "Record how security expectations are communicated to subservice organizations"),
     },
     "CC3": {
-        "annual_risk_assessment": 30,
-        "risk_register_current": 25,
-        "risk_treatment_plans": 25,
-        "fraud_risk_addressed": 20,
+        "annual_risk_assessment": (30, "Run and document a risk assessment dated within 12 months"),
+        "risk_register_current": (25, "Update the risk register with owners and review dates"),
+        "risk_treatment_plans": (25, "Add a treatment decision (mitigate/accept/transfer) to every open risk"),
+        "fraud_risk_addressed": (20, "Add fraud scenarios to the risk assessment"),
     },
     "CC4": {
-        "internal_audit_or_review": 20,
-        "pen_test_annual": 20,
-        "vuln_scans_with_remediation": 30,
-        "findings_tracked_to_closure": 30,
+        "internal_audit_or_review": (20, "Perform and minute an internal control review"),
+        "pen_test_annual": (20, "Commission a penetration test within the last 12 months"),
+        "vuln_scans_with_remediation": (30, "Produce scan reports plus remediation tickets with SLA dates"),
+        "findings_tracked_to_closure": (30, "Track every audit/scan finding to a closed ticket"),
     },
     "CC5": {
-        "control_catalog_exists": 30,
-        "controls_mapped_to_risks": 30,
-        "procedures_support_policies": 40,
+        "control_catalog_exists": (30, "Write a control catalog (ID, owner, frequency, evidence)"),
+        "controls_mapped_to_risks": (30, "Map each control to the risk it mitigates"),
+        "procedures_support_policies": (40, "Write a procedure for each policy statement"),
     },
     "CC6": {
-        "sso_enforced": 15,
-        "mfa_universal": 20,
-        "quarterly_access_review": 15,
-        "privileged_access_management": 10,
-        "encryption_at_rest": 10,
-        "encryption_in_transit": 10,
-        "access_revoked_on_termination": 10,
-        "physical_access_controls": 10,
+        "sso_enforced": (15, "Enforce SSO on all production systems; export the IdP configuration"),
+        "mfa_universal": (20, "Enforce MFA for every user with no exceptions; export the IdP policy"),
+        "quarterly_access_review": (15, "Run and sign off a user access review each quarter; remove flagged access"),
+        "privileged_access_management": (10, "Put admin/root access behind a PAM or just-in-time approval"),
+        "encryption_at_rest": (10, "Export storage/database encryption settings"),
+        "encryption_in_transit": (10, "Show TLS-only configuration (scan or load-balancer policy)"),
+        "access_revoked_on_termination": (10, "Show leaver tickets with access removed within your stated SLA"),
+        "physical_access_controls": (10, "Collect badge logs or a data-center provider attestation"),
     },
     "CC7": {
-        "siem_deployed": 15,
-        "monitoring_dashboards": 10,
-        "incident_response_plan": 15,
-        "past_incidents_documented": 15,
-        "vulnerability_management": 15,
-        "dr_plan_with_testing": 15,
-        "backup_with_restore_testing": 15,
+        "siem_deployed": (15, "Deploy log aggregation/alerting and export its configuration"),
+        "monitoring_dashboards": (10, "Document monitoring dashboards and alert routes"),
+        "incident_response_plan": (15, "Approve an incident response plan with named roles"),
+        "past_incidents_documented": (15, "Document incidents (or the lack of any) for the audit period"),
+        "vulnerability_management": (15, "Show a vulnerability management process with SLAs and recent results"),
+        "dr_plan_with_testing": (15, "Run a DR test and record results against RTO/RPO"),
+        "backup_with_restore_testing": (15, "Perform a restore test and keep the record"),
     },
     "CC8": {
-        "code_review_on_changes": 30,
-        "production_deploy_approvals": 30,
-        "emergency_change_process": 20,
-        "pre_production_testing": 20,
+        "code_review_on_changes": (30, "Enforce peer review on the main branch; export the branch-protection setting"),
+        "production_deploy_approvals": (30, "Link every production deploy to an approved change ticket"),
+        "emergency_change_process": (20, "Document the emergency change path with sample tickets"),
+        "pre_production_testing": (20, "Show test/staging evidence for changes before release"),
     },
     "CC9": {
-        "vendor_inventory_current": 25,
-        "vendor_due_diligence": 30,
-        "vendor_soc2_reports_collected": 25,
-        "annual_vendor_reviews": 20,
+        "vendor_inventory_current": (25, "Refresh the vendor inventory with data classes and owners"),
+        "vendor_due_diligence": (30, "Record due diligence for each in-scope vendor"),
+        "vendor_soc2_reports_collected": (25, "Collect current SOC 2 reports from critical vendors"),
+        "annual_vendor_reviews": (20, "Review each critical vendor annually and minute it"),
     },
-    "A1": {  # if in scope
-        "capacity_planning": 25,
-        "sla_monitoring": 25,
-        "dr_testing_evidence": 25,
-        "backup_restore_testing": 25,
+    "A1": {
+        "capacity_planning": (25, "Document capacity planning for the audit period"),
+        "sla_monitoring": (25, "Export SLA monitoring and actuals"),
+        "dr_testing_evidence": (25, "Keep recovery-test results with RTO/RPO achieved"),
+        "backup_restore_testing": (25, "Perform and record a restore test"),
     },
-    "PI1": {  # if in scope
-        "data_validation_controls": 35,
-        "error_handling_evidence": 30,
-        "reconciliation_evidence": 35,
+    "PI1": {
+        "data_validation_controls": (35, "Document input validation controls and where they run"),
+        "error_handling_evidence": (30, "Show error handling and alerting for processing failures"),
+        "reconciliation_evidence": (35, "Keep reconciliation records for processed data"),
     },
-    "C1": {  # if in scope
-        "data_classification": 35,
-        "encryption_per_classification": 35,
-        "disposal_procedures": 30,
+    "C1": {
+        "data_classification": (35, "Publish a data classification scheme and label key data stores"),
+        "encryption_per_classification": (35, "Show encryption mapped to each classification"),
+        "disposal_procedures": (30, "Document and evidence secure disposal"),
     },
-    "P1": {  # if in scope
-        "privacy_notice_published": 20,
-        "consent_management": 20,
-        "data_subject_rights_process": 25,
-        "retention_policy_enforced": 20,
-        "data_subject_rights_records": 15,
+    "P1": {
+        "privacy_notice_published": (20, "Publish a dated privacy notice"),
+        "consent_management": (20, "Show consent capture and withdrawal records"),
+        "data_subject_rights_process": (25, "Document the data-subject request process"),
+        "retention_policy_enforced": (20, "Show retention schedule and deletion job evidence"),
+        "data_subject_rights_records": (15, "Keep a log of handled requests with dates"),
     },
 }
-
-
-@dataclass
-class TSCScore:
-    tsc: str
-    score: int
-    in_scope: bool
-    checklist_results: dict[str, bool]
-    missing_items: list[str]
-
-
-@dataclass
-class ReadinessReport:
-    overall_score: int
-    in_scope_tscs: list[str]
-    tsc_scores: list[TSCScore]
-    recommended_sprint_weeks: int
-    sprint_reasoning: str
-
-
-def score_tsc(tsc: str, controls: dict[str, Any]) -> TSCScore:
-    checklist = TSC_CHECKLIST.get(tsc, {})
-    in_scope = controls.get("in_scope", True)
-    results = {}
-    earned = 0
-    missing = []
-    for item, weight in checklist.items():
-        present = bool(controls.get(item, False))
-        results[item] = present
-        if present:
-            earned += weight
-        else:
-            missing.append(item)
-    return TSCScore(tsc=tsc, score=earned, in_scope=in_scope, checklist_results=results, missing_items=missing)
+MANDATORY = [f"CC{i}" for i in range(1, 10)]
 
 
 def recommend_sprint(overall: int) -> tuple[int, str]:
+    # Thresholds are an internal planning heuristic, not an AICPA rule.
     if overall >= 90:
-        return 4, "Highly ready; 4-week sprint sufficient (Type I)"
+        return 4, "4-week sprint (Type I); heuristic threshold >= 90"
     if overall >= 75:
-        return 8, "Moderate gaps; 8-week sprint (Type I)"
+        return 8, "8-week sprint (Type I); heuristic threshold 75-89"
     if overall >= 60:
-        return 12, "Significant gaps; 12-week sprint OR postpone audit"
-    return 0, "Substantial gaps; postpone audit; multi-quarter remediation needed"
+        return 12, "12-week sprint or postpone the audit; heuristic threshold 60-74"
+    return 0, "Postpone the audit; multi-quarter remediation; heuristic threshold < 60"
 
 
-def report(controls_doc: dict[str, Any]) -> ReadinessReport:
-    in_scope_tscs = controls_doc.get("in_scope_tscs", ["CC1", "CC2", "CC3", "CC4", "CC5", "CC6", "CC7", "CC8", "CC9"])
-    tsc_data = controls_doc.get("tsc", {}) or {}
-    scores: list[TSCScore] = []
-    for tsc in in_scope_tscs:
-        tsc_controls = tsc_data.get(tsc, {}) or {}
-        s = score_tsc(tsc, tsc_controls)
-        scores.append(s)
-    if scores:
-        overall = sum(s.score for s in scores) // len(scores)
+def analyse(doc: dict) -> dict:
+    tsc_data = doc.get("tsc")
+    if not isinstance(tsc_data, dict) or not tsc_data:
+        raise ValueError("no 'tsc:' mapping found (expected tsc: {CC1: {control: true, ...}})")
+    known_present = [k for k in tsc_data if k in CHECKLIST]
+    if not known_present:
+        raise ValueError(f"no known criteria under 'tsc:' (found: {', '.join(map(str, tsc_data))}; "
+                         f"expected e.g. CC1..CC9, A1, PI1, C1, P1)")
+    declared = doc.get("in_scope_tscs")
+    if isinstance(declared, list) and declared:
+        scope = [str(t) for t in declared]
+        scope_source = "in_scope_tscs"
     else:
-        overall = 0
-    sprint_weeks, reasoning = recommend_sprint(overall)
-    return ReadinessReport(
-        overall_score=overall,
-        in_scope_tscs=in_scope_tscs,
-        tsc_scores=scores,
-        recommended_sprint_weeks=sprint_weeks,
-        sprint_reasoning=reasoning,
-    )
+        scope = list(tsc_data)
+        scope_source = "keys under tsc"
+    findings: list[dict] = []
+    scores = []
+    for t in MANDATORY:
+        if t not in scope:
+            findings.append({"tsc": t, "control": "-", "rule": "Security (Common Criteria CC1-CC9) is mandatory in SOC 2",
+                             "value": f"{t} not in scope list", "fix": f"Add {t} to in_scope_tscs and answer its controls"})
+    for t in scope:
+        if t not in CHECKLIST:
+            findings.append({"tsc": t, "control": "-", "rule": "unknown criterion", "value": t,
+                             "fix": f"Use one of {', '.join(CHECKLIST)}"})
+            continue
+        answers = tsc_data.get(t)
+        if not isinstance(answers, dict) or not answers:
+            answers = {}
+        earned = 0
+        answered = 0
+        for ctl, (weight, fix) in CHECKLIST[t].items():
+            if ctl not in answers or answers[ctl] is None:
+                findings.append({"tsc": t, "control": ctl, "rule": f"control weight {weight}", "value": "unanswered",
+                                 "fix": f"Answer {t}.{ctl} true/false. If false: {fix}", "weight": weight})
+                continue
+            v = answers[ctl]
+            if not isinstance(v, bool):
+                findings.append({"tsc": t, "control": ctl, "rule": "answer must be true or false", "value": repr(v),
+                                 "fix": f"Set {ctl}: true or false", "weight": weight})
+                continue
+            answered += 1
+            if v:
+                earned += weight
+            else:
+                findings.append({"tsc": t, "control": ctl, "rule": f"control weight {weight}", "value": "false",
+                                 "fix": fix, "weight": weight})
+        for extra in answers:
+            if extra not in CHECKLIST[t]:
+                findings.append({"tsc": t, "control": str(extra), "rule": "unknown control name (ignored)",
+                                 "value": str(extra), "fix": f"Rename to one of: {', '.join(CHECKLIST[t])}"})
+        scores.append({"tsc": t, "score": earned, "controls_answered": answered,
+                       "controls_total": len(CHECKLIST[t])})
+    overall = sum(s["score"] for s in scores) // len(scores) if scores else 0
+    weeks, reasoning = recommend_sprint(overall)
+    ranked = sorted((f for f in findings if "weight" in f), key=lambda f: -f["weight"])
+    actions = [f"{f['tsc']}.{f['control']}: {f['fix']}" for f in ranked[:3]]
+    if not actions:
+        actions = [f["fix"] for f in findings[:3]]
+    return {"overall_score": overall, "scope_source": scope_source, "tsc_scores": scores,
+            "recommended_sprint_weeks": weeks, "sprint_reasoning": reasoning,
+            "findings": findings, "next_actions": actions}
 
 
-def render_markdown(r: ReadinessReport) -> str:
-    out = ["# SOC 2 Readiness Score", ""]
-    out.append(f"## Overall Score: {r.overall_score}/100")
-    out.append("")
-    out.append(f"**Recommendation**: {r.sprint_reasoning}")
-    out.append("")
-    out.append("## Per-TSC Scores")
-    out.append("")
-    out.append("| TSC | Score | Missing Items |")
-    out.append("|-----|-------|---------------|")
-    for s in r.tsc_scores:
-        missing_summary = f"{len(s.missing_items)} items" if s.missing_items else "All covered"
-        out.append(f"| {s.tsc} | {s.score}/100 | {missing_summary} |")
-    out.append("")
-    out.append("## Gap Details")
-    out.append("")
-    for s in r.tsc_scores:
-        if s.missing_items:
-            out.append(f"### {s.tsc}")
-            for m in s.missing_items:
-                out.append(f"- [ ] {m}")
-            out.append("")
+def render_text(r: dict, src: str) -> str:
+    n = len(r["findings"])
+    answered = sum(s["controls_answered"] for s in r["tsc_scores"])
+    total = sum(s["controls_total"] for s in r["tsc_scores"])
+    out = ["# SOC 2 Readiness", "",
+           f"Read {src}: {len(r['tsc_scores'])} criteria, {answered}/{total} controls answered "
+           f"(scope from {r['scope_source']}).", "",
+           f"Overall: {r['overall_score']}/100. Sprint: {r['sprint_reasoning']}", "",
+           "| TSC | Score | Answered |", "|-----|-------|----------|"]
+    for s in r["tsc_scores"]:
+        out.append(f"| {s['tsc']} | {s['score']}/100 | {s['controls_answered']}/{s['controls_total']} |")
+    if n:
+        out += ["", "## Findings", ""]
+        for f in r["findings"]:
+            out.append(f"- {f['tsc']}.{f['control']} = {f['value']} ({f['rule']}). Fix: {f['fix']}")
+        out += ["", "## Next actions", ""] + [f"{i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+        out += ["", f"FIX {n} issue{'s' if n != 1 else ''}"]
+    else:
+        out += ["", "PASS: every in-scope control is met"]
     return "\n".join(out)
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Score SOC 2 readiness per TSC",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--config", required=True, help="Controls YAML")
-    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
-    p.add_argument("--output", help="Output file path")
-    return p.parse_args()
-
-
 def main() -> int:
-    args = parse_args()
-    try:
-        doc = parse_yaml(Path(args.config).read_text())
-    except OSError as e:
-        print(f"error: {e}", file=sys.stderr)
+    p = argparse.ArgumentParser(description="SOC 2 readiness per Trust Services Criterion",
+                                epilog="Exit: 0 all met, 1 gaps, 2 unusable input.")
+    p.add_argument("input", nargs="?", help="Controls YAML/JSON file")
+    p.add_argument("--config", help="Controls file (alias of positional input)")
+    p.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="Alias for --format json")
+    p.add_argument("--output", help="Write output to this file")
+    args = p.parse_args()
+    path = args.config or args.input
+    if not path:
+        print("error: no input file given (pass a controls file)", file=sys.stderr)
         return 2
-    r = report(doc)
-    if args.format == "json":
-        out = json.dumps(asdict(r), indent=2, default=str)
-    else:
-        out = render_markdown(r)
+    try:
+        doc = miniyaml.load(Path(path).read_text(encoding="utf-8"))
+        r = analyse(doc)
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        print(f"error: {path}: {e}", file=sys.stderr)
+        return 2
+    out = json.dumps(r, indent=2) if (args.json or args.format == "json") else render_text(r, path)
     if args.output:
-        Path(args.output).write_text(out)
+        Path(args.output).write_text(out + "\n")
         print(f"wrote {args.output}", file=sys.stderr)
     else:
         print(out)
-    return 0
+    return 1 if r["findings"] else 0
 
 
 if __name__ == "__main__":

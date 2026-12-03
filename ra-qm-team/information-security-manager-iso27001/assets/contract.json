@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/compliance_checker.py",
+      "args": [
+        "--standard",
+        "iso27001",
+        "--controls-file",
+        "assets/sample_controls.csv"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/compliance_checker.py",
+      "args": [
+        "--standard",
+        "iso27001",
+        "--controls-file",
+        "assets/flawed_controls.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/compliance_checker.py",
+      "args": [
+        "--standard",
+        "iso27001",
+        "--controls-file",
+        "assets/malformed_controls.csv"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/compliance_checker.py",
+      "args": [
+        "--standard",
+        "iso27001",
+        "--controls-file",
+        "assets/flawed_controls.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/risk_assessment.py",
+      "args": [
+        "--assets",
+        "assets/sample_assets.csv",
+        "--template",
+        "healthcare"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/risk_assessment.py",
+      "args": [
+        "--assets",
+        "assets/flawed_assets.csv",
+        "--template",
+        "healthcare"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/risk_assessment.py",
+      "args": [
+        "--assets",
+        "assets/malformed_assets.csv",
+        "--template",
+        "healthcare"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/risk_assessment.py",
+      "args": [
+        "--assets",
+        "assets/flawed_assets.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/risk_assessment.py",
+      "args": [
+        "--demo",
+        "--template",
+        "cloud"
+      ],
+      "exit": 1
+    }
+  ]
+}

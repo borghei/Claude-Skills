@@ -18,12 +18,31 @@ import sys
 
 def load_data(path: str) -> dict:
     try:
-        with open(path, "r") as f:
+        with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
-    except (OSError, json.JSONDecodeError) as e:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
         fail(f"cannot read {path}: {e}")
     if not isinstance(data, dict):
         fail(f"{path}: top level must be a JSON object (see --example)")
+    items = data.get("items")
+    if not isinstance(items, list) or not items:
+        fail(f"{path}: needs a non-empty items[] list (see --example)")
+    for i, it in enumerate(items):
+        if not isinstance(it, dict):
+            fail(f"{path}: items[{i}] must be an object")
+        for key in ("title", "why", "what", "design_link", "okr_ref"):
+            if key in it and not isinstance(it[key], str):
+                fail(f"{path}: items[{i}].{key} must be a string")
+        for key in ("acceptance_criteria", "dependencies"):
+            v = it.get(key, [])
+            if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+                fail(f"{path}: items[{i}].{key} must be a list of strings")
+        sp = it.get("story_points")
+        if sp is not None and (isinstance(sp, bool) or not isinstance(sp, (int, float))):
+            fail(f"{path}: items[{i}].story_points must be a number")
+        it.setdefault("title", f"(untitled item {i + 1})")
+        if not it["title"].strip():
+            it["title"] = f"(untitled item {i + 1})"
     return data
 
 
@@ -48,38 +67,40 @@ def check_invest(item: dict) -> dict:
     gates["independent"] = {
         "passed": not blocked,
         "detail": f"Blocked by: {', '.join(dependencies)}" if blocked else "No blocking dependencies",
-        "action": "Reorder backlog or combine dependent items" if blocked else None,
+        "action": (f"Ship or stub '{dependencies[0]}' first, or fold it into this item; "
+                   f"then clear dependencies[] ({len(dependencies)} listed)") if blocked else None,
     }
 
     # Negotiable
     prescriptive_patterns = [r"\bmust use\b", r"\bimplement with\b", r"\buse \w+ framework\b", r"\brequires?\s+\w+\s+library\b"]
-    is_prescriptive = any(re.search(p, what, re.IGNORECASE) for p in prescriptive_patterns)
+    presc_hit = next((m.group(0) for p in prescriptive_patterns if (m := re.search(p, what, re.IGNORECASE))), None)
+    is_prescriptive = presc_hit is not None
     gates["negotiable"] = {
         "passed": not is_prescriptive,
-        "detail": "What prescribes implementation approach" if is_prescriptive else "Implementation approach is open",
-        "action": "Remove technology/implementation specifics from What -- describe the outcome, not the solution" if is_prescriptive else None,
+        "detail": f'What prescribes the approach: "{presc_hit}"' if is_prescriptive else "Implementation approach is open",
+        "action": f'Delete "{presc_hit}" from What and state the outcome the technology is meant to deliver' if is_prescriptive else None,
     }
 
     # Valuable
     has_value = len(why) >= 30 and not any(re.search(p, why, re.IGNORECASE) for p in [r"customer asked", r"best practice", r"we need this"])
     gates["valuable"] = {
         "passed": has_value,
-        "detail": "Why connects to business objective" if has_value else "Why is missing or lacks strategic context",
-        "action": "Rewrite Why to reference a specific OKR, metric, or customer evidence" if not has_value else None,
+        "detail": "Why is 30+ chars and gives a reason (heuristic; it does not verify the objective)" if has_value else f'Why "{why[:60]}" is missing, under 30 chars or generic',
+        "action": "Rewrite Why as: '<OKR or metric>, because <evidence with a number>', e.g. 'Supports Q2 churn target: 60% of churned users never finished setup'" if not has_value else None,
     }
 
     # Estimable
     enough_context = len(what) >= 50 and len(acceptance_criteria) >= 4
     gates["estimable"] = {
         "passed": enough_context,
-        "detail": f"What: {len(what)} chars, {len(acceptance_criteria)} AC" if enough_context else "Insufficient detail for estimation",
-        "action": "Add more context to What and provide at least 4 acceptance criteria" if not enough_context else None,
+        "detail": f"What: {len(what)} chars, {len(acceptance_criteria)} AC" if enough_context else f"What is {len(what)} chars (need 50+) and there are {len(acceptance_criteria)} criteria (need 4+)",
+        "action": f"Add {max(0, 50 - len(what))} more chars to What and {max(0, 4 - len(acceptance_criteria))} more acceptance criteria" if not enough_context else None,
     }
 
     # Small
     if story_points is not None:
         is_small = story_points <= 8
-        size_detail = f"Story points: {story_points}"
+        size_detail = f"Story points: {story_points} (limit 8, team heuristic)"
     else:
         # Heuristic: many AC = potentially large
         is_small = len(acceptance_criteria) <= 8 and len(what) < 500
@@ -87,20 +108,22 @@ def check_invest(item: dict) -> dict:
     gates["small"] = {
         "passed": is_small,
         "detail": size_detail if is_small else f"Likely too large: {size_detail}",
-        "action": "Split by user segment, scenario, or outcome to fit one sprint" if not is_small else None,
+        "action": f"Split into 2+ items by user segment, scenario or outcome so each is under 8 points / 8 criteria; first cut: '{acceptance_criteria[0] if acceptance_criteria else title}'" if not is_small else None,
     }
 
     # Testable
     observable_patterns = [r"\bshow(s|n)?\b", r"\bdisplay(s|ed)?\b", r"\bappears?\b", r"\benables\b", r"\bprevents\b",
                            r"\bnotifies\b", r"\breturns?\b", r"\bcan(not)?\b", r"\bdoes not\b", r"\b(is|are) (saved|sent|blocked|visible)\b",
                            r"\bwithin\b", r"\bwhen\b", r"\bif\b", r"\bless than\b", r"\bmore than\b", r"\d"]
-    testable_count = sum(1 for ac in acceptance_criteria if any(re.search(p, ac, re.IGNORECASE) for p in observable_patterns))
+    untestable = [ac for ac in acceptance_criteria if not any(re.search(p, ac, re.IGNORECASE) for p in observable_patterns)]
+    testable_count = len(acceptance_criteria) - len(untestable)
     # At least half the criteria must name an observable behaviour or threshold.
     is_testable = bool(acceptance_criteria) and testable_count * 2 >= len(acceptance_criteria)
     gates["testable"] = {
         "passed": is_testable,
-        "detail": f"{testable_count}/{len(acceptance_criteria)} criteria clearly testable" if acceptance_criteria else "No acceptance criteria",
-        "action": "Rewrite criteria as observable outcomes: '[Thing] [does] [expected behavior] [under condition]'" if not is_testable else None,
+        "detail": (f"{testable_count}/{len(acceptance_criteria)} criteria name an observable behaviour or number"
+                   + (f"; not testable: {'; '.join(repr(a) for a in untestable[:3])}" if untestable else "")) if acceptance_criteria else "No acceptance criteria",
+        "action": (f"Rewrite {untestable[0]!r} as '<thing> <does> <expected result> <under condition>', e.g. 'Search returns results within 2 seconds when the index has 10,000 records'" if untestable else "Add 4+ acceptance criteria as observable outcomes") if not is_testable else None,
     }
 
     passed = sum(1 for g in gates.values() if g["passed"])
@@ -146,13 +169,15 @@ def analyze_items(data: dict) -> dict:
         "conditional": conditional,
         "failed": fail_count,
         "common_failures": sorted(gate_fails.items(), key=lambda x: x[1], reverse=True),
+        "next_actions": [f"Fix the {g.upper()} gate on {n} item(s): see the -> line under each item" for g, n in sorted(gate_fails.items(), key=lambda x: -x[1])[:3]],
+        "verdict": "PASS" if not (fail_count or conditional) else f"FIX {fail_count + conditional} of {len(results)} items not sprint-ready",
         "items": results,
     }
 
 
 def print_report(result: dict) -> None:
     print(f"\nINVEST Gate Check (WWAS)")
-    print(f"Items: {result['total_items']}")
+    print(f"Read: {result['total_items']} item(s)")
     print("=" * 60)
     print(f"Pass: {result['passed']}  |  Conditional: {result['conditional']}  |  Fail: {result['failed']}")
 
@@ -169,7 +194,11 @@ def print_report(result: dict) -> None:
         if item["required_actions"]:
             for action in item["required_actions"]:
                 print(f"    -> {action['gate'].upper()}: {action['action']}")
-    print()
+    if result["next_actions"]:
+        print("\nNext actions (most common gate first):")
+        for i, a in enumerate(result["next_actions"], 1):
+            print(f"  {i}. {a}")
+    print(f"\n{result['verdict']}")
 
 
 def print_example() -> None:
@@ -204,6 +233,7 @@ def print_example() -> None:
 
 def main():
     parser = argparse.ArgumentParser(description="Check WWAS items against INVEST gates.")
+    parser.add_argument("input", nargs="?", help="Path to items JSON file (same as --items)")
     parser.add_argument("--items", type=str, help="Path to items JSON file")
     parser.add_argument("--json", action="store_true", help="Output as JSON")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (--json is the same as --format json)")
@@ -213,10 +243,11 @@ def main():
     if args.example:
         print_example()
         return
-    if not args.items:
-        parser.error("--items is required")
+    path = args.items or args.input
+    if not path:
+        parser.error("an items JSON file is required (--items FILE or positional)")
 
-    data = load_data(args.items)
+    data = load_data(path)
     try:
         result = analyze_items(data)
     except (AttributeError, TypeError, KeyError, ValueError) as e:

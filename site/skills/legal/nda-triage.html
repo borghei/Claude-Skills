@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Nda Triage - Claude Skills</title>
-  <meta name="description" content="Rapid NDA screening with GREEN/YELLOW/RED classification. 10-point checklist for incoming NDAs. Use when triaging NDAs, screening non-disclosure agreements, or routing NDAs for approval.">
+  <meta name="description" content="Rapid NDA screening with GREEN/YELLOW/RED classification and a 10-point checklist. Use when an incoming NDA lands and you must decide whether it can be signed, needs counsel, or must be rejected; each">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/legal/nda-triage.html">
   <meta property="og:title" content="Nda Triage - Claude Skills">
-  <meta property="og:description" content="Rapid NDA screening with GREEN/YELLOW/RED classification. 10-point checklist for incoming NDAs. Use when triaging NDAs, screening non-disclosure agreements, or routing NDAs for approval.">
+  <meta property="og:description" content="Rapid NDA screening with GREEN/YELLOW/RED classification and a 10-point checklist. Use when an incoming NDA lands and you must decide whether it can be signed, needs counsel, or must be rejected; each">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/legal/nda-triage.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Nda Triage", "description": "Rapid NDA screening with GREEN/YELLOW/RED classification. 10-point checklist for incoming NDAs. Use when triaging NDAs, screening non-disclosure agreements, or routing NDAs for approval.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/nda-triage.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Nda Triage", "description": "Rapid NDA screening with GREEN/YELLOW/RED classification and a 10-point checklist. Use when an incoming NDA lands and you must decide whether it can be signed, needs counsel, or must be rejected; each finding quotes the clause and gives replacement wording.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/nda-triage.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Nda Triage</h1>
-    <p class="page-subtitle">Rapid NDA screening with GREEN/YELLOW/RED classification. 10-point checklist for incoming NDAs. Use when triaging NDAs, screening non-disclosure agreements, or routing NDAs for approval.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Legal</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
+    <p class="page-subtitle">Rapid NDA screening with GREEN/YELLOW/RED classification and a 10-point checklist. Use when an incoming NDA lands and you must decide whether it can be signed, needs counsel, or must be rejected; each finding quotes the clause and gives replacement wording.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Legal</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">nda</span><span class="tag">screening</span><span class="tag">triage</span><span class="tag">non-disclosure</span><span class="tag">legal-review</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Nda Triage (Legal domain).
 
-Rapid NDA screening with GREEN/YELLOW/RED classification. 10-point checklist for incoming NDAs. Use when triaging NDAs, screening non-disclosure agreements, or routing NDAs for approval.
+Rapid NDA screening with GREEN/YELLOW/RED classification and a 10-point checklist. Use when an incoming NDA lands and you must decide whether it can be signed, needs counsel, or must be rejected; each finding quotes the clause and gives replacement wording.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Rapid NDA screening tool that classifies incoming 
 
@@ -423,7 +425,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Nda Triage (Legal domain).
 
-Rapid NDA screening with GREEN/YELLOW/RED classification. 10-point checklist for incoming NDAs. Use when triaging NDAs, screening non-disclosure agreements, or routing NDAs for approval.
+Rapid NDA screening with GREEN/YELLOW/RED classification and a 10-point checklist. Use when an incoming NDA lands and you must decide whether it can be signed, needs counsel, or must be rejected; each finding quotes the clause and gives replacement wording.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Rapid NDA screening tool that classifies incoming 
 
@@ -505,13 +507,13 @@ Scans NDA text for red flags and outputs GREEN/YELLOW/RED classification with re
 
 ```bash
 # Screen an NDA file
-python scripts/nda_screener.py nda_draft.txt
+python3 scripts/nda_screener.py nda_draft.txt
 
 # JSON output for integration
-python scripts/nda_screener.py incoming_nda.md --json
+python3 scripts/nda_screener.py incoming_nda.md --format json
 
 # Save screening results
-python scripts/nda_screener.py nda_draft.txt --output screening.json --json
+python3 scripts/nda_screener.py nda_draft.txt --output screening.json --format json
 ```
 
 **What it detects:**
@@ -541,13 +543,13 @@ Generates a compliance checklist for an NDA, checking all 10 screening criteria 
 
 ```bash
 # Generate checklist for an NDA
-python scripts/nda_checklist.py nda_draft.txt
+python3 scripts/nda_checklist.py nda_draft.txt
 
 # JSON output
-python scripts/nda_checklist.py nda_draft.txt --json
+python3 scripts/nda_checklist.py nda_draft.txt --format json
 
 # Save checklist
-python scripts/nda_checklist.py nda_draft.txt --output checklist.json --json
+python3 scripts/nda_checklist.py nda_draft.txt --output checklist.json --format json
 ```
 
 **10-Point Screening Criteria:**
@@ -596,13 +598,14 @@ Complete evaluation reference covering:
 # Screen multiple NDAs
 for nda in ndas/*.txt; do
   echo &quot;=== $nda ===&quot;
-  python scripts/nda_screener.py &quot;$nda&quot;
+  python3 scripts/nda_screener.py &quot;$nda&quot; || true  # exit 1 means findings, not failure
   echo &quot;&quot;
 done
 
 # Generate JSON report for all NDAs
+mkdir -p results
 for nda in ndas/*.txt; do
-  python scripts/nda_screener.py &quot;$nda&quot; --json --output &quot;results/$(basename $nda .txt).json&quot;
+  python3 scripts/nda_screener.py &quot;$nda&quot; --format json --output &quot;results/$(basename $nda .txt).json&quot;
 done
 ```
 
@@ -655,12 +658,12 @@ Any one of the following triggers RED classification:
 
 ## Success Criteria
 
-- **NDA triage under 5 minutes:** Automated screening replaces 30-minute manual review.
+- **Example target: NDA triage under 5 minutes (not measured by the tools):** Screening runs in seconds, so triage time is dominated by the human routing step.
 - **Zero missed RED-severity issues:** Every non-compete, IP assignment, and missing carveout is flagged.
-- **GREEN NDAs signed within 24 hours:** Fast-track routing eliminates bottleneck for standard agreements.
-- **YELLOW NDAs resolved within 48 hours:** Counsel review turnaround meets SLA.
+- **Example target: GREEN NDAs signed within 24 hours (set your own; the tools do not measure it):** Fast-track routing eliminates bottleneck for standard agreements.
+- **Example target: YELLOW NDAs resolved within 48 hours (set your own; the tools do not measure it):** Counsel review turnaround meets SLA.
 - **Consistent classification across reviewers:** 10-point checklist eliminates subjective &quot;looks fine&quot; approvals.
-- **100% of NDAs screened before routing:** No NDA reaches an approver without automated triage.
+- **Process goal: every NDA screened before routing (enforced by your process, not by the tools):** No NDA reaches an approver without automated triage.
 
 ---
 
@@ -688,7 +691,7 @@ Any one of the following triggers RED classification:
 |-------------|-------------|-----------------|
 | Signing GREEN-classified NDAs without any human review | Automated screening cannot catch business-context risks (e.g., NDA with a direct competitor) | GREEN classification means low legal risk, not zero risk; business approver must still review |
 | Using triage as a substitute for deep NDA review on complex deals | Triage checks structure and red flags, not clause quality or negotiation position | Run `nda-review` skill for M&amp;A, joint venture, or high-value partnership NDAs |
-| Ignoring YELLOW classifications because &quot;it&#x27;s just an NDA&quot; | YELLOW items like missing carveouts or residuals clauses create real legal exposure | Route all YELLOW NDAs to counsel; missing independent development carveout alone can cost millions |
+| Ignoring YELLOW classifications because &quot;it&#x27;s just an NDA&quot; | YELLOW items like missing carveouts or residuals clauses create real legal exposure | Route all YELLOW NDAs to counsel; a missing independent development carveout can expose the company to claims over its own later work |
 | Treating all NDAs as equal regardless of counterparty relationship | NDA with a startup partner requires different scrutiny than NDA with a Fortune 500 vendor | Adjust review depth based on counterparty, deal value, and information sensitivity |
 
 ---
@@ -702,7 +705,7 @@ Any one of the following triggers RED classification:
 **Usage:**
 
 ```bash
-python scripts/nda_screener.py &lt;nda_file&gt; [--json] [--output FILE]
+python3 scripts/nda_screener.py &lt;nda_file&gt; [--format text|json] [--output FILE]
 ```
 
 **Flags:**
@@ -710,74 +713,64 @@ python scripts/nda_screener.py &lt;nda_file&gt; [--json] [--output FILE]
 | Flag | Short | Default | Description |
 |------|-------|---------|-------------|
 | `nda_file` | *(positional)* | | Path to NDA text file (.txt or .md) |
-| `--json` | | off | Output in JSON format |
+| `--format` | | text | `text` or `json` (`--json` still works as an alias) |
 | `--output` | `-o` | *(stdout)* | Write output to file |
 
-**Example Output (JSON):**
+**Real output** (`python3 scripts/nda_screener.py assets/flawed_nda.txt`, excerpt):
 
-```json
-{
-  &quot;file&quot;: &quot;vendor_nda.txt&quot;,
-  &quot;classification&quot;: &quot;YELLOW&quot;,
-  &quot;red_flags&quot;: [
-    {
-      &quot;id&quot;: &quot;missing_carveout_independent_development&quot;,
-      &quot;severity&quot;: &quot;YELLOW&quot;,
-      &quot;description&quot;: &quot;Missing independent development carveout&quot;,
-      &quot;recommendation&quot;: &quot;Add standard independent development exception&quot;
-    }
-  ],
-  &quot;carveouts&quot;: {
-    &quot;public_knowledge&quot;: true,
-    &quot;prior_possession&quot;: true,
-    &quot;independent_development&quot;: false,
-    &quot;third_party_receipt&quot;: true,
-    &quot;legal_compulsion&quot;: true
-  },
-  &quot;summary&quot;: &quot;1 missing carveout; no critical issues. Route to counsel for review.&quot;
-}
+```
+NDA SCREENING: flawed_nda.txt (143 words read)
+
+Carveouts: public_knowledge=MISSING, prior_possession=MISSING, independent_development=MISSING, third_party_receipt=MISSING, legal_compulsion=MISSING
+...
+  3. Remove IP assignment; NDAs should not transfer IP rights (quote: &quot;unaided memory by Delta personnel. The Recipient hereby assigns all right, title and interest in any feedback to&quot;)
+
+RED (13 issues): 5 missing standard carveouts; Critical provisions: non_solicitation, non_compete, ip_assignment, liquidated_damages. Do not sign without senior counsel review.
 ```
 
 ---
 
 ### nda_checklist.py
 
-**Purpose:** Generates a 10-point compliance checklist for an NDA, evaluating each screening criterion as PASS/FAIL with notes.
+**Purpose:** 10-point checklist; each criterion is PASS, PARTIAL or FAIL with the quoted clause (for forbidden provisions) and a fix.
 
 **Usage:**
 
 ```bash
-python scripts/nda_checklist.py &lt;nda_file&gt; [--json] [--output FILE]
+python3 scripts/nda_checklist.py &lt;nda_file&gt; [--format text|json] [--output FILE]
 ```
 
-**Flags:**
-
-| Flag | Short | Default | Description |
-|------|-------|---------|-------------|
-| `nda_file` | *(positional)* | | Path to NDA text file (.txt or .md) |
-| `--json` | | off | Output in JSON format |
-| `--output` | `-o` | *(stdout)* | Write output to file |
-
-**Example Output:**
+Flags are the same as the screener. **Real output** (`python3 scripts/nda_checklist.py assets/sample_nda.txt`, excerpt):
 
 ```
 NDA COMPLIANCE CHECKLIST
-========================
-File: vendor_nda.txt
-Overall: YELLOW (8/10 PASS)
+==================================================
+File: sample_nda.txt (323 words read)
+Overall: GREEN (10/10 PASS)
 
- #  Criterion                    Status  Notes
- 1  Agreement Structure          PASS    Mutual NDA; both parties identified
- 2  Definition of Confidential   PASS    Reasonably scoped with marking requirement
- 3  Obligations                  PASS    Standard of care; use restrictions present
- 4  Standard Carveouts           FAIL    Missing: independent development
- 5  Permitted Disclosures        PASS    Representatives and advisors covered
- 6  Term &amp; Duration              PASS    3-year term with 2-year survival
- 7  Return/Destruction           PASS    Return or destroy within 30 days
- 8  Remedies                     PASS    Injunctive relief; no liquidated damages
- 9  Problematic Provisions       FAIL    Residuals clause detected
-10  Governing Law                PASS    Delaware law; state courts
+  #  Criterion                        Status   Notes
+...
+
+GREEN: all 10 criteria pass
 ```
+
+---
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | GREEN: no findings; standard approval |
+| 1 | YELLOW or RED: findings to act on (the verdict line says which) |
+| 2 | Unusable input: file missing, empty, under 40 words, or never mentions &quot;confidential&quot; (one-line message, no traceback) |
+
+## How findings are produced
+
+- Regex pattern matching on English text; every flagged clause is quoted from the NDA with about 50 characters of context.
+- Mentions preceded by &quot;no&quot;, &quot;without&quot;, &quot;neither&quot; or &quot;excludes&quot; (for example &quot;no non-compete&quot;) are not flagged.
+- Up to 3 next actions, with RED provisions first, then missing carveouts, then YELLOW items.
+- The 2-5 year term guidance is an internal heuristic, not a legal standard. Routing turnaround times in this file are suggested defaults, not sourced benchmarks.
+- Samples: `assets/sample_nda.txt` (GREEN, exit 0), `assets/flawed_nda.txt` (RED, exit 1), `assets/malformed_nda.txt` (exit 2).
 
 ---
 
@@ -805,7 +798,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Nda Triage&quot;**
-   - Description: &quot;Rapid NDA screening with GREEN/YELLOW/RED classification. 10-point checklist for incoming NDAs. Use when triaging NDAs, screening non-disclosure agreements, or routing NDAs for approval.&quot;
+   - Description: &quot;Rapid NDA screening with GREEN/YELLOW/RED classification and a 10-point checklist. Use when an incoming NDA lands and you must decide whether it can be signed, needs counsel, or must be rejected; each finding quotes the clause and gives replacement wording.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -872,13 +865,13 @@ Scans NDA text for red flags and outputs GREEN/YELLOW/RED classification with re
 
 ```bash
 # Screen an NDA file
-python scripts/nda_screener.py nda_draft.txt
+python3 scripts/nda_screener.py nda_draft.txt
 
 # JSON output for integration
-python scripts/nda_screener.py incoming_nda.md --json
+python3 scripts/nda_screener.py incoming_nda.md --format json
 
 # Save screening results
-python scripts/nda_screener.py nda_draft.txt --output screening.json --json
+python3 scripts/nda_screener.py nda_draft.txt --output screening.json --format json
 ```
 
 **What it detects:**
@@ -908,13 +901,13 @@ Generates a compliance checklist for an NDA, checking all 10 screening criteria 
 
 ```bash
 # Generate checklist for an NDA
-python scripts/nda_checklist.py nda_draft.txt
+python3 scripts/nda_checklist.py nda_draft.txt
 
 # JSON output
-python scripts/nda_checklist.py nda_draft.txt --json
+python3 scripts/nda_checklist.py nda_draft.txt --format json
 
 # Save checklist
-python scripts/nda_checklist.py nda_draft.txt --output checklist.json --json
+python3 scripts/nda_checklist.py nda_draft.txt --output checklist.json --format json
 ```
 
 **10-Point Screening Criteria:**
@@ -963,13 +956,14 @@ Complete evaluation reference covering:
 # Screen multiple NDAs
 for nda in ndas/*.txt; do
   echo &quot;=== $nda ===&quot;
-  python scripts/nda_screener.py &quot;$nda&quot;
+  python3 scripts/nda_screener.py &quot;$nda&quot; || true  # exit 1 means findings, not failure
   echo &quot;&quot;
 done
 
 # Generate JSON report for all NDAs
+mkdir -p results
 for nda in ndas/*.txt; do
-  python scripts/nda_screener.py &quot;$nda&quot; --json --output &quot;results/$(basename $nda .txt).json&quot;
+  python3 scripts/nda_screener.py &quot;$nda&quot; --format json --output &quot;results/$(basename $nda .txt).json&quot;
 done
 ```
 
@@ -1022,12 +1016,12 @@ Any one of the following triggers RED classification:
 
 ## Success Criteria
 
-- **NDA triage under 5 minutes:** Automated screening replaces 30-minute manual review.
+- **Example target: NDA triage under 5 minutes (not measured by the tools):** Screening runs in seconds, so triage time is dominated by the human routing step.
 - **Zero missed RED-severity issues:** Every non-compete, IP assignment, and missing carveout is flagged.
-- **GREEN NDAs signed within 24 hours:** Fast-track routing eliminates bottleneck for standard agreements.
-- **YELLOW NDAs resolved within 48 hours:** Counsel review turnaround meets SLA.
+- **Example target: GREEN NDAs signed within 24 hours (set your own; the tools do not measure it):** Fast-track routing eliminates bottleneck for standard agreements.
+- **Example target: YELLOW NDAs resolved within 48 hours (set your own; the tools do not measure it):** Counsel review turnaround meets SLA.
 - **Consistent classification across reviewers:** 10-point checklist eliminates subjective &quot;looks fine&quot; approvals.
-- **100% of NDAs screened before routing:** No NDA reaches an approver without automated triage.
+- **Process goal: every NDA screened before routing (enforced by your process, not by the tools):** No NDA reaches an approver without automated triage.
 
 ---
 
@@ -1055,7 +1049,7 @@ Any one of the following triggers RED classification:
 |-------------|-------------|-----------------|
 | Signing GREEN-classified NDAs without any human review | Automated screening cannot catch business-context risks (e.g., NDA with a direct competitor) | GREEN classification means low legal risk, not zero risk; business approver must still review |
 | Using triage as a substitute for deep NDA review on complex deals | Triage checks structure and red flags, not clause quality or negotiation position | Run `nda-review` skill for M&amp;A, joint venture, or high-value partnership NDAs |
-| Ignoring YELLOW classifications because &quot;it&#x27;s just an NDA&quot; | YELLOW items like missing carveouts or residuals clauses create real legal exposure | Route all YELLOW NDAs to counsel; missing independent development carveout alone can cost millions |
+| Ignoring YELLOW classifications because &quot;it&#x27;s just an NDA&quot; | YELLOW items like missing carveouts or residuals clauses create real legal exposure | Route all YELLOW NDAs to counsel; a missing independent development carveout can expose the company to claims over its own later work |
 | Treating all NDAs as equal regardless of counterparty relationship | NDA with a startup partner requires different scrutiny than NDA with a Fortune 500 vendor | Adjust review depth based on counterparty, deal value, and information sensitivity |
 
 ---
@@ -1069,7 +1063,7 @@ Any one of the following triggers RED classification:
 **Usage:**
 
 ```bash
-python scripts/nda_screener.py &lt;nda_file&gt; [--json] [--output FILE]
+python3 scripts/nda_screener.py &lt;nda_file&gt; [--format text|json] [--output FILE]
 ```
 
 **Flags:**
@@ -1077,74 +1071,64 @@ python scripts/nda_screener.py &lt;nda_file&gt; [--json] [--output FILE]
 | Flag | Short | Default | Description |
 |------|-------|---------|-------------|
 | `nda_file` | *(positional)* | | Path to NDA text file (.txt or .md) |
-| `--json` | | off | Output in JSON format |
+| `--format` | | text | `text` or `json` (`--json` still works as an alias) |
 | `--output` | `-o` | *(stdout)* | Write output to file |
 
-**Example Output (JSON):**
+**Real output** (`python3 scripts/nda_screener.py assets/flawed_nda.txt`, excerpt):
 
-```json
-{
-  &quot;file&quot;: &quot;vendor_nda.txt&quot;,
-  &quot;classification&quot;: &quot;YELLOW&quot;,
-  &quot;red_flags&quot;: [
-    {
-      &quot;id&quot;: &quot;missing_carveout_independent_development&quot;,
-      &quot;severity&quot;: &quot;YELLOW&quot;,
-      &quot;description&quot;: &quot;Missing independent development carveout&quot;,
-      &quot;recommendation&quot;: &quot;Add standard independent development exception&quot;
-    }
-  ],
-  &quot;carveouts&quot;: {
-    &quot;public_knowledge&quot;: true,
-    &quot;prior_possession&quot;: true,
-    &quot;independent_development&quot;: false,
-    &quot;third_party_receipt&quot;: true,
-    &quot;legal_compulsion&quot;: true
-  },
-  &quot;summary&quot;: &quot;1 missing carveout; no critical issues. Route to counsel for review.&quot;
-}
+```
+NDA SCREENING: flawed_nda.txt (143 words read)
+
+Carveouts: public_knowledge=MISSING, prior_possession=MISSING, independent_development=MISSING, third_party_receipt=MISSING, legal_compulsion=MISSING
+...
+  3. Remove IP assignment; NDAs should not transfer IP rights (quote: &quot;unaided memory by Delta personnel. The Recipient hereby assigns all right, title and interest in any feedback to&quot;)
+
+RED (13 issues): 5 missing standard carveouts; Critical provisions: non_solicitation, non_compete, ip_assignment, liquidated_damages. Do not sign without senior counsel review.
 ```
 
 ---
 
 ### nda_checklist.py
 
-**Purpose:** Generates a 10-point compliance checklist for an NDA, evaluating each screening criterion as PASS/FAIL with notes.
+**Purpose:** 10-point checklist; each criterion is PASS, PARTIAL or FAIL with the quoted clause (for forbidden provisions) and a fix.
 
 **Usage:**
 
 ```bash
-python scripts/nda_checklist.py &lt;nda_file&gt; [--json] [--output FILE]
+python3 scripts/nda_checklist.py &lt;nda_file&gt; [--format text|json] [--output FILE]
 ```
 
-**Flags:**
-
-| Flag | Short | Default | Description |
-|------|-------|---------|-------------|
-| `nda_file` | *(positional)* | | Path to NDA text file (.txt or .md) |
-| `--json` | | off | Output in JSON format |
-| `--output` | `-o` | *(stdout)* | Write output to file |
-
-**Example Output:**
+Flags are the same as the screener. **Real output** (`python3 scripts/nda_checklist.py assets/sample_nda.txt`, excerpt):
 
 ```
 NDA COMPLIANCE CHECKLIST
-========================
-File: vendor_nda.txt
-Overall: YELLOW (8/10 PASS)
+==================================================
+File: sample_nda.txt (323 words read)
+Overall: GREEN (10/10 PASS)
 
- #  Criterion                    Status  Notes
- 1  Agreement Structure          PASS    Mutual NDA; both parties identified
- 2  Definition of Confidential   PASS    Reasonably scoped with marking requirement
- 3  Obligations                  PASS    Standard of care; use restrictions present
- 4  Standard Carveouts           FAIL    Missing: independent development
- 5  Permitted Disclosures        PASS    Representatives and advisors covered
- 6  Term &amp; Duration              PASS    3-year term with 2-year survival
- 7  Return/Destruction           PASS    Return or destroy within 30 days
- 8  Remedies                     PASS    Injunctive relief; no liquidated damages
- 9  Problematic Provisions       FAIL    Residuals clause detected
-10  Governing Law                PASS    Delaware law; state courts
+  #  Criterion                        Status   Notes
+...
+
+GREEN: all 10 criteria pass
 ```
+
+---
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | GREEN: no findings; standard approval |
+| 1 | YELLOW or RED: findings to act on (the verdict line says which) |
+| 2 | Unusable input: file missing, empty, under 40 words, or never mentions &quot;confidential&quot; (one-line message, no traceback) |
+
+## How findings are produced
+
+- Regex pattern matching on English text; every flagged clause is quoted from the NDA with about 50 characters of context.
+- Mentions preceded by &quot;no&quot;, &quot;without&quot;, &quot;neither&quot; or &quot;excludes&quot; (for example &quot;no non-compete&quot;) are not flagged.
+- Up to 3 next actions, with RED provisions first, then missing carveouts, then YELLOW items.
+- The 2-5 year term guidance is an internal heuristic, not a legal standard. Routing turnaround times in this file are suggested defaults, not sourced benchmarks.
+- Samples: `assets/sample_nda.txt` (GREEN, exit 0), `assets/flawed_nda.txt` (RED, exit 1), `assets/malformed_nda.txt` (exit 2).
 
 ---
 
@@ -1172,7 +1156,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Nda Triage&quot;**
-   - Description: &quot;Rapid NDA screening with GREEN/YELLOW/RED classification. 10-point checklist for incoming NDAs. Use when triaging NDAs, screening non-disclosure agreements, or routing NDAs for approval.&quot;
+   - Description: &quot;Rapid NDA screening with GREEN/YELLOW/RED classification and a 10-point checklist. Use when an incoming NDA lands and you must decide whether it can be signed, needs counsel, or must be rejected; each finding quotes the clause and gives replacement wording.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1233,7 +1217,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python legal/nda-triage/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Contract review assistant analyzing agreements against playbooks. GREEN/YELLOW/RED severity. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Data breach incident response with ENISA severity scoring, notification timelines, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk registers, and EDPB...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Generate templated responses for common legal inquiries with escalation detection. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Prepare structured briefings for meetings with legal relevance and track action items. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Adversarial verification for AI-generated legal content. Use when fact-checking legal documents,...</p></a></div>
+  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Scans a contract text file for risky clauses (uncapped liability, one-sided indemnity, broad IP...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Scores a personal data breach with the ENISA severity formula, lists the notification duties for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 DPIA toolkit: screens a processing description against the Art. 35(3) triggers and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Builds a legal meeting briefing from a meeting file, lists every unfilled section as a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Pattern-screens AI-generated legal text for out-of-range article numbers, guidance stated as...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/legal/nda-triage/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

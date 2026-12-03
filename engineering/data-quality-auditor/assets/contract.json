@@ -1,0 +1,172 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/dq_check_runner.py",
+      "args": [
+        "--data",
+        "assets/sample_orders.json",
+        "--checks",
+        "assets/checks.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dq_check_runner.py",
+      "args": [
+        "--data",
+        "assets/sample_orders_flawed.json",
+        "--checks",
+        "assets/checks.yaml"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/dq_check_runner.py",
+      "args": [
+        "--data",
+        "assets/malformed_orders.json",
+        "--checks",
+        "assets/checks.yaml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dq_check_runner.py",
+      "args": [
+        "--data",
+        "assets/sample_orders.json",
+        "--checks",
+        "assets/malformed_checks.yaml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dq_check_runner.py",
+      "args": [
+        "--data",
+        "assets/sample_orders_flawed.json",
+        "--checks",
+        "assets/checks.yaml",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/dq_check_runner.py",
+      "args": [
+        "--data",
+        "assets/sample_orders.json",
+        "--profile",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/schema_drift_detector.py",
+      "args": [
+        "--baseline",
+        "assets/baseline_schema.json",
+        "--current",
+        "assets/baseline_schema.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/schema_drift_detector.py",
+      "args": [
+        "--baseline",
+        "assets/baseline_schema.json",
+        "--current",
+        "assets/current_schema_drifted.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/schema_drift_detector.py",
+      "args": [
+        "--baseline",
+        "assets/baseline_schema.json",
+        "--current",
+        "assets/malformed_schema.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/schema_drift_detector.py",
+      "args": [
+        "--baseline",
+        "assets/baseline_schema.json",
+        "--current",
+        "assets/current_schema_drifted.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/freshness_monitor.py",
+      "args": [
+        "--data",
+        "assets/sample_orders.json",
+        "--column",
+        "updated_at",
+        "--max-age-min",
+        "60",
+        "--now",
+        "2026-06-01T12:30:00Z"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/freshness_monitor.py",
+      "args": [
+        "--data",
+        "assets/sample_orders_flawed.json",
+        "--column",
+        "updated_at",
+        "--max-age-min",
+        "60",
+        "--now",
+        "2026-06-01T12:30:00Z"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/freshness_monitor.py",
+      "args": [
+        "--data",
+        "assets/malformed_orders.json",
+        "--column",
+        "updated_at",
+        "--max-age-min",
+        "60",
+        "--now",
+        "2026-06-01T12:30:00Z"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/freshness_monitor.py",
+      "args": [
+        "--data",
+        "assets/sample_orders_flawed.json",
+        "--column",
+        "updated_at",
+        "--max-age-min",
+        "60",
+        "--now",
+        "2026-06-01T12:30:00Z",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

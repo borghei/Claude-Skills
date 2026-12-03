@@ -1,8 +1,8 @@
 ---
 name: chaos-engineering
 description: >
-  Designs hypothesis-driven fault-injection experiments, sizes their blast radius and plans
-  gamedays. Use when designing a chaos experiment, planning a gameday, choosing what to inject,
+  Designs hypothesis-driven fault-injection experiments, checks their blast radius against
+  maturity-level caps and plans gamedays that fit the day. Use when designing a chaos experiment, planning a gameday, choosing what to inject,
   or building a chaos maturity model.
 license: MIT + Commons Clause
 metadata:
@@ -45,7 +45,7 @@ This skill answers four questions: **what to inject, where to inject it, how to 
 
 Before designing the experiment, settle the inputs below. When one is missing or vague and would change the result, ask about it; when it wouldn't, use a sensible default and say which one you used.
 
-- **Target & fault type:** the service and what to inject (dependency-timeout, network, pod-kill, resource exhaustion) (drives the experiment doc via `--target`/`--fault`).
+- **Target & fault type:** the service and what to inject (dependency-timeout, network, pod-kill, resource exhaustion) (drives the experiment doc via `--target`/`--fault` or `--input`).
 - **Steady-state hypothesis:** the metric that defines "healthy" and the expected behavior under fault (the hypothesis the experiment tests).
 - **Blast radius caps:** user count, % targeted, duration, and abort triggers (sizes the experiment via `blast_radius_calculator.py`).
 
@@ -53,25 +53,43 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Workflow
 
-The scripts write plans and documents only; they never touch a system.
+The scripts write plans and documents only; they never touch a system. Run them from the skill folder.
 
 ```bash
-# 1. Scaffold the experiment doc (hypothesis, steady state, abort criteria, checklist)
-python scripts/chaos_experiment_designer.py --target payments-svc --fault dependency-timeout --duration 5m
-python scripts/chaos_experiment_designer.py --list-faults          # the nine fault types
+# 1. Experiment doc from a spec (hypothesis, steady state, abort criteria); flags work too
+python3 scripts/chaos_experiment_designer.py --input assets/sample_experiment.json
+python3 scripts/chaos_experiment_designer.py --target payments-svc --fault dependency-timeout --duration 5m
+python3 scripts/chaos_experiment_designer.py --list-faults
 
-# 2. Size the blast: worst-case affected users, recommended caps, abort timing
-python scripts/blast_radius_calculator.py --users 100000 --percent-targeted 1 --duration 60
+# 2. Size the blast and check it against a maturity level's caps
+python3 scripts/blast_radius_calculator.py --users 100000 --percent-targeted 8 --duration 900 --maturity-level L3
 
-# 3. Plan a gameday from scenario ids
-python scripts/gameday_planner.py --service search-api --duration full --scenarios dep-timeout,partition,az-degraded
-python scripts/gameday_planner.py --list-scenarios                 # pod-kill, rolling-restart, latency, partition,
-                                                                   # dep-error, dep-timeout, cpu-stress, memory-pressure,
-                                                                   # disk-fill, cache-flush, traffic-spike, az-degraded
+# 3. Gameday plan from scenario ids (checks the schedule fits the day)
+python3 scripts/gameday_planner.py --input assets/sample_gameday.json
+python3 scripts/gameday_planner.py --list-scenarios
 ```
 
-All three take `--format markdown|json` (`human|json` for the calculator) and `--output FILE`.
-**Exit codes:** `0` document written; `2` bad arguments (unknown fault or scenario id, out-of-range percent).
+Real output of the blast-radius command above (excerpt):
+
+```
+## Findings
+
+- L3 traffic cap (internal heuristic): found `--percent-targeted 8.0`; threshold <= 5.0% of production traffic. Fix: re-run with --percent-targeted 5 or lower, or earn the next level first
+- L3 duration cap (internal heuristic): found `--duration 900`; threshold <= 600 s. Fix: re-run with --duration 600 or shorter
+
+FIX 2 issues
+```
+
+All three take `--format text|json` (`--json` is an alias) and `--output FILE`. The designer and planner read a JSON
+spec via `--input`; flags override it. Anything not supplied is reported as "not provided", never defaulted
+(the designer prints the steady-state block as NOT PROVIDED until the spec has one).
+
+**Exit codes:** `0` clean (`PASS`); `1` findings to act on (`FIX n issues`: a non-falsifiable hypothesis,
+a duration or traffic share over the maturity cap, a gameday that does not fit its day, duplicate scenarios,
+production with a team too small to separate roles); `2` unusable input (unknown fault or scenario, bad JSON,
+empty spec, out-of-range number). The caps are internal heuristics from `references/`, not an industry standard.
+
+Samples in `assets/`: `sample_*` exit 0, `flawed_*` exit 1, `malformed_*` exit 2; `assets/contract.json` lists the runs.
 
 **Go / no-go before any run.** Do not inject until every item is true, because a run without them produces risk and no learning:
 1. The steady-state metric and its normal range are written down and visible on a dashboard.

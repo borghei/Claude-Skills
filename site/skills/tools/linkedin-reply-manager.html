@@ -10,7 +10,7 @@
   <meta property="og:description" content="Triages a pasted LinkedIn comment section and drafts replies: which comments to answer, in what order, which to ignore. Use when answering comments on your own post, replying inside a thread, or clear">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/tools/linkedin-reply-manager.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Linkedin Reply Manager", "description": "Triages a pasted LinkedIn comment section and drafts replies: which comments to answer, in what order, which to ignore. Use when answering comments on your own post, replying inside a thread, or clearing a backlog.", "applicationCategory": "Tools", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/tools/linkedin-reply-manager.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Linkedin Reply Manager", "description": "Triages a pasted LinkedIn comment section and drafts replies: which comments to answer, in what order, which to ignore. Use when answering comments on your own post, replying inside a thread, or clearing a backlog. Use when you have comments to sort and answer, or draft replies to check before pasting.", "applicationCategory": "Tools", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/tools/linkedin-reply-manager.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Linkedin Reply Manager</h1>
-    <p class="page-subtitle">Triages a pasted LinkedIn comment section and drafts replies: which comments to answer, in what order, which to ignore. Use when answering comments on your own post, replying inside a thread, or clearing a backlog.</p>
+    <p class="page-subtitle">Triages a pasted LinkedIn comment section and drafts replies: which comments to answer, in what order, which to ignore. Use when answering comments on your own post, replying inside a thread, or clearing a backlog. Use when you have comments to sort and answer, or draft replies to check before pasting.</p>
     <div class="badge-bar"><span class="badge badge-domain">Tools</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">linkedin</span><span class="tag">replies</span><span class="tag">comment-triage</span><span class="tag">community-management</span><span class="tag">engagement</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Linkedin Reply Manager (Tools domain).
 
-Triages a pasted LinkedIn comment section and drafts replies: which comments to answer, in what order, which to ignore. Use when answering comments on your own post, replying inside a thread, or clearing a backlog.
+Triages a pasted LinkedIn comment section and drafts replies: which comments to answer, in what order, which to ignore. Use when answering comments on your own post, replying inside a thread, or clearing a backlog. Use when you have comments to sort and answer, or draft replies to check before pasting.
 
 A post that draws thirty comments creates thirty small decisions, and most people make them badly in the same two ways. Either every comment gets &quot;Thanks, appreciate it!&quot; in arrival order — so the customer who asked a real
 
@@ -426,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Linkedin Reply Manager (Tools domain).
 
-Triages a pasted LinkedIn comment section and drafts replies: which comments to answer, in what order, which to ignore. Use when answering comments on your own post, replying inside a thread, or clearing a backlog.
+Triages a pasted LinkedIn comment section and drafts replies: which comments to answer, in what order, which to ignore. Use when answering comments on your own post, replying inside a thread, or clearing a backlog. Use when you have comments to sort and answer, or draft replies to check before pasting.
 
 A post that draws thirty comments creates thirty small decisions, and most people make them badly in the same two ways. Either every comment gets &quot;Thanks, appreciate it!&quot; in arrival order — so the customer who asked a real
 
@@ -698,6 +700,37 @@ heuristics for ordering, not measurements.
 **Why it happens:** The question is answerable in principle and the assistant fills the gap fluently.
 **Instead:** Ask the user. A reply with a blank the user fills in is slower and correct; a fabricated answer under the user&#x27;s name, to a customer, in public, is neither.
 
+## Exit codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `comment_triage.py` | triage produced (ends with a `PASS:` line) | `--max-wait-hours` set and a reply-worthy comment waited longer (`FIX` line) | missing file, invalid JSON, no `me`, empty or malformed `comments`, bad timestamp |
+| `reply_linter.py` | no blocking finding (`--strict`: no finding at all) | a reply has a blocking finding (`FIX` line) | missing file, invalid JSON, missing or non-string field, unknown `--reply-id`, bad story bank |
+
+Both accept `--format text|json`. Rule RM-12 (a reply with none of the common
+English function words) blocks keyboard-mash; pass `--skip-language-check` for
+replies written in another language.
+
+## Example run
+
+```bash
+python3 scripts/reply_linter.py --input assets/sample_reply_drafts.json --reply-id r5
+```
+
+```
+Reply lint — 1 replies   passed: 0   failed: 1
+========================================================================
+[FAIL] reply r5 to Amara Lindqvist-Osei  (21 words)
+   BLOCK RM-04  Pitch or link nobody asked for
+         evidence: &quot;tidewaterfreight.example/ranges&quot;
+         fix: Remove it. Answer in the thread; offer more only if asked.
+========================================================================
+FIX 1 of 1 replies blocked
+```
+
+Passing samples: `assets/sound_comment_section.json`, `assets/sound_reply_drafts.json`.
+Malformed samples (exit 2): `assets/malformed_*.json`.
+
 ## Files
 
 Tools overview and reference documentation for this skill:
@@ -758,7 +791,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Linkedin Reply Manager&quot;**
-   - Description: &quot;Triages a pasted LinkedIn comment section and drafts replies: which comments to answer, in what order, which to ignore. Use when answering comments on your own post, replying inside a thread, or clearing a backlog.&quot;
+   - Description: &quot;Triages a pasted LinkedIn comment section and drafts replies: which comments to answer, in what order, which to ignore. Use when answering comments on your own post, replying inside a thread, or clearing a backlog. Use when you have comments to sort and answer, or draft replies to check before pasting.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1012,6 +1045,37 @@ heuristics for ordering, not measurements.
 **Why it happens:** The question is answerable in principle and the assistant fills the gap fluently.
 **Instead:** Ask the user. A reply with a blank the user fills in is slower and correct; a fabricated answer under the user&#x27;s name, to a customer, in public, is neither.
 
+## Exit codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `comment_triage.py` | triage produced (ends with a `PASS:` line) | `--max-wait-hours` set and a reply-worthy comment waited longer (`FIX` line) | missing file, invalid JSON, no `me`, empty or malformed `comments`, bad timestamp |
+| `reply_linter.py` | no blocking finding (`--strict`: no finding at all) | a reply has a blocking finding (`FIX` line) | missing file, invalid JSON, missing or non-string field, unknown `--reply-id`, bad story bank |
+
+Both accept `--format text|json`. Rule RM-12 (a reply with none of the common
+English function words) blocks keyboard-mash; pass `--skip-language-check` for
+replies written in another language.
+
+## Example run
+
+```bash
+python3 scripts/reply_linter.py --input assets/sample_reply_drafts.json --reply-id r5
+```
+
+```
+Reply lint — 1 replies   passed: 0   failed: 1
+========================================================================
+[FAIL] reply r5 to Amara Lindqvist-Osei  (21 words)
+   BLOCK RM-04  Pitch or link nobody asked for
+         evidence: &quot;tidewaterfreight.example/ranges&quot;
+         fix: Remove it. Answer in the thread; offer more only if asked.
+========================================================================
+FIX 1 of 1 replies blocked
+```
+
+Passing samples: `assets/sound_comment_section.json`, `assets/sound_reply_drafts.json`.
+Malformed samples (exit 2): `assets/malformed_*.json`.
+
 ## Files
 
 Tools overview and reference documentation for this skill:
@@ -1072,7 +1136,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Linkedin Reply Manager&quot;**
-   - Description: &quot;Triages a pasted LinkedIn comment section and drafts replies: which comments to answer, in what order, which to ignore. Use when answering comments on your own post, replying inside a thread, or clearing a backlog.&quot;
+   - Description: &quot;Triages a pasted LinkedIn comment section and drafts replies: which comments to answer, in what order, which to ignore. Use when answering comments on your own post, replying inside a thread, or clearing a backlog. Use when you have comments to sort and answer, or draft replies to check before pasting.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 

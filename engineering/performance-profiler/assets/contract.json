@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "library": ["scripts/perf_common.py"],
+  "runs": [
+    {"tool": "scripts/benchmark_reporter.py", "args": ["assets/sound_benchmarks.json"], "exit": 0},
+    {"tool": "scripts/benchmark_reporter.py", "args": ["assets/flawed_benchmarks.json"], "exit": 1},
+    {"tool": "scripts/benchmark_reporter.py", "args": ["assets/malformed_benchmarks.json"], "exit": 2},
+    {"tool": "scripts/benchmark_reporter.py", "args": ["assets/flawed_benchmarks.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/bottleneck_detector.py", "args": ["assets/sound_request_log.json"], "exit": 0},
+    {"tool": "scripts/bottleneck_detector.py", "args": ["assets/flawed_request_log.json"], "exit": 1},
+    {"tool": "scripts/bottleneck_detector.py", "args": ["assets/malformed_request_log.json"], "exit": 2},
+    {"tool": "scripts/bottleneck_detector.py", "args": ["assets/flawed_request_log.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/resource_analyzer.py", "args": ["assets/sound_resources.json"], "exit": 0},
+    {"tool": "scripts/resource_analyzer.py", "args": ["assets/flawed_resources.json"], "exit": 1},
+    {"tool": "scripts/resource_analyzer.py", "args": ["assets/malformed_resources.json"], "exit": 2},
+    {"tool": "scripts/resource_analyzer.py", "args": ["assets/flawed_resources.json", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

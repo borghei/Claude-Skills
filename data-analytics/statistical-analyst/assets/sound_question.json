@@ -1,0 +1,16 @@
+{
+  "question": "Did the new onboarding checklist raise 14-day activation?",
+  "question_type": "comparison",
+  "outcome_type": "binary",
+  "groups": 2,
+  "paired": false,
+  "randomized": true,
+  "peeked": false,
+  "comparisons": 1,
+  "sample_size_per_group": 16000,
+  "baseline_rate": 0.30,
+  "mde_relative": 0.05,
+  "distribution": "unknown",
+  "outliers": false,
+  "notes": "One primary metric named before launch; fixed 21-day horizon; one row per new account."
+}

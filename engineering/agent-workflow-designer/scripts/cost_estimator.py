@@ -25,6 +25,7 @@ Usage:
 
 import argparse
 import json
+import math
 import sys
 from typing import Any
 
@@ -40,9 +41,6 @@ TIER_HINTS = (("large", ("opus", "fable", "large", "pro")),
               ("small", ("haiku", "mini", "nano", "flash", "small")))
 MODEL_PRICING: dict[str, dict[str, float]] = {}  # filled from --prices
 
-DEFAULT_MODEL = "claude-sonnet-5-5"
-DEFAULT_INPUT_TOKENS = 1000
-DEFAULT_OUTPUT_TOKENS = 500
 
 
 def model_tier(model: str) -> str:
@@ -64,17 +62,33 @@ def cost_for_tokens(token_count: int, rate_per_million: float) -> float:
     return (token_count / 1_000_000) * rate_per_million
 
 
+def _num(step: dict[str, Any], key: str, default: float, lo: float, hi: float | None = None) -> float:
+    v = step.get(key, default)
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < lo or (hi is not None and v > hi):
+        raise ValueError(f"Step '{step.get('id')}': '{key}' must be a number >= {lo}"
+                         + (f" and <= {hi}" if hi is not None else "") + f", got {v!r}")
+    return v
+
+
+def missing_inputs(step: dict[str, Any], override_model: str | None) -> list[str]:
+    """Fields a step needs for pricing but does not carry (never defaulted)."""
+    need = ["estimated_input_tokens", "estimated_output_tokens"]
+    if not override_model:
+        need.append("model")
+    return [k for k in need if k not in step]
+
+
 def estimate_step(step: dict[str, Any], override_model: str | None = None) -> dict[str, Any]:
-    """Estimate cost for a single workflow step."""
-    step_id = step.get("id", "<unknown>")
-    model = override_model or step.get("model", DEFAULT_MODEL)
+    """Estimate cost for a single workflow step (caller ensures required fields exist)."""
+    step_id = step["id"]
+    model = override_model or step["model"]
     pricing = get_pricing(model)
 
-    input_tokens = step.get("estimated_input_tokens", DEFAULT_INPUT_TOKENS)
-    output_tokens = step.get("estimated_output_tokens", DEFAULT_OUTPUT_TOKENS)
-    cached_tokens = step.get("cached_input_tokens", 0)
-    parallel = step.get("parallel_branches", 1)
-    retry_prob = step.get("retry_probability", 0.0)
+    input_tokens = int(_num(step, "estimated_input_tokens", 0, 0))
+    output_tokens = int(_num(step, "estimated_output_tokens", 0, 0))
+    cached_tokens = int(_num(step, "cached_input_tokens", 0, 0))
+    parallel = int(_num(step, "parallel_branches", 1, 1))
+    retry_prob = _num(step, "retry_probability", 0.0, 0.0, 1.0)
 
     # Separate cached from non-cached input
     non_cached_input = max(0, input_tokens - cached_tokens)
@@ -120,9 +134,18 @@ def estimate_workflow(
     steps = workflow.get("steps", [])
 
     step_estimates = []
+    skipped = []
     for step in steps:
-        est = estimate_step(step, override_model)
-        step_estimates.append(est)
+        miss = missing_inputs(step, override_model)
+        if miss:
+            skipped.append({"step_id": step["id"], "missing": miss,
+                            "fix": f"Add {', '.join(miss)} to step '{step['id']}'; "
+                                   f"it is left out of the totals until you do."})
+            continue
+        step_estimates.append(estimate_step(step, override_model))
+    if not step_estimates:
+        raise ValueError("No step carries estimated_input_tokens and estimated_output_tokens"
+                         + ("" if override_model else " and model") + ": nothing to price")
 
     per_run_cost = sum(e["total_cost_usd"] for e in step_estimates)
     per_run_tokens = sum(e["total_tokens"] for e in step_estimates)
@@ -146,6 +169,8 @@ def estimate_workflow(
     return {
         "workflow": name,
         "step_count": len(steps),
+        "steps_priced": len(step_estimates),
+        "steps_skipped": skipped,
         "per_run": {
             "cost_usd": round(per_run_cost, 6),
             "total_tokens": per_run_tokens,
@@ -210,7 +235,10 @@ def format_human(result: dict[str, Any]) -> str:
     """Format estimation results for human reading."""
     lines: list[str] = []
     lines.append(f"Workflow: {result['workflow']}")
-    lines.append(f"Steps:    {result['step_count']}")
+    lines.append(f"Steps:    {result['steps_priced']} priced of {result['step_count']} read")
+    for sk in result["steps_skipped"]:
+        lines.append(f"Skipped:  '{sk['step_id']}' missing {', '.join(sk['missing'])}")
+        lines.append(f"    fix: {sk['fix']}")
     if any(s["price_source"] != "user" for s in result["steps"]):
         lines.append("Pricing:  placeholder tier rates for some steps; pass --prices with real rates")
     lines.append("")
@@ -254,6 +282,9 @@ def format_human(result: dict[str, Any]) -> str:
         for s in result["optimization_suggestions"]:
             lines.append(f"  - {s}")
 
+    lines.append("")
+    n = len(result["steps_skipped"])
+    lines.append(f"FIX {n} step{'s' if n != 1 else ''} unpriced" if n else "PASS: all steps priced")
     return "\n".join(lines)
 
 
@@ -272,8 +303,13 @@ def load_workflow(path: str | None, use_stdin: bool) -> dict[str, Any]:
     except json.JSONDecodeError as e:
         raise ValueError(f"Invalid JSON: {e}")
 
-    if not isinstance(data, dict) or "steps" not in data:
+    if not isinstance(data, dict) or not isinstance(data.get("steps"), list):
         raise ValueError("Workflow must be a JSON object with a 'steps' array")
+    if not data["steps"]:
+        raise ValueError("'steps' is empty: nothing to read")
+    for i, st in enumerate(data["steps"]):
+        if not isinstance(st, dict) or not isinstance(st.get("id"), str) or not st["id"].strip():
+            raise ValueError(f"steps[{i}] must be an object with a non-empty string 'id'")
     return data
 
 
@@ -285,13 +321,15 @@ def main() -> int:
     parser.add_argument("file", nargs="?", help="Path to workflow JSON file")
     parser.add_argument("--stdin", action="store_true", help="Read workflow from stdin")
     parser.add_argument("--json", action="store_true", dest="json_output",
-                        help="Output results as JSON")
+                        help="Alias for --format json")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
     parser.add_argument("--runs", type=int, default=1,
                         help="Number of projected runs for total cost (default: 1)")
     parser.add_argument("--override-model", type=str, default=None,
                         help="Override model for all steps (what-if analysis)")
     parser.add_argument("--prices", help="JSON file of per-model rates per 1M tokens")
     args = parser.parse_args()
+    args.json_output = args.json_output or args.format == "json"
 
     if not args.file and not args.stdin:
         parser.error("Provide a workflow file path or use --stdin")
@@ -312,21 +350,28 @@ def main() -> int:
             for v in rates.values():
                 v.setdefault("cached_input", v["input"])
             MODEL_PRICING.update(rates)
-    except (ValueError, OSError) as e:
+    except (ValueError, OSError, json.JSONDecodeError) as e:
         if args.json_output:
             print(json.dumps({"error": str(e)}, indent=2))
         else:
             print(f"Error: {e}", file=sys.stderr)
         return 2
 
-    result = estimate_workflow(workflow, num_runs=args.runs, override_model=args.override_model)
+    try:
+        result = estimate_workflow(workflow, num_runs=args.runs, override_model=args.override_model)
+    except ValueError as e:
+        if args.json_output:
+            print(json.dumps({"error": str(e)}, indent=2))
+        else:
+            print(f"Error: {e}", file=sys.stderr)
+        return 2
 
     if args.json_output:
         print(json.dumps(result, indent=2))
     else:
         print(format_human(result))
 
-    return 0
+    return 1 if result["steps_skipped"] else 0
 
 
 if __name__ == "__main__":

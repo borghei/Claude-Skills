@@ -1,9 +1,11 @@
 ---
 name: ccpa-cpra-privacy-expert
 description: >
-  CCPA and CPRA California privacy compliance. Use for CCPA/CPRA readiness
-  assessments, personal information data mapping, consumer rights handling,
-  privacy policy review, opt-out mechanisms, and California privacy audits.
+  Checks a self-reported CCPA/CPRA compliance profile and maps a personal
+  information inventory, with a quoted finding and a fix for every gap. Use
+  when assessing California privacy readiness, building a data inventory,
+  reviewing opt-out/GPC and consumer-request handling, or preparing privacy
+  policy disclosures.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -32,71 +34,66 @@ Tools and guidance for California Consumer Privacy Act (CCPA) and California Pri
 
 ## Tools
 
+Both tools take a JSON file (positional or `--input`; blank `--template` answers are null and count as not supplied), print text or `--format json` (legacy `--json` still works), and never invent data: anything you leave out is reported as "not supplied" and is not scored. `--template` prints a blank file to fill in.
+
 ### CCPA Compliance Checker
 
-Evaluates organizational readiness against all CCPA/CPRA requirements. Validates privacy policies, consumer rights handling, technical safeguards, and opt-out mechanisms.
+Checks a self-reported profile (100+ yes/no controls in 7 sections plus applicability figures). Each failed check quotes the profile key, names the statute or regulation, and gives the fix; the three highest-severity fixes are listed as next actions. The pass counts are an internal checklist tally, not a legal rating.
 
 ```bash
-# Check compliance from a JSON profile
-python scripts/ccpa_compliance_checker.py --input company_profile.json
-
-# Generate a blank input template
-python scripts/ccpa_compliance_checker.py --template > company_profile.json
-
-# JSON output for automation
-python scripts/ccpa_compliance_checker.py --input company_profile.json --json
-
-# Export report to file
-python scripts/ccpa_compliance_checker.py --input company_profile.json --output report.json
+python3 scripts/ccpa_compliance_checker.py --template > company_profile.json
+python3 scripts/ccpa_compliance_checker.py assets/flawed_profile.json
+python3 scripts/ccpa_compliance_checker.py assets/flawed_profile.json --format json
+python3 scripts/ccpa_compliance_checker.py company_profile.json --output report.txt
 ```
 
-**Assessment Categories:**
+Real output (excerpt, `assets/flawed_profile.json`):
 
-| Category | Key Checks |
-|----------|-----------|
-| Applicability | Revenue threshold, consumer count, data selling revenue |
-| Privacy Policy | Required disclosures, update cadence, accessibility |
-| Consumer Rights | Request handling, verification, timelines |
-| Opt-Out Mechanisms | "Do Not Sell" link, GPC signal, cookie consent |
-| Sensitive PI | SPI categories, use limitation link, handling controls |
-| Technical Safeguards | Encryption, access controls, security measures |
-| Service Providers | Agreement requirements, data processing terms |
-| Risk Assessments | Annual audits, processing risk evaluations |
+```
+Read: 7 sections, 102 checks answered
+  [triggered] Revenue threshold: $48,000,000 vs $26,625,000 (§1798.140(d)(1)(A))
+  privacy_policy                     18/20
+  opt_out_mechanisms                 10/14
+Failed checks (12), most severe first
+  [CRITICAL] GPC honored  (input: opt_out_mechanisms.global_privacy_control_honored = False)
+      Rule: §1798.135(b)(1)
+      Fix:  Must treat GPC signal as valid opt-out request. Put it in place, then set opt_out_mechanisms.global_privacy_control_honored to true in the profile and re-run.
+FIX 12 issues
+```
 
-**Output:**
-- Overall compliance score (0-100)
-- Per-category scores with pass/fail/partial status
-- Prioritized findings with regulatory references
-- Remediation recommendations
-
----
+Applicability thresholds: revenue $26,625,000 (the statutory $25M as CPI-adjusted by the CPPA effective 2025-01-01), 100,000 consumers/households, 50% of revenue from selling/sharing PI. Any one makes the business subject. HIPAA/GLBA flags are reported as notes only (they exempt specific data, not the whole business); the employee and B2B exemptions expired on 2023-01-01. Statutory dollar amounts quoted elsewhere in this file are the unadjusted figures.
 
 ### CCPA Data Mapper
 
-Maps personal information categories, identifies sensitive personal information, tracks data flows across collection, use, sharing, and selling. Generates data inventory reports.
+Reads a data inventory (one entry per system) and maps PI and sensitive PI categories, data flows (collection, sharing, selling, service providers, cross-border), recipients, and the disclosures the privacy policy needs. Findings: missing retention period, sources or purposes, unknown category names, SPI without encryption or access controls, cross-border transfer without destinations, selling/sharing without named third parties.
 
 ```bash
-# Map data from a JSON data inventory
-python scripts/ccpa_data_mapper.py --input data_inventory.json
-
-# Generate a blank inventory template
-python scripts/ccpa_data_mapper.py --template > data_inventory.json
-
-# Export mapping report
-python scripts/ccpa_data_mapper.py --input data_inventory.json --output mapping_report.json
-
-# Generate data flow diagram (text-based)
-python scripts/ccpa_data_mapper.py --input data_inventory.json --flow-diagram
+python3 scripts/ccpa_data_mapper.py --template > data_inventory.json
+python3 scripts/ccpa_data_mapper.py assets/flawed_inventory.json
+python3 scripts/ccpa_data_mapper.py assets/sample_inventory.json --flow-diagram
+python3 scripts/ccpa_data_mapper.py data_inventory.json --format json --output mapping_report.json
 ```
 
-**Features:**
-- Maps all 11 CCPA personal information categories
-- Identifies sensitive personal information (SPI) per CPRA definitions
-- Tracks data flows: collection sources, business purposes, sharing/selling recipients
-- Maps data to service providers, contractors, and third parties
-- Generates CCPA-compliant data inventory for privacy policy disclosures
-- Flags cross-border data transfers
-- Detects data retention gaps
+Real output (excerpt, `assets/flawed_inventory.json`):
+
+```
+  [Analytics Lake] cross_border_transfer is true but transfer_destinations is empty
+      Rule: inventory completeness
+      Fix:  List each destination country in transfer_destinations.
+FIX 10 issues
+```
+
+Per-system `consumer_count_estimate` values are summed per category in the JSON (`total_consumers`), so one person in two systems is counted twice; treat it as an upper bound.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (`PASS`) |
+| 1 | Findings to act on (`FIX n issues`) |
+| 2 | Unusable input: missing file, invalid JSON, empty `{}`, wrong types (one-line message) |
+
+Samples: `assets/sample_*` exit 0, `assets/flawed_*` exit 1, `assets/malformed_*` exit 2 (`assets/contract.json` lists the runs).
 
 **Personal Information Categories Tracked:**
 
@@ -160,24 +157,24 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```
 Step 1: Determine applicability
-        → Check $25M revenue, 100K+ consumers, 50%+ PI revenue thresholds
+        → Check $25M ($26.625M CPI-adjusted from 2025) revenue, 100K+ consumers, 50%+ PI revenue thresholds
         → Review exemptions (HIPAA, GLBA, employment data)
 
 Step 2: Generate compliance profile template
-        → python scripts/ccpa_compliance_checker.py --template > profile.json
+        → python3 scripts/ccpa_compliance_checker.py --template > profile.json
         → Fill in organizational details
 
 Step 3: Run compliance assessment
-        → python scripts/ccpa_compliance_checker.py --input profile.json
+        → python3 scripts/ccpa_compliance_checker.py profile.json
 
-Step 4: Review scores and findings
+Step 4: Review failed checks
         → Address critical gaps first (opt-out link, privacy policy)
         → Plan remediation by category
 
 Step 5: Create data inventory
-        → python scripts/ccpa_data_mapper.py --template > inventory.json
+        → python3 scripts/ccpa_data_mapper.py --template > inventory.json
         → Document all PI categories collected
-        → python scripts/ccpa_data_mapper.py --input inventory.json
+        → python3 scripts/ccpa_data_mapper.py inventory.json
 
 Step 6: Develop implementation plan
         → See references/ccpa-implementation-playbook.md
@@ -200,7 +197,7 @@ Step 3: Verify consumer identity
 Step 4: Fulfill request within 45 calendar days
         → Extension: up to 45 additional days with notice
         → Search all systems using data inventory
-        → python scripts/ccpa_data_mapper.py --input inventory.json
+        → python3 scripts/ccpa_data_mapper.py inventory.json
 
 Step 5: Deliver response
         → Provide information in portable format if requested
@@ -215,11 +212,11 @@ Step 6: Monitor compliance
 
 ```
 Step 1: Review current privacy policy against requirements
-        → python scripts/ccpa_compliance_checker.py --input profile.json
-        → Check privacy_policy category score
+        → python3 scripts/ccpa_compliance_checker.py profile.json
+        → Check the privacy_policy failed checks
 
 Step 2: Update data inventory
-        → python scripts/ccpa_data_mapper.py --input inventory.json
+        → python3 scripts/ccpa_data_mapper.py inventory.json
         → Verify all PI categories are disclosed
 
 Step 3: Verify required disclosures
@@ -250,7 +247,7 @@ Step 4: Update and publish
 | Nov 3, 2020 | CPRA passed (Proposition 24) |
 | Jan 1, 2023 | CPRA amendments effective |
 | Jul 1, 2023 | CPPA enforcement of CPRA begins |
-| 2026 | Employment and B2B data exemptions status review |
+| Jan 1, 2023 | Employee and B2B data exemptions expired |
 
 ### Scope and Applicability
 
@@ -271,8 +268,8 @@ A **business** is subject to CCPA/CPRA if it:
 **Exemptions:**
 - **HIPAA-covered entities**: Health data governed by HIPAA exempt
 - **GLBA**: Financial data subject to GLBA exempt
-- **Employment data**: Employee/applicant PI (subject to review through 2026)
-- **B2B data**: Business contact PI in B2B transactions (subject to review through 2026)
+- **Employment data**: exemption expired Jan 1, 2023; employee/applicant PI is in scope
+- **B2B data**: exemption expired Jan 1, 2023; business-contact PI is in scope
 - **FCRA**: Data subject to Fair Credit Reporting Act
 
 ### Consumer Rights
@@ -393,7 +390,7 @@ SPI categories requiring enhanced protections under CPRA §1798.140(ae):
 
 | Problem | Possible Cause | Resolution |
 |---------|---------------|------------|
-| Compliance score unexpectedly low despite privacy policy updates | Policy disclosures incomplete -- missing SPI categories, retention periods, or sale/sharing categories | Run `ccpa_compliance_checker.py --input profile.json` and review per-category scores; cross-reference privacy policy against the 17+ required disclosure elements |
+| Privacy policy checks still fail after updates | Policy disclosures incomplete -- missing SPI categories, retention periods, or sale/sharing categories | Run `ccpa_compliance_checker.py profile.json` and review the failed checks per section; cross-reference privacy policy against the 17+ required disclosure elements |
 | Data mapper flags cross-border transfers but organization operates only in US | Data inventory includes cloud services with non-US processing locations | Review data inventory entries for cloud provider data processing locations; document all sub-processor locations per service provider agreements |
 | Consumer rights requests consistently exceed 45-day response deadline | Manual fulfillment process without tracking system or unclear ownership | Implement `ccpa_data_mapper.py` to map PI across all systems; deploy request tracking with automated deadline alerts; assign per-system data stewards |
 | GPC signal detection not working | Application does not check `Sec-GPC: 1` header or `navigator.globalPrivacyControl` | Implement server-side header detection and client-side JavaScript check; test with browsers that support GPC (Firefox, Brave); log detection events |
@@ -405,7 +402,7 @@ SPI categories requiring enhanced protections under CPRA §1798.140(ae):
 
 ## Success Criteria
 
-- **Overall compliance score of 80+ on initial assessment** -- indicating foundational CCPA/CPRA controls are in place, with per-category scores identifying targeted remediation areas
+- **Checker exits 0 (no failed checks)** -- every critical and high control answered and passing, with section pass counts showing where gaps remain
 - **All consumer rights requests fulfilled within 45 calendar days** -- with 10-business-day acknowledgment, tracked through a request management system with automated deadline alerts
 - **Privacy policy updated at least annually** -- with documented reviews quarterly, disclosing all 11 PI categories collected, sources, purposes, third-party sharing, and all seven consumer rights
 - **GPC signal honored automatically** -- detected via `Sec-GPC: 1` header and `navigator.globalPrivacyControl`, applied to both sale and sharing of PI, with no re-authentication required
@@ -434,7 +431,7 @@ SPI categories requiring enhanced protections under CPRA §1798.140(ae):
 - Automated decision-making technology (ADMT) compliance under CPRA regulations effective January 2027 -- monitor CPPA rulemaking for final requirements
 
 **Important Notes:**
-- CPPA enforcement is escalating significantly in 2025-2026, with fines exceeding $1.3M in individual cases and joint multi-state enforcement sweeps targeting GPC non-compliance
+- Opt-out preference signals (GPC) are an enforcement focus for California regulators; check the CPPA and Attorney General enforcement pages for current actions and penalty amounts before relying on any figure
 - New CPRA regulations effective January 1, 2026 add risk assessment, cybersecurity audit, and updated compliance requirements -- plan implementation accordingly
 
 ---
@@ -452,28 +449,10 @@ SPI categories requiring enhanced protections under CPRA §1798.140(ae):
 
 ## Tool Reference
 
-### ccpa_compliance_checker.py
-
-Evaluates organizational readiness against all CCPA/CPRA requirements across 8 assessment categories.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--input <file>` | Yes (unless `--template`) | Path to JSON company profile for assessment |
-| `--template` | No | Generate blank input template to stdout |
-| `--json` | No | Output results in JSON format for automation |
-| `--output <file>` | No | Export report to specified file path |
-
-**Output:** Overall compliance score (0-100), per-category scores with pass/fail/partial status, prioritized findings with regulatory references, and remediation recommendations.
-
-### ccpa_data_mapper.py
-
-Maps personal information categories, tracks data flows, and generates data inventory reports.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--input <file>` | Yes (unless `--template`) | Path to JSON data inventory for mapping |
-| `--template` | No | Generate blank inventory template to stdout |
-| `--output <file>` | No | Export mapping report to specified file path |
-| `--flow-diagram` | No | Generate text-based data flow diagram showing collection, use, sharing, and selling paths |
-
-**Output:** PI category mapping across all 11 CCPA categories, SPI identification, data flow analysis (sources, purposes, recipients), cross-border transfer flags, and data retention gap detection.
+| Flag | Applies to | Description |
+|------|-----------|-------------|
+| `<file>` or `--input <file>` | both | JSON profile (checker) or inventory (mapper); required unless `--template` |
+| `--template` | both | Print a blank input file |
+| `--format text\|json` (`--json`) | both | Output format, text by default |
+| `--output <file>` | both | Write the report to a file (verdict line still printed) |
+| `--flow-diagram` | mapper | Text data flow diagram instead of the report |

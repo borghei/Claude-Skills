@@ -193,15 +193,14 @@ def scan_text(text: str, path: str, cat: dict, js: bool = False, line0: int = 1,
 
 def main(argv: Optional[List[str]] = None) -> int:
     p = argparse.ArgumentParser(description="Run the declaration-level interface rules over stylesheets.")
-    p.add_argument("--input", nargs="+", required=True, help="CSS/SCSS files")
+    R.add_inputs(p, what="CSS/SCSS file(s)")
     p.add_argument("--format", choices=("text", "json"), default="text", help="Output format")
     args = p.parse_args(argv)
     try:
         cat = R.load_catalog()
         findings: List[dict] = []
-        for path in args.input:
-            with open(path, encoding="utf-8-sig") as fh:
-                text = fh.read()
+        for path in R.inputs(args, p):
+            text = R.read_usable(path)
             found, ctx = scan_text(text, path, cat)
             findings += found + R.file_level(ctx, path, cat)
     except (OSError, UnicodeDecodeError, ValueError) as exc:

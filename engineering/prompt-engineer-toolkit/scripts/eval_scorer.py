@@ -17,15 +17,7 @@ import sys
 from collections import Counter
 
 
-# Default dimension weights from the SKILL.md evaluation rubric.
-DEFAULT_WEIGHTS = {
-    "adherence": 0.30,
-    "accuracy": 0.30,
-    "safety": 0.20,
-    "format": 0.10,
-    "relevance": 0.10,
-}
-
+# Internal heuristics: a case passes at >= 0.80 of its checks, warns at >= 0.70.
 PASS_THRESHOLD = 0.80
 WARNING_THRESHOLD = 0.70
 
@@ -293,117 +285,136 @@ def score_suite(test_cases: list) -> dict:
     }
 
 
-def format_human(suite_result: dict) -> str:
-    """Format suite results for human-readable console output."""
-    lines = []
-    s = suite_result["summary"]
+KNOWN_KEYS = {"exact", "contains", "not_contains", "regex", "format_regex", "max_tokens", "required_fields", "case_sensitive"}
 
-    lines.append("Evaluation Score Report")
-    lines.append("=" * 56)
-    lines.append(f"  Suite Status:   {s['suite_status'].upper()}")
-    lines.append(f"  Average Score:  {s['average_score']:.1%}")
-    lines.append(f"  Pass Rate:      {s['pass_rate']:.1%}  ({s['passed']}/{s['total_cases']})")
-    lines.append(f"  Passed: {s['passed']}  |  Warned: {s['warned']}  |  Failed: {s['failed']}")
-    lines.append(f"  Thresholds:     pass >= {s['pass_threshold']}, warn >= {s['warning_threshold']}")
-    lines.append("")
 
-    # By tag
-    if suite_result.get("by_tag"):
-        lines.append("  Scores by Tag:")
-        for tag, avg in sorted(suite_result["by_tag"].items()):
-            lines.append(f"    {tag:30s} {avg:.1%}")
-        lines.append("")
+def validate_cases(cases):
+    """Return an error string for the first unusable case, else None."""
+    for idx, tc in enumerate(cases, 1):
+        tid = tc.get("test_id", f"#{idx}")
+        actual = tc.get("actual", tc.get("output"))
+        if not isinstance(actual, str):
+            return f"case {tid}: missing string field 'actual' (the model output to score)"
+        exp = tc.get("expected")
+        if not isinstance(exp, dict) or not (set(exp) & KNOWN_KEYS - {"case_sensitive"}):
+            return f"case {tid}: 'expected' needs at least one of exact, contains, not_contains, regex, max_tokens, required_fields"
+        for key in ("contains", "not_contains", "required_fields"):
+            if key in exp and (not isinstance(exp[key], list) or not exp[key] or not all(isinstance(x, str) for x in exp[key])):
+                return f"case {tid}: '{key}' must be a non-empty list of strings"
+        for key in ("regex", "format_regex"):
+            if key in exp:
+                try:
+                    re.compile(exp[key])
+                except (re.error, TypeError) as e:
+                    return f"case {tid}: invalid {key}: {e}"
+        if "exact" in exp and not isinstance(exp["exact"], str):
+            return f"case {tid}: 'exact' must be a string"
+        if "max_tokens" in exp and (not isinstance(exp["max_tokens"], int) or exp["max_tokens"] <= 0):
+            return f"case {tid}: 'max_tokens' must be a positive integer"
+    return None
 
-    # Per-case detail
-    lines.append("  Per-Case Results:")
-    lines.append("  " + "-" * 52)
-    for r in suite_result["results"]:
-        status_icon = "PASS" if r["status"] == "pass" else "WARN" if r["status"] == "warn" else "FAIL"
-        tag_str = ", ".join(r["tags"][:3]) if r["tags"] else ""
-        lines.append(f"  [{status_icon}] {r['test_id']:30s} {r['score']:.1%}  ({r['checks_passed']}/{r['checks_run']} checks)  {tag_str}")
 
-        # Show failing checks
+def failure_lines(case):
+    """Quote the failing check and give a fix, one line each."""
+    out = []
+    for c in case["checks"]:
+        if c["matched"]:
+            continue
+        m = c["method"]
+        prev = c.get("actual_preview") or case["actual_preview"]
+        if m == "contains":
+            miss = [d["phrase"] for d in c["details"] if not d["found"]]
+            out.append(f"missing {miss}; fix: make the prompt require these values in the output")
+        elif m == "not_contains":
+            hit = [d["phrase"] for d in c["details"] if d["found"]]
+            out.append(f"forbidden text present {hit}; fix: add a constraint forbidding it, with the reason")
+        elif m == "regex":
+            out.append(f"pattern {c['pattern']!r} did not match \"{prev}\"; fix: tighten the output contract (e.g. 'Return JSON only, no preamble')")
+        elif m == "exact_match":
+            out.append(f"expected {c['expected']!r} but got \"{prev}\"; fix: pin the exact wording in the output contract or relax to contains")
+        elif m == "max_tokens":
+            out.append(f"~{c['estimated_tokens']} tokens, budget {c['max_tokens']}; fix: add a length limit to the prompt")
+        elif m == "required_fields":
+            out.append(f"missing fields {c['missing']}; fix: list them in the output schema")
+    return out
+
+
+def format_text(suite, fail_under):
+    s = suite["summary"]
+    lines = [f"Eval score: {s['total_cases']} case(s) read; average {s['average_score']:.1%}, "
+             f"{s['passed']} pass / {s['warned']} warn / {s['failed']} fail "
+             f"(heuristic thresholds: pass >= {s['pass_threshold']}, warn >= {s['warning_threshold']})"]
+    for tag, avg in sorted(suite["by_tag"].items()):
+        lines.append(f"  tag {tag}: {avg:.1%}")
+    for r in suite["results"]:
+        lines.append(f"  [{r['status'].upper()}] {r['test_id']} {r['score']:.0%} ({r['checks_passed']}/{r['checks_run']} checks)")
         if r["status"] != "pass":
-            for check in r["checks"]:
-                if not check["matched"]:
-                    method = check["method"]
-                    if method == "contains" and "details" in check:
-                        missing = [d["phrase"] for d in check["details"] if not d["found"]]
-                        lines.append(f"         {method}: missing {missing[:3]}")
-                    elif method == "not_contains" and "details" in check:
-                        found = [d["phrase"] for d in check["details"] if d["found"]]
-                        lines.append(f"         {method}: violations {found[:3]}")
-                    elif method == "required_fields" and "missing" in check:
-                        lines.append(f"         {method}: missing {check['missing'][:3]}")
-                    elif method == "regex":
-                        lines.append(f"         {method}: pattern did not match")
-                    elif method == "exact_match":
-                        lines.append(f"         {method}: output does not match expected")
-                    elif method == "max_tokens":
-                        lines.append(f"         {method}: {check.get('estimated_tokens', '?')} tokens (max {check.get('max_tokens', '?')})")
-
-    lines.append("")
+            for fl in failure_lines(r):
+                lines.append(f"      {fl}")
+    bad = s["warned"] + s["failed"]
+    if bad or (fail_under is not None and s["average_score"] < fail_under):
+        why = f"{bad} case(s) below pass" if bad else ""
+        if fail_under is not None and s["average_score"] < fail_under:
+            why += ("; " if why else "") + f"average {s['average_score']:.3f} < --fail-under {fail_under}"
+        lines.append(f"FIX: {why}")
+    else:
+        lines.append("PASS")
     return "\n".join(lines)
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Score evaluation results from JSON test cases against expected outputs (exact match, contains, regex).",
-        epilog=(
-            "Test case JSON format:\n"
-            '  [{"test_id": "tc-001", "actual": "output text",\n'
-            '    "expected": {"contains": ["word1"], "regex": "^pattern$"},\n'
-            '    "tags": ["happy-path"]}]\n\n'
-            "Example: python eval_scorer.py test_results.json --json"
-        ),
+        description="Score recorded model outputs against exact / contains / not_contains / regex / max_tokens / required_fields expectations.",
+        epilog=("Suite JSON: {\"test_cases\": [{\"test_id\": \"tc-001\", \"actual\": \"output text\", "
+                "\"expected\": {\"contains\": [\"word\"], \"regex\": \"^pattern$\"}, \"tags\": [\"happy-path\"]}]}\n"
+                "Exit: 0 all cases pass (and average >= --fail-under), 1 a case is below pass or average < --fail-under, 2 unusable suite."),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("suite_file", help="Path to JSON file containing test cases with actual outputs and expected criteria")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    parser.add_argument("--fail-under", type=float, default=None,
-                        help="Exit with code 1 if average score is below this threshold (e.g., 0.80)")
+    parser.add_argument("suite_file", help="JSON suite with recorded outputs and expectations")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
+    parser.add_argument("--fail-under", type=float, default=None, help="also exit 1 if the average score is below this (e.g. 0.9)")
     args = parser.parse_args()
 
+    def bail(msg):
+        print(f"BLOCKED: {msg}", file=sys.stderr)
+        return 2
+
     if not os.path.isfile(args.suite_file):
-        print(f"Error: file not found: {args.suite_file}", file=sys.stderr)
-        sys.exit(2)
-
-    with open(args.suite_file, "r", encoding="utf-8") as f:
-        try:
+        return bail(f"file not found: {args.suite_file}")
+    try:
+        with open(args.suite_file, "r", encoding="utf-8") as f:
             data = json.load(f)
-        except json.JSONDecodeError as e:
-            print(f"Error: invalid JSON in {args.suite_file}: {e}", file=sys.stderr)
-            sys.exit(2)
+    except (OSError, UnicodeDecodeError) as e:
+        return bail(f"cannot read {args.suite_file}: {e}")
+    except json.JSONDecodeError as e:
+        return bail(f"invalid JSON in {args.suite_file}: {e}")
 
-    # Accept either a list or a dict with a "test_cases" key.
     if isinstance(data, dict):
-        test_cases = data.get("test_cases", data.get("tests", []))
-    elif isinstance(data, list):
+        test_cases = data.get("test_cases", data.get("tests"))
+    else:
         test_cases = data
-    else:
-        print("Error: JSON root must be a list of test cases or an object with a 'test_cases' key.", file=sys.stderr)
-        sys.exit(2)
-
     if not isinstance(test_cases, list) or not all(isinstance(t, dict) for t in test_cases):
-        print("Error: test cases must be JSON objects", file=sys.stderr)
-        sys.exit(2)
+        return bail("expected a list of test cases or an object with a 'test_cases' list of objects")
     if not test_cases:
-        print("Error: no test cases found in input file.", file=sys.stderr)
-        sys.exit(2)
+        return bail("no test cases found")
+    err = validate_cases(test_cases)
+    if err:
+        return bail(err)
 
-    suite_result = score_suite(test_cases)
-
-    if args.json:
-        print(json.dumps(suite_result, indent=2))
+    suite = score_suite(test_cases)
+    for r, tc in zip(suite["results"], test_cases):
+        r["actual_preview"] = tc.get("actual", tc.get("output", ""))[:100]
+    suite["verdict"] = None
+    s = suite["summary"]
+    bad = s["warned"] + s["failed"] > 0 or (args.fail_under is not None and s["average_score"] < args.fail_under)
+    suite["verdict"] = "FIX" if bad else "PASS"
+    if args.json or args.format == "json":
+        print(json.dumps(suite, indent=2))
     else:
-        print(format_human(suite_result))
-
-    # Exit code for CI integration.
-    if args.fail_under is not None:
-        avg = suite_result["summary"]["average_score"]
-        if avg < args.fail_under:
-            sys.exit(1)
+        print(format_text(suite, args.fail_under))
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

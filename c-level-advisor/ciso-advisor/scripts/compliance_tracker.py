@@ -1,309 +1,144 @@
 #!/usr/bin/env python3
-"""
-Compliance Framework Tracker - Track progress across compliance certifications.
+"""Compliance readiness tracker: implemented vs total controls per framework domain.
 
-Monitors SOC 2, ISO 27001, HIPAA, GDPR, and other framework readiness.
-Calculates gap analysis, effort estimates, and produces audit-ready status reports.
+Exit codes: 0 every reported domain >= 80% implemented, 1 gaps, 2 unusable input.
+Default control counts are tracking-checklist sizes (internal heuristic; ISO 27001:2022
+Annex A has 93 controls in 37/8/14/34). Override any domain with "total" in the input.
+The 80% line and controls-per-month are internal planning heuristics.
 """
-
 import argparse
 import json
 import sys
-from datetime import datetime, timedelta
 
-
-FRAMEWORKS = {
-    "soc2_type1": {
-        "name": "SOC 2 Type I",
-        "domains": {
-            "security": {"controls": 25, "description": "Security trust service criteria"},
-            "availability": {"controls": 8, "description": "System availability commitments"},
-            "processing_integrity": {"controls": 6, "description": "Processing accuracy and completeness"},
-            "confidentiality": {"controls": 7, "description": "Confidential information protection"},
-            "privacy": {"controls": 12, "description": "Personal information handling"},
-        },
-        "typical_timeline_months": 4,
-        "typical_cost_range": "$50K-$100K",
-        "prerequisite": None,
-    },
-    "soc2_type2": {
-        "name": "SOC 2 Type II",
-        "domains": {
-            "security": {"controls": 25},
-            "availability": {"controls": 8},
-            "processing_integrity": {"controls": 6},
-            "confidentiality": {"controls": 7},
-            "privacy": {"controls": 12},
-        },
-        "typical_timeline_months": 9,
-        "typical_cost_range": "$80K-$150K",
-        "prerequisite": "soc2_type1",
-    },
-    "iso27001": {
-        "name": "ISO 27001",
-        "domains": {
-            "organizational": {"controls": 37, "description": "Organizational controls (Annex A.5-A.8)"},
-            "people": {"controls": 8, "description": "People controls"},
-            "physical": {"controls": 14, "description": "Physical controls"},
-            "technological": {"controls": 34, "description": "Technological controls"},
-        },
-        "typical_timeline_months": 12,
-        "typical_cost_range": "$100K-$200K",
-        "prerequisite": None,
-    },
-    "hipaa": {
-        "name": "HIPAA",
-        "domains": {
-            "administrative": {"controls": 18, "description": "Administrative safeguards"},
-            "physical": {"controls": 10, "description": "Physical safeguards"},
-            "technical": {"controls": 12, "description": "Technical safeguards"},
-            "breach_notification": {"controls": 5, "description": "Breach notification requirements"},
-        },
-        "typical_timeline_months": 8,
-        "typical_cost_range": "$80K-$200K",
-        "prerequisite": None,
-    },
-    "gdpr": {
-        "name": "GDPR",
-        "domains": {
-            "lawful_basis": {"controls": 6, "description": "Lawful basis for processing"},
-            "data_rights": {"controls": 8, "description": "Data subject rights"},
-            "data_protection": {"controls": 10, "description": "Data protection measures"},
-            "accountability": {"controls": 7, "description": "Documentation and accountability"},
-            "transfers": {"controls": 4, "description": "International data transfers"},
-        },
-        "typical_timeline_months": 5,
-        "typical_cost_range": "$30K-$80K",
-        "prerequisite": None,
-    },
+FW = {
+    "soc2_type1": ("SOC 2 Type I", {"security": 25, "availability": 8, "processing_integrity": 6, "confidentiality": 7, "privacy": 12}),
+    "soc2_type2": ("SOC 2 Type II", {"security": 25, "availability": 8, "processing_integrity": 6, "confidentiality": 7, "privacy": 12}),
+    "iso27001": ("ISO 27001:2022", {"organizational": 37, "people": 8, "physical": 14, "technological": 34}),
+    "hipaa": ("HIPAA", {"administrative": 18, "physical": 10, "technical": 12, "breach_notification": 5}),
+    "gdpr": ("GDPR", {"lawful_basis": 6, "data_rights": 8, "data_protection": 10, "accountability": 7, "transfers": 4}),
 }
+READY = 80.0
 
 
-def assess_compliance(data: dict) -> dict:
-    """Assess compliance readiness across frameworks."""
-    target_frameworks = data.get("target_frameworks", ["soc2_type1"])
-    control_status = data.get("control_status", {})
+class Bad(Exception):
+    pass
 
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "company": data.get("company", "Company"),
-        "frameworks_assessed": [],
-        "overall_readiness_pct": 0,
-        "framework_details": {},
-        "gap_analysis": [],
-        "overlap_savings": {},
-        "roadmap": [],
-        "effort_estimate": {},
-    }
 
-    total_controls = 0
-    total_implemented = 0
+def ok(v):
+    return isinstance(v, int) and not isinstance(v, bool) and v >= 0
 
-    for fw_key in target_frameworks:
-        fw_config = FRAMEWORKS.get(fw_key)
-        if not fw_config:
+
+def load(path):
+    try:
+        text = open(path, encoding="utf-8").read()
+    except (OSError, UnicodeDecodeError) as e:
+        raise Bad(f"cannot read {path}: {e}")
+    if not text.strip():
+        raise Bad(f"{path} is empty")
+    try:
+        d = json.loads(text)
+    except ValueError as e:
+        raise Bad(f"{path} is not valid JSON: {e}")
+    if not isinstance(d, dict) or not isinstance(d.get("control_status"), dict) or not d["control_status"]:
+        raise Bad('expected {"control_status": {"soc2_type1": {"security": {"implemented": 18, "in_progress": 4}}}}')
+    return d
+
+
+def assess(d, targets, per_month):
+    targets = targets or d.get("target_frameworks") or list(d["control_status"])
+    bad = [t for t in targets if t not in FW]
+    if bad:
+        raise Bad("unknown framework(s): " + ", ".join(bad) + "; known: " + ", ".join(FW))
+    fws, findings, unread = {}, [], []
+    for key in targets:
+        name, dom = FW[key]
+        st = d["control_status"].get(key)
+        if not isinstance(st, dict):
+            unread.append(f"{key}: no status reported (not scored)")
             continue
-
-        results["frameworks_assessed"].append(fw_config["name"])
-        fw_status = control_status.get(fw_key, {})
-
-        fw_total = 0
-        fw_implemented = 0
-        domain_results = {}
-        gaps = []
-
-        for domain_key, domain_config in fw_config["domains"].items():
-            domain_total = domain_config["controls"]
-            domain_done = fw_status.get(domain_key, {}).get("implemented", 0)
-            domain_in_progress = fw_status.get(domain_key, {}).get("in_progress", 0)
-            domain_pct = (domain_done / domain_total * 100) if domain_total > 0 else 0
-
-            fw_total += domain_total
-            fw_implemented += domain_done
-            total_controls += domain_total
-            total_implemented += domain_done
-
-            domain_results[domain_key] = {
-                "total": domain_total,
-                "implemented": domain_done,
-                "in_progress": domain_in_progress,
-                "gap": domain_total - domain_done - domain_in_progress,
-                "readiness_pct": round(domain_pct, 1),
-                "status": "Complete" if domain_pct >= 100 else "Near Complete" if domain_pct >= 80 else "In Progress" if domain_pct >= 40 else "Early Stage",
-            }
-
-            if domain_pct < 80:
-                gaps.append({
-                    "framework": fw_config["name"],
-                    "domain": domain_key,
-                    "gap_count": domain_total - domain_done - domain_in_progress,
-                    "readiness_pct": round(domain_pct, 1),
-                    "description": domain_config.get("description", ""),
-                })
-
-        fw_readiness = (fw_implemented / fw_total * 100) if fw_total > 0 else 0
-
-        results["framework_details"][fw_key] = {
-            "name": fw_config["name"],
-            "total_controls": fw_total,
-            "implemented": fw_implemented,
-            "readiness_pct": round(fw_readiness, 1),
-            "typical_timeline": fw_config["typical_timeline_months"],
-            "typical_cost": fw_config["typical_cost_range"],
-            "prerequisite": fw_config.get("prerequisite"),
-            "domains": domain_results,
-            "audit_ready": fw_readiness >= 90,
-        }
-
-        results["gap_analysis"].extend(gaps)
-
-    results["overall_readiness_pct"] = round(total_implemented / total_controls * 100, 1) if total_controls > 0 else 0
-
-    # Calculate framework overlaps
-    if len(target_frameworks) > 1:
-        overlap_controls = min(25, total_controls * 0.3)  # ~30% overlap typical
-        results["overlap_savings"] = {
-            "shared_controls_estimate": round(overlap_controls),
-            "effort_reduction_pct": 30,
-            "note": "SOC 2 + ISO 27001 share ~70% of controls. Do SOC 2 first, extend to ISO 27001 with ~30% incremental effort.",
-        }
-
-    # Roadmap
-    sorted_gaps = sorted(results["gap_analysis"], key=lambda x: x["gap_count"], reverse=True)
-    month = 1
-    for gap in sorted_gaps:
-        effort_months = max(1, gap["gap_count"] // 5)
-        results["roadmap"].append({
-            "start_month": month,
-            "end_month": month + effort_months,
-            "framework": gap["framework"],
-            "domain": gap["domain"],
-            "controls_to_implement": gap["gap_count"],
-            "description": gap["description"],
-        })
-        month += effort_months
-
-    # Effort estimate
-    results["effort_estimate"] = {
-        "total_gaps": sum(g["gap_count"] for g in results["gap_analysis"]),
-        "estimated_months": month,
-        "estimated_fte_months": round(month * 1.5, 1),
-        "recommended_approach": "Internal + consultant" if month > 6 else "Internal team",
-    }
-
-    return results
+        drows, impl_t, tot_t = {}, 0, 0
+        for dk, default in dom.items():
+            e = st.get(dk)
+            if e is None:
+                unread.append(f"{key}/{dk}: not reported (not scored)")
+                continue
+            if not isinstance(e, dict):
+                raise Bad(f"{key}/{dk}: expected an object with implemented and in_progress")
+            total = e.get("total", default)
+            impl, prog = e.get("implemented"), e.get("in_progress", 0)
+            if not (ok(total) and total > 0 and ok(impl) and ok(prog)):
+                raise Bad(f"{key}/{dk}: implemented, in_progress and total must be non-negative integers (total > 0)")
+            if impl + prog > total:
+                raise Bad(f"{key}/{dk}: implemented {impl} + in_progress {prog} exceeds total {total}")
+            pct = impl / total * 100
+            gap = total - impl - prog
+            drows[dk] = {"total": total, "implemented": impl, "in_progress": prog, "not_started": gap, "pct": round(pct, 1)}
+            impl_t += impl
+            tot_t += total
+            if pct < READY:
+                left = total - impl
+                findings.append({"framework": name, "domain": dk, "remaining": left,
+                                 "evidence": f"{name}/{dk}: {impl}/{total} implemented ({pct:.0f}%, threshold {READY:.0f}%), {prog} in progress, {gap} not started",
+                                 "fix": f"Implement {left} more {dk} controls; at {per_month}/month that is about {-(-left // per_month)} month(s). Start with the {gap} not started." if gap else f"Close the {prog} in-progress {dk} controls."})
+        if not drows:
+            continue
+        r = impl_t / tot_t * 100
+        fws[key] = {"name": name, "implemented": impl_t, "total": tot_t, "pct": round(r, 1), "audit_ready": r >= 90, "domains": drows}
+    if not fws:
+        raise Bad("none of the target frameworks has any reported status")
+    findings.sort(key=lambda f: -f["remaining"])
+    return {"read": {"frameworks_scored": len(fws), "not_scored": unread, "controls_per_month_assumption": per_month},
+            "frameworks": fws, "findings": findings,
+            "overlap_note": "Heuristic: SOC 2 and ISO 27001 share much of their control evidence; extend one into the other instead of starting over. No percentage is claimed." if len(fws) > 1 else None}
 
 
-def format_text(results: dict) -> str:
-    """Format as human-readable report."""
-    lines = [
-        "=" * 70,
-        "COMPLIANCE FRAMEWORK TRACKER",
-        "=" * 70,
-        f"Company: {results['company']}",
-        f"Date: {results['timestamp'][:10]}",
-        f"Frameworks: {', '.join(results['frameworks_assessed'])}",
-        f"Overall Readiness: {results['overall_readiness_pct']:.0f}%",
-        "",
-    ]
-
-    for fw_key, fw in results["framework_details"].items():
-        audit_icon = "[READY]" if fw["audit_ready"] else "[NOT READY]"
-        lines.extend([
-            f"{fw['name']} {audit_icon}",
-            f"  Readiness: {fw['readiness_pct']:.0f}% ({fw['implemented']}/{fw['total_controls']} controls)",
-            f"  Timeline: {fw['typical_timeline']} months  |  Cost: {fw['typical_cost']}",
-        ])
-        if fw.get("prerequisite"):
-            lines.append(f"  Prerequisite: {FRAMEWORKS.get(fw['prerequisite'], {}).get('name', fw['prerequisite'])}")
-
-        for domain, d in fw["domains"].items():
-            bar_len = int(d["readiness_pct"] / 5)
-            bar = "#" * bar_len + "." * (20 - bar_len)
-            lines.append(f"    {domain:<22} [{bar}] {d['readiness_pct']:>5.0f}% ({d['implemented']}/{d['total']})")
-        lines.append("")
-
-    if results["gap_analysis"]:
-        lines.extend(["GAP ANALYSIS:"])
-        for gap in results["gap_analysis"][:8]:
-            lines.append(f"  {gap['framework']}/{gap['domain']}: {gap['gap_count']} controls remaining ({gap['readiness_pct']:.0f}% done)")
-        lines.append("")
-
-    if results["overlap_savings"]:
-        os = results["overlap_savings"]
-        lines.extend([
-            "FRAMEWORK OVERLAP:",
-            f"  {os['note']}",
-            f"  Estimated shared controls: ~{os['shared_controls_estimate']}",
-            "",
-        ])
-
-    ee = results["effort_estimate"]
-    lines.extend([
-        "EFFORT ESTIMATE:",
-        f"  Controls to implement: {ee['total_gaps']}",
-        f"  Estimated timeline: {ee['estimated_months']} months",
-        f"  FTE-months: {ee['estimated_fte_months']}",
-        f"  Approach: {ee['recommended_approach']}",
-        "",
-        "=" * 70,
-    ])
-
-    return "\n".join(lines)
-
-
-def main():
-    parser = argparse.ArgumentParser(description="Track compliance framework readiness")
-    parser.add_argument("--input", "-i", help="JSON file with compliance data")
-    parser.add_argument("--frameworks", "-f", nargs="*", default=["soc2_type1"], help="Target frameworks (default: soc2_type1)")
-    parser.add_argument("--list-frameworks", action="store_true", help="List available frameworks")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    if args.list_frameworks:
-        print("Available frameworks:")
-        for key, fw in FRAMEWORKS.items():
-            prereq = f" (requires: {fw['prerequisite']})" if fw.get("prerequisite") else ""
-            print(f"  {key}: {fw['name']} - {fw['typical_timeline_months']} months, {fw['typical_cost_range']}{prereq}")
-        return
-
-    if args.input:
-        with open(args.input) as f:
-            data = json.load(f)
+def render(r):
+    out = ["# Compliance readiness", "", f"Read: {r['read']['frameworks_scored']} framework(s)"]
+    out += ["  not scored: " + s for s in r["read"]["not_scored"]]
+    for fw in r["frameworks"].values():
+        out += ["", f"## {fw['name']}: {fw['pct']}% ({fw['implemented']}/{fw['total']}), " + ("audit-ready (>= 90%)" if fw["audit_ready"] else "not audit-ready (needs >= 90%, heuristic)"),
+                "", "| Domain | Done | In progress | Not started | % |", "|---|---|---|---|---|"]
+        for k, d in fw["domains"].items():
+            out.append(f"| {k} | {d['implemented']}/{d['total']} | {d['in_progress']} | {d['not_started']} | {d['pct']}% |")
+    if r["overlap_note"]:
+        out += ["", r["overlap_note"]]
+    f = r["findings"]
+    if f:
+        out += ["", "## Findings"] + [f"- {x['evidence']}. Fix: {x['fix']}" for x in f]
+        out += ["", "## Next actions"] + [f"{i}. {x['fix']}" for i, x in enumerate(f[:3], 1)]
+        out += ["", f"FIX {len(f)} domain(s) below {READY:.0f}%"]
     else:
-        data = {
-            "company": "SaaSCo",
-            "target_frameworks": args.frameworks,
-            "control_status": {
-                "soc2_type1": {
-                    "security": {"implemented": 18, "in_progress": 4},
-                    "availability": {"implemented": 5, "in_progress": 2},
-                    "processing_integrity": {"implemented": 3, "in_progress": 1},
-                    "confidentiality": {"implemented": 4, "in_progress": 2},
-                    "privacy": {"implemented": 6, "in_progress": 3},
-                },
-                "iso27001": {
-                    "organizational": {"implemented": 20, "in_progress": 8},
-                    "people": {"implemented": 5, "in_progress": 2},
-                    "physical": {"implemented": 8, "in_progress": 3},
-                    "technological": {"implemented": 22, "in_progress": 6},
-                },
-                "gdpr": {
-                    "lawful_basis": {"implemented": 4, "in_progress": 1},
-                    "data_rights": {"implemented": 5, "in_progress": 2},
-                    "data_protection": {"implemented": 7, "in_progress": 2},
-                    "accountability": {"implemented": 3, "in_progress": 2},
-                    "transfers": {"implemented": 2, "in_progress": 1},
-                },
-            },
-        }
+        out += ["", f"PASS: every reported domain is at or above {READY:.0f}%"]
+    return "\n".join(out)
 
-    results = assess_compliance(data)
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Track compliance readiness from a JSON file of implemented/in-progress control counts.")
+    ap.add_argument("input_pos", nargs="?", help="JSON file (same as --input)")
+    ap.add_argument("--input", "-i", help="JSON file with control_status")
+    ap.add_argument("--frameworks", "-f", nargs="*", help="limit to these frameworks (default: target_frameworks in the file, else all reported)")
+    ap.add_argument("--controls-per-month", type=int, default=5, help="planning assumption for the time-to-close estimate (default 5)")
+    ap.add_argument("--list-frameworks", action="store_true")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    a = ap.parse_args(argv)
+    if a.list_frameworks:
+        for k, (n, dom) in FW.items():
+            print(f"{k}: {n} ({sum(dom.values())} tracked controls: " + ", ".join(f"{d} {c}" for d, c in dom.items()) + ")")
+        return 0
+    path = a.input or a.input_pos
+    try:
+        if not path:
+            raise Bad("no input file given (use --input FILE)")
+        if a.controls_per_month < 1:
+            raise Bad("--controls-per-month must be at least 1")
+        r = assess(load(path), a.frameworks, a.controls_per_month)
+    except Bad as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else render(r))
+    return 1 if r["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

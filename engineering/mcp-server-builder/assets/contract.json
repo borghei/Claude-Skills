@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/openapi_converter.py",
+      "args": [
+        "assets/sample_openapi.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/openapi_converter.py",
+      "args": [
+        "assets/sample_openapi.json",
+        "--filter",
+        "PATCH"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/openapi_converter.py",
+      "args": [
+        "assets/malformed_openapi.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/openapi_converter.py",
+      "args": [
+        "assets/sample_openapi.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/tool_linter.py",
+      "args": [
+        "assets/sound_tools.json",
+        "--strict"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/tool_linter.py",
+      "args": [
+        "assets/flawed_tools.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/tool_linter.py",
+      "args": [
+        "assets/malformed_tools.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/tool_linter.py",
+      "args": [
+        "assets/flawed_tools.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/tool_schema_linter.py",
+      "args": [
+        "assets/sound_tools.json",
+        "--strict"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/tool_schema_linter.py",
+      "args": [
+        "assets/flawed_tools.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/tool_schema_linter.py",
+      "args": [
+        "assets/malformed_tools.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/tool_schema_linter.py",
+      "args": [
+        "assets/flawed_tools.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/server_scaffolder.py",
+      "args": [
+        "assets/sound_tools.json",
+        "--lang",
+        "python",
+        "--output",
+        "out-py"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/server_scaffolder.py",
+      "args": [
+        "assets/sound_tools.json",
+        "--dry-run"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/server_scaffolder.py",
+      "args": [
+        "assets/malformed_tools.json",
+        "--dry-run"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/server_scaffolder.py",
+      "args": [
+        "assets/sound_tools.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/server_scaffolder.py",
+      "args": [
+        "assets/sound_tools.json",
+        "--dry-run",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    }
+  ]
+}

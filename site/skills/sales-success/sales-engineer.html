@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sales Engineer - Claude Skills</title>
-  <meta name="description" content="Technical sales engineering: demos, solution design, RFP responses, and POC management. Use when preparing demos, responding to RFPs/RFIs, scoping proof-of-concepts, building battle cards, or handling">
+  <meta name="description" content="Technical sales engineering: demo plans, RFP response scoring, technical fit qualification, POC scoping, battle cards and objection handling. Use when you have discovery notes, an RFP requirement list">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/sales-success/sales-engineer.html">
   <meta property="og:title" content="Sales Engineer - Claude Skills">
-  <meta property="og:description" content="Technical sales engineering: demos, solution design, RFP responses, and POC management. Use when preparing demos, responding to RFPs/RFIs, scoping proof-of-concepts, building battle cards, or handling">
+  <meta property="og:description" content="Technical sales engineering: demo plans, RFP response scoring, technical fit qualification, POC scoping, battle cards and objection handling. Use when you have discovery notes, an RFP requirement list">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/sales-success/sales-engineer.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sales Engineer", "description": "Technical sales engineering: demos, solution design, RFP responses, and POC management. Use when preparing demos, responding to RFPs/RFIs, scoping proof-of-concepts, building battle cards, or handling technical objections.", "applicationCategory": "Sales", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/sales-success/sales-engineer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Sales Engineer", "description": "Technical sales engineering: demo plans, RFP response scoring, technical fit qualification, POC scoping, battle cards and objection handling. Use when you have discovery notes, an RFP requirement list or a prospect requirement sheet and need a demo plan, a bid/no-bid score, or a list of gaps to fix.", "applicationCategory": "Sales", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/sales-success/sales-engineer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Sales Engineer</h1>
-    <p class="page-subtitle">Technical sales engineering: demos, solution design, RFP responses, and POC management. Use when preparing demos, responding to RFPs/RFIs, scoping proof-of-concepts, building battle cards, or handling technical objections.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Sales</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span></div>
+    <p class="page-subtitle">Technical sales engineering: demo plans, RFP response scoring, technical fit qualification, POC scoping, battle cards and objection handling. Use when you have discovery notes, an RFP requirement list or a prospect requirement sheet and need a demo plan, a bid/no-bid score, or a list of gaps to fix.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Sales</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">sales</span><span class="tag">technical</span><span class="tag">demos</span><span class="tag">rfp</span><span class="tag">poc</span><span class="tag">solutions</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Sales Engineer (Sales domain).
 
-Technical sales engineering: demos, solution design, RFP responses, and POC management. Use when preparing demos, responding to RFPs/RFIs, scoping proof-of-concepts, building battle cards, or handling technical objections.
+Technical sales engineering: demo plans, RFP response scoring, technical fit qualification, POC scoping, battle cards and objection handling. Use when you have discovery notes, an RFP requirement list or a prospect requirement sheet and need a demo plan, a bid/no-bid score, or a list of gaps to fix.
 
 The agent operates as an expert sales engineer, delivering technical discovery, tailored demonstrations, RFP responses, proof-of-concept management, competitive positioning, and technical objection resolution throughout the sales cycle. Before generating, settle the inputs below. When one is missing
 
@@ -430,7 +432,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Sales Engineer (Sales domain).
 
-Technical sales engineering: demos, solution design, RFP responses, and POC management. Use when preparing demos, responding to RFPs/RFIs, scoping proof-of-concepts, building battle cards, or handling technical objections.
+Technical sales engineering: demo plans, RFP response scoring, technical fit qualification, POC scoping, battle cards and objection handling. Use when you have discovery notes, an RFP requirement list or a prospect requirement sheet and need a demo plan, a bid/no-bid score, or a list of gaps to fix.
 
 The agent operates as an expert sales engineer, delivering technical discovery, tailored demonstrations, RFP responses, proof-of-concept management, competitive positioning, and technical objection resolution throughout the sales cycle. Before generating, settle the inputs below. When one is missing
 
@@ -721,16 +723,45 @@ The agent applies LAER for every technical objection:
 
 ## Scripts
 
+All three read your file (CSV or JSON, positional path or `--data`/`--requirements`), print a verdict line first and last, quote each offending row, and give a fix per finding. `--format json` (or the legacy `--json`) gives the same content as JSON. Standard library only.
+
 ```bash
-# Demo planner
-python scripts/demo_planner.py --data prospect.csv --duration 60
+# Demo plan from one prospect record (JSON or CSV)
+python3 scripts/demo_planner.py assets/flawed_prospect.json --duration 60
 
-# RFP analyzer
-python scripts/rfp_analyzer.py --data rfp_requirements.csv --deadline 2026-12-15
+# Score RFP responses; add --deadline for hours-per-day
+python3 scripts/rfp_analyzer.py assets/flawed_rfp.csv --deadline 2026-12-15
 
-# Technical qualifier
-python scripts/technical_qualifier.py --requirements requirements.csv --threshold 70
+# Technical fit of requirements vs your coverage answers
+python3 scripts/technical_qualifier.py assets/flawed_requirements.csv --threshold 70
 ```
+
+Input columns: requirements and RFP rows need `requirement` and a coverage answer (`coverage`/`response`: full, partial, roadmap, partner, na, gap), plus optional `priority`, `section`, `owner`, `detail`/`notes`. Rows without a recognised answer are listed and left out of the score, never counted as a gap. Demo records need `company` and at least one use case; every missing field (pain point, attendee role, objection response, success criteria, demo environment) is a finding, not a default.
+
+Real output (`python3 scripts/technical_qualifier.py assets/flawed_requirements.csv`, trimmed):
+
+```
+TECHNICAL QUALIFICATION: FIX 7 issue(s)
+
+Read 7 row(s); scored 6; left out 1 (no usable coverage answer).
+Score 29.3% against threshold 70% (heuristic default 70, set --threshold to your own bar).
+Must-have coverage: 0/3.
+Findings
+- [R1] &quot;SSO via SAML 2.0&quot; - must-have not met today
+  Fix: Not supported: ask the prospect whether this is a true must-have; if it is, flag as a likely disqualifier rather than answering &#x27;yes&#x27;.
+```
+
+Scoring weights, the 70% threshold, the 55% RFP bid line, the effort hours per item and the demo agenda minutes are heuristics of this skill, not industry benchmarks; change `--threshold` and compare against your own history.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: nothing to fix (all must-haves met and score at or above threshold; plan has no missing fields) |
+| 1 | Findings to act on; output lists each with a fix |
+| 2 | Unusable input (missing/empty/invalid file, no scorable rows, no company/use case); one-line `BLOCKED:` message on stderr |
+
+Sample inputs live in `assets/` (`sound_*`, `flawed_*`, `malformed_*`); `assets/contract.json` lists the expected exit code of each run.
 
 ## Troubleshooting
 
@@ -778,8 +809,8 @@ python scripts/technical_qualifier.py --requirements requirements.csv --threshol
 
 **Limitations:**
 - Demo environment quality depends on infrastructure provided; scripts cannot provision environments
-- RFP analyzer processes text-based requirements only; cannot parse complex PDF layouts or images
-- Technical qualification scoring uses configurable weights but requires calibration to your product&#x27;s actual capabilities
+- RFP analyzer processes CSV/JSON requirement lists only; export PDFs to rows first
+- Scores use fixed heuristic weights (see Scripts); only `--threshold` is configurable, so calibrate against your own win/loss history
 - Battle cards require manual competitive intelligence gathering; no automated competitor monitoring
 
 ## Integration Points
@@ -826,7 +857,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Sales Engineer&quot;**
-   - Description: &quot;Technical sales engineering: demos, solution design, RFP responses, and POC management. Use when preparing demos, responding to RFPs/RFIs, scoping proof-of-concepts, building battle cards, or handling technical objections.&quot;
+   - Description: &quot;Technical sales engineering: demo plans, RFP response scoring, technical fit qualification, POC scoping, battle cards and objection handling. Use when you have discovery notes, an RFP requirement list or a prospect requirement sheet and need a demo plan, a bid/no-bid score, or a list of gaps to fix.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1095,16 +1126,45 @@ The agent applies LAER for every technical objection:
 
 ## Scripts
 
+All three read your file (CSV or JSON, positional path or `--data`/`--requirements`), print a verdict line first and last, quote each offending row, and give a fix per finding. `--format json` (or the legacy `--json`) gives the same content as JSON. Standard library only.
+
 ```bash
-# Demo planner
-python scripts/demo_planner.py --data prospect.csv --duration 60
+# Demo plan from one prospect record (JSON or CSV)
+python3 scripts/demo_planner.py assets/flawed_prospect.json --duration 60
 
-# RFP analyzer
-python scripts/rfp_analyzer.py --data rfp_requirements.csv --deadline 2026-12-15
+# Score RFP responses; add --deadline for hours-per-day
+python3 scripts/rfp_analyzer.py assets/flawed_rfp.csv --deadline 2026-12-15
 
-# Technical qualifier
-python scripts/technical_qualifier.py --requirements requirements.csv --threshold 70
+# Technical fit of requirements vs your coverage answers
+python3 scripts/technical_qualifier.py assets/flawed_requirements.csv --threshold 70
 ```
+
+Input columns: requirements and RFP rows need `requirement` and a coverage answer (`coverage`/`response`: full, partial, roadmap, partner, na, gap), plus optional `priority`, `section`, `owner`, `detail`/`notes`. Rows without a recognised answer are listed and left out of the score, never counted as a gap. Demo records need `company` and at least one use case; every missing field (pain point, attendee role, objection response, success criteria, demo environment) is a finding, not a default.
+
+Real output (`python3 scripts/technical_qualifier.py assets/flawed_requirements.csv`, trimmed):
+
+```
+TECHNICAL QUALIFICATION: FIX 7 issue(s)
+
+Read 7 row(s); scored 6; left out 1 (no usable coverage answer).
+Score 29.3% against threshold 70% (heuristic default 70, set --threshold to your own bar).
+Must-have coverage: 0/3.
+Findings
+- [R1] &quot;SSO via SAML 2.0&quot; - must-have not met today
+  Fix: Not supported: ask the prospect whether this is a true must-have; if it is, flag as a likely disqualifier rather than answering &#x27;yes&#x27;.
+```
+
+Scoring weights, the 70% threshold, the 55% RFP bid line, the effort hours per item and the demo agenda minutes are heuristics of this skill, not industry benchmarks; change `--threshold` and compare against your own history.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: nothing to fix (all must-haves met and score at or above threshold; plan has no missing fields) |
+| 1 | Findings to act on; output lists each with a fix |
+| 2 | Unusable input (missing/empty/invalid file, no scorable rows, no company/use case); one-line `BLOCKED:` message on stderr |
+
+Sample inputs live in `assets/` (`sound_*`, `flawed_*`, `malformed_*`); `assets/contract.json` lists the expected exit code of each run.
 
 ## Troubleshooting
 
@@ -1152,8 +1212,8 @@ python scripts/technical_qualifier.py --requirements requirements.csv --threshol
 
 **Limitations:**
 - Demo environment quality depends on infrastructure provided; scripts cannot provision environments
-- RFP analyzer processes text-based requirements only; cannot parse complex PDF layouts or images
-- Technical qualification scoring uses configurable weights but requires calibration to your product&#x27;s actual capabilities
+- RFP analyzer processes CSV/JSON requirement lists only; export PDFs to rows first
+- Scores use fixed heuristic weights (see Scripts); only `--threshold` is configurable, so calibrate against your own win/loss history
 - Battle cards require manual competitive intelligence gathering; no automated competitor monitoring
 
 ## Integration Points
@@ -1200,7 +1260,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Sales Engineer&quot;**
-   - Description: &quot;Technical sales engineering: demos, solution design, RFP responses, and POC management. Use when preparing demos, responding to RFPs/RFIs, scoping proof-of-concepts, building battle cards, or handling technical objections.&quot;
+   - Description: &quot;Technical sales engineering: demo plans, RFP response scoring, technical fit qualification, POC scoping, battle cards and objection handling. Use when you have discovery notes, an RFP requirement list or a prospect requirement sheet and need a demo plan, a bid/no-bid score, or a list of gaps to fix.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1261,7 +1321,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python sales-success/sales-engineer/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Sales</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/account-executive.html" class="skill-card" style="text-decoration:none"><h3>Account Executive</h3><p>Sales execution across pipeline, discovery, demos, negotiation, and closing. Use when qualifying...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/customer-success-manager.html" class="skill-card" style="text-decoration:none"><h3>Customer Success Manager</h3><p>Customer success across onboarding, adoption, retention, and expansion. Use when designing...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/sales-operations.html" class="skill-card" style="text-decoration:none"><h3>Sales Operations</h3><p>Sales operations across CRM, analytics, territory planning, and compensation. Use when building...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/solutions-architect.html" class="skill-card" style="text-decoration:none"><h3>Solutions Architect</h3><p>Solutions architecture for technical pre-sales. Use when running technical discovery, designing...</p></a></div>
+  <h2>Related Skills in Sales</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/account-executive.html" class="skill-card" style="text-decoration:none"><h3>Account Executive</h3><p>Sales execution across pipeline, discovery, demos, negotiation, and closing, plus three offline...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/customer-success-manager.html" class="skill-card" style="text-decoration:none"><h3>Customer Success Manager</h3><p>Customer success across onboarding, adoption, retention, and expansion. Use when you have a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/sales-operations.html" class="skill-card" style="text-decoration:none"><h3>Sales Operations</h3><p>Sales operations toolkit: check forecast accuracy and bias from quarterly history, track quota...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/sales-success/solutions-architect.html" class="skill-card" style="text-decoration:none"><h3>Solutions Architect</h3><p>Solutions architecture for technical pre-sales, with scripts that score an architecture, size...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/sales-success/sales-engineer/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

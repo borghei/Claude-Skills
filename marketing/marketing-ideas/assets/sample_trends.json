@@ -1,0 +1,5 @@
+[
+ {"name": "Privacy-first analytics", "scores": {"relevance": 5, "competitor_adoption": 2, "timing": 5, "risk": 1, "brand_alignment": 5, "resource_fit": 3}},
+ {"name": "Short-form video for B2B", "scores": {"relevance": 3, "competitor_adoption": 3, "timing": 4, "risk": 2, "brand_alignment": 3, "resource_fit": 2}},
+ {"name": "Token-gated content", "scores": {"relevance": 1, "competitor_adoption": 1, "timing": 2, "risk": 5, "brand_alignment": 1, "resource_fit": 1}}
+]

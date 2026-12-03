@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Mediation Analysis - Claude Skills</title>
-  <meta name="description" content="Dispute analysis and mediation preparation framework. Use when preparing for mediation, analyzing disputes, calculating settlement ranges, mapping party interests, or developing negotiation strategy.">
+  <meta name="description" content="Dispute analysis and mediation preparation: reads a dispute description for parties, claims, amounts, dates and evidence gaps, and computes BATNA, WATNA, ZOPA and three settlement scenarios from your ">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/legal/mediation-analysis.html">
   <meta property="og:title" content="Mediation Analysis - Claude Skills">
-  <meta property="og:description" content="Dispute analysis and mediation preparation framework. Use when preparing for mediation, analyzing disputes, calculating settlement ranges, mapping party interests, or developing negotiation strategy.">
+  <meta property="og:description" content="Dispute analysis and mediation preparation: reads a dispute description for parties, claims, amounts, dates and evidence gaps, and computes BATNA, WATNA, ZOPA and three settlement scenarios from your ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/legal/mediation-analysis.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Mediation Analysis", "description": "Dispute analysis and mediation preparation framework. Use when preparing for mediation, analyzing disputes, calculating settlement ranges, mapping party interests, or developing negotiation strategy.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/mediation-analysis.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Mediation Analysis", "description": "Dispute analysis and mediation preparation: reads a dispute description for parties, claims, amounts, dates and evidence gaps, and computes BATNA, WATNA, ZOPA and three settlement scenarios from your own numbers. Use when preparing for mediation, checking whether a dispute write-up is complete, sizing a settlement range, or mapping party interests.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/mediation-analysis.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Mediation Analysis</h1>
-    <p class="page-subtitle">Dispute analysis and mediation preparation framework. Use when preparing for mediation, analyzing disputes, calculating settlement ranges, mapping party interests, or developing negotiation strategy.</p>
+    <p class="page-subtitle">Dispute analysis and mediation preparation: reads a dispute description for parties, claims, amounts, dates and evidence gaps, and computes BATNA, WATNA, ZOPA and three settlement scenarios from your own numbers. Use when preparing for mediation, checking whether a dispute write-up is complete, sizing a settlement range, or mapping party interests.</p>
     <div class="badge-bar"><span class="badge badge-domain">Legal</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">mediation</span><span class="tag">negotiation</span><span class="tag">dispute-resolution</span><span class="tag">settlement</span><span class="tag">batna</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Mediation Analysis (Legal domain).
 
-Dispute analysis and mediation preparation framework. Use when preparing for mediation, analyzing disputes, calculating settlement ranges, mapping party interests, or developing negotiation strategy.
+Dispute analysis and mediation preparation: reads a dispute description for parties, claims, amounts, dates and evidence gaps, and computes BATNA, WATNA, ZOPA and three settlement scenarios from your own numbers. Use when preparing for mediation, checking whether a dispute write-up is complete, sizing a settlement range, or mapping party interests.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Production-ready framework for analyzing disputes 
 
@@ -402,8 +404,8 @@ Dispute analysis and mediation preparation framework. Use when preparing for med
 - Mode 2: Direct Analysis
 - Dispute Analyzer
 - Settlement Calculator
+- Exit codes
 - Section 1: Case Summary
-- Section 2: Issues in Dispute
 
 ## Frameworks &amp; Templates You Know
 - - [Core Analysis Framework](#core-analysis-framework)
@@ -428,7 +430,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Mediation Analysis (Legal domain).
 
-Dispute analysis and mediation preparation framework. Use when preparing for mediation, analyzing disputes, calculating settlement ranges, mapping party interests, or developing negotiation strategy.
+Dispute analysis and mediation preparation: reads a dispute description for parties, claims, amounts, dates and evidence gaps, and computes BATNA, WATNA, ZOPA and three settlement scenarios from your own numbers. Use when preparing for mediation, checking whether a dispute write-up is complete, sizing a settlement range, or mapping party interests.
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Production-ready framework for analyzing disputes 
 
@@ -437,8 +439,8 @@ Dispute analysis and mediation preparation framework. Use when preparing for med
 - Mode 2: Direct Analysis
 - Dispute Analyzer
 - Settlement Calculator
+- Exit codes
 - Section 1: Case Summary
-- Section 2: Issues in Dispute
 
 ## Frameworks &amp; Templates You Know
 - - [Core Analysis Framework](#core-analysis-framework)
@@ -541,46 +543,56 @@ Provide the materials and specify which analysis sections are needed. The framew
 
 ## Tools
 
+Both tools read your input, never assume defaults for the numbers that drive the result, and take `--format text|json` (`--json` is an alias) and `--output FILE` (also writes the report).
+
 ### Dispute Analyzer
 
-Extracts structured dispute data from text descriptions.
+Reads a dispute description and reports parties, claim types, amounts, dated events, evidence references and interest keywords, each quoted from the text, then lists gaps with a fix per gap. Interest keywords are a keyword match (heuristic), not a finding about what the parties want.
 
 ```bash
-# Analyze a dispute description
-python scripts/dispute_analyzer.py --input dispute.txt
-
-# Analyze with JSON output
-python scripts/dispute_analyzer.py --input dispute.txt --json
-
-# Analyze inline text
-python scripts/dispute_analyzer.py --text &quot;Party A claims breach of contract for failure to deliver...&quot;
-
-# Save structured analysis
-python scripts/dispute_analyzer.py --input dispute.txt --output analysis.json
+python3 scripts/dispute_analyzer.py assets/sample_dispute.txt
+python3 scripts/dispute_analyzer.py assets/flawed_dispute.txt --format json
+python3 scripts/dispute_analyzer.py --text &quot;Acme Ltd v Beta Inc. Acme claims USD 50,000 for unpaid invoices dated 1 May 2026.&quot;
+cat dispute.txt | python3 scripts/dispute_analyzer.py -
 ```
 
 ### Settlement Calculator
 
-Calculates BATNA, WATNA, ZOPA, and settlement scenarios.
+Needs `claimed_amount`, `litigation_cost_a`, `litigation_cost_b` and `success_probability`; missing fields stop the run (exit 2). Optional: `time_to_trial_months` with `discount_rate_annual` (both or neither), `counterclaim_amount` with `counterclaim_probability`, `non_monetary_factors`, party names. Scenario anchors (midpoint, one third, two thirds into the ZOPA) are internal heuristics, labelled as such.
 
 ```bash
-# Calculate from parameters file
-python scripts/settlement_calculator.py --input params.json
-
-# Calculate with JSON output
-python scripts/settlement_calculator.py --input params.json --json
-
-# Quick inline calculation
-python scripts/settlement_calculator.py \
-  --claimed 500000 \
-  --litigation-cost-a 80000 \
-  --litigation-cost-b 120000 \
-  --probability 0.65 \
-  --time-to-trial 18
-
-# Save settlement analysis
-python scripts/settlement_calculator.py --input params.json --output settlement.json
+python3 scripts/settlement_calculator.py assets/sample_params.json
+python3 scripts/settlement_calculator.py assets/sample_params.json --format json
+python3 scripts/settlement_calculator.py --claimed 500000 --litigation-cost-a 80000 \
+  --litigation-cost-b 120000 --probability 0.65 --time-to-trial 18 --discount-rate 0.05
 ```
+
+Real output (`assets/sample_params.json`, trimmed):
+
+```
+PASS: ZOPA 68,667.84 to 165,667.84
+
+Inputs read
+  claimed 184,500.00; probability 70%; costs A 42,000.00 / B 55,000.00
+  discounted 5.0% a year over 14 months
+  counterclaim 40,000.00 at 30%
+
+...
+ZOPA
+  68,667.84 to 165,667.84 (width 97,000.00, midpoint 117,167.84 = 63.5% of claim)
+...
+PASS: ZOPA 68,667.84 to 165,667.84
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: description complete / ZOPA exists and inputs are coherent |
+| 1 | Findings to act on (gaps in the description; no ZOPA, negative claimant expected value, or probability of exactly 0 or 1) |
+| 2 | Unusable input: missing, empty, unreadable, bad JSON, missing required numbers, or text that is not a dispute description. One `BLOCKED:` line on stderr |
+
+Samples for every outcome live in `assets/` (`sample_*`, `flawed_*`, `malformed_*`); `assets/contract.json` lists the runs.
 
 ---
 
@@ -753,9 +765,9 @@ ZOPA range: [A minimum ... B maximum]
 ### Workflow 1: Full Mediation Preparation
 
 1. Gather dispute information (Mode 1 or Mode 2).
-2. Run `scripts/dispute_analyzer.py` on available materials.
+2. Run `python3 scripts/dispute_analyzer.py` on available materials.
 3. Complete the 6-section Core Analysis Framework.
-4. Run `scripts/settlement_calculator.py` with dispute parameters.
+4. Run `python3 scripts/settlement_calculator.py` with dispute parameters.
 5. Prepare opening statement and settlement proposals.
 6. Complete Mediation Readiness Checklist.
 7. **Validation:** All 6 sections complete, BATNA/ZOPA calculated, proposals prepared.
@@ -763,7 +775,7 @@ ZOPA range: [A minimum ... B maximum]
 ### Workflow 2: Quick Settlement Range
 
 1. Identify claimed amount, litigation costs, and success probability.
-2. Run `scripts/settlement_calculator.py` with parameters.
+2. Run `python3 scripts/settlement_calculator.py` with parameters.
 3. Review ZOPA range and three scenarios.
 4. Adjust parameters for sensitivity analysis.
 5. **Validation:** Settlement range established with supporting rationale.
@@ -831,8 +843,8 @@ ZOPA range: [A minimum ... B maximum]
 
 | Tool | Input | Output | Use Case |
 |------|-------|--------|----------|
-| `dispute_analyzer.py` | Dispute description text | Structured analysis with parties, issues, interests, timeline | First-pass dispute structuring |
-| `settlement_calculator.py` | Dispute parameters (amounts, costs, probability) | BATNA/WATNA, ZOPA, 3 settlement scenarios | Quantitative settlement range analysis |
+| `dispute_analyzer.py` | Dispute description (file, `--text`, stdin) | Parties, claims, amounts, timeline, evidence, gaps with fixes | First-pass check of a dispute write-up |
+| `settlement_calculator.py` | JSON or flags: claim, both costs, probability | Expected values, ZOPA, 3 scenarios, sensitivity, findings | Quantitative settlement range analysis |
 
 ---
 
@@ -860,7 +872,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Mediation Analysis&quot;**
-   - Description: &quot;Dispute analysis and mediation preparation framework. Use when preparing for mediation, analyzing disputes, calculating settlement ranges, mapping party interests, or developing negotiation strategy.&quot;
+   - Description: &quot;Dispute analysis and mediation preparation: reads a dispute description for parties, claims, amounts, dates and evidence gaps, and computes BATNA, WATNA, ZOPA and three settlement scenarios from your own numbers. Use when preparing for mediation, checking whether a dispute write-up is complete, sizing a settlement range, or mapping party interests.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -953,46 +965,56 @@ Provide the materials and specify which analysis sections are needed. The framew
 
 ## Tools
 
+Both tools read your input, never assume defaults for the numbers that drive the result, and take `--format text|json` (`--json` is an alias) and `--output FILE` (also writes the report).
+
 ### Dispute Analyzer
 
-Extracts structured dispute data from text descriptions.
+Reads a dispute description and reports parties, claim types, amounts, dated events, evidence references and interest keywords, each quoted from the text, then lists gaps with a fix per gap. Interest keywords are a keyword match (heuristic), not a finding about what the parties want.
 
 ```bash
-# Analyze a dispute description
-python scripts/dispute_analyzer.py --input dispute.txt
-
-# Analyze with JSON output
-python scripts/dispute_analyzer.py --input dispute.txt --json
-
-# Analyze inline text
-python scripts/dispute_analyzer.py --text &quot;Party A claims breach of contract for failure to deliver...&quot;
-
-# Save structured analysis
-python scripts/dispute_analyzer.py --input dispute.txt --output analysis.json
+python3 scripts/dispute_analyzer.py assets/sample_dispute.txt
+python3 scripts/dispute_analyzer.py assets/flawed_dispute.txt --format json
+python3 scripts/dispute_analyzer.py --text &quot;Acme Ltd v Beta Inc. Acme claims USD 50,000 for unpaid invoices dated 1 May 2026.&quot;
+cat dispute.txt | python3 scripts/dispute_analyzer.py -
 ```
 
 ### Settlement Calculator
 
-Calculates BATNA, WATNA, ZOPA, and settlement scenarios.
+Needs `claimed_amount`, `litigation_cost_a`, `litigation_cost_b` and `success_probability`; missing fields stop the run (exit 2). Optional: `time_to_trial_months` with `discount_rate_annual` (both or neither), `counterclaim_amount` with `counterclaim_probability`, `non_monetary_factors`, party names. Scenario anchors (midpoint, one third, two thirds into the ZOPA) are internal heuristics, labelled as such.
 
 ```bash
-# Calculate from parameters file
-python scripts/settlement_calculator.py --input params.json
-
-# Calculate with JSON output
-python scripts/settlement_calculator.py --input params.json --json
-
-# Quick inline calculation
-python scripts/settlement_calculator.py \
-  --claimed 500000 \
-  --litigation-cost-a 80000 \
-  --litigation-cost-b 120000 \
-  --probability 0.65 \
-  --time-to-trial 18
-
-# Save settlement analysis
-python scripts/settlement_calculator.py --input params.json --output settlement.json
+python3 scripts/settlement_calculator.py assets/sample_params.json
+python3 scripts/settlement_calculator.py assets/sample_params.json --format json
+python3 scripts/settlement_calculator.py --claimed 500000 --litigation-cost-a 80000 \
+  --litigation-cost-b 120000 --probability 0.65 --time-to-trial 18 --discount-rate 0.05
 ```
+
+Real output (`assets/sample_params.json`, trimmed):
+
+```
+PASS: ZOPA 68,667.84 to 165,667.84
+
+Inputs read
+  claimed 184,500.00; probability 70%; costs A 42,000.00 / B 55,000.00
+  discounted 5.0% a year over 14 months
+  counterclaim 40,000.00 at 30%
+
+...
+ZOPA
+  68,667.84 to 165,667.84 (width 97,000.00, midpoint 117,167.84 = 63.5% of claim)
+...
+PASS: ZOPA 68,667.84 to 165,667.84
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: description complete / ZOPA exists and inputs are coherent |
+| 1 | Findings to act on (gaps in the description; no ZOPA, negative claimant expected value, or probability of exactly 0 or 1) |
+| 2 | Unusable input: missing, empty, unreadable, bad JSON, missing required numbers, or text that is not a dispute description. One `BLOCKED:` line on stderr |
+
+Samples for every outcome live in `assets/` (`sample_*`, `flawed_*`, `malformed_*`); `assets/contract.json` lists the runs.
 
 ---
 
@@ -1165,9 +1187,9 @@ ZOPA range: [A minimum ... B maximum]
 ### Workflow 1: Full Mediation Preparation
 
 1. Gather dispute information (Mode 1 or Mode 2).
-2. Run `scripts/dispute_analyzer.py` on available materials.
+2. Run `python3 scripts/dispute_analyzer.py` on available materials.
 3. Complete the 6-section Core Analysis Framework.
-4. Run `scripts/settlement_calculator.py` with dispute parameters.
+4. Run `python3 scripts/settlement_calculator.py` with dispute parameters.
 5. Prepare opening statement and settlement proposals.
 6. Complete Mediation Readiness Checklist.
 7. **Validation:** All 6 sections complete, BATNA/ZOPA calculated, proposals prepared.
@@ -1175,7 +1197,7 @@ ZOPA range: [A minimum ... B maximum]
 ### Workflow 2: Quick Settlement Range
 
 1. Identify claimed amount, litigation costs, and success probability.
-2. Run `scripts/settlement_calculator.py` with parameters.
+2. Run `python3 scripts/settlement_calculator.py` with parameters.
 3. Review ZOPA range and three scenarios.
 4. Adjust parameters for sensitivity analysis.
 5. **Validation:** Settlement range established with supporting rationale.
@@ -1243,8 +1265,8 @@ ZOPA range: [A minimum ... B maximum]
 
 | Tool | Input | Output | Use Case |
 |------|-------|--------|----------|
-| `dispute_analyzer.py` | Dispute description text | Structured analysis with parties, issues, interests, timeline | First-pass dispute structuring |
-| `settlement_calculator.py` | Dispute parameters (amounts, costs, probability) | BATNA/WATNA, ZOPA, 3 settlement scenarios | Quantitative settlement range analysis |
+| `dispute_analyzer.py` | Dispute description (file, `--text`, stdin) | Parties, claims, amounts, timeline, evidence, gaps with fixes | First-pass check of a dispute write-up |
+| `settlement_calculator.py` | JSON or flags: claim, both costs, probability | Expected values, ZOPA, 3 scenarios, sensitivity, findings | Quantitative settlement range analysis |
 
 ---
 
@@ -1272,7 +1294,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Mediation Analysis&quot;**
-   - Description: &quot;Dispute analysis and mediation preparation framework. Use when preparing for mediation, analyzing disputes, calculating settlement ranges, mapping party interests, or developing negotiation strategy.&quot;
+   - Description: &quot;Dispute analysis and mediation preparation: reads a dispute description for parties, claims, amounts, dates and evidence gaps, and computes BATNA, WATNA, ZOPA and three settlement scenarios from your own numbers. Use when preparing for mediation, checking whether a dispute write-up is complete, sizing a settlement range, or mapping party interests.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1333,7 +1355,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python legal/mediation-analysis/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Contract review assistant analyzing agreements against playbooks. GREEN/YELLOW/RED severity. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Data breach incident response with ENISA severity scoring, notification timelines, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk registers, and EDPB...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Generate templated responses for common legal inquiries with escalation detection. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Prepare structured briefings for meetings with legal relevance and track action items. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Adversarial verification for AI-generated legal content. Use when fact-checking legal documents,...</p></a></div>
+  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Scans a contract text file for risky clauses (uncapped liability, one-sided indemnity, broad IP...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Scores a personal data breach with the ENISA severity formula, lists the notification duties for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 DPIA toolkit: screens a processing description against the Art. 35(3) triggers and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Builds a legal meeting briefing from a meeting file, lists every unfilled section as a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Pattern-screens AI-generated legal text for out-of-range article numbers, guidance stated as...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/legal/mediation-analysis/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

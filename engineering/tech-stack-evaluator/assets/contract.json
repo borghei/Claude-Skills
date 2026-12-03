@@ -1,0 +1,224 @@
+{
+  "schema": 1,
+  "library": [
+    "scripts/ecosystem_analyzer.py",
+    "scripts/migration_analyzer.py",
+    "scripts/report_generator.py",
+    "scripts/format_detector.py",
+    "scripts/stack_comparator.py",
+    "scripts/tco_calculator.py",
+    "scripts/security_assessor.py"
+  ],
+  "runs": [
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "compare",
+        "assets/sample_compare_evidenced.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "compare",
+        "assets/sample_input_structured.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "compare",
+        "assets/malformed_compare.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "compare",
+        "assets/sample_input_structured.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "tco",
+        "assets/sample_input_tco.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "tco",
+        "assets/malformed_input_tco.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "tco",
+        "assets/sample_input_tco.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "ecosystem",
+        "assets/sample_input_ecosystem.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "ecosystem",
+        "assets/flawed_input_ecosystem.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "ecosystem",
+        "assets/malformed_input_ecosystem.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "ecosystem",
+        "assets/flawed_input_ecosystem.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "security",
+        "assets/sample_input_security.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "security",
+        "assets/flawed_input_security.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "security",
+        "assets/malformed_input_security.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "security",
+        "assets/flawed_input_security.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "migration",
+        "assets/sample_input_migration.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "migration",
+        "assets/flawed_input_migration.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "migration",
+        "assets/malformed_input_migration.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "migration",
+        "assets/flawed_input_migration.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "parse",
+        "assets/sample_input_text.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "parse",
+        "assets/malformed_input_text.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "parse",
+        "assets/sample_input_text.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "parse",
+        "assets/malformed_input_text_array.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/evaluate.py",
+      "args": [
+        "parse",
+        "assets/malformed_input_text_prose.txt"
+      ],
+      "exit": 2
+    }
+  ]
+}

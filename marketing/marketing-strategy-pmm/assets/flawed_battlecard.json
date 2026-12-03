@@ -1,0 +1,26 @@
+{
+  "competitor": {
+    "name": "RivalCo",
+    "tagline": "Analytics for everyone",
+    "features": [
+      "funnel analysis"
+    ],
+    "weaknesses": [
+      "TBD"
+    ],
+    "common_objections": [
+      {
+        "objection": "RivalCo is cheaper",
+        "response": "[our answer here]",
+        "proof_point": ""
+      }
+    ]
+  },
+  "our_product": {
+    "name": "FlowMetrics",
+    "features": [
+      "funnel analysis",
+      "no-code queries"
+    ]
+  }
+}

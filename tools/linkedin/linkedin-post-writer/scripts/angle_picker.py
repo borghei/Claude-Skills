@@ -19,6 +19,7 @@ Exit codes:
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, List
@@ -123,12 +124,26 @@ def fail(message: str) -> None:
     sys.exit(2)
 
 
+NUMERIC = ("figure", "sample_count", "before_after")  # must contain a digit
+SINGLE_WORD_OK = ("term",)
+
+
 def has(material: Dict[str, Any], key: str) -> bool:
-    """Return True when a material field holds something usable."""
+    """Return True when a material field holds something usable.
+
+    Usable means: a list of at least 3 non-empty items, or text of at least
+    3 words (1 for 'term'); figure-type fields must also contain a digit.
+    A single stray word such as "gibberish" is not material.
+    """
     value = material.get(key)
     if isinstance(value, list):
         return len([v for v in value if str(v).strip()]) >= 3
-    return bool(str(value or "").strip())
+    text = str(value or "").strip()
+    if len(text.split()) < (1 if key in SINGLE_WORD_OK else 3):
+        return False
+    if key in NUMERIC and not re.search(r"\d", text):
+        return False
+    return True
 
 
 def load_brief(path_arg: str) -> Dict[str, Any]:
@@ -160,6 +175,8 @@ def rank(brief: Dict[str, Any]) -> Dict[str, Any]:
     material = brief.get("material", {}) or {}
     goal_index = GOALS.index(brief["goal"])
     evidence = [k for k in EVIDENCE if has(material, k)]
+    given = [k for k, v in material.items() if str(v).strip() and str(v) != "[]"]
+    unusable = [k for k in given if not has(material, k)]
     supported: List[Dict[str, Any]] = []
     locked: List[Dict[str, Any]] = []
     for order, (slug, name, needs, fit, opening, beats, close, unlock) in enumerate(_RAW):
@@ -187,6 +204,7 @@ def rank(brief: Dict[str, Any]) -> Dict[str, Any]:
     return {"topic": brief["topic"], "goal": brief["goal"], "audience": brief["audience"],
             "length_band": {"name": brief.get("length", "standard"), "min_chars": low,
                             "max_chars": high},
+            "material_fields_read": len(given), "material_unusable": unusable,
             "supported": supported, "locked": locked}
 
 
@@ -201,6 +219,10 @@ def output(report: Dict[str, Any], fmt: str, top: int) -> None:
     print(f"Goal: {report['goal']}   Audience: {report['audience']}")
     print(f"Length band: {band['name']} ({band['min_chars']}-{band['max_chars']} characters, "
           "editorial heuristic)")
+    print(f"Read {report['material_fields_read']} material field(s)"
+          + (f"; ignored as too thin: {', '.join(report['material_unusable'])} "
+             "(text needs 3+ words, figures need a digit, lists 3+ items)"
+             if report["material_unusable"] else ""))
     print("=" * 72)
     for position, item in enumerate(shown, 1):
         print(f"{position}. {item['name']} [{item['pattern']}]  score {item['score']} "
@@ -214,7 +236,9 @@ def output(report: Dict[str, Any], fmt: str, top: int) -> None:
         for caution in item["cautions"]:
             print(f"   caution   : {caution}")
     if not shown:
-        print("No pattern is supported. The brief has no concrete material yet.")
+        print("BLOCKED: no pattern is supported. The brief has no concrete material yet.")
+    else:
+        print(f"OK: {len(report['supported'])} supported pattern(s), showing {len(shown)}.")
     print("-" * 72)
     print(f"Locked patterns ({len(report['locked'])}): ask one of these to unlock more options")
     for item in report["locked"]:
@@ -234,7 +258,10 @@ def main() -> None:
                         help="How many supported patterns to show (default: 3).")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="Output format (default: text).")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json.")
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
     if args.top < 1:
         fail("--top must be 1 or more.")
     report = rank(load_brief(args.input))

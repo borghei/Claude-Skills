@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/paywall_copy_scorer.py",
+      "args": [
+        "assets/sample_copy.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/paywall_copy_scorer.py",
+      "args": [
+        "assets/flawed_copy.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/paywall_copy_scorer.py",
+      "args": [
+        "assets/malformed_copy.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/paywall_copy_scorer.py",
+      "args": [
+        "assets/flawed_copy.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/paywall_trigger_auditor.py",
+      "args": [
+        "assets/sample_triggers.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/paywall_trigger_auditor.py",
+      "args": [
+        "assets/flawed_triggers.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/paywall_trigger_auditor.py",
+      "args": [
+        "assets/malformed_triggers.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/paywall_trigger_auditor.py",
+      "args": [
+        "assets/flawed_triggers.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/upgrade_funnel_analyzer.py",
+      "args": [
+        "assets/sample_funnel.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/upgrade_funnel_analyzer.py",
+      "args": [
+        "assets/flawed_funnel.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/upgrade_funnel_analyzer.py",
+      "args": [
+        "assets/malformed_funnel.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/upgrade_funnel_analyzer.py",
+      "args": [
+        "assets/flawed_funnel.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

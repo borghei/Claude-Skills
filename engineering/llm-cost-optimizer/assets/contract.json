@@ -1,0 +1,172 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/prompt_optimizer.py",
+      "args": [
+        "assets/sample_prompt.txt"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/prompt_optimizer.py",
+      "args": [
+        "assets/flawed_prompt.txt"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/prompt_optimizer.py",
+      "args": [
+        "assets/malformed_prompt.txt"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/prompt_optimizer.py",
+      "args": [
+        "assets/flawed_prompt.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/token_counter.py",
+      "args": [
+        "assets/sample_prompt.txt",
+        "--prices",
+        "assets/sample_prices.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/token_counter.py",
+      "args": [
+        "assets/flawed_prompt.txt",
+        "--prices",
+        "assets/tiny_context_prices.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/token_counter.py",
+      "args": [
+        "assets/malformed_prompt.txt",
+        "--prices",
+        "assets/sample_prices.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/token_counter.py",
+      "args": [
+        "assets/sample_prompt.txt",
+        "--prices",
+        "assets/malformed_prices.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/token_counter.py",
+      "args": [
+        "assets/sample_prompt.txt",
+        "--prices",
+        "assets/sample_prices.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/cache_savings_calculator.py",
+      "args": [
+        "--requests",
+        "500",
+        "--cached-tokens",
+        "8000",
+        "--uncached-tokens",
+        "300",
+        "--cache-write-multiplier",
+        "1.25",
+        "--cache-read-multiplier",
+        "0.1"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/cache_savings_calculator.py",
+      "args": [
+        "--requests",
+        "1",
+        "--cached-tokens",
+        "8000",
+        "--cache-write-multiplier",
+        "1.25",
+        "--cache-read-multiplier",
+        "0.1"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/cache_savings_calculator.py",
+      "args": [
+        "--requests",
+        "0",
+        "--cached-tokens",
+        "8000",
+        "--cache-write-multiplier",
+        "1.25",
+        "--cache-read-multiplier",
+        "0.1"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/cache_savings_calculator.py",
+      "args": [
+        "--requests",
+        "500",
+        "--cached-tokens",
+        "8000",
+        "--cache-write-multiplier",
+        "1.25",
+        "--cache-read-multiplier",
+        "0.1",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/prompt_optimizer.py",
+      "args": [
+        "--text",
+        "{}"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/prompt_optimizer.py",
+      "args": [
+        "--text",
+        "ok",
+        "--format",
+        "xml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/token_counter.py",
+      "args": [
+        "--text",
+        "hi",
+        "--demo"
+      ],
+      "exit": 2
+    }
+  ]
+}

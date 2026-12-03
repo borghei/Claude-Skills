@@ -4,7 +4,9 @@ description: >
   Meta-framework for how a company runs -- the connective tissue between C-suite
   roles (EOS, Scaling Up, OKR-native). Use when setting up company operations,
   selecting a management framework, designing meeting rhythms, or implementing
-  OKRs.
+  OKRs. Also audits your weekly scorecard, 90-day rocks and meeting inventory from
+  JSON (scripts/). Use when a leadership team needs an operating rhythm, or to check
+  an existing scorecard, rocks list or meeting load.
 license: MIT + Commons Clause
 metadata:
   version: 2.0.0
@@ -370,56 +372,67 @@ These four alone improve coordination more than most companies achieve in a year
 
 ## Tool Reference
 
+All three tools read your own JSON file (`--input FILE`, or `-i -` for stdin). They never invent data:
+a metric, rock or meeting missing a required field is listed as unreadable and not scored. `--demo`
+runs labelled sample data. Every finding quotes your input, names the threshold and gives a fix.
+`--format json` (alias `--json`) prints the same result as JSON. Sample inputs live in `assets/`
+(`*_sound.json`, `*_flawed.json`, `*_malformed.json`).
+
 ### scorecard_builder.py
 
-Builds and tracks weekly company scorecards with RAG status, trend analysis, and IDS-ready issue lists for L10 meetings.
+Weekly scorecard: RAG per metric, trend, 5-15 metric check, owners, off-track rocks, IDS-ready fixes.
+Metric fields: `name`, `target`, `current` (numbers, required), `owner`, `previous`, `direction`
+(`higher_is_better` default, `lower_is_better`, `on_target`), `consecutive_weeks_red`.
+RAG bands (internal heuristic): higher_is_better green at >= 95% of target, yellow >= 85%;
+lower_is_better green at <= 105%, yellow <= 115%; a target of 0 means any positive value is red.
 
 ```bash
-# Run with demo data
-python scripts/scorecard_builder.py
+python3 scripts/scorecard_builder.py --input assets/scorecard_flawed.json
+```
 
-# From JSON with metrics and rocks
-python scripts/scorecard_builder.py --input scorecard.json
-
-# JSON output
-python scripts/scorecard_builder.py --json
+```
+WEEKLY SCORECARD  read 4 metric(s), skipped 1
+1G / 2Y / 1R / 0 n/a
+...
+FINDINGS
+  [red-metric] Critical bugs open: current 2 vs target 0  (RAG bands are an internal heuristic; needs <= 0 to be green (now 2, target 0))
+      fix: IDENTIFY: Critical bugs open (CTO) needs <= 0 to be green (now 2, target 0). Put it on the L10 issues list and agree one owner action with a date.
+  [no-owner] Active users: owner missing  (every metric has one owner)
+...
+FIX 5 issue(s)
 ```
 
 ### rocks_tracker.py
 
-Tracks 90-day company and individual rocks with binary status, blocker identification, and owner accountability.
+Audits company and individual rocks: binary status only (`on_track`, `off_track`, `complete`; "60% done"
+is a finding), 3-7 rocks per company and per person, owner, due date, overdue, measurable wording,
+off-track blockers. Use `--as-of YYYY-MM-DD` to review as of a date and `--quarter` to label it.
 
 ```bash
-# Run with demo data
-python scripts/rocks_tracker.py
-
-# Specify quarter
-python scripts/rocks_tracker.py --quarter Q2
-
-# From JSON
-python scripts/rocks_tracker.py --input rocks.json
-
-# JSON output
-python scripts/rocks_tracker.py --json
+python3 scripts/rocks_tracker.py --input assets/rocks_flawed.json --as-of 2027-01-15 --quarter "Q1 2027"
 ```
 
 ### meeting_pulse_designer.py
 
-Designs company meeting rhythms, validates meeting load, identifies redundancies and gaps, and generates L10 agenda templates.
+Audits a meeting inventory (`team_size` plus `current_meetings` with `name`, `frequency`
+daily|weekly|biweekly|monthly|quarterly, `duration_min`, `attendees`, `purpose`, `has_agenda`,
+`produces_decisions`): hours per person per week (heavy above 10, internal heuristic), redundant
+purposes, missing core meetings (scorecard, IDS, rocks, standup, planning), no agenda, no decisions,
+recurring meetings over 90 min. `--team-size N` overrides the file. `--template` prints the reference
+pulse and L10 agenda without needing input.
 
 ```bash
-# Run with demo meetings
-python scripts/meeting_pulse_designer.py
-
-# Specify team size
-python scripts/meeting_pulse_designer.py --team-size 50
-
-# From JSON with current meetings
-python scripts/meeting_pulse_designer.py --input meetings.json
-
-# JSON output
-python scripts/meeting_pulse_designer.py --json
+python3 scripts/meeting_pulse_designer.py --input assets/meetings_flawed.json
+python3 scripts/meeting_pulse_designer.py --template
 ```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | clean: `PASS` printed, no findings |
+| 1 | findings: `FIX n issue(s)` printed, each with a fix |
+| 2 | unusable input (missing file, invalid JSON, no metrics/rocks/meetings, no team size): one-line `error:` on stderr |
 
 ---
 

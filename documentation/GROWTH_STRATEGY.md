@@ -114,8 +114,8 @@ domain-folder/skill-name/
 ```bash
 # Test Python tools
 cd {domain}/{skill-name}/scripts/
-python tool1.py --help
-python tool1.py --test-mode  # If test mode exists
+python3 tool1.py --help
+python3 tool1.py --test-mode  # If test mode exists
 
 # Test relative paths
 cd agents/
@@ -277,7 +277,7 @@ Expert agent for {domain} using the {Skill Name} skill.
 **Available Tools:**
 - `{tool1.py}`: {Description}
   ```bash
-  python ../../{domain}/{skill-name}/scripts/{tool1.py} {args}
+  python3 ../../{domain}/{skill-name}/scripts/{tool1.py} {args}
   ```
 
 [List all tools with examples]

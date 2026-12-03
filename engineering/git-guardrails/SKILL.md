@@ -246,6 +246,46 @@ cousins, safe alternatives and recovery steps.
 | `assets/pre-rebase` | Plain git hook: rebase of protected branches |
 | `assets/sample_guardrail_policy.json` | Policy template: protected branches, lease toggle, disabled rules, extra regexes |
 | `assets/sample_command_corpus.json` | 79-case regression corpus (53 block, 26 allow) |
+| `assets/flawed_hook_grep.py` | Deliberately flawed grep-style hook, the flawed sample for the tester |
+| `assets/malformed_command_corpus.json` | Malformed corpus, the exit-2 sample for the tester |
+| `assets/sample_project_sound/`, `sample_project_flawed/`, `sample_project_malformed/` | Installer targets: clean, foreign hook conflict, invalid settings.json |
+| `assets/contract.json` | Every command with its expected exit code, for `skill_contract_check.py` |
+
+## Exit Codes and Samples
+
+| Exit | Meaning |
+|------|---------|
+| 0 | Clean: every corpus case matched, or the installer had nothing to conflict with |
+| 1 | Findings: a hook mismatched the corpus, or the installer found a foreign or outdated hook it will not overwrite |
+| 2 | Unusable input: missing or malformed corpus, hook, policy or settings file, empty `--command`, `--branch` or `--project`. One-line message, nothing written |
+
+Samples in `assets/` (the `sample_project_*` folders hold a `.claude/` tree to install into):
+
+| Sample | Expected result |
+|--------|-----------------|
+| `sample_command_corpus.json` with the bundled hook | exit 0 (sound) |
+| `sample_command_corpus.json` with `--hook assets/flawed_hook_grep.py` | exit 1 (a grep-style hook misses and over-blocks) |
+| `malformed_command_corpus.json` | exit 2 |
+| `sample_project_sound` | installer dry-run, exit 0 |
+| `sample_project_flawed` | installer dry-run, exit 1 (`conflict-foreign` hook file) |
+| `sample_project_malformed` | installer dry-run, exit 2 (settings.json is not valid JSON) |
+
+`assets/contract.json` lists every run above; check them with
+`python3 scripts/skill_contract_check.py --skill engineering/git-guardrails`.
+
+Real output of the flawed-hook run (excerpt, `--format text`):
+
+```
+$ python3 engineering/git-guardrails/scripts/guardrail_test.py \
+    --corpus engineering/git-guardrails/assets/sample_command_corpus.json \
+    --hook engineering/git-guardrails/assets/flawed_hook_grep.py
+...
+  PASS  ALLOW                            bash -lc 'npm test'
+  PASS  ALLOW                            sudo -u deploy ls /srv
+
+23/79 cases passed  (15 blocked, 64 allowed, 56 failed)
+RESULT: FAIL - fix the hook or the corpus expectation
+```
 
 ## Scope & Limitations
 

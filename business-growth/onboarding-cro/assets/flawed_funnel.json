@@ -1,0 +1,7 @@
+{"steps": [
+  {"name": "Signup", "users": 1000},
+  {"name": "Email verification", "users": 520},
+  {"name": "Connect integration", "users": 300},
+  {"name": "First report built", "users": 310},
+  {"name": "Activation (shared report)", "users": 90}
+]}

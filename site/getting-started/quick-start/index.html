@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 76 agents, 973 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose.">
+        <meta name="description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 16 agents, 1,044 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose.">
       
       
         <meta name="author" content="Amin Borghei">
@@ -66,7 +66,7 @@
   
 <meta property="og:type" content="website" />
 <meta property="og:title" content="Quick Start - Claude Skills — Universal AI Skills Library" />
-<meta property="og:description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 76 agents, 973 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose." />
+<meta property="og:description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 16 agents, 1,044 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose." />
 <meta property="og:image" content="https://borghei.github.io/Claude-Skills/assets/images/social/getting-started/quick-start.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
@@ -74,7 +74,7 @@
 <meta property="og:url" content="https://borghei.github.io/Claude-Skills/getting-started/quick-start/" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:title" content="Quick Start - Claude Skills — Universal AI Skills Library" />
-<meta property="twitter:description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 76 agents, 973 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose." />
+<meta property="twitter:description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 16 agents, 1,044 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose." />
 <meta property="twitter:image" content="https://borghei.github.io/Claude-Skills/assets/images/social/getting-started/quick-start.png" />
 </head>
   
@@ -1350,7 +1350,7 @@
   <span class="md-ellipsis">
     
   
-    Personas
+    Personas (retired)
   
 
     
@@ -2017,7 +2017,7 @@
 </table>
 <h2 id="step-3-run-a-tool">Step 3: Run a Tool<a class="headerlink" href="#step-3-run-a-tool" title="Permanent link">&para;</a></h2>
 <p>Every skill includes Python CLI tools in its <code>scripts/</code> folder. Run one directly:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>python<span class="w"> </span>engineering/code-reviewer/scripts/code_quality_analyzer.py<span class="w"> </span>/path/to/your/project
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>python3<span class="w"> </span>engineering/code-reviewer/scripts/code_quality_checker.py<span class="w"> </span>engineering/code-reviewer/assets/sample_src<span class="w">   </span><span class="c1"># or your own project directory</span>
 </span></code></pre></div>
 <p>Output looks like:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>Code Quality Report
@@ -2051,10 +2051,10 @@
 </div>
 </div>
 <h2 id="step-5-explore-agents-optional">Step 5: Explore Agents (Optional)<a class="headerlink" href="#step-5-explore-agents-optional" title="Permanent link">&para;</a></h2>
-<p>Agents combine multiple skills into specialized personas. Try one:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>&gt; /agents/cs-tech-lead Review the architecture of this project
+<p>Agents are specialists that Claude Code delegates whole jobs to. Install a domain plugin (agents come with it), then ask in plain words:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>&gt; Review the architecture of this project
 </span></code></pre></div>
-<p>The agent selects relevant skills, runs tools, and produces structured analysis.</p>
+<p>Claude hands the job to <code>cs-tech-lead</code>, which runs the skills' scripts on your files and returns one answer. See <a href="https://github.com/borghei/Claude-Skills/blob/main/agents/README.md">agents/README.md</a> for the list.</p>
 <h2 id="whats-next">What's Next<a class="headerlink" href="#whats-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Browse the full <a href="../../skills/">Skill Catalog</a> to find skills for your domain</li>

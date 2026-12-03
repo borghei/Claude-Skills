@@ -1,0 +1,8 @@
+{
+  "campaigns": [
+    {"name": "Meta - prospecting broad", "platform": "meta", "spend": 9000, "impressions": 820000, "clicks": 6100,
+     "conversions": 72, "revenue": 10800, "target_cpa": 60, "target_roas": 2.5, "gross_margin_pct": 55},
+    {"name": "Display - remarketing", "platform": "google", "spend": 1500, "impressions": 400000, "clicks": 900,
+     "conversions": 0, "target_cpa": 70}
+  ]
+}

@@ -66,8 +66,10 @@ annual cost         = weekly cost x 46      # 46 productive weeks after holiday 
 ```
 
 Use **fully loaded** hourly cost (salary + employer tax + benefits + overhead),
-typically 1.25-1.4x base salary divided by 1,880 working hours. A meeting
-priced with base salary alone understates by 30-40% and the audit loses its
+commonly approximated as a multiplier on base salary (a heuristic of roughly
+1.25-1.4x, unsourced; use your finance team's figure) divided by the working
+hours in your year (1,880 is an assumption). A meeting
+priced with base salary alone understates cost and the audit loses its
 teeth exactly where it needs them.
 
 ### Load thresholds [RECOMMENDED]
@@ -319,13 +321,13 @@ two quarters. Four measurements, taken quarterly, are enough.
 |---------|--------|---------------|
 | Weekly meeting person-hours per IC | Calendar export | Flat or falling |
 | Annualised recurring-meeting cost | Calendar export + loaded rates | Falling per head |
-| Median status-update score | Update scorer, kept over time | 75+, stable |
+| Share of updates passing the status checker first time | Status checker, kept over time | Trend up; target is a team choice |
 | Blocker latency | Time from a blocker existing to it being raised | Under one working day |
 
 **Blocker latency is the outcome measure.** Meeting load and update quality are
-inputs; what the system exists to produce is problems surfacing fast. A team
-that cut meetings 30% and whose blocker latency went from one day to four made
-things worse, and only this measure would have shown it.
+inputs; what the system exists to produce is problems surfacing fast. Hypothetical example, not an observed case: a team
+that cut meetings 30% while blocker latency went from one day to four would have
+made things worse, and only this measure would show it.
 
 Measure it crudely: at the next retro, take the three most recent blockers and
 ask when each was first known versus when it was first raised. The gap is the
@@ -334,7 +336,8 @@ the finding, and no instrumentation is needed to see it.
 
 ### Regrowth
 
-Expect **20-30% meeting regrowth within six weeks** of any reduction. This is
+Expect some meeting regrowth within weeks of any reduction (heuristic, not a
+measured rate; track your own). This is
 not failure and not backsliding; it is individual people solving individual
 coordination problems the only way they have available. Budget for a second
 cut, and put the re-audit on the calendar at the same time as the first one.

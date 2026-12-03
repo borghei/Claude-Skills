@@ -9,6 +9,8 @@ explicitly ruled out with the reason each was rejected.
 
 Stdlib only. Deterministic. Text (default) or JSON output.
 
+Exit codes: 0 a method fits, 1 no method fits the constraints, 2 unusable input.
+
 Usage:
     python3 method_recommender.py --input research_question.json
     python3 method_recommender.py --input research_question.json --format json
@@ -46,6 +48,7 @@ VALID_REVERSIBILITY = ("sprint", "quarter", "costly", "one_way_door")
 VALID_ACCESS = ("none", "panel", "prospects", "existing_customers", "both")
 
 # Minimum weekly traffic for an experiment to resolve in a reasonable window.
+# Internal heuristic, not a published benchmark: below this an experiment rarely resolves in weeks.
 EXPERIMENT_TRAFFIC_FLOOR = 300
 
 
@@ -109,7 +112,10 @@ def _rank(method: Method, spec: dict[str, Any]) -> tuple[bool, str]:
     if method.needs_participants and spec["participant_access"] == "none":
         return False, "requires participant access and none is available"
     if method.min_sample == "traffic-powered":
-        traffic = int(spec.get("traffic_per_week", 0) or 0)
+        try:
+            traffic = int(spec.get("traffic_per_week") or 0)
+        except (TypeError, ValueError):
+            raise ValueError(f"traffic_per_week is {spec.get('traffic_per_week')!r}; expected a number")
         if traffic < EXPERIMENT_TRAFFIC_FLOOR:
             return False, (f"needs at least {EXPERIMENT_TRAFFIC_FLOOR} weekly "
                            f"sessions; you have {traffic}")
@@ -140,13 +146,28 @@ def reversibility_guidance(reversibility: str, qtype: str) -> tuple[str, str]:
 
 def recommend(spec: dict[str, Any]) -> dict[str, Any]:
     """Evaluate every method against the spec and rank the feasible ones."""
+    if not isinstance(spec, dict):
+        raise ValueError("spec must be a JSON object with question_type, reversibility, "
+                         "timeline_days and participant_access")
+    for field in ("question", "decision"):
+        if not isinstance(spec.get(field), str) or not spec[field].strip():
+            raise ValueError(f"missing required field '{field}' (a non-empty string)")
+    for field in ("timeline_days", "participant_access"):
+        if field not in spec:
+            raise ValueError(f"missing required field '{field}'")
+    if isinstance(spec["timeline_days"], bool):
+        raise ValueError("timeline_days is a boolean; expected a whole number of days")
+    try:
+        spec["timeline_days"] = int(spec["timeline_days"])
+    except (TypeError, ValueError):
+        raise ValueError(f"timeline_days is {spec['timeline_days']!r}; expected a whole number of days")
     for field, valid in (("question_type", VALID_TYPES),
                          ("reversibility", VALID_REVERSIBILITY),
                          ("participant_access", VALID_ACCESS)):
         value = spec.get(field)
         if value not in valid:
             raise ValueError(f"{field} is '{value}'; expected one of {list(valid)}")
-    if int(spec.get("timeline_days", 0)) <= 0:
+    if spec["timeline_days"] <= 0:
         raise ValueError("timeline_days must be a positive integer")
 
     feasible: list[Method] = []
@@ -187,10 +208,32 @@ def recommend(spec: dict[str, Any]) -> dict[str, Any]:
             "min_days": second.min_days, "note": second.note},
         "other_feasible": [m.name for m in feasible[2:]],
         "ruled_out": ruled_out,
+        "verdict": ("RECOMMENDED" if feasible else "BLOCKED: no method fits these constraints"),
         "warning": (None if feasible else
                     "No method fits these constraints. Relax the timeline, "
                     "secure participant access, or reduce the question's scope."),
+        "next_actions": _next_actions(spec, primary, second, feasible),
     }
+
+
+def _next_actions(spec: dict[str, Any], primary: Any, second: Any, feasible: list) -> list[str]:
+    """At most three ranked actions that follow from the recommendation."""
+    if primary is None:
+        ruled = [m for m in METHODS if spec["question_type"] in m.answers]
+        shortest = min((m for m in ruled), key=lambda m: m.min_days, default=None)
+        acts = []
+        if shortest and shortest.min_days > spec["timeline_days"]:
+            acts.append(f"Extend timeline_days from {spec['timeline_days']} to at least "
+                        f"{shortest.min_days} ({shortest.name}).")
+        if spec["participant_access"] == "none":
+            acts.append("Secure participant access (panel, prospects or existing_customers) and rerun.")
+        acts.append("Or narrow the question to one the available data can answer.")
+        return acts[:3]
+    acts = [f"Run {primary.name} ({primary.min_sample}, about {primary.min_days} days)."]
+    if second:
+        acts.append(f"Then {'pair with' if spec['reversibility'] in ('costly', 'one_way_door') else 'fall back to'} {second.name}.")
+    acts.append("Write down, before starting, what result would change the decision.")
+    return acts[:3]
 
 
 def render_text(report: dict[str, Any]) -> str:
@@ -227,6 +270,12 @@ def render_text(report: dict[str, Any]) -> str:
     if report["warning"]:
         lines.append("")
         lines.append(f"WARNING: {report['warning']}")
+    lines.append("")
+    lines.append("Next actions:")
+    for i, act in enumerate(report["next_actions"], 1):
+        lines.append(f"  {i}. {act}")
+    lines.append("")
+    lines.append(report["verdict"])
     return "\n".join(lines)
 
 
@@ -241,6 +290,8 @@ def parse_args() -> argparse.Namespace:
                         help="Path to the JSON research question spec")
     parser.add_argument("--format", choices=["text", "json"], default="text",
                         help="Output format; text is the default")
+    parser.add_argument("--json", action="store_true",
+                        help="Legacy alias for --format json")
     parser.add_argument("--output", help="Write output to this file instead of stdout")
     return parser.parse_args()
 
@@ -251,7 +302,8 @@ def main() -> int:
     try:
         spec = json.loads(Path(args.input).read_text(encoding="utf-8"))
         report = recommend(spec)
-        out = json.dumps(report, indent=2) if args.format == "json" else render_text(report)
+        out = (json.dumps(report, indent=2) if args.format == "json" or args.json
+               else render_text(report))
         if args.output:
             Path(args.output).write_text(out, encoding="utf-8")
             print(f"wrote {args.output}", file=sys.stderr)
@@ -259,15 +311,15 @@ def main() -> int:
             print(out)
     except OSError as exc:
         print(f"error: cannot read or write file: {exc}", file=sys.stderr)
-        return 1
+        return 2
     except json.JSONDecodeError as exc:
         print(f"error: --input is not valid JSON: {exc}", file=sys.stderr)
-        return 1
-    except (ValueError, KeyError, TypeError, ZeroDivisionError) as exc:
+        return 2
+    except (ValueError, KeyError, TypeError, AttributeError, ZeroDivisionError) as exc:
         print(f"error: invalid question spec: {exc}", file=sys.stderr)
-        return 1
+        return 2
 
-    return 0
+    return 0 if report["primary_method"] else 1
 
 
 if __name__ == "__main__":

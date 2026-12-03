@@ -43,7 +43,7 @@ A resume that scores poorly here may never reach a recruiter, regardless of qual
 
 ## Keyword Density
 
-- **Target 1.5%-3% density** for primary keywords (each appears 1-3 times for a one-page resume).
+- **Use each primary keyword 1-3 times** on a one-page resume (a rule of thumb, not a sourced statistic): once in Skills, once in a bullet.
 - **Match the JD's exact phrasing** when possible — if it says "Kubernetes", use "Kubernetes", not "K8s alone".
 - **Use the term in context**, not as a list dump. "Built a Kubernetes-based deployment pipeline" beats "Skills: Kubernetes."
 - **Mirror seniority signals** — "led", "owned", "architected" for senior roles.

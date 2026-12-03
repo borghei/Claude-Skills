@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """
-deal_review_packet.py — Generate a deal-review packet from a deal spec.
+deal_review_packet.py - build a deal-review packet from a deal YAML.
 
-Reads a YAML deal spec; emits a markdown packet covering: summary, standard vs
-requested, justification, financial impact, strategic value, risk, required
-approvers, recommendation template, and conditions.
+Every number comes from the deal file. Discount is derived from standard_acv and requested_acv;
+required approvers come from the same routing rules as discount_authority_router.py. Fields the
+file does not supply are listed under "Missing intake fields", never filled with defaults.
+The recommendation is left for the deal desk to complete.
 
-Stdlib only. Markdown or JSON output.
+Exit codes: 0 packet complete, 1 packet produced but intake fields are missing or inconsistent,
+2 unusable input.
 
 Usage:
-    python3 deal_review_packet.py --deal deal.yaml
-    python3 deal_review_packet.py --deal deal.yaml --format json
+    python3 deal_review_packet.py deal.yaml
+    python3 deal_review_packet.py --deal deal.yaml --format json --output packet.json
 """
 
 from __future__ import annotations
@@ -18,386 +20,167 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from dataclasses import dataclass, asdict, field
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+
+from deal_common import InputError, effective_discount, load_deal, route
 
 
-# Reuse minimal YAML parser
-def parse_yaml(text: str) -> dict[str, Any]:
-    lines: list[tuple[int, str]] = []
-    for raw in text.splitlines():
-        line = raw.split("#", 1)[0].rstrip()
-        if not line.strip():
-            continue
-        indent = len(line) - len(line.lstrip(" "))
-        lines.append((indent, line[indent:]))
-    result, _ = _parse_block(lines, 0, 0)
-    return result if isinstance(result, dict) else {}
+def sub(deal: dict, key: str) -> dict:
+    v = deal.get(key)
+    return v if isinstance(v, dict) else {}
 
 
-def _parse_block(lines, idx, indent):
-    if idx >= len(lines):
-        return None, idx
-    first_indent = lines[idx][0]
-    if first_indent < indent:
-        return None, idx
-    first_line = lines[idx][1]
-    if first_line.startswith("- "):
-        return _parse_seq(lines, idx, first_indent)
-    return _parse_map(lines, idx, first_indent)
+def money(v) -> str:
+    return f"${v:,.0f}" if v is not None else "not supplied"
 
 
-def _parse_map(lines, idx, indent):
-    out: dict[str, Any] = {}
-    while idx < len(lines):
-        cur_indent, content = lines[idx]
-        if cur_indent < indent:
-            break
-        if cur_indent > indent:
-            idx += 1
-            continue
-        if ":" not in content:
-            idx += 1
-            continue
-        key, _, rest = content.partition(":")
-        key = key.strip().strip('"').strip("'")
-        rest = rest.strip()
-        if rest:
-            out[key] = _scalar(rest)
-            idx += 1
-        else:
-            idx += 1
-            if idx < len(lines) and lines[idx][0] > indent:
-                value, idx = _parse_block(lines, idx, lines[idx][0])
-                out[key] = value if value is not None else {}
-            else:
-                out[key] = {}
-    return out, idx
+def build(deal: dict, data_findings: list) -> dict:
+    cust, just, strat, risk = sub(deal, "customer"), sub(deal, "justification"), sub(deal, "strategic"), sub(deal, "risk")
+    std, req = deal.get("standard_acv"), deal.get("requested_acv")
+    discount, conflict = effective_discount(deal)
+    months, terms = deal.get("contract_length_months"), deal.get("payment_terms")
+    gm, renew = deal.get("gross_margin_pct"), deal.get("expected_renewal_years")
+    findings = list(data_findings) + conflict
+
+    required = [
+        ("customer.name", cust.get("name")), ("standard_acv", std), ("requested_acv", req),
+        ("contract_length_months", months), ("payment_terms", terms), ("close_by_date", deal.get("close_by_date")),
+        ("justification.customer_reason", just.get("customer_reason")),
+        ("justification.our_reason", just.get("our_reason")),
+        ("gross_margin_pct", gm),
+    ]
+    missing = [k for k, v in required if v in (None, "", {})]
+    for k in missing:
+        findings.append({"rule": "missing intake field", "quote": k,
+                         "fix": f"add '{k}' to the deal YAML; approvers will ask for it otherwise"})
+    if gm is not None and not 0 < gm <= 1:
+        findings.append({"rule": "gross_margin_pct out of range", "quote": f"gross_margin_pct: {gm:g}",
+                         "fix": "write the margin as a fraction between 0 and 1 (0.78 for 78%)"})
+        gm = None
+    if discount is not None and discount < 0:
+        findings.append({"rule": "requested price above standard (premium, not a discount)",
+                         "quote": f"standard_acv {money(std)} -> requested_acv {money(req)} = {discount:g}%",
+                         "fix": "confirm the ACVs are not swapped; a premium deal needs no discount approval"})
+
+    r = route(deal)
+    fin: dict = {"standard_arr": std, "discounted_arr": req,
+                 "absolute_discount": (std - req) if (std is not None and req is not None) else None}
+    fin["gross_margin_estimate"] = round(req * gm) if (req is not None and gm) else None
+    fin["estimated_ltv_gross_revenue"] = round(req * renew) if (req is not None and renew) else None
+    # years of gross margin on the discounted ACV needed to earn back the discount given (heuristic)
+    fin["discount_payback_years"] = (round(fin["absolute_discount"] / (req * gm), 2)
+                                     if (fin["absolute_discount"] and fin["absolute_discount"] > 0 and req and gm) else None)
+
+    rows = [{"item": "ACV", "standard": money(std), "requested": money(req),
+             "delta": f"{-discount:+g}% price" if discount is not None else "n/a"}]
+    rows.append({"item": "Contract length", "standard": "12 months (template standard)",
+                 "requested": f"{months:g} months" if months is not None else "not supplied",
+                 "delta": f"{months - 12:+g} months" if months is not None else "n/a"})
+    rows.append({"item": "Payment terms", "standard": "Net 30 (template standard)",
+                 "requested": terms or "not supplied", "delta": ""})
+    rows.append({"item": "SLA", "standard": "standard", "requested": deal.get("custom_sla") or "standard", "delta": ""})
+    rows.append({"item": "Legal", "standard": "standard MSA",
+                 "requested": deal.get("custom_legal_terms") or "standard MSA", "delta": ""})
+
+    date = deal.get("close_by_date") or "<close_by_date missing>"
+    packet = {
+        "deal_id": deal.get("deal_id"), "customer": cust,
+        "summary": {"requested_acv": req, "standard_acv": std, "discount_pct": discount,
+                    "contract_length_months": months, "payment_terms": terms, "close_by_date": deal.get("close_by_date")},
+        "standard_vs_requested": rows, "justification": just, "financial_impact": fin,
+        "strategic_value": strat, "risk": risk,
+        "approvers_needed": r["approvers_financial"] + r["approvers_legal"] + r["approvers_operational"],
+        "routing_rationale": r["rationale"],
+        "recommendation": {"decision": "<approve | counter | decline: deal desk to complete>",
+                           "rationale": "<deal desk to complete>"},
+        "conditions": [f"Discount expires {date}", "Single-instance arrangement, not precedent",
+                       f"Signature by {date}"],
+        "missing_fields": missing, "findings": findings,
+    }
+    packet["next_actions"] = ([f"Fill in the missing intake fields: {', '.join(missing)}."] if missing else []) + \
+        (["Resolve the data conflicts listed under Findings, then regenerate."] if (conflict or data_findings) else []) + \
+        (["Send to approvers in order: " + " > ".join(r["approvers_financial"]) + "."] if r["approvers_financial"] else [])
+    packet["next_actions"] = packet["next_actions"][:3]
+    packet["verdict"] = f"FIX {len(findings)} issue(s)" if findings else "PASS: packet complete"
+    return packet
 
 
-def _parse_seq(lines, idx, indent):
-    out: list[Any] = []
-    while idx < len(lines):
-        cur_indent, content = lines[idx]
-        if cur_indent < indent:
-            break
-        if not content.startswith("- "):
-            break
-        rest = content[2:].strip()
-        if not rest:
-            idx += 1
-            if idx < len(lines) and lines[idx][0] > indent:
-                value, idx = _parse_block(lines, idx, lines[idx][0])
-                out.append(value if value is not None else {})
-            else:
-                out.append(None)
-        elif ":" in rest:
-            synth = [(indent + 2, rest)]
-            j = idx + 1
-            while j < len(lines) and lines[j][0] > indent:
-                synth.append(lines[j])
-                j += 1
-            value, _ = _parse_map(synth, 0, indent + 2)
-            out.append(value)
-            idx = j
-        else:
-            out.append(_scalar(rest))
-            idx += 1
-    return out, idx
-
-
-def _scalar(s: str):
-    s = s.strip()
-    if s.startswith('"') and s.endswith('"'):
-        return s[1:-1]
-    if s.startswith("'") and s.endswith("'"):
-        return s[1:-1]
-    if s.lower() in ("true", "yes"):
-        return True
-    if s.lower() in ("false", "no"):
-        return False
-    if s.lower() in ("null", "~", ""):
-        return None
-    try:
-        return int(s)
-    except ValueError:
-        pass
-    try:
-        return float(s)
-    except ValueError:
-        pass
-    return s
-
-
-@dataclass
-class Packet:
-    deal_id: str
-    customer: dict[str, Any]
-    summary: dict[str, Any]
-    standard_vs_requested: list[dict[str, Any]]
-    justification: dict[str, Any]
-    financial_impact: dict[str, Any]
-    strategic_value: dict[str, Any]
-    risk: dict[str, Any]
-    approvers_needed: list[str]
-    recommendation: dict[str, Any]
-    conditions: list[str]
-    metadata: dict[str, str] = field(default_factory=dict)
-
-
-def compute_approvers_needed(deal: dict[str, Any]) -> list[str]:
-    """Heuristic approver routing — same logic as discount_authority_router for self-contained packet."""
-    approvers: list[str] = []
-    discount = deal.get("discount_pct", 0)
-    acv = deal.get("requested_acv", 0)
-    contract_months = deal.get("contract_length_months", 12)
-    payment_terms = deal.get("payment_terms", "Net 30").lower()
-    custom_legal = deal.get("custom_legal_terms")
-    custom_sla = deal.get("custom_sla")
-    mfn = deal.get("mfn_requested")
-
-    # Discount tier
-    if discount > 50:
-        approvers.append("CEO")
-    elif discount > 40:
-        approvers.append("CRO")
-    elif discount > 30:
-        approvers.append("VP Sales")
-    elif discount > 20:
-        approvers.append("Director")
-    elif discount > 10:
-        approvers.append("Sales Manager")
-
-    # ACV tier
-    if acv > 5_000_000:
-        if "CEO" not in approvers: approvers.append("CEO")
-    elif acv > 1_000_000:
-        if "VP Sales" not in approvers and "CRO" not in approvers and "CEO" not in approvers:
-            approvers.append("VP Sales")
-    elif acv > 250_000:
-        if not any(r in approvers for r in ("Director", "VP Sales", "CRO", "CEO")):
-            approvers.append("Director")
-
-    # Contract length
-    if contract_months > 36:
-        if "VP Sales" not in approvers and "CRO" not in approvers and "CEO" not in approvers:
-            approvers.append("VP Sales")
-
-    # Payment terms
-    if "60" in payment_terms or "90" in payment_terms or "custom" in payment_terms:
-        approvers.append("CFO")
-
-    # Legal
-    if custom_legal:
-        approvers.append("General Counsel")
-    if mfn:
-        if "CFO" not in approvers:
-            approvers.append("CFO")
-        if "General Counsel" not in approvers:
-            approvers.append("General Counsel")
-
-    # SLA
-    if custom_sla:
-        approvers.append("VP Customer Success")
-        approvers.append("VP Engineering")
-
-    return approvers
-
-
-def build_packet(deal: dict[str, Any]) -> Packet:
-    customer = deal.get("customer", {}) or {}
-    std_acv = deal.get("standard_acv", 0)
-    req_acv = deal.get("requested_acv", 0)
-    discount_pct = round(((std_acv - req_acv) / std_acv) * 100, 1) if std_acv else 0
-
-    return Packet(
-        deal_id=deal.get("deal_id", "unknown"),
-        customer={
-            "name": customer.get("name", "Unknown"),
-            "industry": customer.get("industry", ""),
-            "size_employees": customer.get("size_employees", 0),
-            "region": customer.get("region", ""),
-        },
-        summary={
-            "requested_acv": req_acv,
-            "standard_acv": std_acv,
-            "discount_pct": discount_pct,
-            "contract_length_months": deal.get("contract_length_months", 12),
-            "payment_terms": deal.get("payment_terms", "Net 30"),
-            "close_by_date": deal.get("close_by_date", ""),
-        },
-        standard_vs_requested=[
-            {"item": "ACV", "standard": f"${std_acv:,.0f}", "requested": f"${req_acv:,.0f}",
-             "delta": f"-{discount_pct}%"},
-            {"item": "Contract length", "standard": "12 months",
-             "requested": f"{deal.get('contract_length_months', 12)} months",
-             "delta": f"+{deal.get('contract_length_months', 12) - 12} months"},
-            {"item": "Payment terms", "standard": "Net 30",
-             "requested": deal.get("payment_terms", "Net 30"), "delta": ""},
-            {"item": "SLA", "standard": "Standard 99.5%",
-             "requested": deal.get("custom_sla", "Standard 99.5%"), "delta": ""},
-            {"item": "Custom legal", "standard": "Standard MSA",
-             "requested": deal.get("custom_legal_terms", "Standard MSA"), "delta": ""},
-        ],
-        justification={
-            "customer_reason": deal.get("justification", {}).get("customer_reason", ""),
-            "our_reason": deal.get("justification", {}).get("our_reason", ""),
-            "alternatives_customer_has": deal.get("justification", {}).get("alternatives", ""),
-        },
-        financial_impact={
-            "standard_arr": std_acv,
-            "discounted_arr": req_acv,
-            "absolute_discount": std_acv - req_acv,
-            "gross_margin_estimate": req_acv * deal.get("gross_margin_pct", 0.75),
-            "estimated_ltv": req_acv * deal.get("expected_renewal_years", 3),
-            "discount_payback_years": (
-                round((std_acv - req_acv) / (req_acv * deal.get("gross_margin_pct", 0.75)), 2)
-                if req_acv and deal.get("gross_margin_pct", 0.75) > 0 else None
-            ),
-        },
-        strategic_value={
-            "logo_value": deal.get("strategic", {}).get("logo_value", "low"),
-            "reference_value": deal.get("strategic", {}).get("reference_value", "low"),
-            "vertical_foothold": deal.get("strategic", {}).get("vertical_foothold", ""),
-            "competitive_replacement": deal.get("strategic", {}).get("competitive_replacement", ""),
-        },
-        risk={
-            "credit_risk": deal.get("risk", {}).get("credit_risk", "unknown"),
-            "compliance_risk": deal.get("risk", {}).get("compliance_risk", "low"),
-            "technical_fit_risk": deal.get("risk", {}).get("technical_fit_risk", "low"),
-            "concession_follow_through": deal.get("risk", {}).get("concession_follow_through", "unknown"),
-        },
-        approvers_needed=compute_approvers_needed(deal),
-        recommendation={
-            "deal_desk_recommendation": "<approve | counter | decline>",
-            "rationale": "<reasoning — fill in before submitting>",
-            "counter_terms": "<if counter — what would we accept?>",
-            "alternatives": "<if decline — what else can we offer customer?>",
-        },
-        conditions=[
-            f"Discount expires {deal.get('close_by_date', '<date>')}",
-            "Customer agrees this is a single-instance arrangement (not precedent)",
-            f"Payment must close by {deal.get('close_by_date', '<date>')}",
-            "Customer commitments (case study, reference, etc.) per signed terms",
-        ],
-        metadata={
-            "generated_at": datetime.now(timezone.utc).isoformat(),
-        },
-    )
-
-
-def render_markdown(p: Packet) -> str:
-    out: list[str] = []
-    out.append(f"# Deal Review: {p.customer['name']}")
-    out.append("")
-    out.append(f"_Deal ID: `{p.deal_id}` | Generated: {p.metadata['generated_at']}_")
-    out.append("")
-    out.append("## Summary")
-    out.append("")
-    s = p.summary
-    out.append(f"- **Customer**: {p.customer['name']} | {p.customer['industry']} | {p.customer['size_employees']} employees | {p.customer['region']}")
-    out.append(f"- **Requested ACV**: ${s['requested_acv']:,.0f} (standard ${s['standard_acv']:,.0f}, -{s['discount_pct']}%)")
-    out.append(f"- **Contract**: {s['contract_length_months']} months, {s['payment_terms']}")
-    out.append(f"- **Decision needed by**: {s['close_by_date']}")
-    out.append("")
-    out.append("## Standard vs Requested")
-    out.append("")
-    out.append("| Item | Standard | Requested | Delta |")
-    out.append("|------|----------|-----------|-------|")
-    for row in p.standard_vs_requested:
-        out.append(f"| {row['item']} | {row['standard']} | {row['requested']} | {row['delta']} |")
-    out.append("")
-    out.append("## Justification")
-    out.append("")
-    out.append(f"- **Customer reason**: {p.justification['customer_reason']}")
-    out.append(f"- **Our strategic reason**: {p.justification['our_reason']}")
-    out.append(f"- **Customer alternatives**: {p.justification['alternatives_customer_has']}")
-    out.append("")
-    out.append("## Financial Impact")
-    out.append("")
-    fi = p.financial_impact
-    out.append(f"- **Standard ARR**: ${fi['standard_arr']:,.0f}")
-    out.append(f"- **Discounted ARR**: ${fi['discounted_arr']:,.0f}")
-    out.append(f"- **Absolute discount**: ${fi['absolute_discount']:,.0f}")
-    out.append(f"- **Est. gross margin**: ${fi['gross_margin_estimate']:,.0f}")
-    out.append(f"- **Est. LTV**: ${fi['estimated_ltv']:,.0f}")
-    if fi['discount_payback_years']:
-        out.append(f"- **Discount payback**: {fi['discount_payback_years']} years")
-    out.append("")
-    out.append("## Strategic Value")
-    out.append("")
-    sv = p.strategic_value
-    out.append(f"- **Logo value**: {sv['logo_value']}")
-    out.append(f"- **Reference value**: {sv['reference_value']}")
-    out.append(f"- **Vertical foothold**: {sv['vertical_foothold']}")
-    out.append(f"- **Competitive replacement**: {sv['competitive_replacement']}")
-    out.append("")
-    out.append("## Risk")
-    out.append("")
-    r = p.risk
-    out.append(f"- **Credit risk**: {r['credit_risk']}")
-    out.append(f"- **Compliance risk**: {r['compliance_risk']}")
-    out.append(f"- **Technical fit risk**: {r['technical_fit_risk']}")
-    out.append(f"- **Concession follow-through risk**: {r['concession_follow_through']}")
-    out.append("")
-    out.append("## Required Approvers")
-    out.append("")
-    if p.approvers_needed:
-        for a in p.approvers_needed:
-            out.append(f"- [ ] {a}")
-    else:
-        out.append("- No additional approvers required beyond rep authority")
-    out.append("")
-    out.append("## Deal Desk Recommendation")
-    out.append("")
-    rec = p.recommendation
-    out.append(f"**Decision**: {rec['deal_desk_recommendation']}")
-    out.append("")
-    out.append(f"**Rationale**: {rec['rationale']}")
-    out.append("")
-    out.append(f"**Counter terms** (if applicable): {rec['counter_terms']}")
-    out.append("")
-    out.append(f"**Alternatives** (if declining): {rec['alternatives']}")
-    out.append("")
-    out.append("## Conditions if Approved")
-    out.append("")
-    for c in p.conditions:
-        out.append(f"- {c}")
+def render(p: dict) -> str:
+    c, s, fin = p["customer"], p["summary"], p["financial_impact"]
+    out = [f"# Deal Review: {c.get('name') or 'unnamed customer'}", "", f"_Deal ID: `{p['deal_id'] or 'not supplied'}`_", "",
+           "## Summary", ""]
+    out.append(f"- Customer: {c.get('name') or 'not supplied'} | {c.get('industry') or 'industry not supplied'} | "
+               f"{str(c.get('size_employees')) + ' employees' if c.get('size_employees') else 'size not supplied'} | "
+               f"{c.get('region') or 'region not supplied'}")
+    dp = s["discount_pct"]
+    disc = ("discount not derivable" if dp is None else
+            f"{dp:g}% off standard" if dp >= 0 else f"{-dp:g}% above standard")
+    out.append(f"- Requested ACV: {money(s['requested_acv'])} (standard {money(s['standard_acv'])}, {disc})")
+    out.append(f"- Contract: {(format(s['contract_length_months'], 'g') + ' months') if s['contract_length_months'] is not None else 'length not supplied'}, "
+               f"{s['payment_terms'] or 'payment terms not supplied'}")
+    out.append(f"- Decision needed by: {s['close_by_date'] or 'not supplied'}")
+    out += ["", "## Standard vs Requested", "", "| Item | Standard | Requested | Delta |", "|---|---|---|---|"]
+    out += [f"| {r['item']} | {r['standard']} | {r['requested']} | {r['delta']} |" for r in p["standard_vs_requested"]]
+    out += ["", "## Justification", ""]
+    j = p["justification"]
+    out += [f"- Customer reason: {j.get('customer_reason') or 'not supplied'}",
+            f"- Our reason: {j.get('our_reason') or 'not supplied'}",
+            f"- Customer alternatives: {j.get('alternatives') or 'not supplied'}", "", "## Financial impact", ""]
+    out.append(f"- Standard ARR: {money(fin['standard_arr'])} | Discounted ARR: {money(fin['discounted_arr'])} | "
+               f"Absolute discount: {money(fin['absolute_discount'])}")
+    out.append(f"- Gross margin on requested ACV: {money(fin['gross_margin_estimate'])}"
+               + ("" if fin["gross_margin_estimate"] is not None else " (needs gross_margin_pct)"))
+    out.append(f"- Gross revenue over expected renewals: {money(fin['estimated_ltv_gross_revenue'])}"
+               + ("" if fin["estimated_ltv_gross_revenue"] is not None else " (needs expected_renewal_years)"))
+    out.append("- Discount payback: " + (f"{fin['discount_payback_years']} years of gross margin (heuristic)"
+               if fin["discount_payback_years"] is not None else "n/a (no discount, or margin not supplied)"))
+    out += ["", "## Strategic value and risk", ""]
+    for label, d in (("Strategic", p["strategic_value"]), ("Risk", p["risk"])):
+        out += [f"- {label} {k}: {v}" for k, v in d.items()] if d else [f"- {label}: not supplied"]
+    out += ["", "## Required approvers", ""]
+    out += [f"- [ ] {a}" for a in p["approvers_needed"]] or ["- none triggered by the supplied fields"]
+    out += ["", "Why: " + "; ".join(p["routing_rationale"]) if p["routing_rationale"] else "", "",
+            "## Deal desk recommendation (to complete)", "",
+            f"Decision: {p['recommendation']['decision']}", "", "## Conditions if approved", ""]
+    out += [f"- {x}" for x in p["conditions"]]
+    if p["findings"]:
+        out += ["", "## Findings", ""]
+        out += [f"- [{f['rule']}] `{f['quote']}` -> fix: {f['fix']}" for f in p["findings"]]
+    if p["next_actions"]:
+        out += ["", "## Next actions", ""] + [f"{i}. {x}" for i, x in enumerate(p["next_actions"], 1)]
+    out += ["", p["verdict"]]
     return "\n".join(out)
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Generate a deal-review packet from a deal spec YAML",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--deal", required=True, help="Path to deal spec YAML")
-    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
-    p.add_argument("--output", help="Output file path")
-    return p.parse_args()
-
-
 def main() -> int:
-    args = parse_args()
+    ap = argparse.ArgumentParser(description="Generate a deal-review packet from a deal spec YAML",
+                                 epilog="Exit: 0 complete, 1 missing/inconsistent intake fields, 2 unusable input.")
+    ap.add_argument("deal_file", nargs="?", help="deal YAML (or use --deal)")
+    ap.add_argument("--deal", help="deal YAML path")
+    ap.add_argument("--format", "--fmt", dest="format", choices=["text", "markdown", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    ap.add_argument("--output", help="write output to this file")
+    args = ap.parse_args()
+    path = args.deal or args.deal_file
+    if not path:
+        print("error: give a deal YAML file", file=sys.stderr)
+        return 2
     try:
-        deal = parse_yaml(Path(args.deal).read_text())
-    except OSError as e:
+        deal, dfind = load_deal(Path(path).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"error: cannot read input: {e}", file=sys.stderr)
+        return 2
+    except InputError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    packet = build_packet(deal)
-    if args.format == "json":
-        out = json.dumps(asdict(packet), indent=2, default=str)
-    else:
-        out = render_markdown(packet)
+    packet = build(deal, dfind)
+    out = json.dumps(packet, indent=2, default=str) if (args.json or args.format == "json") else render(packet)
     if args.output:
-        Path(args.output).write_text(out)
+        Path(args.output).write_text(out, encoding="utf-8")
         print(f"wrote {args.output}", file=sys.stderr)
     else:
         print(out)
-    return 0
+    return 1 if packet["findings"] else 0
 
 
 if __name__ == "__main__":

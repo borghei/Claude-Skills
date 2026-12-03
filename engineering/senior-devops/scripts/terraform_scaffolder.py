@@ -8,7 +8,7 @@ and terraform.tfvars. Existing files are never overwritten unless --force is giv
 
 Usage:
     python terraform_scaffolder.py <target-path> --provider aws --name app
-    python terraform_scaffolder.py <target-path> --provider gcp --envs dev,prod --json
+    python terraform_scaffolder.py <target-path> --provider gcp --envs dev,prod --format json
     python terraform_scaffolder.py <target-path> --provider azure --dry-run
 """
 
@@ -274,7 +274,8 @@ def main() -> None:
     ap.add_argument("--envs", default="dev,staging,prod", help="comma-separated environments (default: dev,staging,prod)")
     ap.add_argument("--force", action="store_true", help="overwrite files that already exist")
     ap.add_argument("--dry-run", action="store_true", help="show what would be written without writing")
-    ap.add_argument("--json", action="store_true", help="print a JSON report instead of text")
+    ap.add_argument("--format", choices=("text", "json"), default="text", help="output format (default: text)")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
     ap.add_argument("--verbose", "-v", action="store_true", help="also print the content of versions.tf and one backend.tf")
     args = ap.parse_args()
     try:
@@ -309,7 +310,7 @@ def main() -> None:
               "overwritten": sorted(existing), "kept_existing": kept,
               "next_steps": ["Replace CHANGE-ME values in backend.tf and terraform.tfvars",
                              "cd environments/<env> && terraform init && terraform plan"]}
-    if args.json:
+    if args.json or args.format == "json":
         print(json.dumps(report, indent=2))
         return
     verb = "Would create" if args.dry_run else "Created"
@@ -323,6 +324,7 @@ def main() -> None:
         print("\n# versions.tf\n" + files[f"modules/{args.name}/versions.tf"] + f"\n# environments/{envs[0]}/backend.tf\n"
               + files[f"environments/{envs[0]}/backend.tf"])
     print("Next: replace CHANGE-ME values, then terraform init and plan in each environment directory.")
+    print(f"PASS: {verb.lower()} {len(files)} files")
 
 
 if __name__ == "__main__":

@@ -1,255 +1,225 @@
 #!/usr/bin/env python3
-"""Milestone Tracker - Track program milestones with status and trend analysis.
+"""Milestone Tracker - status, variance and critical-path slips from a milestone file.
 
-Reads milestone data and produces a timeline view with status indicators,
-critical path highlighting, and schedule health assessment.
+Reads a JSON file of milestones and reports overdue and due-soon work, late completions,
+broken dependency links and missing dates. Every finding quotes the input and gives a fix.
 
 Usage:
-    python milestone_tracker.py --milestones milestones.json
-    python milestone_tracker.py --milestones milestones.json --json
-    python milestone_tracker.py --example
+    python3 milestone_tracker.py --milestones milestones.json [--as-of YYYY-MM-DD] [--format text|json]
+    python3 milestone_tracker.py --example
+
+Exit codes: 0 nothing to act on, 1 findings, 2 unusable input.
 """
 
 import argparse
 import json
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime
 
-
-def load_data(path: str) -> dict:
-    """Load milestone data from JSON file."""
-    try:
-        with open(path, "r") as f:
-            data = json.load(f)
-    except (OSError, json.JSONDecodeError) as e:
-        fail(f"cannot read {path}: {e}")
-    if not isinstance(data, dict):
-        fail(f"{path}: top level must be a JSON object (see --example)")
-    return data
+STATUSES = ("Complete", "In Progress", "Not Started")
+DUE_SOON_DAYS = 7          # heuristic window for "due soon"
+LATE_AMBER_DAYS = 5        # heuristic: a completed milestone up to 5 days late is AMBER
 
 
 def fail(msg: str) -> None:
-    """Bad input: one line on stderr, exit 2."""
     print(f"Error: {msg}", file=sys.stderr)
     sys.exit(2)
 
 
-def parse_date(s: str) -> datetime:
-    """Parse date string."""
-    for fmt in ("%Y-%m-%d", "%Y-%m-%dT%H:%M:%S"):
-        try:
-            return datetime.strptime(s, fmt)
-        except ValueError:
-            continue
-    raise ValueError(f"Cannot parse date: {s}")
+def load_data(path: str) -> dict:
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        fail(f"cannot read {path}: {e}")
+    if not isinstance(data, dict):
+        fail(f"{path}: top level must be a JSON object (run --example for the format)")
+    return data
+
+
+def parse_date(s, where: str) -> datetime:
+    if isinstance(s, str):
+        for fmt in ("%Y-%m-%d", "%Y-%m-%dT%H:%M:%S"):
+            try:
+                return datetime.strptime(s, fmt)
+            except ValueError:
+                pass
+    fail(f"{where}: cannot parse date {s!r} (use YYYY-MM-DD)")
 
 
 def analyze_milestones(data: dict, as_of: str = None) -> dict:
-    """Analyze milestone status as of --as-of, else the file's "as_of", else the latest actual_date."""
-    program = data.get("program", "Unknown")
-    milestones = data.get("milestones", [])
-    if not isinstance(milestones, list) or not milestones:
-        raise ValueError("'milestones' must be a non-empty list")
+    items = data.get("milestones")
+    if not isinstance(items, list) or not items:
+        fail("'milestones' must be a non-empty list (run --example for the format)")
     stamp = as_of or data.get("as_of")
-    today = parse_date(stamp) if stamp else max(
-        [parse_date(m["actual_date"]) for m in milestones if m.get("actual_date")] or [datetime.now()])
-
-    results = []
-    total = len(milestones)
-    completed = 0
-    on_track = 0
-    at_risk = 0
-    overdue = 0
-    total_variance_days = 0
-
-    for ms in milestones:
-        name = ms.get("name", "Unknown")
-        project = ms.get("project", "Unknown")
-        planned_str = ms.get("planned_date", "")
-        actual_str = ms.get("actual_date", "")
-        status = ms.get("status", "Not Started")
-        is_critical = ms.get("critical_path", False)
-        dependencies = ms.get("dependencies", [])
-
-        planned = parse_date(planned_str) if planned_str else None
-        actual = parse_date(actual_str) if actual_str else None
-
-        # Calculate variance
-        variance_days = 0
-        if status == "Complete" and planned and actual:
-            variance_days = (actual - planned).days
-            completed += 1
-        elif status == "In Progress" and planned:
-            days_until = (planned - today).days
-            if days_until < 0:
-                variance_days = days_until
-                overdue += 1
-            elif days_until <= 7:
-                at_risk += 1
-            else:
-                on_track += 1
-        elif status == "Not Started" and planned:
-            days_until = (planned - today).days
-            if days_until < 0:
-                variance_days = days_until
-                overdue += 1
-            else:
-                on_track += 1
-
-        total_variance_days += abs(variance_days)
-
-        # RAG for this milestone
-        if status == "Complete":
-            if variance_days <= 0:
-                rag = "GREEN"
-            elif variance_days <= 5:
-                rag = "AMBER"
-            else:
-                rag = "RED"
-        elif status == "In Progress":
-            if planned and (planned - today).days < 0:
-                rag = "RED"
-            elif planned and (planned - today).days <= 7:
-                rag = "AMBER"
-            else:
-                rag = "GREEN"
-        else:
-            if planned and (planned - today).days < 0:
-                rag = "RED"
-            else:
-                rag = "GREEN"
-
-        results.append({
-            "name": name,
-            "project": project,
-            "planned_date": planned_str,
-            "actual_date": actual_str if actual_str else None,
-            "status": status,
-            "rag": rag,
-            "variance_days": variance_days,
-            "critical_path": is_critical,
-            "dependencies": dependencies,
-        })
-
-    # Sort by planned date
-    results.sort(key=lambda x: x["planned_date"] if x["planned_date"] else "9999-99-99")
-
-    # Schedule health
-    not_completed = total - completed
-    if overdue > 0:
-        schedule_health = "AT RISK"
-    elif at_risk > not_completed * 0.3:
-        schedule_health = "CAUTION"
+    if stamp:
+        today = parse_date(stamp, "as_of")
+        as_of_source = "given"
     else:
-        schedule_health = "ON TRACK"
+        actuals = [m.get("actual_date") for m in items if isinstance(m, dict) and m.get("actual_date")]
+        if not actuals:
+            fail("no status date: set 'as_of' in the file or pass --as-of YYYY-MM-DD")
+        today = max(parse_date(a, "actual_date") for a in actuals)
+        as_of_source = "latest actual_date (no as_of given)"
 
-    # Critical path analysis
-    critical_milestones = [m for m in results if m["critical_path"]]
-    critical_overdue = [m for m in critical_milestones if m["rag"] == "RED"]
+    results, findings = [], []
+    names = set()
+    for i, ms in enumerate(items):
+        where = f"milestones[{i}]"
+        if not isinstance(ms, dict):
+            fail(f"{where}: must be an object")
+        for key in ("name", "planned_date", "status"):
+            if not ms.get(key):
+                fail(f"{where}: missing '{key}'")
+        if ms["status"] not in STATUSES:
+            fail(f"{where} ({ms['name']!r}): status {ms['status']!r} must be one of {', '.join(STATUSES)}")
+        names.add(ms["name"])
 
-    # Recommendations
-    recs = []
-    if critical_overdue:
-        recs.append(f"{len(critical_overdue)} critical-path milestone(s) are overdue. This directly impacts the program end date -- escalate immediately.")
-    if overdue > 0:
-        recs.append(f"{overdue} milestone(s) overdue. Review scope, add resources, or negotiate new dates with stakeholders.")
-    if at_risk > 0:
-        recs.append(f"{at_risk} milestone(s) due within 7 days. Confirm delivery readiness and clear any blockers.")
+    done = overdue = due_soon = on_track = 0
+    by_name = {m["name"]: m for m in items}
+    for ms in items:
+        name, status = ms["name"], ms["status"]
+        planned = parse_date(ms["planned_date"], f"{name!r} planned_date")
+        actual = parse_date(ms["actual_date"], f"{name!r} actual_date") if ms.get("actual_date") else None
+        critical = bool(ms.get("critical_path", False))
+        deps = ms.get("dependencies") or []
+        variance = 0
+        rag = "GREEN"
+        tag = " (critical path)" if critical else ""
+        if status == "Complete":
+            done += 1
+            if actual is None:
+                rag = "AMBER"
+                findings.append({
+                    "severity": 2, "rule": "complete-without-date", "quote": f"{name}: status Complete, no actual_date",
+                    "message": f"'{name}' is Complete but has no actual_date, so its variance is unknown.",
+                    "fix": f"Add \"actual_date\": \"YYYY-MM-DD\" to '{name}'."})
+            else:
+                variance = (actual - planned).days
+                if variance > LATE_AMBER_DAYS:
+                    rag = "RED"
+                elif variance > 0:
+                    rag = "AMBER"
+                if variance > 0 and critical:
+                    findings.append({
+                        "severity": 2, "rule": "critical-late-finish",
+                        "quote": f"{name}: planned {ms['planned_date']}, actual {ms['actual_date']} ({variance}d late)",
+                        "message": f"Critical-path milestone '{name}' finished {variance} day(s) late; check that its successors still fit.",
+                        "fix": f"Re-date the milestones that depend on '{name}' (start the list with: "
+                               f"{', '.join(m['name'] for m in items if name in (m.get('dependencies') or [])) or 'none listed'})."})
+        else:
+            days_until = (planned - today).days
+            if days_until < 0:
+                overdue += 1
+                variance = days_until
+                rag = "RED"
+                findings.append({
+                    "severity": 0 if critical else 1, "rule": "overdue",
+                    "quote": f"{name}: planned {ms['planned_date']}, status {status}, as of {today:%Y-%m-%d} ({-days_until}d late)",
+                    "message": f"'{name}'{tag} is {-days_until} day(s) overdue"
+                               + (" and sits on the critical path, so the program end date moves with it." if critical else "."),
+                    "fix": f"Set a new planned_date for '{name}' (the earliest realistic one is {today:%Y-%m-%d} plus the remaining effort), "
+                           f"or cut scope so it can close; then take the new date to the steering committee."})
+            elif days_until <= DUE_SOON_DAYS and status != "Complete":
+                due_soon += 1
+                rag = "AMBER"
+                findings.append({
+                    "severity": 2, "rule": "due-soon",
+                    "quote": f"{name}: planned {ms['planned_date']}, status {status}, {days_until}d away",
+                    "message": f"'{name}'{tag} is due in {days_until} day(s) and is {status}.",
+                    "fix": f"Ask the owner of '{name}' today for a yes/no on {ms['planned_date']}; if no, re-date it now rather than at the deadline."})
+            else:
+                on_track += 1
+        for dep in deps:
+            if dep not in by_name:
+                findings.append({
+                    "severity": 1, "rule": "unknown-dependency", "quote": f"{name}: dependencies = {deps}",
+                    "message": f"'{name}' depends on '{dep}', which is not a milestone in the file.",
+                    "fix": f"Add a milestone named exactly '{dep}' or correct the spelling in '{name}'.dependencies."})
+            elif planned <= parse_date(by_name[dep]["planned_date"], f"{dep!r} planned_date") and dep != name:
+                findings.append({
+                    "severity": 1, "rule": "dependency-order",
+                    "quote": f"{name} planned {ms['planned_date']}, but depends on {dep} planned {by_name[dep]['planned_date']}",
+                    "message": f"'{name}' is planned no later than '{dep}', which it depends on.",
+                    "fix": f"Move '{name}' to a date after {by_name[dep]['planned_date']} or drop the dependency."})
+        results.append({"name": name, "project": ms.get("project") or "(not given)", "planned_date": ms["planned_date"],
+                        "actual_date": ms.get("actual_date"), "status": status, "rag": rag,
+                        "variance_days": variance, "critical_path": critical, "dependencies": deps})
 
-    upcoming_7d = [m for m in results if m["status"] != "Complete" and m["planned_date"] and 0 <= (parse_date(m["planned_date"]) - today).days <= 7]
-    if upcoming_7d:
-        recs.append(f"Upcoming this week: {', '.join(m['name'] for m in upcoming_7d)}")
-
+    results.sort(key=lambda r: r["planned_date"])
+    findings.sort(key=lambda f: f["severity"])
+    for f in findings:
+        del f["severity"]
+    total = len(items)
+    critical_overdue = sum(1 for r in results if r["critical_path"] and r["rag"] == "RED" and r["status"] != "Complete")
     return {
-        "program": program,
-        "date": today.strftime("%Y-%m-%d"),
-        "schedule_health": schedule_health,
-        "total_milestones": total,
-        "completed": completed,
-        "on_track": on_track,
-        "at_risk": at_risk,
-        "overdue": overdue,
-        "completion_pct": round(completed / total * 100, 1) if total > 0 else 0,
+        "program": data.get("program") or "(not named)",
+        "as_of": today.strftime("%Y-%m-%d"),
+        "as_of_source": as_of_source,
+        "read": {"milestones": total},
+        "counts": {"complete": done, "on_track": on_track, "due_soon": due_soon, "overdue": overdue,
+                   "critical_path": sum(1 for r in results if r["critical_path"]), "critical_overdue": critical_overdue},
+        "completion_pct": round(done / total * 100, 1),
         "milestones": results,
-        "critical_path_count": len(critical_milestones),
-        "critical_overdue": len(critical_overdue),
-        "recommendations": recs,
+        "findings": findings,
+        "next_actions": [f["fix"] for f in findings[:3]],
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue(s)",
     }
 
 
-def print_report(result: dict) -> None:
-    """Print human-readable milestone report."""
-    print(f"\nMilestone Tracker: {result['program']}")
-    print(f"Date: {result['date']}")
-    print("=" * 75)
-    print(f"Schedule Health: {result['schedule_health']}")
-    print(f"Milestones: {result['completed']}/{result['total_milestones']} complete ({result['completion_pct']:.0f}%)")
-    print(f"  On Track: {result['on_track']}  |  At Risk: {result['at_risk']}  |  Overdue: {result['overdue']}")
-    print(f"  Critical Path: {result['critical_path_count']} milestones ({result['critical_overdue']} overdue)")
-
-    print(f"\nTimeline:")
-    print(f"  {'Status':<6} {'Milestone':<30} {'Project':<15} {'Planned':<12} {'Actual':<12} {'Var':>5} {'CP'}")
-    print(f"  {'-'*6} {'-'*30} {'-'*15} {'-'*12} {'-'*12} {'-'*5} {'-'*3}")
-    for m in result["milestones"]:
-        name = m["name"][:28] + ".." if len(m["name"]) > 30 else m["name"]
-        project = m["project"][:13] + ".." if len(m["project"]) > 15 else m["project"]
-        actual = m["actual_date"] if m["actual_date"] else "---"
-        var = f"{m['variance_days']:+d}d" if m["variance_days"] != 0 else "0d"
-        cp = "*" if m["critical_path"] else ""
-        rag_icon = {"GREEN": "[G]", "AMBER": "[A]", "RED": "[R]"}.get(m["rag"], "[?]")
-        print(f"  {rag_icon:<6} {name:<30} {project:<15} {m['planned_date']:<12} {actual:<12} {var:>5} {cp}")
-
-    if result["recommendations"]:
-        print(f"\nRecommendations:")
-        for i, r in enumerate(result["recommendations"], 1):
-            print(f"  {i}. {r}")
-    print()
+def print_report(r: dict) -> None:
+    c = r["counts"]
+    print(f"Milestone Tracker: {r['program']}")
+    print(f"As of {r['as_of']} ({r['as_of_source']}). Read {r['read']['milestones']} milestones.")
+    print(f"Complete {c['complete']}/{r['read']['milestones']} ({r['completion_pct']:.0f}%) | on track {c['on_track']} | "
+          f"due within {DUE_SOON_DAYS}d {c['due_soon']} | overdue {c['overdue']} | critical-path overdue {c['critical_overdue']}")
+    print(f"\n  {'RAG':<6} {'Milestone':<30} {'Project':<18} {'Planned':<11} {'Actual':<11} {'Var':>5} CP")
+    for m in r["milestones"]:
+        nm = m["name"] if len(m["name"]) <= 30 else m["name"][:28] + ".."
+        pj = m["project"] if len(m["project"]) <= 18 else m["project"][:16] + ".."
+        print(f"  {m['rag']:<6} {nm:<30} {pj:<18} {m['planned_date']:<11} {m['actual_date'] or '---':<11} "
+              f"{m['variance_days']:+4d}d {'*' if m['critical_path'] else ''}")
+    if r["findings"]:
+        print("\nFindings:")
+        for i, f in enumerate(r["findings"], 1):
+            print(f"  {i}. [{f['rule']}] {f['message']}\n     Input: {f['quote']}\n     Fix: {f['fix']}")
+        print("\nNext actions:")
+        for i, a in enumerate(r["next_actions"], 1):
+            print(f"  {i}. {a}")
+    print(f"\n{r['verdict']}")
 
 
-def print_example() -> None:
-    """Print example milestone data JSON."""
-    example = {
-        "program": "Digital Transformation",
-        "milestones": [
-            {"name": "Requirements Complete", "project": "API Migration", "planned_date": "2026-02-01", "actual_date": "2026-02-03", "status": "Complete", "critical_path": True, "dependencies": []},
-            {"name": "API v2 Released", "project": "API Migration", "planned_date": "2026-03-15", "actual_date": "2026-03-14", "status": "Complete", "critical_path": True, "dependencies": ["Requirements Complete"]},
-            {"name": "Beta Launch", "project": "Frontend Rebuild", "planned_date": "2026-04-01", "status": "In Progress", "critical_path": True, "dependencies": ["API v2 Released"]},
-            {"name": "Data Schema Finalized", "project": "Analytics Platform", "planned_date": "2026-03-20", "status": "In Progress", "critical_path": False, "dependencies": []},
-            {"name": "UAT Complete", "project": "Frontend Rebuild", "planned_date": "2026-04-15", "status": "Not Started", "critical_path": True, "dependencies": ["Beta Launch"]},
-            {"name": "Go Live", "project": "Frontend Rebuild", "planned_date": "2026-05-01", "status": "Not Started", "critical_path": True, "dependencies": ["UAT Complete"]},
-        ],
-    }
-    print(json.dumps(example, indent=2))
+EXAMPLE = {
+    "program": "Digital Transformation",
+    "as_of": "2026-03-25",
+    "milestones": [
+        {"name": "Requirements Complete", "project": "API Migration", "planned_date": "2026-02-01", "actual_date": "2026-02-01", "status": "Complete", "critical_path": True, "dependencies": []},
+        {"name": "API v2 Released", "project": "API Migration", "planned_date": "2026-03-15", "actual_date": "2026-03-14", "status": "Complete", "critical_path": True, "dependencies": ["Requirements Complete"]},
+        {"name": "Beta Launch", "project": "Frontend Rebuild", "planned_date": "2026-05-01", "status": "In Progress", "critical_path": True, "dependencies": ["API v2 Released"]},
+        {"name": "Go Live", "project": "Frontend Rebuild", "planned_date": "2026-06-01", "status": "Not Started", "critical_path": True, "dependencies": ["Beta Launch"]},
+    ],
+}
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Track program milestones with status and trend analysis."
-    )
-    parser.add_argument("--milestones", type=str, help="Path to milestones JSON file")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (--json is the same as --format json)")
-    parser.add_argument("--as-of", help="Status date YYYY-MM-DD (default: the file's as_of, else the latest actual_date)")
-    parser.add_argument("--example", action="store_true", help="Print example milestones JSON and exit")
-    args = parser.parse_args()
-
-    if args.example:
-        print_example()
+    p = argparse.ArgumentParser(description="Milestone status, variance and critical-path slips. Exit 0 clean, 1 findings, 2 bad input.")
+    p.add_argument("--milestones", help="Path to milestones JSON file")
+    p.add_argument("--json", action="store_true", help="Alias for --format json")
+    p.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
+    p.add_argument("--as-of", help="Status date YYYY-MM-DD (default: the file's as_of; with neither, the latest actual_date)")
+    p.add_argument("--example", action="store_true", help="Print an input template and exit")
+    a = p.parse_args()
+    if a.example:
+        print(json.dumps(EXAMPLE, indent=2))
         return
-
-    if not args.milestones:
-        parser.error("--milestones is required (use --example to see the expected format)")
-
-    data = load_data(args.milestones)
-    try:
-        result = analyze_milestones(data, args.as_of)
-    except (AttributeError, TypeError, KeyError, ValueError) as e:
-        fail(f"unexpected input shape ({type(e).__name__}: {e}); run --example for the format")
-
-    if args.json or args.format == "json":
+    if not a.milestones:
+        p.error("--milestones is required (use --example to see the expected format)")
+    result = analyze_milestones(load_data(a.milestones), a.as_of)
+    if a.json or a.format == "json":
         print(json.dumps(result, indent=2))
     else:
         print_report(result)
+    sys.exit(1 if result["findings"] else 0)
 
 
 if __name__ == "__main__":

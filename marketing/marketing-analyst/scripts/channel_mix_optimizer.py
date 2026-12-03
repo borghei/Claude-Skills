@@ -1,213 +1,245 @@
 #!/usr/bin/env python3
-"""Channel Mix Optimizer - Optimize marketing budget allocation across channels.
+"""Channel Mix Optimizer - judge channel efficiency and propose a budget shift.
 
-Analyzes channel performance data (spend, leads, revenue) and recommends
-optimal budget reallocation to maximize ROI.
+Reads channel performance (spend, revenue, optional leads/customers/clicks/impressions),
+flags channels that under- or over-perform the blended ROAS, and proposes a capped
+reallocation of the same total budget.
 
 Usage:
-    python channel_mix_optimizer.py channels.json
-    python channel_mix_optimizer.py channels.json --budget 100000 --json
-    python channel_mix_optimizer.py --demo
+    python3 channel_mix_optimizer.py channels.json
+    python3 channel_mix_optimizer.py channels.json --budget 100000 --format json
+    python3 channel_mix_optimizer.py --demo
+
+Exit codes: 0 no findings, 1 findings to act on, 2 unusable input.
 """
 
 import argparse
 import json
 import sys
 
+# Internal heuristics (not external benchmarks). Tunable with flags.
+LOSS_ROAS = 1.0          # revenue below spend: the channel loses money on its own attribution
+LOW_REL = 0.5            # ROAS below 50% of blended
+HIGH_REL = 1.5           # ROAS above 150% of blended
+DEFAULT_MAX_SHIFT = 0.20  # a channel moves at most +/-20% of its current spend per round
+DEFAULT_ELASTICITY = 0.7  # assumed revenue elasticity to spend (diminishing returns), a heuristic
 
-def analyze_channels(channels, total_budget=None):
-    """Analyze channel performance and recommend budget allocation."""
-    results = []
-    total_spend = sum(ch.get("spend", 0) for ch in channels)
-    total_leads = sum(ch.get("leads", 0) for ch in channels)
-    total_revenue = sum(ch.get("revenue", 0) for ch in channels)
 
-    if total_budget is None:
-        total_budget = total_spend
+class InputError(Exception):
+    pass
 
-    for ch in channels:
-        name = ch.get("name", ch.get("channel", "Unknown"))
-        spend = ch.get("spend", 0)
-        leads = ch.get("leads", 0)
-        revenue = ch.get("revenue", 0)
-        customers = ch.get("customers", 0)
-        impressions = ch.get("impressions", 0)
-        clicks = ch.get("clicks", 0)
 
-        # Calculate metrics
-        cpl = spend / max(leads, 1)
-        cac = spend / max(customers, 1) if customers else None
-        roas = revenue / max(spend, 1)
-        roi = ((revenue - spend) / max(spend, 1)) * 100
-        ctr = (clicks / max(impressions, 1)) * 100 if impressions else None
-        conversion_rate = (leads / max(clicks, 1)) * 100 if clicks else None
-        spend_share = (spend / max(total_spend, 1)) * 100
-        revenue_share = (revenue / max(total_revenue, 1)) * 100
-        efficiency_index = revenue_share / max(spend_share, 0.1)
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
-        results.append({
-            "channel": name,
-            "spend": spend,
-            "leads": leads,
-            "revenue": revenue,
-            "customers": customers,
-            "cpl": round(cpl, 2),
-            "cac": round(cac, 2) if cac else None,
-            "roas": round(roas, 2),
-            "roi": round(roi, 1),
-            "ctr": round(ctr, 2) if ctr else None,
-            "conversion_rate": round(conversion_rate, 2) if conversion_rate else None,
-            "spend_share": round(spend_share, 1),
-            "revenue_share": round(revenue_share, 1),
-            "efficiency_index": round(efficiency_index, 2),
+
+def load_channels(data):
+    channels = data if isinstance(data, list) else (data.get("channels") if isinstance(data, dict) else None)
+    if not isinstance(channels, list) or not channels:
+        raise InputError("expected a non-empty list of channels (or {\"channels\": [...]})")
+    rows, notes = [], []
+    for i, ch in enumerate(channels, 1):
+        if not isinstance(ch, dict):
+            raise InputError(f"channel #{i} is not an object")
+        name = ch.get("name") or ch.get("channel")
+        if not name:
+            raise InputError(f"channel #{i} has no 'name'")
+        for key in ("spend", "revenue"):
+            if not _num(ch.get(key)):
+                raise InputError(f"channel '{name}': '{key}' missing or not a number")
+            if ch[key] < 0:
+                raise InputError(f"channel '{name}': '{key}' is negative ({ch[key]})")
+        row = {"channel": str(name), "spend": float(ch["spend"]), "revenue": float(ch["revenue"])}
+        for key in ("leads", "customers", "clicks", "impressions"):
+            v = ch.get(key)
+            row[key] = float(v) if _num(v) and v >= 0 else None
+            if key in ("leads",) and row[key] is None:
+                notes.append(f"{name}: leads not provided, CPL not computed")
+        rows.append(row)
+    if sum(r["spend"] for r in rows) <= 0:
+        raise InputError("total spend is 0; nothing to allocate")
+    return rows, notes
+
+
+def analyze(rows, total_budget=None, max_shift=DEFAULT_MAX_SHIFT, elasticity=DEFAULT_ELASTICITY):
+    total_spend = sum(r["spend"] for r in rows)
+    total_rev = sum(r["revenue"] for r in rows)
+    budget = total_budget if total_budget else total_spend
+    blended = total_rev / total_spend
+    findings = []
+    chans = []
+    for r in rows:
+        sp = r["spend"]
+        roas = r["revenue"] / sp if sp > 0 else None
+        c = {
+            "channel": r["channel"], "spend": sp, "revenue": r["revenue"],
+            "roas": round(roas, 2) if roas is not None else None,
+            "cpl": round(sp / r["leads"], 2) if r["leads"] else None,
+            "cac": round(sp / r["customers"], 2) if r["customers"] else None,
+            "ctr_pct": round(r["clicks"] / r["impressions"] * 100, 2) if r["clicks"] is not None and r["impressions"] else None,
+            "spend_share_pct": round(sp / total_spend * 100, 1),
+            "revenue_share_pct": round(r["revenue"] / total_rev * 100, 1) if total_rev else None,
+        }
+        chans.append(c)
+        if sp == 0:
+            findings.append({
+                "channel": r["channel"], "rule": "zero spend",
+                "evidence": f"{r['channel']}: spend=0, revenue={r['revenue']:,.0f}",
+                "threshold": "ROAS needs spend > 0",
+                "fix": f"Exclude {r['channel']} from ROAS ranking (organic/owned) or record its real cost (tooling, staff).",
+            })
+            continue
+        if roas < LOSS_ROAS:
+            findings.append({
+                "channel": r["channel"], "rule": "revenue below spend",
+                "evidence": f"{r['channel']}: spend {sp:,.0f}, revenue {r['revenue']:,.0f}, ROAS {roas:.2f}x",
+                "threshold": f"ROAS < {LOSS_ROAS:.1f}x (break-even on attributed revenue; internal heuristic)",
+                "fix": f"Cut {r['channel']} by {int(max_shift*100)}% ({sp*max_shift:,.0f}) now and re-test; if the sales cycle is long, check pipeline attribution before cutting further.",
+            })
+        elif roas < blended * LOW_REL:
+            findings.append({
+                "channel": r["channel"], "rule": "ROAS far below blended",
+                "evidence": f"{r['channel']}: ROAS {roas:.2f}x vs blended {blended:.2f}x",
+                "threshold": f"ROAS < {LOW_REL:.0%} of blended (internal heuristic)",
+                "fix": f"Reduce {r['channel']} spend by up to {int(max_shift*100)}% ({sp*max_shift:,.0f}) and move it to the top-ROAS channel.",
+            })
+        elif roas > blended * HIGH_REL:
+            findings.append({
+                "channel": r["channel"], "rule": "ROAS far above blended (under-funded?)",
+                "evidence": f"{r['channel']}: ROAS {roas:.2f}x vs blended {blended:.2f}x, {c['spend_share_pct']}% of spend",
+                "threshold": f"ROAS > {HIGH_REL:.0%} of blended (internal heuristic)",
+                "fix": f"Raise {r['channel']} spend by up to {int(max_shift*100)}% ({sp*max_shift:,.0f}) and watch marginal ROAS.",
+            })
+    # Reallocation: pool the cuts, hand to channels above blended ROAS in proportion to ROAS excess
+    rec = {c["channel"]: float(c["spend"]) for c in chans}
+    donors = [c for c in chans if c["roas"] is not None and c["roas"] < blended * LOW_REL]
+    takers = [c for c in chans if c["roas"] is not None and c["roas"] > blended * HIGH_REL]
+    pool = 0.0
+    for c in donors:
+        cut = c["spend"] * max_shift
+        rec[c["channel"]] -= cut
+        pool += cut
+    if takers and pool > 0:
+        weights = {c["channel"]: c["roas"] - blended for c in takers}
+        wsum = sum(weights.values())
+        for c in takers:
+            room = c["spend"] * max_shift
+            rec[c["channel"]] += min(room, pool * weights[c["channel"]] / wsum)
+    # scale to requested budget
+    cur_total = sum(rec.values())
+    scale = budget / cur_total if cur_total else 1
+    recs = []
+    proj_rev = 0.0
+    for c in chans:
+        new = rec[c["channel"]] * scale
+        change = new - c["spend"]
+        if c["spend"] > 0:
+            p_rev = c["revenue"] * (new / c["spend"]) ** elasticity
+        else:
+            p_rev = c["revenue"]
+        proj_rev += p_rev
+        recs.append({
+            "channel": c["channel"], "current_budget": round(c["spend"], 2),
+            "recommended_budget": round(new, 2), "change": round(change, 2),
+            "change_pct": round(change / c["spend"] * 100, 1) if c["spend"] else None,
+            "action": "increase" if change > 0.5 else ("decrease" if change < -0.5 else "hold"),
         })
-
-    # Rank by efficiency
-    results.sort(key=lambda x: x["efficiency_index"], reverse=True)
-
-    # Calculate optimal allocation
-    # Weighted by efficiency index
-    total_efficiency = sum(r["efficiency_index"] for r in results)
-    recommendations = []
-
-    for r in results:
-        weight = r["efficiency_index"] / max(total_efficiency, 0.01)
-        # Blend current allocation with efficiency-based allocation (70/30)
-        current_share = r["spend_share"] / 100
-        optimal_share = weight
-        recommended_share = (current_share * 0.3 + optimal_share * 0.7)
-
-        recommended_budget = int(total_budget * recommended_share)
-        budget_change = recommended_budget - r["spend"]
-        change_pct = ((recommended_budget - r["spend"]) / max(r["spend"], 1)) * 100
-
-        # Project ROI at new budget (linear assumption with diminishing returns)
-        diminishing_factor = 0.85 if budget_change > 0 else 1.1
-        projected_revenue = r["revenue"] * (recommended_budget / max(r["spend"], 1)) * diminishing_factor
-        projected_roas = projected_revenue / max(recommended_budget, 1)
-
-        recommendations.append({
-            "channel": r["channel"],
-            "current_budget": r["spend"],
-            "recommended_budget": recommended_budget,
-            "budget_change": budget_change,
-            "change_pct": round(change_pct, 1),
-            "current_roas": r["roas"],
-            "projected_roas": round(projected_roas, 2),
-            "efficiency_rank": results.index(r) + 1,
-            "action": "increase" if budget_change > 0 else ("decrease" if budget_change < 0 else "maintain"),
-        })
-
-    # Normalize recommendations to total budget
-    total_recommended = sum(r["recommended_budget"] for r in recommendations)
-    if total_recommended > 0:
-        scale_factor = total_budget / total_recommended
-        for r in recommendations:
-            r["recommended_budget"] = int(r["recommended_budget"] * scale_factor)
-            r["budget_change"] = r["recommended_budget"] - [ch for ch in results if ch["channel"] == r["channel"]][0]["spend"]
-
-    # Summary
-    current_total_roas = total_revenue / max(total_spend, 1)
-    projected_total_revenue = sum(
-        r["projected_roas"] * r["recommended_budget"] for r in recommendations
-    )
-    projected_total_roas = projected_total_revenue / max(total_budget, 1)
-
+    recs.sort(key=lambda x: x["change"], reverse=True)
+    moved = sum(r["change"] for r in recs if r["change"] > 0)
     return {
         "summary": {
-            "total_budget": total_budget,
-            "current_spend": total_spend,
-            "total_leads": total_leads,
-            "total_revenue": total_revenue,
-            "current_roas": round(current_total_roas, 2),
-            "projected_roas": round(projected_total_roas, 2),
-            "projected_revenue": round(projected_total_revenue, 2),
-            "revenue_improvement": round(
-                ((projected_total_revenue - total_revenue) / max(total_revenue, 1)) * 100, 1
-            ),
+            "channels_read": len(chans), "total_spend": round(total_spend, 2),
+            "total_revenue": round(total_rev, 2), "blended_roas": round(blended, 2),
+            "budget_allocated": round(budget, 2), "budget_moved": round(moved, 2),
+            "projected_revenue": round(proj_rev, 2),
+            "projected_revenue_change_pct": round((proj_rev - total_rev) / total_rev * 100, 1) if total_rev else None,
+            "projection_basis": f"ESTIMATE: revenue scales with spend^{elasticity} (assumed elasticity, not measured); max shift {max_shift:.0%} per channel",
         },
-        "channels": results,
-        "recommendations": sorted(recommendations, key=lambda x: x["budget_change"], reverse=True),
+        "channels": chans, "findings": findings, "recommendations": recs,
     }
 
 
-def get_demo_data():
+def render(a, notes, demo):
+    s = a["summary"]
+    out = []
+    if demo:
+        out.append("DEMO DATA (not your numbers)")
+    verdict = "PASS: no channel is an outlier on ROAS" if not a["findings"] else f"FIX {len(a['findings'])} issue(s)"
+    out.append(verdict)
+    out.append(f"Read {s['channels_read']} channels | spend {s['total_spend']:,.0f} | revenue {s['total_revenue']:,.0f} | blended ROAS {s['blended_roas']}x")
+    out.append("")
+    out.append(f"{'Channel':<20}{'Spend':>11}{'Revenue':>11}{'ROAS':>8}{'CPL':>9}{'CAC':>9}")
+    for c in sorted(a["channels"], key=lambda c: -(c["roas"] or 0)):
+        f = lambda v: f"{v:,.0f}" if v is not None else "n/a"
+        out.append(f"{c['channel']:<20}{c['spend']:>11,.0f}{c['revenue']:>11,.0f}{(str(c['roas'])+'x') if c['roas'] is not None else 'n/a':>8}{f(c['cpl']):>9}{f(c['cac']):>9}")
+    if a["findings"]:
+        out.append("\nFindings")
+        for i, f in enumerate(a["findings"], 1):
+            out.append(f"{i}. [{f['rule']}] {f['evidence']}\n   Rule: {f['threshold']}\n   Fix: {f['fix']}")
+    if s["budget_moved"] > 0:
+        out.append("\nProposed budget (same total)")
+        out.append(f"{'Channel':<20}{'Current':>11}{'Proposed':>11}{'Change':>9}")
+        for r in a["recommendations"]:
+            ch = f"{r['change_pct']:+.0f}%" if r["change_pct"] is not None else "n/a"
+            out.append(f"{r['channel']:<20}{r['current_budget']:>11,.0f}{r['recommended_budget']:>11,.0f}{ch:>9}")
+        out.append(f"{s['projection_basis']}")
+        out.append(f"Projected revenue {s['projected_revenue']:,.0f} ({s['projected_revenue_change_pct']:+.1f}%) - treat as an estimate; run the shift as a test.")
+    for n in notes:
+        out.append(f"Note: {n}")
+    out.append("\n" + verdict)
+    return "\n".join(out)
+
+
+def demo_data():
     return [
         {"name": "Paid Search", "spend": 45000, "leads": 520, "revenue": 180000, "customers": 52, "impressions": 250000, "clicks": 12500},
         {"name": "LinkedIn Ads", "spend": 30000, "leads": 310, "revenue": 145000, "customers": 35, "impressions": 180000, "clicks": 5400},
-        {"name": "Email Marketing", "spend": 5000, "leads": 380, "revenue": 120000, "customers": 40, "impressions": 0, "clicks": 0},
-        {"name": "Content/SEO", "spend": 12000, "leads": 250, "revenue": 95000, "customers": 28, "impressions": 0, "clicks": 0},
-        {"name": "Display Ads", "spend": 15000, "leads": 90, "revenue": 22000, "customers": 8, "impressions": 500000, "clicks": 3500},
-        {"name": "Social Organic", "spend": 3000, "leads": 120, "revenue": 38000, "customers": 15, "impressions": 100000, "clicks": 8000},
+        {"name": "Email", "spend": 5000, "leads": 380, "revenue": 120000, "customers": 40},
+        {"name": "Display", "spend": 15000, "leads": 90, "revenue": 12000, "customers": 8, "impressions": 500000, "clicks": 3500},
     ]
 
 
-def format_report(analysis):
-    """Format human-readable report."""
-    lines = []
-    lines.append("=" * 75)
-    lines.append("CHANNEL MIX OPTIMIZATION REPORT")
-    lines.append("=" * 75)
-
-    s = analysis["summary"]
-    lines.append(f"Total Budget:        ${s['total_budget']:,.0f}")
-    lines.append(f"Current ROAS:        {s['current_roas']:.1f}x")
-    lines.append(f"Projected ROAS:      {s['projected_roas']:.1f}x")
-    lines.append(f"Revenue Improvement: {s['revenue_improvement']:+.1f}%")
-    lines.append("")
-
-    # Channel performance
-    lines.append("--- CHANNEL PERFORMANCE (ranked by efficiency) ---")
-    lines.append(f"{'Channel':<20} {'Spend':>10} {'Revenue':>10} {'ROAS':>6} {'CPL':>8} {'Efficiency':>10}")
-    lines.append("-" * 70)
-    for ch in analysis["channels"]:
-        lines.append(
-            f"{ch['channel']:<20} ${ch['spend']:>9,} ${ch['revenue']:>9,} "
-            f"{ch['roas']:>5.1f}x ${ch['cpl']:>7,.0f} {ch['efficiency_index']:>10.2f}"
-        )
-    lines.append("")
-
-    # Recommendations
-    lines.append("--- BUDGET RECOMMENDATIONS ---")
-    lines.append(f"{'Channel':<20} {'Current':>10} {'Recommended':>12} {'Change':>10} {'Action':>10}")
-    lines.append("-" * 65)
-    for r in analysis["recommendations"]:
-        lines.append(
-            f"{r['channel']:<20} ${r['current_budget']:>9,} ${r['recommended_budget']:>11,} "
-            f"{r['change_pct']:>+9.0f}% {r['action']:>10}"
-        )
-
-    return "\n".join(lines)
-
-
 def main():
-    parser = argparse.ArgumentParser(description="Optimize marketing budget allocation across channels")
-    parser.add_argument("input", nargs="?", help="JSON file with channel performance data")
-    parser.add_argument("--budget", type=float, help="Total budget to allocate")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output JSON")
-    parser.add_argument("--demo", action="store_true", help="Run with demo data")
-    args = parser.parse_args()
-
-    if args.demo:
-        channels = get_demo_data()
-    elif args.input:
-        try:
-            with open(args.input, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            channels = data if isinstance(data, list) else data.get("channels", [])
-        except FileNotFoundError:
-            print(f"Error: File not found: {args.input}", file=sys.stderr)
-            sys.exit(1)
-    else:
-        parser.print_help()
-        sys.exit(1)
-
-    analysis = analyze_channels(channels, args.budget)
-
-    if args.json_output:
-        print(json.dumps(analysis, indent=2))
-    else:
-        print(format_report(analysis))
+    p = argparse.ArgumentParser(description="Judge channel efficiency and propose a capped budget reallocation")
+    p.add_argument("input", nargs="?", help="JSON file: list of channels or {\"channels\": [...]}")
+    p.add_argument("--input", dest="input_opt", help="same as the positional file")
+    p.add_argument("--budget", type=float, help="total budget to allocate (default: current total spend)")
+    p.add_argument("--max-shift", type=float, default=DEFAULT_MAX_SHIFT, help="max fraction of a channel's spend to move (default 0.20)")
+    p.add_argument("--elasticity", type=float, default=DEFAULT_ELASTICITY, help="assumed revenue elasticity to spend, 0-1 (default 0.7, heuristic)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", dest="json_alias", help="alias for --format json")
+    p.add_argument("--demo", action="store_true", help="run on labelled demo data")
+    a = p.parse_args()
+    fmt = "json" if a.json_alias else a.format
+    path = a.input_opt or a.input
+    try:
+        if a.demo:
+            data = demo_data()
+        elif path:
+            try:
+                with open(path, "r", encoding="utf-8") as fh:
+                    data = json.load(fh)
+            except (IsADirectoryError, PermissionError):
+                raise InputError(f"cannot read {path}: not a readable file")
+            except FileNotFoundError:
+                raise InputError(f"file not found: {path}")
+            except (json.JSONDecodeError, UnicodeDecodeError) as e:
+                raise InputError(f"{path} is not valid JSON ({e})")
+        else:
+            p.print_usage(sys.stderr)
+            raise InputError("no input: pass a JSON file or --demo")
+        if not 0 <= a.max_shift <= 1 or not 0 < a.elasticity <= 1 or (a.budget is not None and a.budget <= 0):
+            raise InputError("--max-shift must be 0-1, --elasticity 0-1 (>0), --budget > 0")
+        rows, notes = load_channels(data)
+        res = analyze(rows, a.budget, a.max_shift, a.elasticity)
+    except InputError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        sys.exit(2)
+    res["notes"] = notes
+    res["demo"] = a.demo
+    res["verdict"] = "PASS" if not res["findings"] else f"FIX {len(res['findings'])} issues"
+    print(json.dumps(res, indent=2) if fmt == "json" else render(res, notes, a.demo))
+    sys.exit(1 if res["findings"] else 0)
 
 
 if __name__ == "__main__":

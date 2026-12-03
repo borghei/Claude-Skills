@@ -121,7 +121,10 @@ class Finding:
 
     SEVERITY_ORDER = {"critical": 0, "warning": 1, "info": 2}
 
-    def __init__(self, severity, category, title, description, recommendation, estimated_savings=None):
+    def __init__(self, severity, category, title, description, recommendation,
+                 estimated_savings=None, evidence=None, line=None):
+        self.evidence = evidence
+        self.line = line
         self.severity = severity
         self.category = category
         self.title = title
@@ -138,8 +141,30 @@ class Finding:
             "recommendation": self.recommendation,
         }
         if self.estimated_savings:
-            d["estimated_savings"] = self.estimated_savings
+            d["estimated_savings_heuristic"] = self.estimated_savings
+        if self.evidence is not None:
+            d["evidence"] = self.evidence
+        if self.line is not None:
+            d["line"] = self.line
         return d
+
+
+def _find_line(content, pattern, mask=False):
+    """Return (line number, trimmed line text) of the first regex match, or (None, None)."""
+    for i, text in enumerate(content.split("\n"), 1):
+        if re.search(pattern, text):
+            shown = text.strip()
+            if mask:
+                shown = re.sub(r"([:=]\s*[\"'])([^\"']{0,4})[^\"']*", r"\1\2****", shown)
+            return i, shown[:120]
+    return None, None
+
+
+def _is_workflow(content):
+    """A GitHub Actions workflow has a top-level trigger and a jobs map."""
+    has_on = re.search(r"^(on|\"on\"|'on')\s*:", content, re.MULTILINE)
+    has_jobs = re.search(r"^jobs\s*:", content, re.MULTILINE)
+    return bool(has_on and has_jobs)
 
 
 def analyze_workflow_file(filepath):
@@ -150,15 +175,17 @@ def analyze_workflow_file(filepath):
     try:
         content = filepath.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as e:
-        findings.append(Finding(
-            "critical", "file", "Cannot read file",
-            f"Error reading {filepath}: {e}",
-            "Check file permissions and encoding."
-        ))
+        file_info["unusable"] = f"cannot read as UTF-8 text ({type(e).__name__})"
         return file_info, findings
 
     lines = content.split("\n")
     file_info["line_count"] = len(lines)
+    if not _is_workflow(content):
+        file_info["unusable"] = "no top-level 'on:' trigger and 'jobs:' map; not a GitHub Actions workflow"
+        return file_info, findings
+    if not _extract_jobs(content):
+        file_info["unusable"] = "workflow defines no jobs (empty 'jobs:' map); nothing to analyse"
+        return file_info, findings
 
     parsed = _minimal_yaml_parse(content)
 
@@ -170,6 +197,7 @@ def analyze_workflow_file(filepath):
             "Workflow does not define a concurrency group. Multiple runs for the same branch will execute in parallel, wasting resources.",
             "Add:\nconcurrency:\n  group: ${{ github.workflow }}-${{ github.ref }}\n  cancel-in-progress: true",
             estimated_savings="10-30% fewer redundant runs",
+            evidence="(no 'concurrency:' key in file)",
         ))
 
     # --- Check: Missing timeout ---
@@ -182,6 +210,8 @@ def analyze_workflow_file(filepath):
                 f"Job '{job_name}' has no timeout-minutes set. A stuck job will run until the default 6-hour limit.",
                 f"Add 'timeout-minutes: 15' (or appropriate limit) to the '{job_name}' job.",
                 estimated_savings="Prevents runaway jobs (up to 360 min wasted)",
+                evidence=f"job '{job_name}' has no timeout-minutes",
+                line=_find_line(content, r"^\s{1,4}" + re.escape(job_name) + r":\s*$")[0],
             ))
 
     # --- Check: Missing caching ---
@@ -198,8 +228,10 @@ def analyze_workflow_file(filepath):
             "warning", "performance",
             "No dependency caching detected",
             "A setup action is used but no caching is configured. Dependencies are re-downloaded every run.",
-            "Add 'cache: pip' (or npm/yarn) to the setup action, or use actions/cache@v4 with appropriate key.",
+            "Add 'cache: pip' (or npm/yarn) to the setup action, or use actions/cache@v6 with appropriate key.",
             estimated_savings="30-60% faster dependency installation",
+            evidence=_find_line(content, r"actions/setup-(python|node|go|java)@")[1],
+            line=_find_line(content, r"actions/setup-(python|node|go|java)@")[0],
         ))
 
     # --- Check: Checkout without fetch-depth ---
@@ -214,6 +246,8 @@ def analyze_workflow_file(filepath):
                 "Full git history is fetched but may not be needed.",
                 "Add 'fetch-depth: 1' to actions/checkout if full history is not required.",
                 estimated_savings="5-15 seconds per checkout",
+                evidence=_find_line(content, r"actions/checkout@")[1],
+                line=_find_line(content, r"actions/checkout@")[0],
             ))
 
     # --- Check: Sequential jobs that could be parallel ---
@@ -255,6 +289,7 @@ def analyze_workflow_file(filepath):
                     f"Jobs form a linear chain: {' -> '.join(chain)}. Some may be parallelizable.",
                     "Review if any jobs in the chain are independent and can run in parallel by removing unnecessary 'needs' dependencies.",
                     estimated_savings="Potential 20-40% pipeline time reduction",
+                    evidence=" -> ".join(chain),
                 ))
                 break
 
@@ -268,6 +303,8 @@ def analyze_workflow_file(filepath):
                 "Workflow runs on all file changes. Documentation-only changes trigger the full pipeline.",
                 "Add paths or paths-ignore filters to skip runs for non-code changes (e.g., docs/, *.md).",
                 estimated_savings="5-20% fewer unnecessary runs",
+                evidence=_find_line(content, r"^(on|\"on\"|'on')\s*:")[1],
+                line=_find_line(content, r"^(on|\"on\"|'on')\s*:")[0],
             ))
 
     # --- Check: Deprecated actions ---
@@ -289,6 +326,8 @@ def analyze_workflow_file(filepath):
                 f"Outdated action: {matches[0]}",
                 f"Using an older version of a GitHub action. Older versions may lack features, performance improvements, and security patches.",
                 f"Upgrade to {replacement}.",
+                evidence=_find_line(content, pattern)[1],
+                line=_find_line(content, pattern)[0],
             ))
 
     # --- Check: Hardcoded secrets in env ---
@@ -304,6 +343,8 @@ def analyze_workflow_file(filepath):
                 "Possible hardcoded secret",
                 f"Found what appears to be a hardcoded credential in the workflow file.",
                 "Use GitHub Secrets (${{ secrets.SECRET_NAME }}) instead of hardcoded values.",
+                evidence=_find_line(content, pattern, mask=True)[1],
+                line=_find_line(content, pattern, mask=True)[0],
             ))
 
     # --- Check: Missing permissions block ---
@@ -313,6 +354,7 @@ def analyze_workflow_file(filepath):
             "No permissions block",
             "Workflow does not restrict permissions. It runs with the default token permissions, which may be overly broad.",
             "Add a top-level 'permissions:' block with least-privilege access (e.g., contents: read).",
+            evidence="(no 'permissions:' key in file)",
         ))
 
     # --- Check: Using ubuntu-latest without pinning ---
@@ -322,11 +364,13 @@ def analyze_workflow_file(filepath):
             "Using ubuntu-latest (unpinned)",
             "ubuntu-latest will change over time as GitHub updates it. This could cause unexpected breakage.",
             "Consider pinning to a specific version (e.g., ubuntu-24.04) for reproducibility, or accept the trade-off for automatic updates.",
+            evidence=_find_line(content, r"runs-on:\s*ubuntu-latest")[1],
+            line=_find_line(content, r"runs-on:\s*ubuntu-latest")[0],
         ))
 
     # --- Cost estimation ---
-    cost_estimate = _estimate_cost(content, jobs_in_file)
-    file_info["cost_estimate"] = cost_estimate
+    if jobs_in_file:
+        file_info["cost_estimate"] = _estimate_cost(content, jobs_in_file)
 
     # Sort findings by severity
     findings.sort(key=lambda f: Finding.SEVERITY_ORDER.get(f.severity, 99))
@@ -518,16 +562,19 @@ def format_report(workflow_results, output_format):
 
             lines.append(f"  {severity_icon} {f.title}")
             lines.append(f"    Category: {f.category}")
+            if f.evidence:
+                at = f" (line {f.line})" if f.line else ""
+                lines.append(f"    Found{at}: {f.evidence}")
             lines.append(f"    {f.description}")
             lines.append(f"    Recommendation: {f.recommendation}")
             if f.estimated_savings:
-                lines.append(f"    Estimated savings: {f.estimated_savings}")
+                lines.append(f"    Estimated savings (heuristic, not measured): {f.estimated_savings}")
             lines.append("")
 
         # Cost estimate
         if "cost_estimate" in file_info:
             ce = file_info["cost_estimate"]
-            lines.append("  Cost Estimate:")
+            lines.append("  Cost Estimate (heuristic: step count x 1.5 min or 50% of timeout; per-minute rates are GitHub list prices as published 2023, verify current rates):")
             lines.append(f"    Per run: ~{ce['total_estimated_minutes']} min, ~${ce['cost_per_run']:.4f}")
             lines.append(f"    Monthly (50 runs/mo):  ~${ce['monthly_estimate_50_runs']:.2f}")
             lines.append(f"    Monthly (200 runs/mo): ~${ce['monthly_estimate_200_runs']:.2f}")
@@ -552,6 +599,17 @@ def format_report(workflow_results, output_format):
     lines.append(f"    Info:     {total_findings['info']}")
     lines.append("")
 
+    actionable = [f for _, fs in workflow_results for f in fs if f.severity in ("critical", "warning")]
+    if actionable:
+        lines.append("  Next actions (highest impact first):")
+        for n, f in enumerate(actionable[:3], 1):
+            lines.append(f"    {n}. {f.title}: {" ".join(f.recommendation.split())[:140]}")
+        lines.append("")
+    if total_findings["critical"] + total_findings["warning"] > 0:
+        lines.append(f"  FIX {total_findings['critical'] + total_findings['warning']} issues "
+                     f"({total_findings['critical']} critical, {total_findings['warning']} warning)")
+    else:
+        lines.append("  PASS")
     if total_findings["critical"] > 0:
         lines.append("  ACTION REQUIRED: Critical issues found. Address these immediately.")
     elif total_findings["warning"] > 0:
@@ -590,6 +648,8 @@ def main():
         default="text",
         help="Output format (default: text).",
     )
+    parser.add_argument("--json", action="store_const", const="json", dest="format",
+                        help="Alias for --format json.")
     parser.add_argument(
         "--output", "-o",
         help="Write report to file instead of stdout.",
@@ -627,6 +687,12 @@ def main():
         file_info, findings = analyze_workflow_file(wf)
         results.append((file_info, findings))
 
+    unusable = [(i["path"], i["unusable"]) for i, _ in results if "unusable" in i]
+    if unusable:
+        for path, why in unusable:
+            print(f"Error: {path}: {why}", file=sys.stderr)
+        sys.exit(2)
+
     # Format output
     report = format_report(results, args.format)
 
@@ -636,8 +702,8 @@ def main():
         print(f"Report written to {args.output}", file=sys.stderr)
     else:
         print(report)
-    # Exit 1 when any critical finding (e.g. a hard-coded secret) is present.
-    sys.exit(1 if any(f.severity == "critical" for _, fs in results for f in fs) else 0)
+    # Exit 1 when any critical or warning finding is present; info-only is clean.
+    sys.exit(1 if any(f.severity in ("critical", "warning") for _, fs in results for f in fs) else 0)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,8 @@
+{"decisions": [
+ {"id": "D-001", "topic": "Series B fundraising", "status": "active", "owner": "CEO", "decision_date": "2026-08-15", "review_date": "2026-10-01",
+  "action_items": [{"action": "Engage 3 investment banks", "owner": "CFO", "due_date": "2026-10-10", "status": "in_progress"}]},
+ {"id": "D-004", "topic": "Series B fundraising", "status": "active", "owner": "CFO", "decision_date": "2026-11-15", "review_date": "2027-01-15", "action_items": []},
+ {"id": "D-005", "topic": "Pricing model change", "status": "active", "owner": "CRO", "decision_date": "2026-10-01", "review_date": "2026-11-10", "action_items": []},
+ {"id": "D-006", "topic": "Pricing model change", "status": "completed", "owner": "", "decision_date": "2026-05-01", "action_items": []},
+ {"id": "D-007", "topic": "Pricing model change", "status": "active", "owner": "CPO", "decision_date": "2026-06-01", "review_date": "next quarter", "action_items": []}
+]}

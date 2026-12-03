@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Roadmap Communicator - Claude Skills</title>
-  <meta name="description" content="Translate one internal roadmap into audience-appropriate formats with confidence-band discipline. Use when preparing a roadmap readout, tailoring it for an exec, customer, eng, or sales audience, or a">
+  <meta name="description" content="Translate one internal roadmap into audience-appropriate formats with confidence-band discipline. Use when preparing a roadmap readout, tailoring it for an exec, customer, eng, sales or partner audien">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/product-team/roadmap-communicator.html">
   <meta property="og:title" content="Roadmap Communicator - Claude Skills">
-  <meta property="og:description" content="Translate one internal roadmap into audience-appropriate formats with confidence-band discipline. Use when preparing a roadmap readout, tailoring it for an exec, customer, eng, or sales audience, or a">
+  <meta property="og:description" content="Translate one internal roadmap into audience-appropriate formats with confidence-band discipline. Use when preparing a roadmap readout, tailoring it for an exec, customer, eng, sales or partner audien">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/product-team/roadmap-communicator.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Roadmap Communicator", "description": "Translate one internal roadmap into audience-appropriate formats with confidence-band discipline. Use when preparing a roadmap readout, tailoring it for an exec, customer, eng, or sales audience, or auditing over-promise risk.", "applicationCategory": "Product", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/product-team/roadmap-communicator.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Roadmap Communicator", "description": "Translate one internal roadmap into audience-appropriate formats with confidence-band discipline. Use when preparing a roadmap readout, tailoring it for an exec, customer, eng, sales or partner audience, checking whether a promised band is supported by readiness evidence, or writing a what-changed memo between two roadmap snapshots.", "applicationCategory": "Product", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/product-team/roadmap-communicator.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Roadmap Communicator</h1>
-    <p class="page-subtitle">Translate one internal roadmap into audience-appropriate formats with confidence-band discipline. Use when preparing a roadmap readout, tailoring it for an exec, customer, eng, or sales audience, or auditing over-promise risk.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Product</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
+    <p class="page-subtitle">Translate one internal roadmap into audience-appropriate formats with confidence-band discipline. Use when preparing a roadmap readout, tailoring it for an exec, customer, eng, sales or partner audience, checking whether a promised band is supported by readiness evidence, or writing a what-changed memo between two roadmap snapshots.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Product</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">roadmap</span><span class="tag">communication</span><span class="tag">prd</span><span class="tag">now-next-later</span><span class="tag">themes</span><span class="tag">board</span><span class="tag">customer</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,17 +395,17 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Roadmap Communicator (Product domain).
 
-Translate one internal roadmap into audience-appropriate formats with confidence-band discipline. Use when preparing a roadmap readout, tailoring it for an exec, customer, eng, or sales audience, or auditing over-promise risk.
+Translate one internal roadmap into audience-appropriate formats with confidence-band discipline. Use when preparing a roadmap readout, tailoring it for an exec, customer, eng, sales or partner audience, checking whether a promised band is supported by readiness evidence, or writing a what-changed memo between two roadmap snapshots.
 
 A skill focused on **communicating the roadmap** — different audiences need different formats and confidence levels. Distinct from `product-strategist` (which builds the strategy) and `agile-product-owner` (which manages sprint
 
 ## Your Key Capabilities
-- — Translate roadmap for a specific audience
-- — Apply confidence bands to commitments
-- — Generate a roadmap diff report
+- Exit codes
+- Rules the tools apply
 - Audience-format matrix
 - Confidence bands
 - Now-next-later structure
+- Themes vs features
 
 ## Frameworks &amp; Templates You Know
 - Decision frameworks
@@ -427,17 +429,17 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Roadmap Communicator (Product domain).
 
-Translate one internal roadmap into audience-appropriate formats with confidence-band discipline. Use when preparing a roadmap readout, tailoring it for an exec, customer, eng, or sales audience, or auditing over-promise risk.
+Translate one internal roadmap into audience-appropriate formats with confidence-band discipline. Use when preparing a roadmap readout, tailoring it for an exec, customer, eng, sales or partner audience, checking whether a promised band is supported by readiness evidence, or writing a what-changed memo between two roadmap snapshots.
 
 A skill focused on **communicating the roadmap** — different audiences need different formats and confidence levels. Distinct from `product-strategist` (which builds the strategy) and `agile-product-owner` (which manages sprint
 
 ## Your Key Capabilities
-- — Translate roadmap for a specific audience
-- — Apply confidence bands to commitments
-- — Generate a roadmap diff report
+- Exit codes
+- Rules the tools apply
 - Audience-format matrix
 - Confidence bands
 - Now-next-later structure
+- Themes vs features
 
 ## Frameworks &amp; Templates You Know
 - Decision frameworks
@@ -502,39 +504,48 @@ Before generating the roadmap communication, settle the inputs below. When one i
 
 Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
 
-## Workflows
+## Commands
 
-### Workflow 1 — Translate roadmap for a specific audience
-
-1. Capture the master roadmap with confidence bands.
-2. Run `roadmap_audience_translator.py` with target audience.
-3. Review the audience-specific output; tune language.
+All three read JSON you prepare (samples in `assets/`), print a verdict line first (`PASS` or `FIX n ...`), then findings that quote the input and give a fix, then the paste-ready artifact. `--format text|json` (`--json` is an alias), `--output FILE`.
 
 ```bash
-python3 roadmap-communicator/scripts/roadmap_audience_translator.py \
-  --input roadmap.json --audience customer --format markdown
+# 1. Audience view + over-promise / leak audit (board, customer, sales, engineering, partner, internal)
+python3 scripts/roadmap_audience_translator.py assets/flawed_roadmap.json --audience customer
+
+# 2. Recommended band per item; flags items declared firmer than the evidence
+python3 scripts/confidence_band_generator.py assets/flawed_items.json
+
+# 3. What-changed memo between two snapshots; flags slips, removals, downgrades
+python3 scripts/roadmap_diff_reporter.py assets/sample_roadmap.json assets/flawed_roadmap_current.json
 ```
 
-### Workflow 2 — Apply confidence bands to commitments
+Real output of command 1 (excerpt):
 
-1. List proposed roadmap items.
-2. Run `confidence_band_generator.py` with team velocity history + estimation context.
-3. Adjust item commitments based on output (commit / aspire / explore).
+```text
+FIX 5 issues - customer view: read 2 themes, 4 initiatives, 3 included
 
-```bash
-python3 roadmap-communicator/scripts/confidence_band_generator.py \
-  --input items.json --format markdown
+1. [Better collaboration / Real-time editing] ticket_id &#x27;PROJ-1234&#x27; appears in outcome text
+   rule: Internal identifiers must not reach this audience
+   fix: Rewrite the outcome of &quot;Real-time editing&quot; as what the user can now do, without &quot;PROJ-1234&quot;.
+...
+4. [Faster onboarding / Guided setup] commit + Later
+   rule: A commit this far out is not credible (Later = 2-4 quarters)
+   fix: Downgrade &quot;Guided setup&quot; to plan, or move it to Next.
 ```
 
-### Workflow 3 — Generate a roadmap diff report
+### Exit codes
 
-1. Capture previous roadmap snapshot + current roadmap.
-2. Run `roadmap_diff_reporter.py` to produce what-changed memo.
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no findings (diff: no slip, removal of a commit/plan item, downgrade or later window) |
+| 1 | Findings to act on before sending |
+| 2 | Unusable input: missing, empty, invalid JSON, no themes/initiatives, empty items (one-line message) |
 
-```bash
-python3 roadmap-communicator/scripts/roadmap_diff_reporter.py \
-  --previous roadmap_q1.json --current roadmap_q2.json --format markdown
-```
+### Rules the tools apply
+
+- External views (`customer`, `sales`) include only initiatives with `&quot;customer_visible&quot;: true`; `partner` only `api_change` / `partner_relevant`. Missing flags exclude the item and are reported.
+- The band generator needs `spec_complete`, `design_complete`, `dependency_risk` per item; optional fields that are absent are listed as &quot;not provided&quot;, never defaulted. Points and cut-offs (80 commit, 55 plan, 30 aspire) are an internal heuristic, not a benchmark. Add `declared_confidence` to test what you plan to say.
+- The diff matches items on `id` when present, else theme + name.
 
 ## Decision frameworks
 
@@ -685,7 +696,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Roadmap Communicator&quot;**
-   - Description: &quot;Translate one internal roadmap into audience-appropriate formats with confidence-band discipline. Use when preparing a roadmap readout, tailoring it for an exec, customer, eng, or sales audience, or auditing over-promise risk.&quot;
+   - Description: &quot;Translate one internal roadmap into audience-appropriate formats with confidence-band discipline. Use when preparing a roadmap readout, tailoring it for an exec, customer, eng, sales or partner audience, checking whether a promised band is supported by readiness evidence, or writing a what-changed memo between two roadmap snapshots.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -741,39 +752,48 @@ Before generating the roadmap communication, settle the inputs below. When one i
 
 Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
 
-## Workflows
+## Commands
 
-### Workflow 1 — Translate roadmap for a specific audience
-
-1. Capture the master roadmap with confidence bands.
-2. Run `roadmap_audience_translator.py` with target audience.
-3. Review the audience-specific output; tune language.
+All three read JSON you prepare (samples in `assets/`), print a verdict line first (`PASS` or `FIX n ...`), then findings that quote the input and give a fix, then the paste-ready artifact. `--format text|json` (`--json` is an alias), `--output FILE`.
 
 ```bash
-python3 roadmap-communicator/scripts/roadmap_audience_translator.py \
-  --input roadmap.json --audience customer --format markdown
+# 1. Audience view + over-promise / leak audit (board, customer, sales, engineering, partner, internal)
+python3 scripts/roadmap_audience_translator.py assets/flawed_roadmap.json --audience customer
+
+# 2. Recommended band per item; flags items declared firmer than the evidence
+python3 scripts/confidence_band_generator.py assets/flawed_items.json
+
+# 3. What-changed memo between two snapshots; flags slips, removals, downgrades
+python3 scripts/roadmap_diff_reporter.py assets/sample_roadmap.json assets/flawed_roadmap_current.json
 ```
 
-### Workflow 2 — Apply confidence bands to commitments
+Real output of command 1 (excerpt):
 
-1. List proposed roadmap items.
-2. Run `confidence_band_generator.py` with team velocity history + estimation context.
-3. Adjust item commitments based on output (commit / aspire / explore).
+```text
+FIX 5 issues - customer view: read 2 themes, 4 initiatives, 3 included
 
-```bash
-python3 roadmap-communicator/scripts/confidence_band_generator.py \
-  --input items.json --format markdown
+1. [Better collaboration / Real-time editing] ticket_id &#x27;PROJ-1234&#x27; appears in outcome text
+   rule: Internal identifiers must not reach this audience
+   fix: Rewrite the outcome of &quot;Real-time editing&quot; as what the user can now do, without &quot;PROJ-1234&quot;.
+...
+4. [Faster onboarding / Guided setup] commit + Later
+   rule: A commit this far out is not credible (Later = 2-4 quarters)
+   fix: Downgrade &quot;Guided setup&quot; to plan, or move it to Next.
 ```
 
-### Workflow 3 — Generate a roadmap diff report
+### Exit codes
 
-1. Capture previous roadmap snapshot + current roadmap.
-2. Run `roadmap_diff_reporter.py` to produce what-changed memo.
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no findings (diff: no slip, removal of a commit/plan item, downgrade or later window) |
+| 1 | Findings to act on before sending |
+| 2 | Unusable input: missing, empty, invalid JSON, no themes/initiatives, empty items (one-line message) |
 
-```bash
-python3 roadmap-communicator/scripts/roadmap_diff_reporter.py \
-  --previous roadmap_q1.json --current roadmap_q2.json --format markdown
-```
+### Rules the tools apply
+
+- External views (`customer`, `sales`) include only initiatives with `&quot;customer_visible&quot;: true`; `partner` only `api_change` / `partner_relevant`. Missing flags exclude the item and are reported.
+- The band generator needs `spec_complete`, `design_complete`, `dependency_risk` per item; optional fields that are absent are listed as &quot;not provided&quot;, never defaulted. Points and cut-offs (80 commit, 55 plan, 30 aspire) are an internal heuristic, not a benchmark. Add `declared_confidence` to test what you plan to say.
+- The diff matches items on `id` when present, else theme + name.
 
 ## Decision frameworks
 
@@ -924,7 +944,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Roadmap Communicator&quot;**
-   - Description: &quot;Translate one internal roadmap into audience-appropriate formats with confidence-band discipline. Use when preparing a roadmap readout, tailoring it for an exec, customer, eng, or sales audience, or auditing over-promise risk.&quot;
+   - Description: &quot;Translate one internal roadmap into audience-appropriate formats with confidence-band discipline. Use when preparing a roadmap readout, tailoring it for an exec, customer, eng, sales or partner audience, checking whether a promised band is supported by readiness evidence, or writing a what-changed memo between two roadmap snapshots.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -985,7 +1005,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python product-team/roadmap-communicator/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Product</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/product-team/ab-test-setup.html" class="skill-card" style="text-decoration:none"><h3>Ab Test Setup</h3><p>Design and run statistically rigorous A/B tests and experiments. Use when planning experiments,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/agile-product-owner.html" class="skill-card" style="text-decoration:none"><h3>Agile Product Owner</h3><p>Agile product ownership for backlog management and sprint execution. Use for writing user...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/apple-hig-expert.html" class="skill-card" style="text-decoration:none"><h3>Apple Hig Expert</h3><p>Apple Human Interface Guidelines expert across iOS, iPadOS, macOS, watchOS, tvOS, and visionOS....</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/design-direction.html" class="skill-card" style="text-decoration:none"><h3>Design Direction</h3><p>Turns a product brief into a design-system spec: style direction, contrast-checked palette, type...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/design-system-lead.html" class="skill-card" style="text-decoration:none"><h3>Design System Lead</h3><p>Design systems leadership across component libraries, design tokens, and design-dev...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/product-analytics.html" class="skill-card" style="text-decoration:none"><h3>Product Analytics</h3><p>Product analytics for instrumenting products, defining metrics, and building retention funnels....</p></a></div>
+  <h2>Related Skills in Product</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/product-team/ab-test-setup.html" class="skill-card" style="text-decoration:none"><h3>Ab Test Setup</h3><p>Check an A/B hypothesis, size the test, and analyse results from a CSV with data-quality checks...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/agile-product-owner.html" class="skill-card" style="text-decoration:none"><h3>Agile Product Owner</h3><p>Agile product ownership for backlog management and sprint execution. Use when you have an epic...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/apple-hig-expert.html" class="skill-card" style="text-decoration:none"><h3>Apple Hig Expert</h3><p>Apple Human Interface Guidelines expert across iOS, iPadOS, macOS, watchOS, tvOS, and visionOS....</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/design-direction.html" class="skill-card" style="text-decoration:none"><h3>Design Direction</h3><p>Turns a product brief into a design-system spec: style direction, contrast-checked palette, type...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/design-system-lead.html" class="skill-card" style="text-decoration:none"><h3>Design System Lead</h3><p>Design systems leadership across component libraries, design tokens, and design-dev...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/product-team/product-analytics.html" class="skill-card" style="text-decoration:none"><h3>Product Analytics</h3><p>Product analytics checks for metric trees, event taxonomies and retention cohorts. Use when...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/product-team/roadmap-communicator/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

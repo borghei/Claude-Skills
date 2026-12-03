@@ -31,6 +31,7 @@ Requires: Python 3.7+ (standard library only)
 
 import argparse
 import json
+import re
 import sys
 from typing import Any
 
@@ -70,6 +71,30 @@ SUGGESTED_TESTS = {
 }
 
 
+WEAK_EVIDENCE = re.compile(
+    r"\b(we know|we believe|we feel|we think|i think|i know|obvious|obviously|common sense|"
+    r"everyone knows|it is known|well known|trust me|gut feel|tbd|todo|n/a|none|sample)\b", re.I)
+
+
+def weak_evidence_reason(ev: str) -> str:
+    """Return why a piece of evidence is not citable, or '' if it looks like a real citation.
+
+    Heuristic: a citation needs at least three words and a concrete anchor (a number,
+    such as a count, date, percentage or quarter), and must not be an assertion
+    like "we know" or "obvious".
+    """
+    text = ev.strip()
+    if not text:
+        return "empty"
+    if WEAK_EVIDENCE.search(text):
+        return "an assertion or placeholder, not a source"
+    if len(text.split()) < 3:
+        return "too short to be a citation"
+    if not re.search(r"\d", text):
+        return "no concrete anchor (count, date, metric or document id)"
+    return ""
+
+
 def calculate_risk_score(impact: int, confidence: str) -> float:
     """Calculate risk score = impact * (1 - confidence_numeric)."""
     conf_value = CONFIDENCE_NUMERIC.get(confidence.lower(), 0.5)
@@ -94,17 +119,19 @@ def classify_quadrant(impact: int, confidence: str) -> str:
 def validate_assumption(assumption: dict[str, Any], index: int) -> list[str]:
     """Validate a single assumption entry. Returns list of error messages."""
     errors = []
-    if not assumption.get("description"):
+    if not isinstance(assumption, dict):
+        return [f"Assumption {index}: expected an object, got {type(assumption).__name__}"]
+    if not isinstance(assumption.get("description"), str) or not assumption["description"].strip():
         errors.append(f"Assumption {index}: missing 'description'")
 
-    category = assumption.get("category", "").lower()
+    category = str(assumption.get("category") or "").lower()
     if category not in VALID_CATEGORIES:
         errors.append(
             f"Assumption {index}: invalid category '{category}'. "
             f"Valid: {', '.join(sorted(VALID_CATEGORIES))}"
         )
 
-    confidence = assumption.get("confidence", "").lower()
+    confidence = str(assumption.get("confidence") or "").lower()
     if confidence not in VALID_CONFIDENCE:
         errors.append(
             f"Assumption {index}: invalid confidence '{confidence}'. "
@@ -112,9 +139,12 @@ def validate_assumption(assumption: dict[str, Any], index: int) -> list[str]:
         )
 
     impact = assumption.get("impact")
-    if not isinstance(impact, (int, float)) or impact < 1 or impact > 10:
+    if isinstance(impact, bool) or not isinstance(impact, (int, float)) or impact < 1 or impact > 10:
         errors.append(f"Assumption {index}: 'impact' must be a number 1-10")
 
+    ev = assumption.get("evidence")
+    if ev is not None and not isinstance(ev, str):
+        errors.append(f"Assumption {index}: 'evidence' must be text")
     return errors
 
 
@@ -137,6 +167,7 @@ def process_assumptions(assumptions: list[dict[str, Any]]) -> dict[str, Any]:
             "risk_score": risk_score,
             "quadrant": quadrant,
             "suggested_test": SUGGESTED_TESTS.get(category, "Further investigation needed"),
+            "evidence": (assumption.get("evidence") or "").strip(),
         })
 
     # Sort by risk score descending
@@ -156,8 +187,42 @@ def process_assumptions(assumptions: list[dict[str, Any]]) -> dict[str, Any]:
     if quadrant_counts["Test Now"] > allowed:
         warnings.append(f"{quadrant_counts['Test Now']} of {len(processed)} assumptions are Test Now (limit {allowed}, "
                         f"about 20%); re-score impact and confidence against evidence")
+    findings = []
+    for a in processed:
+        reason = weak_evidence_reason(a["evidence"]) if a["confidence"] == "high" else ""
+        if reason:
+            findings.append({
+                "rule": "high confidence needs cited evidence"
+                        + (f" (given: \"{a['evidence']}\", {reason})" if a["evidence"] else ""),
+                "quote": a["description"],
+                "fix": "add a citable \"evidence\" field (interview count, test result, dated metric) "
+                       "or set \"confidence\": \"low\"" + (
+                           f" (changes risk score {a['risk_score']} -> {calculate_risk_score(a['impact'], 'low')}"
+                           f"{', and moves it to Test Now' if a['impact'] >= 7 else ''})"),
+            })
+    for w in warnings:
+        findings.append({
+            "rule": "Test Now holds more than about 20% of the map (heuristic from this skill)",
+            "quote": w,
+            "fix": "re-score impact and confidence against evidence until at most "
+                   f"{allowed} remain in Test Now; test the top {min(3, allowed)} first",
+        })
+    test_now = [a for a in processed if a["quadrant"] == "Test Now"]
+    next_actions = [
+        f"Test '{a['description']}' ({a['category_label']}, risk {a['risk_score']}): {a['suggested_test']}"
+        for a in test_now[:3]
+    ]
+    table = ["| # | Assumption | Category | Impact | Confidence | Risk | Quadrant | Test |",
+             "|---|---|---|---|---|---|---|---|"]
+    for i, a in enumerate(processed, 1):
+        table.append(f"| {i} | {a['description']} | {a['category_label']} | {a['impact']} | "
+                     f"{a['confidence']} | {a['risk_score']} | {a['quadrant']} | {a['suggested_test']} |")
     return {
         "total": len(processed),
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}",
+        "findings": findings,
+        "next_actions": next_actions,
+        "assumption_map_markdown": "\n".join(table),
         "warnings": warnings,
         "summary": {
             "test_now_limit": allowed,
@@ -176,8 +241,10 @@ def format_text(results: dict[str, Any]) -> str:
     lines.append("=" * 70)
 
     # Summary
+    if results.get("demo"):
+        lines.append("DEMO DATA: built-in sample, not your assumptions")
     lines.append("")
-    lines.append(f"Total assumptions: {results['total']}")
+    lines.append(f"Read {results['total']} assumptions")
     lines.append("")
     lines.append("By Quadrant:")
     for quadrant, count in results["summary"]["by_quadrant"].items():
@@ -205,23 +272,27 @@ def format_text(results: dict[str, Any]) -> str:
         lines.append(f"  Confidence:     {a['confidence'].capitalize()}")
         lines.append(f"  Impact:         {a['impact']}/10")
         lines.append(f"  Risk Score:     {a['risk_score']}")
+        if a["evidence"]:
+            lines.append(f"  Evidence:       {a['evidence']}")
         lines.append(f"  Suggested Test: {a['suggested_test']}")
 
-    # Action plan for Test Now
-    test_now = [a for a in results["assumptions"] if a["quadrant"] == "Test Now"]
-    if test_now:
+    if results["findings"]:
         lines.append("")
-        lines.append("=" * 70)
-        lines.append("ACTION PLAN: TEST NOW (highest priority)")
-        lines.append("=" * 70)
-        for i, a in enumerate(test_now, 1):
-            lines.append(f"")
-            lines.append(f"  {i}. {a['description']}")
-            lines.append(f"     Category:  {a['category_label']} | Risk Score: {a['risk_score']}")
-            lines.append(f"     Test with: {a['suggested_test']}")
-
+        lines.append("FINDINGS")
+        for f in results["findings"]:
+            lines.append(f"  - {f['rule']}: \"{f['quote']}\"")
+            lines.append(f"    Fix: {f['fix']}")
+    if results["next_actions"]:
+        lines.append("")
+        lines.append("NEXT ACTIONS (top 3 by risk score)")
+        for i, act in enumerate(results["next_actions"], 1):
+            lines.append(f"  {i}. {act}")
+    lines.append("")
+    lines.append("ASSUMPTION MAP (paste-ready)")
+    lines.append(results["assumption_map_markdown"])
     lines.append("")
     lines.append("=" * 70)
+    lines.append(results["verdict"])
 
     return "\n".join(lines)
 
@@ -239,13 +310,15 @@ def get_demo_data() -> dict[str, Any]:
             {
                 "description": "Our infrastructure can handle real-time processing for 10K concurrent users",
                 "category": "feasibility",
-                "confidence": "high",  # load test at 12K concurrent users last quarter
+                "confidence": "high",
+                "evidence": "load test at 12K concurrent users, Q2 2026",
                 "impact": 8,
             },
             {
                 "description": "Users will understand the drag-and-drop interface without a tutorial",
                 "category": "usability",
                 "confidence": "high",
+                "evidence": "5 of 5 prototype testers completed the task unaided",
                 "impact": 7,
             },
             {
@@ -257,7 +330,8 @@ def get_demo_data() -> dict[str, Any]:
             {
                 "description": "Collecting usage data will not create GDPR compliance issues",
                 "category": "ethics",
-                "confidence": "high",  # DPA and data-flow review signed off by legal
+                "confidence": "high",
+                "evidence": "DPA and data-flow review signed off by legal, ticket LEG-214",
                 "impact": 9,
             },
             {
@@ -270,6 +344,7 @@ def get_demo_data() -> dict[str, Any]:
                 "description": "This feature aligns with the company's Q3 objectives",
                 "category": "strategy",
                 "confidence": "high",
+                "evidence": "Q3 OKR doc lists it under objective 2",
                 "impact": 5,
             },
             {
@@ -293,6 +368,9 @@ Examples:
   python3 assumption_tracker.py assumptions.json
   python3 assumption_tracker.py assumptions.json --format json
 
+Optional per-assumption field: "evidence" (required in practice for confidence "high").
+Exit codes: 0 sound map, 1 findings (overloaded Test Now, unevidenced high confidence), 2 unusable input.
+
 Categories: value, usability, viability, feasibility, ethics, gtm, strategy, team
 Confidence: high, medium, low
 Impact: 1-10
@@ -308,6 +386,7 @@ Impact: 1-10
         action="store_true",
         help="Run with built-in sample data",
     )
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     parser.add_argument(
         "--format",
         choices=["json", "text"],
@@ -316,13 +395,24 @@ Impact: 1-10
     )
 
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
 
     if args.demo:
         data = get_demo_data()
     elif args.input_file:
         try:
-            with open(args.input_file, "r") as f:
-                data = json.load(f)
+            if args.input_file == "-":
+                data = json.load(sys.stdin)
+            else:
+                with open(args.input_file, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+        except IsADirectoryError:
+            print(f"Error: {args.input_file} is a directory, expected a JSON file", file=sys.stderr)
+            sys.exit(2)
+        except UnicodeDecodeError:
+            print(f"Error: {args.input_file} is not UTF-8 text", file=sys.stderr)
+            sys.exit(2)
         except FileNotFoundError:
             print(f"Error: File not found: {args.input_file}", file=sys.stderr)
             sys.exit(2)
@@ -333,7 +423,10 @@ Impact: 1-10
         parser.print_help()
         sys.exit(2)
 
-    assumptions = data.get("assumptions", [])
+    if not isinstance(data, dict) or not isinstance(data.get("assumptions"), list):
+        print('Error: expected a JSON object with an "assumptions" list.', file=sys.stderr)
+        sys.exit(2)
+    assumptions = data["assumptions"]
     if not assumptions:
         print("Error: No assumptions found in input data.", file=sys.stderr)
         sys.exit(2)
@@ -345,18 +438,18 @@ Impact: 1-10
         all_errors.extend(errors)
 
     if all_errors:
-        print("Validation errors:", file=sys.stderr)
-        for error in all_errors:
-            print(f"  - {error}", file=sys.stderr)
+        more = f" (+{len(all_errors) - 1} more)" if len(all_errors) > 1 else ""
+        print(f"Error: invalid input: {all_errors[0]}{more}", file=sys.stderr)
         sys.exit(2)
 
     results = process_assumptions(assumptions)
+    results["demo"] = bool(args.demo)
 
     if args.format == "json":
         print(json.dumps(results, indent=2))
     else:
         print(format_text(results))
-    sys.exit(1 if results["warnings"] else 0)
+    sys.exit(1 if results["findings"] else 0)
 
 
 if __name__ == "__main__":

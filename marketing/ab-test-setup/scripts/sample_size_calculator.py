@@ -1,276 +1,130 @@
 #!/usr/bin/env python3
-"""
-A/B Test Sample Size Calculator
-
-Calculates required sample sizes for statistical significance in A/B tests.
-Supports conversion rate (proportion) tests with configurable significance
-level, power, and minimum detectable effect.
+"""A/B test sample size calculator (two-proportion z-test).
 
 Usage:
-    python sample_size_calculator.py --baseline 0.05 --mde 0.10
-    python sample_size_calculator.py --baseline 0.05 --mde 0.10 --power 0.90
-    python sample_size_calculator.py --baseline 0.05 --mde 0.10 --daily-traffic 5000
-    python sample_size_calculator.py --baseline 0.05 --mde 0.10 --format json
-"""
+    python3 sample_size_calculator.py --baseline 0.05 --mde 0.10 --daily-traffic 5000
+    python3 sample_size_calculator.py --baseline 0.05 --mde 0.10 --format json
 
+Exit codes: 0 plan is feasible (or no traffic given), 1 plan needs attention
+(test would run longer than --max-days), 2 unusable arguments.
+"""
 import argparse
 import json
 import math
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+
+from abstats import (InputError, OneLineParser, adjusted_alpha, mde_for_sample, sample_per_variant)
+
+MIN_DAYS = 14   # heuristic: cover two full weekly cycles
+SOURCE_NOTE = "Sample size: textbook two-proportion z-test formula (normal approximation, unpooled variance under H1)."
 
 
-# Standard normal distribution quantiles (using rational approximation)
-def norm_ppf(p: float) -> float:
-    """Inverse normal CDF (percent point function) using rational approximation.
-    Abramowitz and Stegun approximation 26.2.23. Accurate to ~4.5e-4."""
-    if p <= 0 or p >= 1:
-        raise ValueError("p must be between 0 and 1 exclusive")
-    if p < 0.5:
-        return -norm_ppf(1 - p)
+def plan(a):
+    if not 0 < a.baseline < 1:
+        raise InputError("--baseline must be a rate strictly between 0 and 1, got %r" % a.baseline)
+    if a.mde <= 0:
+        raise InputError("--mde must be a positive relative lift (0.10 = +10%%), got %r" % a.mde)
+    if not 0 < a.alpha < 1 or not 0 < a.power < 1:
+        raise InputError("--alpha and --power must be strictly between 0 and 1")
+    if a.variants < 2:
+        raise InputError("--variants must be at least 2 (control + one treatment)")
+    if not 0 < a.allocation <= 1:
+        raise InputError("--allocation must be in (0, 1]")
+    if a.daily_traffic is not None and a.daily_traffic <= 0:
+        raise InputError("--daily-traffic must be positive")
+    alpha_used = adjusted_alpha(a.alpha, a.variants)
+    two_sided = not a.one_sided
+    n, p2, za, zb = sample_per_variant(a.baseline, a.mde, alpha_used, a.power, two_sided)
+    out = {
+        "input": {"baseline": a.baseline, "mde_relative": a.mde, "alpha": a.alpha,
+                  "power": a.power, "variants": a.variants, "two_sided": two_sided,
+                  "allocation": a.allocation, "daily_traffic": a.daily_traffic},
+        "alpha_used": round(alpha_used, 6),
+        "alpha_note": ("Bonferroni: alpha / (variants - 1)" if a.variants > 2 else "no correction (2 variants)"),
+        "treatment_rate": round(p2, 6),
+        "absolute_effect": round(p2 - a.baseline, 6),
+        "sample_per_variant": n,
+        "total_sample": n * a.variants,
+        "source": SOURCE_NOTE,
+        "sensitivity_by_mde": [],
+        "findings": [],
+        "next_actions": [],
+    }
+    for m in (0.05, 0.10, 0.15, 0.20, 0.30):
+        if 0 < a.baseline * (1 + m) < 1:
+            s = sample_per_variant(a.baseline, m, alpha_used, a.power, two_sided)[0]
+            out["sensitivity_by_mde"].append({"mde_pct": m * 100, "sample_per_variant": s,
+                                              "total_sample": s * a.variants})
+    if a.daily_traffic:
+        eff = a.daily_traffic * a.allocation
+        days = math.ceil(n * a.variants / eff)
+        rec = max(days, MIN_DAYS)
+        out["duration"] = {"effective_daily_visitors": int(eff), "days_needed": days,
+                           "recommended_days": rec, "min_days_note": "14-day floor is a heuristic (two weekly cycles)"}
+        if rec > a.max_days:
+            per_arm_in_window = int(eff * a.max_days / a.variants)
+            fit = mde_for_sample(a.baseline, per_arm_in_window, alpha_used, a.power, two_sided)
+            fix = ("Detect a %.1f%% relative lift instead of %.1f%% to finish in %d days"
+                   % (fit * 100, a.mde * 100, a.max_days)) if fit else \
+                  "Raise eligible traffic or pick a higher-baseline metric; no lift below 100%% fits %d days" % a.max_days
+            out["findings"].append({
+                "rule": "duration over --max-days (%d, internal heuristic)" % a.max_days,
+                "input": "baseline=%s mde=%s daily_traffic=%s -> %d days" % (a.baseline, a.mde, a.daily_traffic, rec),
+                "fix": fix})
+            out["next_actions"].append(fix)
+    return out
 
-    t = math.sqrt(-2 * math.log(1 - p))
-    # Coefficients for rational approximation
-    c0, c1, c2 = 2.515517, 0.802853, 0.010328
-    d1, d2, d3 = 1.432788, 0.189269, 0.001308
-    return t - (c0 + c1 * t + c2 * t**2) / (1 + d1 * t + d2 * t**2 + d3 * t**3)
 
-
-def norm_cdf(x: float) -> float:
-    """Standard normal CDF using error function approximation."""
-    return 0.5 * (1 + math.erf(x / math.sqrt(2)))
-
-
-def calculate_sample_size(
-    baseline: float,
-    mde_relative: float,
-    alpha: float = 0.05,
-    power: float = 0.80,
-    two_sided: bool = True,
-    variants: int = 2,
-) -> Dict[str, Any]:
-    """
-    Calculate required sample size per variant for a proportion test.
-
-    Args:
-        baseline: Baseline conversion rate (e.g., 0.05 for 5%)
-        mde_relative: Minimum detectable effect as relative change (e.g., 0.10 for 10% lift)
-        alpha: Significance level (default 0.05)
-        power: Statistical power (default 0.80)
-        two_sided: Whether to use two-sided test (default True)
-        variants: Number of variants including control (default 2)
-    """
-    # Calculate treatment rate
-    absolute_effect = baseline * mde_relative
-    treatment_rate = baseline + absolute_effect
-
-    if treatment_rate <= 0 or treatment_rate >= 1:
-        return {"error": f"Treatment rate ({treatment_rate}) must be between 0 and 1"}
-
-    # Z-scores
-    if two_sided:
-        z_alpha = norm_ppf(1 - alpha / 2)
+def render(o):
+    i = o["input"]
+    L = ["# Sample size plan", "",
+         "Read: baseline %.2f%%, MDE +%.1f%% relative (treatment %.2f%%), alpha %s (%s), power %.0f%%, %d variants"
+         % (i["baseline"] * 100, i["mde_relative"] * 100, o["treatment_rate"] * 100, o["alpha_used"],
+            o["alpha_note"], i["power"] * 100, i["variants"]),
+         "", "Per variant: %s visitors" % format(o["sample_per_variant"], ","),
+         "Total: %s visitors" % format(o["total_sample"], ",")]
+    if "duration" in o:
+        d = o["duration"]
+        L.append("Duration: %d days needed at %s eligible visitors/day; run %d days (%s)"
+                 % (d["days_needed"], format(d["effective_daily_visitors"], ","), d["recommended_days"], d["min_days_note"]))
     else:
-        z_alpha = norm_ppf(1 - alpha)
-    z_beta = norm_ppf(power)
-
-    # Sample size formula for two-proportion z-test
-    p1 = baseline
-    p2 = treatment_rate
-    p_bar = (p1 + p2) / 2
-
-    numerator = (z_alpha * math.sqrt(2 * p_bar * (1 - p_bar)) +
-                 z_beta * math.sqrt(p1 * (1 - p1) + p2 * (1 - p2))) ** 2
-    denominator = (p1 - p2) ** 2
-
-    n_per_variant = math.ceil(numerator / denominator)
-    n_total = n_per_variant * variants
-
-    return {
-        "baseline_rate": baseline,
-        "treatment_rate": round(treatment_rate, 6),
-        "absolute_effect": round(absolute_effect, 6),
-        "relative_effect_pct": round(mde_relative * 100, 2),
-        "significance_level": alpha,
-        "power": power,
-        "two_sided": two_sided,
-        "variants": variants,
-        "sample_per_variant": n_per_variant,
-        "total_sample": n_total,
-        "z_alpha": round(z_alpha, 4),
-        "z_beta": round(z_beta, 4),
-    }
-
-
-def calculate_duration(total_sample: int, daily_traffic: int,
-                       allocation_pct: float = 1.0) -> Dict[str, Any]:
-    """Calculate test duration from sample size and traffic."""
-    effective_daily = daily_traffic * allocation_pct
-    if effective_daily <= 0:
-        return {"error": "Effective daily traffic must be positive"}
-
-    days_needed = math.ceil(total_sample / effective_daily)
-    weeks_needed = math.ceil(days_needed / 7)
-
-    # Minimum recommended duration (2 full weeks for day-of-week effects)
-    min_days = 14
-    recommended_days = max(days_needed, min_days)
-
-    return {
-        "daily_traffic": daily_traffic,
-        "allocation_pct": allocation_pct,
-        "effective_daily_traffic": int(effective_daily),
-        "days_needed": days_needed,
-        "weeks_needed": weeks_needed,
-        "recommended_days": recommended_days,
-        "recommended_weeks": math.ceil(recommended_days / 7),
-    }
-
-
-def sensitivity_table(baseline: float, alpha: float, power: float,
-                      mde_values: Optional[List[float]] = None) -> List[Dict[str, Any]]:
-    """Generate sensitivity table across different MDE values."""
-    if mde_values is None:
-        mde_values = [0.05, 0.08, 0.10, 0.15, 0.20, 0.25, 0.30]
-
-    rows = []
-    for mde in mde_values:
-        result = calculate_sample_size(baseline, mde, alpha, power)
-        if "error" not in result:
-            rows.append({
-                "mde_pct": round(mde * 100, 1),
-                "absolute_effect": round(baseline * mde, 6),
-                "treatment_rate": round(baseline * (1 + mde), 6),
-                "sample_per_variant": result["sample_per_variant"],
-                "total_sample": result["total_sample"],
-            })
-    return rows
-
-
-def power_table(baseline: float, mde_relative: float, alpha: float,
-                power_values: Optional[List[float]] = None) -> List[Dict[str, Any]]:
-    """Generate table across different power levels."""
-    if power_values is None:
-        power_values = [0.70, 0.75, 0.80, 0.85, 0.90, 0.95]
-
-    rows = []
-    for pwr in power_values:
-        result = calculate_sample_size(baseline, mde_relative, alpha, pwr)
-        if "error" not in result:
-            rows.append({
-                "power_pct": round(pwr * 100, 0),
-                "sample_per_variant": result["sample_per_variant"],
-                "total_sample": result["total_sample"],
-            })
-    return rows
-
-
-def print_human(result: Dict, duration: Optional[Dict], sens_table: List[Dict],
-                pwr_table: List[Dict]) -> None:
-    """Print results in human-readable format."""
-    print("=" * 60)
-    print("  A/B Test Sample Size Calculator")
-    print("=" * 60)
-
-    if "error" in result:
-        print(f"\n  Error: {result['error']}")
-        return
-
-    print(f"\n  --- Test Parameters ---")
-    print(f"  Baseline Rate:       {result['baseline_rate']*100:.2f}%")
-    print(f"  Treatment Rate:      {result['treatment_rate']*100:.2f}%")
-    print(f"  Relative MDE:        {result['relative_effect_pct']:.1f}%")
-    print(f"  Absolute Effect:     {result['absolute_effect']*100:.3f}pp")
-    print(f"  Significance Level:  {result['significance_level']*100:.0f}% (alpha)")
-    print(f"  Statistical Power:   {result['power']*100:.0f}%")
-    print(f"  Test Type:           {'Two-sided' if result['two_sided'] else 'One-sided'}")
-    print(f"  Variants:            {result['variants']}")
-
-    print(f"\n  --- Required Sample Size ---")
-    print(f"  Per Variant:         {result['sample_per_variant']:,}")
-    print(f"  Total:               {result['total_sample']:,}")
-
-    if duration and "error" not in duration:
-        print(f"\n  --- Duration Estimate ---")
-        print(f"  Daily Traffic:       {duration['daily_traffic']:,}")
-        if duration["allocation_pct"] < 1:
-            print(f"  Traffic Allocation:  {duration['allocation_pct']*100:.0f}%")
-            print(f"  Effective Daily:     {duration['effective_daily_traffic']:,}")
-        print(f"  Days Needed:         {duration['days_needed']}")
-        print(f"  Recommended:         {duration['recommended_days']} days ({duration['recommended_weeks']} weeks)")
-        if duration['recommended_days'] > duration['days_needed']:
-            print(f"  (Extended to {duration['recommended_days']} days minimum for day-of-week coverage)")
-
-    # Sensitivity table
-    if sens_table:
-        print(f"\n  --- Sensitivity: Sample Size by MDE ---")
-        print(f"  {'MDE':>6} {'Abs Effect':>11} {'Treatment':>10} {'Per Variant':>12} {'Total':>10}")
-        print(f"  {'-'*6} {'-'*11} {'-'*10} {'-'*12} {'-'*10}")
-        for row in sens_table:
-            current = " <--" if abs(row["mde_pct"] - result["relative_effect_pct"]) < 0.01 else ""
-            print(f"  {row['mde_pct']:>5.1f}% {row['absolute_effect']*100:>10.3f}pp "
-                  f"{row['treatment_rate']*100:>9.2f}% {row['sample_per_variant']:>11,} "
-                  f"{row['total_sample']:>9,}{current}")
-
-    # Power table
-    if pwr_table:
-        print(f"\n  --- Sensitivity: Sample Size by Power ---")
-        print(f"  {'Power':>6} {'Per Variant':>12} {'Total':>10}")
-        print(f"  {'-'*6} {'-'*12} {'-'*10}")
-        for row in pwr_table:
-            current = " <--" if abs(row["power_pct"] - result["power"] * 100) < 0.01 else ""
-            print(f"  {row['power_pct']:>5.0f}% {row['sample_per_variant']:>11,} "
-                  f"{row['total_sample']:>9,}{current}")
-
-    print()
+        L.append("Duration: not estimated (pass --daily-traffic)")
+    L += ["", "| MDE | per variant | total |", "|---|---|---|"]
+    for r in o["sensitivity_by_mde"]:
+        L.append("| +%.0f%% | %s | %s |" % (r["mde_pct"], format(r["sample_per_variant"], ","), format(r["total_sample"], ",")))
+    L += ["", o["source"]]
+    if o["findings"]:
+        L.append("")
+        for f in o["findings"]:
+            L.append("- %s: `%s`. Fix: %s" % (f["rule"], f["input"], f["fix"]))
+        L += ["", "FIX %d issue(s)" % len(o["findings"])]
+    else:
+        L += ["", "PASS"]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Calculate required sample sizes for A/B test statistical significance"
-    )
-    parser.add_argument("--baseline", type=float, required=True,
-                        help="Baseline conversion rate (e.g., 0.05 for 5%%)")
-    parser.add_argument("--mde", type=float, required=True,
-                        help="Minimum detectable effect as relative change (e.g., 0.10 for 10%% lift)")
-    parser.add_argument("--alpha", type=float, default=0.05,
-                        help="Significance level (default: 0.05)")
-    parser.add_argument("--power", type=float, default=0.80,
-                        help="Statistical power (default: 0.80)")
-    parser.add_argument("--daily-traffic", type=int, help="Daily traffic for duration estimation")
-    parser.add_argument("--allocation", type=float, default=1.0,
-                        help="Fraction of traffic allocated to test (default: 1.0)")
-    parser.add_argument("--one-sided", action="store_true", help="Use one-sided test")
-    parser.add_argument("--variants", type=int, default=2, help="Number of variants (default: 2)")
-    parser.add_argument("--format", choices=["human", "json"], default="human", help="Output format")
-    args = parser.parse_args()
-
-    result = calculate_sample_size(
-        baseline=args.baseline,
-        mde_relative=args.mde,
-        alpha=args.alpha,
-        power=args.power,
-        two_sided=not args.one_sided,
-        variants=args.variants,
-    )
-
-    duration = None
-    if args.daily_traffic:
-        duration = calculate_duration(result["total_sample"], args.daily_traffic, args.allocation)
-
-    sens = sensitivity_table(args.baseline, args.alpha, args.power)
-    pwr = power_table(args.baseline, args.mde, args.alpha)
-
-    if args.format == "json":
-        output = {"sample_size": result}
-        if duration:
-            output["duration"] = duration
-        output["sensitivity_by_mde"] = sens
-        output["sensitivity_by_power"] = pwr
-        print(json.dumps(output, indent=2))
-    else:
-        print_human(result, duration, sens, pwr)
+    p = OneLineParser(description="Sample size and duration for an A/B test on a conversion rate")
+    p.add_argument("--baseline", type=float, required=True, help="current conversion rate, e.g. 0.05")
+    p.add_argument("--mde", type=float, required=True, help="minimum detectable RELATIVE lift, e.g. 0.10 = +10%%")
+    p.add_argument("--alpha", type=float, default=0.05)
+    p.add_argument("--power", type=float, default=0.80)
+    p.add_argument("--daily-traffic", type=int, help="eligible visitors per day (all arms combined)")
+    p.add_argument("--allocation", type=float, default=1.0, help="share of daily traffic put in the test (0-1]")
+    p.add_argument("--max-days", type=int, default=56, help="flag plans longer than this (default 56)")
+    p.add_argument("--one-sided", action="store_true")
+    p.add_argument("--variants", type=int, default=2, help="arms including control")
+    p.add_argument("--format", dest="format", choices=["text", "human", "json"], default="text")
+    p.add_argument("--json", dest="format", action="store_const", const="json", help="alias for --format json")
+    try:
+        a = p.parse_args()
+        o = plan(a)
+    except InputError as exc:
+        print("BLOCKED: %s" % exc)
+        return 2
+    print(json.dumps(o, indent=2) if a.format == "json" else render(o))
+    return 1 if o["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

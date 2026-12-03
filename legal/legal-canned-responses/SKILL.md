@@ -1,7 +1,7 @@
 ---
 name: legal-canned-responses
 description: >
-  Generate templated responses for common legal inquiries with escalation detection. Use when drafting legal responses.
+  Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor, privacy, subpoena, insurance) and screen the inquiry text for escalation triggers first. Use when a legal-ops inbox item needs a standard reply, or when you need to decide whether it must go to counsel instead.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -38,49 +38,65 @@ Before generating the response, settle the inputs below. When one is missing or 
 
 - **Inquiry category + sub-type:** DSR-acknowledgment vs subpoena-objection select completely different templates.
 - **The raw inquiry text:** required to run escalation detection first; a litigation, regulator, law-enforcement, or press trigger means STOP and route to counsel, not a templated reply.
-- **Substitution variables:** requestor name, dates, matter, and regulation — populate the response; missing values leave placeholders and the wrong timelines (GDPR 30-day vs CCPA 45-day).
+- **Substitution variables:** requestor name, dates, matter, and regulation — populate the response; missing values leave placeholders and the wrong timelines (GDPR one month, Art. 12(3), vs CCPA 45 days).
 
 Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
 
 ## Tools
 
-### 1. Response Generator (`scripts/response_generator.py`)
+Run from the skill folder. Both tools read only what you give them; nothing is defaulted or invented.
 
-Generate formatted legal responses from templates with variable substitution and escalation detection.
+### 1. Escalation Detector (`scripts/escalation_detector.py`)
 
-```bash
-python scripts/response_generator.py \
-  --category dsr --sub-type acknowledgment \
-  --var requestor_name="Jane Doe" \
-  --var request_type="access" \
-  --var request_date="2026-04-10"
-
-python scripts/response_generator.py \
-  --category nda --sub-type standard-form \
-  --var counterparty="Acme Corp" \
-  --var purpose="due diligence" --json
-
-python scripts/response_generator.py \
-  --category discovery --sub-type initial-notice \
-  --var matter_name="Smith v. Corp" \
-  --var custodians="Engineering,Sales"
-```
-
-### 2. Escalation Detector (`scripts/escalation_detector.py`)
-
-Analyze inquiry text for escalation triggers and recommend routing.
+Screen the inquiry first. Input is a file, stdin (`-`) or `--text`.
 
 ```bash
-python scripts/escalation_detector.py \
-  --text "We received a subpoena from the DOJ regarding our pricing practices"
-
-python scripts/escalation_detector.py \
-  --text "A reporter from the Wall Street Journal is asking about our data practices" --json
-
-python scripts/escalation_detector.py \
-  --category vendor \
-  --text "The vendor is threatening litigation over the contract dispute"
+python3 scripts/escalation_detector.py assets/flawed_inquiry.txt
+python3 scripts/escalation_detector.py --text "The vendor is threatening litigation" --category vendor --format json
 ```
+
+Real output (excerpt) for `assets/flawed_inquiry.txt`:
+
+```
+Read: 31 words; category: none (universal triggers only)
+ESCALATE (CRITICAL): 3 trigger(s) (3 universal, 0 category)
+  [CRITICAL] UT-003 Government or Law Enforcement: matched "doj"
+      fix: route to General Counsel (Immediate); send no templated reply
+  [HIGH] UT-006 Media Attention: matched "reporter"
+```
+
+A clean result means "no keyword matched", not "safe": the detector is a keyword heuristic and misses paraphrase.
+
+### 2. Response Generator (`scripts/response_generator.py`)
+
+Fills a template from your `--var KEY=VALUE` pairs. Unfilled placeholders stay visible as `[[MISSING: name]]`. List a template's variables with `--list`.
+
+```bash
+python3 scripts/response_generator.py --category dsr --sub-type acknowledgment --list
+python3 scripts/response_generator.py --category dsr --sub-type acknowledgment \
+  --var requestor_name="Jane Doe" --var request_date=2026-04-10 --var request_type=access \
+  --var ref_number=DSR-2026-0042 --var sender_name="Priya Shah" --var sender_title="Privacy Operations Lead"
+```
+
+Real output (excerpt) when variables are missing:
+
+```
+MISSING VARIABLES: request_date, request_type, ref_number, sender_name, sender_title
+  fix: Add --var request_date=<value>
+FIX 5 missing variable(s): request_date, request_type, ref_number, sender_name, sender_title
+```
+
+The `subpoena` category always ends `BLOCKED: ... FOR COUNSEL REVIEW ONLY`.
+
+## Exit Codes
+
+| Code | escalation_detector | response_generator |
+|------|---------------------|--------------------|
+| 0 | no keyword trigger matched | complete draft, every variable filled |
+| 1 | escalate: at least one trigger matched | missing or unused variables, or `subpoena` category (counsel only) |
+| 2 | empty/unreadable input | unknown category/sub-type, malformed `--var` |
+
+Both accept `--format text|json` (`--json` is an alias). Samples and the run list are in `assets/` and `assets/contract.json`.
 
 ## Reference Guides
 
@@ -178,9 +194,7 @@ python scripts/escalation_detector.py \
 
 ## Success Criteria
 
-- **Response Time**: Templated responses generated within 5 minutes vs. 30+ minutes manual drafting
-- **Escalation Accuracy**: 100% of genuine escalation triggers detected (zero false negatives on CRITICAL triggers)
-- **Template Coverage**: Templates cover 80%+ of recurring legal inquiry types
+- **Escalation Accuracy**: every CRITICAL trigger phrase in `scripts/escalation_detector.py` is matched; paraphrase is not, so a human reads the inquiry too
 - **Consistency**: All responses within a category use consistent language, tone, and legal caveats
 - **Audit Trail**: Every generated response logged with category, sub-type, date, and escalation status
 
@@ -208,39 +222,3 @@ python scripts/escalation_detector.py \
 | Using templates for novel situations | Templates assume standard scenarios; novel situations need bespoke analysis | Escalate novel situations to counsel; create new template after resolution |
 | Hardcoding organization details in templates | Templates become non-portable; updates missed | Use variable substitution; maintain variables in configuration |
 | Skipping identity verification for DSRs | GDPR/CCPA require verification before fulfillment | Always send verification sub-type before fulfillment |
-
-## Tool Reference
-
-### `scripts/response_generator.py`
-
-Generate formatted legal responses with variable substitution.
-
-```
-usage: response_generator.py [-h] [--json]
-                              --category {dsr,discovery,privacy,vendor,nda,subpoena,insurance}
-                              --sub-type SUB_TYPE
-                              [--var KEY=VALUE [KEY=VALUE ...]]
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output in JSON format
-  --category            Response category
-  --sub-type            Response sub-type within category
-  --var                 Variable substitution as KEY=VALUE pairs
-```
-
-### `scripts/escalation_detector.py`
-
-Analyze inquiry text for escalation triggers.
-
-```
-usage: escalation_detector.py [-h] [--json]
-                               --text TEXT
-                               [--category {dsr,discovery,privacy,vendor,nda,subpoena,insurance}]
-
-options:
-  -h, --help            Show help message and exit
-  --json                Output in JSON format
-  --text                Inquiry text to analyze for escalation triggers
-  --category            Optional category for category-specific trigger detection
-```

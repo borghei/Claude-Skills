@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/invest_gate_checker.py",
+      "args": [
+        "assets/sample_backlog_ready.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/invest_gate_checker.py",
+      "args": [
+        "assets/flawed_backlog.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/invest_gate_checker.py",
+      "args": [
+        "assets/malformed_backlog.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/invest_gate_checker.py",
+      "args": [
+        "assets/flawed_backlog.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/wwas_quality_scorer.py",
+      "args": [
+        "assets/sample_backlog_ready.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/wwas_quality_scorer.py",
+      "args": [
+        "assets/flawed_backlog.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/wwas_quality_scorer.py",
+      "args": [
+        "assets/malformed_backlog.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/wwas_quality_scorer.py",
+      "args": [
+        "assets/flawed_backlog.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/backlog_alignment_checker.py",
+      "args": [
+        "assets/sample_backlog_ready.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/backlog_alignment_checker.py",
+      "args": [
+        "assets/flawed_backlog.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/backlog_alignment_checker.py",
+      "args": [
+        "assets/malformed_backlog.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/backlog_alignment_checker.py",
+      "args": [
+        "assets/flawed_backlog.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

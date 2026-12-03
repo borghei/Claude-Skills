@@ -57,6 +57,33 @@ python3 engineering/write-a-skill/scripts/skill_lint.py --skill <domain>/<skill>
 python3 engineering/write-a-skill/scripts/description_audit.py --domain <domain> --min-score 70
 ```
 
+Real run against the deliberately flawed fixture (exit 1, first lines of output):
+
+```bash
+python3 engineering/write-a-skill/scripts/skill_lint.py --skill engineering/write-a-skill/assets/flawed_skill
+```
+
+```text
+FIX 25 issues  flawed_skill  (18 errors, 7 warnings)
+  [error] P1  description is 256 chars (budget 240)
+           fix: shorten the description to the budget; keep the 'Use when' clause, drop adjectives
+  [error] P2  frontmatter missing required field: license
+           fix: add that key to the frontmatter (metadata fields go under 'metadata:')
+```
+
+Every finding carries a `fix` line (also a `fix` key under `--format json`; `--json` is an alias).
+
+## Exit codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `skill_lint.py` | no errors (warnings too, with `--strict`) | error findings | missing folder or `SKILL.md`, bad or unknown `--rules` key |
+| `description_audit.py` | every description at or above `--min-score` | at least one below it | missing file/directory, invalid JSON, empty list, record without string `name`/`description`, no `SKILL.md` under `--domain` |
+| `skill_scaffold.py` | planned or written | never used | missing or invalid spec, name not lowercase-hyphen, wrong field types, existing target without `--force` |
+
+Samples for each outcome live in `assets/` (`flawed_skill/`, `malformed_skill/`, `sound_descriptions.json`,
+`sample_descriptions.json`, `malformed_descriptions.json`, `malformed_skill_spec.json`); `assets/contract.json` runs them all.
+
 ## Workflows
 
 ### Workflow 1 — Scaffold a new package
@@ -234,7 +261,7 @@ someone who just cloned the repo.
 
 | File | Purpose |
 |------|---------|
-| `scripts/skill_lint.py` | Lint a skill folder against all 11 patterns; per-pattern findings; exit 0 pass, 1 error findings (or warnings with `--strict`), 2 bad `--skill` path or rules file. `--selftest` runs the built-in helper/dependency fixtures |
+| `scripts/skill_lint.py` | Lint a skill folder against all 11 patterns; per-pattern findings; exit 0 pass, 1 error findings (or warnings with `--strict`), 2 bad `--skill` path or rules file; every finding has a fix. `--selftest` runs the built-in helper/dependency fixtures |
 | `scripts/lint_checks.py` | Helper library for `skill_lint.py` — rule set, frontmatter parser, SKILL.md and structure checks. No CLI by design |
 | `scripts/skill_scaffold.py` | Generate a compliant package skeleton from a JSON spec, with every required section stubbed; exit 2 on a bad or refused spec |
 | `scripts/description_audit.py` | Score descriptions on budget and trigger quality; flag colliding skill pairs; exit 0 pass, 1 below bar, 2 bad input |
@@ -243,7 +270,10 @@ someone who just cloned the repo.
 | `references/pattern-checklist.md` | The 11 patterns as concrete pass/fail criteria with common failure modes and fixes |
 | `assets/sample_skill_spec.json` | Runnable scaffold input for Workflow 1 |
 | `assets/sample_descriptions.json` | Runnable audit input for Workflow 2, including deliberately failing examples |
-| `assets/sample_lint_rules.json` | Threshold overrides for Workflow 3 |
+| `assets/sample_lint_rules.json` | Threshold overrides for Workflow 3 (unknown keys or wrong types exit 2) |
+| `assets/flawed_skill/`, `assets/malformed_skill/` | Linter fixtures: a package with many errors (exit 1) and a folder without `SKILL.md` (exit 2) |
+| `assets/sound_descriptions.json`, `assets/malformed_descriptions.json`, `assets/malformed_skill_spec.json` | Passing and unusable inputs for the auditor and scaffolder |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/skill-review-checklist.md` | Reviewer checklist covering the judgement half the linter cannot check |
 
 ## Scope & Limitations

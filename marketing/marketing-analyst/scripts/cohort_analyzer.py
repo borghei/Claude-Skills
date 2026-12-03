@@ -1,187 +1,166 @@
 #!/usr/bin/env python3
-"""Cohort Analyzer - Analyze user retention and behavior by cohort.
+"""Cohort Analyzer - retention tables and decay checks by cohort.
 
-Generates cohort retention tables, identifies trends, and calculates
-key retention metrics (D1/D7/D30, average lifetime, LTV).
+Input: cohorts, each with a size and the number of users still active in each period
+(period 0 = start). Compares cohorts at the SAME period, flags worsening cohorts,
+retention that rises (reactivation or bad data) and cohorts too short to judge.
 
 Usage:
-    python cohort_analyzer.py cohort_data.json
-    python cohort_analyzer.py cohort_data.json --json
-    python cohort_analyzer.py --demo
+    python3 cohort_analyzer.py cohorts.json
+    python3 cohort_analyzer.py cohorts.json --format json
+    python3 cohort_analyzer.py --demo
+
+Exit codes: 0 no findings, 1 findings to act on, 2 unusable input.
 """
 
 import argparse
 import json
 import sys
 
-
-def analyze_cohorts(cohort_data):
-    """Analyze cohort retention data."""
-    cohorts = cohort_data if isinstance(cohort_data, list) else cohort_data.get("cohorts", [])
-
-    results = []
-    all_retention_by_period = {}
-
-    for cohort in cohorts:
-        name = cohort.get("name", cohort.get("cohort", "Unknown"))
-        initial_users = cohort.get("initial_users", cohort.get("users", 0))
-        retention = cohort.get("retention", cohort.get("active_users", []))
-
-        # Calculate retention rates
-        retention_rates = []
-        for i, active in enumerate(retention):
-            rate = (active / max(initial_users, 1)) * 100
-            retention_rates.append({
-                "period": i,
-                "active_users": active,
-                "retention_rate": round(rate, 1),
-                "churned": initial_users - active if i == 0 else retention[i - 1] - active,
-            })
-
-            if i not in all_retention_by_period:
-                all_retention_by_period[i] = []
-            all_retention_by_period[i].append(rate)
-
-        # Key retention milestones
-        d1 = retention_rates[1]["retention_rate"] if len(retention_rates) > 1 else None
-        d7 = retention_rates[7]["retention_rate"] if len(retention_rates) > 7 else None
-        d30 = retention_rates[30]["retention_rate"] if len(retention_rates) > 30 else None
-        w1 = retention_rates[1]["retention_rate"] if len(retention_rates) > 1 else None
-
-        # Calculate average lifetime (simplified)
-        total_active_periods = sum(r["active_users"] for r in retention_rates)
-        avg_lifetime = total_active_periods / max(initial_users, 1)
-
-        results.append({
-            "cohort": name,
-            "initial_users": initial_users,
-            "retention_rates": retention_rates,
-            "milestones": {
-                "period_1": round(d1, 1) if d1 else None,
-                "period_7": round(d7, 1) if d7 else None,
-                "period_30": round(d30, 1) if d30 else None,
-            },
-            "avg_lifetime_periods": round(avg_lifetime, 1),
-            "final_retention": retention_rates[-1]["retention_rate"] if retention_rates else 0,
-        })
-
-    # Cross-cohort trend analysis
-    trends = {}
-    for period, rates in all_retention_by_period.items():
-        if len(rates) >= 2:
-            trends[period] = {
-                "avg_retention": round(sum(rates) / len(rates), 1),
-                "min_retention": round(min(rates), 1),
-                "max_retention": round(max(rates), 1),
-                "improving": rates[-1] > rates[0] if len(rates) >= 2 else None,
-            }
-
-    # Identify best and worst cohorts
-    if results:
-        final_retentions = [(r["cohort"], r["final_retention"]) for r in results]
-        best_cohort = max(final_retentions, key=lambda x: x[1])
-        worst_cohort = min(final_retentions, key=lambda x: x[1])
-    else:
-        best_cohort = worst_cohort = None
-
-    return {
-        "cohorts": results,
-        "trends": trends,
-        "summary": {
-            "total_cohorts": len(results),
-            "best_cohort": {"name": best_cohort[0], "final_retention": best_cohort[1]} if best_cohort else None,
-            "worst_cohort": {"name": worst_cohort[0], "final_retention": worst_cohort[1]} if worst_cohort else None,
-            "avg_final_retention": round(
-                sum(r["final_retention"] for r in results) / max(len(results), 1), 1
-            ),
-        },
-    }
+# Internal heuristics, not external benchmarks.
+WORSE_REL = 0.15   # a cohort retains >15% (relative) less than the oldest cohort at the same period
+MIN_PERIODS = 3    # need period 0 plus at least 2 more to talk about a curve
 
 
-def get_demo_data():
-    return {
-        "cohorts": [
-            {"name": "Jan W1", "initial_users": 1000, "retention": [1000, 450, 350, 280, 250]},
-            {"name": "Jan W2", "initial_users": 1100, "retention": [1100, 528, 418, 352, 308]},
-            {"name": "Jan W3", "initial_users": 950, "retention": [950, 494, 399, 333, 295]},
-            {"name": "Jan W4", "initial_users": 1050, "retention": [1050, 578, 473, 399, 357]},
-            {"name": "Feb W1", "initial_users": 1200, "retention": [1200, 684, 564, 480, 432]},
-        ],
-    }
+class InputError(Exception):
+    pass
 
 
-def format_report(analysis):
-    """Format human-readable cohort report."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("COHORT RETENTION ANALYSIS")
-    lines.append("=" * 70)
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
-    s = analysis["summary"]
-    lines.append(f"Cohorts Analyzed:       {s['total_cohorts']}")
-    lines.append(f"Avg Final Retention:    {s['avg_final_retention']:.1f}%")
-    if s["best_cohort"]:
-        lines.append(f"Best Cohort:            {s['best_cohort']['name']} ({s['best_cohort']['final_retention']:.1f}%)")
-    if s["worst_cohort"]:
-        lines.append(f"Worst Cohort:           {s['worst_cohort']['name']} ({s['worst_cohort']['final_retention']:.1f}%)")
-    lines.append("")
 
-    # Retention table
-    if analysis["cohorts"]:
-        max_periods = max(len(c["retention_rates"]) for c in analysis["cohorts"])
-        period_headers = [f"P{i}" for i in range(min(max_periods, 8))]
+def load(data):
+    cohorts = data if isinstance(data, list) else (data.get("cohorts") if isinstance(data, dict) else None)
+    if not isinstance(cohorts, list) or not cohorts:
+        raise InputError("expected a non-empty list of cohorts (or {\"cohorts\": [...]})")
+    out = []
+    for i, c in enumerate(cohorts, 1):
+        if not isinstance(c, dict):
+            raise InputError(f"cohort #{i} is not an object")
+        name = c.get("name") or c.get("cohort")
+        if not name:
+            raise InputError(f"cohort #{i} has no 'name'")
+        ret = c.get("retention", c.get("active_users"))
+        if not isinstance(ret, list) or not ret or not all(_num(v) and v >= 0 for v in ret):
+            raise InputError(f"cohort '{name}': 'retention' must be a list of non-negative numbers")
+        size = c.get("initial_users", c.get("users", ret[0]))
+        if not _num(size) or size <= 0:
+            raise InputError(f"cohort '{name}': initial_users must be a positive number")
+        out.append({"name": str(name), "size": float(size), "active": [float(v) for v in ret]})
+    return out
 
-        lines.append("--- RETENTION TABLE (%) ---")
-        header = f"{'Cohort':<12} {'Users':>6} " + " ".join(f"{h:>6}" for h in period_headers)
-        lines.append(header)
-        lines.append("-" * len(header))
 
-        for cohort in analysis["cohorts"]:
-            rates = [f"{r['retention_rate']:>5.1f}%" for r in cohort["retention_rates"][:8]]
-            line = f"{cohort['cohort']:<12} {cohort['initial_users']:>6} " + " ".join(rates)
-            lines.append(line)
-        lines.append("")
+def analyze(cohorts):
+    findings, rows = [], []
+    for c in cohorts:
+        rates = [a / c["size"] * 100 for a in c["active"]]
+        rows.append({"cohort": c["name"], "initial_users": c["size"], "active": c["active"],
+                     "retention_pct": [round(r, 1) for r in rates]})
+        for i, a in enumerate(c["active"]):
+            if a > c["size"]:
+                findings.append({"cohort": c["name"], "rule": "active users exceed cohort size",
+                                 "evidence": f"{c['name']}: period {i} has {a:,.0f} active of {c['size']:,.0f} ({rates[i]:.0f}%)",
+                                 "threshold": "retention cannot exceed 100% of the cohort",
+                                 "fix": f"Check the definition of '{c['name']}' initial_users; set it to the period-0 count or fix the period {i} count."})
+                break
+        for i in range(1, len(c["active"])):
+            if c["active"][i] > c["active"][i - 1] * 1.0 and c["active"][i] <= c["size"]:
+                findings.append({"cohort": c["name"], "rule": "retention rises between periods",
+                                 "evidence": f"{c['name']}: period {i-1} {c['active'][i-1]:,.0f} -> period {i} {c['active'][i]:,.0f}",
+                                 "threshold": "active users normally do not grow inside a cohort (unless reactivation is counted)",
+                                 "fix": "Confirm whether this is reactivation. If you count only users active in the period, switch to 'ever active since' or document the definition."})
+                break
+        if len(c["active"]) < MIN_PERIODS:
+            findings.append({"cohort": c["name"], "rule": "too few periods",
+                             "evidence": f"{c['name']}: {len(c['active'])} period(s) of data",
+                             "threshold": f"need >= {MIN_PERIODS} periods to read a curve (internal heuristic)",
+                             "fix": f"Exclude '{c['name']}' from comparisons until it has {MIN_PERIODS} periods."})
+    # compare at the same period against the first (oldest) cohort
+    base = rows[0]
+    for r in rows[1:]:
+        k = min(len(base["retention_pct"]), len(r["retention_pct"])) - 1
+        if k < 1:
+            continue
+        b, v = base["retention_pct"][k], r["retention_pct"][k]
+        if b > 0 and v < b * (1 - WORSE_REL):
+            findings.append({"cohort": r["cohort"], "rule": "retention worse than oldest cohort",
+                             "evidence": f"{r['cohort']}: {v:.1f}% at period {k} vs {b:.1f}% for {base['cohort']}",
+                             "threshold": f"more than {WORSE_REL:.0%} lower (relative) at the same period (internal heuristic)",
+                             "fix": f"Diff what changed for {r['cohort']} (channel mix, onboarding, pricing) against {base['cohort']}; fix the earliest drop at period 1 first."})
+    # per-period averages over cohorts that reached that period
+    maxp = max(len(r["retention_pct"]) for r in rows)
+    periods = []
+    for i in range(maxp):
+        vals = [r["retention_pct"][i] for r in rows if len(r["retention_pct"]) > i]
+        periods.append({"period": i, "cohorts": len(vals), "avg_pct": round(sum(vals) / len(vals), 1),
+                        "min_pct": min(vals), "max_pct": max(vals)})
+    return {"cohorts": rows, "periods": periods, "findings": findings,
+            "summary": {"cohorts_read": len(rows), "max_periods": maxp}}
 
-    # Trends
-    if analysis["trends"]:
-        lines.append("--- PERIOD TRENDS ---")
-        for period, trend in sorted(analysis["trends"].items()):
-            if period < 8:
-                improving = "improving" if trend.get("improving") else "declining" if trend.get("improving") is False else "stable"
-                lines.append(
-                    f"  Period {period}: avg {trend['avg_retention']:.1f}% "
-                    f"(range: {trend['min_retention']:.1f}%-{trend['max_retention']:.1f}%) [{improving}]"
-                )
 
-    return "\n".join(lines)
+def render(a, demo):
+    out = []
+    if demo:
+        out.append("DEMO DATA (not your numbers)")
+    verdict = "PASS: retention curves hold up" if not a["findings"] else f"FIX {len(a['findings'])} issue(s)"
+    out.append(verdict)
+    out.append(f"Read {a['summary']['cohorts_read']} cohorts, up to {a['summary']['max_periods']} periods")
+    out.append("")
+    n = min(a["summary"]["max_periods"], 8)
+    out.append(f"{'Cohort':<12}{'Users':>8}" + "".join(f"{'P'+str(i):>8}" for i in range(n)))
+    for r in a["cohorts"]:
+        out.append(f"{r['cohort']:<12}{r['initial_users']:>8,.0f}" + "".join(f"{v:>7.1f}%" for v in r["retention_pct"][:n]))
+    if a["findings"]:
+        out.append("\nFindings")
+        for i, f in enumerate(a["findings"], 1):
+            out.append(f"{i}. [{f['rule']}] {f['evidence']}\n   Rule: {f['threshold']}\n   Fix: {f['fix']}")
+    out.append("\n" + verdict)
+    return "\n".join(out)
+
+
+def demo_data():
+    return {"cohorts": [
+        {"name": "Jan W1", "initial_users": 1000, "retention": [1000, 450, 350, 280, 250]},
+        {"name": "Jan W2", "initial_users": 1100, "retention": [1100, 528, 418, 352, 308]},
+        {"name": "Feb W1", "initial_users": 1200, "retention": [1200, 540, 400, 300, 240]},
+    ]}
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Analyze user retention by cohort")
-    parser.add_argument("input", nargs="?", help="JSON file with cohort data")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output JSON")
-    parser.add_argument("--demo", action="store_true", help="Run with demo data")
-    args = parser.parse_args()
-
-    if args.demo:
-        data = get_demo_data()
-    elif args.input:
-        try:
-            with open(args.input, "r", encoding="utf-8") as f:
-                data = json.load(f)
-        except FileNotFoundError:
-            print(f"Error: File not found: {args.input}", file=sys.stderr)
-            sys.exit(1)
-    else:
-        parser.print_help()
-        sys.exit(1)
-
-    analysis = analyze_cohorts(data)
-
-    if args.json_output:
-        print(json.dumps(analysis, indent=2))
-    else:
-        print(format_report(analysis))
+    p = argparse.ArgumentParser(description="Retention by cohort with same-period comparison")
+    p.add_argument("input", nargs="?", help="JSON file: {\"cohorts\": [{name, initial_users, retention: [..]}]}")
+    p.add_argument("--input", dest="input_opt", help="same as the positional file")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", dest="json_alias", help="alias for --format json")
+    p.add_argument("--demo", action="store_true", help="run on labelled demo data")
+    a = p.parse_args()
+    fmt = "json" if a.json_alias else a.format
+    path = a.input_opt or a.input
+    try:
+        if a.demo:
+            data = demo_data()
+        elif path:
+            try:
+                with open(path, "r", encoding="utf-8") as fh:
+                    data = json.load(fh)
+            except (IsADirectoryError, PermissionError):
+                raise InputError(f"cannot read {path}: not a readable file")
+            except FileNotFoundError:
+                raise InputError(f"file not found: {path}")
+            except (json.JSONDecodeError, UnicodeDecodeError) as e:
+                raise InputError(f"{path} is not valid JSON ({e})")
+        else:
+            p.print_usage(sys.stderr)
+            raise InputError("no input: pass a JSON file or --demo")
+        res = analyze(load(data))
+    except InputError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        sys.exit(2)
+    res["demo"] = a.demo
+    res["verdict"] = "PASS" if not res["findings"] else f"FIX {len(res['findings'])} issues"
+    print(json.dumps(res, indent=2) if fmt == "json" else render(res, a.demo))
+    sys.exit(1 if res["findings"] else 0)
 
 
 if __name__ == "__main__":

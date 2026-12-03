@@ -12,7 +12,7 @@ Usage:
   python3 action_item_linter.py --input retro.md --strict --format json
 
 Exit codes: 0 = clean (warnings allowed unless --strict), 1 = errors (or warnings
-with --strict), 2 = input could not be read or parsed. Standard library only.
+with --strict), 2 = input could not be read, parsed, or held no action items. Standard library only.
 """
 from __future__ import annotations
 
@@ -68,7 +68,10 @@ def load_items(path: Path) -> List[Dict[str, Any]]:
         items = data.get("items") if isinstance(data, dict) else data
         if not isinstance(items, list):
             raise ValueError("JSON must be a list or an object with an 'items' list")
-        return [i for i in items if isinstance(i, dict)]
+        items = [i for i in items if isinstance(i, dict)]
+        if not items:
+            raise ValueError("no action items found (need objects with category, change, file, evidence, severity)")
+        return items
     items = parse_markdown(text)
     if not items:
         raise ValueError("no action-item table found (need columns: " + ", ".join(COLUMNS) + ")")
@@ -80,8 +83,9 @@ def lint_item(index: int, item: Dict[str, Any]) -> List[Dict[str, str]]:
     out: List[Dict[str, str]] = []
     label = f"item {item.get('rank') or index}"
 
-    def add(level: str, msg: str) -> None:
-        out.append({"item": label, "level": level, "message": msg})
+    def add(level: str, msg: str, fix: str) -> None:
+        quote = str(item.get("change") or item.get("file") or item.get("category") or "").strip()[:120]
+        out.append({"item": label, "level": level, "message": msg, "quote": quote, "fix": fix})
 
     category = str(item.get("category", "")).strip().lower()
     change = str(item.get("change", "")).strip()
@@ -90,29 +94,36 @@ def lint_item(index: int, item: Dict[str, Any]) -> List[Dict[str, str]]:
     severity = str(item.get("severity", "")).strip().lower()
 
     if category not in CATEGORIES:
-        add("error", f"category '{category or '-'}' is not one of: {', '.join(sorted(CATEGORIES))}")
+        add("error", f"category '{category or '-'}' is not one of: {', '.join(sorted(CATEGORIES))}",
+            "set category to the closest of those eight, e.g. `navigation` for a missing pointer, `missing-check` for an absent test or lint command")
     if not change:
-        add("error", "no change described")
+        add("error", "no change described", "write one imperative line, e.g. `Add \"Tests: make test\" to AGENTS.md`")
     else:
         first = re.sub(r"[^a-z]", "", change.split()[0].lower())
         if first not in VERBS:
-            add("warn", f"change should start with an imperative verb (got '{change.split()[0]}')")
+            add("warn", f"change should start with an imperative verb (got '{change.split()[0]}')",
+                "rewrite as an imperative edit, e.g. `Add <the working command or pointer> to <file>` (verbs: add, remove, wire, allowlist, rewrite, document)")
         if ADVICE_RE.search(change):
-            add("warn", f"'{ADVICE_RE.search(change).group(0)}' is advice to the agent, not a change to its environment")
+            add("warn", f"'{ADVICE_RE.search(change).group(0)}' is advice to the agent, not a change to its environment",
+                "name the file and the edit that would have prevented it, e.g. `Add the working command to AGENTS.md`")
     if not target:
-        add("error", "no target file — every item must name the file to edit")
+        add("error", "no target file — every item must name the file to edit",
+            "set file to the one path to edit, e.g. `AGENTS.md`, `.claude/settings.json` or `Makefile`")
     elif not PATH_RE.search(target) and target.lower() not in STEERING_FILES:
-        add("warn", f"target '{target}' does not look like a file path")
+        add("warn", f"target '{target}' does not look like a file path", "replace it with a path such as `AGENTS.md` or `scripts/check.sh`")
     if not evidence or evidence.lower() in {"-", "n/a", "none"}:
-        add("error", "no evidence — cite the call numbers or transcript moment that motivated it")
+        add("error", "no evidence — cite the call numbers or transcript moment that motivated it",
+            "cite call numbers from the analyzer, e.g. `calls #8-#12: three pytest variants failed`")
     if severity not in SEVERITIES:
-        add("warn", f"severity '{severity or '-'}' should be high, medium or low")
+        add("warn", f"severity '{severity or '-'}' should be high, medium or low", "set severity to high, medium or low")
 
     is_steering = target.lower().endswith(STEERING_FILES)
     if is_steering and len(change) > 220:
-        add("warn", f"steering-file edit is {len(change)} chars; keep it to one short imperative line or a pointer")
+        add("warn", f"steering-file edit is {len(change)} chars; limit is 220 (heuristic)",
+            "cut it to one imperative line or a pointer to a longer doc")
     if is_steering and category in {"missing-check", "standards"} and MECHANICAL_RE.search(change):
-        add("warn", "mechanical rule routed to a steering file — prefer a lint rule, hook or CI check")
+        add("warn", "mechanical rule routed to a steering file — prefer a lint rule, hook or CI check",
+            "move the rule to a lint rule, pre-commit hook or CI step and point `file` there")
     return out
 
 
@@ -123,17 +134,20 @@ def lint(items: List[Dict[str, Any]], max_items: int) -> Dict[str, Any]:
         findings += lint_item(i, item)
     if len(items) > max_items:
         findings.append({"item": "list", "level": "warn",
-                         "message": f"{len(items)} items; ship the top {max_items} and park the rest"})
+                         "message": f"{len(items)} items; ship the top {max_items} and park the rest",
+                         "quote": "", "fix": f"keep the {max_items} highest-severity items; list the rest under Parked with a promotion trigger"})
     seen: Dict[tuple, int] = {}
     for i, item in enumerate(items, 1):
         key = (str(item.get("file", "")).lower(), str(item.get("category", "")).lower())
         if key[0] and key in seen:
             findings.append({"item": f"item {i}", "level": "warn",
-                             "message": f"same file and category as item {seen[key]}; merge them"})
+                             "message": f"same file and category as item {seen[key]}; merge them",
+                             "quote": str(item.get("change", ""))[:120], "fix": f"merge into item {seen[key]}"})
         seen.setdefault(key, i)
     ranks = [SEVERITIES.get(str(it.get("severity", "")).lower(), 0) for it in items]
     if any(b > a for a, b in zip(ranks, ranks[1:]) if a and b):
-        findings.append({"item": "list", "level": "warn", "message": "items are not ranked by severity (high first)"})
+        findings.append({"item": "list", "level": "warn", "message": "items are not ranked by severity (high first)",
+                         "quote": "", "fix": "reorder rows high, then medium, then low, and renumber rank"})
     errors = sum(1 for f in findings if f["level"] == "error")
     return {"items": len(items), "errors": errors, "warnings": len(findings) - errors, "findings": findings}
 
@@ -142,9 +156,16 @@ def render_text(report: Dict[str, Any], source: str) -> str:
     """Human-readable output."""
     head = f"{source}: {report['items']} items, {report['errors']} errors, {report['warnings']} warnings"
     if not report["findings"]:
-        return head + "\nclean — every item is a concrete, evidenced environment change"
-    rows = [f"  [{f['level']:5}] {f['item']}: {f['message']}" for f in report["findings"]]
-    return "\n".join([head] + rows)
+        return head + "\nPASS: every item is a concrete, evidenced environment change"
+    rows = []
+    for f in report["findings"]:
+        rows.append(f"  [{f['level']:5}] {f['item']}: {f['message']}")
+        if f.get("quote"):
+            rows.append(f"          quote: {f['quote']}")
+        rows.append(f"          fix: {f['fix']}")
+    verdict = (f"FIX {report['errors']} errors, {report['warnings']} warnings" if report["errors"]
+               else f"PASS with {report['warnings']} warnings (use --strict to fail on them)")
+    return "\n".join([head] + rows + [verdict])
 
 
 def main() -> None:
@@ -154,10 +175,11 @@ def main() -> None:
     parser.add_argument("--max-items", type=int, default=7, help="warn above this many items")
     parser.add_argument("--strict", action="store_true", help="treat warnings as failures")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="output format")
+    parser.add_argument("--json", dest="format", action="store_const", const="json", help="alias for --format json")
     args = parser.parse_args()
     try:
         items = load_items(Path(args.input))
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, UnicodeDecodeError) as exc:
         print(f"error: cannot lint {args.input}: {exc}", file=sys.stderr)
         sys.exit(2)
     report = lint(items, args.max_items)

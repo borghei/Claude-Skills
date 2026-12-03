@@ -1,0 +1,102 @@
+{
+  "file": "sample_msa.txt",
+  "read": {
+    "words": 236,
+    "lines": 28,
+    "clauses_recognised": 8
+  },
+  "verdict": "PASS",
+  "clauses_found": [
+    {
+      "type": "limitation_of_liability",
+      "description": "Limitation of Liability",
+      "line": 20,
+      "text_snippet": "6. Limitation of Liability\nThe aggregate liability of either party shall not exceed the fees paid in the twelve (12) months preceding the claim. Neither party is liable for indirect or consequential damages.\n\n7. Term and Termination\nThe initial term is twenty-four (24) months. Either party may termi",
+      "severity": "GREEN",
+      "risk_flags": [],
+      "findings": [],
+      "notes": ""
+    },
+    {
+      "type": "indemnification",
+      "description": "Indemnification",
+      "line": 17,
+      "text_snippet": "5. Indemnification\nEach party shall indemnify, defend and hold harmless the other against third-party claims arising from its breach of this Agreement or its negligence.\n\n6. Limitation of Liability\nThe aggregate liability of either party shall not exceed the fees paid in the twelve (12) months prece",
+      "severity": "GREEN",
+      "risk_flags": [],
+      "findings": [],
+      "notes": ""
+    },
+    {
+      "type": "intellectual_property",
+      "description": "Intellectual Property",
+      "line": 8,
+      "text_snippet": "2. Intellectual Property\nEach party retains ownership of its pre-existing intellectual property. Deliverables created specifically for Customer are assigned to Customer upon full payment. Provider keeps its general tools and know-how.\n\n3. Confidentiality\nEach party shall protect the other's confiden",
+      "severity": "GREEN",
+      "risk_flags": [],
+      "findings": [],
+      "notes": ""
+    },
+    {
+      "type": "data_protection",
+      "description": "Data Protection",
+      "line": 14,
+      "text_snippet": "4. Data Protection\nProvider processes personal data only on Customer's instructions under the attached DPA. Provider shall notify Customer of a personal data breach without undue delay and within 72 hours of becoming aware of it.\n\n5. Indemnification\nEach party shall indemnify, defend and hold harmle",
+      "severity": "GREEN",
+      "risk_flags": [],
+      "findings": [],
+      "notes": ""
+    },
+    {
+      "type": "term_and_termination",
+      "description": "Term & Termination",
+      "line": 23,
+      "text_snippet": "7. Term and Termination\nThe initial term is twenty-four (24) months. Either party may terminate for material breach if the breach is not cured within thirty (30) days after written notice.\n\n8. Governing Law\nThis Agreement is governed by the laws of England and Wales. The courts of London have jurisd",
+      "severity": "GREEN",
+      "risk_flags": [],
+      "findings": [],
+      "notes": ""
+    },
+    {
+      "type": "governing_law",
+      "description": "Governing Law",
+      "line": 26,
+      "text_snippet": "8. Governing Law\nThis Agreement is governed by the laws of England and Wales. The courts of London have jurisdiction.",
+      "severity": "GREEN",
+      "risk_flags": [],
+      "findings": [],
+      "notes": ""
+    },
+    {
+      "type": "confidentiality",
+      "description": "Confidentiality",
+      "line": 11,
+      "text_snippet": "3. Confidentiality\nEach party shall protect the other's confidential information with reasonable care for three (3) years after disclosure.\n\n4. Data Protection\nProvider processes personal data only on Customer's instructions under the attached DPA. Provider shall notify Customer of a personal data b",
+      "severity": "GREEN",
+      "risk_flags": [],
+      "findings": [],
+      "notes": ""
+    },
+    {
+      "type": "payment_terms",
+      "description": "Payment Terms",
+      "line": 5,
+      "text_snippet": "1. Fees and Payment\nCustomer shall pay each invoice within thirty (30) days of receipt. Fees are fixed for the initial term.\n\n2. Intellectual Property\nEach party retains ownership of its pre-existing intellectual property. Deliverables created specifically for Customer are assigned to Customer upon ",
+      "severity": "GREEN",
+      "risk_flags": [],
+      "findings": [],
+      "notes": ""
+    }
+  ],
+  "missing_clauses": [],
+  "risk_summary": {
+    "RED": 0,
+    "YELLOW": 0,
+    "GREEN": 8,
+    "missing": 0,
+    "overall": "GREEN"
+  },
+  "overall_risk": "GREEN",
+  "next_actions": [],
+  "limits": "Keyword and pattern matching on English text; not legal advice."
+}

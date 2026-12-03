@@ -1,216 +1,171 @@
 #!/usr/bin/env python3
-"""
-Activation Funnel Analyzer
+"""Activation Funnel Analyzer
 
-Analyze an onboarding activation funnel to identify the biggest drop-off
-points and estimate the impact of fixing each step.
+Find the biggest drop-off in an onboarding funnel and what fixing it would add.
+
+Input JSON: {"steps": [{"name": "Signup", "users": 1000}, ...]}   (in funnel order)
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
 
 Usage:
-    python activation_funnel_analyzer.py funnel_data.json
-    python activation_funnel_analyzer.py funnel_data.json --json
+    python3 scripts/activation_funnel_analyzer.py assets/sample_funnel.json
+    python3 scripts/activation_funnel_analyzer.py assets/flawed_funnel.json --format json
+    python3 scripts/activation_funnel_analyzer.py funnel.json --improve-pct 30
 """
-
 import argparse
 import json
 import sys
 
+sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
+from cro_io import InputError, load_json, number  # noqa: E402
 
-def analyze_funnel(data: dict) -> dict:
-    """Analyze activation funnel."""
-    steps = data.get("steps", [])
-    if not steps or len(steps) < 2:
-        return {"error": "At least 2 funnel steps are required."}
+# Internal heuristics (not published benchmarks).
+STEP_DROP_THRESHOLD_PCT = 30.0
+MIN_STEP_USERS = 30  # below this a step's percentage is too noisy to judge
 
-    total_users = steps[0].get("users", 0)
-    if total_users == 0:
-        return {"error": "First step must have users > 0."}
+FIX_HINTS = [
+    (("verify", "confirm", "email"), "defer verification until after the first value action"),
+    (("invite", "team", "teammate"), "move the invite step after the user's first solo result"),
+    (("import", "connect", "integrat", "sync"), "offer sample data or manual entry so the step is optional"),
+    (("activat", "aha"), "state the one action that completes activation, show progress toward it, and cut anything between the user and that action"),
+    (("setup", "set up", "config", "profile", "onboard"), "pre-fill defaults and cut required fields"),
+]
 
-    step_results = []
-    biggest_drop_idx = 0
-    biggest_drop_pct = 0
 
-    for i, step in enumerate(steps):
-        name = step.get("name", f"Step {i + 1}")
-        users = step.get("users", 0)
-        pct_of_total = (users / total_users * 100) if total_users > 0 else 0
+def _hint(name):
+    low = name.lower()
+    for keys, text in FIX_HINTS:
+        if any(k in low for k in keys):
+            return text
+    return "add an empty-state prompt with one obvious next action and a template or sample content"
 
-        if i == 0:
-            drop_from_prev = 0
-            drop_pct = 0
-            conversion_from_prev = 100
-        else:
-            prev_users = steps[i - 1].get("users", 0)
-            drop_from_prev = prev_users - users
-            drop_pct = (drop_from_prev / prev_users * 100) if prev_users > 0 else 0
-            conversion_from_prev = (users / prev_users * 100) if prev_users > 0 else 0
 
-            if drop_from_prev > biggest_drop_pct:
-                biggest_drop_pct = drop_from_prev
-                biggest_drop_idx = i
+def analyze_funnel(data, improve_pct=20.0):
+    raw = data.get("steps")
+    if not isinstance(raw, list) or len(raw) < 2:
+        raise InputError('"steps" must be a list of at least 2 steps')
+    steps = []
+    for i, s in enumerate(raw):
+        if not isinstance(s, dict):
+            raise InputError(f"step {i + 1} must be an object with name and users")
+        if "users" not in s:
+            raise InputError(f"step {i + 1} is missing \"users\"")
+        name = s.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise InputError(f"step {i + 1} is missing a \"name\"")
+        steps.append({"name": name.strip(), "users": number(s["users"], f'step {i + 1} users')})
+    total = steps[0]["users"]
+    if total <= 0:
+        raise InputError("first step must have users > 0")
 
-        step_results.append({
-            "step": i + 1,
-            "name": name,
-            "users": users,
-            "pct_of_total": round(pct_of_total, 1),
-            "drop_from_previous": drop_from_prev,
-            "drop_pct": round(drop_pct, 1),
-            "conversion_from_previous_pct": round(conversion_from_prev, 1),
-        })
+    findings, rows = [], []
+    for i, s in enumerate(steps):
+        prev = steps[i - 1]["users"] if i else s["users"]
+        drop = prev - s["users"]
+        drop_pct = (drop / prev * 100) if prev > 0 and i else 0.0
+        rows.append({"step": i + 1, "name": s["name"], "users": s["users"],
+                     "pct_of_entry": round(s["users"] / total * 100, 1),
+                     "drop_from_previous": drop, "drop_pct": round(drop_pct, 1)})
+        if i and s["users"] > prev:
+            findings.append({
+                "rule": "data-order", "quote": f'{steps[i-1]["name"]}={prev} -> {s["name"]}={s["users"]}',
+                "message": f'"{s["name"]}" has more users than the step before it; a funnel cannot grow',
+                "fix": "check the event definitions or list steps in the order users reach them"})
+        elif i and prev >= MIN_STEP_USERS and drop_pct > STEP_DROP_THRESHOLD_PCT:
+            findings.append({
+                "rule": "step-drop", "quote": f'{steps[i-1]["name"]}={prev} -> {s["name"]}={s["users"]} ({drop_pct:.1f}% drop)',
+                "message": f'"{s["name"]}" loses {drop_pct:.1f}% of users (heuristic threshold {STEP_DROP_THRESHOLD_PCT:.0f}%)',
+                "fix": _hint(s["name"])})
+        elif i and prev < MIN_STEP_USERS and prev > 0 and drop_pct > STEP_DROP_THRESHOLD_PCT:
+            pass  # too few users to judge; reported in notes below
 
-    # Overall funnel metrics
-    final_users = steps[-1].get("users", 0)
-    overall_rate = (final_users / total_users * 100) if total_users > 0 else 0
+    notes = []
+    small = [r["name"] for r in rows[1:] if steps[r["step"] - 2]["users"] < MIN_STEP_USERS]
+    if small:
+        notes.append(f"steps after fewer than {MIN_STEP_USERS} users are not judged (too noisy): {', '.join(small)}")
 
-    # Impact analysis: what if we improve each step by 20%?
-    impact_analysis = []
+    final = steps[-1]["users"]
+    overall = final / total * 100
+    # Bottleneck = largest relative drop among steps with enough users.
+    cand = [r for r in rows[1:] if steps[r["step"] - 2]["users"] >= MIN_STEP_USERS and r["drop_pct"] > 0]
+    bottleneck = max(cand, key=lambda r: r["drop_pct"]) if cand else None
+
+    # What-if: recover improve_pct of each step's lost users, flow through later steps' real conversion.
+    impact = []
     for i in range(1, len(steps)):
-        step_name = steps[i].get("name", f"Step {i + 1}")
-        current_drop = step_results[i]["drop_from_previous"]
-        recovered_users = int(current_drop * 0.20)  # 20% improvement
-
-        # Cascade impact (simplified: additional users flow through remaining steps)
-        remaining_conversion = 1.0
+        lost = steps[i - 1]["users"] - steps[i]["users"]
+        if lost <= 0:
+            continue
+        recovered = lost * improve_pct / 100.0
+        tail = 1.0
         for j in range(i + 1, len(steps)):
-            prev_u = steps[j - 1].get("users", 1)
-            curr_u = steps[j].get("users", 0)
-            if prev_u > 0:
-                remaining_conversion *= (curr_u / prev_u)
+            tail *= (steps[j]["users"] / steps[j - 1]["users"]) if steps[j - 1]["users"] > 0 else 0
+        impact.append({"step": steps[i]["name"], "users_lost": lost,
+                       "recovered_at_improvement": round(recovered, 1),
+                       "extra_activations": round(recovered * tail, 1)})
+    impact.sort(key=lambda x: x["extra_activations"], reverse=True)
 
-        additional_activations = int(recovered_users * remaining_conversion)
-
-        impact_analysis.append({
-            "step": step_name,
-            "current_drop": current_drop,
-            "users_recovered_at_20pct_improvement": recovered_users,
-            "additional_activations": additional_activations,
-            "impact_rank": additional_activations,
-        })
-
-    impact_analysis.sort(key=lambda x: x["impact_rank"], reverse=True)
-
-    # Biggest bottleneck
-    bottleneck = step_results[biggest_drop_idx] if biggest_drop_idx > 0 else None
+    actions = []
+    if bottleneck and findings:
+        actions.append(f'Fix "{bottleneck["name"]}" first ({bottleneck["drop_pct"]}% drop): '
+                       f'{_hint(bottleneck["name"])}.')
+    if findings and impact and impact[0]["extra_activations"] > 0:
+        actions.append(f'Highest payoff if improved {improve_pct:g}%: "{impact[0]["step"]}" '
+                       f'(+{impact[0]["extra_activations"]} activated users on this cohort; a what-if, not a forecast).')
+    actions = actions[:3]
 
     return {
-        "summary": {
-            "total_entry_users": total_users,
-            "final_activated_users": final_users,
-            "overall_activation_rate_pct": round(overall_rate, 1),
-            "total_steps": len(steps),
-            "biggest_bottleneck": bottleneck["name"] if bottleneck else "None",
-            "biggest_drop_pct": round(bottleneck["drop_pct"], 1) if bottleneck else 0,
-        },
-        "funnel_steps": step_results,
-        "impact_analysis": impact_analysis,
-        "recommendations": _generate_recommendations(step_results, overall_rate, impact_analysis),
+        "verdict": f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}" if findings else "PASS",
+        "read": {"steps": len(steps), "entry_users": total, "note": "counts used as given"},
+        "summary": {"entry_users": total, "final_users": final,
+                    "overall_rate_pct": round(overall, 1),
+                    "biggest_bottleneck": bottleneck["name"] if bottleneck else None},
+        "funnel_steps": rows, "findings": findings, "notes": notes,
+        "what_if": {"improvement_pct": improve_pct, "assumption": "user-chosen what-if via --improve-pct", "by_step": impact},
+        "next_actions": actions,
     }
 
 
-def _generate_recommendations(steps: list, overall_rate: float, impacts: list) -> list:
-    """Generate recommendations."""
-    recs = []
-
-    if overall_rate < 25:
-        recs.append({
-            "priority": "CRITICAL",
-            "recommendation": f"Overall activation rate is {overall_rate:.1f}%. Target 25-40% for B2B. Focus on the biggest drop-off step first.",
-        })
-    elif overall_rate < 40:
-        recs.append({
-            "priority": "HIGH",
-            "recommendation": f"Activation rate of {overall_rate:.1f}% has room for improvement. Target 40%+ for B2C, 30%+ for B2B.",
-        })
-
-    if impacts:
-        top = impacts[0]
-        recs.append({
-            "priority": "HIGH",
-            "recommendation": f"Highest-impact fix: '{top['step']}' -- a 20% improvement here would add ~{top['additional_activations']} activated users.",
-        })
-
-    # Look for steps with >30% drop
-    high_drops = [s for s in steps if s["drop_pct"] > 30 and s["step"] > 1]
-    for hd in high_drops[:2]:
-        recs.append({
-            "priority": "HIGH",
-            "recommendation": f"'{hd['name']}' has {hd['drop_pct']:.1f}% drop-off. Investigate blank state, complexity, or missing guidance at this step.",
-        })
-
-    return recs
-
-
-def format_text(result: dict) -> str:
-    """Format results as human-readable text."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("ACTIVATION FUNNEL ANALYZER")
-    lines.append("=" * 70)
-
-    s = result["summary"]
-    lines.append(f"\nEntry Users:         {s['total_entry_users']:>8,d}")
-    lines.append(f"Activated Users:     {s['final_activated_users']:>8,d}")
-    lines.append(f"Activation Rate:     {s['overall_activation_rate_pct']:>8.1f}%")
-    lines.append(f"Biggest Bottleneck:  {s['biggest_bottleneck']} ({s['biggest_drop_pct']}% drop)")
-
-    lines.append(f"\n--- Funnel Steps ---")
-    lines.append(f"{'Step':<25} {'Users':>8} {'% Total':>8} {'Drop':>8} {'Drop%':>7}")
-    for step in result["funnel_steps"]:
-        lines.append(
-            f"{step['name']:<25} {step['users']:>8,d} {step['pct_of_total']:>7.1f}% "
-            f"{step['drop_from_previous']:>8,d} {step['drop_pct']:>6.1f}%"
-        )
-
-    # Visual funnel
-    lines.append(f"\n--- Visual Funnel ---")
-    max_users = result["funnel_steps"][0]["users"] if result["funnel_steps"] else 1
-    for step in result["funnel_steps"]:
-        bar_len = int((step["users"] / max_users) * 40)
-        bar = "#" * bar_len
-        lines.append(f"  {step['name']:<20} {bar} {step['users']:,d} ({step['pct_of_total']}%)")
-
-    lines.append(f"\n--- Impact Analysis (20% improvement per step) ---")
-    lines.append(f"{'Step':<25} {'Current Drop':>12} {'Recovered':>10} {'+Activations':>13}")
-    for ia in result["impact_analysis"]:
-        lines.append(
-            f"{ia['step']:<25} {ia['current_drop']:>12,d} "
-            f"{ia['users_recovered_at_20pct_improvement']:>10,d} {ia['additional_activations']:>13,d}"
-        )
-
-    lines.append(f"\n--- Recommendations ---")
-    for r in result["recommendations"]:
-        lines.append(f"[{r['priority']}] {r['recommendation']}")
-
-    lines.append("")
-    return "\n".join(lines)
+def render(r):
+    out = [f"VERDICT: {r['verdict']}",
+           f"Read {r['read']['steps']} steps; entry {r['read']['entry_users']:g} users; "
+           f"final {r['summary']['final_users']:g} ({r['summary']['overall_rate_pct']}% of entry)", ""]
+    out.append(f"{'Step':<26}{'Users':>9}{'% entry':>9}{'Drop%':>8}")
+    for s in r["funnel_steps"]:
+        out.append(f"{s['name']:<26}{s['users']:>9g}{s['pct_of_entry']:>8.1f}%{s['drop_pct']:>7.1f}%")
+    if r["findings"]:
+        out += ["", "Findings:"]
+        for f in r["findings"]:
+            out += [f"- [{f['rule']}] {f['message']}", f"    input: {f['quote']}", f"    fix: {f['fix']}"]
+    for n in r["notes"]:
+        out.append(f"note: {n}")
+    if r["next_actions"]:
+        out += ["", "Next actions:"] + [f"{i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    out.append("")
+    out.append(r["verdict"])
+    return "\n".join(out)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Analyze onboarding activation funnel for drop-off points and improvement impact."
-    )
-    parser.add_argument("input_file", help="JSON file with funnel step names and user counts")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-
-    args = parser.parse_args()
-
+    p = argparse.ArgumentParser(description="Find the biggest onboarding funnel drop-off and what fixing it adds.")
+    p.add_argument("input", nargs="?", help='JSON file: {"steps":[{"name":..,"users":..}]}')
+    p.add_argument("--input", dest="input_opt", help="same as positional")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--improve-pct", type=float, default=20.0, help="what-if improvement per step (default 20)")
+    a = p.parse_args()
     try:
-        with open(args.input_file, "r") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.input_file}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {args.input_file}: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    result = analyze_funnel(data)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_text(result))
+        path = a.input_opt or a.input
+        if not path:
+            raise InputError("no input file given (see assets/sample_funnel.json)")
+        if not 0 < a.improve_pct <= 100:
+            raise InputError("--improve-pct must be in (0, 100]")
+        result = analyze_funnel(load_json(path), a.improve_pct)
+    except InputError as exc:
+        print(f"BLOCKED: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(result, indent=2) if (a.json or a.format == "json") else render(result))
+    return 1 if result["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -7,11 +7,19 @@ Accuracy, Legal Authority Citations, Arithmetic Validation, Source
 Verification, Speculation Detection, and Disclaimer Adequacy. Calculates
 composite quality score and distribution readiness.
 
+The score is a pattern-based screen. It does not check any citation against an
+official source, so a high score means "no red flags found", not "verified".
+Categories with nothing to assess (for example arithmetic in a text with no
+numbers) are reported as n/a and left out of the weighted score.
+
 Usage:
-    python legal_quality_scorer.py --input document.txt
-    python legal_quality_scorer.py --input document.txt --json
-    python legal_quality_scorer.py --input document.txt --verbose
-    python legal_quality_scorer.py --input document.txt --output assessment.json
+    python3 legal_quality_scorer.py document.txt
+    python3 legal_quality_scorer.py document.txt --format json
+    python3 legal_quality_scorer.py document.txt --verbose
+    python3 legal_quality_scorer.py document.txt --output assessment.json
+
+Exit codes: 0 distribution ready (score 4+/5, no CRITICAL), 1 not ready,
+2 unusable input.
 """
 
 import argparse
@@ -103,13 +111,26 @@ DISCLAIMER_CHECKS = {
     ),
     "ai_generated_disclosure": re.compile(
         r"(?:ai[- ]generated|generated\s+(?:by|using)\s+ai|"
-        r"artificial\s+intelligence|assisted\s+by\s+ai)", re.I
+        r"artificial\s+intelligence|assisted\s+by\s+ai|ai[- ]assisted|with\s+ai\s+assistance)", re.I
     ),
     "accuracy_limitations": re.compile(
         r"(?:accuracy\s+(?:not\s+)?guaranteed|verify\s+(?:independently|against)|"
         r"no\s+(?:warranty|guarantee))", re.I
     ),
 }
+
+INSTRUMENT_NAME = re.compile(
+    r"\b(?:GDPR|AI\s+Act|NIS\s*2|DORA|CCPA|HIPAA|[A-Z][A-Za-z]+\s+Act|Directive|Regulation)\b"
+)
+DEFINITIVE_CLAIM = re.compile(
+    r"(?:the\s+law\s+(?:requires|mandates|prohibits))|"
+    r"(?:(?:companies|organizations|entities|controllers|processors)\s+(?:must|shall|are\s+required))",
+    re.I,
+)
+
+OUTDATED_REF = re.compile(
+    r"Directive\s+95/46|Data\s+Protection\s+Directive|Safe\s+Harbor|"
+    r"(?:repealed|superseded|no\s+longer\s+in\s+(?:force|effect))", re.I)
 
 # High-subsection article pattern (hallucination indicator)
 HIGH_SUBSECTION = re.compile(r"(?:Article|Art\.?)\s+\d+\(([7-9]|\d{2,})\)", re.I)
@@ -132,437 +153,325 @@ def extract_sentences(text: str) -> List[str]:
     return [s.replace("<DOT>", ".").strip() for s in sentences if s.strip()]
 
 
-def score_factual_accuracy(text: str, sentences: List[str]) -> Tuple[int, List[Dict]]:
-    """Score factual accuracy (dates, numbers, entities)."""
+def fnd(severity, category, quote, detail, fix):
+    return {"severity": severity, "category": category, "quote": quote[:120],
+            "detail": detail, "fix": fix}
+
+
+def score_factual_accuracy(text: str, sentences: List[str]):
+    """Returns (score or None, findings). None = nothing to assess."""
     findings = []
-    deductions = 0
+    deductions = 0.0
+    has_evidence = bool(CITATION_PATTERN.search(text) or DATE_PATTERN.search(text))
 
-    # Check for high-subsection articles (hallucination pattern)
     for m in HIGH_SUBSECTION.finditer(text):
-        findings.append({
-            "severity": "HIGH",
-            "category": "factual_accuracy",
-            "detail": f"Unusually high subsection number: {m.group()}",
-            "action": "Verify article subsection exists in source statute",
-        })
-        deductions += 1
-
-    # Check for guidance stated as binding law
+        findings.append(fnd("MODERATE", "factual_accuracy", m.group(),
+                            "Paragraph number above 6 is unusual (internal heuristic)",
+                            f"Open the article on the official source and confirm {m.group()} exists; cite the real paragraph."))
+        deductions += 0.5
     for m in GUIDANCE_AS_LAW.finditer(text):
-        findings.append({
-            "severity": "HIGH",
-            "category": "factual_accuracy",
-            "detail": f"Non-binding guidance possibly stated as requirement: {m.group()}",
-            "action": "Verify if cited source is binding legislation vs guidance",
-        })
+        findings.append(fnd("HIGH", "factual_accuracy", m.group(),
+                            "Non-binding guidance stated as a requirement",
+                            "Reword as 'recommends' unless a binding article makes it mandatory; cite that article."))
         deductions += 1
-
-    # Check for overcertainty about predictions
+    for m in OUTDATED_REF.finditer(text):
+        findings.append(fnd("HIGH", "factual_accuracy", m.group(),
+                            "Reference to a repealed or superseded instrument",
+                            "Check its status; replace it with the successor (e.g. GDPR for Directive 95/46) or state the repeal."))
+        deductions += 1
     for sent in sentences:
         for p in CERTAINTY_PATTERNS:
-            if p.search(sent):
-                findings.append({
-                    "severity": "MODERATE",
-                    "category": "factual_accuracy",
-                    "detail": f"Overcertain language: {sent[:100]}",
-                    "action": "Verify claim or soften language",
-                })
+            mm = p.search(sent)
+            if mm:
+                findings.append(fnd("MODERATE", "factual_accuracy", sent,
+                                    f"Absolute wording \"{mm.group()}\"",
+                                    f"Delete \"{mm.group()}\" or cite the provision that makes the statement absolute."))
                 deductions += 0.5
                 break
+    if not has_evidence and not findings:
+        return None, findings
+    return max(1, min(5, round(5 - deductions))), findings
 
-    score = max(1, 5 - deductions)
-    return min(5, round(score)), findings
 
-
-def score_legal_authority(text: str, sentences: List[str]) -> Tuple[int, List[Dict]]:
-    """Score citation quality and presence."""
+def score_legal_authority(text: str, sentences: List[str]):
     findings = []
     citations = CITATION_PATTERN.findall(text)
-    specific_citations = SPECIFIC_CITATION_PATTERN.findall(text)
+    specific = SPECIFIC_CITATION_PATTERN.findall(text)
+    named = INSTRUMENT_NAME.findall(text)
     word_count = len(text.split())
 
-    # Citation density
-    citation_density = len(citations) / max(word_count / 500, 1)
-
-    if len(citations) == 0 and word_count > 200:
-        findings.append({
-            "severity": "CRITICAL",
-            "category": "legal_authority",
-            "detail": "No legal citations found in document",
-            "action": "Add specific statutory references for all legal claims",
-        })
+    if not citations and not specific:
+        findings.append(fnd("CRITICAL", "legal_authority", f"({word_count} words, 0 citations)",
+                            "No legal citations found",
+                            "Add the article, section or regulation number behind each legal claim."))
         return 1, findings
-
-    if citation_density < 0.5 and word_count > 500:
-        findings.append({
-            "severity": "HIGH",
-            "category": "legal_authority",
-            "detail": f"Low citation density: {len(citations)} citations in {word_count} words",
-            "action": "Add more specific citations to support legal claims",
-        })
-
-    if len(specific_citations) == 0 and word_count > 300:
-        findings.append({
-            "severity": "MODERATE",
-            "category": "legal_authority",
-            "detail": "No full statute references (e.g., Regulation (EU) 2024/1689)",
-            "action": "Include complete statute references for traceability",
-        })
-
-    deductions = 0
-    for f in findings:
-        if f["severity"] == "CRITICAL":
-            deductions += 3
-        elif f["severity"] == "HIGH":
-            deductions += 1.5
-        elif f["severity"] == "MODERATE":
-            deductions += 0.5
-
-    return max(1, min(5, round(5 - deductions))), findings
+    if len(citations) / max(word_count / 500, 1) < 0.5 and word_count > 500:
+        findings.append(fnd("HIGH", "legal_authority", f"({len(citations)} citations in {word_count} words)",
+                            "Fewer than 0.5 citations per 500 words (internal heuristic)",
+                            "Add a citation to each paragraph that states what the law requires."))
+    if not specific and not named:
+        findings.append(fnd("MODERATE", "legal_authority", citations[0] if citations else "",
+                            "Article or section numbers appear without naming the instrument",
+                            "Name the instrument next to each citation, e.g. 'Article 33 GDPR' or 'Regulation (EU) 2016/679'."))
+    ded = sum({"CRITICAL": 3, "HIGH": 1.5, "MODERATE": 0.5}.get(f["severity"], 0) for f in findings)
+    return max(1, min(5, round(5 - ded))), findings
 
 
-def score_arithmetic(text: str, sentences: List[str]) -> Tuple[int, List[Dict]]:
-    """Score arithmetic and numerical content."""
+def score_arithmetic(text: str, sentences: List[str]):
     findings = []
-    numbers = NUMBER_PATTERN.findall(text)
-    dates = DATE_PATTERN.findall(text)
-
-    # Flag any timeline calculations for verification
-    timeline_pattern = re.compile(
-        r"(\d+)\s+(?:days?|months?|years?)\s+(?:from|after|before|until)\s+",
-        re.IGNORECASE,
-    )
-    for m in timeline_pattern.finditer(text):
-        findings.append({
-            "severity": "MODERATE",
-            "category": "arithmetic",
-            "detail": f"Timeline calculation requires verification: {m.group()[:80]}",
-            "action": "Independently calculate and verify",
-        })
-
-    # Flag percentage calculations
-    pct_pattern = re.compile(r"(\d+(?:\.\d+)?)\s*%\s*of\s+", re.I)
-    for m in pct_pattern.finditer(text):
-        findings.append({
-            "severity": "LOW",
-            "category": "arithmetic",
-            "detail": f"Percentage calculation: {m.group()[:80]}",
-            "action": "Verify arithmetic",
-        })
-
-    # Score based on findings
-    high_count = sum(1 for f in findings if f["severity"] in ("CRITICAL", "HIGH"))
-    mod_count = sum(1 for f in findings if f["severity"] == "MODERATE")
-
-    if high_count > 0:
-        score = max(1, 3 - high_count)
-    elif mod_count > 3:
-        score = 3
-    elif mod_count > 0:
-        score = 4
-    else:
-        score = 5
-
+    timeline = re.compile(r"(\d+)\s+(?:days?|months?|years?)\s+(?:from|after|before|until)\s+", re.I)
+    pct = re.compile(r"(\d+(?:\.\d+)?)\s*%\s*of\s+", re.I)
+    for m in timeline.finditer(text):
+        findings.append(fnd("MODERATE", "arithmetic", m.group().strip(),
+                            "Interval needs an independent recount",
+                            "Count it on a calendar and write the resulting date beside the interval."))
+    for m in pct.finditer(text):
+        findings.append(fnd("LOW", "arithmetic", m.group().strip(),
+                            "Percentage needs recalculation",
+                            "Recompute from the base figure and state the result in the text."))
+    if not re.search(r"\d", text):
+        return None, findings
+    mod = sum(1 for f in findings if f["severity"] == "MODERATE")
+    score = 3 if mod > 3 else 4 if mod > 0 else 5
     return score, findings
 
 
-def score_source_verification(text: str, sentences: List[str]) -> Tuple[int, List[Dict]]:
-    """Score source verifiability."""
+def score_source_verification(text: str, sentences: List[str]):
     findings = []
-
-    # Check for unsourced definitive claims
-    definitive_claims = re.compile(
-        r"(?:the\s+law\s+(?:requires|mandates|prohibits))|"
-        r"(?:(?:companies|organizations|entities)\s+(?:must|shall|are\s+required))",
-        re.I,
-    )
-    citations_present = len(CITATION_PATTERN.findall(text)) > 0
-
-    claim_count = 0
+    claims = 0
+    unsourced = 0
     for sent in sentences:
-        if definitive_claims.search(sent) and not CITATION_PATTERN.search(sent):
-            claim_count += 1
-            if claim_count <= 5:  # Limit reported findings
-                findings.append({
-                    "severity": "MODERATE",
-                    "category": "source_verification",
-                    "detail": f"Legal claim without citation: {sent[:100]}",
-                    "action": "Add specific statutory reference",
-                })
-
-    if claim_count > 5:
-        findings.append({
-            "severity": "HIGH",
-            "category": "source_verification",
-            "detail": f"{claim_count} legal claims without specific citations",
-            "action": "Systematically add citations for all legal claims",
-        })
-
-    deductions = claim_count * 0.3
-    return max(1, min(5, round(5 - deductions))), findings
+        if DEFINITIVE_CLAIM.search(sent):
+            claims += 1
+            if not CITATION_PATTERN.search(sent) and not SPECIFIC_CITATION_PATTERN.search(sent) \
+                    and not INSTRUMENT_NAME.search(sent):
+                unsourced += 1
+                if unsourced <= 5:
+                    findings.append(fnd("MODERATE", "source_verification", sent,
+                                        "Legal claim without a citation",
+                                        "Append the article or section that imposes this duty."))
+    if unsourced > 5:
+        findings.append(fnd("HIGH", "source_verification", f"({unsourced} unsourced claims)",
+                            "More than 5 legal claims without citations",
+                            "Add a citation to every sentence that says what the law requires."))
+    if claims == 0:
+        return None, findings
+    return max(1, min(5, round(5 - unsourced * 0.3))), findings
 
 
-def score_speculation(text: str, sentences: List[str]) -> Tuple[int, List[Dict]]:
-    """Score speculation control -- proper hedging vs overcertainty."""
+def score_speculation(text: str, sentences: List[str]):
     findings = []
-    speculation_count = 0
-    hedging_count = 0
-
+    spec = 0
     for sent in sentences:
-        for p in SPECULATION_PATTERNS:
-            if p.search(sent):
-                speculation_count += 1
-                break
-        for p in HEDGING_PATTERNS:
-            if p.search(sent):
-                hedging_count += 1
-                break
-
-    total_sentences = len(sentences)
-    speculation_ratio = speculation_count / max(total_sentences, 1)
-
-    if speculation_ratio > 0.3:
-        findings.append({
-            "severity": "HIGH",
-            "category": "speculation_control",
-            "detail": f"High speculation ratio: {speculation_ratio:.0%} of sentences contain speculative language",
-            "action": "Replace speculation with verified facts or clearly mark as opinion",
-        })
-    elif speculation_ratio > 0.15:
-        findings.append({
-            "severity": "MODERATE",
-            "category": "speculation_control",
-            "detail": f"Moderate speculation: {speculation_count} speculative statements",
-            "action": "Verify speculative claims or add qualifiers",
-        })
-
-    # Unqualified predictions are worse than hedged ones
-    for sent in sentences:
-        for p in CERTAINTY_PATTERNS:
-            if p.search(sent):
-                for sp in SPECULATION_PATTERNS:
-                    if sp.search(sent):
-                        findings.append({
-                            "severity": "HIGH",
-                            "category": "speculation_control",
-                            "detail": f"Prediction stated with false certainty: {sent[:100]}",
-                            "action": "Add uncertainty qualifier or remove certainty language",
-                        })
-                        break
-
-    high = sum(1 for f in findings if f["severity"] in ("CRITICAL", "HIGH"))
-    if high >= 2:
-        score = 2
-    elif high == 1:
-        score = 3
-    elif speculation_ratio > 0.15:
-        score = 4
-    else:
-        score = 5
-
+        hit = next((p.search(sent) for p in SPECULATION_PATTERNS if p.search(sent)), None)
+        if hit:
+            spec += 1
+            findings.append(fnd("MODERATE", "speculation_control", sent,
+                                f"Speculative wording \"{hit.group()}\"",
+                                "Label it as opinion with its basis, or replace it with the provision that settles the point."))
+            if any(c.search(sent) for c in CERTAINTY_PATTERNS):
+                findings.append(fnd("HIGH", "speculation_control", sent,
+                                    "Prediction stated with false certainty",
+                                    "Remove the certainty word or the prediction."))
+    ratio = spec / max(len(sentences), 1)
+    if ratio > 0.3:
+        findings.append(fnd("HIGH", "speculation_control", f"({spec} of {len(sentences)} sentences)",
+                            "Over 30% of sentences are speculative (internal heuristic)",
+                            "Replace speculation with cited rules or mark it as opinion."))
+    high = sum(1 for f in findings if f["severity"] == "HIGH")
+    score = 2 if high >= 2 else 3 if high == 1 else 4 if ratio > 0.15 else 5
     return score, findings
 
 
-def score_disclaimers(text: str) -> Tuple[int, List[Dict]]:
-    """Score disclaimer adequacy."""
+DISCLAIMER_FIX = {
+    "not_legal_advice": "Add: 'For informational purposes only; this does not constitute legal advice.'",
+    "jurisdiction_limitation": "Add: 'Covers <jurisdiction(s)> only; rules may differ by jurisdiction.'",
+    "date_of_preparation": "Add: 'Current as of <DD Month YYYY>.'",
+    "professional_consultation": "Add: 'Consult qualified legal counsel before acting.'",
+    "ai_generated_disclosure": "Add: 'Prepared with AI assistance (AI-generated).'",
+    "accuracy_limitations": "Add: 'Verify independently against the official text; no guarantee of accuracy.'",
+}
+
+
+def score_disclaimers(text: str):
     findings = []
     present = 0
-    missing = []
-
     for name, pattern in DISCLAIMER_CHECKS.items():
         if pattern.search(text):
             present += 1
         else:
-            missing.append(name)
-
-    for m in missing:
-        label = m.replace("_", " ").title()
-        severity = "HIGH" if m in ("not_legal_advice", "professional_consultation") else "MODERATE"
-        findings.append({
-            "severity": severity,
-            "category": "disclaimer_adequacy",
-            "detail": f"Missing disclaimer: {label}",
-            "action": f"Add {label} disclaimer",
-        })
-
-    if present >= 5:
-        score = 5
-    elif present >= 4:
-        score = 4
-    elif present >= 3:
-        score = 3
-    elif present >= 2:
-        score = 2
-    else:
-        score = 1
-
+            sev = "HIGH" if name in ("not_legal_advice", "professional_consultation") else "MODERATE"
+            findings.append(fnd(sev, "disclaimer_adequacy", "(absent from the document)",
+                                f"Missing disclaimer: {name.replace('_', ' ')}", DISCLAIMER_FIX[name]))
+    score = 5 if present >= 5 else max(1, present)
     return score, findings
 
 
-def calculate_composite_score(category_scores: Dict[str, int]) -> Tuple[int, float]:
-    """Calculate weighted composite score."""
-    weighted = sum(
-        category_scores[cat] * weight
-        for cat, weight in CATEGORY_WEIGHTS.items()
-    )
-    rounded = max(1, min(5, round(weighted)))
-    return rounded, round(weighted, 2)
+def calculate_composite_score(category_scores: Dict[str, Any]) -> Tuple[int, float]:
+    used = {c: s for c, s in category_scores.items() if s is not None}
+    total_w = sum(CATEGORY_WEIGHTS[c] for c in used)
+    weighted = sum(s * CATEGORY_WEIGHTS[c] for c, s in used.items()) / total_w
+    return max(1, min(5, round(weighted))), round(weighted, 2)
 
 
 def format_human_report(result: Dict[str, Any], verbose: bool = False) -> str:
-    """Format as human-readable report."""
     lines = []
-    lines.append("=" * 72)
-    lines.append("LEGAL QUALITY ASSESSMENT")
-    lines.append("=" * 72)
-
-    cs = result["composite_score"]
-    rating = QUALITY_RATINGS[cs]
-    lines.append(f"\nQuality Score:  {cs}/5 -- {rating['label']}")
-    lines.append(f"Weighted Score: {result['weighted_score']}/5.00")
-    lines.append(f"Assessment:     {rating['description']}")
-    lines.append(f"Distribution:   {'APPROVED' if cs >= 4 else 'NOT APPROVED'}")
-
-    lines.append("\n--- CATEGORY SCORES ---")
+    st = result["statistics"]
+    lines.append(f"Read: {st['word_count']} words, {st['sentence_count']} sentences")
+    lines.append("Pattern screen only: no citation was checked against an official source.")
+    lines.append(f"Quality score: {result['composite_score']}/5 ({result['rating']}), weighted {result['weighted_score']}")
+    lines.append("\nCategory scores:")
     for cat, score in result["category_scores"].items():
         label = cat.replace("_", " ").title()
-        weight = CATEGORY_WEIGHTS[cat]
-        lines.append(f"  {label:30s} {score}/5  (weight: {weight:.0%})")
-
+        shown = "n/a (nothing to assess)" if score is None else f"{score}/5"
+        lines.append(f"  {label:22s} {shown}  (weight {CATEGORY_WEIGHTS[cat]:.0%})")
     sev = result["severity_summary"]
-    lines.append(f"\n--- FINDINGS ---")
-    lines.append(f"  CRITICAL: {sev['CRITICAL']}  HIGH: {sev['HIGH']}  "
-                 f"MODERATE: {sev['MODERATE']}  LOW: {sev['LOW']}")
-
-    if verbose or cs < 4:
-        # Show all findings for low scores, or when verbose
-        lines.append("\n--- DETAILED FINDINGS ---")
-        for f in result["findings"]:
-            lines.append(f"\n  [{f['severity']}] ({f['category']})")
-            lines.append(f"    {f['detail']}")
-            lines.append(f"    Action: {f['action']}")
-
-    lines.append("\n--- RECOMMENDATIONS ---")
-    for rec in result["recommendations"]:
-        lines.append(f"  - {rec}")
-
-    lines.append("\n" + "=" * 72)
+    lines.append(f"\nFindings: CRITICAL {sev['CRITICAL']}  HIGH {sev['HIGH']}  MODERATE {sev['MODERATE']}  LOW {sev['LOW']}")
+    shown = result["findings"] if (verbose or not result["distribution_ready"]) else []
+    for f in shown:
+        lines.append(f"\n[{f['severity']}] {f['category']}: \"{f['quote']}\"")
+        lines.append(f"  {f['detail']}")
+        lines.append(f"  Fix: {f['fix']}")
+    if result["next_actions"]:
+        lines.append("\nNext actions:")
+        for i, a in enumerate(result["next_actions"], 1):
+            lines.append(f"  {i}. {a}")
+    lines.append("\n" + result["verdict"])
     return "\n".join(lines)
 
 
+def fail(msg: str) -> None:
+    print(f"BLOCKED: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+class OneLineParser(argparse.ArgumentParser):
+    """Argument errors print one BLOCKED line and exit 2 (no usage block)."""
+
+    def error(self, message):
+        fail(f"bad arguments: {message}")
+
+
+def looks_like_garbage(text: str) -> bool:
+    """True for encoded or random blobs that are not prose (base64, hex, binary-ish)."""
+    tokens = text.split()
+    if not tokens:
+        return True
+    long_tokens = sum(1 for t in tokens if len(t) > 30)
+    if long_tokens / len(tokens) > 0.3:
+        return True
+    letters = sum(c.isalpha() or c.isspace() for c in text)
+    return letters / len(text) < 0.6
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Score legal document quality across 6 verification categories."
+    parser = OneLineParser(
+        description="Score legal document quality across 6 categories (pattern screen, nothing is "
+                    "verified against official sources). Exit 0 distribution ready, 1 not ready, 2 unusable input."
     )
-    parser.add_argument("--input", "-i", type=str, help="Path to legal document")
+    parser.add_argument("input_pos", nargs="?", metavar="FILE", help="Path to the legal document ('-' for stdin)")
+    parser.add_argument("--input", "-i", type=str, help="Path to the legal document (same as FILE)")
     parser.add_argument("--text", "-t", type=str, help="Inline legal text")
-    parser.add_argument("--output", "-o", type=str, help="Path to save output (JSON)")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-    parser.add_argument("--verbose", "-v", action="store_true", help="Show detailed findings")
+    parser.add_argument("--output", "-o", type=str, help="Also save the JSON assessment to this path")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
+    parser.add_argument("--verbose", "-v", action="store_true", help="Show every finding even when ready")
     args = parser.parse_args()
-
-    if not args.input and not args.text:
-        parser.print_help()
-        sys.exit(1)
-
+    fmt = "json" if args.json else args.format
+    path = args.input_pos or args.input
+    if args.text is None and not path:
+        fail("no input: pass a file, --input FILE or --text TEXT")
     try:
-        if args.input:
-            with open(args.input, "r", encoding="utf-8") as f:
-                text = f.read()
-        else:
+        if args.text is not None:
             text = args.text
-
-        if not text or not text.strip():
-            print("Error: Empty input text.", file=sys.stderr)
-            sys.exit(1)
-
-        sentences = extract_sentences(text)
-        all_findings: List[Dict] = []
-
-        fa_score, fa_findings = score_factual_accuracy(text, sentences)
-        la_score, la_findings = score_legal_authority(text, sentences)
-        ar_score, ar_findings = score_arithmetic(text, sentences)
-        sv_score, sv_findings = score_source_verification(text, sentences)
-        sp_score, sp_findings = score_speculation(text, sentences)
-        di_score, di_findings = score_disclaimers(text)
-
-        all_findings.extend(fa_findings)
-        all_findings.extend(la_findings)
-        all_findings.extend(ar_findings)
-        all_findings.extend(sv_findings)
-        all_findings.extend(sp_findings)
-        all_findings.extend(di_findings)
-
-        # Sort by severity
-        severity_order = {"CRITICAL": 0, "HIGH": 1, "MODERATE": 2, "LOW": 3}
-        all_findings.sort(key=lambda x: severity_order.get(x["severity"], 4))
-
-        category_scores = {
-            "factual_accuracy": fa_score,
-            "legal_authority": la_score,
-            "arithmetic": ar_score,
-            "source_verification": sv_score,
-            "speculation_control": sp_score,
-            "disclaimer_adequacy": di_score,
-        }
-
-        composite, weighted = calculate_composite_score(category_scores)
-
-        # Override: CRITICAL findings force score down
-        critical_count = sum(1 for f in all_findings if f["severity"] == "CRITICAL")
-        if critical_count > 0 and composite > 2:
-            composite = 2
-
-        severity_summary = {"CRITICAL": 0, "HIGH": 0, "MODERATE": 0, "LOW": 0}
-        for f in all_findings:
-            severity_summary[f["severity"]] = severity_summary.get(f["severity"], 0) + 1
-
-        # Generate recommendations
-        recommendations = []
-        if critical_count > 0:
-            recommendations.append("Fix all CRITICAL issues before any distribution")
-        if severity_summary["HIGH"] > 0:
-            recommendations.append(f"Address {severity_summary['HIGH']} HIGH-severity findings")
-        if la_score < 4:
-            recommendations.append("Improve citation coverage and specificity")
-        if di_score < 4:
-            recommendations.append("Add missing disclaimers")
-        if sp_score < 4:
-            recommendations.append("Reduce speculation or add proper qualifiers")
-        if composite >= 4:
-            recommendations.append("Document is suitable for distribution after final review")
-
-        result = {
-            "composite_score": composite,
-            "weighted_score": weighted,
-            "rating": QUALITY_RATINGS[composite]["label"],
-            "distribution_ready": composite >= 4 and critical_count == 0,
-            "category_scores": category_scores,
-            "severity_summary": severity_summary,
-            "findings": all_findings,
-            "recommendations": recommendations,
-            "statistics": {
-                "word_count": len(text.split()),
-                "sentence_count": len(sentences),
-                "total_findings": len(all_findings),
-            },
-        }
-
-        if args.output:
-            with open(args.output, "w", encoding="utf-8") as f:
-                json.dump(result, f, indent=2, ensure_ascii=False)
-            print(f"Assessment saved to {args.output}")
-        elif args.json:
-            print(json.dumps(result, indent=2, ensure_ascii=False))
+        elif path == "-":
+            text = sys.stdin.read()
         else:
-            print(format_human_report(result, verbose=args.verbose))
-
+            with open(path, "r", encoding="utf-8") as f:
+                text = f.read()
     except FileNotFoundError:
-        print(f"Error: File not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
-    except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+        fail(f"file not found: {path}")
+    except (UnicodeDecodeError, OSError) as e:
+        fail(f"cannot read input as UTF-8 text ({type(e).__name__})")
+    if not text.strip():
+        fail("input is empty")
+
+    if looks_like_garbage(text):
+        fail("input does not look like prose (encoded or random data); nothing to score")
+    sentences = extract_sentences(text)
+    legal_signal = (CITATION_PATTERN.search(text) or SPECIFIC_CITATION_PATTERN.search(text)
+                    or INSTRUMENT_NAME.search(text) or DEFINITIVE_CLAIM.search(text) or DATE_PATTERN.search(text))
+    if not legal_signal:
+        fail("no legal citations, instruments, legal claims or dates found; nothing to score "
+             "(is this a legal text?)")
+
+    fa = score_factual_accuracy(text, sentences)
+    la = score_legal_authority(text, sentences)
+    ar = score_arithmetic(text, sentences)
+    sv = score_source_verification(text, sentences)
+    sp = score_speculation(text, sentences)
+    di = score_disclaimers(text)
+    category_scores = {
+        "factual_accuracy": fa[0], "legal_authority": la[0], "arithmetic": ar[0],
+        "source_verification": sv[0], "speculation_control": sp[0], "disclaimer_adequacy": di[0],
+    }
+    all_findings: List[Dict] = fa[1] + la[1] + ar[1] + sv[1] + sp[1] + di[1]
+    order = {"CRITICAL": 0, "HIGH": 1, "MODERATE": 2, "LOW": 3}
+    all_findings.sort(key=lambda x: order.get(x["severity"], 4))
+
+    composite, weighted = calculate_composite_score(category_scores)
+    sev = {k: 0 for k in order}
+    for f in all_findings:
+        sev[f["severity"]] += 1
+    # Caps from the SKILL.md rubric: CRITICAL -> 2, 3+ HIGH -> 3, any HIGH -> 4
+    if sev["CRITICAL"] > 0:
+        composite = min(composite, 2)
+    elif sev["HIGH"] >= 3:
+        composite = min(composite, 3)
+    elif sev["HIGH"] >= 1:
+        composite = min(composite, 4)
+    # A HIGH disclaimer gap (no "not legal advice" / "consult counsel") blocks distribution:
+    # disclaimers are the only category assessed on every input, so a document without them
+    # must not pass on the strength of categories that were n/a.
+    if any(f["severity"] == "HIGH" and f["category"] == "disclaimer_adequacy" for f in all_findings):
+        composite = min(composite, 3)
+    ready = composite >= 4 and sev["CRITICAL"] == 0
+
+    next_actions = []
+    for f in all_findings:
+        a = f"[{f['severity']}] {f['quote']}: {f['fix']}"
+        if a not in next_actions:
+            next_actions.append(a)
+        if len(next_actions) == 3:
+            break
+    n = len(all_findings)
+    if ready:
+        verdict = f"PASS: score {composite}/5, no CRITICAL findings ({n} minor findings); still verify citations manually"
+    else:
+        verdict = f"FIX {n} issues: score {composite}/5 is below the 4/5 distribution gate"
+
+    result = {
+        "verdict": verdict,
+        "composite_score": composite,
+        "weighted_score": weighted,
+        "rating": QUALITY_RATINGS[composite]["label"],
+        "distribution_ready": ready,
+        "category_scores": category_scores,
+        "severity_summary": sev,
+        "findings": all_findings,
+        "next_actions": next_actions,
+        "statistics": {"word_count": len(text.split()), "sentence_count": len(sentences),
+                       "total_findings": n},
+        "limitations": "Pattern screen; citations are not checked against official sources.",
+    }
+    if args.output:
+        with open(args.output, "w", encoding="utf-8") as f:
+            json.dump(result, f, indent=2, ensure_ascii=False)
+    if fmt == "json":
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    else:
+        print(format_human_report(result, verbose=args.verbose))
+    sys.exit(0 if ready else 1)
 
 
 if __name__ == "__main__":

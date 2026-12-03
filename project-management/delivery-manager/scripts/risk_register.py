@@ -1,19 +1,32 @@
 #!/usr/bin/env python3
-"""Risk Register - Manage and score delivery risks with mitigation tracking.
+"""Risk Register - Score delivery risks and check their mitigation.
 
-Reads a risk register and produces a scored, prioritized risk report with
-heat map, mitigation status, and trend analysis.
+Reads a risk register (probability 1-5 x impact 1-5, mitigation status, owner, actions) and
+reports severity, the risks that need action, and a fix for each. Nothing is defaulted: a
+risk with no probability, impact or status is a finding, not a score of 1.
+
+The severity matrix and the residual-risk step are internal heuristics, not a published
+standard: the matrix is the table below; residual risk assumes mitigation "In Progress" lowers
+probability by 1 and "Complete" lowers probability by 2 and impact by 1.
+
+Exit codes: 0 clean, 1 findings, 2 unusable input.
 
 Usage:
-    python risk_register.py --risks risks.json
-    python risk_register.py --risks risks.json --json
+    python risk_register.py risks.json
+    python risk_register.py --risks risks.json --format json
     python risk_register.py --example
 """
 
 import argparse
 import json
 import sys
-from datetime import datetime
+
+STATUSES = ("Not Started", "In Progress", "Complete", "Accepted")
+UNOWNED = ("", "unassigned", "tbd", "none", "unknown")
+
+
+class InputError(Exception):
+    """Unusable input: reported as one line, exit code 2."""
 
 
 SEVERITY_MAP = {
@@ -27,142 +40,223 @@ SEVERITY_MAP = {
     (1, 1): "Low", (1, 2): "Low", (2, 1): "Low",
 }
 
-
 def load_data(path: str) -> dict:
-    """Load risk data from JSON file."""
-    with open(path, "r") as f:
-        return json.load(f)
+    """Load risk data from a JSON file ('-' reads stdin)."""
+    try:
+        if path == "-":
+            data = json.load(sys.stdin)
+        else:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+    except OSError as exc:
+        raise InputError(f"cannot read {path}: {exc.strerror or exc}")
+    except ValueError as exc:
+        raise InputError(f"{path} is not valid JSON: {exc}")
+    if not isinstance(data, dict):
+        raise InputError("top level must be a JSON object with a 'risks' list")
+    risks = data.get("risks")
+    if not isinstance(risks, list) or not risks:
+        raise InputError("no 'risks' list in the file; nothing to score (run with --example to see the shape)")
+    if not all(isinstance(r, dict) for r in risks):
+        raise InputError("'risks' must be a list of objects")
+    return data
 
 
-def score_risk(risk: dict) -> dict:
-    """Score and classify a single risk."""
-    probability = risk.get("probability", 1)
-    impact = risk.get("impact", 1)
-    probability = max(1, min(5, probability))
-    impact = max(1, min(5, impact))
-    score = probability * impact
-    severity = SEVERITY_MAP.get((probability, impact), "Medium")
+def is_unowned(owner) -> bool:
+    return not isinstance(owner, str) or owner.strip().lower() in UNOWNED
 
-    mitigation = risk.get("mitigation", {})
-    mit_status = mitigation.get("status", "Not Started")
-    mit_owner = mitigation.get("owner", "Unassigned")
-    mit_actions = mitigation.get("actions", [])
 
-    # Residual risk (after mitigation)
-    if mit_status == "Complete":
-        residual_prob = max(1, probability - 2)
-        residual_impact = max(1, impact - 1)
-    elif mit_status == "In Progress":
-        residual_prob = max(1, probability - 1)
-        residual_impact = impact
-    else:
-        residual_prob = probability
-        residual_impact = impact
-    residual_score = residual_prob * residual_impact
+def is_rating(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 5
+
+
+def score_risk(risk: dict, index: int, findings: list):
+    """Score one risk. Returns None (and adds a finding) when probability or impact is unusable."""
+    rid = risk.get("id") or f"risks[{index}]"
+    title = risk.get("title") or "(untitled)"
+    p, i = risk.get("probability"), risk.get("impact")
+    if not (is_rating(p) and is_rating(i)):
+        findings.append({
+            "risk": rid,
+            "rule": "probability and impact must each be a whole number 1-5; the risk is not scored",
+            "input": f"{rid} '{title}': probability = {json.dumps(p)}, impact = {json.dumps(i)}",
+            "fix": f'Set "probability" and "impact" on {rid} to integers from 1 to 5.',
+        })
+        return None
+    score = p * i
+    severity = SEVERITY_MAP[(p, i)]
+
+    mitigation = risk.get("mitigation") if isinstance(risk.get("mitigation"), dict) else {}
+    status = mitigation.get("status")
+    actions = mitigation.get("actions") if isinstance(mitigation.get("actions"), list) else []
+    owner = mitigation.get("owner")
+    high = severity in ("Critical", "High")
+    quote = f"{rid} '{title}': P{p} x I{i} = {score} ({severity})"
+
+    if status not in STATUSES:
+        findings.append({
+            "risk": rid, "severity": severity,
+            "rule": f"mitigation status must be one of {', '.join(STATUSES)}",
+            "input": f"{quote}, mitigation.status = {json.dumps(status)}",
+            "fix": f'Set "mitigation": {{"status": ...}} on {rid} to one of {", ".join(STATUSES)}.',
+        })
+    elif high and status in ("Not Started", "Accepted"):
+        findings.append({
+            "risk": rid, "severity": severity,
+            "rule": f"a {severity} risk needs active mitigation (In Progress or Complete)",
+            "input": f"{quote}, mitigation.status = {status}",
+            "fix": f"Start the first action on {rid} this week, or take it to the steering group for an explicit written acceptance with a named approver.",
+        })
+    if high and is_unowned(owner):
+        findings.append({
+            "risk": rid, "severity": severity,
+            "rule": f"a {severity} risk needs a named mitigation owner",
+            "input": f"{quote}, mitigation.owner = {json.dumps(owner)}",
+            "fix": f'Set "mitigation.owner" on {rid} to the person who answers for it.',
+        })
+    if high and status in ("In Progress", "Complete") and not actions:
+        findings.append({
+            "risk": rid, "severity": severity,
+            "rule": f"mitigation marked {status} but no actions are listed",
+            "input": f"{quote}, mitigation.actions = []",
+            "fix": f'List the concrete actions under "mitigation.actions" on {rid}, or change the status to Not Started.',
+        })
+    if high and not str(risk.get("trigger") or "").strip():
+        findings.append({
+            "risk": rid, "severity": severity,
+            "rule": f"a {severity} risk needs a trigger, the event that tells you it is happening",
+            "input": f"{quote}, trigger missing",
+            "fix": f'Add a "trigger" to {rid}, for example the alert, date or message that means the risk has landed.',
+        })
+
+    # Residual risk: internal heuristic (see module docstring)
+    rp, ri = p, i
+    if status == "Complete":
+        rp, ri = max(1, p - 2), max(1, i - 1)
+    elif status == "In Progress":
+        rp = max(1, p - 1)
+    residual_severity = SEVERITY_MAP[(rp, ri)]
+    if status == "Complete" and residual_severity in ("Critical", "High"):
+        findings.append({
+            "risk": rid, "severity": severity,
+            "rule": "mitigation Complete but the heuristic residual risk is still High or Critical",
+            "input": f"{quote}, residual P{rp} x I{ri} = {rp * ri} ({residual_severity})",
+            "fix": f"Add a second mitigation for {rid} that lowers impact (a rollback or fallback), or record why the residual risk is accepted and by whom.",
+        })
 
     return {
-        "id": risk.get("id", "RISK-???"),
-        "title": risk.get("title", "Untitled Risk"),
-        "category": risk.get("category", "General"),
-        "probability": probability,
-        "impact": impact,
+        "id": rid,
+        "title": title,
+        "category": risk.get("category"),
+        "probability": p,
+        "impact": i,
         "score": score,
         "severity": severity,
-        "residual_score": residual_score,
-        "mitigation_status": mit_status,
-        "mitigation_owner": mit_owner,
-        "mitigation_actions": mit_actions,
+        "residual_score": rp * ri,
+        "mitigation_status": status,
+        "mitigation_owner": owner if not is_unowned(owner) else None,
+        "mitigation_actions": actions,
         "description": risk.get("description", ""),
         "trigger": risk.get("trigger", ""),
     }
 
 
 def analyze_risks(data: dict) -> dict:
-    """Analyze all risks and produce aggregate report."""
-    project = data.get("project", "Unknown")
-    risks = data.get("risks", [])
+    """Analyze all risks and produce the aggregate report."""
+    project = data.get("project") or "(unnamed project)"
+    risks = data["risks"]
+    findings = []
 
-    scored_risks = [score_risk(r) for r in risks]
-    scored_risks.sort(key=lambda x: x["score"], reverse=True)
+    ids = {}
+    for n, r in enumerate(risks, 1):
+        rid = r.get("id")
+        if rid:
+            if rid in ids:
+                findings.append({
+                    "risk": rid,
+                    "rule": "risk ids must be unique",
+                    "input": f"risks[{n}] repeats id {rid!r} from risks[{ids[rid]}]",
+                    "fix": f"Rename risks[{n}] to an unused id.",
+                })
+            else:
+                ids[rid] = n
 
-    # Aggregate stats
+    scored = []
+    for n, r in enumerate(risks, 1):
+        sr = score_risk(r, n, findings)
+        if sr:
+            scored.append(sr)
+    scored.sort(key=lambda x: x["score"], reverse=True)
+
     severity_counts = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0}
-    mitigation_counts = {"Complete": 0, "In Progress": 0, "Not Started": 0, "Accepted": 0}
-    category_counts = {}
+    for r in scored:
+        severity_counts[r["severity"]] += 1
+    mitigation_counts = {k: 0 for k in STATUSES}
+    mitigation_counts["Missing"] = 0
+    for r in scored:
+        mitigation_counts[r["mitigation_status"] if r["mitigation_status"] in STATUSES else "Missing"] += 1
 
-    for r in scored_risks:
-        severity_counts[r["severity"]] = severity_counts.get(r["severity"], 0) + 1
-        mitigation_counts[r["mitigation_status"]] = mitigation_counts.get(r["mitigation_status"], 0) + 1
-        cat = r["category"]
-        category_counts[cat] = category_counts.get(cat, 0) + 1
-
-    total_exposure = sum(r["score"] for r in scored_risks)
-    residual_exposure = sum(r["residual_score"] for r in scored_risks)
-    mitigation_effectiveness = round((1 - residual_exposure / total_exposure) * 100, 1) if total_exposure > 0 else 0
-
-    # Overall risk level
-    if severity_counts.get("Critical", 0) > 0:
+    if not scored:
+        overall = "not classified"
+    elif severity_counts["Critical"]:
         overall = "Critical"
-    elif severity_counts.get("High", 0) > 2:
+    elif severity_counts["High"] > 2:
         overall = "High"
-    elif severity_counts.get("High", 0) > 0:
+    elif severity_counts["High"]:
         overall = "Elevated"
     else:
         overall = "Normal"
 
-    # Recommendations
-    recs = []
-    unmitigated_critical = [r for r in scored_risks if r["severity"] == "Critical" and r["mitigation_status"] in ("Not Started", "Accepted")]
-    if unmitigated_critical:
-        recs.append(f"{len(unmitigated_critical)} critical risk(s) without active mitigation -- escalate to steering committee immediately.")
-
-    unassigned = [r for r in scored_risks if r["mitigation_owner"] == "Unassigned" and r["severity"] in ("Critical", "High")]
-    if unassigned:
-        recs.append(f"{len(unassigned)} high/critical risk(s) with no mitigation owner -- assign owners within 48 hours.")
-
-    if mitigation_effectiveness < 30 and len(scored_risks) > 3:
-        recs.append("Mitigation effectiveness is low. Review mitigation plans for completeness and execution progress.")
-
+    order = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3, None: 4}
+    findings.sort(key=lambda f: order.get(f.get("severity"), 4))
+    next_actions = [f["fix"] for f in findings[:3]]
+    if findings:
+        verdict = f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}: overall risk {overall}"
+    else:
+        verdict = f"PASS: overall risk {overall}, every High/Critical risk is owned, mitigated and has a trigger"
     return {
+        "verdict": verdict,
         "project": project,
-        "date": datetime.now().strftime("%Y-%m-%d"),
-        "total_risks": len(scored_risks),
+        "read": {"risks": len(risks), "scored": len(scored), "not_scored": len(risks) - len(scored)},
         "overall_risk_level": overall,
-        "total_exposure": total_exposure,
-        "residual_exposure": residual_exposure,
-        "mitigation_effectiveness_pct": mitigation_effectiveness,
+        "total_exposure": sum(r["score"] for r in scored) if scored else None,
+        "residual_exposure_heuristic": sum(r["residual_score"] for r in scored) if scored else None,
         "severity_distribution": severity_counts,
         "mitigation_status": mitigation_counts,
-        "category_distribution": category_counts,
-        "risks": scored_risks,
-        "recommendations": recs,
+        "risks": scored,
+        "findings": findings,
+        "next_actions": next_actions,
     }
 
 
 def print_report(result: dict) -> None:
     """Print human-readable risk register report."""
-    print(f"\nRisk Register: {result['project']}")
-    print(f"Date: {result['date']}  |  Total Risks: {result['total_risks']}")
+    r = result["read"]
+    print(f"Risk Register: {result['project']}")
+    print(f"Read: {r['risks']} risks, {r['scored']} scored, {r['not_scored']} not scored")
     print("=" * 70)
-    print(f"Overall Risk Level: {result['overall_risk_level']}")
-    print(f"Total Exposure: {result['total_exposure']}  |  Residual: {result['residual_exposure']}  |  Mitigation Effect: {result['mitigation_effectiveness_pct']:.0f}%")
-    print()
-
+    if result["total_exposure"] is None:
+        print("Overall risk level: not classified (no risk could be scored)")
+    else:
+        print(f"Overall risk level: {result['overall_risk_level']}  |  Exposure {result['total_exposure']}, "
+              f"residual {result['residual_exposure_heuristic']} (heuristic)")
     sd = result["severity_distribution"]
-    print(f"Severity: Critical={sd.get('Critical',0)}, High={sd.get('High',0)}, Medium={sd.get('Medium',0)}, Low={sd.get('Low',0)}")
-
-    print(f"\nRisk Details:")
-    print(f"  {'ID':<12} {'Title':<30} {'P':>2} {'I':>2} {'Score':>5} {'Severity':<10} {'Mitigation':<12} {'Owner'}")
-    print(f"  {'-'*12} {'-'*30} {'-'*2} {'-'*2} {'-'*5} {'-'*10} {'-'*12} {'-'*15}")
-    for r in result["risks"]:
-        title = r["title"][:28] + ".." if len(r["title"]) > 30 else r["title"]
-        print(f"  {r['id']:<12} {title:<30} {r['probability']:>2} {r['impact']:>2} {r['score']:>5} {r['severity']:<10} {r['mitigation_status']:<12} {r['mitigation_owner']}")
-
-    if result["recommendations"]:
-        print(f"\nRecommendations:")
-        for i, rec in enumerate(result["recommendations"], 1):
-            print(f"  {i}. {rec}")
-    print()
+    print(f"Severity: Critical={sd['Critical']}, High={sd['High']}, Medium={sd['Medium']}, Low={sd['Low']}")
+    print(f"\n  {'ID':<10} {'Title':<30} {'P':>2} {'I':>2} {'Score':>5} {'Severity':<9} {'Mitigation':<12} Owner")
+    for x in result["risks"]:
+        t = x["title"][:28] + ".." if len(x["title"]) > 30 else x["title"]
+        print(f"  {x['id']:<10} {t:<30} {x['probability']:>2} {x['impact']:>2} {x['score']:>5} {x['severity']:<9} "
+              f"{str(x['mitigation_status'] or 'MISSING'):<12} {x['mitigation_owner'] or 'MISSING'}")
+    if result["findings"]:
+        print("\nFindings:")
+        for i, f in enumerate(result["findings"], 1):
+            print(f"  {i}. {f['input']}")
+            print(f"     Rule: {f['rule']}")
+            print(f"     Fix:  {f['fix']}")
+        print("\nNext actions (ranked by severity):")
+        for i, a in enumerate(result["next_actions"], 1):
+            print(f"  {i}. {a}")
+    print(f"\n{result['verdict']}")
 
 
 def print_example() -> None:
@@ -217,34 +311,38 @@ def print_example() -> None:
     print(json.dumps(example, indent=2))
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Manage and score delivery risks with mitigation tracking."
+        description="Score delivery risks and check their mitigation. Exit 0 clean, 1 findings, 2 unusable input."
     )
-    parser.add_argument("--risks", type=str, help="Path to risk register JSON file")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    parser.add_argument("--example", action="store_true", help="Print example risk register and exit")
+    parser.add_argument("input", nargs="?", help="Risk register JSON file ('-' for stdin); same as --risks")
+    parser.add_argument("--risks", "--input", dest="risks", help="Risk register JSON file")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
+    parser.add_argument("--example", action="store_true", help="Print the input shape (not analysed) and exit")
     args = parser.parse_args()
 
     if args.example:
         print_example()
-        return
-
-    if not args.risks:
-        parser.error("--risks is required (use --example to see the expected format)")
-
-    data = load_data(args.risks)
-    result = analyze_risks(data)
-
-    if args.json:
+        return 0
+    path = args.risks or args.input
+    if not path:
+        print("error: give a risk register JSON file (use --example to see the shape)", file=sys.stderr)
+        return 2
+    result = analyze_risks(load_data(path))
+    if args.json or args.format == "json":
         print(json.dumps(result, indent=2))
     else:
         print_report(result)
+    return 1 if result["findings"] else 0
 
 
 if __name__ == "__main__":
     try:
-        main()
+        sys.exit(main())
+    except InputError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        sys.exit(2)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
         print(f"error: bad input ({type(exc).__name__}): {exc}", file=sys.stderr)
         sys.exit(2)

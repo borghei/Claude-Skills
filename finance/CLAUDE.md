@@ -26,8 +26,8 @@ This guide covers the finance skill and its Python automation tools.
 
 **Usage:**
 ```bash
-python financial-analyst/scripts/ratio_calculator.py financial_data.json
-python financial-analyst/scripts/ratio_calculator.py financial_data.json --format json
+python3 financial-analyst/scripts/ratio_calculator.py financial-analyst/assets/sample_financial_data.json
+python3 financial-analyst/scripts/ratio_calculator.py financial-analyst/assets/sample_financial_data.json --format json
 ```
 
 ### 2. DCF Valuation (`financial-analyst/scripts/dcf_valuation.py`)
@@ -44,8 +44,8 @@ python financial-analyst/scripts/ratio_calculator.py financial_data.json --forma
 
 **Usage:**
 ```bash
-python financial-analyst/scripts/dcf_valuation.py valuation_data.json
-python financial-analyst/scripts/dcf_valuation.py valuation_data.json --format json
+python3 financial-analyst/scripts/dcf_valuation.py financial-analyst/assets/sample_dcf.json
+python3 financial-analyst/scripts/dcf_valuation.py financial-analyst/assets/sample_dcf.json --format json
 ```
 
 ### 3. Budget Variance Analyzer (`financial-analyst/scripts/budget_variance_analyzer.py`)
@@ -60,8 +60,8 @@ python financial-analyst/scripts/dcf_valuation.py valuation_data.json --format j
 
 **Usage:**
 ```bash
-python financial-analyst/scripts/budget_variance_analyzer.py budget_data.json
-python financial-analyst/scripts/budget_variance_analyzer.py budget_data.json --format json
+python3 financial-analyst/scripts/budget_variance_analyzer.py financial-analyst/assets/sample_budget.json
+python3 financial-analyst/scripts/budget_variance_analyzer.py financial-analyst/assets/sample_budget.json --format json
 ```
 
 ### 4. Forecast Builder (`financial-analyst/scripts/forecast_builder.py`)
@@ -76,8 +76,8 @@ python financial-analyst/scripts/budget_variance_analyzer.py budget_data.json --
 
 **Usage:**
 ```bash
-python financial-analyst/scripts/forecast_builder.py forecast_data.json
-python financial-analyst/scripts/forecast_builder.py forecast_data.json --format json
+python3 financial-analyst/scripts/forecast_builder.py financial-analyst/assets/sample_financial_data.json
+python3 financial-analyst/scripts/forecast_builder.py financial-analyst/assets/sample_financial_data.json --format json
 ```
 
 ## Quality Standards
@@ -86,7 +86,7 @@ python financial-analyst/scripts/forecast_builder.py forecast_data.json --format
 - Use standard library only (math, statistics, json, argparse)
 - Support both JSON and human-readable output via `--format` flag
 - Provide clear error messages for invalid input
-- Return appropriate exit codes
+- Exit 0 clean, 1 findings, 2 bad input
 - Process files locally (no API calls)
 - Include argparse CLI with `--help` support
 

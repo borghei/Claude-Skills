@@ -1,0 +1,27 @@
+[
+ {
+  "name": "Revenue",
+  "type": "currency",
+  "aggregation": "sum",
+  "time_grain": "monthly",
+  "target": 100000
+ },
+ {
+  "name": "Active Customers",
+  "aggregation": "count_distinct"
+ },
+ {
+  "name": "Revenue by Region",
+  "aggregation": "sum",
+  "dimensions": [
+   "region"
+  ]
+ },
+ {
+  "name": "Order Value Spread",
+  "chart_hint": "distribution",
+  "dimensions": [
+   "product"
+  ]
+ }
+]

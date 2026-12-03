@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -655,7 +657,7 @@ is what causes the problem.
 | `assets/document_theme.css` | Bundled theme inlined by default — this skill&#x27;s own copy |
 | `assets/document_outline_template.md` | Starting structure for a new report or memo |
 
-All scripts share one exit-code contract: **0** clean, **2** gate failed (findings at or above the threshold), **1** the tool itself errored. A CI job can therefore tell a real defect from a broken invocation.
+See **Exit codes** below for the contract shared by all three tools.
 
 **Three CLI tools, one module.** `md_render.py` is a library, not a fourth
 command — it holds the parser that `md_to_html.py` imports. A single-file
@@ -663,6 +665,26 @@ converter came to 429 lines, well over the 300-line ceiling. Splitting CLI from
 parser is the remedy the tool-design standard prescribes for an oversized script,
 and same-directory imports keep the package self-contained: `md-slides` carries
 its own separate `slide_render.py` rather than importing this one.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no findings at or above the threshold (or `--no-gate`) |
+| 1 | Findings: unresolved references, undefined footnotes, or audit findings at or above `--max-severity` |
+| 2 | Unusable input: missing file, empty, non-UTF-8, NUL bytes, no markdown headings, bad flag value, malformed JSON profile. One-line message on stderr, no traceback |
+
+A file with no headings (for example `{}` or plain nonsense) exits 2 rather than passing as an empty document.
+
+Real output of `python3 markdown-html/md-document/scripts/crossref_auditor.py --input markdown-html/md-document/assets/sample_document.md`:
+
+```text
+Cross-reference audit - 1 figures, 1 tables, 5 labels, 3 references
+  [INFO   ] line   23  XREF_FORWARD: [@fig:access] is referenced before it is defined
+                       fix: expected in reports; numbering still resolves correctly
+0 error, 0 warning, 3 info
+PASS (gate: error and above)
+```
 
 ## Scope &amp; Limitations
 
@@ -922,7 +944,7 @@ is what causes the problem.
 | `assets/document_theme.css` | Bundled theme inlined by default — this skill&#x27;s own copy |
 | `assets/document_outline_template.md` | Starting structure for a new report or memo |
 
-All scripts share one exit-code contract: **0** clean, **2** gate failed (findings at or above the threshold), **1** the tool itself errored. A CI job can therefore tell a real defect from a broken invocation.
+See **Exit codes** below for the contract shared by all three tools.
 
 **Three CLI tools, one module.** `md_render.py` is a library, not a fourth
 command — it holds the parser that `md_to_html.py` imports. A single-file
@@ -930,6 +952,26 @@ converter came to 429 lines, well over the 300-line ceiling. Splitting CLI from
 parser is the remedy the tool-design standard prescribes for an oversized script,
 and same-directory imports keep the package self-contained: `md-slides` carries
 its own separate `slide_render.py` rather than importing this one.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no findings at or above the threshold (or `--no-gate`) |
+| 1 | Findings: unresolved references, undefined footnotes, or audit findings at or above `--max-severity` |
+| 2 | Unusable input: missing file, empty, non-UTF-8, NUL bytes, no markdown headings, bad flag value, malformed JSON profile. One-line message on stderr, no traceback |
+
+A file with no headings (for example `{}` or plain nonsense) exits 2 rather than passing as an empty document.
+
+Real output of `python3 markdown-html/md-document/scripts/crossref_auditor.py --input markdown-html/md-document/assets/sample_document.md`:
+
+```text
+Cross-reference audit - 1 figures, 1 tables, 5 labels, 3 references
+  [INFO   ] line   23  XREF_FORWARD: [@fig:access] is referenced before it is defined
+                       fix: expected in reports; numbering still resolves correctly
+0 error, 0 warning, 3 info
+PASS (gate: error and above)
+```
 
 ## Scope &amp; Limitations
 
@@ -1039,7 +1081,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python markdown-html/md-document/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Markdown Html</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/markdown-html/design-system.html" class="skill-card" style="text-decoration:none"><h3>Design System</h3><p>Design tokens, light/dark theming, and WCAG contrast validation for HTML documents and decks,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/markdown-html/md-review.html" class="skill-card" style="text-decoration:none"><h3>Md Review</h3><p>Pre-publication quality gate for authored Markdown — heading structure, on-disk link resolution,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/markdown-html/md-slides.html" class="skill-card" style="text-decoration:none"><h3>Md Slides</h3><p>Convert markdown into a self-contained HTML slide deck with layouts, speaker notes, keyboard...</p></a></div>
+  <h2>Related Skills in Markdown Html</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/markdown-html/design-system.html" class="skill-card" style="text-decoration:none"><h3>Design System</h3><p>Design tokens, light/dark theming, and WCAG contrast validation for HTML documents and decks,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/markdown-html/md-review.html" class="skill-card" style="text-decoration:none"><h3>Md Review</h3><p>Pre-publication quality gate for authored Markdown: heading structure, frontmatter, on-disk link...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/markdown-html/md-slides.html" class="skill-card" style="text-decoration:none"><h3>Md Slides</h3><p>Converts markdown into a self-contained HTML slide deck, lints slides for density (words,...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/markdown-html/md-document/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

@@ -6,11 +6,17 @@ For specified frameworks, emit list of overlapping controls and the evidence
 that satisfies multiple frameworks simultaneously. Output is a shared-control
 catalog to guide GRC platform mapping or manual evidence organization.
 
-Stdlib only. Markdown or JSON.
+The catalog below is this skill's own curated mapping (internal, not an official crosswalk).
+Verify clause numbers against the current text of each standard before citing them to an auditor.
+
+Stdlib only. Text or JSON.
 
 Usage:
     python3 shared_evidence_finder.py --frameworks SOC2,ISO27001,NIST_CSF
     python3 shared_evidence_finder.py --frameworks SOC2,GDPR --format json
+
+Exit codes: 0 shared controls found, 1 the frameworks share no catalogued control,
+2 unusable input (unknown framework, fewer than two frameworks).
 """
 
 from __future__ import annotations
@@ -18,8 +24,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from dataclasses import dataclass, asdict
-from typing import Any
+from pathlib import Path
 
 
 # Shared-control catalog: control name → frameworks it satisfies + evidence type
@@ -123,111 +128,78 @@ SHARED_CONTROLS = {
 }
 
 
-@dataclass
-class SharedControl:
-    control: str
-    frameworks_satisfied: list[str]
-    evidence_type: str
-    cadence: str
-    owner: str
-    framework_count: int
+def catalog_frameworks() -> list[str]:
+    names = set()
+    for info in SHARED_CONTROLS.values():
+        for e in info["frameworks"]:
+            names.add(e.split(":", 1)[0])
+    return sorted(names)
 
 
-@dataclass
-class Report:
-    target_frameworks: list[str]
-    total_shared_controls: int
-    fully_shared_controls_count: int
-    shared_controls: list[SharedControl]
-    summary_by_owner: dict[str, int]
-
-
-def find_shared_controls(target_frameworks: list[str]) -> Report:
-    shared: list[SharedControl] = []
-    fully_shared = 0
+def find_shared_controls(target_frameworks: list[str]) -> dict:
+    shared = []
+    fully = 0
     by_owner: dict[str, int] = {}
-    for control_name, info in SHARED_CONTROLS.items():
-        # Check which target frameworks this control satisfies
-        frameworks_list = info["frameworks"]
-        satisfies_targets = []
+    for name, info in SHARED_CONTROLS.items():
+        hits = []
         for fw in target_frameworks:
-            for entry in frameworks_list:
-                if entry.startswith(fw + ":") or entry.startswith(fw + ".") or entry == fw:
-                    satisfies_targets.append(entry)
+            for entry in info["frameworks"]:
+                if entry.split(":", 1)[0] == fw:
+                    hits.append(entry)
                     break
-        if len(satisfies_targets) >= 2:
-            sc = SharedControl(
-                control=control_name,
-                frameworks_satisfied=satisfies_targets,
-                evidence_type=str(info["evidence_type"]),
-                cadence=str(info["cadence"]),
-                owner=str(info["owner"]),
-                framework_count=len(satisfies_targets),
-            )
-            shared.append(sc)
-            if len(satisfies_targets) == len(target_frameworks):
-                fully_shared += 1
-            by_owner[str(info["owner"])] = by_owner.get(str(info["owner"]), 0) + 1
-    return Report(
-        target_frameworks=target_frameworks,
-        total_shared_controls=len(shared),
-        fully_shared_controls_count=fully_shared,
-        shared_controls=sorted(shared, key=lambda x: -x.framework_count),
-        summary_by_owner=by_owner,
-    )
+        if len(hits) >= 2:
+            shared.append({"control": name, "frameworks_satisfied": hits, "evidence_type": info["evidence_type"],
+                           "cadence": info["cadence"], "owner": info["owner"], "framework_count": len(hits)})
+            fully += len(hits) == len(target_frameworks)
+            by_owner[info["owner"]] = by_owner.get(info["owner"], 0) + 1
+    shared.sort(key=lambda x: (-x["framework_count"], x["control"]))
+    return {"target_frameworks": target_frameworks, "total_shared_controls": len(shared),
+            "fully_shared_controls_count": fully, "shared_controls": shared, "summary_by_owner": by_owner,
+            "next_actions": [f"Collect `{s['control']}` once ({s['evidence_type']}; {s['cadence']}) and tag it to {', '.join(s['frameworks_satisfied'])}"
+                             for s in shared[:3]]}
 
 
-def render_markdown(r: Report) -> str:
-    out = ["# Shared-Control Catalog", ""]
-    out.append(f"_Target frameworks: {', '.join(r.target_frameworks)}_")
-    out.append("")
-    out.append(f"- **Shared controls (across >=2 target frameworks)**: {r.total_shared_controls}")
-    out.append(f"- **Controls satisfying ALL target frameworks**: {r.fully_shared_controls_count}")
-    out.append("")
-    out.append("## Shared Controls (sorted by framework coverage)")
-    out.append("")
-    out.append("| Control | Frameworks Satisfied | Evidence | Cadence | Owner |")
-    out.append("|---------|----------------------|----------|---------|-------|")
-    for sc in r.shared_controls:
-        frameworks = ", ".join(sc.frameworks_satisfied)
-        out.append(f"| {sc.control} | {frameworks} | {sc.evidence_type[:60]} | {sc.cadence} | {sc.owner} |")
-    out.append("")
-    out.append("## Workload by Owner")
-    out.append("")
-    out.append("| Owner | Shared Controls |")
-    out.append("|-------|-----------------|")
-    for owner, count in sorted(r.summary_by_owner.items(), key=lambda x: -x[1]):
-        out.append(f"| {owner} | {count} |")
+def render_text(r: dict) -> str:
+    if not r["shared_controls"]:
+        return f"NO OVERLAP: the catalog has no control shared by two or more of {', '.join(r['target_frameworks'])}"
+    out = [f"FOUND {r['total_shared_controls']} shared controls ({r['fully_shared_controls_count']} cover all of {', '.join(r['target_frameworks'])})", "",
+           "# Shared-Control Catalog", "", "| Control | Frameworks satisfied | Evidence | Cadence | Owner |", "|---|---|---|---|---|"]
+    for sc in r["shared_controls"]:
+        out.append(f"| {sc['control']} | {', '.join(sc['frameworks_satisfied'])} | {sc['evidence_type']} | {sc['cadence']} | {sc['owner']} |")
+    out += ["", "## Workload by owner", "", "| Owner | Shared controls |", "|---|---|"]
+    for owner, n in sorted(r["summary_by_owner"].items(), key=lambda x: (-x[1], x[0])):
+        out.append(f"| {owner} | {n} |")
+    out += ["", "## Next actions", ""] + [f"{i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
     return "\n".join(out)
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="Find shared controls across compliance frameworks",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
-    )
-    p.add_argument("--frameworks", required=True, help="Comma-separated framework codes (SOC2, ISO27001, NIST_CSF, GDPR, HIPAA, PCI_DSS, DORA, NIS2)")
-    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
-    p.add_argument("--output", help="Output file path")
-    return p.parse_args()
-
-
 def main() -> int:
-    args = parse_args()
-    frameworks = [f.strip() for f in args.frameworks.split(",")]
-    r = find_shared_controls(frameworks)
-    if args.format == "json":
-        out = json.dumps(asdict(r), indent=2)
-    else:
-        out = render_markdown(r)
+    ap = argparse.ArgumentParser(description="Find shared controls across compliance frameworks",
+                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
+    ap.add_argument("--frameworks", required=True, help="Comma-separated, two or more of: " + ", ".join(catalog_frameworks()))
+    ap.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    ap.add_argument("--output", help="Write output to this file")
+    args = ap.parse_args()
+    fws = list(dict.fromkeys(f.strip() for f in args.frameworks.split(",") if f.strip()))
+    known = catalog_frameworks()
+    unknown = [f for f in fws if f not in known]
+    if unknown or len(fws) < 2:
+        why = f"unknown framework {', '.join(unknown)}" if unknown else "give at least two frameworks"
+        print(f"error: {why}; known: {', '.join(known)}", file=sys.stderr)
+        return 2
+    r = find_shared_controls(fws)
+    out = json.dumps(r, indent=2) if (args.format == "json" or args.json) else render_text(r)
     if args.output:
-        from pathlib import Path
-        Path(args.output).write_text(out)
+        try:
+            Path(args.output).write_text(out)
+        except OSError as e:
+            print(f"error: cannot write {args.output}: {e}", file=sys.stderr)
+            return 2
         print(f"wrote {args.output}", file=sys.stderr)
     else:
         print(out)
-    return 0
+    return 0 if r["shared_controls"] else 1
 
 
 if __name__ == "__main__":

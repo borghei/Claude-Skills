@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Devops Workflow Engineer - Claude Skills</title>
-  <meta name="description" content="Generate and optimize GitHub Actions CI/CD workflows. Use when designing workflows, planning multi-environment deployments, optimizing pipeline cost and runtime, or implementing blue-green, canary, or">
+  <meta name="description" content="Generate GitHub Actions workflows, audit existing workflow files, and plan blue-green, canary or rolling rollouts. Use when you must write a CI/CD workflow, check a .github/workflows file for missing ">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/devops-workflow-engineer.html">
   <meta property="og:title" content="Devops Workflow Engineer - Claude Skills">
-  <meta property="og:description" content="Generate and optimize GitHub Actions CI/CD workflows. Use when designing workflows, planning multi-environment deployments, optimizing pipeline cost and runtime, or implementing blue-green, canary, or">
+  <meta property="og:description" content="Generate GitHub Actions workflows, audit existing workflow files, and plan blue-green, canary or rolling rollouts. Use when you must write a CI/CD workflow, check a .github/workflows file for missing ">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/devops-workflow-engineer.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Devops Workflow Engineer", "description": "Generate and optimize GitHub Actions CI/CD workflows. Use when designing workflows, planning multi-environment deployments, optimizing pipeline cost and runtime, or implementing blue-green, canary, or rolling deployment strategies.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/devops-workflow-engineer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Devops Workflow Engineer", "description": "Generate GitHub Actions workflows, audit existing workflow files, and plan blue-green, canary or rolling rollouts. Use when you must write a CI/CD workflow, check a .github/workflows file for missing timeouts, caching, permissions or hard-coded secrets, or produce a multi-environment deployment plan with health checks and rollback steps.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/devops-workflow-engineer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Devops Workflow Engineer</h1>
-    <p class="page-subtitle">Generate and optimize GitHub Actions CI/CD workflows. Use when designing workflows, planning multi-environment deployments, optimizing pipeline cost and runtime, or implementing blue-green, canary, or rolling deployment strategies.</p>
+    <p class="page-subtitle">Generate GitHub Actions workflows, audit existing workflow files, and plan blue-green, canary or rolling rollouts. Use when you must write a CI/CD workflow, check a .github/workflows file for missing timeouts, caching, permissions or hard-coded secrets, or produce a multi-environment deployment plan with health checks and rollback steps.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.2.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">github-actions</span><span class="tag">ci-cd</span><span class="tag">deployment</span><span class="tag">workflows</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Devops Workflow Engineer (Engineering domain).
 
-Generate and optimize GitHub Actions CI/CD workflows. Use when designing workflows, planning multi-environment deployments, optimizing pipeline cost and runtime, or implementing blue-green, canary, or rolling deployment strategies.
+Generate GitHub Actions workflows, audit existing workflow files, and plan blue-green, canary or rolling rollouts. Use when you must write a CI/CD workflow, check a .github/workflows file for missing timeouts, caching, permissions or hard-coded secrets, or produce a multi-environment deployment plan with health checks and rollback steps.
 
 Generate GitHub Actions workflow YAML, analyze existing pipelines for optimization opportunities, and create deployment plans with strategy selection, health checks, and rollback procedures. - **CI pipeline design** — fail-fast job ordering (lint → unit → build → integration → security) with matrix 
 
@@ -418,7 +420,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Devops Workflow Engineer (Engineering domain).
 
-Generate and optimize GitHub Actions CI/CD workflows. Use when designing workflows, planning multi-environment deployments, optimizing pipeline cost and runtime, or implementing blue-green, canary, or rolling deployment strategies.
+Generate GitHub Actions workflows, audit existing workflow files, and plan blue-green, canary or rolling rollouts. Use when you must write a CI/CD workflow, check a .github/workflows file for missing timeouts, caching, permissions or hard-coded secrets, or produce a multi-environment deployment plan with health checks and rollback steps.
 
 Generate GitHub Actions workflow YAML, analyze existing pipelines for optimization opportunities, and create deployment plans with strategy selection, health checks, and rollback procedures. - **CI pipeline design** — fail-fast job ordering (lint → unit → build → integration → security) with matrix 
 
@@ -495,19 +497,47 @@ Ask about the two or three inputs that matter most for this request, not the who
 python3 scripts/workflow_generator.py --type ci --language python --test-framework pytest
 python3 scripts/workflow_generator.py --type ci --language node --no-tests --branches main
 python3 scripts/pipeline_analyzer.py assets/sample_flawed_workflow.yml       # hard-coded key, v2 actions, no timeouts (exit 1)
-python3 scripts/pipeline_analyzer.py assets/ci-template.yml                  # info only (exit 0)
+python3 scripts/pipeline_analyzer.py assets/sample_generated_ci.yml          # info only (exit 0)
 python3 scripts/deployment_planner.py --type webapp --environments dev,staging,prod --strategy canary
 ```
 
+Real output of the flawed-workflow command (excerpt):
+
+```
+  [CRITICAL] Possible hardcoded secret
+    Category: security
+    Found (line 9): api_key: &quot;fake****&quot;
+    Recommendation: Use GitHub Secrets (${{ secrets.SECRET_NAME }}) instead of hardcoded values.
+  ...
+  Next actions (highest impact first):
+    1. Possible hardcoded secret: Use GitHub Secrets (${{ secrets.SECRET_NAME }}) instead of hardcoded values.
+    2. No concurrency group: Add: concurrency: group: ${{ github.workflow }}-${{ github.ref }} ...
+    3. No timeout on job &#x27;build&#x27;: Add &#x27;timeout-minutes: 15&#x27; (or appropriate limit) to the &#x27;build&#x27; job.
+
+  FIX 8 issues (1 critical, 7 warning)
+```
+
+## Exit Codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `pipeline_analyzer.py` | no critical or warning finding (info only) | at least one critical or warning finding | path missing, not .yml/.yaml, unreadable, or not a workflow (no top-level `on:` and `jobs:`) |
+| `deployment_planner.py` | plan written | not used | invalid or duplicate environment name, strategy that does not fit the project type |
+| `workflow_generator.py` | workflow written | not used | unsupported language, test framework or deploy target, invalid `--branches` |
+
+Every error is one line on stderr, never a traceback. Samples with their expected exit codes are declared in `assets/contract.json` (`python3 scripts/skill_contract_check.py --skill engineering/devops-workflow-engineer` from the repo root).
+
 ## Tools Overview
 
-| Tool | What it does | Key flags | Exit codes |
-|------|--------------|-----------|------------|
-| `workflow_generator.py` | GitHub Actions YAML for ci, cd, release, security-scan, docs-check in python, node, go or rust; CD targets kubernetes, docker compose, ECS, static | `--type`, `--language`, `--test-framework`, `--deploy-target`, `--branches`, `--no-tests`, `--format yaml|json` | 0, 2 bad input |
-| `pipeline_analyzer.py` | Missing caching/timeouts/permissions, serial chains, outdated actions, possible hard-coded secrets, oversized runners, cost estimate | `&lt;file-or-dir&gt;`, `--format json|text` | 0 no critical finding, 1 critical finding, 2 bad path |
-| `deployment_planner.py` | Strategy, stages, health checks and rollback per environment | `--type`, `--environments`, `--strategy`, `--format` | 0, 2 bad input |
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `workflow_generator.py` | GitHub Actions YAML for ci, cd, release, security-scan, docs-check in python, node, go or rust; CD targets kubernetes, docker-compose, aws-ecs, static | `--type`, `--language`, `--test-framework`, `--deploy-target`, `--branches`, `--no-tests`, `--format yaml\|json`, `--output` |
+| `pipeline_analyzer.py` | Quotes the offending line for each finding: missing caching/timeouts/permissions, serial chains, outdated actions, possible hard-coded secrets (value masked), plus a heuristic cost estimate | `&lt;file-or-dir&gt;`, `--format text\|json` (`--json` alias), `--output` |
+| `deployment_planner.py` | Strategy phases, environment matrix, health checks and rollback steps. Replicas, retention, endpoints and rollback thresholds are template defaults (heuristics); custom environments show `not set` instead of invented values | `--type`, `--environments`, `--strategy`, `--format text\|json`, `--output` |
 
-Generated versions as of November 2026: Python 3.11-3.15 (default 3.14), Node 22, 24 and 26 LTS (default 24), Go `oldstable`/`stable` aliases, Rust `stable`/`beta`; GitHub actions `checkout@v7`, `setup-python@v7`, `setup-node@v7`, `setup-go@v7`, `cache@v6`, `upload-artifact@v7`, `download-artifact@v8`. Check them against current support schedules and releases before relying on them.
+The analyzer&#x27;s savings percentages and cost figures are internal heuristics (step count x 1.5 min, or 50% of `timeout-minutes`; per-minute list prices from GitHub&#x27;s published 2023 table). They rank work; they are not measurements.
+
+Generated versions as of November 2026: Python 3.11-3.15 (default 3.14), Node 22, 24 and 26 LTS (default 24), Go `oldstable`/`stable` aliases, Rust `stable`/`beta`; GitHub actions `checkout@v7`, `setup-python@v7`, `setup-node@v7`, `setup-go@v7`, `cache@v6`, `upload-artifact@v7`, `download-artifact@v8`. Action versions were checked against each repository&#x27;s latest GitHub release on 2026-12-03 (`gh api repos/actions/&lt;name&gt;/releases/latest`); runtime versions come from the vendors&#x27; support schedules. Re-check both before relying on them.
 
 ## Anti-Patterns
 
@@ -526,7 +556,7 @@ Generated versions as of November 2026: Python 3.11-3.15 (default 3.14), Node 22
 ## Files
 
 - `scripts/workflow_generator.py`, `scripts/pipeline_analyzer.py`, `scripts/deployment_planner.py` — the tools above.
-- `assets/ci-template.yml`, `assets/cd-template.yml` — reference workflows; `assets/sample_flawed_workflow.yml` — analyzer demo with a fake placeholder key.
+- `assets/ci-template.yml`, `assets/cd-template.yml` — reference workflows; `assets/sample_generated_ci.yml` (sound, exit 0), `assets/sample_flawed_workflow.yml` (flawed, exit 1, fake placeholder key), `assets/malformed_workflow.yml` (exit 2); `assets/contract.json` — declared runs.
 
 ## Reference Documentation
 
@@ -555,7 +585,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 **Important Caveats:**
 - Generated workflows are templates. Secrets, environment names, deploy commands and action versions need review before the workflow runs.
 - The analyzer parses YAML with a minimal built-in parser and pattern checks. Complex anchors, expressions and reusable-workflow calls can be misread, and it does not run the workflow.
-- Runner cost estimates use a fixed per-minute table for GitHub-hosted runners. GitHub pricing and runner images change, so treat the numbers as rough.
+- Runner cost estimates are heuristics using a fixed per-minute table for GitHub-hosted runners (2023 list prices). Pricing changes, so treat the numbers as rough.
 - Action versions and deprecations go stale quickly. Check pinned actions against their current releases.
 
 ## Integration Points
@@ -594,7 +624,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Devops Workflow Engineer&quot;**
-   - Description: &quot;Generate and optimize GitHub Actions CI/CD workflows. Use when designing workflows, planning multi-environment deployments, optimizing pipeline cost and runtime, or implementing blue-green, canary, or rolling deployment strategies.&quot;
+   - Description: &quot;Generate GitHub Actions workflows, audit existing workflow files, and plan blue-green, canary or rolling rollouts. Use when you must write a CI/CD workflow, check a .github/workflows file for missing timeouts, caching, permissions or hard-coded secrets, or produce a multi-environment deployment plan with health checks and rollback steps.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -661,19 +691,47 @@ Ask about the two or three inputs that matter most for this request, not the who
 python3 scripts/workflow_generator.py --type ci --language python --test-framework pytest
 python3 scripts/workflow_generator.py --type ci --language node --no-tests --branches main
 python3 scripts/pipeline_analyzer.py assets/sample_flawed_workflow.yml       # hard-coded key, v2 actions, no timeouts (exit 1)
-python3 scripts/pipeline_analyzer.py assets/ci-template.yml                  # info only (exit 0)
+python3 scripts/pipeline_analyzer.py assets/sample_generated_ci.yml          # info only (exit 0)
 python3 scripts/deployment_planner.py --type webapp --environments dev,staging,prod --strategy canary
 ```
 
+Real output of the flawed-workflow command (excerpt):
+
+```
+  [CRITICAL] Possible hardcoded secret
+    Category: security
+    Found (line 9): api_key: &quot;fake****&quot;
+    Recommendation: Use GitHub Secrets (${{ secrets.SECRET_NAME }}) instead of hardcoded values.
+  ...
+  Next actions (highest impact first):
+    1. Possible hardcoded secret: Use GitHub Secrets (${{ secrets.SECRET_NAME }}) instead of hardcoded values.
+    2. No concurrency group: Add: concurrency: group: ${{ github.workflow }}-${{ github.ref }} ...
+    3. No timeout on job &#x27;build&#x27;: Add &#x27;timeout-minutes: 15&#x27; (or appropriate limit) to the &#x27;build&#x27; job.
+
+  FIX 8 issues (1 critical, 7 warning)
+```
+
+## Exit Codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `pipeline_analyzer.py` | no critical or warning finding (info only) | at least one critical or warning finding | path missing, not .yml/.yaml, unreadable, or not a workflow (no top-level `on:` and `jobs:`) |
+| `deployment_planner.py` | plan written | not used | invalid or duplicate environment name, strategy that does not fit the project type |
+| `workflow_generator.py` | workflow written | not used | unsupported language, test framework or deploy target, invalid `--branches` |
+
+Every error is one line on stderr, never a traceback. Samples with their expected exit codes are declared in `assets/contract.json` (`python3 scripts/skill_contract_check.py --skill engineering/devops-workflow-engineer` from the repo root).
+
 ## Tools Overview
 
-| Tool | What it does | Key flags | Exit codes |
-|------|--------------|-----------|------------|
-| `workflow_generator.py` | GitHub Actions YAML for ci, cd, release, security-scan, docs-check in python, node, go or rust; CD targets kubernetes, docker compose, ECS, static | `--type`, `--language`, `--test-framework`, `--deploy-target`, `--branches`, `--no-tests`, `--format yaml|json` | 0, 2 bad input |
-| `pipeline_analyzer.py` | Missing caching/timeouts/permissions, serial chains, outdated actions, possible hard-coded secrets, oversized runners, cost estimate | `&lt;file-or-dir&gt;`, `--format json|text` | 0 no critical finding, 1 critical finding, 2 bad path |
-| `deployment_planner.py` | Strategy, stages, health checks and rollback per environment | `--type`, `--environments`, `--strategy`, `--format` | 0, 2 bad input |
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `workflow_generator.py` | GitHub Actions YAML for ci, cd, release, security-scan, docs-check in python, node, go or rust; CD targets kubernetes, docker-compose, aws-ecs, static | `--type`, `--language`, `--test-framework`, `--deploy-target`, `--branches`, `--no-tests`, `--format yaml\|json`, `--output` |
+| `pipeline_analyzer.py` | Quotes the offending line for each finding: missing caching/timeouts/permissions, serial chains, outdated actions, possible hard-coded secrets (value masked), plus a heuristic cost estimate | `&lt;file-or-dir&gt;`, `--format text\|json` (`--json` alias), `--output` |
+| `deployment_planner.py` | Strategy phases, environment matrix, health checks and rollback steps. Replicas, retention, endpoints and rollback thresholds are template defaults (heuristics); custom environments show `not set` instead of invented values | `--type`, `--environments`, `--strategy`, `--format text\|json`, `--output` |
 
-Generated versions as of November 2026: Python 3.11-3.15 (default 3.14), Node 22, 24 and 26 LTS (default 24), Go `oldstable`/`stable` aliases, Rust `stable`/`beta`; GitHub actions `checkout@v7`, `setup-python@v7`, `setup-node@v7`, `setup-go@v7`, `cache@v6`, `upload-artifact@v7`, `download-artifact@v8`. Check them against current support schedules and releases before relying on them.
+The analyzer&#x27;s savings percentages and cost figures are internal heuristics (step count x 1.5 min, or 50% of `timeout-minutes`; per-minute list prices from GitHub&#x27;s published 2023 table). They rank work; they are not measurements.
+
+Generated versions as of November 2026: Python 3.11-3.15 (default 3.14), Node 22, 24 and 26 LTS (default 24), Go `oldstable`/`stable` aliases, Rust `stable`/`beta`; GitHub actions `checkout@v7`, `setup-python@v7`, `setup-node@v7`, `setup-go@v7`, `cache@v6`, `upload-artifact@v7`, `download-artifact@v8`. Action versions were checked against each repository&#x27;s latest GitHub release on 2026-12-03 (`gh api repos/actions/&lt;name&gt;/releases/latest`); runtime versions come from the vendors&#x27; support schedules. Re-check both before relying on them.
 
 ## Anti-Patterns
 
@@ -692,7 +750,7 @@ Generated versions as of November 2026: Python 3.11-3.15 (default 3.14), Node 22
 ## Files
 
 - `scripts/workflow_generator.py`, `scripts/pipeline_analyzer.py`, `scripts/deployment_planner.py` — the tools above.
-- `assets/ci-template.yml`, `assets/cd-template.yml` — reference workflows; `assets/sample_flawed_workflow.yml` — analyzer demo with a fake placeholder key.
+- `assets/ci-template.yml`, `assets/cd-template.yml` — reference workflows; `assets/sample_generated_ci.yml` (sound, exit 0), `assets/sample_flawed_workflow.yml` (flawed, exit 1, fake placeholder key), `assets/malformed_workflow.yml` (exit 2); `assets/contract.json` — declared runs.
 
 ## Reference Documentation
 
@@ -721,7 +779,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 **Important Caveats:**
 - Generated workflows are templates. Secrets, environment names, deploy commands and action versions need review before the workflow runs.
 - The analyzer parses YAML with a minimal built-in parser and pattern checks. Complex anchors, expressions and reusable-workflow calls can be misread, and it does not run the workflow.
-- Runner cost estimates use a fixed per-minute table for GitHub-hosted runners. GitHub pricing and runner images change, so treat the numbers as rough.
+- Runner cost estimates are heuristics using a fixed per-minute table for GitHub-hosted runners (2023 list prices). Pricing changes, so treat the numbers as rough.
 - Action versions and deprecations go stale quickly. Check pinned actions against their current releases.
 
 ## Integration Points
@@ -760,7 +818,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Devops Workflow Engineer&quot;**
-   - Description: &quot;Generate and optimize GitHub Actions CI/CD workflows. Use when designing workflows, planning multi-environment deployments, optimizing pipeline cost and runtime, or implementing blue-green, canary, or rolling deployment strategies.&quot;
+   - Description: &quot;Generate GitHub Actions workflows, audit existing workflow files, and plan blue-green, canary or rolling rollouts. Use when you must write a CI/CD workflow, check a .github/workflows file for missing timeouts, caching, permissions or hard-coded secrets, or produce a multi-environment deployment plan with health checks and rollback steps.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -823,10 +881,25 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
   <h2>Quick Start</h2><pre><code>python3 scripts/workflow_generator.py --type ci --language python --test-framework pytest
 python3 scripts/workflow_generator.py --type ci --language node --no-tests --branches main
 python3 scripts/pipeline_analyzer.py assets/sample_flawed_workflow.yml       # hard-coded key, v2 actions, no timeouts (exit 1)
-python3 scripts/pipeline_analyzer.py assets/ci-template.yml                  # info only (exit 0)
+python3 scripts/pipeline_analyzer.py assets/sample_generated_ci.yml          # info only (exit 0)
 python3 scripts/deployment_planner.py --type webapp --environments dev,staging,prod --strategy canary
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+
+Real output of the flawed-workflow command (excerpt):
+
+<pre><code>  [CRITICAL] Possible hardcoded secret
+    Category: security
+    Found (line 9): api_key: &quot;fake****&quot;
+    Recommendation: Use GitHub Secrets (${{ secrets.SECRET_NAME }}) instead of hardcoded values.
+  ...
+  Next actions (highest impact first):
+    1. Possible hardcoded secret: Use GitHub Secrets (${{ secrets.SECRET_NAME }}) instead of hardcoded values.
+    2. No concurrency group: Add: concurrency: group: ${{ github.workflow }}-${{ github.ref }} ...
+    3. No timeout on job &#x27;build&#x27;: Add &#x27;timeout-minutes: 15&#x27; (or appropriate limit) to the &#x27;build&#x27; job.
+
+  FIX 8 issues (1 critical, 7 warning)
+</code></pre>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/devops-workflow-engineer/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

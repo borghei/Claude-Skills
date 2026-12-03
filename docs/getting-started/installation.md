@@ -13,7 +13,7 @@ git clone https://github.com/borghei/Claude-Skills.git
 cd Claude-Skills
 ```
 
-This gives you all 403 skills, 973 tools, and 76 agents in one checkout.
+This gives you all 403 skills, 1,044 tools, and 16 agents in one checkout.
 
 ## Option B: Skill Installer CLI
 
@@ -21,13 +21,13 @@ The built-in installer copies individual skills into your project and configures
 
 ```bash
 # Install a single skill for Claude Code
-python scripts/skill-installer.py install senior-fullstack --agent claude
+python3 scripts/skill-installer.py install senior-fullstack --agent claude
 
 # Install for Cursor
-python scripts/skill-installer.py install senior-fullstack --agent cursor
+python3 scripts/skill-installer.py install senior-fullstack --agent cursor
 
 # List available skills
-python scripts/skill-installer.py list
+python3 scripts/skill-installer.py list
 ```
 
 The installer:
@@ -72,7 +72,7 @@ To keep skills current, add a git submodule or use the installer's update comman
 git submodule add https://github.com/borghei/Claude-Skills.git skills
 
 # Installer update
-python scripts/skill-installer.py update senior-fullstack
+python3 scripts/skill-installer.py update senior-fullstack
 ```
 
 ## Verifying Installation
@@ -84,7 +84,7 @@ After installing, verify the skill is accessible:
 cat .claude/skills/senior-fullstack/SKILL.md | head -5
 
 # Run a tool from the installed skill
-python .claude/skills/senior-fullstack/scripts/code_quality_analyzer.py .
+python3 .claude/skills/senior-fullstack/scripts/code_quality_analyzer.py .
 ```
 
 See [INSTALLATION.md](https://github.com/borghei/Claude-Skills/blob/main/INSTALLATION.md) in the repo for the full installation reference.

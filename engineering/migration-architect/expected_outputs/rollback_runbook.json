@@ -1,7 +1,7 @@
 {
-  "runbook_id": "rb_921c0bca",
+  "runbook_id": "rb_2b9d11f7",
   "migration_id": "23a52ed1507f",
-  "created_at": "2026-02-16T13:47:31.108500",
+  "created_at": "2026-12-03T02:11:58.981206",
   "rollback_phases": [
     {
       "phase_name": "rollback_cleanup",
@@ -16,20 +16,31 @@
       ],
       "steps": [
         {
+          "step_id": "rb_task_0_01",
+          "name": "Reverse: Complete cleanup activities",
+          "description": "Undo the plan task 'Complete cleanup activities' from phase cleanup",
+          "script_type": "manual",
+          "script_content": "-- Reverse plan task: Complete cleanup activities",
+          "estimated_duration_minutes": 10,
+          "dependencies": [],
+          "validation_commands": [],
+          "success_criteria": [
+            "Effects of 'Complete cleanup activities' removed"
+          ],
+          "failure_escalation": "Escalate to the technical lead",
+          "rollback_order": 51
+        },
+        {
           "step_id": "rb_validate_0_final",
           "name": "Validate rollback completion",
           "description": "Comprehensive validation that cleanup rollback completed successfully",
           "script_type": "manual",
           "script_content": "Execute validation checklist for this phase",
           "estimated_duration_minutes": 10,
-          "dependencies": [],
-          "validation_commands": [
-            "SELECT COUNT(*) FROM {table_name};",
-            "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = '{table_name}';",
-            "SELECT COUNT(*) FROM information_schema.columns WHERE table_name = '{table_name}' AND column_name = '{column_name}';",
-            "SELECT COUNT(DISTINCT {primary_key}) FROM {table_name};",
-            "SELECT MAX({timestamp_column}) FROM {table_name};"
+          "dependencies": [
+            "rb_task_0_01"
           ],
+          "validation_commands": [],
           "success_criteria": [
             "cleanup fully rolled back",
             "All validation checks pass"
@@ -43,9 +54,7 @@
         "System health checks passing",
         "No critical errors in logs",
         "Key metrics within acceptable ranges",
-        "Validation command passed: SELECT COUNT(*) FROM {table_name};...",
-        "Validation command passed: SELECT COUNT(*) FROM information_schema.tables WHE...",
-        "Validation command passed: SELECT COUNT(*) FROM information_schema.columns WH..."
+        "Plan criterion for cleanup still holds: Cleanup phase completed successfully"
       ],
       "communication_requirements": [
         "Notify incident commander of phase start/completion",
@@ -68,20 +77,31 @@
       ],
       "steps": [
         {
+          "step_id": "rb_task_1_01",
+          "name": "Reverse: Complete contract activities",
+          "description": "Undo the plan task 'Complete contract activities' from phase contract",
+          "script_type": "manual",
+          "script_content": "-- Reverse plan task: Complete contract activities",
+          "estimated_duration_minutes": 10,
+          "dependencies": [],
+          "validation_commands": [],
+          "success_criteria": [
+            "Effects of 'Complete contract activities' removed"
+          ],
+          "failure_escalation": "Escalate to the technical lead",
+          "rollback_order": 51
+        },
+        {
           "step_id": "rb_validate_1_final",
           "name": "Validate rollback completion",
           "description": "Comprehensive validation that contract rollback completed successfully",
           "script_type": "manual",
           "script_content": "Execute validation checklist for this phase",
           "estimated_duration_minutes": 10,
-          "dependencies": [],
-          "validation_commands": [
-            "SELECT COUNT(*) FROM {table_name};",
-            "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = '{table_name}';",
-            "SELECT COUNT(*) FROM information_schema.columns WHERE table_name = '{table_name}' AND column_name = '{column_name}';",
-            "SELECT COUNT(DISTINCT {primary_key}) FROM {table_name};",
-            "SELECT MAX({timestamp_column}) FROM {table_name};"
+          "dependencies": [
+            "rb_task_1_01"
           ],
+          "validation_commands": [],
           "success_criteria": [
             "contract fully rolled back",
             "All validation checks pass"
@@ -95,9 +115,7 @@
         "System health checks passing",
         "No critical errors in logs",
         "Key metrics within acceptable ranges",
-        "Validation command passed: SELECT COUNT(*) FROM {table_name};...",
-        "Validation command passed: SELECT COUNT(*) FROM information_schema.tables WHE...",
-        "Validation command passed: SELECT COUNT(*) FROM information_schema.columns WH..."
+        "Plan criterion for contract still holds: Contract phase completed successfully"
       ],
       "communication_requirements": [
         "Notify incident commander of phase start/completion",
@@ -120,20 +138,70 @@
       ],
       "steps": [
         {
+          "step_id": "rb_data_2_01",
+          "name": "Stop data migration processes",
+          "description": "Halt all ongoing data migration processes",
+          "script_type": "sql",
+          "script_content": "-- Stop migration processes\nSELECT pg_cancel_backend(pid) FROM pg_stat_activity WHERE query LIKE '%migration%';",
+          "estimated_duration_minutes": 5,
+          "dependencies": [],
+          "validation_commands": [
+            "SELECT COUNT(*) FROM pg_stat_activity WHERE query LIKE '%migration%';"
+          ],
+          "success_criteria": [
+            "No active migration processes"
+          ],
+          "failure_escalation": "Contact DBA immediately",
+          "rollback_order": 1
+        },
+        {
+          "step_id": "rb_data_2_02",
+          "name": "Restore from backup",
+          "description": "Restore database from pre-migration backup",
+          "script_type": "bash",
+          "script_content": "pg_restore -d {database_name} -c {backup_file}",
+          "estimated_duration_minutes": 30,
+          "dependencies": [
+            "rb_data_2_01"
+          ],
+          "validation_commands": [
+            "SELECT COUNT(*) FROM information_schema.tables;"
+          ],
+          "success_criteria": [
+            "Database restored successfully",
+            "All expected tables present"
+          ],
+          "failure_escalation": "Escalate to senior DBA and infrastructure team",
+          "rollback_order": 2
+        },
+        {
+          "step_id": "rb_task_2_01",
+          "name": "Reverse: Complete migrate activities",
+          "description": "Undo the plan task 'Complete migrate activities' from phase migrate",
+          "script_type": "manual",
+          "script_content": "-- Reverse plan task: Complete migrate activities",
+          "estimated_duration_minutes": 10,
+          "dependencies": [],
+          "validation_commands": [],
+          "success_criteria": [
+            "Effects of 'Complete migrate activities' removed"
+          ],
+          "failure_escalation": "Escalate to the technical lead",
+          "rollback_order": 51
+        },
+        {
           "step_id": "rb_validate_2_final",
           "name": "Validate rollback completion",
           "description": "Comprehensive validation that migrate rollback completed successfully",
           "script_type": "manual",
           "script_content": "Execute validation checklist for this phase",
           "estimated_duration_minutes": 10,
-          "dependencies": [],
-          "validation_commands": [
-            "SELECT COUNT(*) FROM {table_name};",
-            "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = '{table_name}';",
-            "SELECT COUNT(*) FROM information_schema.columns WHERE table_name = '{table_name}' AND column_name = '{column_name}';",
-            "SELECT COUNT(DISTINCT {primary_key}) FROM {table_name};",
-            "SELECT MAX({timestamp_column}) FROM {table_name};"
+          "dependencies": [
+            "rb_data_2_01",
+            "rb_data_2_02",
+            "rb_task_2_01"
           ],
+          "validation_commands": [],
           "success_criteria": [
             "migrate fully rolled back",
             "All validation checks pass"
@@ -147,9 +215,7 @@
         "System health checks passing",
         "No critical errors in logs",
         "Key metrics within acceptable ranges",
-        "Validation command passed: SELECT COUNT(*) FROM {table_name};...",
-        "Validation command passed: SELECT COUNT(*) FROM information_schema.tables WHE...",
-        "Validation command passed: SELECT COUNT(*) FROM information_schema.columns WH..."
+        "Plan criterion for migrate still holds: Migrate phase completed successfully"
       ],
       "communication_requirements": [
         "Notify incident commander of phase start/completion",
@@ -172,20 +238,31 @@
       ],
       "steps": [
         {
+          "step_id": "rb_task_3_01",
+          "name": "Reverse: Complete expand activities",
+          "description": "Undo the plan task 'Complete expand activities' from phase expand",
+          "script_type": "manual",
+          "script_content": "-- Reverse plan task: Complete expand activities",
+          "estimated_duration_minutes": 10,
+          "dependencies": [],
+          "validation_commands": [],
+          "success_criteria": [
+            "Effects of 'Complete expand activities' removed"
+          ],
+          "failure_escalation": "Escalate to the technical lead",
+          "rollback_order": 51
+        },
+        {
           "step_id": "rb_validate_3_final",
           "name": "Validate rollback completion",
           "description": "Comprehensive validation that expand rollback completed successfully",
           "script_type": "manual",
           "script_content": "Execute validation checklist for this phase",
           "estimated_duration_minutes": 10,
-          "dependencies": [],
-          "validation_commands": [
-            "SELECT COUNT(*) FROM {table_name};",
-            "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = '{table_name}';",
-            "SELECT COUNT(*) FROM information_schema.columns WHERE table_name = '{table_name}' AND column_name = '{column_name}';",
-            "SELECT COUNT(DISTINCT {primary_key}) FROM {table_name};",
-            "SELECT MAX({timestamp_column}) FROM {table_name};"
+          "dependencies": [
+            "rb_task_3_01"
           ],
+          "validation_commands": [],
           "success_criteria": [
             "expand fully rolled back",
             "All validation checks pass"
@@ -199,9 +276,7 @@
         "System health checks passing",
         "No critical errors in logs",
         "Key metrics within acceptable ranges",
-        "Validation command passed: SELECT COUNT(*) FROM {table_name};...",
-        "Validation command passed: SELECT COUNT(*) FROM information_schema.tables WHE...",
-        "Validation command passed: SELECT COUNT(*) FROM information_schema.columns WH..."
+        "Plan criterion for expand still holds: Expand phase completed successfully"
       ],
       "communication_requirements": [
         "Notify incident commander of phase start/completion",
@@ -241,6 +316,81 @@
           "rollback_order": 1
         },
         {
+          "step_id": "rb_task_4_01",
+          "name": "Reverse: Validate prerequisites",
+          "description": "Undo the plan task 'Validate prerequisites' from phase preparation",
+          "script_type": "manual",
+          "script_content": "-- Reverse plan task: Validate prerequisites",
+          "estimated_duration_minutes": 10,
+          "dependencies": [],
+          "validation_commands": [],
+          "success_criteria": [
+            "Effects of 'Validate prerequisites' removed"
+          ],
+          "failure_escalation": "Escalate to the technical lead",
+          "rollback_order": 51
+        },
+        {
+          "step_id": "rb_task_4_02",
+          "name": "Reverse: Communicate migration timeline",
+          "description": "Undo the plan task 'Communicate migration timeline' from phase preparation",
+          "script_type": "manual",
+          "script_content": "-- Reverse plan task: Communicate migration timeline",
+          "estimated_duration_minutes": 10,
+          "dependencies": [],
+          "validation_commands": [],
+          "success_criteria": [
+            "Effects of 'Communicate migration timeline' removed"
+          ],
+          "failure_escalation": "Escalate to the technical lead",
+          "rollback_order": 52
+        },
+        {
+          "step_id": "rb_task_4_03",
+          "name": "Reverse: Prepare rollback procedures",
+          "description": "Undo the plan task 'Prepare rollback procedures' from phase preparation",
+          "script_type": "manual",
+          "script_content": "-- Reverse plan task: Prepare rollback procedures",
+          "estimated_duration_minutes": 10,
+          "dependencies": [],
+          "validation_commands": [],
+          "success_criteria": [
+            "Effects of 'Prepare rollback procedures' removed"
+          ],
+          "failure_escalation": "Escalate to the technical lead",
+          "rollback_order": 53
+        },
+        {
+          "step_id": "rb_task_4_04",
+          "name": "Reverse: Set up monitoring and alerting",
+          "description": "Undo the plan task 'Set up monitoring and alerting' from phase preparation",
+          "script_type": "manual",
+          "script_content": "-- Reverse plan task: Set up monitoring and alerting",
+          "estimated_duration_minutes": 10,
+          "dependencies": [],
+          "validation_commands": [],
+          "success_criteria": [
+            "Effects of 'Set up monitoring and alerting' removed"
+          ],
+          "failure_escalation": "Escalate to the technical lead",
+          "rollback_order": 54
+        },
+        {
+          "step_id": "rb_task_4_05",
+          "name": "Reverse: Backup source system",
+          "description": "Undo the plan task 'Backup source system' from phase preparation",
+          "script_type": "manual",
+          "script_content": "-- Reverse plan task: Backup source system",
+          "estimated_duration_minutes": 10,
+          "dependencies": [],
+          "validation_commands": [],
+          "success_criteria": [
+            "Effects of 'Backup source system' removed"
+          ],
+          "failure_escalation": "Escalate to the technical lead",
+          "rollback_order": 55
+        },
+        {
           "step_id": "rb_validate_4_final",
           "name": "Validate rollback completion",
           "description": "Comprehensive validation that preparation rollback completed successfully",
@@ -248,15 +398,14 @@
           "script_content": "Execute validation checklist for this phase",
           "estimated_duration_minutes": 10,
           "dependencies": [
-            "rb_schema_4_01"
+            "rb_schema_4_01",
+            "rb_task_4_01",
+            "rb_task_4_02",
+            "rb_task_4_03",
+            "rb_task_4_04",
+            "rb_task_4_05"
           ],
-          "validation_commands": [
-            "SELECT COUNT(*) FROM {table_name};",
-            "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = '{table_name}';",
-            "SELECT COUNT(*) FROM information_schema.columns WHERE table_name = '{table_name}' AND column_name = '{column_name}';",
-            "SELECT COUNT(DISTINCT {primary_key}) FROM {table_name};",
-            "SELECT MAX({timestamp_column}) FROM {table_name};"
-          ],
+          "validation_commands": [],
           "success_criteria": [
             "preparation fully rolled back",
             "All validation checks pass"
@@ -270,9 +419,10 @@
         "System health checks passing",
         "No critical errors in logs",
         "Key metrics within acceptable ranges",
-        "Validation command passed: SELECT COUNT(*) FROM {table_name};...",
-        "Validation command passed: SELECT COUNT(*) FROM information_schema.tables WHE...",
-        "Validation command passed: SELECT COUNT(*) FROM information_schema.columns WH..."
+        "Plan criterion for preparation still holds: All backups completed successfully",
+        "Plan criterion for preparation still holds: Monitoring systems operational",
+        "Plan criterion for preparation still holds: Team members briefed and ready",
+        "Plan criterion for preparation still holds: Rollback procedures tested"
       ],
       "communication_requirements": [
         "Notify incident commander of phase start/completion",
@@ -540,38 +690,38 @@
   "emergency_contacts": [
     {
       "role": "Incident Commander",
-      "name": "TBD - Assigned during migration",
-      "primary_phone": "+1-XXX-XXX-XXXX",
-      "email": "incident.commander@company.com",
-      "backup_contact": "backup.commander@company.com"
+      "name": "Example Person A",
+      "primary_phone": "+49 30 0000 0001",
+      "email": "ic@example.org",
+      "backup_contact": "ic-backup@example.org"
     },
     {
       "role": "Technical Lead",
-      "name": "TBD - Migration technical owner",
-      "primary_phone": "+1-XXX-XXX-XXXX",
-      "email": "tech.lead@company.com",
-      "backup_contact": "senior.engineer@company.com"
+      "name": "Example Person B",
+      "primary_phone": "",
+      "email": "tech@example.org",
+      "backup_contact": ""
     },
     {
       "role": "Business Owner",
-      "name": "TBD - Business stakeholder",
-      "primary_phone": "+1-XXX-XXX-XXXX",
-      "email": "business.owner@company.com",
-      "backup_contact": "product.manager@company.com"
+      "name": "Example Person C",
+      "primary_phone": "",
+      "email": "biz@example.org",
+      "backup_contact": ""
     },
     {
       "role": "On-Call Engineer",
-      "name": "Current on-call rotation",
-      "primary_phone": "+1-XXX-XXX-XXXX",
-      "email": "oncall@company.com",
-      "backup_contact": "backup.oncall@company.com"
+      "name": "Example Person D",
+      "primary_phone": "+49 30 0000 0004",
+      "email": "",
+      "backup_contact": ""
     },
     {
       "role": "Executive Escalation",
-      "name": "CTO/VP Engineering",
-      "primary_phone": "+1-XXX-XXX-XXXX",
-      "email": "cto@company.com",
-      "backup_contact": "vp.engineering@company.com"
+      "name": "Example Person E",
+      "primary_phone": "",
+      "email": "exec@example.org",
+      "backup_contact": ""
     }
   ]
 }

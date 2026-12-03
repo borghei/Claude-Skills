@@ -1,8 +1,10 @@
 ---
 name: account-executive
 description: >
-  Sales execution across pipeline, discovery, demos, negotiation, and closing.
-  Use when qualifying opportunities, running MEDDIC discovery, building account
+  Sales execution across pipeline, discovery, demos, negotiation, and closing, plus
+  three offline scripts that score deals (MEDDPICC/BANT), check pipeline coverage and
+  forecast gap, and find win-rate gaps in closed deals. Use when qualifying
+  opportunities, running MEDDIC discovery, auditing a CRM export, building account
   plans, handling objections, structuring proposals, or forecasting pipeline.
 license: MIT + Commons Clause
 metadata:
@@ -183,33 +185,74 @@ Opportunity: Acme Corp - Enterprise Platform
 
 ## Scripts
 
+All three read a CSV or JSON export (column names are case-insensitive), say how many rows they
+read and which they skipped, and never score a missing value as zero. Scores, bands, stage
+probabilities, aging limits and coverage targets are heuristic defaults, not published benchmarks;
+tune them to your own history.
+
 ```bash
-# Pipeline analyzer
-python scripts/pipeline_analyzer.py --data opportunities.csv
+# MEDDPICC (or --mode bant): one 0-5 rating per dimension column
+python3 scripts/deal_scorer.py assets/flawed_deals.csv --threshold 60
 
-# Pipeline coverage against a quarterly quota
-python scripts/pipeline_analyzer.py --data opportunities.csv --quota 2500000
+# Coverage, forecast gap, stale close dates, aging (quota is required; no default)
+python3 scripts/pipeline_analyzer.py assets/flawed_opportunities.csv --quota 1000000 --period mid --as-of 2026-03-01
 
-# Win/loss analyzer
-python scripts/win_loss_analyzer.py --data closed_deals.csv
-
-# Deal scorer (MEDDPICC or BANT)
-python scripts/deal_scorer.py --data deals.csv --mode meddpicc
+# Win-rate gaps by size, cycle, competitor, industry, source, plus loss reasons
+python3 scripts/win_loss_analyzer.py assets/sample_closed_deals.csv --min-deals 3
 ```
+
+Add `--format json` to any of them for machine-readable output (`--json` still works).
+`scripts/deal_io.py` is a shared helper, not a command.
+
+Real output (`deal_scorer.py assets/flawed_deals.csv`, excerpt):
+
+```
+MEDDPICC scorecard: 3 rows read, 1 scored, 2 incomplete. Bands and threshold are heuristics.
+
+Hooli Renewal  (stage Proposal, amount 75000)
+  score 30.0/100 Weak  BELOW threshold
+  fix economic_buyer: name the person who signs, then ask the champion for a meeting with them this week
+...
+Initech Expansion  (stage Demo, amount 40000)
+  INCOMPLETE - not scored
+    invalid decision_criteria: "x" (need a number 0-5)
+...
+FIX: 1 below 60, 2 incomplete of 3 deals
+```
+
+Input columns: `deal_scorer` needs `deal_name`, optional `stage`/`amount`, and the dimension columns
+(`metrics, economic_buyer, decision_criteria, decision_process, paper_process, identify_pain, champion,
+competition`, or `budget, authority, need, timeline` for BANT). `pipeline_analyzer` needs `stage`,
+`amount`; optional `close_date`, `stage_date`, `created_date`. `win_loss_analyzer` needs `outcome`
+(won/lost); optional `amount`, `cycle_days`, `competitor`, `industry`, `lead_source`, `loss_reason`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: every deal at/above threshold; no coverage, forecast or hygiene findings; no win-rate gap over 15 points |
+| 1 | Findings to act on (each is printed with a fix) |
+| 2 | Unusable input: missing/empty/unreadable file, wrong type, no recognised columns, bad option (one-line `ERROR:` on stderr) |
+
+Samples in `assets/` (`sample_*`, `balanced_*` exit 0; `flawed_*` and `sample_closed_deals.csv`
+exit 1; `malformed_*` exit 2) are declared in `assets/contract.json`. Check with
+`python3 scripts/skill_contract_check.py --skill sales-success/account-executive`.
 
 ## Troubleshooting
 
 | Problem | Root Cause | Resolution |
 |---------|-----------|------------|
-| Deals stalling at Discovery stage | Incomplete MEDDPICC qualification; missing Economic Buyer access | Re-qualify using the scorecard. If Economic Buyer is inaccessible, ask Champion for a warm introduction. Research shows early decision-maker involvement boosts win rates by 55%. |
+| Deals stalling at Discovery stage | Incomplete MEDDPICC qualification; missing Economic Buyer access | Re-qualify using the scorecard. If Economic Buyer is inaccessible, ask Champion for a warm introduction. |
 | Forecast accuracy below 70% | Over-reliance on rep gut feel; inconsistent stage definitions | Enforce stage entry/exit criteria. Require documented next steps with dates. Switch to weighted pipeline forecasting and validate commit deals weekly. |
-| Win rate declining quarter-over-quarter | Poor upfront qualification; 63% of losses happen before needs assessment | Raise minimum qualification score to 20/30 before advancing past Discovery. Implement mandatory MEDDPICC field updates at every stage gate. |
+| Win rate declining quarter-over-quarter | Poor upfront qualification; deals advance without Need or Budget confirmed | Raise minimum qualification score to 20/30 before advancing past Discovery. Implement mandatory MEDDPICC field updates at every stage gate. |
 | Champion goes dark mid-cycle | Single-threaded relationship; Champion may have changed roles or priorities | Multi-thread every deal with 3+ contacts. Reach out to other mapped stakeholders within 48 hours. Refresh the relationship map monthly. |
 | Discounting eroding margins | Negotiating on price before establishing value; skipping ROI justification | Always present ROI analysis before any pricing discussion. Use trade-based negotiation: never concede without a reciprocal commitment. |
 | Pipeline coverage drops below 3x | Insufficient prospecting activity; over-reliance on inbound | Dedicate 20% of weekly time to outbound prospecting. Set minimum weekly meeting targets. Review pipeline coverage every Monday. |
 | Deals lost to competitors | Weak competitive positioning; late discovery of competitive evaluation | Ask about competitive alternatives in first Discovery call. Prepare battle cards and landmine questions. Engage sales engineering early for technical differentiation. |
 
 ## Success Criteria
+
+Targets below are heuristics to calibrate against your own history, not published benchmarks.
 
 | Metric | Target | Measurement Method |
 |--------|--------|--------------------|

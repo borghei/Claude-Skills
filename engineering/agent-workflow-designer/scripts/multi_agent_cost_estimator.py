@@ -107,12 +107,18 @@ def cost_for_tokens(token_count: float, rate_per_million: float) -> float:
 
 def normalize_role(raw: dict[str, Any], kind: str) -> dict[str, Any]:
     """Validate and fill defaults for a single role spec."""
+    if not isinstance(raw, dict):
+        raise ValueError(f"A {kind} entry must be an object, got {type(raw).__name__}")
     role = str(raw.get("role", kind))
-    tier = str(raw.get("tier", "standard"))
+    missing = [k for k in ("tier", "calls", "input_tokens", "output_tokens") if k not in raw]
+    if missing:
+        raise ValueError(f"Role '{role}' is missing {', '.join(missing)}; "
+                         f"these are never assumed, supply them")
+    tier = str(raw["tier"])
     try:
-        calls = int(raw.get("calls", 1))
-        input_tokens = int(raw.get("input_tokens", 0))
-        output_tokens = int(raw.get("output_tokens", 0))
+        calls = int(raw["calls"])
+        input_tokens = int(raw["input_tokens"])
+        output_tokens = int(raw["output_tokens"])
         effort = float(raw.get("effort", DEFAULT_EFFORT))
     except (TypeError, ValueError) as e:
         raise ValueError(f"Role '{role}': numeric field is not a number ({e})")
@@ -164,13 +170,11 @@ def parse_price_flag(spec: str) -> tuple[str, dict[str, float]]:
 
 
 def resolve_tier(tier: str, price_tiers: dict[str, dict[str, float]]) -> dict[str, float]:
-    """Look up a tier's rates, falling back to 'standard' then to any defined tier."""
+    """Look up a tier's rates; an unknown tier is an error, never a silent fallback."""
     if tier in price_tiers:
         return price_tiers[tier]
-    if "standard" in price_tiers:
-        return price_tiers["standard"]
-    # last resort: first defined tier
-    return next(iter(price_tiers.values()))
+    raise ValueError(f"Unknown price tier '{tier}'; known: {', '.join(sorted(price_tiers))}. "
+                     f"Define it with --price {tier}=<input>/<output>")
 
 
 def estimate_role(role: dict[str, Any], price_tiers: dict[str, dict[str, float]]) -> dict[str, Any]:
@@ -220,6 +224,9 @@ def estimate(
     multi_input_tokens = sum(e["input_tokens"] for e in role_estimates)
     multi_output_tokens = sum(e["output_tokens"] for e in role_estimates)
     multi_calls = sum(e["calls"] for e in role_estimates)
+
+    if multi_input_tokens + multi_output_tokens == 0:
+        raise ValueError("Every role has zero tokens: nothing to price")
 
     # Baseline: same total volume on one strong tier, no context isolation.
     if baseline_tier is None:
@@ -313,16 +320,28 @@ def format_human(result: dict[str, Any]) -> str:
     cheaper = cmp["cheaper"].replace("_", " ")
     lines.append("Comparison (per run):")
     lines.append(f"  Cheaper design: {cheaper}")
-    lines.append(f"  Savings:        ${cmp['per_run_savings_usd']:.4f} "
-                 f"({cmp['savings_pct']:+.1f}% vs baseline)")
+    sv = cmp['per_run_savings_usd']
+    if sv >= 0:
+        lines.append(f"  Savings:        ${sv:.4f} "
+                     f"({cmp['savings_pct']:+.1f}% vs baseline)")
+    else:
+        lines.append(f"  Extra cost:     ${-sv:.4f} "
+                     f"({-cmp['savings_pct']:.1f}% more than baseline)")
     lines.append("")
 
     if proj["runs"] > 1:
         lines.append(f"Projected over {proj['runs']:,} runs:")
         lines.append(f"  Multi-agent: ${proj['multi_agent_total_usd']:,.2f}")
         lines.append(f"  Baseline:    ${proj['baseline_total_usd']:,.2f}")
-        lines.append(f"  Savings:     ${proj['savings_total_usd']:,.2f}")
+        st = proj['savings_total_usd']
+        lines.append(f"  Savings:     ${st:,.2f}" if st >= 0 else f"  Extra cost:  ${-st:,.2f}")
 
+    lines.append("")
+    if cmp["cheaper"] == "multi_agent":
+        lines.append(f"PASS: split is cheaper by {cmp['savings_pct']:.1f}% at these (placeholder) rates")
+    else:
+        lines.append("FIX 1 issue: the split is not cheaper than one strong agent; "
+                     "keep the single loop, or cut calls/tokens on the lead")
     return "\n".join(lines)
 
 
@@ -415,8 +434,10 @@ def main() -> int:
     parser.add_argument("--runs", type=int, default=1,
                         help="Projected number of runs for total cost (default 1)")
     parser.add_argument("--json", action="store_true", dest="json_output",
-                        help="Output results as JSON")
+                        help="Alias for --format json")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
     args = parser.parse_args()
+    args.json_output = args.json_output or args.format == "json"
 
     if args.runs < 1:
         parser.error("--runs must be >= 1")
@@ -431,7 +452,7 @@ def main() -> int:
             baseline_context_multiplier=spec["baseline_context_multiplier"],
             runs=args.runs,
         )
-    except (ValueError, FileNotFoundError, PermissionError, KeyError) as e:
+    except (ValueError, OSError, KeyError, TypeError, AttributeError) as e:
         if args.json_output:
             print(json.dumps({"error": str(e)}, indent=2))
         else:
@@ -442,7 +463,7 @@ def main() -> int:
         print(json.dumps(result, indent=2))
     else:
         print(format_human(result))
-    return 0
+    return 0 if result["comparison"]["cheaper"] == "multi_agent" else 1
 
 
 if __name__ == "__main__":

@@ -1,0 +1,68 @@
+{
+  "platform": "linkedin",
+  "weekly_data": [
+    {
+      "week": "2026-09-07",
+      "followers": 5300,
+      "posts": 5,
+      "impressions": 30000,
+      "engagements": 1080
+    },
+    {
+      "week": "2026-09-14",
+      "followers": 5340,
+      "posts": 5,
+      "impressions": 31000,
+      "engagements": 1085
+    },
+    {
+      "week": "2026-09-21",
+      "followers": 5375,
+      "posts": 4,
+      "impressions": 28000,
+      "engagements": 952
+    },
+    {
+      "week": "2026-10-05",
+      "followers": 5370,
+      "posts": 4,
+      "impressions": 26000,
+      "engagements": 754
+    },
+    {
+      "week": "2026-10-12",
+      "followers": 5380,
+      "posts": 2,
+      "impressions": 21000,
+      "engagements": 504
+    },
+    {
+      "week": "2026-10-19",
+      "followers": 5340,
+      "posts": 0,
+      "impressions": 12000,
+      "engagements": 240
+    },
+    {
+      "week": "2026-10-26",
+      "followers": 5345,
+      "posts": 2,
+      "impressions": 15000,
+      "engagements": 285
+    },
+    {
+      "week": "2026-11-02",
+      "followers": 5335,
+      "posts": 2,
+      "impressions": 14000,
+      "engagements": 252
+    },
+    {
+      "week": "2026-11-09",
+      "followers": 5335,
+      "posts": 1,
+      "impressions": 13000,
+      "engagements": 221
+    }
+  ]
+}

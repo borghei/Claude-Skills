@@ -1,356 +1,263 @@
 #!/usr/bin/env python3
-"""Analyze git diff output for risk indicators.
+"""Analyze a unified diff for review risk.
 
-Scans unified diff input for large file changes, sensitive path patterns,
-configuration modifications, breaking change signals, and security red flags.
-Produces a prioritized risk report in human-readable or JSON format.
+Reads a unified diff (file argument, --input, or stdin) and reports sensitive
+paths, destructive or breaking changes, security patterns, oversized changes,
+deleted tests and source changes that ship without a test. Every finding quotes
+the changed line, names the rule and gives a concrete fix.
+
+Exit codes: 0 no HIGH/CRITICAL finding, 1 at least one HIGH/CRITICAL finding,
+2 unusable input (missing, empty, or not a unified diff).
 
 Usage:
-    git diff main...HEAD | python diff_analyzer.py
-    python diff_analyzer.py --file /tmp/pr-123.diff
-    python diff_analyzer.py --file /tmp/pr-123.diff --json
+    git diff main...HEAD | python3 diff_analyzer.py
+    python3 diff_analyzer.py pr-123.diff --format json
 """
 
 import argparse
 import json
 import re
 import sys
-from collections import defaultdict
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional
 
+SEV = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1}
 
-# --- Risk pattern definitions ---
-
+# (regex on path, description, severity, fix)
 SENSITIVE_PATHS = [
-    (r"(^|/)\.env", "Environment config file", "HIGH"),
-    (r"(^|/)auth/", "Authentication module", "HIGH"),
-    (r"(^|/)security/", "Security module", "HIGH"),
-    (r"(^|/)middleware/", "Middleware layer", "MEDIUM"),
-    (r"(^|/)migrations?/", "Database migration", "HIGH"),
-    (r"(^|/)config/", "Configuration directory", "MEDIUM"),
-    (r"(^|/)secrets?/", "Secrets directory", "CRITICAL"),
-    (r"(^|/)payments?/", "Payment processing", "CRITICAL"),
-    (r"(^|/)crypto/", "Cryptography module", "HIGH"),
-    (r"(^|/)docker-compose", "Docker orchestration", "MEDIUM"),
-    (r"(^|/)Dockerfile", "Container definition", "MEDIUM"),
-    (r"(^|/)k8s/|kubernetes/", "Kubernetes config", "HIGH"),
-    (r"(^|/)terraform/|\.tf$", "Infrastructure as code", "HIGH"),
-    (r"(^|/)ci/|\.github/workflows/", "CI/CD pipeline", "MEDIUM"),
-    (r"(^|/)nginx|apache|caddy", "Web server config", "MEDIUM"),
+    (r"(^|/)\.env", "Environment config file", "HIGH", "Confirm no real values are committed; keep a placeholder in .env.example and load the rest from the secret store."),
+    (r"(^|/)auth/", "Authentication module", "HIGH", "Add a test for the failure path (expired or invalid credential) and have a second reviewer sign off."),
+    (r"(^|/)security/", "Security module", "HIGH", "Have a second reviewer sign off and add a test for the rejected case."),
+    (r"(^|/)middleware/", "Middleware layer", "MEDIUM", "Check every route that runs through this middleware still behaves the same."),
+    (r"(^|/)migrations?/", "Database migration", "HIGH", "Run it up and down on a copy of production-sized data and note the lock time in the PR."),
+    (r"(^|/)config/", "Configuration directory", "MEDIUM", "Check each changed key is read with a default in every environment."),
+    (r"(^|/)secrets?/", "Secrets directory", "CRITICAL", "Remove the file from the PR, rotate anything it held and move it to the secret store."),
+    (r"(^|/)payments?/", "Payment processing", "CRITICAL", "Require a test of the failure and refund path and a second reviewer."),
+    (r"(^|/)crypto/", "Cryptography module", "HIGH", "Check algorithm and key sizes against current guidance and get a security review."),
+    (r"(^|/)docker-compose", "Docker orchestration", "MEDIUM", "Check exposed ports, volumes and env vars."),
+    (r"(^|/)Dockerfile", "Container definition", "MEDIUM", "Pin the base image tag and confirm no secret is copied into a layer."),
+    (r"(^|/)(k8s|kubernetes)/", "Kubernetes config", "HIGH", "Run a server-side dry run (kubectl apply --dry-run=server) and check resource limits."),
+    (r"(^|/)terraform/|\.tf$", "Infrastructure as code", "HIGH", "Attach the terraform plan output to the PR and check for destroy actions."),
+    (r"(^|/)ci/|\.github/workflows/", "CI/CD pipeline", "MEDIUM", "Check permissions, secrets use and that no step runs untrusted input in a shell."),
+    (r"(^|/)(nginx|apache|caddy)", "Web server config", "MEDIUM", "Validate the config (e.g. nginx -t) before deploy."),
 ]
 
 CONFIG_FILE_PATTERNS = [
-    r"\.ya?ml$", r"\.json$", r"\.toml$", r"\.ini$", r"\.cfg$",
-    r"\.conf$", r"\.env", r"Makefile$", r"\.lock$",
-    r"requirements.*\.txt$", r"package\.json$", r"go\.mod$",
-    r"Cargo\.toml$", r"pom\.xml$", r"build\.gradle$",
+    r"\.ya?ml$", r"\.json$", r"\.toml$", r"\.ini$", r"\.cfg$", r"\.conf$", r"\.env",
+    r"Makefile$", r"\.lock$", r"requirements.*\.txt$", r"go\.mod$", r"Cargo\.toml$",
+    r"pom\.xml$", r"build\.gradle$",
 ]
 
-BREAKING_PATTERNS = [
-    (r"^\+.*\bDROP\s+(TABLE|COLUMN|INDEX)", "SQL destructive operation", "CRITICAL"),
-    (r"^\+.*\bTRUNCATE\b", "SQL truncate", "CRITICAL"),
-    (r"^\+.*\bALTER.*NOT\s+NULL", "Non-nullable column addition", "HIGH"),
-    (r"^-.*\brouter\.(get|post|put|delete|patch)\(", "API endpoint removal", "HIGH"),
-    (r"^-.*\b@(app|api)\.(get|post|put|delete)\b", "API route removal", "HIGH"),
-    (r"^-.*\bexport\s+(interface|type)\s+", "Exported type removal", "HIGH"),
-    (r"^-.*\bexport\s+(function|const|class)\s+", "Exported symbol removal", "HIGH"),
-    (r"^\+.*\bDEPRECAT", "Deprecation notice added", "MEDIUM"),
-    (r"^-.*\benv\.[A-Z_]+", "Environment variable removal", "MEDIUM"),
+TEST_PATH_RE = re.compile(r"(^|/)(tests?|__tests__|spec)/|\.(test|spec)\.|(^|/)test_[^/]*$|_test\.(py|go)$", re.I)
+SOURCE_EXT_RE = re.compile(r"\.(py|js|jsx|ts|tsx|go|rb|java|kt|rs|php|cs|swift)$", re.I)
+
+# (side, regex on the line content, description, severity, fix)
+LINE_PATTERNS = [
+    ("+", r"\bDROP\s+(TABLE|COLUMN|INDEX)", "SQL destructive operation", "CRITICAL", "Split into expand/contract: stop writing the column, deploy, back up, then drop in a later release."),
+    ("+", r"\bTRUNCATE\b", "SQL truncate", "CRITICAL", "Do not truncate in a migration; delete by condition or snapshot the table first."),
+    ("+", r"\bALTER\b.*\bNOT\s+NULL\b(?!.*\bDEFAULT\b)", "NOT NULL column without a default", "HIGH", "Add the column nullable, backfill, then set NOT NULL; or add a DEFAULT."),
+    ("-", r"\brouter\.(get|post|put|delete|patch)\(", "API endpoint removed", "HIGH", "Keep the route and return 410 or a deprecation header for one release, or confirm no client calls it."),
+    ("-", r"@(app|api|router)\.(get|post|put|delete|patch)\b", "API route removed", "HIGH", "Keep the route for one release with a deprecation notice, or confirm no client calls it."),
+    ("-", r"\bexport\s+(interface|type)\s+", "Exported type removed", "HIGH", "Grep for importers; keep a deprecated alias until they are migrated."),
+    ("-", r"\bexport\s+(async\s+)?(function|const|class)\s+", "Exported symbol removed", "HIGH", "Grep for importers; keep a deprecated re-export until they are migrated."),
+    ("+", r"\bDEPRECAT", "Deprecation added", "MEDIUM", "Name the replacement and the removal version in the notice."),
+    ("-", r"\benv\.[A-Z_]+|process\.env\.[A-Z_]+|os\.environ", "Environment variable use removed", "MEDIUM", "Confirm the variable is unset in every environment and update .env.example."),
+    ("+", r"\b(password|secret|api_key|apikey|token|private_key)\s*[:=]\s*['\"][^'\"]{8,}", "Hardcoded secret", "CRITICAL", "Remove it, rotate the credential and read it from the environment or secret store."),
+    ("+", r"AKIA[0-9A-Z]{16}", "AWS access key", "CRITICAL", "Revoke the key in IAM now; it is in git history once pushed."),
+    ("+", r"\beval\s*\(", "Dynamic code execution (eval)", "HIGH", "Replace with a parser or a lookup table; never eval input."),
+    ("+", r"(?<![\w.])exec\s*\(", "Dynamic code execution (exec)", "HIGH", "Replace with an explicit call; never exec input."),
+    ("+", r"dangerouslySetInnerHTML", "XSS vector (React)", "HIGH", "Render text normally, or sanitize with a vetted library before injecting."),
+    ("+", r"\.innerHTML\s*=", "XSS vector (innerHTML)", "HIGH", "Use textContent, or sanitize the HTML first."),
+    ("+", r"__proto__", "Prototype pollution surface", "HIGH", "Use Object.create(null) or a Map; reject __proto__ keys from input."),
+    ("+", r"createHash\(\s*['\"]md5", "Weak hash (MD5)", "MEDIUM", "Use SHA-256 (or argon2/bcrypt for passwords)."),
+    ("+", r"createHash\(\s*['\"]sha1", "Weak hash (SHA1)", "MEDIUM", "Use SHA-256 (or argon2/bcrypt for passwords)."),
+    ("+", r"subprocess\.\w+\(.*shell\s*=\s*True", "Shell injection risk", "HIGH", "Pass an argument list with shell=False."),
+    ("+", r"path\.join\(.*\breq\.", "Possible path traversal", "MEDIUM", "Resolve the path and check it stays inside the intended base directory."),
 ]
+COMPILED = [(s, re.compile(p, re.I), d, sev, fx) for s, p, d, sev, fx in LINE_PATTERNS]
 
-SECURITY_PATTERNS = [
-    (r"^\+.*\b(password|secret|api_key|token|private_key)\s*=\s*['\"][^'\"]{8,}", "Hardcoded secret", "CRITICAL"),
-    (r"^\+.*AKIA[0-9A-Z]{16}", "AWS access key", "CRITICAL"),
-    (r"^\+.*\beval\s*\(", "Dynamic code execution (eval)", "HIGH"),
-    (r"^\+.*\bexec\s*\(", "Dynamic code execution (exec)", "HIGH"),
-    (r"^\+.*dangerouslySetInnerHTML", "XSS vector (React)", "HIGH"),
-    (r"^\+.*innerHTML\s*=", "XSS vector (innerHTML)", "HIGH"),
-    (r"^\+.*__proto__", "Prototype pollution", "HIGH"),
-    (r"^\+.*\bcreateHash\(['\"]md5", "Weak hash (MD5)", "MEDIUM"),
-    (r"^\+.*\bcreateHash\(['\"]sha1", "Weak hash (SHA1)", "MEDIUM"),
-    (r"^\+.*subprocess\.call\(.*shell\s*=\s*True", "Shell injection risk", "HIGH"),
-    (r"^\+.*path\.join\(.*req\.", "Potential path traversal", "MEDIUM"),
-]
-
-# Thresholds
-LARGE_FILE_THRESHOLD = 200  # lines changed
-LARGE_PR_THRESHOLD = 500    # total lines changed
+LARGE_FILE_THRESHOLD = 200
+LARGE_PR_THRESHOLD = 500
 
 
-def parse_diff(diff_text: str) -> List[Dict]:
-    """Parse unified diff into per-file records."""
-    files = []
-    current_file = None
-    current_lines = []
+class UsageError(Exception):
+    pass
 
-    for line in diff_text.splitlines():
-        if line.startswith("diff --git"):
-            if current_file:
-                files.append({"path": current_file, "lines": current_lines})
-            match = re.search(r"b/(.+)$", line)
-            current_file = match.group(1) if match else "unknown"
-            current_lines = []
-        elif current_file is not None:
-            current_lines.append(line)
 
-    if current_file:
-        files.append({"path": current_file, "lines": current_lines})
+def parse_diff(text: str) -> List[Dict]:
+    """Parse a unified diff into per-file records with real line numbers."""
+    files: List[Dict] = []
+    cur: Optional[Dict] = None
+    in_hunk = False
+    old_no = new_no = 0
+    use_git = "diff --git " in text
 
+    def start(path: str):
+        nonlocal cur, in_hunk
+        cur = {"path": path, "added": [], "removed": [], "deleted": False, "new": False}
+        files.append(cur)
+        in_hunk = False
+
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if line.startswith("diff --git "):
+            m = re.search(r" b/(.+)$", line)
+            start(m.group(1) if m else line.split()[-1])
+            continue
+        if not in_hunk:
+            if line.startswith("deleted file mode") and cur:
+                cur["deleted"] = True
+            elif line.startswith("new file mode") and cur:
+                cur["new"] = True
+            elif line.startswith("+++ "):
+                p = line[4:].strip()
+                if p == "/dev/null":
+                    pass
+                elif not use_git:
+                    start(re.sub(r"^b/", "", p).split("\t")[0])
+        m = re.match(r"@@ -(\d+)(?:,\d+)? \+(\d+)", line)
+        if m and cur is not None:
+            in_hunk = True
+            old_no, new_no = int(m.group(1)), int(m.group(2))
+            continue
+        if in_hunk and cur is not None:
+            if line.startswith("+"):
+                cur["added"].append((new_no, line[1:]))
+                new_no += 1
+            elif line.startswith("-"):
+                cur["removed"].append((old_no, line[1:]))
+                old_no += 1
+            elif line.startswith("\\"):
+                pass
+            else:
+                old_no += 1
+                new_no += 1
     return files
 
 
-def count_changes(lines: List[str]) -> Tuple[int, int]:
-    """Count additions and deletions in diff lines."""
-    additions = sum(1 for l in lines if l.startswith("+") and not l.startswith("+++"))
-    deletions = sum(1 for l in lines if l.startswith("-") and not l.startswith("---"))
-    return additions, deletions
-
-
-def check_sensitive_paths(file_path: str) -> List[Dict]:
-    """Check if file path matches sensitive patterns."""
-    findings = []
-    for pattern, desc, severity in SENSITIVE_PATHS:
-        if re.search(pattern, file_path, re.IGNORECASE):
-            findings.append({
-                "type": "sensitive_path",
-                "severity": severity,
-                "description": desc,
-                "file": file_path,
-            })
-    return findings
-
-
-def check_config_file(file_path: str) -> bool:
-    """Check if a file is a configuration file."""
-    return any(re.search(p, file_path, re.IGNORECASE) for p in CONFIG_FILE_PATTERNS)
-
-
-def scan_patterns(lines: List[str], file_path: str, patterns, category: str) -> List[Dict]:
-    """Scan diff lines against a list of regex patterns."""
-    findings = []
-    for i, line in enumerate(lines, 1):
-        for pattern, desc, severity in patterns:
-            if re.search(pattern, line, re.IGNORECASE):
-                findings.append({
-                    "type": category,
-                    "severity": severity,
-                    "description": desc,
-                    "file": file_path,
-                    "line_number": i,
-                    "content": line.strip()[:120],
-                })
-    return findings
-
-
-def analyze_diff(diff_text: str, large_file_thresh: int = LARGE_FILE_THRESHOLD, large_pr_thresh: int = LARGE_PR_THRESHOLD) -> Dict:
-    """Run full analysis on diff text and return structured results."""
-    files = parse_diff(diff_text)
-    all_findings = []
-    file_stats = []
-    total_additions = 0
-    total_deletions = 0
-    large_files = []
+def analyze_diff(text: str, large_file: int = LARGE_FILE_THRESHOLD, large_pr: int = LARGE_PR_THRESHOLD) -> Dict:
+    files = parse_diff(text)
+    if not files:
+        raise UsageError("input is not a unified diff (no 'diff --git' or '+++' file headers found)")
+    findings: List[Dict] = []
+    stats = []
+    adds = dels = 0
     config_files = []
+
+    def add(rule, sev, file, fix, line=None, content=None, threshold=None, kind="risk"):
+        findings.append({"type": kind, "rule": rule, "severity": sev, "file": file, "line": line,
+                         "content": content, "threshold": threshold, "fix": fix})
 
     for f in files:
         path = f["path"]
-        lines = f["lines"]
-        additions, deletions = count_changes(lines)
-        total_additions += additions
-        total_deletions += deletions
-        total_changed = additions + deletions
-
-        stat = {
-            "path": path,
-            "additions": additions,
-            "deletions": deletions,
-            "total": total_changed,
-        }
-        file_stats.append(stat)
-
-        # Large file check
-        if total_changed > large_file_thresh:
-            large_files.append(stat)
-            all_findings.append({
-                "type": "large_file",
-                "severity": "MEDIUM",
-                "description": f"Large change: {total_changed} lines modified",
-                "file": path,
-            })
-
-        # Sensitive path check
-        all_findings.extend(check_sensitive_paths(path))
-
-        # Config file check
-        if check_config_file(path):
+        a, d = len(f["added"]), len(f["removed"])
+        adds += a
+        dels += d
+        stats.append({"path": path, "additions": a, "deletions": d, "total": a + d})
+        if a + d > large_file:
+            add("large file change", "MEDIUM", path, f"Split the change; {a + d} changed lines is over the {large_file}-line review threshold (heuristic).",
+                threshold=f"> {large_file} changed lines", kind="size")
+        for pat, desc, sev, fix in SENSITIVE_PATHS:
+            if re.search(pat, path, re.I):
+                add(desc, sev, path, fix, content=path, kind="sensitive_path")
+        if any(re.search(p, path, re.I) for p in CONFIG_FILE_PATTERNS):
             config_files.append(path)
-            all_findings.append({
-                "type": "config_change",
-                "severity": "MEDIUM",
-                "description": "Configuration file modified",
-                "file": path,
-            })
+            add("configuration file changed", "MEDIUM", path, "Check each changed key is read with a default in every environment and rolling deploys still work.", content=path, kind="config")
+        if f["deleted"] and TEST_PATH_RE.search(path):
+            add("test file deleted", "HIGH", path, "Restore the test or state in the PR which behaviour it covered and why it is gone.", content=path, kind="tests")
+        for side, rx, desc, sev, fix in COMPILED:
+            for no, content in (f["added"] if side == "+" else f["removed"]):
+                if rx.search(content):
+                    kind = "security" if desc.split()[0] in ("Hardcoded", "AWS", "Dynamic", "XSS", "Prototype", "Weak", "Shell", "Possible") else "breaking_change"
+                    add(desc, sev, path, fix, line=no, content=content.strip()[:120], kind=kind)
 
-        # Breaking pattern scan
-        all_findings.extend(scan_patterns(lines, path, BREAKING_PATTERNS, "breaking_change"))
+    changed = {s["path"] for s in stats}
+    src = [p for p in changed if SOURCE_EXT_RE.search(p) and not TEST_PATH_RE.search(p)]
+    tests = [p for p in changed if TEST_PATH_RE.search(p)]
+    if src and not tests:
+        add("source changed with no test in the diff", "MEDIUM", ", ".join(sorted(src)[:3]) + (" ..." if len(src) > 3 else ""),
+            "Add or update a test that fails without this change (name it in the PR).", content=f"{len(src)} source file(s), 0 test files", kind="tests")
 
-        # Security pattern scan
-        all_findings.extend(scan_patterns(lines, path, SECURITY_PATTERNS, "security"))
+    total = adds + dels
+    if total > large_pr:
+        add("large PR", "HIGH", "PR-level", f"Split into smaller PRs; {total} changed lines is over the {large_pr}-line threshold (heuristic).",
+            threshold=f"> {large_pr} changed lines", kind="size")
 
-    # PR-level size check
-    total_changed = total_additions + total_deletions
-    if total_changed > large_pr_thresh:
-        all_findings.append({
-            "type": "large_pr",
-            "severity": "HIGH",
-            "description": f"Large PR: {total_changed} total lines changed across {len(files)} files. Consider splitting.",
-            "file": "PR-level",
-        })
-
-    # Deduplicate findings
-    seen = set()
-    unique_findings = []
-    for f in all_findings:
-        key = (f["type"], f["severity"], f["file"], f.get("line_number", 0))
+    seen, uniq = set(), []
+    for fd in findings:
+        key = (fd["rule"], fd["file"], fd["line"])
         if key not in seen:
             seen.add(key)
-            unique_findings.append(f)
-
-    # Compute overall risk
-    severity_order = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1}
-    max_sev = max((severity_order.get(f["severity"], 0) for f in unique_findings), default=0)
-    risk_map = {4: "CRITICAL", 3: "HIGH", 2: "MEDIUM", 1: "LOW", 0: "LOW"}
-    overall_risk = risk_map[max_sev]
-
-    severity_counts = defaultdict(int)
-    for f in unique_findings:
-        severity_counts[f["severity"]] += 1
-
+            uniq.append(fd)
+    uniq.sort(key=lambda x: -SEV[x["severity"]])
+    counts: Dict[str, int] = {}
+    for fd in uniq:
+        counts[fd["severity"]] = counts.get(fd["severity"], 0) + 1
+    top = max((SEV[x["severity"]] for x in uniq), default=0)
+    overall = {4: "CRITICAL", 3: "HIGH", 2: "MEDIUM", 1: "LOW", 0: "NONE"}[top]
+    blocking = [x for x in uniq if SEV[x["severity"]] >= 3]
+    actions = []
+    for x in blocking:
+        if x["fix"] not in actions:
+            actions.append(x["fix"])
     return {
-        "overall_risk": overall_risk,
-        "total_files": len(files),
-        "total_additions": total_additions,
-        "total_deletions": total_deletions,
-        "total_changed": total_changed,
-        "severity_counts": dict(severity_counts),
-        "large_files": large_files,
+        "verdict": f"FIX {len(blocking)} blocking issues" if blocking else "PASS",
+        "highest_severity": overall,
+        "read": {"files": len(files), "additions": adds, "deletions": dels},
+        "severity_counts": counts,
         "config_files_changed": config_files,
-        "findings": sorted(unique_findings, key=lambda x: severity_order.get(x["severity"], 0), reverse=True),
+        "file_stats": stats,
+        "findings": uniq,
+        "next_actions": actions[:3],
+        "blocking_rule": "exit 1 when any finding is HIGH or CRITICAL; severities and size thresholds are heuristics",
     }
 
 
-def format_human(result: Dict) -> str:
-    """Format analysis results for human consumption."""
-    lines = []
-    lines.append("=" * 60)
-    lines.append("  DIFF RISK ANALYSIS REPORT")
-    lines.append("=" * 60)
-    lines.append("")
-    lines.append(f"Overall Risk:   {result['overall_risk']}")
-    lines.append(f"Files Changed:  {result['total_files']}")
-    lines.append(f"Lines Added:    +{result['total_additions']}")
-    lines.append(f"Lines Removed:  -{result['total_deletions']}")
-    lines.append(f"Total Changed:  {result['total_changed']}")
-    lines.append("")
-
-    sc = result["severity_counts"]
-    if sc:
-        lines.append("Findings by Severity:")
-        for sev in ["CRITICAL", "HIGH", "MEDIUM", "LOW"]:
-            if sev in sc:
-                lines.append(f"  {sev}: {sc[sev]}")
-        lines.append("")
-
-    if result["config_files_changed"]:
-        lines.append("Config Files Modified:")
-        for cf in result["config_files_changed"]:
-            lines.append(f"  - {cf}")
-        lines.append("")
-
-    if result["large_files"]:
-        lines.append("Large File Changes (>{} lines):".format(LARGE_FILE_THRESHOLD))
-        for lf in result["large_files"]:
-            lines.append(f"  - {lf['path']} (+{lf['additions']}/-{lf['deletions']})")
-        lines.append("")
-
-    findings = result["findings"]
-    if findings:
-        lines.append("-" * 60)
-        lines.append("FINDINGS")
-        lines.append("-" * 60)
-        for i, f in enumerate(findings, 1):
-            lines.append("")
-            lines.append(f"[{f['severity']}] #{i}: {f['description']}")
-            lines.append(f"  Type: {f['type']}")
-            lines.append(f"  File: {f['file']}")
-            if "line_number" in f:
-                lines.append(f"  Line: {f['line_number']}")
-            if "content" in f:
-                lines.append(f"  Code: {f['content']}")
-    else:
-        lines.append("No risk indicators found.")
-
-    lines.append("")
-    lines.append("=" * 60)
-    return "\n".join(lines)
+def format_text(r: Dict) -> str:
+    out = [f"Read {r['read']['files']} files, +{r['read']['additions']} / -{r['read']['deletions']} lines. "
+           f"Highest severity: {r['highest_severity']}."]
+    for i, f in enumerate(r["findings"], 1):
+        loc = f["file"] + (f":{f['line']}" if f["line"] else "")
+        out.append(f"\n[{f['severity']}] #{i} {f['rule']} ({loc})")
+        if f["content"]:
+            out.append(f"  quote: {f['content']}")
+        if f["threshold"]:
+            out.append(f"  threshold: {f['threshold']}")
+        out.append(f"  fix: {f['fix']}")
+    if r["next_actions"]:
+        out.append("\nNext actions:")
+        for i, a in enumerate(r["next_actions"], 1):
+            out.append(f"  {i}. {a}")
+    out.append("\n" + r["verdict"])
+    return "\n".join(out)
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="Analyze git diff output for risk indicators (large files, "
-                    "sensitive paths, config changes, breaking patterns, security red flags).",
-        epilog="Example: git diff main...HEAD | python diff_analyzer.py",
-    )
-    parser.add_argument(
-        "--file", "-f",
-        help="Path to a diff file. If omitted, reads from stdin.",
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="json_output",
-        help="Output results as JSON.",
-    )
-    parser.add_argument(
-        "--large-file-threshold",
-        type=int,
-        default=LARGE_FILE_THRESHOLD,
-        help=f"Lines changed to flag a file as large (default: {LARGE_FILE_THRESHOLD}).",
-    )
-    parser.add_argument(
-        "--large-pr-threshold",
-        type=int,
-        default=LARGE_PR_THRESHOLD,
-        help=f"Total lines changed to flag PR as large (default: {LARGE_PR_THRESHOLD}).",
-    )
-    args = parser.parse_args()
-
-    file_threshold = args.large_file_threshold
-    pr_threshold = args.large_pr_threshold
-
-    if args.file:
-        try:
-            with open(args.file, "r", encoding="utf-8", errors="replace") as fh:
-                diff_text = fh.read()
-        except FileNotFoundError:
-            print(f"Error: File not found: {args.file}", file=sys.stderr)
-            sys.exit(2)
-    else:
-        if sys.stdin.isatty():
-            print("Reading diff from stdin (pipe a diff or use --file)...", file=sys.stderr)
-        diff_text = sys.stdin.read()
-
-    if not diff_text.strip():
-        print("Error: Empty diff input.", file=sys.stderr)
-        sys.exit(2)
-
-    result = analyze_diff(diff_text, file_threshold, pr_threshold)
-
-    if args.json_output:
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_human(result))
+def main() -> int:
+    p = argparse.ArgumentParser(description="Analyze a unified diff for review risk (sensitive paths, breaking changes, security patterns, size, tests).")
+    p.add_argument("input", nargs="?", help="diff file; omit or '-' to read stdin")
+    p.add_argument("--input", "--file", "-f", dest="input_opt", help="diff file (same as the positional argument)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--large-file-threshold", type=int, default=LARGE_FILE_THRESHOLD, help="changed lines that flag one file (default %(default)s)")
+    p.add_argument("--large-pr-threshold", type=int, default=LARGE_PR_THRESHOLD, help="changed lines that flag the PR (default %(default)s)")
+    a = p.parse_args()
+    src = a.input_opt or a.input
+    try:
+        if src and src != "-":
+            with open(src, "r", encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+        else:
+            if sys.stdin.isatty():
+                raise UsageError("no input: pass a diff file or pipe a diff on stdin")
+            text = sys.stdin.read()
+        if not text.strip():
+            raise UsageError("empty input")
+        r = analyze_diff(text, a.large_file_threshold, a.large_pr_threshold)
+    except (OSError, UsageError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else format_text(r))
+    return 1 if r["verdict"] != "PASS" else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

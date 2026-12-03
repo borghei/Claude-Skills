@@ -1,0 +1,33 @@
+{
+  "risks": [
+    {
+      "id": "R-001",
+      "threat": "Customer data breach",
+      "sle": 2500000,
+      "aro": 0.15,
+      "mitigation_cost": 120000,
+      "mitigation_effectiveness": 0.3,
+      "owner": "CISO"
+    },
+    {
+      "id": "R-002",
+      "threat": "Ransomware",
+      "sle": 1800000,
+      "aro": 0.1
+    },
+    {
+      "id": "R-003",
+      "threat": "Insider IP theft",
+      "sle": 500000,
+      "aro": 0.05,
+      "mitigation_cost": 90000,
+      "mitigation_effectiveness": 0.5,
+      "owner": null
+    },
+    {
+      "id": "R-004",
+      "sle": "lots",
+      "aro": 0.2
+    }
+  ]
+}

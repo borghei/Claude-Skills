@@ -1,9 +1,11 @@
 ---
 name: patent
 description: >
-  Patent research and IP landscape: prior-art search, claim mapping, landscape
-  analysis, and freedom-to-operate. Use when conducting a prior-art search,
-  mapping an IP landscape, evaluating patentability, or running an FTO analysis.
+  Patent research aid: builds prior-art search plans with gap checks, maps a
+  supplied patent list by owner, class and year, and checks an invention against
+  patentability criteria with quoted findings and fixes. Use when planning a
+  prior-art search, mapping an IP landscape, evaluating patentability, or
+  preparing for an FTO review with counsel.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -52,39 +54,71 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Workflows
 
-### Workflow 1 — Plan a prior-art search
+All three tools read a JSON file (or `-` for stdin), take `--format text|json`
+(`markdown` is an alias for text), and need no network. Samples to copy live in
+`assets/` (`sample_*.json` clean, `flawed_*.json` with findings, `malformed_*.json` unusable).
 
-1. Define invention claims (key novel features).
-2. Identify search classifications (CPC / IPC) + keywords.
-3. Run `prior_art_search_planner.py` to produce a search plan.
-4. Execute on USPTO / EPO / Espacenet / Google Patents / WIPO.
+### Workflow 1: Plan a prior-art search
 
-```bash
-python3 patent/scripts/prior_art_search_planner.py \
-  --input invention.json --format markdown
-```
-
-### Workflow 2 — Map the IP landscape
-
-1. Capture identified patents (yours, competitors', adjacent).
-2. Run `claim_landscape_mapper.py` to cluster by claim type, owner,
-   technology subarea, recency; surface white space + crowded areas.
+1. List the novel claim elements, keyword synonym groups, CPC/IPC classes, jurisdictions, planned filing date.
+2. Run the planner. It builds the query string per database and flags gaps (element with no keyword group, bad CPC format, no non-patent sources, single jurisdiction, bad date).
+3. Fix the gaps, then execute the queries yourself on Patent Public Search, Espacenet, Google Patents, PATENTSCOPE.
 
 ```bash
-python3 patent/scripts/claim_landscape_mapper.py \
-  --input patents.json --format markdown
+python3 scripts/prior_art_search_planner.py assets/flawed_invention.json
 ```
 
-### Workflow 3 — Score patentability of an invention
+Real output (excerpt):
 
-1. Capture invention + closest prior art.
-2. Run `patentability_scorer.py` to rate novelty, non-obviousness,
-   utility, subject matter eligibility.
+```
+Gaps:
+  1. novel element: "self-healing lattice"
+     rule: every novel element needs a keyword group
+     fix: add a synonym group for it to "keywords", e.g. ["healing", "<synonym>", "<foreign-term>"]
+  ...
+  7. filing_deadline: "next spring"
+     rule: filing_deadline must be YYYY-MM-DD
+     fix: rewrite as e.g. 2026-08-15
+
+FIX 7 gaps
+```
+
+### Workflow 2: Map the IP landscape
+
+1. Export the patents you found (yours, competitors', adjacent) into the JSON shape in the script docstring.
+2. Run the mapper. It clusters by owner, class, year and claim type, and flags unusable records (duplicates, bad dates, unknown status, "active" past the 20-year term).
+3. "Crowded" and "thin" are counts inside your list only (`--crowded-threshold`, default 5). They show how the list was collected, not proof of white space.
 
 ```bash
-python3 patent/scripts/patentability_scorer.py \
-  --input patentability.json --format markdown
+python3 scripts/claim_landscape_mapper.py assets/sample_patents.json --crowded-threshold 3
 ```
+
+### Workflow 3: Check patentability of an invention
+
+1. Capture the novel elements and, for each closest reference, which elements it discloses.
+2. Run the checker. Novelty and combination risk are computed from the element lists; obviousness, utility, enablement and category are your declared judgments, echoed with a rule and a fix. There is no numeric score by design.
+
+```bash
+python3 scripts/patentability_scorer.py assets/flawed_patentability.json
+```
+
+Real output (excerpt):
+
+```
+[FAIL] novelty: Park 2015 discloses all 2 declared elements
+    rule: one reference disclosing every claimed element anticipates the claim (35 USC 102 / Art. 54 EPC)
+    fix: narrow the claim with an element that reference lacks, or drop the filing
+...
+FIX 4 issues
+```
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: plan has no gaps / data clean / every criterion OK |
+| 1 | Findings to act on (printed with the quoted input, the rule and a fix) |
+| 2 | Unusable input: missing file, bad JSON, empty list, nothing to search or assess (one-line message on stderr) |
 
 ## Decision frameworks
 
@@ -128,7 +162,7 @@ infringing someone else's patent?
 1. Subject matter eligibility check (§101 — algorithms are tricky)
 2. Prior art search (someone has probably published)
 3. Strategic value (does patent enable / defend a business position?)
-4. Cost-benefit ($5-25K provisional; $30-100K full prosecution)
+4. Cost-benefit (get current quotes from counsel; costs vary widely)
 5. Often answer: keep as trade secret, not patent
 
 ### "Run an FTO before our launch"
@@ -152,15 +186,15 @@ infringing someone else's patent?
 - **Public disclosure before filing.** Loses patentability outside US (1-year grace in US only).
 - **Filing without prior-art search.** Reviewer finds it; patent invalid.
 - **No FTO before product launch.** Surprise injunctions.
-- **Patenting everything.** $30K per patent adds up; portfolio bloat distracts.
+- **Patenting everything.** Prosecution cost per patent adds up; portfolio bloat distracts.
 - **Filing without commercial strategy.** Patents are means, not ends.
 
 ## Scope & Limitations
 
 **In Scope:**
-- Prior-art search plans from claim elements, keywords, CPC/IPC classifications and jurisdictions with `prior_art_search_planner.py`: database list, query strings and a search log template
+- Prior-art search plans from claim elements, keywords, CPC/IPC classifications and jurisdictions with `prior_art_search_planner.py`: database list, query strings, gap checks and search log columns
 - IP landscape maps with `claim_landscape_mapper.py`, clustering patents by owner, technology subarea, recency and claim type to show white space and crowded areas
-- Patentability scoring on novelty, non-obviousness, utility, subject matter eligibility and enablement with `patentability_scorer.py`
+- Patentability checks (per-criterion status, no numeric score) on novelty, non-obviousness, utility, subject matter eligibility and enablement with `patentability_scorer.py`
 - Background on patentability criteria, prior-art categories, freedom-to-operate concepts and IP strategy by company stage
 
 **Out of Scope:**

@@ -1,9 +1,10 @@
 ---
 name: senior-security
 description: >
-  STRIDE threat modeling, DREAD risk scoring, secret detection, and secure architecture
-  design. Use when conducting threat models, reviewing code for vulnerabilities, designing
-  defense-in-depth, or scanning for hardcoded secrets.
+  STRIDE threat modeling from a JSON data-flow model, DREAD risk scoring, hardcoded-secret
+  scanning, and secure architecture guidance. Use when threat-modeling your own system,
+  scanning a repo for committed credentials, reviewing code for vulnerabilities, or designing
+  defense-in-depth.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -53,20 +54,47 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 | Tool | Purpose | Example (runs as written) |
 |------|---------|---------|
-| `threat_modeler.py --design` | Derive STRIDE threats per data flow from a JSON model: missing authentication, encryption, validation, rate limiting, logging or least privilege; sensitive data raises severity | `python scripts/threat_modeler.py --design assets/sample_design_flawed.json` |
-| `threat_modeler.py --component` | Generic STRIDE checklist for a component type (same output for any design: use it as a prompt list, not as the model) | `python scripts/threat_modeler.py --component "API Gateway" --json` |
-| `secret_scanner.py` | Hardcoded secrets across 20+ patterns (`--severity`, `--format text/json`, `-o`, `--list-patterns`) | `python scripts/secret_scanner.py assets/sample_secrets_flawed.js` |
+| `threat_modeler.py --design` | Derive STRIDE threats per data flow from a JSON model: missing authentication, encryption, validation, rate limiting, logging or least privilege; sensitive data (built-in words or your `--assets` list) raises severity | `python3 scripts/threat_modeler.py --design assets/sample_design_flawed.json` |
+| `threat_modeler.py --component` | Generic STRIDE checklist for a component type (same output for any design: use it as a prompt list, not as the model) | `python3 scripts/threat_modeler.py --component "API Gateway" --json` |
+| `secret_scanner.py` | Hardcoded secrets across 20+ patterns (`--severity`, `--format text/json`, `-o`, `--list-patterns`) | `python3 scripts/secret_scanner.py assets/sample_secrets_flawed.js` |
 
 Design file format: `{"name": ..., "flows": [{"from", "to", "data", "crosses_boundary",
 "authenticated", "encrypted", "validated", "rate_limited", "logged", "least_privilege"}]}`.
 Flags you leave out are reported as "Unspecified controls" rather than guessed.
 
-Exit codes: `0` nothing High/Critical (`--design`) or no critical/high secret; `1` the design
-has High/Critical threats or a critical/high secret was found; `2` bad input (missing or
-invalid file or path). Samples: `sample_design_flawed.json` exits 1 (an unauthenticated,
-unencrypted internal payment hop), `sample_design_sound.json` exits 0;
-`sample_secrets_flawed.js` (Amazon's documentation example key and a literal password)
-exits 1, `sample_secrets_clean.js` exits 0.
+Run the examples from the skill folder. `python3 scripts/threat_modeler.py --design assets/sample_design_flawed.json` prints (excerpt):
+
+```
+Design threat model: Checkout service (flawed)
+Read 3 flow(s). FIX 4 High/Critical threat(s): apply the listed mitigations
+[Critical] Spoofing: Unauthenticated flow across a trust boundary  (flow 2: api-gateway -> payments-worker (payment request))
+    - Authenticate the caller (mTLS, signed tokens, OIDC)
+```
+
+`python3 scripts/secret_scanner.py assets/sample_secrets_flawed.js` prints (excerpt):
+
+```
+Read: 1 file(s), 10 line(s); 0 skipped as binary or unreadable
+FIX 3 secret(s): rotate each exposed credential, then remove it from the code
+  [GEN003] Password in Config
+  File: assets/sample_secrets_flawed.js:5
+```
+
+`--component` is a generic checklist: it prints the same 18 threats for any component name, labelled
+`GENERIC CHECKLIST`, with risk and DREAD numbers that are library heuristics. Use `--design` for a real model.
+`--format json` (or the legacy `--json`) is supported by `threat_modeler.py`; `secret_scanner.py` takes `--format`.
+
+### Exit codes
+
+| Code | `threat_modeler.py --design` | `secret_scanner.py` |
+|------|------------------------------|---------------------|
+| 0 | no High/Critical threat and every flow states a control (`--component` and `--list-threats` always exit 0) | no secret matched |
+| 1 | at least one High/Critical threat, or a flow states no controls (verdict UNCONFIRMED) | at least one secret of any severity |
+| 2 | missing, unreadable or invalid design (needs a non-empty `flows` list of objects) | missing path, or nothing scannable (empty, binary, unsupported file type) |
+
+Samples: `sample_design_flawed.json` exits 1, `sample_design_sound.json` 0, `malformed_design.json` 2;
+`sample_secrets_flawed.js` (a documentation example key and a literal password) exits 1,
+`sample_secrets_clean.js` 0, `malformed_secrets.js` (empty) 2.
 
 ## References
 
@@ -124,6 +152,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 
 | File | Purpose |
 |------|---------|
+| `assets/malformed_*` , `assets/contract.json` | Exit-2 samples and the checker contract |
 | `scripts/threat_modeler.py` | Design-driven STRIDE analysis and component checklists with DREAD scoring |
 | `scripts/secret_scanner.py` | Hardcoded secret detection |
 | `assets/sample_design_flawed.json`, `sample_design_sound.json` | Data-flow models (exit 1 / exit 0) |

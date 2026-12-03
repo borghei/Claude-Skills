@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://example.com/</loc></url>
+  <url><loc>https://example.com/Blog/Post_One</loc></url>
+  <url><loc>https://example.com/blog/a/b/c/d/deep-page</loc></url>
+  <url><loc>https://example.com/blog/a/b/c/other-page</loc></url>
+  <url><loc>https://example.com/guides/seo-audit</loc></url>
+  <url><loc>https://example.com/guides/link-building</loc></url>
+  <url><loc>https://example.com/guides/anchor-text</loc></url>
+  <url><loc>https://example.com/guides/anchor-text/</loc></url>
+  <url><loc>https://example.com/pricing</loc></url>
+  <url><loc>https://example.com/shop?id=4827</loc></url>
+  <url><loc>http://example.com/about</loc></url>
+  <url><loc>https://blog.example.net/hello</loc></url>
+</urlset>

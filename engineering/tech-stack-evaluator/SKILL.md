@@ -2,8 +2,9 @@
 name: tech-stack-evaluator
 description: >
   Evaluate and compare technology stacks with TCO analysis, security assessment, and ecosystem
-  health scoring. Use when comparing frameworks, calculating total cost of ownership,
-  assessing migration paths, or analyzing ecosystem viability.
+  health scoring from figures you supply (nothing is fetched). Use when comparing frameworks
+  or cloud providers, calculating 5-year total cost of ownership, vetting a library's security
+  and maintenance health, or sizing a migration, and you need a verdict with findings, not a guess.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -53,14 +54,31 @@ modules it calls. Nothing fetches live data: every number comes from the input f
 output is only as good as the inputs.
 
 ```bash
-python scripts/evaluate.py compare assets/sample_compare_evidenced.json   # exit 0, CLEAR winner
-python scripts/evaluate.py compare assets/sample_input_structured.json    # exit 1, UNSUPPORTED
-python scripts/evaluate.py tco assets/sample_input_tco.json
-python scripts/evaluate.py ecosystem assets/sample_input_ecosystem.json
-python scripts/evaluate.py security assets/sample_input_security.json --format json
-python scripts/evaluate.py migration assets/sample_input_migration.json
-python scripts/evaluate.py parse assets/sample_input_text.json            # free text -> structured request
+python3 scripts/evaluate.py compare assets/sample_compare_evidenced.json   # exit 0, CLEAR winner
+python3 scripts/evaluate.py compare assets/sample_input_structured.json    # exit 1, UNSUPPORTED
+python3 scripts/evaluate.py tco assets/sample_input_tco.json
+python3 scripts/evaluate.py ecosystem assets/flawed_input_ecosystem.json   # exit 1
+python3 scripts/evaluate.py security assets/flawed_input_security.json --format json
+python3 scripts/evaluate.py migration assets/sample_input_migration.json
+python3 scripts/evaluate.py parse assets/sample_input_text.json            # free text -> structured request
 ```
+
+Real output of `python3 scripts/evaluate.py security assets/flawed_input_security.json` (tail):
+
+```
+FIX 3 issues
+  1. critical_last_12m=3 open-window critical CVEs
+     fix: pin to a patched release and confirm each advisory is fixed before adoption
+  2. overall_security_score 31.0 is below 70 (heuristic)
+     fix: Improve overall security posture - score below acceptable threshold
+  3. GDPR: Partial (3/5 controls)
+     fix: implement: consent_management, data_portability
+```
+
+Every figure the analysis needs must be in the file. A missing field is an input error (exit 2,
+the message names it), never a default: the tool will not score a number you did not give.
+Thresholds (health below 60, security below 70, complexity 7 or higher) are this tool's
+heuristics, not published benchmarks.
 
 | Subcommand | Library module | Input section |
 |------|---------|-------------|
@@ -71,13 +89,20 @@ python scripts/evaluate.py parse assets/sample_input_text.json            # free
 | `migration` | `migration_analyzer.py` | `migration`: codebase stats, constraints, team |
 
 `parse` uses `format_detector.py` to turn a free-text request into candidates, use case and
-priorities. `report_generator.py` renders a combined report from those results; import it with
-`PYTHONPATH=scripts` when you need a formatted document.
+priorities. `--format markdown` renders a paste-ready report through `report_generator.py`
+(any subcommand but `parse`); for `compare` it opens with the verdict and shows a recommendation
+only when the verdict is `CLEAR`.
 
-Flags: `--format text|json`; `compare` also takes `--margin` (default 5 points). Exit codes:
-`0` ran (for `compare`: every score has evidence and the winner leads by at least the margin);
-`1` `compare` verdict is `UNSUPPORTED` (scores without evidence) or `TOO_CLOSE`; `2` bad input
-(missing file, invalid JSON, missing section).
+Flags: `--format text|json|markdown` (`--json` is an alias); `compare` also takes `--margin`
+(default 5 points).
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | clean: `compare` has evidence on every score and a lead of at least the margin; `ecosystem`, `security`, `migration` raise no finding; `tco` and `parse` ran |
+| `1` | findings: `compare` is `UNSUPPORTED` or `TOO_CLOSE`; ecosystem health below 60 or a sub-score below 50; security score below 70, open critical CVEs or a compliance target not Ready; migration complexity 7 or higher |
+| `2` | unusable input: missing file, invalid JSON, absent section, a required field missing or not an allowed value, or `parse` finds no candidates |
 
 ## Workflow
 
@@ -135,10 +160,11 @@ Load the reference that matches the task — keep this file lean and pull detail
 | `scripts/evaluate.py` | CLI entry point with evidence and margin checks |
 | `scripts/stack_comparator.py`, `tco_calculator.py`, `ecosystem_analyzer.py`, `security_assessor.py`, `migration_analyzer.py` | Analysis libraries |
 | `scripts/format_detector.py` | Free-text request parser (`evaluate.py parse`) |
-| `scripts/report_generator.py` | Report rendering library (import only) |
+| `scripts/report_generator.py` | Markdown report rendering (`evaluate.py --format markdown`) |
 | `assets/sample_compare_evidenced.json` | Comparison with evidence on every score (exit 0) |
 | `assets/sample_input_structured.json` | Comparison without evidence (exit 1, `UNSUPPORTED`) |
 | `assets/expected_output_comparison.json` | JSON output of the unsupported comparison |
-| `assets/sample_input_tco.json`, `sample_input_ecosystem.json`, `sample_input_security.json`, `sample_input_migration.json` | Inputs for the other subcommands |
+| `assets/sample_input_*.json` (sound), `assets/flawed_input_*.json` (exit 1), `assets/malformed_*.json` (exit 2) | Inputs for the other subcommands |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/sample_input_text.json` | Free-text request example for `evaluate.py parse` |
 | `references/*.md` | Tool reference, criteria, metrics (illustrative figures), examples, workflows |

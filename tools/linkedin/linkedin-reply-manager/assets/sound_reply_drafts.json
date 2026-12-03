@@ -1,0 +1,4 @@
+{"replies": [
+  {"id": "g1", "to_author": "Lena Ortiz", "to_text": "Did you recalculate safety stock per lane, or use one figure across the whole network?", "text": "Per lane. The northern lanes needed a safety stock buffer about twice the coastal ones, because their delivery times varied far more week to week."},
+  {"id": "g2", "to_author": "Paulo Meireles", "to_text": "Which tool produces the ranges? Our planning system only outputs a single average.", "text": "We exported daily transit times and computed the 80th percentile per lane in a spreadsheet. No special tool needed; your single average can stay as the midpoint."}
+]}

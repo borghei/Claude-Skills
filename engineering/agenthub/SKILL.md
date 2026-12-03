@@ -2,8 +2,8 @@
 name: agenthub
 description: >
   Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent's state on
-  a board, then ranks and merges their outputs. Use when spawning parallel agents, monitoring a
-  run, or merging results.
+  a board, then ranks and merges their outputs. Use when spawning parallel agents, validating a workflow
+  DAG before a run, monitoring a run, or merging results.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -64,29 +64,54 @@ This skill uses compound sub-skill architecture. Each sub-skill in `skills/` han
 
 ## Quick Start Workflow
 
+All commands run from the skill folder.
+
 ```bash
 # 1. Validate the DAG: unknown dependencies, cycles, roots/terminals, inputs not covered by a dependency
-python scripts/dag_analyzer.py --workflow assets/sample_workflow.json --validate --critical-path
+python3 scripts/dag_analyzer.py --workflow assets/sample_workflow.json --validate --critical-path
 
-# 2. Open a session file for the run (the global --json flag goes before the subcommand)
-python scripts/session_manager.py create --workflow assets/sample_workflow.json --output /tmp/session.json
+# 2. Open a session file for the run
+python3 scripts/session_manager.py create --workflow assets/sample_workflow.json --output session.json
 
 # 3. As each agent you spawned starts, finishes or fails, record it
-python scripts/session_manager.py update --session /tmp/session.json --agent researcher --state RUNNING
-python scripts/session_manager.py update --session /tmp/session.json --agent researcher --state COMPLETED \
+python3 scripts/session_manager.py update --session session.json --agent researcher --state RUNNING
+python3 scripts/session_manager.py update --session session.json --agent researcher --state COMPLETED \
     --eval-score 0.8 --output-data '{"competitor_list": "..."}'
 
 # 4. Watch progress, then rank and merge the outputs
-python scripts/board_manager.py --session assets/sample_session.json --view board
-python scripts/result_ranker.py --session assets/sample_session.json --rank
-python scripts/result_ranker.py --session assets/sample_session.json --merge rank-select
+python3 scripts/board_manager.py --session assets/sample_session.json --view board
+python3 scripts/result_ranker.py --session assets/complete_session.json --rank
+python3 scripts/result_ranker.py --session assets/complete_session.json --merge chain
 ```
 
-`assets/sample_session.json` is a run caught mid-way: three agents completed, `analyst` failed on a timeout and `writer` waits on it, so the board shows a blocked run and the ranker has three outputs to score. On the sample workflow the analyzer passes with one real warning: `analyst` reads `market_size` without depending on `researcher` directly.
+Real output of the first command on the sample workflow:
 
-**Tools overview.** `dag_analyzer.py` validates and reports parallel groups and the critical path (from per-agent `config.timeout`). `session_manager.py` has `create`, `status`, `update`, `history` and `list`. `board_manager.py` views are `board`, `timeline` and `summary`. `result_ranker.py` scores each output on completeness, depth, structure and any `eval_score`, then merges with `synthesize`, `rank-select` or `chain`. The ranker's score is a structural heuristic; read the top outputs before trusting the order.
+```
+VALIDATION: PASSED
 
-**Exit codes.** `dag_analyzer.py`: `0` valid, `1` validation errors, `2` missing file, bad JSON or no `agents` object. The other three: `0` done, `2` missing or malformed session or workflow file.
+WARNINGS
+  [WARN] Agent 'analyst' uses input 'market_size' from 'researcher' but doesn't list it as a dependency. Fix: add 'researcher' to 'analyst'.dependencies
+...
+  Critical path:    researcher -> feature_collector -> analyst -> writer
+  Est. time:        510s
+```
+
+The warning is real: `analyst` reads `market_size` without depending on `researcher`. `assets/sample_session.json` is a run caught mid-way (`analyst` failed, `writer` waits), so `board_manager.py` and `session_manager.py status` exit 1 on it; `assets/complete_session.json` is the finished run.
+
+**Tools.** `dag_analyzer.py` validates and reports parallel groups and the critical path (from per-agent `config.timeout`). With no section flag it prints the full report; `--validate` limits text to the verdict, errors and warnings, `--critical-path` adds the path, `--visualize` appends a level diagram. `session_manager.py` has `create`, `status`, `update`, `history`, `list` (global `--format json` goes before the subcommand). `board_manager.py` views are `board`, `timeline`, `summary`, or `--agent <id>` for detail. `result_ranker.py` has `--list-outputs`, `--rank` and `--merge synthesize|rank-select|chain`. Every tool takes `--format text|json` (`--json` is an alias).
+
+**The rank is a heuristic**, not a quality measure: completeness of output fields (weight 0.3), markdown structure (0.2) and your own `--eval-score` (0.2). Output length is shown but not scored. Read the top output before trusting the order.
+
+## Exit Codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `dag_analyzer.py` | workflow valid (warnings allowed) | validation errors (unknown dependency, cycle, no root) | missing file, bad JSON, no `agents` object |
+| `board_manager.py` | board drawn, no failed agent | at least one agent FAILED | missing/malformed session |
+| `session_manager.py` | done; `status` health is not BLOCKED/AT_RISK | `status` shows a failed agent (BLOCKED/AT_RISK) | missing/malformed file, unknown agent, `--eval-score` outside 0-1, bad `--dir` |
+| `result_ranker.py` | ranked or merged | no completed agent has outputs, or `chain` has no completed terminal agent | missing/malformed session |
+
+Findings and fixes go to stdout (blocking reasons to stderr as `FIX ...` or `BLOCKED: ...`); errors that make the input unusable are one line on stderr.
 
 **Done when:** the analyzer passes with no unexplained warnings, every agent in the session reached COMPLETED (or FAILED with a recorded reason and a decision on retry), and the merged output was read and checked against the workflow's terminal outputs.
 
@@ -110,7 +135,7 @@ python scripts/result_ranker.py --session assets/sample_session.json --merge ran
 ## Files
 
 - `scripts/dag_analyzer.py`, `scripts/session_manager.py`, `scripts/board_manager.py`, `scripts/result_ranker.py` — the four CLIs above.
-- `assets/sample_workflow.json` — five-agent workflow (fan-out, fan-in); `assets/sample_session.json` — a partially failed run of it.
+- `assets/sample_workflow.json` (sound), `flawed_workflow.json` (cycle, unknown dependency), `malformed_workflow.json`; `sample_session.json` (a partially failed run), `complete_session.json`, `empty_outputs_session.json`, `malformed_session.json`; `contract.json` lists every checked run.
 - `skills/*.md` — lifecycle sub-skills; `references/` — DAG format, patterns, operations.
 
 ## Reference Documentation

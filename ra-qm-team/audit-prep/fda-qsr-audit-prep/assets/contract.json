@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/qsr_readiness_score.py",
+      "args": [
+        "assets/sample_controls.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/qsr_readiness_score.py",
+      "args": [
+        "assets/flawed_controls.yaml"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/qsr_readiness_score.py",
+      "args": [
+        "assets/malformed_controls.yaml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/qsr_readiness_score.py",
+      "args": [
+        "assets/flawed_controls.yaml",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/dhf_completeness_checker.py",
+      "args": [
+        "assets/sample_dhf.yaml"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dhf_completeness_checker.py",
+      "args": [
+        "assets/flawed_dhf.yaml"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/dhf_completeness_checker.py",
+      "args": [
+        "assets/malformed_dhf.yaml"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dhf_completeness_checker.py",
+      "args": [
+        "assets/flawed_dhf.yaml",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

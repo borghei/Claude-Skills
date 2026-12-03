@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/skill_validator.py", "args": ["assets/sample-skill"], "exit": 0},
+    {"tool": "scripts/skill_validator.py", "args": ["assets/flawed-skill"], "exit": 1},
+    {"tool": "scripts/skill_validator.py", "args": ["assets/malformed-skill"], "exit": 2},
+    {"tool": "scripts/skill_validator.py", "args": ["assets/flawed-skill", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/script_tester.py", "args": ["assets/sample-skill"], "exit": 0},
+    {"tool": "scripts/script_tester.py", "args": ["assets/flawed-skill"], "exit": 1},
+    {"tool": "scripts/script_tester.py", "args": ["assets/malformed-skill"], "exit": 2},
+    {"tool": "scripts/script_tester.py", "args": ["assets/flawed-skill", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/quality_scorer.py", "args": ["assets/sample-skill"], "exit": 0},
+    {"tool": "scripts/quality_scorer.py", "args": ["assets/flawed-skill"], "exit": 1},
+    {"tool": "scripts/quality_scorer.py", "args": ["assets/malformed-skill"], "exit": 2},
+    {"tool": "scripts/quality_scorer.py", "args": ["assets/flawed-skill", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

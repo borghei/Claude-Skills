@@ -1,0 +1,67 @@
+{
+ "review_name": "Time-restricted eating and HbA1c",
+ "themes": [
+  "HbA1c reduction",
+  "Adherence",
+  "Long-term safety"
+ ],
+ "sources": [
+  {
+   "id": "S-001",
+   "citation": "Ng 2024",
+   "quality": "high",
+   "theme_findings": [
+    {
+     "theme": "HbA1c reduction",
+     "stance": "supports",
+     "note": "-0.5 pt"
+    },
+    {
+     "theme": "Adherence",
+     "stance": "supports",
+     "note": "86% completion"
+    }
+   ]
+  },
+  {
+   "id": "S-002",
+   "citation": "Okafor 2023",
+   "quality": "medium",
+   "theme_findings": [
+    {
+     "theme": "HbA1c reduction",
+     "stance": "disconfirms",
+     "note": "no change"
+    },
+    {
+     "theme": "Sleep",
+     "stance": "supports",
+     "note": "better sleep"
+    }
+   ]
+  },
+  {
+   "id": "S-003",
+   "citation": "Lindqvist 2022",
+   "theme_findings": [
+    {
+     "theme": "Adherence",
+     "stance": "maybe",
+     "note": "unclear"
+    }
+   ]
+  },
+  {
+   "id": "S-004",
+   "citation": "Haddad 2021",
+   "quality": "low",
+   "theme_findings": [
+    {
+     "theme": "Long-term safety",
+     "stance": "possibly",
+     "note": "unclear"
+    }
+   ]
+  }
+ ]
+}

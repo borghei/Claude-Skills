@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "library": [],
+  "runs": [
+    {
+      "tool": "scripts/deck_structure_validator.py",
+      "args": [
+        "assets/sample_deck.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/deck_structure_validator.py",
+      "args": [
+        "assets/flawed_deck.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/deck_structure_validator.py",
+      "args": [
+        "assets/malformed_deck.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/deck_structure_validator.py",
+      "args": [
+        "assets/flawed_deck.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/metrics_dashboard_generator.py",
+      "args": [
+        "assets/sample_metrics.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/metrics_dashboard_generator.py",
+      "args": [
+        "--csv",
+        "assets/flawed_metrics.csv"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/metrics_dashboard_generator.py",
+      "args": [
+        "assets/malformed_metrics.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/metrics_dashboard_generator.py",
+      "args": [
+        "--csv",
+        "assets/flawed_metrics.csv",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/board_prep_checklist.py",
+      "args": [
+        "--input",
+        "assets/sample_prep.json",
+        "--today",
+        "2026-04-04"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/board_prep_checklist.py",
+      "args": [
+        "--input",
+        "assets/flawed_prep.json",
+        "--today",
+        "2026-04-10"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/board_prep_checklist.py",
+      "args": [
+        "--input",
+        "assets/malformed_prep.json",
+        "--today",
+        "2026-04-10"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/board_prep_checklist.py",
+      "args": [
+        "--input",
+        "assets/flawed_prep.json",
+        "--today",
+        "2026-04-10",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

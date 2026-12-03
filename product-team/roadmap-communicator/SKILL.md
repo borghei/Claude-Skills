@@ -3,7 +3,9 @@ name: roadmap-communicator
 description: >
   Translate one internal roadmap into audience-appropriate formats with
   confidence-band discipline. Use when preparing a roadmap readout, tailoring it
-  for an exec, customer, eng, or sales audience, or auditing over-promise risk.
+  for an exec, customer, eng, sales or partner audience, checking whether a
+  promised band is supported by readiness evidence, or writing a what-changed
+  memo between two roadmap snapshots.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -47,39 +49,48 @@ Before generating the roadmap communication, settle the inputs below. When one i
 
 Ask about the two or three inputs that matter most for this request, not the whole list. If the user wants a result straight away, produce it and state your assumptions at the top.
 
-## Workflows
+## Commands
 
-### Workflow 1 — Translate roadmap for a specific audience
-
-1. Capture the master roadmap with confidence bands.
-2. Run `roadmap_audience_translator.py` with target audience.
-3. Review the audience-specific output; tune language.
+All three read JSON you prepare (samples in `assets/`), print a verdict line first (`PASS` or `FIX n ...`), then findings that quote the input and give a fix, then the paste-ready artifact. `--format text|json` (`--json` is an alias), `--output FILE`.
 
 ```bash
-python3 roadmap-communicator/scripts/roadmap_audience_translator.py \
-  --input roadmap.json --audience customer --format markdown
+# 1. Audience view + over-promise / leak audit (board, customer, sales, engineering, partner, internal)
+python3 scripts/roadmap_audience_translator.py assets/flawed_roadmap.json --audience customer
+
+# 2. Recommended band per item; flags items declared firmer than the evidence
+python3 scripts/confidence_band_generator.py assets/flawed_items.json
+
+# 3. What-changed memo between two snapshots; flags slips, removals, downgrades
+python3 scripts/roadmap_diff_reporter.py assets/sample_roadmap.json assets/flawed_roadmap_current.json
 ```
 
-### Workflow 2 — Apply confidence bands to commitments
+Real output of command 1 (excerpt):
 
-1. List proposed roadmap items.
-2. Run `confidence_band_generator.py` with team velocity history + estimation context.
-3. Adjust item commitments based on output (commit / aspire / explore).
+```text
+FIX 5 issues - customer view: read 2 themes, 4 initiatives, 3 included
 
-```bash
-python3 roadmap-communicator/scripts/confidence_band_generator.py \
-  --input items.json --format markdown
+1. [Better collaboration / Real-time editing] ticket_id 'PROJ-1234' appears in outcome text
+   rule: Internal identifiers must not reach this audience
+   fix: Rewrite the outcome of "Real-time editing" as what the user can now do, without "PROJ-1234".
+...
+4. [Faster onboarding / Guided setup] commit + Later
+   rule: A commit this far out is not credible (Later = 2-4 quarters)
+   fix: Downgrade "Guided setup" to plan, or move it to Next.
 ```
 
-### Workflow 3 — Generate a roadmap diff report
+### Exit codes
 
-1. Capture previous roadmap snapshot + current roadmap.
-2. Run `roadmap_diff_reporter.py` to produce what-changed memo.
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no findings (diff: no slip, removal of a commit/plan item, downgrade or later window) |
+| 1 | Findings to act on before sending |
+| 2 | Unusable input: missing, empty, invalid JSON, no themes/initiatives, empty items (one-line message) |
 
-```bash
-python3 roadmap-communicator/scripts/roadmap_diff_reporter.py \
-  --previous roadmap_q1.json --current roadmap_q2.json --format markdown
-```
+### Rules the tools apply
+
+- External views (`customer`, `sales`) include only initiatives with `"customer_visible": true`; `partner` only `api_change` / `partner_relevant`. Missing flags exclude the item and are reported.
+- The band generator needs `spec_complete`, `design_complete`, `dependency_risk` per item; optional fields that are absent are listed as "not provided", never defaulted. Points and cut-offs (80 commit, 55 plan, 30 aspire) are an internal heuristic, not a benchmark. Add `declared_confidence` to test what you plan to say.
+- The diff matches items on `id` when present, else theme + name.
 
 ## Decision frameworks
 

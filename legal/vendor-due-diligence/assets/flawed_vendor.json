@@ -1,0 +1,7 @@
+{"vendor_name":"QuickByte Startup","service_description":"Customer data analytics",
+ "financial":{"annual_revenue":1200000,"years_in_business":1,"profitability":"loss_making","audited_financials":false,"insurance_coverage":false},
+ "operational":{"employee_count":9,"disaster_recovery_plan":false,"business_continuity_tested":false,"geographic_redundancy":false,"key_person_dependency":true,"dedicated_support":false},
+ "compliance":{"certifications":[],"compliance_team_exists":false,"audit_frequency":"none","breach_history":true},
+ "security":{"encryption_at_rest":false,"encryption_in_transit":true,"mfa_enforced":false,"pen_test_frequency":"none","incident_response_plan":false,"soc2_type2":false,"zero_trust_architecture":false},
+ "reputational":{"public_breaches":3,"litigation_history":true,"negative_press":true,"glassdoor_rating":2.4,"client_references_available":false},
+ "strategic":{"market_position":"niche","product_roadmap_alignment":"low","lock_in_risk":"high","exit_strategy_feasible":false}}

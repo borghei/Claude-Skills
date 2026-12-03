@@ -2,8 +2,9 @@
 name: chief-of-staff
 description: >
   C-suite orchestration that routes founder questions to the right advisor
-  role(s) and runs multi-role board meetings. Use when coordinating executive
-  decisions, routing strategic questions, or resolving cross-department conflicts.
+  role(s), merges their answers into one decision frame and checks which roles
+  are active. Use when coordinating executive decisions, routing a strategic
+  question, synthesizing conflicting advisor views, or auditing advisor coverage.
 license: MIT + Commons Clause
 metadata:
   version: 2.0.0
@@ -403,56 +404,62 @@ Surface these without being asked when detected:
 
 ## Tool Reference
 
+All tools use the standard library only, read the user's input (a file, `--question` or `--active`), and print a verdict on the last line. Add `--format json` for machine output (`--json` still works). The built-in demo is behind `--demo` and is labelled `DEMO DATA`.
+
 ### routing_engine.py
 
-Analyzes questions, detects topics from keywords, scores complexity, and determines routing to single/dual/multi-advisor or full board meeting.
+Matches the question to topics on whole words, picks the primary/secondary/tertiary advisors from the routing table, and chooses single / dual / multi-advisor / full board by complexity. Without `--complexity` the score is a heuristic from the number of topics matched (1 topic = 3, 2 = 5, 3 = 7, 4+ = 9); pass the 5-factor score from this document to override it. A question matching no topic is reported as unrouted rather than defaulted to the CEO.
 
 ```bash
-# Route a question
-python scripts/routing_engine.py --question "Should we raise a Series B now or wait?" --complexity 8
+python3 scripts/routing_engine.py --question "Should we raise a Series B now, and how does it affect hiring and burn?"
+python3 scripts/routing_engine.py assets/sample_question.txt --complexity 8
+python3 scripts/routing_engine.py --topic fundraising --question "Series B timing" --format json
+python3 scripts/routing_engine.py --list-topics
+```
 
-# Specify topic directly
-python scripts/routing_engine.py --topic fundraising --complexity 7
+Real output (excerpt):
 
-# List all topic routing
-python scripts/routing_engine.py --list-topics
-
-# JSON output
-python scripts/routing_engine.py --question "How should we restructure engineering?" --json
+```
+Topic: fundraising (matched: raise, series b)
+Complexity: 7/10
+Routing: MULTI-ADVISOR
+Advisors: CFO -> CEO -> CHRO
+  - Added CHRO: question also matches topic 'hiring'.
+PASS: routed to MULTI-ADVISOR
 ```
 
 ### synthesis_generator.py
 
-Merges multi-advisor contributions into decision-ready format. Identifies consensus, conflicts, dependencies, and frames decisions for founder review.
+Reads advisor contributions (JSON, see `assets/sample_contributions.json`), reports consensus (key points sharing at least half their content words), disagreements (earliest proceed / wait / modify phrase in each recommendation), dependencies and the decision frame. Missing confidence, owners or deadlines are findings; nothing is defaulted. At least two advisors are required.
 
 ```bash
-# Run with demo contributions
-python scripts/synthesis_generator.py
+python3 scripts/synthesis_generator.py assets/flawed_contributions.json
+```
 
-# From JSON with advisor contributions
-python scripts/synthesis_generator.py --input contributions.json
-
-# JSON output
-python scripts/synthesis_generator.py --json
+```
+Findings:
+  - advisors-disagree: "proceed: CFO; wait: CRO" -> Founder decides between the positions; ...
+  - deadline-missing: "Engage 3 investment banks" -> Add "deadline" to this action (owner CFO); no date was assumed.
+FIX 5 issues
 ```
 
 ### ecosystem_mapper.py
 
-Maps the C-suite advisory ecosystem, identifies coverage gaps, tracks utilization, and generates ecosystem health reports.
+Maps which of the 19 known roles and skills are active from `--active NAME...` or a JSON file (`assets/sample_ecosystem.json`: `active_skills`, optional `recent_queries`, optional `decisions_logged`). Inactive C-suite or orchestration skills, unrecognized names, queries routed to inactive roles and zero logged decisions are findings; inactive strategic skills are shown but not flagged. Omitted optional fields are reported as not assessed.
 
 ```bash
-# Map with default ecosystem
-python scripts/ecosystem_mapper.py
-
-# Specify active skills
-python scripts/ecosystem_mapper.py --active CEO CFO CTO CMO CHRO
-
-# From JSON
-python scripts/ecosystem_mapper.py --input ecosystem.json
-
-# JSON output
-python scripts/ecosystem_mapper.py --json
+python3 scripts/ecosystem_mapper.py assets/sample_ecosystem.json
+python3 scripts/ecosystem_mapper.py --active CEO CFO CTO
+python3 scripts/ecosystem_mapper.py --demo
 ```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: routed, aligned and complete, or core coverage complete |
+| 1 | Findings to act on (unrouted question, disagreement, missing owner/deadline/confidence, core role inactive) |
+| 2 | Unusable input (missing, empty, invalid JSON, wrong shape); one-line message on stderr |
 
 ---
 

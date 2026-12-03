@@ -2,8 +2,10 @@
 name: cro-advisor
 description: >
   Revenue leadership for B2B SaaS: forecasting, sales model design, pricing, and
-  net revenue retention. Use when designing the revenue engine, setting quotas,
-  modeling NRR, evaluating pricing, or scaling sales teams.
+  net revenue retention, plus three scripts that check an ARR waterfall, a pipeline
+  export and sales-efficiency numbers. Use when you have revenue, pipeline or sales
+  data to diagnose (NRR, coverage, Magic Number, CAC payback), or when designing
+  the revenue engine, setting quotas, evaluating pricing, or scaling sales teams.
 license: MIT + Commons Clause
 metadata:
   version: 2.0.0
@@ -137,9 +139,11 @@ GRR = (Opening - Contraction - Churn) / Opening x 100
 
 ### NRR Benchmarks
 
+These bands and the other targets in this file are working heuristics for B2B SaaS, not figures from a cited survey. Replace them with your own history or a sourced benchmark (name the source and year) before putting them in a board deck.
+
 | NRR Range | Signal | Strategic Implication |
 |-----------|--------|----------------------|
-| > 130% | World-class (Snowflake, Twilio) | Can grow even with zero new logos |
+| > 130% | Very strong (heuristic) | Can grow even with zero new logos |
 | 110-130% | Excellent | Strong expansion motion, invest in new logo |
 | 100-110% | Healthy | Expansion offsets churn, monitor trends |
 | 90-100% | Concerning | Churn exceeds expansion, fix before scaling |
@@ -370,47 +374,51 @@ Example:
 
 ## Tool Reference
 
-### 1. revenue_waterfall_analyzer.py
-
-Analyzes ARR waterfall (new logo, expansion, contraction, churn) to calculate NRR, GRR, and net new ARR. Detects trends, flags retention risks, and benchmarks against SaaS industry standards.
+All three scripts take the JSON file as a positional argument or `--input`, support `--format text|json` (`--json` is a legacy alias) and use the same exit codes. Run them from the skill folder; the samples in `assets/` show the input shape.
 
 ```bash
-python scripts/revenue_waterfall_analyzer.py --input revenue_data.json --json
-python scripts/revenue_waterfall_analyzer.py --input revenue_data.json
+python3 scripts/revenue_waterfall_analyzer.py assets/flawed_revenue.json
+python3 scripts/pipeline_coverage_calculator.py assets/sample_pipeline.json --format json
+python3 scripts/sales_efficiency_scorer.py --input assets/sample_sales.json
 ```
 
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with period-level ARR components (opening, new, expansion, contraction, churn) |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+Real output of the first command (excerpt):
+
+```
+Revenue waterfall: Leaky Co
+Read 2 period(s), 5 fields each.
+  2026-Q1: $4,000,000 -> $4,380,000 (net new $380,000) NRR 94.5% GRR 92.0% expansion 2.5% churn 5.0%
+  2026-Q2: $4,380,000 -> $4,440,000 (net new $60,000) NRR 87.7% GRR 85.8% expansion 1.8% churn 9.6%
+Findings:
+  [critical] NRR below 100% (2026-Q2): NRR 87.7% (opening $4,380,000, expansion $80,000, churn+contraction $620,000)
+      threshold: NRR >= 100% (SKILL.md heuristic; below 90% = critical)
+      fix: Close the $540,000 gap: win back or retain $540,000 of churned/contracted ARR, or add $540,000 expansion, before adding sales capacity.
+  [warning] Expansion below 5% of opening ARR (2026-Q2): expansion $80,000 = 1.8% of $4,380,000
+...
+FIX 5 issues
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: no findings (text ends with `PASS`) |
+| 1 | Findings the user must act on (text ends with `FIX n issues`); each finding quotes the input value, the threshold and a concrete fix |
+| 2 | Unusable input: missing or unreadable file, invalid JSON, missing required field, wrong type; one line starting `BLOCKED:` on stderr |
+
+Thresholds in the scripts are the heuristics in this file, labelled as such in every finding. Missing inputs are reported as missing, never scored as zero, and no defaults are invented (no assumed gross margin or customer lifetime).
+
+### 1. revenue_waterfall_analyzer.py
+
+Per-period NRR, GRR, net new ARR, expansion and churn rates, plus findings (NRR < 100%, GRR < 85%, expansion < 5% of opening ARR, churn above expansion, rising churn, periods that do not chain). Input: `{"periods": [{"period", "opening_arr", "new_logo_arr", "expansion_arr", "contraction_arr", "churned_arr"}]}`; all five ARR fields are required, `opening_arr` must be above 0.
 
 ### 2. pipeline_coverage_calculator.py
 
-Calculates pipeline coverage ratios by quarter position, analyzes stage distribution health, detects deal aging risks, and generates pipeline adequacy assessments with action recommendations.
-
-```bash
-python scripts/pipeline_coverage_calculator.py --input pipeline_data.json --json
-python scripts/pipeline_coverage_calculator.py --input pipeline_data.json
-```
-
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with deals (stage, value, age, close date), quota, and quarter dates |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+Coverage versus quota against the target for the quarter position, stage-weighted pipeline (cumulative close probability from stage-to-next rates, a heuristic), deals past stage age limits, empty discovery/evaluation, deals that are 25%+ of pipeline, and unrecognized stages. Input: `{"quota", "quarter_position" (q_minus_1|q_start|mid_quarter|q_end), "deals": [{"name", "value", "stage", "age_days"}]}`. Stages: lead, discovery, evaluation, proposal, negotiation.
 
 ### 3. sales_efficiency_scorer.py
 
-Scores sales efficiency using Magic Number, CAC Payback, quota attainment distribution, win rate, and sales cycle metrics. Benchmarks against SaaS standards and generates improvement recommendations.
-
-```bash
-python scripts/sales_efficiency_scorer.py --input sales_data.json --json
-python scripts/sales_efficiency_scorer.py --input sales_data.json
-```
-
-| Flag | Type | Description |
-|------|------|-------------|
-| `--input` | required | Path to JSON file with revenue, S&M spend, rep-level quota attainment, win/loss counts, and cycle times |
-| `--json` | optional | Output in JSON format instead of human-readable text |
+Magic Number, CAC payback, LTV:CAC, win rate, sales-cycle trend and quota-attainment distribution. Each metric is computed only when its own inputs exist and is listed under `NOT COMPUTED` otherwise. There is no composite score. Input groups: `revenue`, `costs`, `pipeline`, `rep_attainments` (see `assets/sample_sales.json`).
 
 ---
 

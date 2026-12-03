@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 76 agents, 973 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose.">
+        <meta name="description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 16 agents, 1,044 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose.">
       
       
         <meta name="author" content="Amin Borghei">
@@ -66,7 +66,7 @@
   
 <meta property="og:type" content="website" />
 <meta property="og:title" content="Customization - Claude Skills — Universal AI Skills Library" />
-<meta property="og:description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 76 agents, 973 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose." />
+<meta property="og:description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 16 agents, 1,044 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose." />
 <meta property="og:image" content="https://borghei.github.io/Claude-Skills/assets/images/social/guides/customization.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
@@ -74,7 +74,7 @@
 <meta property="og:url" content="https://borghei.github.io/Claude-Skills/guides/customization/" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:title" content="Customization - Claude Skills — Universal AI Skills Library" />
-<meta property="twitter:description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 76 agents, 973 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose." />
+<meta property="twitter:description" content="403 production-ready AI skills across 21 domains. Project Management is the most-used domain (74 skills: discovery → delivery → career, strategy frameworks, GTM, with Jira / Linear / Notion / Confluence integration). Plus engineering, marketing, C-level (incl. CAIO / CDO / CCO / GC / VPE), compliance with audit-prep, research and research-ops, business operations, markdown→HTML publishing, and 7 vertical advisors. 16 agents, 1,044 Python tools. Works with Claude Code, Cursor, Codex, Copilot, Windsurf, Cline, Gemini CLI, Aider, and Goose." />
 <meta property="twitter:image" content="https://borghei.github.io/Claude-Skills/assets/images/social/guides/customization.png" />
 </head>
   
@@ -1234,7 +1234,7 @@
   <span class="md-ellipsis">
     
   
-    Personas
+    Personas (retired)
   
 
     
@@ -2062,12 +2062,12 @@
 </span></code></pre></div>
 <h2 id="customizing-python-tools">Customizing Python Tools<a class="headerlink" href="#customizing-python-tools" title="Permanent link">&para;</a></h2>
 <p>Tools accept arguments that adapt their behavior:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># Different output formats</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>python<span class="w"> </span>scripts/analyzer.py<span class="w"> </span>.<span class="w"> </span>--format<span class="w"> </span>json
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>python<span class="w"> </span>scripts/analyzer.py<span class="w"> </span>.<span class="w"> </span>--format<span class="w"> </span>text
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># Different output formats (every tool takes --format text|json)</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>python3<span class="w"> </span>engineering/code-reviewer/scripts/code_quality_checker.py<span class="w"> </span>.<span class="w"> </span>--format<span class="w"> </span>json
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>python3<span class="w"> </span>engineering/code-reviewer/scripts/code_quality_checker.py<span class="w"> </span>.<span class="w"> </span>--format<span class="w"> </span>text
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>
 </span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="c1"># Filter by severity</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>python<span class="w"> </span>scripts/scanner.py<span class="w"> </span>.<span class="w"> </span>--min-severity<span class="w"> </span>high
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>python3<span class="w"> </span>engineering/senior-security/scripts/secret_scanner.py<span class="w"> </span>.<span class="w"> </span>--severity<span class="w"> </span>high
 </span></code></pre></div>
 <p>To permanently change a tool's defaults, edit the script's <code>argparse</code> defaults or wrap it in a shell alias.</p>
 <h2 id="team-wide-configuration">Team-Wide Configuration<a class="headerlink" href="#team-wide-configuration" title="Permanent link">&para;</a></h2>

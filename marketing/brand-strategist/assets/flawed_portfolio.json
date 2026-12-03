@@ -1,0 +1,5 @@
+{"parent_brand": "TechCorp", "brands": [
+ {"name": "TechCorp Analytics", "category": "analytics", "audiences": ["data_teams", "product_managers", "executives"]},
+ {"name": "TechCorp Cloud", "category": "infrastructure", "audiences": ["developers", "devops", "ctos"]},
+ {"name": "DataViz Pro", "category": "visualization", "audiences": ["data_teams", "analysts", "executives"]},
+ {"name": "QuickDeploy", "category": "devtools", "audiences": ["developers", "devops"]}]}

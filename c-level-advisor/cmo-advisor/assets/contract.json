@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/marketing_roi_calculator.py",
+      "args": [
+        "assets/sample_channels.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/marketing_roi_calculator.py",
+      "args": [
+        "assets/flawed_channels.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/marketing_roi_calculator.py",
+      "args": [
+        "assets/malformed_channels.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/marketing_roi_calculator.py",
+      "args": [
+        "assets/flawed_channels.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/channel_mix_optimizer.py",
+      "args": [
+        "assets/sample_mix.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/channel_mix_optimizer.py",
+      "args": [
+        "assets/flawed_mix.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/channel_mix_optimizer.py",
+      "args": [
+        "assets/malformed_mix.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/channel_mix_optimizer.py",
+      "args": [
+        "assets/flawed_mix.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/brand_health_tracker.py",
+      "args": [
+        "assets/sample_brand.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/brand_health_tracker.py",
+      "args": [
+        "assets/flawed_brand.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/brand_health_tracker.py",
+      "args": [
+        "assets/malformed_brand.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/brand_health_tracker.py",
+      "args": [
+        "assets/flawed_brand.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/channel_mix_optimizer.py",
+      "args": [
+        "assets/near_optimal_mix.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/channel_mix_optimizer.py",
+      "args": [
+        "assets/flawed_mix_loss.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/channel_mix_optimizer.py",
+      "args": [
+        "assets/malformed_mix_nan.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/marketing_roi_calculator.py",
+      "args": [
+        "assets/malformed_channels_inf.json"
+      ],
+      "exit": 2
+    }
+  ]
+}

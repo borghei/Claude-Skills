@@ -1,0 +1,5 @@
+{"hazards": [
+  {"id": "F1", "hazard": "Pump motor stall", "severity": 8, "occurrence": 4, "detection": 3},
+  {"id": "F2", "hazard": "Display flicker", "severity": 2, "occurrence": 3, "detection": 2},
+  {"id": "F3", "hazard": "Sensor drift undetected", "severity": 9, "occurrence": 6, "detection": 7}
+]}

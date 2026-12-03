@@ -19,8 +19,9 @@ import json
 import os
 import sys
 import uuid
-from datetime import datetime, timedelta
-from pathlib import Path
+from datetime import datetime
+
+from common import add_format, die, finish
 
 DEFAULT_DB = "rules_kb.json"
 
@@ -35,18 +36,39 @@ VALID_CATEGORIES = [
 ]
 
 
-def load_db(path: str) -> dict:
-    """Load the rules database from disk."""
-    if os.path.exists(path):
-        with open(path, "r") as f:
-            return json.load(f)
-    return {"rules": [], "metadata": {"created": datetime.now().isoformat(), "version": "1.0.0"}}
+def load_db(path: str, create: bool = False) -> dict:
+    """Load the rules database. A missing file is an error unless `create` (only `add` creates one)."""
+    if not os.path.exists(path):
+        if create:
+            return {"rules": [], "metadata": {"created": datetime.now().isoformat(), "version": "1.0.0"}}
+        die(f"rules database not found: {path} (create it with: python3 scripts/rule_manager.py --db {path} add --rule \"...\")")
+    if not os.path.isfile(path):
+        die(f"not a file: {path}")
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            db = json.load(f)
+    except (OSError, ValueError) as exc:
+        die(f"cannot read {path} as JSON: {exc}")
+    if not isinstance(db, dict) or not isinstance(db.get("rules"), list):
+        die(f"{path}: expected a JSON object with a 'rules' list")
+    for i, r in enumerate(db["rules"], 1):
+        ok = isinstance(r, dict) and all(isinstance(r.get(k), str) for k in ("id", "rule", "updated", "status", "category"))
+        if ok:
+            try:
+                datetime.fromisoformat(r["updated"])
+            except ValueError:
+                ok = False
+        if not ok:
+            die(f"{path}: rule #{i} needs string fields id, rule, status, category and an ISO 'updated' date")
+        r.setdefault("recurrence", 1)
+    db.setdefault("metadata", {})
+    return db
 
 
 def save_db(db: dict, path: str) -> None:
     """Persist the rules database to disk."""
     db["metadata"]["updated"] = datetime.now().isoformat()
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(db, f, indent=2)
 
 
@@ -69,11 +91,17 @@ def compute_confidence(rule: dict) -> float:
 
 def cmd_add(args, db: dict) -> dict:
     """Add a new rule to the knowledge base."""
+    text = args.rule.strip()
+    if not text:
+        die("--rule is empty")
+    for existing in db["rules"]:
+        if existing["rule"].strip().lower() == text.lower():
+            die(f"rule already exists as id {existing['id']}; use promote or demote on it instead")
     rule_id = str(uuid.uuid4())[:8]
     now = datetime.now().isoformat()
     rule = {
         "id": rule_id,
-        "rule": args.rule,
+        "rule": text,
         "source": args.source,
         "category": args.category,
         "status": "candidate",
@@ -129,10 +157,10 @@ def cmd_prune(args, db: dict) -> dict:
         age_days = (now - datetime.fromisoformat(r["updated"])).days
         should_prune = False
         reasons = []
-        if args.max_age and age_days > args.max_age:
+        if args.max_age is not None and age_days > args.max_age:
             should_prune = True
             reasons.append(f"age={age_days}d > {args.max_age}d")
-        if args.min_confidence and r["confidence"] < args.min_confidence:
+        if args.min_confidence is not None and r["confidence"] < args.min_confidence:
             should_prune = True
             reasons.append(f"confidence={r['confidence']} < {args.min_confidence}")
         if r["status"] == "retired":
@@ -153,7 +181,7 @@ def cmd_prune(args, db: dict) -> dict:
         "action": "prune",
         "dry_run": args.dry_run,
         "pruned_count": len(pruned),
-        "remaining_count": len(db["rules"]),
+        "remaining_count": len(db["rules"]) if args.dry_run else len(kept),
         "pruned": pruned,
     }
 
@@ -164,7 +192,7 @@ def cmd_promote(args, db: dict) -> dict:
         if r["id"] == args.id:
             old_status = r["status"]
             if old_status == "promoted":
-                return {"action": "promote", "error": f"Rule {args.id} is already promoted"}
+                die(f"rule {args.id} is already promoted")
             r["status"] = "promoted"
             r["updated"] = datetime.now().isoformat()
             r["recurrence"] = max(r["recurrence"], 3)
@@ -176,7 +204,7 @@ def cmd_promote(args, db: dict) -> dict:
                 "new_status": "promoted",
                 "rule": r,
             }
-    return {"action": "promote", "error": f"Rule {args.id} not found"}
+    die(f"rule {args.id} not found")
 
 
 def cmd_demote(args, db: dict) -> dict:
@@ -203,16 +231,13 @@ def cmd_demote(args, db: dict) -> dict:
                 "reason": args.reason,
                 "rule": r,
             }
-    return {"action": "demote", "error": f"Rule {args.id} not found"}
+    die(f"rule {args.id} not found")
 
 
 def format_human(result: dict) -> str:
     """Format result for human-readable output."""
     action = result.get("action", "unknown")
     lines = []
-
-    if "error" in result:
-        return f"Error: {result['error']}"
 
     if action == "added":
         r = result["rule"]
@@ -254,10 +279,10 @@ def format_human(result: dict) -> str:
 def main():
     parser = argparse.ArgumentParser(
         description="Rule Manager - Manage a learned rules knowledge base",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Exit codes: 0 done, 1 `prune --dry-run` found rules to remove, 2 unusable input or unknown rule id.",
     )
     parser.add_argument("--db", default=DEFAULT_DB, help="Path to rules database file (default: rules_kb.json)")
-    parser.add_argument("--json", action="store_true", dest="json_output", help="Output in JSON format")
+    add_format(parser)
 
     sub = parser.add_subparsers(dest="command", help="Available commands")
 
@@ -267,6 +292,7 @@ def main():
     p_add.add_argument("--source", choices=VALID_SOURCES, default="observed", help="How the rule was learned")
     p_add.add_argument("--category", choices=VALID_CATEGORIES, default="other", help="Rule category")
     p_add.add_argument("--notes", help="Additional context or notes")
+    add_format(p_add, nested=True)
 
     # list
     p_list = sub.add_parser("list", help="List rules")
@@ -274,26 +300,31 @@ def main():
     p_list.add_argument("--status", choices=VALID_STATUSES, help="Filter by status")
     p_list.add_argument("--category", choices=VALID_CATEGORIES, help="Filter by category")
     p_list.add_argument("--limit", type=int, help="Max number of rules to show")
+    add_format(p_list, nested=True)
 
     # search
     p_search = sub.add_parser("search", help="Search rules by text")
     p_search.add_argument("--query", required=True, help="Search query")
+    add_format(p_search, nested=True)
 
     # prune
     p_prune = sub.add_parser("prune", help="Remove stale or low-confidence rules")
     p_prune.add_argument("--max-age", type=int, help="Max age in days before pruning")
     p_prune.add_argument("--min-confidence", type=float, help="Min confidence threshold")
     p_prune.add_argument("--dry-run", action="store_true", help="Show what would be pruned without removing")
+    add_format(p_prune, nested=True)
 
     # promote
     p_promote = sub.add_parser("promote", help="Promote a rule to enforced status")
     p_promote.add_argument("--id", required=True, help="Rule ID to promote")
+    add_format(p_promote, nested=True)
 
     # demote
     p_demote = sub.add_parser("demote", help="Demote a rule (reduce confidence)")
     p_demote.add_argument("--id", required=True, help="Rule ID to demote")
     p_demote.add_argument("--reason", required=True, help="Why the rule is being demoted")
     p_demote.add_argument("--retire", action="store_true", help="Immediately retire the rule")
+    add_format(p_demote, nested=True)
 
     args = parser.parse_args()
 
@@ -301,7 +332,7 @@ def main():
         parser.print_help()
         sys.exit(2)
 
-    db = load_db(args.db)
+    db = load_db(args.db, create=(args.command == "add"))
 
     commands = {
         "add": cmd_add,
@@ -313,12 +344,16 @@ def main():
     }
 
     result = commands[args.command](args, db)
-    save_db(db, args.db)
-
-    if args.json_output:
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_human(result))
+    mutated = args.command in ("add", "promote", "demote") or (args.command == "prune" and not args.dry_run)
+    if mutated:
+        save_db(db, args.db)
+    result["read"] = {"db": args.db, "rules_loaded": len(db["rules"])}
+    text = format_human(result)
+    code = 1 if args.command == "prune" and args.dry_run and result["pruned_count"] else 0
+    if code:
+        text += (f"\n\nFIX {result['pruned_count']} rule(s) to prune; re-run without --dry-run to remove them "
+                 f"(thresholds: max-age {args.max_age}, min-confidence {args.min_confidence}, retired)")
+    finish(args, result, text, code)
 
 
 if __name__ == "__main__":

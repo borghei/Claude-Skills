@@ -1,9 +1,10 @@
 ---
 name: quality-documentation-manager
 description: >
-  Document control for medical device QMS, covering numbering, version control,
-  change management, and 21 CFR Part 11 compliance. Use for document control
-  procedures, change control workflows, and electronic signature compliance.
+  Document control for medical device QMS: numbering, lifecycle, change control and
+  21 CFR Part 11 compliance, plus a validator that checks a document's metadata JSON.
+  Use when setting up or auditing document control, validating a document record before
+  release, or checking review dates, approvals, change history and e-signature controls.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -338,50 +339,51 @@ See `references/21cfr11-compliance-guide.md` for detailed compliance requirement
 ### Document Validator
 
 ```bash
-# Validate document metadata
-python scripts/document_validator.py --doc document.json
-
-# Interactive validation mode
-python scripts/document_validator.py --interactive
-
-# JSON output for integration
-python scripts/document_validator.py --doc document.json --output json
-
-# Generate sample document JSON
-python scripts/document_validator.py --sample > sample_doc.json
+python3 scripts/document_validator.py assets/flawed_document.json
+python3 scripts/document_validator.py assets/flawed_document.json --format json
+python3 scripts/document_validator.py --sample > my_doc.json   # input template to edit
+python3 scripts/document_validator.py --interactive            # answer prompts
 ```
 
-Validates:
-- Document numbering convention compliance
-- Title and status requirements
-- Date validation (effective, review due)
-- Approval requirements by document type
-- Change history completeness
-- 21 CFR Part 11 controls (audit trail, signatures)
+Input is one JSON object (fields: `number`, `title`, `doc_type`, `revision`, `status`,
+`effective_date`, `review_date`, `approval_date`, `author`, `approver`, `change_history`,
+`has_audit_trail`, `has_electronic_signature`, `signature_components`). Dates are `YYYY-MM-DD`.
+Missing fields are reported as missing, never defaulted. Unknown fields are listed as ignored.
 
-### Sample Document Input
+Checks: numbering and prefix vs `doc_type`; title; status lifecycle; effective/approval/review
+dates (overdue, upcoming, ordering); author/approver (independent approver); change history
+(complete entries, last entry matches `revision`); Part 11 audit trail (11.10(e)) and
+e-signature components (11.200(a)). Thresholds not tied to a regulation (title length,
+30-day review window, 2-year suggested cycle) are internal heuristics and labelled so.
 
-```json
-{
-  "number": "SOP-02-001",
-  "title": "Document Control Procedure",
-  "doc_type": "SOP",
-  "revision": "03",
-  "status": "Effective",
-  "effective_date": "2024-01-15",
-  "review_date": "2025-01-15",
-  "author": "J. Smith",
-  "approver": "M. Jones",
-  "change_history": [
-    {"revision": "01", "date": "2022-01-01", "description": "Initial release"},
-    {"revision": "02", "date": "2023-01-15", "description": "Updated workflow"},
-    {"revision": "03", "date": "2024-01-15", "description": "Added e-signature requirements"}
-  ],
-  "has_audit_trail": true,
-  "has_electronic_signature": true,
-  "signature_components": 2
-}
+Real output (excerpt, `assets/flawed_document.json`):
+
 ```
+Critical 2  Major 4  Minor 2  Info 0
+
+[Critical] DOC-APR-002 [approver]
+  Issue: Effective document has no approver
+  Fix:   Obtain the approval signature and record the approver's name
+[Major] DOC-DTE-003 [review_date='2024-06-01']
+  Issue: Review was due 2024-06-01, 915 days ago
+...
+FIX 8 issues
+```
+
+(The overdue-day count depends on the run date.) `--format json` returns `verdict`, `counts`,
+`findings` (rule, severity, field, value, message, fix) and up to three `next_actions`.
+`--output json` and `--json` are legacy aliases.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `PASS`: no Critical/Major/Minor findings (Info items do not fail) |
+| 1 | `FIX n issues`: at least one finding to act on |
+| 2 | Unusable input: missing, empty, invalid JSON, not an object, no recognised fields, wrong field types. One-line `ERROR:` on stderr |
+
+Samples: `assets/sound_document.json` (0), `assets/flawed_document.json` (1),
+`assets/malformed_document.json` (2); runs are declared in `assets/contract.json`.
 
 ---
 
@@ -449,12 +451,12 @@ Track document control system performance.
 
 | Problem | Likely Cause | Resolution |
 |---------|-------------|------------|
-| Document validator reports "invalid numbering format" | Document number does not match the `PREFIX-CATEGORY-SEQUENCE` pattern | Ensure the number follows the format `SOP-02-001` (type prefix, 2-digit category code, 3-digit sequence). Check that the prefix matches a recognized document type (QM, SOP, WI, TF, SPEC, PLN). |
+| Document validator reports "invalid numbering format" | Document number does not match the `PREFIX-CATEGORY-SEQUENCE` pattern | Ensure the number follows the format `SOP-02-001` (type prefix, 2-digit category code, 3-digit sequence). Check that the prefix matches a recognized document type (QM, SOP, WI, TF, POL, SPEC, PLN, RPT) and `doc_type`. |
 | Validation flags missing approver despite having signatures | `approver` field is null or empty in the input JSON | Populate the `approver` field with the name of the approving authority. For SOPs, both Process Owner and QA Manager are required. |
 | Review date validation fails for a current document | `review_date` is in the past | Update the review date to reflect the next scheduled review. Documents past their review date should be flagged for periodic review and re-approval. |
 | Change history marked incomplete | Not all revisions have entries in the `change_history` array | Every revision increment must have a corresponding change history entry with revision number, date, description, and author. Fill gaps in the history. |
 | Part 11 controls flagged despite using an eDMS | `has_audit_trail` or `has_electronic_signature` set to false | Set both to `true` and ensure `signature_components` is at least 2 (user ID + password minimum per Part 11). Verify the eDMS produces computer-generated, timestamped audit trails. |
-| Interactive mode does not display all validation rules | Terminal width too narrow for table output | Widen the terminal window or use `--output json` for structured output that is not affected by display width. |
+| Interactive mode does not display all validation rules | Terminal width too narrow for table output | Use `--format json` for structured output that is not affected by display width. |
 | Obsolete documents still appearing as "Effective" | Status field not updated during revision cycle | When a new revision is released, update the prior revision's status to "Superseded" and ensure it is removed from points of use. Run the validator against the superseded document to confirm. |
 
 ---
@@ -508,11 +510,9 @@ Track document control system performance.
 
 ### document_validator.py
 
-Validates document metadata, numbering conventions, and regulatory control requirements.
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--doc` | Yes (or `--interactive` or `--sample`) | Path to document metadata JSON file containing number, title, type, revision, status, dates, approvers, change history, and Part 11 fields |
-| `--interactive` | No | Launch interactive validation mode for guided document entry |
-| `--output` | No | Output format: `json` for structured output with severity-rated findings, omit for human-readable text |
-| `--sample` | No | Generate a sample document JSON template (pipe to file with `> sample_doc.json`) |
+| Flag | Description |
+|------|-------------|
+| `FILE` / `--doc` / `--input` | Document metadata JSON (required unless `--interactive` or `--sample`) |
+| `--format text\|json` | Output format; `--output` and `--json` are legacy aliases |
+| `--interactive` | Prompt for fields (answers are validated like a file) |
+| `--sample` | Print a JSON input template and exit 0 |

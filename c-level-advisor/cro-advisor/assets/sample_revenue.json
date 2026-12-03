@@ -1,0 +1,4 @@
+{"company":"Acme Sound","periods":[
+{"period":"2026-Q1","opening_arr":4000000,"new_logo_arr":500000,"expansion_arr":420000,"contraction_arr":60000,"churned_arr":160000},
+{"period":"2026-Q2","opening_arr":4700000,"new_logo_arr":550000,"expansion_arr":480000,"contraction_arr":70000,"churned_arr":170000},
+{"period":"2026-Q3","opening_arr":5490000,"new_logo_arr":600000,"expansion_arr":560000,"contraction_arr":70000,"churned_arr":180000}]}

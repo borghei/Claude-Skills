@@ -1,0 +1,11 @@
+{"criteria": [
+  {"name": "customer_impact", "weight": 0.3},
+  {"name": "revenue_potential", "weight": 0.25},
+  {"name": "feasibility", "weight": 0.25},
+  {"name": "strategic_alignment", "weight": 0.2}],
+ "items": [
+  {"name": "Advanced search", "scores": {"customer_impact": 9, "revenue_potential": 7, "feasibility": 6, "strategic_alignment": 8}},
+  {"name": "Mobile app", "scores": {"customer_impact": 8, "revenue_potential": 9, "feasibility": 4, "strategic_alignment": 7}},
+  {"name": "SSO integration", "scores": {"customer_impact": 5, "revenue_potential": 8, "feasibility": 8, "strategic_alignment": 6}},
+  {"name": "Dashboard redesign", "scores": {"customer_impact": 7, "revenue_potential": 4, "feasibility": 7, "strategic_alignment": 5}}
+]}

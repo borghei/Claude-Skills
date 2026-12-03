@@ -325,7 +325,8 @@ class PIRGenerator:
         }
     
     def generate_pir(self, incident_data: Dict[str, Any], timeline_data: Optional[Dict] = None,
-                    rca_method: str = "five_whys", template_type: str = "comprehensive") -> Dict[str, Any]:
+                    rca_method: str = "five_whys", template_type: str = "comprehensive",
+                    draft_missing: bool = False) -> Dict[str, Any]:
         """
         Generate a comprehensive PIR document from incident data.
         
@@ -348,7 +349,7 @@ class PIRGenerator:
         lessons_learned = self._generate_lessons_learned(incident_data, timeline_data, rca_results)
         
         # Generate action items
-        action_items = self._generate_action_items(incident_data, rca_results, lessons_learned)
+        action_items = self._generate_action_items(incident_data, rca_results, lessons_learned, draft_missing)
         
         # Create timeline section
         timeline_section = self._create_timeline_section(timeline_data, incident_info["severity"])
@@ -365,9 +366,12 @@ class PIRGenerator:
         # Generate metadata
         metadata = self._generate_metadata(incident_info, rca_results, action_items)
         
+        findings = self._collect_findings(incident_info, rca_results, action_items, draft_missing)
         return {
             "pir_document": pir_document,
             "metadata": metadata,
+            "findings": findings,
+            "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}",
             "incident_info": incident_info,
             "rca_results": rca_results,
             "lessons_learned": lessons_learned,
@@ -376,23 +380,27 @@ class PIRGenerator:
         }
     
     def _extract_incident_info(self, incident_data: Dict) -> Dict[str, Any]:
-        """Extract and normalize incident information."""
+        """Extract incident information; fields the input lacks stay "not provided"."""
+        def text(key: str, default: str = "not provided") -> str:
+            v = incident_data.get(key)
+            return str(v).strip() if v not in (None, "", [], {}) else default
+        desc = text("description")
         return {
-            "incident_id": incident_data.get("incident_id", "INC-" + datetime.now().strftime("%Y%m%d-%H%M")),
-            "title": incident_data.get("title", incident_data.get("description", "Incident")[:50]),
-            "description": incident_data.get("description", "No description provided"),
-            "severity": incident_data.get("severity", "unknown").lower(),
-            "start_time": self._parse_timestamp(incident_data.get("start_time", incident_data.get("timestamp", ""))),
-            "end_time": self._parse_timestamp(incident_data.get("end_time", "")),
+            "incident_id": text("incident_id"),
+            "title": text("title", desc[:50] if desc != "not provided" else "not provided"),
+            "description": desc,
+            "severity": text("severity").lower(),
+            "start_time": self._parse_timestamp(str(incident_data.get("start_time", incident_data.get("timestamp", "")))),
+            "end_time": self._parse_timestamp(str(incident_data.get("end_time", ""))),
             "duration": self._calculate_duration(incident_data),
-            "affected_services": incident_data.get("affected_services", []),
-            "customer_impact": incident_data.get("customer_impact", "Unknown impact"),
-            "business_impact": incident_data.get("business_impact", "Unknown business impact"),
-            "incident_commander": incident_data.get("incident_commander", "TBD"),
-            "responders": incident_data.get("responders", []),
-            "status": incident_data.get("status", "resolved")
+            "affected_services": incident_data.get("affected_services") or [],
+            "customer_impact": text("customer_impact"),
+            "business_impact": text("business_impact"),
+            "incident_commander": text("incident_commander"),
+            "responders": incident_data.get("responders") or [],
+            "status": text("status")
         }
-    
+
     def _parse_timestamp(self, timestamp_str: str) -> Optional[datetime]:
         """Parse timestamp string to datetime object."""
         if not timestamp_str:
@@ -436,7 +444,7 @@ class PIRGenerator:
                 hours = (total_minutes % 1440) // 60
                 return f"{days}d {hours}h"
         
-        return incident_data.get("duration", "Unknown duration")
+        return str(incident_data.get("duration") or "not provided")
     
     def _perform_rca(self, incident_data: Dict, timeline_data: Optional[Dict], method: str) -> Dict[str, Any]:
         """Perform root cause analysis using specified method."""
@@ -451,298 +459,188 @@ class PIRGenerator:
         else:
             return self._five_whys_analysis(incident_data, timeline_data)  # Default
     
+    def _stated_causes(self, incident_data: Dict, timeline_data: Optional[Dict]) -> List[Dict]:
+        """Root cause and contributing factors exactly as the author supplied them.
+
+        Reads root_cause (or technical_details.root_cause) and contributing_factors (strings or
+        {factor, category, likelihood}). A category the author did not give is inferred from keywords
+        and marked category_source "keyword-inferred".
+        """
+        causes: List[Dict] = []
+        rc = incident_data.get("root_cause") or (incident_data.get("technical_details") or {}).get("root_cause")
+        entries: List[Any] = ([("root_cause", rc)] if rc else [])
+        entries += [("contributing_factor", f) for f in (incident_data.get("contributing_factors") or [])]
+        for kind, item in entries:
+            if isinstance(item, dict):
+                text = str(item.get("factor") or item.get("cause") or "").strip()
+                cat, like = item.get("category"), item.get("likelihood")
+            else:
+                text, cat, like = str(item).strip(), None, None
+            if not text:
+                continue
+            ev = self._find_supporting_evidence(text, incident_data, timeline_data)
+            causes.append({
+                "cause": text, "kind": kind,
+                "category": str(cat).title() if cat else self._categorize_root_cause(text),
+                "category_source": "provided" if cat else "keyword-inferred",
+                "likelihood": like or "not rated",
+                "evidence": ev,
+                "confidence": "evidence cited" if ev else "stated by author, no matching evidence in timeline/metadata"})
+        return causes
+
     def _five_whys_analysis(self, incident_data: Dict, timeline_data: Optional[Dict]) -> Dict[str, Any]:
-        """Perform 5 Whys root cause analysis."""
-        problem_statement = incident_data.get("description", "Incident occurred")
-        
-        # Generate why questions based on incident data
+        """5 Whys from the author's own chain (five_whys), else the stated root cause as the first answer.
+
+        Questions with no supplied answer stay open and are reported as findings; nothing is guessed.
+        """
+        problem = incident_data.get("description") or incident_data.get("title") or "not provided"
+        questions = [f"Why did this happen: {problem[:100]}?",
+                     "Why wasn't this detected earlier?",
+                     "Why didn't existing safeguards prevent this?",
+                     "Why wasn't there a backup mechanism?",
+                     "Why wasn't this scenario anticipated?"]
+        supplied = incident_data.get("five_whys") or []
+        answers: List[Any] = []
+        for item in supplied[:5]:
+            if isinstance(item, dict):
+                answers.append((item.get("question"), str(item.get("answer") or "").strip()))
+            else:
+                answers.append((None, str(item).strip()))
+        if not answers:
+            rc = incident_data.get("root_cause") or (incident_data.get("technical_details") or {}).get("root_cause")
+            if rc:
+                answers.append((None, str(rc).strip()))
         whys = []
-        current_issue = problem_statement
-        
-        # Generate systematic why questions
-        why_patterns = [
-            f"Why did {current_issue}?",
-            "Why wasn't this detected earlier?",
-            "Why didn't existing safeguards prevent this?",
-            "Why wasn't there a backup mechanism?",
-            "Why wasn't this scenario anticipated?"
-        ]
-        
-        # Try to infer answers from incident data
-        potential_answers = self._infer_why_answers(incident_data, timeline_data)
-        
-        for i, why_question in enumerate(why_patterns):
-            answer = potential_answers[i] if i < len(potential_answers) else "Further investigation needed"
+        for i, q in enumerate(questions):
+            custom_q, ans = answers[i] if i < len(answers) else (None, "")
             whys.append({
-                "question": why_question,
-                "answer": answer,
-                "evidence": self._find_supporting_evidence(answer, incident_data, timeline_data)
-            })
-        
-        # Identify root causes from the analysis
-        root_causes = self._extract_root_causes(whys)
-        
+                "question": custom_q or q,
+                "answer": ans or "NOT PROVIDED - answer from the investigation (add to five_whys)",
+                "answered": bool(ans),
+                "evidence": self._find_supporting_evidence(ans, incident_data, timeline_data) if ans else []})
+        causes = self._stated_causes(incident_data, timeline_data)
         return {
             "method": "five_whys",
-            "problem_statement": problem_statement,
+            "problem_statement": problem,
             "why_analysis": whys,
-            "root_causes": root_causes,
-            "confidence": self._calculate_rca_confidence(whys, incident_data)
+            "root_causes": causes,
+            "confidence": self._evidence_summary(causes)
         }
-    
+
+    def _evidence_summary(self, causes: List[Dict]) -> str:
+        if not causes:
+            return "no causes provided"
+        n = sum(1 for c in causes if c.get("evidence"))
+        return f"{n} of {len(causes)} stated causes cite evidence from the timeline or metadata"
+
     def _fishbone_analysis(self, incident_data: Dict, timeline_data: Optional[Dict]) -> Dict[str, Any]:
-        """Perform Fishbone (Ishikawa) diagram analysis."""
-        problem_statement = incident_data.get("description", "Incident occurred")
-        
-        # Analyze each category
+        """Fishbone: the author's causes and contributing factors grouped by category."""
+        problem = incident_data.get("description") or incident_data.get("title") or "not provided"
+        causes = self._stated_causes(incident_data, timeline_data)
         categories = {}
-        for category_info in self.rca_frameworks["fishbone"]["categories"]:
-            category_name = category_info["name"]
-            contributing_factors = self._identify_category_factors(
-                category_name, incident_data, timeline_data
-            )
-            categories[category_name] = {
-                "description": category_info["description"],
-                "factors": contributing_factors,
-                "examples": category_info["examples"]
-            }
-        
-        # Identify primary contributing factors
-        primary_factors = self._identify_primary_factors(categories)
-        
-        # Generate root cause hypothesis
-        root_causes = self._synthesize_fishbone_root_causes(categories, primary_factors)
-        
+        for info in self.rca_frameworks["fishbone"]["categories"]:
+            name = info["name"]
+            factors = [{"factor": c["cause"], "likelihood": c["likelihood"], "category_source": c["category_source"]}
+                       for c in causes if c["category"].lower() == name.lower()]
+            categories[name] = {"description": info["description"], "factors": factors, "examples": info["examples"]}
+        uncategorised = [c["cause"] for c in causes if c["category"] not in categories]
+        primary = [{**f, "category": n} for n, d in categories.items() for f in d["factors"]
+                   if f["likelihood"] == "high"]
         return {
             "method": "fishbone",
-            "problem_statement": problem_statement,
+            "problem_statement": problem,
             "categories": categories,
-            "primary_factors": primary_factors,
-            "root_causes": root_causes,
-            "confidence": self._calculate_rca_confidence(categories, incident_data)
+            "uncategorised": uncategorised,
+            "primary_factors": primary,
+            "root_causes": causes,
+            "confidence": self._evidence_summary(causes)
         }
-    
+
     def _timeline_analysis(self, incident_data: Dict, timeline_data: Optional[Dict]) -> Dict[str, Any]:
-        """Perform timeline-based root cause analysis."""
-        if not timeline_data:
-            return {"method": "timeline", "error": "No timeline data provided"}
-        
-        # Extract key decision points
+        """Timeline-based analysis from a timeline_reconstructor JSON file; plus the author's stated causes."""
         decision_points = self._extract_decision_points(timeline_data)
-        
-        # Identify missed opportunities
-        missed_opportunities = self._identify_missed_opportunities(timeline_data)
-        
-        # Analyze response effectiveness
-        response_analysis = self._analyze_response_effectiveness(timeline_data)
-        
-        # Generate timeline-based root causes
-        root_causes = self._extract_timeline_root_causes(
-            decision_points, missed_opportunities, response_analysis
-        )
-        
+        missed = self._identify_missed_opportunities(timeline_data)
+        response = self._analyze_response_effectiveness(timeline_data)
+        causes = self._stated_causes(incident_data, timeline_data)
+        causes += self._extract_timeline_root_causes(decision_points, missed, response)
         return {
             "method": "timeline",
             "decision_points": decision_points,
-            "missed_opportunities": missed_opportunities,
-            "response_analysis": response_analysis,
-            "root_causes": root_causes,
-            "confidence": self._calculate_rca_confidence(timeline_data, incident_data)
+            "missed_opportunities": missed,
+            "response_analysis": response,
+            "root_causes": causes,
+            "confidence": self._evidence_summary(causes)
         }
-    
+
     def _bow_tie_analysis(self, incident_data: Dict, timeline_data: Optional[Dict]) -> Dict[str, Any]:
-        """Perform Bow Tie analysis."""
-        # Identify the top event (what went wrong)
-        top_event = incident_data.get("description", "Service failure")
-        
-        # Identify threats (what caused it)
-        threats = self._identify_threats(incident_data, timeline_data)
-        
-        # Identify consequences (impact)
-        consequences = self._identify_consequences(incident_data)
-        
-        # Identify existing barriers
-        existing_barriers = self._identify_existing_barriers(incident_data, timeline_data)
-        
-        # Recommend additional barriers
-        recommended_barriers = self._recommend_additional_barriers(threats, consequences)
-        
+        """Bow tie from the author's data: causes are threats, impact text is consequences,
+        detection/resolution details and existing_barriers are barriers, action items are the new barriers."""
+        causes = self._stated_causes(incident_data, timeline_data)
+        threats = [{"threat": c["cause"], "likelihood": c["likelihood"]} for c in causes]
+        consequences = [{"consequence": str(incident_data[k]), "source": k}
+                        for k in ("customer_impact", "business_impact") if incident_data.get(k)]
+        barriers = [{"barrier": str(b), "type": "provided", "effectiveness": "not rated"}
+                    for b in (incident_data.get("existing_barriers") or [])]
+        det = incident_data.get("detection_details") or {}
+        if det.get("alert_source"):
+            barriers.append({"barrier": str(det["alert_source"]), "type": "detective", "effectiveness": "fired"})
+        res = (incident_data.get("technical_details") or {}).get("resolution_method")
+        if res:
+            barriers.append({"barrier": str(res), "type": "corrective", "effectiveness": "used"})
+        recommended = [{"barrier": a["title"], "type": a.get("type", "unspecified"), "justification": "from the action items"}
+                       for a in self._normalize_action_items(incident_data)]
         return {
             "method": "bow_tie",
-            "top_event": top_event,
+            "top_event": incident_data.get("description") or incident_data.get("title") or "not provided",
             "threats": threats,
             "consequences": consequences,
-            "existing_barriers": existing_barriers,
-            "recommended_barriers": recommended_barriers,
-            "confidence": self._calculate_rca_confidence(threats, incident_data)
+            "existing_barriers": barriers,
+            "recommended_barriers": recommended,
+            "root_causes": causes,
+            "confidence": self._evidence_summary(causes)
         }
-    
-    def _infer_why_answers(self, incident_data: Dict, timeline_data: Optional[Dict]) -> List[str]:
-        """Infer potential answers to why questions from available data."""
-        answers = []
-        
-        # Look for clues in incident description
-        description = incident_data.get("description", "").lower()
-        
-        # Common patterns and their inferred answers
-        if "database" in description and ("timeout" in description or "slow" in description):
-            answers.append("Database connection pool was exhausted")
-            answers.append("Connection pool configuration was insufficient for peak load")
-            answers.append("Load testing didn't include realistic database scenarios")
-        elif "deployment" in description or "release" in description:
-            answers.append("New deployment introduced a regression")
-            answers.append("Code review process missed the issue")
-            answers.append("Testing environment didn't match production")
-        elif "network" in description or "connectivity" in description:
-            answers.append("Network infrastructure had unexpected load")
-            answers.append("Network monitoring wasn't comprehensive enough")
-            answers.append("Redundancy mechanisms failed simultaneously")
-        else:
-            # Generic answers based on common root causes
-            answers.extend([
-                "System couldn't handle the load/request volume",
-                "Monitoring didn't detect the issue early enough",
-                "Error handling mechanisms were insufficient",
-                "Dependencies failed without proper circuit breakers",
-                "System lacked sufficient redundancy/resilience"
-            ])
-        
-        return answers[:5]  # Return up to 5 answers
-    
+
     def _find_supporting_evidence(self, answer: str, incident_data: Dict, timeline_data: Optional[Dict]) -> List[str]:
-        """Find supporting evidence for RCA answers."""
+        """Quote timeline events / metadata that share distinctive words with a stated cause."""
+        words = {w for w in re.findall(r"[a-z0-9_.-]{5,}", answer.lower())}
+        if not words:
+            return []
         evidence = []
-        
-        # Look for supporting information in incident data
-        if timeline_data and "timeline" in timeline_data:
-            events = timeline_data["timeline"].get("events", [])
-            for event in events:
-                event_message = event.get("message", "").lower()
-                if any(keyword in event_message for keyword in answer.lower().split()):
-                    evidence.append(f"Timeline event: {event['message']}")
-        
-        # Check incident metadata for supporting info
-        metadata = incident_data.get("metadata", {})
-        for key, value in metadata.items():
-            if isinstance(value, str) and any(keyword in value.lower() for keyword in answer.lower().split()):
+        if timeline_data and isinstance(timeline_data.get("timeline"), dict):
+            for event in timeline_data["timeline"].get("events", []):
+                msg = str(event.get("message", ""))
+                if len(words & set(re.findall(r"[a-z0-9_.-]{5,}", msg.lower()))) >= 2:
+                    evidence.append(f"Timeline event: {msg}")
+        for key, value in (incident_data.get("metadata") or {}).items():
+            if isinstance(value, str) and len(words & set(re.findall(r"[a-z0-9_.-]{5,}", value.lower()))) >= 2:
                 evidence.append(f"Incident metadata: {key} = {value}")
-        
-        return evidence[:3]  # Return top 3 pieces of evidence
-    
-    def _extract_root_causes(self, whys: List[Dict]) -> List[Dict]:
-        """Extract root causes from 5 Whys analysis."""
-        root_causes = []
-        
-        # The deepest "why" answers are typically closest to root causes
-        if len(whys) >= 3:
-            for i, why in enumerate(whys[-2:]):  # Look at last 2 whys
-                if "further investigation needed" not in why["answer"].lower():
-                    root_causes.append({
-                        "cause": why["answer"],
-                        "category": self._categorize_root_cause(why["answer"]),
-                        "evidence": why["evidence"],
-                        "confidence": "high" if len(why["evidence"]) > 1 else "medium"
-                    })
-        
-        return root_causes
-    
+        return evidence[:3]
+
+
+
     def _categorize_root_cause(self, cause: str) -> str:
-        """Categorize a root cause into standard categories."""
+        """Keyword heuristic category (People, Process, Technology, Environment) when the author gave none."""
         cause_lower = cause.lower()
-        
-        if any(keyword in cause_lower for keyword in ["process", "procedure", "review", "change management"]):
+        if any(k in cause_lower for k in ["process", "procedure", "review", "change management", "testing", "canary", "runbook"]):
             return "Process"
-        elif any(keyword in cause_lower for keyword in ["training", "knowledge", "skill", "experience"]):
+        if any(k in cause_lower for k in ["training", "knowledge", "skill", "experience", "fatigue"]):
             return "People"
-        elif any(keyword in cause_lower for keyword in ["system", "architecture", "code", "configuration"]):
-            return "Technology"
-        elif any(keyword in cause_lower for keyword in ["network", "infrastructure", "dependency", "third-party"]):
+        if any(k in cause_lower for k in ["network", "infrastructure", "dependency", "third-party", "provider", "region"]):
             return "Environment"
-        else:
-            return "Unknown"
-    
-    def _identify_category_factors(self, category: str, incident_data: Dict, timeline_data: Optional[Dict]) -> List[Dict]:
-        """Identify contributing factors for a Fishbone category."""
-        factors = []
-        description = incident_data.get("description", "").lower()
-        
-        if category == "People":
-            if "misconfigured" in description or "human error" in description:
-                factors.append({"factor": "Configuration error", "likelihood": "high"})
-            if timeline_data and self._has_delayed_response(timeline_data):
-                factors.append({"factor": "Delayed incident response", "likelihood": "medium"})
-            
-        elif category == "Process":
-            if "deployment" in description:
-                factors.append({"factor": "Insufficient deployment validation", "likelihood": "high"})
-            if "code review" in incident_data.get("context", "").lower():
-                factors.append({"factor": "Code review process gaps", "likelihood": "medium"})
-            
-        elif category == "Technology":
-            if "database" in description:
-                factors.append({"factor": "Database performance limitations", "likelihood": "high"})
-            if "timeout" in description or "latency" in description:
-                factors.append({"factor": "System performance bottlenecks", "likelihood": "high"})
-            
-        elif category == "Environment":
-            if "network" in description:
-                factors.append({"factor": "Network infrastructure issues", "likelihood": "medium"})
-            if "third-party" in description or "external" in description:
-                factors.append({"factor": "External service dependencies", "likelihood": "medium"})
-        
-        return factors
-    
-    def _identify_primary_factors(self, categories: Dict) -> List[Dict]:
-        """Identify primary contributing factors across all categories."""
-        primary_factors = []
-        
-        for category_name, category_data in categories.items():
-            high_likelihood_factors = [
-                f for f in category_data["factors"] 
-                if f.get("likelihood") == "high"
-            ]
-            primary_factors.extend([
-                {**factor, "category": category_name} 
-                for factor in high_likelihood_factors
-            ])
-        
-        return primary_factors
-    
-    def _synthesize_fishbone_root_causes(self, categories: Dict, primary_factors: List[Dict]) -> List[Dict]:
-        """Synthesize root causes from Fishbone analysis."""
-        root_causes = []
-        
-        # Group primary factors by category
-        category_factors = defaultdict(list)
-        for factor in primary_factors:
-            category_factors[factor["category"]].append(factor)
-        
-        # Create root causes from categories with multiple factors
-        for category, factors in category_factors.items():
-            if len(factors) > 1:
-                root_causes.append({
-                    "cause": f"Multiple {category.lower()} issues contributed to the incident",
-                    "category": category,
-                    "contributing_factors": [f["factor"] for f in factors],
-                    "confidence": "high"
-                })
-            elif len(factors) == 1:
-                root_causes.append({
-                    "cause": factors[0]["factor"],
-                    "category": category,
-                    "confidence": "medium"
-                })
-        
-        return root_causes
-    
+        if any(k in cause_lower for k in ["system", "architecture", "code", "configuration", "query", "database", "pool", "deploy", "monitor", "alert"]):
+            return "Technology"
+        return "Unknown"
+
+
+
+
+
+
+
     def _has_delayed_response(self, timeline_data: Dict) -> bool:
-        """Check if timeline shows delayed response patterns."""
-        if not timeline_data or "gap_analysis" not in timeline_data:
-            return False
-        
-        gaps = timeline_data["gap_analysis"].get("gaps", [])
+        gaps = (timeline_data or {}).get("gap_analysis", {}).get("gaps", [])
         return any(gap.get("type") == "phase_transition" for gap in gaps)
-    
+
     def _extract_decision_points(self, timeline_data: Dict) -> List[Dict]:
         """Extract key decision points from timeline."""
         decision_points = []
@@ -779,207 +677,62 @@ class PIRGenerator:
         return missed_opportunities
     
     def _analyze_response_effectiveness(self, timeline_data: Dict) -> Dict[str, Any]:
-        """Analyze the effectiveness of incident response."""
-        effectiveness = {
-            "overall_rating": "unknown",
-            "strengths": [],
-            "weaknesses": [],
-            "metrics": {}
-        }
-        
-        if "metrics" in timeline_data:
-            metrics = timeline_data["metrics"]
-            duration_metrics = metrics.get("duration_metrics", {})
-            
-            # Analyze response times
-            time_to_mitigation = duration_metrics.get("time_to_mitigation_minutes", 0)
-            time_to_resolution = duration_metrics.get("time_to_resolution_minutes", 0)
-            
-            if time_to_mitigation <= 30:
-                effectiveness["strengths"].append("Quick mitigation response")
+        """Compare response times with internal heuristic targets (30 min to mitigate, 120 min to resolve)."""
+        eff = {"overall_rating": "unknown", "strengths": [], "weaknesses": [], "metrics": {}, "targets": "internal heuristic: 30 min to mitigation, 120 min to resolution"}
+        dm = (timeline_data or {}).get("metrics", {}).get("duration_metrics", {})
+        ttm, ttr = dm.get("time_to_mitigation_minutes"), dm.get("time_to_resolution_minutes")
+        for label, val, target in (("mitigation", ttm, 30), ("resolution", ttr, 120)):
+            if val is None:
+                eff["weaknesses"].append(f"No {label} phase found in the timeline, so time to {label} cannot be judged")
+            elif val <= target:
+                eff["strengths"].append(f"{label.title()} began/completed {val} min after the first event (target {target})")
             else:
-                effectiveness["weaknesses"].append("Slow mitigation response")
-            
-            if time_to_resolution <= 120:
-                effectiveness["strengths"].append("Fast resolution")
-            else:
-                effectiveness["weaknesses"].append("Extended resolution time")
-            
-            effectiveness["metrics"] = {
-                "time_to_mitigation": time_to_mitigation,
-                "time_to_resolution": time_to_resolution
-            }
-        
-        # Overall rating based on strengths vs weaknesses
-        if len(effectiveness["strengths"]) > len(effectiveness["weaknesses"]):
-            effectiveness["overall_rating"] = "effective"
-        elif len(effectiveness["weaknesses"]) > len(effectiveness["strengths"]):
-            effectiveness["overall_rating"] = "needs_improvement"
-        else:
-            effectiveness["overall_rating"] = "mixed"
-        
-        return effectiveness
-    
-    def _extract_timeline_root_causes(self, decision_points: List, missed_opportunities: List, 
+                eff["weaknesses"].append(f"Slow {label}: {val} min after the first event (target {target})")
+        eff["metrics"] = {"time_to_mitigation": ttm, "time_to_resolution": ttr}
+        s_n, w_n = len(eff["strengths"]), len(eff["weaknesses"])
+        eff["overall_rating"] = "effective" if s_n > w_n else "needs_improvement" if w_n > s_n else "mixed"
+        return eff
+
+    def _extract_timeline_root_causes(self, decision_points: List, missed_opportunities: List,
                                     response_analysis: Dict) -> List[Dict]:
-        """Extract root causes from timeline analysis."""
-        root_causes = []
-        
-        # Root causes from missed opportunities
-        for opportunity in missed_opportunities:
-            if opportunity["gap_minutes"] > 60:  # Significant gaps
-                root_causes.append({
-                    "cause": f"Delayed response: {opportunity['opportunity']}",
-                    "category": "Process",
-                    "evidence": f"{opportunity['gap_minutes']} minute gap identified",
-                    "confidence": "high"
-                })
-        
-        # Root causes from response effectiveness
-        for weakness in response_analysis.get("weaknesses", []):
-            root_causes.append({
-                "cause": weakness,
-                "category": "Process",
-                "evidence": "Timeline analysis",
-                "confidence": "medium"
-            })
-        
-        return root_causes
-    
-    def _identify_threats(self, incident_data: Dict, timeline_data: Optional[Dict]) -> List[Dict]:
-        """Identify threats for Bow Tie analysis."""
-        threats = []
-        description = incident_data.get("description", "").lower()
-        
-        if "deployment" in description:
-            threats.append({"threat": "Defective code deployment", "likelihood": "medium"})
-        if "load" in description or "traffic" in description:
-            threats.append({"threat": "Unexpected load increase", "likelihood": "high"})
-        if "database" in description:
-            threats.append({"threat": "Database performance degradation", "likelihood": "medium"})
-        
-        return threats
-    
-    def _identify_consequences(self, incident_data: Dict) -> List[Dict]:
-        """Identify consequences for Bow Tie analysis."""
-        consequences = []
-        
-        customer_impact = incident_data.get("customer_impact", "").lower()
-        business_impact = incident_data.get("business_impact", "").lower()
-        
-        if "all users" in customer_impact or "complete outage" in customer_impact:
-            consequences.append({"consequence": "Complete service unavailability", "severity": "critical"})
-        
-        if "revenue" in business_impact:
-            consequences.append({"consequence": "Revenue loss", "severity": "high"})
-        
-        return consequences
-    
-    def _identify_existing_barriers(self, incident_data: Dict, timeline_data: Optional[Dict]) -> List[Dict]:
-        """Identify existing preventive/protective barriers."""
-        barriers = []
-        
-        # Look for evidence of existing controls
-        if timeline_data and "timeline" in timeline_data:
-            events = timeline_data["timeline"].get("events", [])
-            
-            for event in events:
-                message = event.get("message", "").lower()
-                if "alert" in message or "monitoring" in message:
-                    barriers.append({
-                        "barrier": "Monitoring and alerting system",
-                        "type": "detective",
-                        "effectiveness": "partial"
-                    })
-                elif "rollback" in message:
-                    barriers.append({
-                        "barrier": "Rollback capability", 
-                        "type": "corrective",
-                        "effectiveness": "effective"
-                    })
-        
-        return barriers
-    
-    def _recommend_additional_barriers(self, threats: List[Dict], consequences: List[Dict]) -> List[Dict]:
-        """Recommend additional barriers based on threats and consequences."""
-        recommendations = []
-        
-        for threat in threats:
-            if "deployment" in threat["threat"].lower():
-                recommendations.append({
-                    "barrier": "Enhanced pre-deployment testing",
-                    "type": "preventive",
-                    "justification": "Prevent defective deployments reaching production"
-                })
-            elif "load" in threat["threat"].lower():
-                recommendations.append({
-                    "barrier": "Auto-scaling and load shedding",
-                    "type": "preventive",
-                    "justification": "Handle unexpected load increases automatically"
-                })
-        
-        return recommendations
-    
-    def _calculate_rca_confidence(self, analysis_data: Any, incident_data: Dict) -> str:
-        """Calculate confidence level for RCA results."""
-        # Simple heuristic based on available data
-        confidence_score = 0
-        
-        # More detailed incident data increases confidence
-        if incident_data.get("description") and len(incident_data["description"]) > 50:
-            confidence_score += 1
-        
-        if incident_data.get("timeline") or incident_data.get("events"):
-            confidence_score += 2
-        
-        if incident_data.get("logs") or incident_data.get("monitoring_data"):
-            confidence_score += 2
-        
-        # Analysis data completeness
-        if isinstance(analysis_data, list) and len(analysis_data) > 3:
-            confidence_score += 1
-        elif isinstance(analysis_data, dict) and len(analysis_data) > 5:
-            confidence_score += 1
-        
-        if confidence_score >= 4:
-            return "high"
-        elif confidence_score >= 2:
-            return "medium"
-        else:
-            return "low"
-    
-    def _generate_lessons_learned(self, incident_data: Dict, timeline_data: Optional[Dict], 
+        """Response-side causes that the timeline data itself shows (numbers quoted)."""
+        out = []
+        for m in missed_opportunities:
+            out.append({"cause": f"Delayed response: {m['opportunity']} ({m['gap_minutes']} min gap)", "kind": "timeline",
+                        "category": "Process", "category_source": "keyword-inferred", "likelihood": "not rated",
+                        "evidence": [f"{m['gap_minutes']} minute critical gap in timeline gap_analysis"],
+                        "confidence": "evidence cited"})
+        for w in response_analysis.get("weaknesses", []):
+            out.append({"cause": w, "kind": "timeline", "category": "Process", "category_source": "keyword-inferred",
+                        "likelihood": "not rated", "evidence": ["timeline metrics"], "confidence": "evidence cited"})
+        return out
+
+
+
+
+
+
+
+
+
+    def _generate_lessons_learned(self, incident_data: Dict, timeline_data: Optional[Dict],
                                 rca_results: Dict) -> Dict[str, List[str]]:
-        """Generate categorized lessons learned."""
+        """Lessons: the author's own (lessons_learned / lessons_learned_preview), stated causes, critical gaps."""
         lessons = defaultdict(list)
-        
-        # Lessons from RCA
-        root_causes = rca_results.get("root_causes", [])
-        for root_cause in root_causes:
-            category = root_cause.get("category", "technical_systems").lower()
-            category_key = self._map_to_lessons_category(category)
-            
-            lesson = f"Identified: {root_cause['cause']}"
-            lessons[category_key].append(lesson)
-        
-        # Lessons from timeline analysis
-        if timeline_data and "gap_analysis" in timeline_data:
-            gaps = timeline_data["gap_analysis"].get("gaps", [])
-            for gap in gaps:
+        provided = incident_data.get("lessons_learned") or incident_data.get("lessons_learned_preview") or []
+        if isinstance(provided, list):
+            for item in provided:
+                lessons["lessons_provided"].append(str(item))
+        for rc in rca_results.get("root_causes", []):
+            if rc.get("kind") in ("root_cause", "contributing_factor"):
+                lessons[self._map_to_lessons_category(rc.get("category", "unknown").lower())].append(f"Identified: {rc['cause']}")
+        if timeline_data:
+            for gap in timeline_data.get("gap_analysis", {}).get("gaps", []):
                 if gap.get("severity") == "critical":
                     lessons["response_and_escalation"].append(
-                        f"Response time gap: {gap['type'].replace('_', ' ')} took {gap['gap_minutes']} minutes"
-                    )
-        
-        # Generic lessons based on incident characteristics
-        severity = incident_data.get("severity", "").lower()
-        if severity in ["sev1", "critical"]:
-            lessons["detection_and_monitoring"].append(
-                "Critical incidents require immediate detection and alerting"
-            )
-        
+                        f"Response time gap: {gap['type'].replace('_', ' ')} took {gap['gap_minutes']} minutes")
         return dict(lessons)
-    
+
     def _map_to_lessons_category(self, category: str) -> str:
         """Map RCA category to lessons learned category."""
         mapping = {
@@ -991,80 +744,119 @@ class PIRGenerator:
         }
         return mapping.get(category, "technical_systems")
     
-    def _generate_action_items(self, incident_data: Dict, rca_results: Dict, 
-                             lessons_learned: Dict) -> List[Dict]:
-        """Generate actionable follow-up items."""
-        action_items = []
-        
-        # Actions from root causes
-        root_causes = rca_results.get("root_causes", [])
-        for root_cause in root_causes:
-            action_type = self._determine_action_type(root_cause)
-            action_template = self.action_item_types[action_type]
-            
-            action_items.append({
-                "title": f"Address: {root_cause['cause'][:50]}...",
-                "description": root_cause["cause"],
-                "type": action_type,
-                "priority": action_template["priority"],
-                "timeline": action_template["timeline"],
-                "owner": "TBD",
-                "success_criteria": f"Prevent recurrence of {root_cause['cause'][:30]}...",
-                "related_root_cause": root_cause
-            })
-        
-        # Actions from lessons learned
-        for category, lessons in lessons_learned.items():
-            if len(lessons) > 1:  # Multiple lessons in same category indicate systematic issue
-                action_items.append({
-                    "title": f"Improve {category.replace('_', ' ')}",
-                    "description": f"Address multiple issues identified in {category}",
-                    "type": "process_improvement",
-                    "priority": "P1",
-                    "timeline": "2-3 weeks",
-                    "owner": "TBD",
-                    "success_criteria": f"Comprehensive review and improvement of {category}"
-                })
-        
-        # Standard actions based on severity
-        severity = incident_data.get("severity", "").lower()
-        if severity in ["sev1", "critical"]:
-            action_items.append({
-                "title": "Conduct comprehensive post-incident review",
-                "description": "Schedule PIR meeting with all stakeholders",
-                "type": "process_improvement",
-                "priority": "P0",
-                "timeline": "24-48 hours",
-                "owner": incident_data.get("incident_commander", "TBD"),
-                "success_criteria": "PIR completed and documented"
-            })
-        
-        return action_items
-    
+    @staticmethod
+    def _words(text: str) -> set:
+        return set(re.findall(r"[a-z0-9_.-]{5,}", text.lower()))
+
+    def _normalize_action_items(self, incident_data: Dict) -> List[Dict]:
+        """Action items exactly as supplied (action_items or preliminary_action_items): strings or dicts.
+        Missing owner/deadline stay None and are reported as findings."""
+        raw = incident_data.get("action_items") or incident_data.get("preliminary_action_items") or []
+        items = []
+        if not isinstance(raw, list):
+            return items
+        for r in raw:
+            d = r if isinstance(r, dict) else {"title": str(r)}
+            title = str(d.get("title") or d.get("description") or "").strip()
+            if not title:
+                continue
+            items.append({
+                "title": title, "description": str(d.get("description") or title),
+                "type": d.get("type") or self._determine_action_type({"cause": title, "category": ""}),
+                "priority": str(d["priority"]).upper() if d.get("priority") else None,
+                "timeline": d.get("deadline") or d.get("timeline"),
+                "owner": d.get("owner") or None,
+                "success_criteria": d.get("success_criteria"),
+                "source": "provided"})
+        return items
+
+    def _generate_action_items(self, incident_data: Dict, rca_results: Dict,
+                             lessons_learned: Dict, draft_missing: bool = False) -> List[Dict]:
+        """The author's action items; with draft_missing (--action-items) also a drafted item,
+        labelled "suggested", for every stated cause no supplied item mentions."""
+        items = self._normalize_action_items(incident_data)
+        if draft_missing:
+            for rc in rca_results.get("root_causes", []):
+                if rc.get("kind") == "timeline":
+                    continue
+                cw = self._words(rc["cause"])
+                if any(len(cw & self._words(i["title"] + " " + i["description"])) >= 2 for i in items):
+                    continue
+                atype = self._determine_action_type(rc)
+                tpl = self.action_item_types[atype]
+                items.append({
+                    "title": f"Prevent recurrence: {rc['cause'][:90]}",
+                    "description": rc["cause"], "type": atype, "priority": tpl["priority"],
+                    "timeline": tpl["timeline"], "owner": None,
+                    "success_criteria": f"Name the check, alert or guardrail that would have caught: {rc['cause'][:90]}",
+                    "source": "suggested", "related_root_cause": rc["cause"]})
+        return items
+
     def _determine_action_type(self, root_cause: Dict) -> str:
-        """Determine action item type based on root cause."""
-        cause_text = root_cause.get("cause", "").lower()
-        category = root_cause.get("category", "").lower()
-        
-        if any(keyword in cause_text for keyword in ["bug", "error", "failure", "crash"]):
-            return "immediate_fix"
-        elif any(keyword in cause_text for keyword in ["monitor", "alert", "detect"]):
+        """Action item type from keywords in the text (heuristic)."""
+        text = (root_cause.get("cause", "") + " " + root_cause.get("category", "")).lower()
+        if any(k in text for k in ["alert", "monitor", "detect"]):
             return "monitoring_alerting"
-        elif any(keyword in cause_text for keyword in ["process", "procedure", "review"]):
-            return "process_improvement"
-        elif any(keyword in cause_text for keyword in ["document", "runbook", "knowledge"]):
+        if any(k in text for k in ["bug", "error", "failure", "crash", "fix "]):
+            return "immediate_fix"
+        if any(k in text for k in ["runbook", "document"]):
             return "documentation"
-        elif any(keyword in cause_text for keyword in ["training", "skill", "knowledge"]):
+        if any(k in text for k in ["training", "skill"]):
             return "training"
-        elif any(keyword in cause_text for keyword in ["architecture", "design", "system"]):
+        if any(k in text for k in ["architecture", "redesign"]):
             return "architectural"
-        else:
-            return "process_improvement"  # Default
-    
+        if any(k in text for k in ["process", "procedure", "review", "test", "pipeline", "ci"]):
+            return "process_improvement"
+        return "process_improvement"
+
+    def _collect_findings(self, info: Dict, rca: Dict, items: List[Dict], drafted: bool) -> List[Dict]:
+        """Gaps the author must close, each with the offending value and a fix."""
+        F: List[Dict] = []
+
+        def add(where: str, problem: str, fix: str) -> None:
+            F.append({"where": where, "problem": problem, "fix": fix})
+        for key, fix in (("severity", 'set "severity": "sev1".."sev4"'),
+                         ("incident_commander", 'set "incident_commander": "<name>"'),
+                         ("customer_impact", 'set "customer_impact" to who was affected and how many'),
+                         ("business_impact", 'set "business_impact" (revenue, SLA, support load)')):
+            if info.get(key) == "not provided":
+                add(key, "not provided", fix)
+        if not info.get("start_time"):
+            add("start_time", "missing or not ISO 8601", 'set "start_time": "2026-01-31T14:30:00Z"')
+        if not info.get("end_time"):
+            add("end_time", "missing or not ISO 8601", 'set "end_time": "2026-01-31T15:35:00Z"')
+        open_whys = [w["question"] for w in rca.get("why_analysis", []) if not w["answered"]]
+        if open_whys:
+            add("five_whys", f"{len(open_whys)} of 5 unanswered, e.g. {open_whys[0]!r}",
+                'add the answers to "five_whys" (list of strings or {question, answer})')
+        if rca.get("method") in ("five_whys", "fishbone", "bow_tie") and len(
+                [c for c in rca.get("root_causes", []) if c.get("kind") == "contributing_factor"]) == 0:
+            add("contributing_factors", "none provided; only the root cause is analysed",
+                'add "contributing_factors": ["<system or process condition>", ...]')
+        if not items:
+            add("action_items", "none provided", 'add "action_items" with title, owner, priority, deadline (or rerun with --action-items for drafts)')
+        for i in items:
+            tag = f"action item {i['title'][:60]!r}" + (" [suggested]" if i["source"] == "suggested" else "")
+            miss = [(k, f) for k, f in (("owner", '"owner": "<person or team>"'),
+                                        ("deadline", '"deadline": "YYYY-MM-DD"'),
+                                        ("priority", '"priority": "P0".."P3"'))
+                    if not i["timeline" if k == "deadline" else k]]
+            if miss:
+                add(tag, "missing " + ", ".join(k for k, _ in miss), "set " + ", ".join(f for _, f in miss))
+        if not drafted:
+            for rc in rca.get("root_causes", []):
+                if rc.get("kind") == "timeline":
+                    continue
+                cw = self._words(rc["cause"])
+                if not any(len(cw & self._words(i["title"] + " " + i["description"])) >= 2 for i in items):
+                    add("action_items", f"no item mentions the stated cause: {rc['cause'][:80]!r}",
+                        "add an item for it, or rerun with --action-items to draft one")
+        return F
+
     def _create_timeline_section(self, timeline_data: Optional[Dict], severity: str) -> str:
         """Create timeline section for PIR document."""
         if not timeline_data:
-            return "No detailed timeline available."
+            return "No timeline provided (pass --timeline <timeline_reconstructor JSON>)."
         
         timeline_content = []
         
@@ -1086,9 +878,12 @@ class PIRGenerator:
             
             timeline_content.append("### Key Metrics")
             timeline_content.append("")
-            timeline_content.append(f"- Total Duration: {duration_metrics.get('total_duration_minutes', 'N/A')} minutes")
-            timeline_content.append(f"- Time to Mitigation: {duration_metrics.get('time_to_mitigation_minutes', 'N/A')} minutes")
-            timeline_content.append(f"- Time to Resolution: {duration_metrics.get('time_to_resolution_minutes', 'N/A')} minutes")
+            def mins(k):
+                v = duration_metrics.get(k)
+                return "not detected in timeline" if v is None else f"{v} minutes"
+            timeline_content.append(f"- Total Duration: {mins('total_duration_minutes')}")
+            timeline_content.append(f"- Time to Mitigation: {mins('time_to_mitigation_minutes')}")
+            timeline_content.append(f"- Time to Resolution: {mins('time_to_resolution_minutes')}")
             timeline_content.append("")
         
         return "\n".join(timeline_content)
@@ -1102,12 +897,12 @@ class PIRGenerator:
         # Basic information
         sections["incident_title"] = incident_info["title"]
         sections["incident_id"] = incident_info["incident_id"]
-        sections["incident_date"] = incident_info["start_time"].strftime("%Y-%m-%d %H:%M:%S UTC") if incident_info["start_time"] else "Unknown"
+        sections["incident_date"] = incident_info["start_time"].strftime("%Y-%m-%d %H:%M:%S UTC") if incident_info["start_time"] else "not provided"
         sections["duration"] = incident_info["duration"]
         sections["severity"] = incident_info["severity"].upper()
         sections["status"] = incident_info["status"].title()
         sections["incident_commander"] = incident_info["incident_commander"]
-        sections["responders"] = ", ".join(incident_info["responders"]) if incident_info["responders"] else "TBD"
+        sections["responders"] = ", ".join(incident_info["responders"]) if incident_info["responders"] else "not provided"
         sections["generation_date"] = datetime.now().strftime("%Y-%m-%d")
         
         # Impact sections
@@ -1145,20 +940,19 @@ class PIRGenerator:
         
         # Incident description
         services = ", ".join(incident_info.get("affected_services") or []) or "our services"
-        when = incident_info['start_time'].strftime('%B %d, %Y') if incident_info['start_time'] else 'an unknown date'
-        summary_parts.append(f"On {when}, we experienced a {incident_info['severity'].upper()} incident affecting {services}.")
+        when = incident_info['start_time'].strftime('%B %d, %Y') if incident_info['start_time'] else None
+        sev = incident_info['severity'].upper() + " " if incident_info['severity'] != "not provided" else ""
+        summary_parts.append(f"{'On ' + when + ', we' if when else 'We'} experienced a {sev}incident affecting {services}.")
         
         # Duration and impact
-        summary_parts.append(f"The incident lasted {incident_info['duration']} and had the following impact: {incident_info['customer_impact']}")
+        summary_parts.append(f"Duration: {incident_info['duration']}. Customer impact: {incident_info['customer_impact']}")
         
         # Root cause summary
         root_causes = rca_results.get("root_causes", [])
         if root_causes:
             primary_cause = root_causes[0]["cause"]
-            summary_parts.append(f"Root cause analysis identified the primary issue as: {primary_cause}")
-        
-        # Resolution
-        summary_parts.append(f"The incident has been {incident_info['status']} and we have identified specific actions to prevent recurrence.")
+            summary_parts.append(f"Root cause as stated: {primary_cause}")
+        summary_parts.append(f"Status: {incident_info['status']}.")
         
         return " ".join(summary_parts)
     
@@ -1189,8 +983,28 @@ class PIRGenerator:
                 if data["factors"]:
                     rca_content.append(f"**{category}:**")
                     for factor in data["factors"]:
-                        rca_content.append(f"- {factor['factor']} (likelihood: {factor.get('likelihood', 'unknown')})")
+                        rca_content.append(f"- {factor['factor']} (likelihood: {factor.get('likelihood', 'not rated')})")
                     rca_content.append("")
+            if rca_results.get("uncategorised"):
+                rca_content.append("**Uncategorised:** " + "; ".join(rca_results["uncategorised"]))
+                rca_content.append("")
+        
+        elif method == "bow_tie":
+            top = rca_results.get("top_event")
+            rca_content += [f"**Top event:** {top}", ""]
+            for title, key, field in (("Threats", "threats", "threat"), ("Consequences", "consequences", "consequence"),
+                                      ("Existing barriers", "existing_barriers", "barrier"),
+                                      ("Barriers from the action items", "recommended_barriers", "barrier")):
+                rows = rca_results.get(key, [])
+                rca_content.append(f"**{title}:** " + ("none provided" if not rows else ""))
+                rca_content += [f"- {r[field]}" for r in rows]
+                rca_content.append("")
+        elif method == "timeline":
+            ra = rca_results.get("response_analysis", {})
+            rca_content += ["#### Response Analysis", "", f"Rating: {ra.get('overall_rating')} (targets: {ra.get('targets')})", ""]
+            rca_content += [f"- Strength: {x}" for x in ra.get("strengths", [])]
+            rca_content += [f"- Weakness: {x}" for x in ra.get("weaknesses", [])]
+            rca_content.append("")
         
         # Root causes summary
         root_causes = rca_results.get("root_causes", [])
@@ -1200,10 +1014,11 @@ class PIRGenerator:
             
             for i, cause in enumerate(root_causes, 1):
                 rca_content.append(f"{i}. **{cause['cause']}**")
-                rca_content.append(f"   - Category: {cause.get('category', 'Unknown')}")
-                rca_content.append(f"   - Confidence: {cause.get('confidence', 'Unknown')}")
+                rca_content.append(f"   - Category: {cause.get('category', 'Unknown')} ({cause.get('category_source', 'provided')})")
+                rca_content.append(f"   - Support: {cause.get('confidence', 'n/a')}")
                 if cause.get("evidence"):
-                    rca_content.append(f"   - Evidence: {cause['evidence']}")
+                    ev = cause["evidence"]
+                    rca_content.append(f"   - Evidence: {'; '.join(ev) if isinstance(ev, list) else ev}")
                 rca_content.append("")
         
         return "\n".join(rca_content)
@@ -1212,22 +1027,18 @@ class PIRGenerator:
         """Create what went well section."""
         positives = []
         
-        # Generic positive aspects
+        # Only what the input shows
         if incident_info["status"] == "resolved":
-            positives.append("The incident was successfully resolved")
-        
-        if incident_info["incident_commander"] != "TBD":
-            positives.append("Incident command was established")
-        
-        if len(incident_info.get("responders", [])) > 1:
-            positives.append("Multiple team members collaborated on resolution")
-        
-        # Analysis-specific positives
-        if rca_results.get("confidence") == "high":
-            positives.append("Root cause analysis provided clear insights")
-        
+            positives.append("Incident status is resolved")
+        if incident_info["incident_commander"] != "not provided":
+            positives.append(f"Incident commander named: {incident_info['incident_commander']}")
+        n = len(incident_info.get("responders", []))
+        if n > 1:
+            positives.append(f"{n} responders are listed")
+        for s_ in rca_results.get("response_analysis", {}).get("strengths", []):
+            positives.append(s_)
         if not positives:
-            positives.append("Incident response process was followed")
+            positives.append("not provided (add what worked, e.g. rollback time)")
         
         return "\n".join([f"- {positive}" for positive in positives])
     
@@ -1246,7 +1057,7 @@ class PIRGenerator:
                 issues.append(f"{category.replace('_', ' ').title()}: {lessons[0]}")
         
         if not issues:
-            issues.append("Analysis in progress")
+            issues.append("not provided")
         
         return "\n".join([f"- {issue}" for issue in issues])
     
@@ -1272,26 +1083,26 @@ class PIRGenerator:
     def _create_action_items_section(self, action_items: List[Dict]) -> str:
         """Create action items section."""
         if not action_items:
-            return "Action items to be defined."
+            return "No action items provided."
         
         content = []
         
         # Group by priority
         priority_groups = defaultdict(list)
         for item in action_items:
-            priority_groups[item.get("priority", "P3")].append(item)
+            priority_groups[item.get("priority") or "UNPRIORITISED"].append(item)
         
-        for priority in ["P0", "P1", "P2", "P3"]:
+        for priority in ["P0", "P1", "P2", "P3", "UNPRIORITISED"]:
             items = priority_groups.get(priority, [])
             if items:
                 content.append(f"### {priority} - {self._get_priority_description(priority)}")
                 content.append("")
                 
                 for item in items:
-                    content.append(f"**{item['title']}**")
-                    content.append(f"- Owner: {item.get('owner', 'TBD')}")
-                    content.append(f"- Timeline: {item.get('timeline', 'TBD')}")
-                    content.append(f"- Success Criteria: {item.get('success_criteria', 'TBD')}")
+                    content.append(f"**{item['title']}**" + (" _(suggested draft)_" if item.get("source") == "suggested" else ""))
+                    content.append(f"- Owner: {item.get('owner') or 'NOT ASSIGNED'}")
+                    content.append(f"- Deadline/timeline: {item.get('timeline') or 'NOT SET'}")
+                    content.append(f"- Success Criteria: {item.get('success_criteria') or 'not provided'}")
                     content.append("")
         
         return "\n".join(content)
@@ -1304,7 +1115,7 @@ class PIRGenerator:
             "P2": "Medium Priority - Complete Within 1 Month",
             "P3": "Low Priority - Complete When Capacity Allows"
         }
-        return descriptions.get(priority, "Unknown Priority")
+        return descriptions.get(priority, "No priority set")
     
     def _create_prevention_section(self, rca_results: Dict, action_items: List[Dict]) -> str:
         """Create prevention and follow-up section."""
@@ -1350,91 +1161,32 @@ class PIRGenerator:
         content.append("")
         content.append("### References")
         content.append("")
-        content.append("- Incident tracking ticket: [Link TBD]")
-        content.append("- Monitoring dashboards: [Link TBD]")
-        content.append("- Communication thread: [Link TBD]")
+        content.append("- Incident tracking ticket: [add link]")
+        content.append("- Monitoring dashboards: [add link]")
+        content.append("- Communication thread: [add link]")
         
         return "\n".join(content)
     
     def _generate_metadata(self, incident_info: Dict, rca_results: Dict, action_items: List[Dict]) -> Dict[str, Any]:
-        """Generate PIR metadata for tracking and analysis."""
+        """PIR metadata. Counts only; no completeness score (it could not tell a thin review from a full one)."""
         return {
             "pir_id": f"PIR-{incident_info['incident_id']}",
             "incident_severity": incident_info["severity"],
             "rca_method": rca_results.get("method", "unknown"),
-            "rca_confidence": rca_results.get("confidence", "unknown"),
+            "rca_support": rca_results.get("confidence", "unknown"),
             "total_action_items": len(action_items),
-            "critical_action_items": len([item for item in action_items if item.get("priority") == "P0"]),
-            "estimated_prevention_timeline": self._estimate_prevention_timeline(action_items),
-            "categories_affected": list(set(item.get("type", "unknown") for item in action_items)),
-            "review_completeness": self._assess_review_completeness(incident_info, rca_results, action_items)
+            "critical_action_items": len([i for i in action_items if i.get("priority") == "P0"]),
+            "items_without_owner": len([i for i in action_items if not i.get("owner")]),
+            "categories_affected": sorted(set(str(i.get("type", "unknown")) for i in action_items)),
         }
-    
-    def _estimate_prevention_timeline(self, action_items: List[Dict]) -> str:
-        """Estimate timeline for implementing all prevention measures."""
-        if not action_items:
-            return "unknown"
-        
-        # Find the longest timeline among action items
-        max_weeks = 0
-        for item in action_items:
-            timeline = item.get("timeline", "")
-            if "week" in timeline:
-                try:
-                    weeks = int(re.findall(r'\d+', timeline)[0])
-                    max_weeks = max(max_weeks, weeks)
-                except (IndexError, ValueError):
-                    pass
-            elif "month" in timeline:
-                try:
-                    months = int(re.findall(r'\d+', timeline)[0])
-                    max_weeks = max(max_weeks, months * 4)
-                except (IndexError, ValueError):
-                    pass
-        
-        if max_weeks == 0:
-            return "1-2 weeks"
-        elif max_weeks <= 4:
-            return f"{max_weeks} weeks"
-        else:
-            return f"{max_weeks // 4} months"
-    
-    def _assess_review_completeness(self, incident_info: Dict, rca_results: Dict, action_items: List[Dict]) -> float:
-        """Assess completeness of the PIR (0-1 score)."""
-        score = 0.0
-        
-        # Basic information completeness
-        if incident_info.get("description"):
-            score += 0.1
-        if incident_info.get("start_time"):
-            score += 0.1
-        if incident_info.get("customer_impact"):
-            score += 0.1
-        
-        # RCA completeness
-        if rca_results.get("root_causes"):
-            score += 0.2
-        if rca_results.get("confidence") in ["medium", "high"]:
-            score += 0.1
-        
-        # Action items completeness
-        if action_items:
-            score += 0.2
-        if any(item.get("owner") and item["owner"] != "TBD" for item in action_items):
-            score += 0.1
-        
-        # Additional factors
-        if incident_info.get("incident_commander") != "TBD":
-            score += 0.1
-        if len(action_items) >= 3:  # Multiple action items show thorough analysis
-            score += 0.1
-        
-        return min(score, 1.0)
+
+
+
 
 
 def format_json_output(result: Dict) -> str:
     """Format result as pretty JSON."""
-    return json.dumps(result, indent=2, ensure_ascii=False)
+    return json.dumps(result, indent=2, ensure_ascii=False, default=str)
 
 
 def format_markdown_output(result: Dict) -> str:
@@ -1443,67 +1195,47 @@ def format_markdown_output(result: Dict) -> str:
 
 
 def format_text_output(result: Dict) -> str:
-    """Format result as human-readable summary."""
-    if "error" in result:
-        return f"Error: {result['error']}"
-    
+    """Format result as a human-readable summary ending in the verdict line."""
     metadata = result.get("metadata", {})
-    incident_info = result.get("incident_info", {})
-    rca_results = result.get("rca_results", {})
-    action_items = result.get("action_items", [])
-    
-    output = []
-    output.append("=" * 60)
-    output.append("POST-INCIDENT REVIEW SUMMARY")  
-    output.append("=" * 60)
-    output.append("")
-    
-    # Basic info
-    output.append("INCIDENT INFORMATION:")
-    output.append(f"  PIR ID: {metadata.get('pir_id', 'Unknown')}")
-    output.append(f"  Severity: {incident_info.get('severity', 'Unknown').upper()}")
-    output.append(f"  Duration: {incident_info.get('duration', 'Unknown')}")
-    output.append(f"  Status: {incident_info.get('status', 'Unknown').title()}")
-    output.append("")
-    
-    # RCA summary
-    output.append("ROOT CAUSE ANALYSIS:")
-    output.append(f"  Method: {rca_results.get('method', 'Unknown')}")
-    output.append(f"  Confidence: {rca_results.get('confidence', 'Unknown').title()}")
-    
-    root_causes = rca_results.get("root_causes", [])
-    if root_causes:
-        output.append(f"  Root Causes Identified: {len(root_causes)}")
-        for i, cause in enumerate(root_causes[:3], 1):
-            output.append(f"    {i}. {cause.get('cause', 'Unknown')[:60]}...")
-    output.append("")
-    
-    # Action items summary
-    output.append("ACTION ITEMS:")
-    output.append(f"  Total Actions: {len(action_items)}")
-    output.append(f"  Critical (P0): {metadata.get('critical_action_items', 0)}")
-    output.append(f"  Prevention Timeline: {metadata.get('estimated_prevention_timeline', 'Unknown')}")
-    
-    if action_items:
-        output.append("  Top Actions:")
-        for item in action_items[:3]:
-            output.append(f"    - {item.get('title', 'Unknown')[:50]}...")
-    output.append("")
-    
-    # Completeness
-    completeness = metadata.get("review_completeness", 0) * 100
-    output.append(f"REVIEW COMPLETENESS: {completeness:.0f}%")
-    output.append("")
-    
-    output.append("=" * 60)
-    
-    return "\n".join(output)
+    info = result.get("incident_info", {})
+    rca = result.get("rca_results", {})
+    items = result.get("action_items", [])
+    out = ["=" * 60, "POST-INCIDENT REVIEW SUMMARY", "=" * 60, "",
+           "INCIDENT:",
+           f"  PIR ID: {metadata.get('pir_id')}",
+           f"  Severity: {str(info.get('severity')).upper()}",
+           f"  Duration: {info.get('duration')}",
+           f"  Status: {str(info.get('status')).title()}", "",
+           "ROOT CAUSE ANALYSIS:",
+           f"  Method: {rca.get('method')}",
+           f"  Support: {rca.get('confidence')}"]
+    for i, c in enumerate(rca.get("root_causes", [])[:5], 1):
+        out.append(f"    {i}. [{c.get('category')}] {c.get('cause')}")
+    out += ["", "ACTION ITEMS:",
+            f"  Total: {len(items)}   P0: {metadata.get('critical_action_items', 0)}   "
+            f"Without owner: {metadata.get('items_without_owner', 0)}"]
+    for i in items[:5]:
+        out.append(f"    - {i.get('title')} (owner: {i.get('owner') or 'NOT ASSIGNED'}, "
+                   f"priority: {i.get('priority') or 'none'}, {i.get('source')})")
+    out.append("")
+    findings = result.get("findings", [])
+    if findings:
+        out.append("FINDINGS:")
+        for n, f in enumerate(findings, 1):
+            out.append(f"  {n}. {f['where']}: {f['problem']}")
+            out.append(f"     Fix: {f['fix']}")
+        out.append("")
+    out += ["=" * 60, result.get("verdict", "")]
+    return "\n".join(out)
 
 
 def main():
     """Main function with argument parsing and execution."""
     parser = argparse.ArgumentParser(
-        description="Generate Post-Incident Review documents with RCA and action items",
+        description="Generate a Post-Incident Review from your incident data: organises the root cause, "
+                    "contributing factors, five_whys and action items you supply (it does not invent causes). "
+                    "Exit codes: 0 no gaps, 1 gaps listed as findings (missing owners, deadlines, answers), "
+                    "2 unusable input.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
@@ -1548,6 +1280,8 @@ Incident JSON format:
         default="markdown",
         help="Output format (default: markdown)"
     )
+    parser.add_argument("--json", dest="format", action="store_const", const="json",
+                        help="Alias for --format json")
     
     parser.add_argument(
         "--rca-method",
@@ -1566,74 +1300,93 @@ Incident JSON format:
     parser.add_argument(
         "--action-items",
         action="store_true",
-        help="Generate detailed action items"
+        help="Also draft one action item (labelled 'suggested', no owner) for each stated cause that no "
+             "supplied action item mentions"
     )
-    
+    parser.add_argument("incident_file", nargs="?", default=None,
+                        help="Incident JSON (same as --incident)")
+    parser.add_argument("--input", dest="incident", help=argparse.SUPPRESS)
+
     args = parser.parse_args()
-    
+    if args.incident_file and not args.incident:
+        args.incident = args.incident_file
+
     generator = PIRGenerator()
-    
+
+    def fail(msg: str) -> None:
+        print(f"Error: {msg}", file=sys.stderr)
+        sys.exit(2)
+
     try:
-        # Read incident data
         if args.incident == "-" or (not args.incident and not sys.stdin.isatty()):
-            # Read from stdin
             input_text = sys.stdin.read().strip()
             if not input_text:
-                parser.error("No incident data provided")
+                fail("no incident data on stdin")
             incident_data = json.loads(input_text)
         elif args.incident:
-            # Read from file
             with open(args.incident, 'r') as f:
                 incident_data = json.load(f)
         else:
-            parser.error("No incident data specified. Use --incident or pipe data to stdin.")
-        
-        # Read timeline data if provided
+            fail("no incident data. Pass a file (--incident FILE) or pipe JSON on stdin.")
+
         timeline_data = None
         if args.timeline:
             with open(args.timeline, 'r') as f:
                 timeline_data = json.load(f)
-        
-        # Validate incident data
+            if not isinstance(timeline_data, dict) or not isinstance(timeline_data.get("timeline"), dict):
+                fail("--timeline must be the JSON output of timeline_reconstructor.py (an object with 'timeline')")
+
         if not isinstance(incident_data, dict):
-            parser.error("Incident data must be a JSON object")
-        
+            fail("incident data must be a JSON object")
         if not incident_data.get("description") and not incident_data.get("title"):
-            parser.error("Incident data must contain 'description' or 'title'")
-        
-        # Generate PIR
+            fail("incident data must contain 'description' or 'title'")
+        has_cause = bool(incident_data.get("root_cause")
+                         or (incident_data.get("technical_details") or {}).get("root_cause")
+                         or incident_data.get("contributing_factors") or incident_data.get("five_whys"))
+        if args.rca_method == "timeline":
+            if timeline_data is None:
+                fail("--rca-method timeline needs --timeline <timeline_reconstructor JSON>")
+        elif not has_cause:
+            fail("no cause data: add 'root_cause' (or technical_details.root_cause), 'contributing_factors' "
+                 "or 'five_whys'. The RCA methods organise your causes; they do not invent them.")
+
         result = generator.generate_pir(
             incident_data=incident_data,
             timeline_data=timeline_data,
             rca_method=args.rca_method,
-            template_type=args.template_type
+            template_type=args.template_type,
+            draft_missing=args.action_items,
         )
-        
-        # Format output
+
         if args.format == "json":
             output = format_json_output(result)
         elif args.format == "markdown":
             output = format_markdown_output(result)
+            if result["findings"]:
+                output += "\n\n## Findings\n\n" + "\n".join(
+                    f"{n}. **{f['where']}**: {f['problem']}. Fix: {f['fix']}"
+                    for n, f in enumerate(result["findings"], 1))
+            output += "\n\n" + result["verdict"]
         else:
             output = format_text_output(result)
-        
-        # Write output
+
         if args.output:
             with open(args.output, 'w') as f:
                 f.write(output)
                 f.write('\n')
+            print(f"Wrote {args.output} ({result['verdict']})")
         else:
             print(output)
-    
+        sys.exit(0 if not result["findings"] else 1)
+
+    except SystemExit:
+        raise
     except FileNotFoundError as e:
-        print(f"Error: File not found - {e}", file=sys.stderr)
-        sys.exit(2)
+        fail(f"file not found - {e}")
     except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON - {e}", file=sys.stderr)
-        sys.exit(2)
+        fail(f"invalid JSON - {e}")
     except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(2)
+        fail(f"{type(e).__name__}: {e}")
 
 
 if __name__ == "__main__":

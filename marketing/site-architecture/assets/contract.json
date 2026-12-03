@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "library": ["scripts/urlsource.py"],
+  "runs": [
+    {"tool": "scripts/sitemap_analyzer.py", "args": ["assets/sample_sitemap.xml"], "exit": 0},
+    {"tool": "scripts/sitemap_analyzer.py", "args": ["assets/flawed_sitemap.xml"], "exit": 1},
+    {"tool": "scripts/sitemap_analyzer.py", "args": ["assets/malformed_sitemap.xml"], "exit": 2},
+    {"tool": "scripts/sitemap_analyzer.py", "args": ["assets/flawed_sitemap.xml", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/link_mapper.py", "args": ["assets/sample_sitemap.xml"], "exit": 0},
+    {"tool": "scripts/link_mapper.py", "args": ["assets/flawed_sitemap.xml"], "exit": 1},
+    {"tool": "scripts/link_mapper.py", "args": ["assets/malformed_sitemap.xml"], "exit": 2},
+    {"tool": "scripts/link_mapper.py", "args": ["assets/sample_sitemap.xml", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/redirect_checker.py", "args": ["assets/sample_urls.txt"], "exit": 0},
+    {"tool": "scripts/redirect_checker.py", "args": ["assets/flawed_urls.txt"], "exit": 1},
+    {"tool": "scripts/redirect_checker.py", "args": ["assets/malformed_urls.txt"], "exit": 2},
+    {"tool": "scripts/redirect_checker.py", "args": ["assets/flawed_urls.txt", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

@@ -1,0 +1,6 @@
+{"items": [
+  {"name": "Advanced search", "impact": 9, "confidence": 7, "ease": 5},
+  {"name": "Mobile app", "impact": 9, "confidence": 5, "ease": 7},
+  {"name": "SSO integration", "impact": 9, "confidence": 5, "ease": 7},
+  {"name": "Dashboard redesign", "impact": 5, "confidence": 6, "ease": 6}
+]}

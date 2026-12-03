@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Pricing Strategy - Claude Skills</title>
-  <meta name="description" content="SaaS pricing design and optimization covering value metric selection, tier architecture, price point research, pricing page design, price increase execution, and competitive pricing analysis.">
+  <meta name="description" content="SaaS pricing design and optimization: value metric, tier architecture, price point research, price increases, competitive pricing. Includes three tools that check a pricing model, compute a Van Westen">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/business-growth/pricing-strategy.html">
   <meta property="og:title" content="Pricing Strategy - Claude Skills">
-  <meta property="og:description" content="SaaS pricing design and optimization covering value metric selection, tier architecture, price point research, pricing page design, price increase execution, and competitive pricing analysis.">
+  <meta property="og:description" content="SaaS pricing design and optimization: value metric, tier architecture, price point research, price increases, competitive pricing. Includes three tools that check a pricing model, compute a Van Westen">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/business-growth/pricing-strategy.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Pricing Strategy", "description": "SaaS pricing design and optimization covering value metric selection, tier architecture, price point research, pricing page design, price increase execution, and competitive pricing analysis.", "applicationCategory": "Business & Growth", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/business-growth/pricing-strategy.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Pricing Strategy", "description": "SaaS pricing design and optimization: value metric, tier architecture, price point research, price increases, competitive pricing. Includes three tools that check a pricing model, compute a Van Westendorp range from survey data, and model a price increase against break-even retention. Use when designing or auditing pricing, planning a price increase, or turning price-survey answers into a range.", "applicationCategory": "Business & Growth", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/business-growth/pricing-strategy.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Pricing Strategy</h1>
-    <p class="page-subtitle">SaaS pricing design and optimization covering value metric selection, tier architecture, price point research, pricing page design, price increase execution, and competitive pricing analysis.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Business &amp; Growth</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span> <span class="badge badge-refs">references</span></div>
+    <p class="page-subtitle">SaaS pricing design and optimization: value metric, tier architecture, price point research, price increases, competitive pricing. Includes three tools that check a pricing model, compute a Van Westendorp range from survey data, and model a price increase against break-even retention. Use when designing or auditing pricing, planning a price increase, or turning price-survey answers into a range.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Business &amp; Growth</span> <span class="badge badge-version">v1.2.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">pricing</span><span class="tag">monetization</span><span class="tag">packaging</span><span class="tag">saas</span><span class="tag">value-based-pricing</span><span class="tag">revenue</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,9 +395,12 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Pricing Strategy (Business &amp; Growth domain).
 
-SaaS pricing design and optimization covering value metric selection, tier architecture, price point research, pricing page design, price increase execution, and competitive pricing analysis.
+SaaS pricing design and optimization: value metric, tier architecture, price point research, price increases, competitive pricing. Includes three tools that check a pricing model, compute a Van Westendorp range from survey data, and model a price increase against break-even retention. Use when designing or auditing pricing, planning a price increase, or turning price-survey answers into a range.
 
 Production-grade SaaS pricing framework covering the three pricing axes (value metric, packaging, price point), value-based pricing methodology, tier architecture, pricing research methods, pricing page design, price increase execution, and competitive pricing positioning. Pricing is positioning -- 
+
+## Your Key Capabilities
+- Exit codes
 
 ## How to Help
 When the user asks for help in this domain:
@@ -415,9 +420,12 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Pricing Strategy (Business &amp; Growth domain).
 
-SaaS pricing design and optimization covering value metric selection, tier architecture, price point research, pricing page design, price increase execution, and competitive pricing analysis.
+SaaS pricing design and optimization: value metric, tier architecture, price point research, price increases, competitive pricing. Includes three tools that check a pricing model, compute a Van Westendorp range from survey data, and model a price increase against break-even retention. Use when designing or auditing pricing, planning a price increase, or turning price-survey answers into a range.
 
 Production-grade SaaS pricing framework covering the three pricing axes (value metric, packaging, price point), value-based pricing methodology, tier architecture, pricing research methods, pricing page design, price increase execution, and competitive pricing positioning. Pricing is positioning -- 
+
+## Your Key Capabilities
+- Exit codes
 
 ## How to Help
 When the user asks for help in this domain:
@@ -484,6 +492,42 @@ Ask about the two or three inputs that matter most for this request, not the who
 - **Mode 2 — Optimize Existing Pricing:** Pricing exists but conversion is low, expansion flat, or customers feel mispriced. Audit, benchmark, find specific improvements. *Validate:* the diagnosis names a specific failure mode (e.g., &quot;middle tier too narrow&quot;) before any change is proposed.
 - **Mode 3 — Price Increase:** Prices need to go up without burning relationships. *Validate:* grandfather policy defined, communication window set (90+ days for annual customers), and expected churn modeled before the first notice.
 
+## Commands
+
+All three read a JSON file (or `-` for stdin), take `--format text|json` (`--json` is an alias), and print a verdict line first. Sample inputs are in `assets/`.
+
+```bash
+python3 scripts/pricing_model_analyzer.py assets/flawed_pricing.json
+python3 scripts/price_sensitivity_calculator.py assets/sample_survey.json
+python3 scripts/price_increase_modeler.py assets/flawed_increase.json
+```
+
+- `pricing_model_analyzer.py` - findings on value metric, tier prices/features and health signals. No composite score; absent optional fields are listed as &quot;not provided&quot;, never assumed.
+- `price_sensitivity_calculator.py` - Van Westendorp PMC / OPP / IDP / PME from survey answers; optional `planned_price` is checked against the acceptable range.
+- `price_increase_modeler.py` - MRR at each retention scenario, break-even retention (current price / new price), optional lock-in offer; optional `proposed.expected_retention_pct` gives a verdict.
+
+Real output (`python3 scripts/price_increase_modeler.py assets/flawed_increase.json`, trimmed):
+
+```
+FIX 2 issues
+
+Read: $50.00 -&gt; $80.00/mo (+60.0%), 400 customers (400 affected), MRR $20,000.00
+Break-even retention: 62.5% (affected customers; MRR only, ignores expansion and acquisition cost)
+...
+1. [below-break-even] expected_retention_pct 55 &lt; break-even 62.5% ($50.00 -&gt; $80.00, +60.0%)
+   fix: Do not ship at $80.00: expected MRR change -2,400.00/mo. Pilot a smaller step (e.g. $65.00, break-even 76.9%) ...
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (or, for the modeler, no expected retention given so no verdict) |
+| 1 | Findings to act on; each quotes the input value, the threshold and a fix |
+| 2 | Unusable input: missing file, invalid JSON, empty object, missing required field, fewer than 10 usable survey responses. One-line `ERROR:` on stderr |
+
+Thresholds marked &quot;heuristic&quot; are rules of thumb from this skill, not measured benchmarks; &quot;arithmetic&quot; ones are exact.
+
 ## References
 
 Load the reference that matches the task — keep this file lean and pull detail on demand:
@@ -499,7 +543,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 
 **Out of scope:** Pricing page visual design and CRO (use page-cro), in-app upgrade prompts and paywalls (use paywall-upgrade-cro), signup flow optimization after pricing page (use signup-flow-cro), churn intervention when churn is the root cause (use churn-prevention), and full competitive analysis beyond pricing (use competitive-teardown). Scripts do not integrate with billing systems (Stripe, Chargebee, etc.) or analytics platforms.
 
-**Limitations:** Van Westendorp analysis requires minimum 30 survey respondents for statistical validity. Pricing benchmarks are based on aggregate SaaS industry data and vary significantly by vertical, company stage, and geography. Credit-based and usage-based pricing models (growing to 38% of SaaS in 2026) have different optimization dynamics than flat-rate or per-seat models. Price elasticity varies by customer segment -- enterprise buyers are less price-sensitive than SMB.
+**Limitations:** Van Westendorp analysis requires minimum 30 survey respondents for statistical validity. Tool thresholds are heuristics and vary by vertical, company stage and geography. Credit-based and usage-based pricing models have different optimization dynamics than flat-rate or per-seat models. Price elasticity varies by customer segment -- enterprise buyers are less price-sensitive than SMB.
 
 ## Integration Points
 
@@ -544,7 +588,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Pricing Strategy&quot;**
-   - Description: &quot;SaaS pricing design and optimization covering value metric selection, tier architecture, price point research, pricing page design, price increase execution, and competitive pricing analysis.&quot;
+   - Description: &quot;SaaS pricing design and optimization: value metric, tier architecture, price point research, price increases, competitive pricing. Includes three tools that check a pricing model, compute a Van Westendorp range from survey data, and model a price increase against break-even retention. Use when designing or auditing pricing, planning a price increase, or turning price-survey answers into a range.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -606,6 +650,42 @@ Ask about the two or three inputs that matter most for this request, not the who
 - **Mode 2 — Optimize Existing Pricing:** Pricing exists but conversion is low, expansion flat, or customers feel mispriced. Audit, benchmark, find specific improvements. *Validate:* the diagnosis names a specific failure mode (e.g., &quot;middle tier too narrow&quot;) before any change is proposed.
 - **Mode 3 — Price Increase:** Prices need to go up without burning relationships. *Validate:* grandfather policy defined, communication window set (90+ days for annual customers), and expected churn modeled before the first notice.
 
+## Commands
+
+All three read a JSON file (or `-` for stdin), take `--format text|json` (`--json` is an alias), and print a verdict line first. Sample inputs are in `assets/`.
+
+```bash
+python3 scripts/pricing_model_analyzer.py assets/flawed_pricing.json
+python3 scripts/price_sensitivity_calculator.py assets/sample_survey.json
+python3 scripts/price_increase_modeler.py assets/flawed_increase.json
+```
+
+- `pricing_model_analyzer.py` - findings on value metric, tier prices/features and health signals. No composite score; absent optional fields are listed as &quot;not provided&quot;, never assumed.
+- `price_sensitivity_calculator.py` - Van Westendorp PMC / OPP / IDP / PME from survey answers; optional `planned_price` is checked against the acceptable range.
+- `price_increase_modeler.py` - MRR at each retention scenario, break-even retention (current price / new price), optional lock-in offer; optional `proposed.expected_retention_pct` gives a verdict.
+
+Real output (`python3 scripts/price_increase_modeler.py assets/flawed_increase.json`, trimmed):
+
+```
+FIX 2 issues
+
+Read: $50.00 -&gt; $80.00/mo (+60.0%), 400 customers (400 affected), MRR $20,000.00
+Break-even retention: 62.5% (affected customers; MRR only, ignores expansion and acquisition cost)
+...
+1. [below-break-even] expected_retention_pct 55 &lt; break-even 62.5% ($50.00 -&gt; $80.00, +60.0%)
+   fix: Do not ship at $80.00: expected MRR change -2,400.00/mo. Pilot a smaller step (e.g. $65.00, break-even 76.9%) ...
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No findings (or, for the modeler, no expected retention given so no verdict) |
+| 1 | Findings to act on; each quotes the input value, the threshold and a fix |
+| 2 | Unusable input: missing file, invalid JSON, empty object, missing required field, fewer than 10 usable survey responses. One-line `ERROR:` on stderr |
+
+Thresholds marked &quot;heuristic&quot; are rules of thumb from this skill, not measured benchmarks; &quot;arithmetic&quot; ones are exact.
+
 ## References
 
 Load the reference that matches the task — keep this file lean and pull detail on demand:
@@ -621,7 +701,7 @@ Load the reference that matches the task — keep this file lean and pull detail
 
 **Out of scope:** Pricing page visual design and CRO (use page-cro), in-app upgrade prompts and paywalls (use paywall-upgrade-cro), signup flow optimization after pricing page (use signup-flow-cro), churn intervention when churn is the root cause (use churn-prevention), and full competitive analysis beyond pricing (use competitive-teardown). Scripts do not integrate with billing systems (Stripe, Chargebee, etc.) or analytics platforms.
 
-**Limitations:** Van Westendorp analysis requires minimum 30 survey respondents for statistical validity. Pricing benchmarks are based on aggregate SaaS industry data and vary significantly by vertical, company stage, and geography. Credit-based and usage-based pricing models (growing to 38% of SaaS in 2026) have different optimization dynamics than flat-rate or per-seat models. Price elasticity varies by customer segment -- enterprise buyers are less price-sensitive than SMB.
+**Limitations:** Van Westendorp analysis requires minimum 30 survey respondents for statistical validity. Tool thresholds are heuristics and vary by vertical, company stage and geography. Credit-based and usage-based pricing models have different optimization dynamics than flat-rate or per-seat models. Price elasticity varies by customer segment -- enterprise buyers are less price-sensitive than SMB.
 
 ## Integration Points
 
@@ -666,7 +746,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Pricing Strategy&quot;**
-   - Description: &quot;SaaS pricing design and optimization covering value metric selection, tier architecture, price point research, pricing page design, price increase execution, and competitive pricing analysis.&quot;
+   - Description: &quot;SaaS pricing design and optimization: value metric, tier architecture, price point research, price increases, competitive pricing. Includes three tools that check a pricing model, compute a Van Westendorp range from survey data, and model a price increase against break-even retention. Use when designing or auditing pricing, planning a price increase, or turning price-survey answers into a range.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -727,7 +807,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python business-growth/pricing-strategy/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Business &amp; Growth</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/channel-economics.html" class="skill-card" style="text-decoration:none"><h3>Channel Economics</h3><p>Channel economics: design and analyze the financial structure of go-to-market channels. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/churn-prevention.html" class="skill-card" style="text-decoration:none"><h3>Churn Prevention</h3><p>SaaS churn reduction covering cancel flow design, dynamic save offers, exit survey architecture,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/commercial-policy.html" class="skill-card" style="text-decoration:none"><h3>Commercial Policy</h3><p>Commercial policy: the governance framework defining what terms sales can offer and what...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitive-teardown.html" class="skill-card" style="text-decoration:none"><h3>Competitive Teardown</h3><p>Systematic competitor analysis covering product teardowns, 12-dimension scoring rubric, feature...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitor-alternatives.html" class="skill-card" style="text-decoration:none"><h3>Competitor Alternatives</h3><p>Create competitor comparison and alternative pages for SEO and sales enablement. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/contract-and-proposal-writer.html" class="skill-card" style="text-decoration:none"><h3>Contract And Proposal Writer</h3><p>Generate business documents — contracts, proposals, SOWs, NDAs, MSAs — with jurisdiction-aware...</p></a></div>
+  <h2>Related Skills in Business &amp; Growth</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/channel-economics.html" class="skill-card" style="text-decoration:none"><h3>Channel Economics</h3><p>Channel economics: model the net contribution of a deal per channel, check a partner tier...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/churn-prevention.html" class="skill-card" style="text-decoration:none"><h3>Churn Prevention</h3><p>SaaS churn reduction: cancel flow design, dynamic save offers, exit survey analysis, dunning...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/commercial-policy.html" class="skill-card" style="text-decoration:none"><h3>Commercial Policy</h3><p>Writes and audits commercial policy: the rules for what discounts, payment terms, liability caps...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitive-teardown.html" class="skill-card" style="text-decoration:none"><h3>Competitive Teardown</h3><p>Systematic competitor analysis: 12-dimension evidence-backed scoring, feature comparison...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/competitor-alternatives.html" class="skill-card" style="text-decoration:none"><h3>Competitor Alternatives</h3><p>Plan, write and check competitor comparison and alternative pages for SEO and sales enablement;...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/business-growth/contract-and-proposal-writer.html" class="skill-card" style="text-decoration:none"><h3>Contract And Proposal Writer</h3><p>Draft contracts, proposals, SOWs, NDAs and MSAs with jurisdiction-aware clauses (US, EU, UK,...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/business-growth/pricing-strategy/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

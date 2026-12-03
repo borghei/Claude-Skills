@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Qa Browser Automation - Claude Skills</title>
-  <meta name="description" content="Live browser QA through Chrome MCP plus Python tools for health scoring, static WCAG checks, screenshot baselines and reports. Use when running a QA sweep on a web app, auditing accessibility, or trac">
+  <meta name="description" content="Live browser QA through Chrome MCP plus Python tools that score recorded QA findings, audit saved HTML for WCAG failures, compare screenshot baselines and write QA reports. Use when running a pre-rele">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/qa-browser-automation.html">
   <meta property="og:title" content="Qa Browser Automation - Claude Skills">
-  <meta property="og:description" content="Live browser QA through Chrome MCP plus Python tools for health scoring, static WCAG checks, screenshot baselines and reports. Use when running a QA sweep on a web app, auditing accessibility, or trac">
+  <meta property="og:description" content="Live browser QA through Chrome MCP plus Python tools that score recorded QA findings, audit saved HTML for WCAG failures, compare screenshot baselines and write QA reports. Use when running a pre-rele">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/qa-browser-automation.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Qa Browser Automation", "description": "Live browser QA through Chrome MCP plus Python tools for health scoring, static WCAG checks, screenshot baselines and reports. Use when running a QA sweep on a web app, auditing accessibility, or tracking visual regressions.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/qa-browser-automation.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Qa Browser Automation", "description": "Live browser QA through Chrome MCP plus Python tools that score recorded QA findings, audit saved HTML for WCAG failures, compare screenshot baselines and write QA reports. Use when running a pre-release QA sweep on a web app, auditing saved HTML for accessibility, tracking visual regressions between releases, or turning a QA session into a report with ranked next actions.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/qa-browser-automation.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Qa Browser Automation</h1>
-    <p class="page-subtitle">Live browser QA through Chrome MCP plus Python tools for health scoring, static WCAG checks, screenshot baselines and reports. Use when running a QA sweep on a web app, auditing accessibility, or tracking visual regressions.</p>
+    <p class="page-subtitle">Live browser QA through Chrome MCP plus Python tools that score recorded QA findings, audit saved HTML for WCAG failures, compare screenshot baselines and write QA reports. Use when running a pre-release QA sweep on a web app, auditing saved HTML for accessibility, tracking visual regressions between releases, or turning a QA session into a report with ranked next actions.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v2.2.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">browser-qa</span><span class="tag">wcag</span><span class="tag">visual-regression</span><span class="tag">health-scoring</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Qa Browser Automation (Engineering domain).
 
-Live browser QA through Chrome MCP plus Python tools for health scoring, static WCAG checks, screenshot baselines and reports. Use when running a QA sweep on a web app, auditing accessibility, or tracking visual regressions.
+Live browser QA through Chrome MCP plus Python tools that score recorded QA findings, audit saved HTML for WCAG failures, compare screenshot baselines and write QA reports. Use when running a pre-release QA sweep on a web app, auditing saved HTML for accessibility, tracking visual regressions between releases, or turning a QA session into a report with ranked next actions.
 
 The agent drives Chrome MCP for live browser testing and uses four Python tools for deterministic health scoring, accessibility auditing, visual regression tracking, and report generation. - Running a structured QA sweep on a web app before a release, with evidence for every finding. - Auditing save
 
@@ -415,7 +417,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Qa Browser Automation (Engineering domain).
 
-Live browser QA through Chrome MCP plus Python tools for health scoring, static WCAG checks, screenshot baselines and reports. Use when running a QA sweep on a web app, auditing accessibility, or tracking visual regressions.
+Live browser QA through Chrome MCP plus Python tools that score recorded QA findings, audit saved HTML for WCAG failures, compare screenshot baselines and write QA reports. Use when running a pre-release QA sweep on a web app, auditing saved HTML for accessibility, tracking visual regressions between releases, or turning a QA session into a report with ranked next actions.
 
 The agent drives Chrome MCP for live browser testing and uses four Python tools for deterministic health scoring, accessibility auditing, visual regression tracking, and report generation. - Running a structured QA sweep on a web app before a release, with evidence for every finding. - Auditing save
 
@@ -472,35 +474,52 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Score QA findings (0-100 weighted across 10 categories); the sample scores 87.1 but fails on its P0
 python3 scripts/qa_health_scorer.py assets/sample_findings.json --threshold 85
+```
 
-# Static WCAG checks: sound page exits 0, flawed page exits 1 with 6 violations
-python3 scripts/accessibility_auditor.py assets/sound_page.html --level AA
-python3 scripts/accessibility_auditor.py assets/flawed_page.html --level AA
+Real output (excerpt; the file holds 9 findings including one P0, so the gate fails):
 
-# Track visual regressions (screenshots come from the browser session; empty dirs here)
-VR=$(mktemp -d); mkdir -p &quot;$VR/baselines&quot; &quot;$VR/screenshots&quot;
-python3 scripts/visual_regression_tracker.py --init --baseline-dir &quot;$VR/baselines&quot;
-python3 scripts/visual_regression_tracker.py --register &quot;$VR/baselines&quot;
-python3 scripts/visual_regression_tracker.py --baseline &quot;$VR/baselines&quot; --current &quot;$VR/screenshots&quot; --threshold 5   # exit 1: nothing compared yet
+```
+  Overall Score:  87.1/100  (Grade: B)  [FAIL]
+  Threshold:      85  (and zero P0 findings)
+  Blocked by:     1 P0 finding(s)
+  NEXT ACTIONS (highest severity first)
+  1. [P0] &quot;Checkout form silently drops payment data on submit&quot; at /checkout -&gt; fix, then verify: re-run the failing flow in the browser and attach the screenshot
+FAIL 1 P0
+```
 
-# Generate the QA report (computes the health score from the findings when the session has none)
-python3 scripts/test_report_generator.py assets/sample_findings.json --format markdown -o &quot;$VR/report.md&quot;
+More commands, all runnable from the skill folder:
+
+```bash
+python3 scripts/qa_health_scorer.py assets/sound_findings.json                 # exit 0
+python3 scripts/accessibility_auditor.py assets/sound_page.html --level AA     # exit 0
+python3 scripts/accessibility_auditor.py assets/flawed_page.html --level AA    # exit 1
+python3 scripts/visual_regression_tracker.py --baseline assets/shots/baseline --current assets/shots/current_changed   # exit 1
+python3 scripts/test_report_generator.py assets/sample_findings.json --format markdown
 ```
 
 ## Tools Overview
 
 | Tool | Input | Output |
 |------|-------|--------|
-| `qa_health_scorer.py` | Findings JSON | Score 0-100, grade A-F, category breakdown, trend data |
-| `accessibility_auditor.py` | HTML file (or stdin) | WCAG violations by level with remediation guidance |
-| `visual_regression_tracker.py` | Baseline + current screenshot dirs | Pass/fail per page, change percentages |
-| `test_report_generator.py` | Session data JSON | Markdown or JSON report with recommendations |
+| `qa_health_scorer.py` | Findings JSON | Heuristic score 0-100, category breakdown, ranked next actions, optional trend |
+| `accessibility_auditor.py` | HTML file (or stdin) | WCAG violations by level with the element and a fix |
+| `visual_regression_tracker.py` | Baseline + current screenshot dirs | Pass/fail per page, change percentage |
+| `test_report_generator.py` | Session/findings JSON | Markdown or JSON report with recommendations |
 
-The health scorer, accessibility auditor and regression tracker take `--json` for machine output; the report generator uses `--format json`.
+All four take `--format text|json` (the report generator: `markdown|json`; `--json` is an alias where it existed). Each prints a verdict line (`PASS ...` or `FIX ...`/`FAIL ...`) and says what it read.
 
-**Exit codes:** 0 pass; 1 gate failed (scorer: below `--threshold` or any P0; auditor: must-fix violations; tracker: regressions, or nothing compared); 2 unreadable input (missing file, bad JSON, missing directory).
+**Findings file:** a JSON array, or `{&quot;findings&quot;: [...], &quot;routes_tested&quot;: N}`. Every finding needs `severity` (P0-P4), `category` (one of the ten below) and `title`; `location`, `fix` and `steps_to_reproduce` are used when present. Nothing is defaulted: a bad severity or category is exit 2. An empty list is accepted only with `routes_tested` &gt; 0 (a recorded clean sweep). Samples: `assets/sound_findings.json`, `assets/sample_findings.json`, `assets/malformed_findings.json`.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean. Scorer: score at or above `--threshold` and no P0. Auditor: no must-fix violations. Tracker: every compared page within threshold. Report generator: report written. |
+| 1 | Findings to act on. Scorer: below threshold or any P0. Auditor: must-fix violations. Tracker: regressions, or nothing compared because no current screenshot matches a baseline. |
+| 2 | Unusable input, one-line message: missing or unreadable file, bad JSON, wrong shape, finding without a valid severity/category/title, empty findings without `routes_tested`, text that is not HTML, tracker directory missing, no registered baselines, or a corrupt manifest. |
+
+The score is a heuristic (severity deductions scaled by category weight), not an industry benchmark.
 
 ---
 
@@ -553,8 +572,8 @@ BASE=&quot;${QA_DIR:-$(mktemp -d)}/baselines&quot;; SHOTS=&quot;$(dirname &quot;
 # Set up baseline, then save the reference screenshots into $BASE and register them
 python3 scripts/visual_regression_tracker.py --init --baseline-dir &quot;$BASE&quot;
 python3 scripts/visual_regression_tracker.py --register &quot;$BASE&quot;
-# After changes, save new screenshots into $SHOTS and compare (exit 1 on regressions or when nothing was compared)
-python3 scripts/visual_regression_tracker.py --baseline &quot;$BASE&quot; --current &quot;$SHOTS&quot; --threshold 5 --json
+# After changes, save new screenshots into $SHOTS and compare (exit 1 on regressions or when nothing matched; exit 2 without registered baselines)
+python3 scripts/visual_regression_tracker.py --baseline &quot;$BASE&quot; --current &quot;$SHOTS&quot; --threshold 5 --format json
 # Accept intentional changes
 python3 scripts/visual_regression_tracker.py --update-baseline --baseline &quot;$BASE&quot; --current &quot;$SHOTS&quot;
 ```
@@ -566,7 +585,7 @@ Pages exceeding the threshold (default 5%) are flagged as regressions. The track
 ## Workflow 3: Accessibility Audit
 
 ```bash
-python3 scripts/accessibility_auditor.py assets/flawed_page.html --level AA --json
+python3 scripts/accessibility_auditor.py assets/flawed_page.html --level AA --format json
 curl -s https://example.com | python3 scripts/accessibility_auditor.py - --level AAA
 ```
 
@@ -609,7 +628,7 @@ Each violation includes: WCAG criterion, severity, element selector, and remedia
 
 **Severity deductions:** P0: -30, P1: -18, P2: -10, P3: -4, P4: -1.
 
-**Grades:** A (90-100), B (80-89), C (70-79), D (60-69), F (0-59).
+**Grades:** A (90-100), B (80-89), C (70-79), D (60-69), F (0-59). Weights, deductions and grade bands are this skill&#x27;s heuristics, not an industry standard.
 
 ---
 
@@ -628,10 +647,10 @@ Each violation includes: WCAG criterion, severity, element selector, and remedia
 | Problem | Cause | Solution |
 |---------|-------|----------|
 | Scorer exits code 1 | Score below `--threshold` (default 70) or at least one P0 finding | Read the `Blocked by` line; fix the P0 or the findings dragging the score |
-| Scorer exits code 2 | Findings file missing or not valid JSON | Check the path and JSON syntax |
+| Scorer exits code 2 | Findings file missing, invalid JSON, wrong shape, or empty without `routes_tested` | Check the path, JSON syntax and the message |
 | Auditor reports `parse-error` | Malformed HTML | Verify file is complete; check curl is not returning redirect |
-| Regression tracker reports FAIL with &quot;Nothing was compared&quot; | No registered baselines, so every page counts as new | Run `--init`, then `--register` the baseline directory, then compare |
-| Findings default to P3/functional | Missing `severity` or `category` keys | Include both keys in each finding dict |
+| Regression tracker exits 2 &quot;no registered baselines&quot; | Baseline directory has no manifest entries | Run `--init`, copy reference screenshots in, `--register`, then compare |
+| Scorer exits 2 naming a finding | Missing or invalid `severity`/`category`/`title` (nothing is defaulted) | Fix that finding; use P0-P4 and the ten category keys |
 | Chrome MCP returns stale content after SPA nav | DOM updated without full page load | Wait for transition, call `read_page` again |
 
 ---
@@ -644,7 +663,7 @@ Each violation includes: WCAG criterion, severity, element selector, and remedia
 
 **Mistake:** Comparing screenshots before baselines are registered.
 **Why it matters:** Every page shows up as new and nothing is compared, which looks like no regressions.
-**Instead:** `--init`, `--register`, then compare; the tracker now fails when it compared nothing.
+**Instead:** `--init`, `--register`, then compare; the tracker exits 2 without registered baselines and 1 when nothing matched.
 
 **Mistake:** Calling a page WCAG AA compliant from the static auditor alone.
 **Why it matters:** It cannot measure contrast, focus visibility or JavaScript-rendered content.
@@ -708,7 +727,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Qa Browser Automation&quot;**
-   - Description: &quot;Live browser QA through Chrome MCP plus Python tools for health scoring, static WCAG checks, screenshot baselines and reports. Use when running a QA sweep on a web app, auditing accessibility, or tracking visual regressions.&quot;
+   - Description: &quot;Live browser QA through Chrome MCP plus Python tools that score recorded QA findings, audit saved HTML for WCAG failures, compare screenshot baselines and write QA reports. Use when running a pre-release QA sweep on a web app, auditing saved HTML for accessibility, tracking visual regressions between releases, or turning a QA session into a report with ranked next actions.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -758,35 +777,52 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-# Score QA findings (0-100 weighted across 10 categories); the sample scores 87.1 but fails on its P0
 python3 scripts/qa_health_scorer.py assets/sample_findings.json --threshold 85
+```
 
-# Static WCAG checks: sound page exits 0, flawed page exits 1 with 6 violations
-python3 scripts/accessibility_auditor.py assets/sound_page.html --level AA
-python3 scripts/accessibility_auditor.py assets/flawed_page.html --level AA
+Real output (excerpt; the file holds 9 findings including one P0, so the gate fails):
 
-# Track visual regressions (screenshots come from the browser session; empty dirs here)
-VR=$(mktemp -d); mkdir -p &quot;$VR/baselines&quot; &quot;$VR/screenshots&quot;
-python3 scripts/visual_regression_tracker.py --init --baseline-dir &quot;$VR/baselines&quot;
-python3 scripts/visual_regression_tracker.py --register &quot;$VR/baselines&quot;
-python3 scripts/visual_regression_tracker.py --baseline &quot;$VR/baselines&quot; --current &quot;$VR/screenshots&quot; --threshold 5   # exit 1: nothing compared yet
+```
+  Overall Score:  87.1/100  (Grade: B)  [FAIL]
+  Threshold:      85  (and zero P0 findings)
+  Blocked by:     1 P0 finding(s)
+  NEXT ACTIONS (highest severity first)
+  1. [P0] &quot;Checkout form silently drops payment data on submit&quot; at /checkout -&gt; fix, then verify: re-run the failing flow in the browser and attach the screenshot
+FAIL 1 P0
+```
 
-# Generate the QA report (computes the health score from the findings when the session has none)
-python3 scripts/test_report_generator.py assets/sample_findings.json --format markdown -o &quot;$VR/report.md&quot;
+More commands, all runnable from the skill folder:
+
+```bash
+python3 scripts/qa_health_scorer.py assets/sound_findings.json                 # exit 0
+python3 scripts/accessibility_auditor.py assets/sound_page.html --level AA     # exit 0
+python3 scripts/accessibility_auditor.py assets/flawed_page.html --level AA    # exit 1
+python3 scripts/visual_regression_tracker.py --baseline assets/shots/baseline --current assets/shots/current_changed   # exit 1
+python3 scripts/test_report_generator.py assets/sample_findings.json --format markdown
 ```
 
 ## Tools Overview
 
 | Tool | Input | Output |
 |------|-------|--------|
-| `qa_health_scorer.py` | Findings JSON | Score 0-100, grade A-F, category breakdown, trend data |
-| `accessibility_auditor.py` | HTML file (or stdin) | WCAG violations by level with remediation guidance |
-| `visual_regression_tracker.py` | Baseline + current screenshot dirs | Pass/fail per page, change percentages |
-| `test_report_generator.py` | Session data JSON | Markdown or JSON report with recommendations |
+| `qa_health_scorer.py` | Findings JSON | Heuristic score 0-100, category breakdown, ranked next actions, optional trend |
+| `accessibility_auditor.py` | HTML file (or stdin) | WCAG violations by level with the element and a fix |
+| `visual_regression_tracker.py` | Baseline + current screenshot dirs | Pass/fail per page, change percentage |
+| `test_report_generator.py` | Session/findings JSON | Markdown or JSON report with recommendations |
 
-The health scorer, accessibility auditor and regression tracker take `--json` for machine output; the report generator uses `--format json`.
+All four take `--format text|json` (the report generator: `markdown|json`; `--json` is an alias where it existed). Each prints a verdict line (`PASS ...` or `FIX ...`/`FAIL ...`) and says what it read.
 
-**Exit codes:** 0 pass; 1 gate failed (scorer: below `--threshold` or any P0; auditor: must-fix violations; tracker: regressions, or nothing compared); 2 unreadable input (missing file, bad JSON, missing directory).
+**Findings file:** a JSON array, or `{&quot;findings&quot;: [...], &quot;routes_tested&quot;: N}`. Every finding needs `severity` (P0-P4), `category` (one of the ten below) and `title`; `location`, `fix` and `steps_to_reproduce` are used when present. Nothing is defaulted: a bad severity or category is exit 2. An empty list is accepted only with `routes_tested` &gt; 0 (a recorded clean sweep). Samples: `assets/sound_findings.json`, `assets/sample_findings.json`, `assets/malformed_findings.json`.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean. Scorer: score at or above `--threshold` and no P0. Auditor: no must-fix violations. Tracker: every compared page within threshold. Report generator: report written. |
+| 1 | Findings to act on. Scorer: below threshold or any P0. Auditor: must-fix violations. Tracker: regressions, or nothing compared because no current screenshot matches a baseline. |
+| 2 | Unusable input, one-line message: missing or unreadable file, bad JSON, wrong shape, finding without a valid severity/category/title, empty findings without `routes_tested`, text that is not HTML, tracker directory missing, no registered baselines, or a corrupt manifest. |
+
+The score is a heuristic (severity deductions scaled by category weight), not an industry benchmark.
 
 ---
 
@@ -839,8 +875,8 @@ BASE=&quot;${QA_DIR:-$(mktemp -d)}/baselines&quot;; SHOTS=&quot;$(dirname &quot;
 # Set up baseline, then save the reference screenshots into $BASE and register them
 python3 scripts/visual_regression_tracker.py --init --baseline-dir &quot;$BASE&quot;
 python3 scripts/visual_regression_tracker.py --register &quot;$BASE&quot;
-# After changes, save new screenshots into $SHOTS and compare (exit 1 on regressions or when nothing was compared)
-python3 scripts/visual_regression_tracker.py --baseline &quot;$BASE&quot; --current &quot;$SHOTS&quot; --threshold 5 --json
+# After changes, save new screenshots into $SHOTS and compare (exit 1 on regressions or when nothing matched; exit 2 without registered baselines)
+python3 scripts/visual_regression_tracker.py --baseline &quot;$BASE&quot; --current &quot;$SHOTS&quot; --threshold 5 --format json
 # Accept intentional changes
 python3 scripts/visual_regression_tracker.py --update-baseline --baseline &quot;$BASE&quot; --current &quot;$SHOTS&quot;
 ```
@@ -852,7 +888,7 @@ Pages exceeding the threshold (default 5%) are flagged as regressions. The track
 ## Workflow 3: Accessibility Audit
 
 ```bash
-python3 scripts/accessibility_auditor.py assets/flawed_page.html --level AA --json
+python3 scripts/accessibility_auditor.py assets/flawed_page.html --level AA --format json
 curl -s https://example.com | python3 scripts/accessibility_auditor.py - --level AAA
 ```
 
@@ -895,7 +931,7 @@ Each violation includes: WCAG criterion, severity, element selector, and remedia
 
 **Severity deductions:** P0: -30, P1: -18, P2: -10, P3: -4, P4: -1.
 
-**Grades:** A (90-100), B (80-89), C (70-79), D (60-69), F (0-59).
+**Grades:** A (90-100), B (80-89), C (70-79), D (60-69), F (0-59). Weights, deductions and grade bands are this skill&#x27;s heuristics, not an industry standard.
 
 ---
 
@@ -914,10 +950,10 @@ Each violation includes: WCAG criterion, severity, element selector, and remedia
 | Problem | Cause | Solution |
 |---------|-------|----------|
 | Scorer exits code 1 | Score below `--threshold` (default 70) or at least one P0 finding | Read the `Blocked by` line; fix the P0 or the findings dragging the score |
-| Scorer exits code 2 | Findings file missing or not valid JSON | Check the path and JSON syntax |
+| Scorer exits code 2 | Findings file missing, invalid JSON, wrong shape, or empty without `routes_tested` | Check the path, JSON syntax and the message |
 | Auditor reports `parse-error` | Malformed HTML | Verify file is complete; check curl is not returning redirect |
-| Regression tracker reports FAIL with &quot;Nothing was compared&quot; | No registered baselines, so every page counts as new | Run `--init`, then `--register` the baseline directory, then compare |
-| Findings default to P3/functional | Missing `severity` or `category` keys | Include both keys in each finding dict |
+| Regression tracker exits 2 &quot;no registered baselines&quot; | Baseline directory has no manifest entries | Run `--init`, copy reference screenshots in, `--register`, then compare |
+| Scorer exits 2 naming a finding | Missing or invalid `severity`/`category`/`title` (nothing is defaulted) | Fix that finding; use P0-P4 and the ten category keys |
 | Chrome MCP returns stale content after SPA nav | DOM updated without full page load | Wait for transition, call `read_page` again |
 
 ---
@@ -930,7 +966,7 @@ Each violation includes: WCAG criterion, severity, element selector, and remedia
 
 **Mistake:** Comparing screenshots before baselines are registered.
 **Why it matters:** Every page shows up as new and nothing is compared, which looks like no regressions.
-**Instead:** `--init`, `--register`, then compare; the tracker now fails when it compared nothing.
+**Instead:** `--init`, `--register`, then compare; the tracker exits 2 without registered baselines and 1 when nothing matched.
 
 **Mistake:** Calling a page WCAG AA compliant from the static auditor alone.
 **Why it matters:** It cannot measure contrast, focus visibility or JavaScript-rendered content.
@@ -994,7 +1030,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Qa Browser Automation&quot;**
-   - Description: &quot;Live browser QA through Chrome MCP plus Python tools for health scoring, static WCAG checks, screenshot baselines and reports. Use when running a QA sweep on a web app, auditing accessibility, or tracking visual regressions.&quot;
+   - Description: &quot;Live browser QA through Chrome MCP plus Python tools that score recorded QA findings, audit saved HTML for WCAG failures, compare screenshot baselines and write QA reports. Use when running a pre-release QA sweep on a web app, auditing saved HTML for accessibility, tracking visual regressions between releases, or turning a QA session into a report with ranked next actions.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1054,23 +1090,28 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python engineering/qa-browser-automation/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code># Score QA findings (0-100 weighted across 10 categories); the sample scores 87.1 but fails on its P0
-python3 scripts/qa_health_scorer.py assets/sample_findings.json --threshold 85
-
-# Static WCAG checks: sound page exits 0, flawed page exits 1 with 6 violations
-python3 scripts/accessibility_auditor.py assets/sound_page.html --level AA
-python3 scripts/accessibility_auditor.py assets/flawed_page.html --level AA
-
-# Track visual regressions (screenshots come from the browser session; empty dirs here)
-VR=$(mktemp -d); mkdir -p &quot;$VR/baselines&quot; &quot;$VR/screenshots&quot;
-python3 scripts/visual_regression_tracker.py --init --baseline-dir &quot;$VR/baselines&quot;
-python3 scripts/visual_regression_tracker.py --register &quot;$VR/baselines&quot;
-python3 scripts/visual_regression_tracker.py --baseline &quot;$VR/baselines&quot; --current &quot;$VR/screenshots&quot; --threshold 5   # exit 1: nothing compared yet
-
-# Generate the QA report (computes the health score from the findings when the session has none)
-python3 scripts/test_report_generator.py assets/sample_findings.json --format markdown -o &quot;$VR/report.md&quot;
+  <h2>Quick Start</h2><pre><code>python3 scripts/qa_health_scorer.py assets/sample_findings.json --threshold 85
 </code></pre>
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
+
+Real output (excerpt; the file holds 9 findings including one P0, so the gate fails):
+
+<pre><code>  Overall Score:  87.1/100  (Grade: B)  [FAIL]
+  Threshold:      85  (and zero P0 findings)
+  Blocked by:     1 P0 finding(s)
+  NEXT ACTIONS (highest severity first)
+  1. [P0] &quot;Checkout form silently drops payment data on submit&quot; at /checkout -&gt; fix, then verify: re-run the failing flow in the browser and attach the screenshot
+FAIL 1 P0
+</code></pre>
+
+More commands, all runnable from the skill folder:
+
+<pre><code>python3 scripts/qa_health_scorer.py assets/sound_findings.json                 # exit 0
+python3 scripts/accessibility_auditor.py assets/sound_page.html --level AA     # exit 0
+python3 scripts/accessibility_auditor.py assets/flawed_page.html --level AA    # exit 1
+python3 scripts/visual_regression_tracker.py --baseline assets/shots/baseline --current assets/shots/current_changed   # exit 1
+python3 scripts/test_report_generator.py assets/sample_findings.json --format markdown
+</code></pre>
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html" class="skill-card" style="text-decoration:none"><h3>Agenthub</h3><p>Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/qa-browser-automation/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

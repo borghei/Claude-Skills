@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/calculate_cac.py", "args": ["assets/sample_spend.csv", "assets/sample_conversions.csv", "--max-cac", "300"], "exit": 0},
+    {"tool": "scripts/calculate_cac.py", "args": ["assets/flawed_spend.csv", "assets/flawed_conversions.csv", "--max-cac", "300"], "exit": 1},
+    {"tool": "scripts/calculate_cac.py", "args": ["assets/malformed_spend.csv", "assets/sample_conversions.csv"], "exit": 2},
+    {"tool": "scripts/calculate_cac.py", "args": ["assets/sample_channels.csv", "--max-cac", "200"], "exit": 1},
+    {"tool": "scripts/calculate_cac.py", "args": ["--spend", "40000", "--customers", "50", "--max-cac", "300"], "exit": 1},
+    {"tool": "scripts/calculate_cac.py", "args": ["--demo"], "exit": 0},
+    {"tool": "scripts/calculate_cac.py", "args": ["assets/flawed_spend.csv", "assets/flawed_conversions.csv", "--max-cac", "300", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

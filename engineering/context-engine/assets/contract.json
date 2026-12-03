@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/context_analyzer.py", "args": ["assets/sample_module.py"], "exit": 0},
+    {"tool": "scripts/context_analyzer.py", "args": ["assets/flawed_noisy_module.py"], "exit": 1},
+    {"tool": "scripts/context_analyzer.py", "args": ["assets/malformed_empty.py"], "exit": 2},
+    {"tool": "scripts/context_analyzer.py", "args": ["assets/sample_module.py", "--budget", "80"], "exit": 1},
+    {"tool": "scripts/context_analyzer.py", "args": ["assets/flawed_noisy_module.py", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/context_budget_planner.py", "args": ["--window-size", "200000", "--system", "4000", "--history", "30000", "--tools", "20000", "--rag", "40000", "--reserve-output", "8000"], "exit": 0},
+    {"tool": "scripts/context_budget_planner.py", "args": ["--window-size", "200000", "--system", "4000", "--history", "60000", "--tools", "90000", "--rag", "40000", "--reserve-output", "8000"], "exit": 1},
+    {"tool": "scripts/context_budget_planner.py", "args": ["--window-size", "200000", "--system", "-5"], "exit": 2},
+    {"tool": "scripts/context_budget_planner.py", "args": ["--window-size", "200000", "--tools", "170000", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/context_pruner.py", "args": ["assets/sample_module.py"], "exit": 0},
+    {"tool": "scripts/context_pruner.py", "args": ["assets/flawed_noisy_module.py", "--aggressive"], "exit": 0},
+    {"tool": "scripts/context_pruner.py", "args": ["assets/malformed_empty.py"], "exit": 2},
+    {"tool": "scripts/context_pruner.py", "args": ["assets/flawed_noisy_module.py", "--format", "json"], "exit": 0, "json": true},
+    {"tool": "scripts/memory_indexer.py", "args": ["assets/notes", "--query", "auth middleware token"], "exit": 0},
+    {"tool": "scripts/memory_indexer.py", "args": ["assets/notes", "--query", "zzzqqq"], "exit": 1},
+    {"tool": "scripts/memory_indexer.py", "args": ["assets/malformed_notes", "--stats"], "exit": 2},
+    {"tool": "scripts/memory_indexer.py", "args": ["assets/notes", "--query", "rollback", "--format", "json"], "exit": 0, "json": true}
+  ]
+}

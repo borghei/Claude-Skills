@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/decision_map_validator.py",
+      "args": [
+        "--input",
+        "assets/sample_decision_map_clean.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/decision_map_validator.py",
+      "args": [
+        "--input",
+        "assets/sample_decision_map_flawed.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/decision_map_validator.py",
+      "args": [
+        "--input",
+        "assets/malformed_decision_map.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/decision_map_validator.py",
+      "args": [
+        "--input",
+        "assets/sample_decision_map_flawed.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/tracer_slice_checker.py",
+      "args": [
+        "--input",
+        "assets/sample_decision_map_clean.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/tracer_slice_checker.py",
+      "args": [
+        "--input",
+        "assets/sample_decision_map_flawed.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/tracer_slice_checker.py",
+      "args": [
+        "--input",
+        "assets/malformed_decision_map.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/tracer_slice_checker.py",
+      "args": [
+        "--input",
+        "assets/sample_decision_map_flawed.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

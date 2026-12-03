@@ -2,8 +2,8 @@
 name: codex-cli-specialist
 description: >
   Converts Claude Code skills to OpenAI Codex format (agents/openai.yaml), checks dual-platform
-  compatibility and builds a skills index. Use when porting or syncing skills to Codex, or setting
-  up Codex CLI for a skill library.
+  compatibility and builds a skills index. Use when porting or syncing skills to Codex, checking
+  that a skill loads in both Claude Code and Codex CLI, or setting up Codex CLI for a skill library.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -46,33 +46,56 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start Workflow
 
+Run from this skill folder. The samples in `assets/` make every command runnable as written.
+
 ```bash
 # 1. Convert a skill. Without --output-dir it writes agents/openai.yaml into the source skill.
-python scripts/codex_skill_converter.py ../code-tour/SKILL.md --output-dir /tmp/code-tour-codex
+python3 scripts/codex_skill_converter.py assets/sample_skill/SKILL.md --output-dir out
 
 # 2. Validate both sides: Claude frontmatter, openai.yaml structure, encoding, naming, size
-python scripts/cross_platform_validator.py /tmp/code-tour-codex        # 21/21, exit 0
-python scripts/cross_platform_validator.py ../code-tour                 # no openai.yaml yet, exit 1
+python3 scripts/cross_platform_validator.py assets/converted_skill   # exit 0
+python3 scripts/cross_platform_validator.py assets/flawed_skill      # exit 1, no openai.yaml
 
 # 3. Build a skills-index.json for a directory of skills
-python scripts/skills_index_builder.py .. --output /tmp/skills-index.json --format human
+python3 scripts/skills_index_builder.py assets/skills_library --output skills-index.json --format text
+```
+
+Real output of the flawed-skill check (last lines):
+
+```text
+Codex CLI Compatibility:
+  [FAIL] agents/openai.yaml not found - required for Codex CLI. Fix: python3 scripts/codex_skill_converter.py <skill>/SKILL.md
+
+Overall: NOT COMPATIBLE (1 error(s), 1 warning(s))
+Checks: 9/13 passed
+FIX 2 issue(s): see the [FAIL]/[WARN] lines above
 ```
 
 ## Tools Overview
 
 | Tool | Purpose | Key flags |
 |------|---------|-----------|
-| `codex_skill_converter.py` | Generate `agents/openai.yaml` from SKILL.md frontmatter and copy scripts/references/assets | `--output-dir DIR`, `--json` |
-| `cross_platform_validator.py` | Up to 21 checks (13 without `agents/openai.yaml`) across Claude Code, Codex and shared rules | `--strict` (warnings fail), `--json` |
-| `skills_index_builder.py` | Scan skill folders into a `skills-index.json` manifest | `--output FILE`, `--format json\|human`, `--category CAT` |
+| `codex_skill_converter.py` | Generate `agents/openai.yaml` from SKILL.md frontmatter and copy scripts/references/assets | `--output-dir DIR`, `--format text\|json` |
+| `cross_platform_validator.py` | Up to 21 checks (13 without `agents/openai.yaml`) across Claude Code, Codex and shared rules | `--strict` (warnings fail), `--format text\|json` |
+| `skills_index_builder.py` | Scan skill folders into a `skills-index.json` manifest | `--output FILE`, `--format json\|text`, `--category CAT` |
+
+`--json` remains an alias for `--format json` on the converter and validator. The index builder
+accepts `--format human` as an alias for `text`.
 
 The generated `agents/openai.yaml` leaves `model` unset so the skill inherits the user's Codex CLI
 default; pin a model only when the skill truly needs one, using an id from OpenAI's current list.
 Codex CLI flags and config file names have changed between releases, so confirm commands from
 `references/codex-cli-guide.md` with `codex --help` on the installed version.
 
-**Exit codes.** `0` converted / compatible / index written; `1` conversion failed or the skill is
-not compatible (with `--strict`, warnings count); `2` the SKILL.md or directory does not exist.
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Converted, compatible, or index written |
+| `1` | Findings: the skill is not compatible (with `--strict`, warnings count) or the conversion could not write its output |
+| `2` | Unusable input: path missing, SKILL.md without frontmatter or description (the converter will not invent one), a folder with no SKILL.md, or a directory containing no skills |
+
+Text output ends with one verdict line (`PASS ...`, `FIX n issue(s)`, `BLOCKED: <reason>`).
 
 **Done when:** the validator passes on the converted skill, a Codex session picks the skill up and
 runs one of its scripts, and the Claude Code copy still passes its own lint.

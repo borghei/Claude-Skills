@@ -114,31 +114,46 @@ REMEDIATION_GUIDANCE = {
 }
 
 
+VALID_STATUSES = {"implemented", "partial", "not_implemented"}
+
+
 def get_control_status(control_id: str, controls_data: Optional[Dict] = None) -> str:
     """Get implementation status for a control."""
+    # A control the user did not report on is "not_assessed": never guessed, never counted as compliant.
     if controls_data and control_id in controls_data:
         return controls_data[control_id]
-    # Default: simulate partial implementation
-    import random
-    random.seed(hash(control_id))
-    statuses = ["implemented", "implemented", "partial", "partial", "not_implemented"]
-    return random.choice(statuses)
+    return "not_assessed"
 
 
 def load_controls_from_csv(filepath: str) -> Dict[str, str]:
     """Load control status from CSV file."""
     controls = {}
+    bad = []
     try:
-        with open(filepath, "r", encoding="utf-8") as f:
+        with open(filepath, "r", encoding="utf-8-sig", newline="") as f:
             reader = csv.DictReader(f)
-            for row in reader:
-                control_id = row.get("control_id", row.get("id", ""))
-                status = row.get("status", "not_implemented").lower()
-                if control_id:
-                    controls[control_id] = status
-    except FileNotFoundError:
-        print(f"Error: Controls file not found: {filepath}", file=sys.stderr)
-        sys.exit(1)
+            if not reader.fieldnames or not ({"control_id", "id"} & set(reader.fieldnames)) or "status" not in reader.fieldnames:
+                print(f"BLOCKED: {filepath} needs a header row with control_id (or id) and status columns", file=sys.stderr)
+                sys.exit(2)
+            for line_no, row in enumerate(reader, start=2):
+                control_id = (row.get("control_id") or row.get("id") or "").strip()
+                status = (row.get("status") or "").strip().lower().replace(" ", "_").replace("-", "_")
+                if not control_id:
+                    continue
+                if status not in VALID_STATUSES:
+                    bad.append(f"line {line_no}: {control_id} status '{row.get('status')}'")
+                    continue
+                controls[control_id] = status
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"BLOCKED: cannot read controls file {filepath}: {exc}", file=sys.stderr)
+        sys.exit(2)
+    if bad:
+        print("BLOCKED: unknown status values (use implemented, partial or not_implemented): "
+              + "; ".join(bad[:5]) + (f" (+{len(bad) - 5} more)" if len(bad) > 5 else ""), file=sys.stderr)
+        sys.exit(2)
+    if not controls:
+        print(f"BLOCKED: {filepath} has no control rows", file=sys.stderr)
+        sys.exit(2)
     return controls
 
 
@@ -149,8 +164,8 @@ def check_compliance(
 ) -> Dict[str, Any]:
     """Check compliance against standard controls."""
     if standard not in ["iso27001", "iso27002"]:
-        print(f"Error: Unsupported standard: {standard}", file=sys.stderr)
-        sys.exit(1)
+        print(f"BLOCKED: unsupported standard: {standard} (this tool covers iso27001 and iso27002)", file=sys.stderr)
+        sys.exit(2)
 
     results = {
         "standard": standard,
@@ -161,8 +176,10 @@ def check_compliance(
             "implemented": 0,
             "partial": 0,
             "not_implemented": 0,
+            "not_assessed": 0,
         },
         "findings": [],
+        "not_assessed": [],
     }
 
     for domain_key, domain_data in ISO27001_CONTROLS.items():
@@ -175,6 +192,7 @@ def check_compliance(
             "implemented": 0,
             "partial": 0,
             "not_implemented": 0,
+            "not_assessed": 0,
         }
 
         for control in domain_data["controls"]:
@@ -196,6 +214,10 @@ def check_compliance(
             elif status == "partial":
                 domain_results["partial"] += 1
                 results["summary"]["partial"] += 1
+            elif status == "not_assessed":
+                domain_results["not_assessed"] += 1
+                results["summary"]["not_assessed"] += 1
+                results["not_assessed"].append(control["id"])
             else:
                 domain_results["not_implemented"] += 1
                 results["summary"]["not_implemented"] += 1
@@ -216,12 +238,24 @@ def check_compliance(
         results["domains"][domain_key] = domain_results
 
     # Calculate compliance percentage
+    # Score only what was assessed, and say how much that is.
     total = results["summary"]["total_controls"]
+    assessed = total - results["summary"]["not_assessed"]
     implemented = results["summary"]["implemented"]
     partial = results["summary"]["partial"]
+    results["summary"]["assessed_controls"] = assessed
+    results["summary"]["coverage_percentage"] = round(assessed / total * 100, 1) if total else 0
     results["summary"]["compliance_percentage"] = round(
-        ((implemented + partial * 0.5) / total) * 100, 1
-    ) if total > 0 else 0
+        ((implemented + partial * 0.5) / assessed) * 100, 1
+    ) if assessed > 0 else None
+    gaps = len(results["findings"])
+    if assessed == 0:
+        results["verdict"] = "BLOCKED: no listed control matched the file; nothing was assessed"
+    elif gaps or results["summary"]["not_assessed"]:
+        results["verdict"] = (f"FIX {gaps} critical/high gap(s); "
+                              f"{results['summary']['not_assessed']} of {total} controls not assessed")
+    else:
+        results["verdict"] = "PASS: every listed control assessed, no critical/high gaps"
 
     return results
 
@@ -274,26 +308,37 @@ def format_output(
         f"| Implemented | {results['summary']['implemented']} |",
         f"| Partial | {results['summary']['partial']} |",
         f"| Not Implemented | {results['summary']['not_implemented']} |",
-        f"| **Compliance** | **{results['summary']['compliance_percentage']}%** |",
+        f"| Not Assessed (not in your file) | {results['summary']['not_assessed']} |",
+        f"| Coverage | {results['summary']['coverage_percentage']}% of listed controls |",
+        f"| **Compliance (of assessed)** | **{results['summary']['compliance_percentage'] if results['summary']['compliance_percentage'] is not None else 'n/a'}%** |",
         f"",
     ]
+    lines.insert(0, results["verdict"])
+    lines.insert(1, "")
+    if results["not_assessed"]:
+        lines.extend([
+            "Not assessed (add these rows to your controls file; they are not counted as compliant): "
+            + ", ".join(results["not_assessed"]),
+            "",
+        ])
 
     # Domain breakdown
     lines.extend([
         f"## Compliance by Domain",
         f"",
-        f"| Domain | Implemented | Partial | Not Impl | Score |",
-        f"|--------|-------------|---------|----------|-------|",
+        f"| Domain | Implemented | Partial | Not Impl | Not Assessed | Score (of assessed) |",
+        f"|--------|-------------|---------|----------|--------------|-------|",
     ])
 
     for domain_key, domain_data in results["domains"].items():
-        total = len(domain_data["controls"])
+        total = len(domain_data["controls"]) - domain_data["not_assessed"]
         score = round(
             ((domain_data["implemented"] + domain_data["partial"] * 0.5) / total) * 100
         ) if total > 0 else 0
         lines.append(
             f"| {domain_data['name']} | {domain_data['implemented']} | "
-            f"{domain_data['partial']} | {domain_data['not_implemented']} | {score}% |"
+            f"{domain_data['partial']} | {domain_data['not_implemented']} | {domain_data['not_assessed']} | "
+            f"{str(score) + '%' if total > 0 else 'n/a'} |"
         )
 
     # Findings
@@ -340,12 +385,13 @@ def main():
     parser.add_argument(
         "--standard", "-s",
         required=True,
-        choices=["iso27001", "iso27002", "hipaa"],
+        choices=["iso27001", "iso27002"],
         help="Compliance standard to check"
     )
     parser.add_argument(
         "--controls-file", "-c",
-        help="CSV file with current control implementation status"
+        required=True,
+        help="CSV with columns control_id (or id) and status (implemented|partial|not_implemented)"
     )
     parser.add_argument(
         "--gap-analysis", "-g",
@@ -362,17 +408,14 @@ def main():
     )
     parser.add_argument(
         "--format", "-f",
-        choices=["json", "markdown"],
+        choices=["json", "markdown", "text"],
         default="markdown",
-        help="Output format (default: markdown)"
+        help="Output format (default: markdown; text is an alias)"
     )
 
     args = parser.parse_args()
 
-    # Load control status if provided
-    controls_data = None
-    if args.controls_file:
-        controls_data = load_controls_from_csv(args.controls_file)
+    controls_data = load_controls_from_csv(args.controls_file)
 
     # Parse domains
     domains = None
@@ -387,11 +430,18 @@ def main():
 
     # Write output
     if args.output:
-        with open(args.output, "w", encoding="utf-8") as f:
-            f.write(output)
+        try:
+            with open(args.output, "w", encoding="utf-8") as f:
+                f.write(output)
+        except OSError as exc:
+            print(f"BLOCKED: cannot write {args.output}: {exc}", file=sys.stderr)
+            sys.exit(2)
         print(f"Report saved to: {args.output}", file=sys.stderr)
     else:
         print(output)
+    if results["summary"]["assessed_controls"] == 0:
+        sys.exit(2)
+    sys.exit(1 if results["findings"] or results["summary"]["not_assessed"] else 0)
 
 
 if __name__ == "__main__":

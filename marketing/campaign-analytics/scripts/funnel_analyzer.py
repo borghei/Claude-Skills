@@ -8,6 +8,10 @@ Analyzes marketing/sales funnels to identify:
   - Overall funnel conversion rate
   - Segment comparison when multiple segments are provided
 
+Exit codes: 0 clean, 1 findings (inverted stages, outlier drop-off, lagging
+segment), 2 unusable input (bad JSON, mismatched lengths, negative or
+non-numeric counts, zero entries).
+
 Usage:
     python funnel_analyzer.py funnel_data.json
     python funnel_analyzer.py funnel_data.json --format json
@@ -239,66 +243,142 @@ def format_text(results: Dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def check_counts(label: str, stages: Any, counts: Any) -> None:
+    """Raise ValueError (-> exit 2) if the funnel cannot be analysed."""
+    if not isinstance(stages, list) or not stages or not all(isinstance(s, str) and s.strip() for s in stages):
+        raise ValueError(f"{label}: 'stages' must be a non-empty list of names")
+    if not isinstance(counts, list) or len(counts) != len(stages):
+        n = len(counts) if isinstance(counts, list) else "no"
+        raise ValueError(f"{label}: {len(stages)} stages but {n} counts")
+    for s, c in zip(stages, counts):
+        if isinstance(c, bool) or not isinstance(c, (int, float)) or c != c or c < 0 or c in (float("inf"),):
+            raise ValueError(f"{label}: count for '{s}' is {json.dumps(c)}; counts must be numbers >= 0")
+    if counts[0] == 0:
+        raise ValueError(f"{label}: first stage '{stages[0]}' has 0 entries; nothing to analyse")
+
+
+def median(xs: List[float]) -> float:
+    s = sorted(xs)
+    n = len(s)
+    return s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2
+
+
+def funnel_findings(label: str, analysis: Dict[str, Any]) -> List[Dict[str, str]]:
+    """Findings for one funnel. The outlier rule is an internal heuristic."""
+    out: List[Dict[str, str]] = []
+    pre = f"{label}: " if label else ""
+    steps = [m for m in analysis["stage_metrics"] if "from_previous" in m]
+    sm = analysis["stage_metrics"]
+    for i in range(1, len(sm)):
+        m, p = sm[i], sm[i - 1]
+        if m["count"] > p["count"]:
+            out.append({"where": f"{pre}{p['stage']} -> {m['stage']}",
+                        "problem": f"{m['stage']} = {m['count']:,} is larger than {p['stage']} = {p['count']:,}",
+                        "rule": "a funnel stage cannot exceed the stage before it (unique users)",
+                        "fix": f"recount {m['stage']} as unique users who also reached {p['stage']}, or reorder the stages"})
+    if len(steps) >= 3:
+        rates = [s["dropoff_rate"] for s in steps]
+        med = median(rates)
+        worst = max(steps, key=lambda s: s["dropoff_rate"])
+        if med > 0 and worst["dropoff_rate"] >= 1.5 * med and worst["dropoff_rate"] - med >= 10:
+            prev_count = worst["count"] + worst["dropoff_count"]
+            target = round(prev_count * (1 - med / 100))
+            gain = target - worst["count"]
+            ratio = analysis["total_conversions"] and worst["count"] and analysis["total_conversions"] / worst["count"]
+            out.append({"where": f"{pre}{worst['from_previous']} -> {worst['stage']}",
+                        "problem": f"drop-off {worst['dropoff_rate']:.1f}% vs median step {med:.1f}% "
+                                   f"({worst['count']:,} of {prev_count:,} continue)",
+                        "rule": "step drop-off >= 1.5x the median step and >= 10 points above it (internal heuristic)",
+                        "fix": f"bring this step to the median ({med:.1f}% drop): {target:,} would continue, "
+                               f"+{gain:,} users at '{worst['stage']}' (about +{round(gain * ratio):,} final conversions at today's downstream rates)"})
+    return out
+
+
+def segment_findings(results: Dict[str, Any]) -> List[Dict[str, str]]:
+    out: List[Dict[str, str]] = []
+    ranked = results["rankings"]
+    best = ranked[0]
+    for r in ranked[1:]:
+        if best["overall_conversion_rate"] > 0 and r["overall_conversion_rate"] < 0.5 * best["overall_conversion_rate"]:
+            out.append({"where": f"segment {r['segment']}",
+                        "problem": f"overall conversion {r['overall_conversion_rate']}% vs {best['overall_conversion_rate']}% for {best['segment']}",
+                        "rule": "segment converts at under half the best segment (internal heuristic)",
+                        "fix": f"copy what {best['segment']} does at its weakest-gap stage; see the stage comparison table, "
+                               f"or shift traffic from {r['segment']} toward {best['segment']}"})
+    return out
+
+
 def main() -> None:
     """Main entry point for the funnel analyzer."""
     parser = argparse.ArgumentParser(
-        description="Analyze conversion funnels with bottleneck detection and segment comparison.",
+        description="Analyze conversion funnels with bottleneck detection and segment comparison. "
+                    "Exit 0 clean, 1 findings, 2 unusable input.",
         epilog="Example: python funnel_analyzer.py funnel_data.json --format json",
     )
-    parser.add_argument(
-        "input_file",
-        help="Path to JSON file containing funnel data",
-    )
-    parser.add_argument(
-        "--format",
-        choices=["json", "text"],
-        default="text",
-        dest="output_format",
-        help="Output format (default: text)",
-    )
-
+    parser.add_argument("input_file", help="Path to JSON file containing funnel data")
+    parser.add_argument("--format", choices=["json", "text"], default="text", dest="output_format",
+                        help="Output format (default: text)")
+    parser.add_argument("--json", action="store_const", const="json", dest="output_format",
+                        help="Alias for --format json")
     args = parser.parse_args()
 
-    # Load input data
     try:
-        with open(args.input_file, "r") as f:
+        with open(args.input_file, "r", encoding="utf-8") as f:
             data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.input_file}", file=sys.stderr)
-        sys.exit(1)
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"Error: cannot read {args.input_file}: {e}", file=sys.stderr)
+        sys.exit(2)
     except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {args.input_file}: {e}", file=sys.stderr)
-        sys.exit(1)
+        print(f"Error: invalid JSON in {args.input_file}: {e}", file=sys.stderr)
+        sys.exit(2)
 
-    # Determine mode: single funnel vs. segment comparison
-    if "segments" in data:
-        # Multi-segment mode
-        stages = data.get("funnel", {}).get("stages", data.get("stages", []))
-        if not stages:
-            print("Error: 'stages' list required for segment comparison.", file=sys.stderr)
-            sys.exit(1)
-        segments = data["segments"]
-        if not segments:
-            print("Error: 'segments' dict is empty.", file=sys.stderr)
-            sys.exit(1)
-        results = compare_segments(segments, stages)
-    elif "funnel" in data:
-        # Single funnel mode
-        funnel = data["funnel"]
-        stages = funnel.get("stages", [])
-        counts = funnel.get("counts", [])
-        if not stages or not counts:
-            print("Error: 'funnel' must contain 'stages' and 'counts' arrays.", file=sys.stderr)
-            sys.exit(1)
-        results = analyze_funnel(stages, counts)
-    else:
-        print("Error: Input must contain 'funnel' or 'segments' key.", file=sys.stderr)
-        sys.exit(1)
+    try:
+        if not isinstance(data, dict):
+            raise ValueError("input must be a JSON object with 'funnel' or 'segments'")
+        findings: List[Dict[str, str]] = []
+        if "segments" in data:
+            funnel = data.get("funnel")
+            stages = (funnel.get("stages") if isinstance(funnel, dict) else None) or data.get("stages")
+            segments = data["segments"]
+            if not isinstance(segments, dict) or not segments:
+                raise ValueError("'segments' must be a non-empty object of name -> {counts: [...]}")
+            for name, seg in segments.items():
+                check_counts(f"segment '{name}'", stages, seg.get("counts") if isinstance(seg, dict) else None)
+            results = compare_segments(segments, stages)
+            for name, res in results["segment_results"].items():
+                findings += funnel_findings(name, res)
+            findings += segment_findings(results)
+            read = f"{len(segments)} segments x {len(stages)} stages"
+        elif "funnel" in data:
+            funnel = data["funnel"]
+            if not isinstance(funnel, dict):
+                raise ValueError("'funnel' must be an object with 'stages' and 'counts'")
+            check_counts("funnel", funnel.get("stages"), funnel.get("counts"))
+            results = analyze_funnel(funnel["stages"], funnel["counts"])
+            findings += funnel_findings("", results)
+            read = f"1 funnel x {len(funnel['stages'])} stages"
+        else:
+            raise ValueError("input must contain a 'funnel' or 'segments' key")
+    except ValueError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(2)
 
+    verdict = "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
+    results["read"] = read
+    results["findings"] = findings
+    results["verdict"] = verdict
     if args.output_format == "json":
         print(json.dumps(results, indent=2))
     else:
-        print(format_text(results))
+        out = [f"Read: {read}", format_text(results)]
+        if findings:
+            out.append("FINDINGS")
+            for i, f in enumerate(findings, 1):
+                out += [f"  {i}. {f['where']}: {f['problem']}", f"     rule: {f['rule']}", f"     fix:  {f['fix']}"]
+            out.append("")
+        out.append(verdict)
+        print("\n".join(out))
+    sys.exit(1 if findings else 0)
 
 
 if __name__ == "__main__":

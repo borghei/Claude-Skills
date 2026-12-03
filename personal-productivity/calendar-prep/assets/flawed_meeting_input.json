@@ -1,0 +1,21 @@
+{
+  "meeting_title": "Sync",
+  "primary_goal": "Discuss things",
+  "attendees": [
+    {
+      "name": "Tom"
+    },
+    "Jane"
+  ],
+  "counter_arguments_to_anticipate": [
+    {
+      "argument": "Too expensive"
+    }
+  ],
+  "talking_points": [
+    "We are great"
+  ],
+  "supporting_links": [
+    "see the wiki"
+  ]
+}

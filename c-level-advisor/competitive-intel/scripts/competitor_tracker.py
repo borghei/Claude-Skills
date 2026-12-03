@@ -1,271 +1,177 @@
 #!/usr/bin/env python3
 """
-Competitor Tracker - Track competitor movements across 8 dimensions over time.
+Competitor Tracker - compare the two latest dated snapshots per competitor.
 
-Detects significant changes, generates alerts, calculates movement velocity,
-and produces tracking summaries by competitor and dimension.
+Input shape (scores are 0-10 per dimension; omit a dimension you did not observe):
+  {"competitors": [{"name": "Rival", "tier": 1,
+     "tracking_entries": [{"date": "2026-01-01", "scores": {"product": 5, "pricing": 6}},
+                          {"date": "2026-02-01", "scores": {"product": 8, "pricing": 6}}]}]}
+Dimensions: product, pricing, funding, hiring, partnerships, customers, messaging, market_share.
 
 Usage:
-    python competitor_tracker.py --input tracking_data.json
-    python competitor_tracker.py --input tracking_data.json --json
+    python3 competitor_tracker.py --input tracking.json [--format text|json]
+
+Exit codes: 0 no alerts, 1 alerts or competitors with fewer than 2 snapshots, 2 unusable input.
 """
 
 import argparse
 import json
 import sys
-from datetime import datetime
+from datetime import date
 
-
-DIMENSIONS = [
-    "product", "pricing", "funding", "hiring",
-    "partnerships", "customers", "messaging", "market_share"
-]
-
-SIGNIFICANCE_THRESHOLDS = {
-    "product": 2,
-    "pricing": 1,
-    "funding": 1,
-    "hiring": 2,
-    "partnerships": 1,
-    "customers": 2,
-    "messaging": 2,
-    "market_share": 1,
+DIMENSIONS = ["product", "pricing", "funding", "hiring", "partnerships", "customers", "messaging", "market_share"]
+# Heuristic: smallest absolute score move (0-10 scale) worth an alert, per dimension. HIGH when the move is
+# >= 3 points. These are team-tuned cut-offs, not industry benchmarks.
+THRESHOLDS = {"product": 2, "pricing": 1, "funding": 1, "hiring": 2, "partnerships": 1,
+              "customers": 2, "messaging": 2, "market_share": 1}
+HIGH_MOVE = 3
+FIXES = {
+    "product": "review their release notes and update the feature-gap table and battlecard",
+    "pricing": "re-check their pricing page and decide a response before the next quote goes out",
+    "funding": "assess what the new money funds (hiring, price cuts, M&A) and brief the CEO and CFO",
+    "hiring": "scan their open roles for the domain they are staffing and test your roadmap against it",
+    "partnerships": "check which integrations or channels they gained and whether you have a counter",
+    "customers": "pull the logos they won or lost and run win/loss interviews on any overlapping deals",
+    "messaging": "diff their homepage and ads against your positioning and refresh your battlecard",
+    "market_share": "validate the share figure with a second source, then review positioning with the CMO",
 }
 
 
-def load_data(path):
-    with open(path, "r") as f:
-        return json.load(f)
+class InputError(Exception):
+    pass
 
 
-def calculate_change(current, previous):
-    """Calculate absolute and percentage change."""
-    if previous == 0:
-        return current, 0 if current == 0 else 100.0
-    abs_change = current - previous
-    pct_change = round((abs_change / abs(previous)) * 100, 1)
-    return abs_change, pct_change
+def is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
-def detect_alerts(competitor_name, dimension, abs_change, pct_change, current_value):
-    """Detect significant changes that warrant alerts."""
-    threshold = SIGNIFICANCE_THRESHOLDS.get(dimension, 2)
-    alerts = []
+def load(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            text = f.read()
+    except (OSError, UnicodeDecodeError) as e:
+        raise InputError(f"cannot read {path}: {e}")
+    if not text.strip():
+        raise InputError(f"{path} is empty")
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise InputError(f"{path} is not valid JSON: {e}")
+    if not isinstance(data, dict) or not isinstance(data.get("competitors"), list) or not data["competitors"]:
+        raise InputError("top level must be an object with a non-empty 'competitors' list")
+    for i, c in enumerate(data["competitors"]):
+        if not isinstance(c, dict) or not isinstance(c.get("name"), str) or not c["name"].strip():
+            raise InputError(f"competitors[{i}] needs a 'name' string")
+        ents = c.get("tracking_entries")
+        if not isinstance(ents, list):
+            raise InputError(f"{c['name']}: 'tracking_entries' must be a list")
+        for j, e in enumerate(ents):
+            where = f"{c['name']} entry {j}"
+            if not isinstance(e, dict):
+                raise InputError(f"{where}: must be an object")
+            try:
+                date.fromisoformat(str(e.get("date")))
+            except ValueError:
+                raise InputError(f"{where}: date {e.get('date')!r} must be YYYY-MM-DD")
+            sc = e.get("scores")
+            if not isinstance(sc, dict) or not sc:
+                raise InputError(f"{where}: 'scores' must be a non-empty object")
+            for k, v in sc.items():
+                if k not in DIMENSIONS:
+                    raise InputError(f"{where}: unknown dimension {k!r} (use {', '.join(DIMENSIONS)})")
+                if not is_num(v) or not 0 <= v <= 10:
+                    raise InputError(f"{where}: {k}={v!r} must be a number 0-10")
+    return data
 
-    if abs(abs_change) >= threshold:
-        direction = "increased" if abs_change > 0 else "decreased"
-        severity = "HIGH" if abs(pct_change) >= 30 else "MEDIUM"
-        alerts.append({
-            "competitor": competitor_name,
-            "dimension": dimension,
-            "severity": severity,
-            "message": f"{dimension} {direction} by {abs(abs_change)} ({abs(pct_change)}%)",
-            "current_value": current_value,
-            "change": abs_change,
-        })
 
-    return alerts
-
-
-def analyze_tracking(data):
-    """Analyze competitor tracking data over time."""
-    competitors = data.get("competitors", [])
-    analysis_date = data.get("analysis_date", datetime.now().strftime("%Y-%m-%d"))
-
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "analysis_date": analysis_date,
-        "competitors_tracked": len(competitors),
-        "alerts": [],
-        "competitor_summaries": [],
-        "dimension_trends": {},
-        "recommended_actions": [],
-    }
-
-    all_alerts = []
-
-    for comp in competitors:
-        name = comp.get("name", "Unknown")
-        entries = comp.get("tracking_entries", [])
-
-        if len(entries) < 2:
-            results["competitor_summaries"].append({
-                "name": name,
-                "status": "Insufficient data (need 2+ entries)",
-                "changes": [],
-            })
+def analyze(data):
+    alerts, summaries = [], []
+    for c in data["competitors"]:
+        name = c["name"]
+        ents = sorted(c["tracking_entries"], key=lambda e: e["date"])
+        if len(ents) < 2:
+            summaries.append({"name": name, "status": f"{len(ents)} snapshot(s); need 2 or more to compare", "changes": []})
             continue
-
-        # Sort entries by date
-        entries.sort(key=lambda x: x.get("date", ""))
-        latest = entries[-1]
-        previous = entries[-2]
-
-        changes = []
-        movement_score = 0
-
-        for dim in DIMENSIONS:
-            current_val = latest.get("scores", {}).get(dim, 0)
-            prev_val = previous.get("scores", {}).get(dim, 0)
-
-            abs_change, pct_change = calculate_change(current_val, prev_val)
-
-            if abs_change != 0:
-                changes.append({
-                    "dimension": dim,
-                    "previous": prev_val,
-                    "current": current_val,
-                    "change": abs_change,
-                    "pct_change": pct_change,
+        prev, cur = ents[-2], ents[-1]
+        changes, skipped = [], []
+        for d in DIMENSIONS:
+            a, b = prev["scores"].get(d), cur["scores"].get(d)
+            if a is None or b is None:
+                if (a is None) != (b is None):
+                    skipped.append(d)
+                continue
+            if b == a:
+                continue
+            delta = round(b - a, 1)
+            pct = round(delta / a * 100, 1) if a else None
+            changes.append({"dimension": d, "previous": a, "current": b, "change": delta, "pct_change": pct})
+            if abs(delta) >= THRESHOLDS[d]:
+                sev = "HIGH" if abs(delta) >= HIGH_MOVE else "MEDIUM"
+                alerts.append({
+                    "competitor": name, "dimension": d, "severity": sev,
+                    "quote": f"{name} {d}: {a} -> {b} ({prev['date']} to {cur['date']})",
+                    "rule": f"absolute move {abs(delta)} >= {THRESHOLDS[d]} (heuristic threshold for {d}; HIGH at {HIGH_MOVE}+)",
+                    "fix": FIXES[d],
                 })
-                movement_score += abs(abs_change)
-
-                alerts = detect_alerts(name, dim, abs_change, pct_change, current_val)
-                all_alerts.extend(alerts)
-
-        # Calculate overall trajectory
-        total_current = sum(latest.get("scores", {}).get(d, 0) for d in DIMENSIONS)
-        total_previous = sum(previous.get("scores", {}).get(d, 0) for d in DIMENSIONS)
-        trajectory = "strengthening" if total_current > total_previous else (
-            "weakening" if total_current < total_previous else "stable"
-        )
-
-        results["competitor_summaries"].append({
-            "name": name,
-            "tier": comp.get("tier", 0),
-            "trajectory": trajectory,
-            "movement_score": movement_score,
-            "total_score_current": total_current,
-            "total_score_previous": total_previous,
-            "period": f"{previous.get('date', '?')} to {latest.get('date', '?')}",
-            "changes": sorted(changes, key=lambda x: abs(x["change"]), reverse=True),
-            "entries_count": len(entries),
+        both = [d for d in DIMENSIONS if d in prev["scores"] and d in cur["scores"]]
+        tp, tc = sum(prev["scores"][d] for d in both), sum(cur["scores"][d] for d in both)
+        summaries.append({
+            "name": name, "tier": c.get("tier"), "period": f"{prev['date']} to {cur['date']}",
+            "trajectory": "strengthening" if tc > tp else "weakening" if tc < tp else "stable",
+            "compared_dimensions": both, "not_comparable": skipped,
+            "movement": round(sum(abs(x["change"]) for x in changes), 1),
+            "changes": sorted(changes, key=lambda x: -abs(x["change"])),
         })
-
-    # Sort summaries by movement score
-    results["competitor_summaries"].sort(key=lambda x: x.get("movement_score", 0), reverse=True)
-
-    # Sort alerts by severity
-    severity_order = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
-    all_alerts.sort(key=lambda x: severity_order.get(x["severity"], 2))
-    results["alerts"] = all_alerts
-
-    # Dimension trends across all competitors
-    for dim in DIMENSIONS:
-        improving = 0
-        declining = 0
-        stable = 0
-        for summary in results["competitor_summaries"]:
-            for change in summary.get("changes", []):
-                if change["dimension"] == dim:
-                    if change["change"] > 0:
-                        improving += 1
-                    elif change["change"] < 0:
-                        declining += 1
-                    else:
-                        stable += 1
-        results["dimension_trends"][dim] = {
-            "competitors_improving": improving,
-            "competitors_declining": declining,
-            "competitors_stable": stable,
-        }
-
-    # Generate recommended actions
-    high_alerts = [a for a in all_alerts if a["severity"] == "HIGH"]
-    if high_alerts:
-        results["recommended_actions"].append(
-            f"URGENT: {len(high_alerts)} high-severity changes detected -- review within 48 hours"
-        )
-    strengthening = [s for s in results["competitor_summaries"] if s.get("trajectory") == "strengthening"]
-    if strengthening:
-        names = ", ".join(s["name"] for s in strengthening[:3])
-        results["recommended_actions"].append(
-            f"Monitor: {names} showing strengthening trajectory"
-        )
-    for dim, trend in results["dimension_trends"].items():
-        if trend["competitors_improving"] >= 3:
-            results["recommended_actions"].append(
-                f"Industry trend: {trend['competitors_improving']} competitors improving on {dim}"
-            )
-
-    return results
+    alerts.sort(key=lambda a: (a["severity"] != "HIGH", a["competitor"]))
+    incomplete = [s for s in summaries if s.get("status")]
+    actions = [f"{a['fix']} ({a['competitor']}, {a['dimension']})" for a in alerts][:3]
+    if not actions and incomplete:
+        actions = [f"log a second dated snapshot for {s['name']}" for s in incomplete][:3]
+    return {"competitors_read": len(data["competitors"]), "summaries": summaries, "alerts": alerts,
+            "incomplete": [s["name"] for s in incomplete], "next_actions": actions}
 
 
-def format_text(results):
-    """Format results as human-readable text."""
-    lines = [
-        "=" * 60,
-        "COMPETITOR TRACKING REPORT",
-        "=" * 60,
-        f"Analysis Date: {results['analysis_date']}",
-        f"Competitors Tracked: {results['competitors_tracked']}",
-        "",
-    ]
-
-    if results["alerts"]:
-        lines.append("ALERTS")
-        for a in results["alerts"]:
-            lines.append(f"  [{a['severity']}] {a['competitor']}: {a['message']}")
-        lines.append("")
-
-    lines.append("COMPETITOR SUMMARIES")
-    for s in results["competitor_summaries"]:
+def render(r):
+    L = [f"TRACKING: read {r['competitors_read']} competitors; {len(r['alerts'])} alerts; {len(r['incomplete'])} without two snapshots", ""]
+    for a in r["alerts"]:
+        L += [f"[{a['severity']}] {a['quote']}", f"  rule: {a['rule']}", f"  fix: {a['fix']}"]
+    for s in r["summaries"]:
+        L.append("")
         if s.get("status"):
-            lines.append(f"\n  {s['name']}: {s['status']}")
+            L.append(f"{s['name']}: {s['status']}")
             continue
-        lines.append(f"\n  {s['name']} (Tier {s.get('tier', '?')})")
-        lines.append(f"    Trajectory: {s['trajectory'].upper()}")
-        lines.append(f"    Movement Score: {s['movement_score']}")
-        lines.append(f"    Period: {s['period']}")
-        if s["changes"]:
-            lines.append("    Changes:")
-            for c in s["changes"][:5]:
-                direction = "+" if c["change"] > 0 else ""
-                lines.append(
-                    f"      {c['dimension']}: {c['previous']} -> {c['current']} "
-                    f"({direction}{c['change']}, {c['pct_change']}%)"
-                )
-
-    if results["dimension_trends"]:
-        lines.append("")
-        lines.append("DIMENSION TRENDS")
-        for dim, trend in results["dimension_trends"].items():
-            lines.append(
-                f"  {dim}: {trend['competitors_improving']} improving, "
-                f"{trend['competitors_declining']} declining, "
-                f"{trend['competitors_stable']} stable"
-            )
-
-    if results["recommended_actions"]:
-        lines.append("")
-        lines.append("RECOMMENDED ACTIONS")
-        for action in results["recommended_actions"]:
-            lines.append(f"  * {action}")
-
-    return "\n".join(lines)
+        L.append(f"{s['name']} (tier {s.get('tier', '?')}): {s['trajectory']}, {s['period']}, total movement {s['movement']}")
+        for c in s["changes"][:5]:
+            pct = "n/a" if c["pct_change"] is None else f"{c['pct_change']}%"
+            L.append(f"  {c['dimension']}: {c['previous']} -> {c['current']} ({c['change']:+}, {pct})")
+        if s["not_comparable"]:
+            L.append(f"  not comparable (observed in one snapshot only): {', '.join(s['not_comparable'])}")
+    if r["next_actions"]:
+        L += ["", "NEXT ACTIONS"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    n = len(r["alerts"]) + len(r["incomplete"])
+    L += ["", f"FIX {n} issues" if n else "PASS: no significant competitor movement"]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Track competitor movements across 8 dimensions over time"
-    )
-    parser.add_argument("--input", required=True, help="Path to JSON tracking data file")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-    args = parser.parse_args()
-
+    p = argparse.ArgumentParser(description="Compare each competitor's two latest dated snapshots across 8 dimensions")
+    p.add_argument("input_pos", nargs="?", help="path to the JSON file (same as --input)")
+    p.add_argument("--input", help="path to the JSON tracking file")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    path = a.input or a.input_pos
+    if not path:
+        print("error: give an input file (--input tracking.json)", file=sys.stderr)
+        return 2
     try:
-        data = load_data(args.input)
-    except (FileNotFoundError, json.JSONDecodeError) as e:
-        print(f"Error loading input file: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    results = analyze_tracking(data)
-
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+        r = analyze(load(path))
+    except InputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else render(r))
+    return 1 if (r["alerts"] or r["incomplete"]) else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

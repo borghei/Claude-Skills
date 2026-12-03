@@ -1,0 +1,46 @@
+{
+ "organization": "Sample Co",
+ "values": [
+  {
+   "name": "Customer first",
+   "stated_importance": 9,
+   "behavioral_evidence_score": 8.5,
+   "trade_off": "Customer first over short-term margin, e.g. refunding a wrong invoice",
+   "observable_behaviors": [
+    "Support answers within 4h"
+   ]
+  },
+  {
+   "name": "Ship small",
+   "stated_importance": 8,
+   "behavioral_evidence_score": 8,
+   "trade_off": "Ship small over big-bang launches",
+   "observable_behaviors": [
+    "Weekly releases"
+   ]
+  },
+  {
+   "name": "Own it",
+   "stated_importance": 8,
+   "behavioral_evidence_score": 7.5,
+   "trade_off": "Ownership over consensus when a decision is stuck 2 days",
+   "observable_behaviors": [
+    "Named DRI per project"
+   ]
+  }
+ ],
+ "cvf_assessment": {
+  "current": {
+   "clan": 30,
+   "adhocracy": 30,
+   "market": 25,
+   "hierarchy": 15
+  },
+  "desired": {
+   "clan": 30,
+   "adhocracy": 35,
+   "market": 25,
+   "hierarchy": 10
+  }
+ }
+}

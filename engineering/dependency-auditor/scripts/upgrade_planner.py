@@ -850,6 +850,8 @@ class UpgradePlanner:
     def _generate_upgrade_recommendations(self, analysis_results: Dict[str, Any]) -> List[str]:
         """Generate actionable upgrade recommendations."""
         recommendations = []
+        if not analysis_results['available_upgrades']:
+            return ["No upgrades pending: every dependency with a known 'latest' is current."]
         
         security_count = analysis_results['upgrade_statistics'].get('security_updates', 0)
         if security_count > 0:
@@ -1016,6 +1018,12 @@ Examples:
             print(f"Upgrade plan saved to {args.output}")
         else:
             print(report)
+        n = len(results['available_upgrades'])
+        out = sys.stderr if args.format == 'json' or args.output else sys.stdout
+        if n:
+            print(f"FIX {n} upgrade(s) available within risk threshold '{args.risk_threshold}'", file=out)
+            sys.exit(1)
+        print("PASS: no upgrades pending (or none within the filters)", file=out)
     
     except Exception as e:
         print(f"error: {e}", file=sys.stderr)

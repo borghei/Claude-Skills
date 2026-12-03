@@ -1,18 +1,30 @@
 #!/usr/bin/env python3
-"""Org Health Scorer - Score 8 dimensions with traffic lights and stage-adjusted weighting.
+"""Org Health Scorer - weight 8 dimension scores, assign traffic lights, trace cascades.
 
-Calculates overall organizational health from 8 dimension scores with stage-appropriate
-weighting. Produces traffic light dashboard, cascade risk analysis, and priorities.
+The dimension scores are YOUR inputs (1-10, derived from the metric tables in SKILL.md). This
+tool only weights them by company stage, applies traffic-light thresholds and traces cascades.
+Stage weights and the 7 / 4 thresholds are internal heuristics, not published benchmarks.
+Dimensions you do not supply are excluded and the remaining weights renormalised; they are
+never scored as a default.
 
 Usage:
-    python org_health_scorer.py --stage series-a --financial 7.5 --revenue 5.8 --product 7.2 --engineering 5.0 --people 3.5 --operations 6.0 --security 7.8 --market 5.5
-    python org_health_scorer.py --stage seed --financial 6 --revenue 4 --product 8 --engineering 7 --people 6 --operations 5 --security 4 --market 6 --json
+    python org_health_scorer.py --stage series-a --financial 7.5 --revenue 5.8 --product 7.2 \
+        --engineering 5.0 --people 3.5 --operations 6.0 --security 7.8 --market 5.5
+    python org_health_scorer.py --input assets/flawed_scores.json --format json
+
+Exit codes:
+    0  no RED dimension and overall not RED
+    1  at least one RED dimension (or RED overall)
+    2  unusable input (bad stage or score, fewer than 3 dimensions, unreadable file)
 """
 
 import argparse
 import json
+import math
 import sys
 from datetime import datetime
+
+MIN_DIMENSIONS = 3
 
 DIMENSIONS = {
     "financial": {"name": "Financial Health", "owner": "CFO", "cascade_to": ["people", "engineering", "product"]},
@@ -22,7 +34,7 @@ DIMENSIONS = {
     "people": {"name": "People Health", "owner": "CHRO", "cascade_to": ["engineering", "product", "revenue"]},
     "operations": {"name": "Operational Health", "owner": "COO", "cascade_to": ["all"]},
     "security": {"name": "Security Health", "owner": "CISO", "cascade_to": ["revenue", "financial"]},
-    "market": {"name": "Market Health", "owner": "CMO", "cascade_to": ["revenue", "financial"]}
+    "market": {"name": "Market Health", "owner": "CMO", "cascade_to": ["revenue", "financial"]},
 }
 
 STAGE_WEIGHTS = {
@@ -30,165 +42,178 @@ STAGE_WEIGHTS = {
     "series-a": {"financial": 0.15, "revenue": 0.20, "product": 0.20, "engineering": 0.15, "people": 0.10, "operations": 0.10, "security": 0.05, "market": 0.05},
     "series-b": {"financial": 0.15, "revenue": 0.20, "product": 0.15, "engineering": 0.15, "people": 0.15, "operations": 0.10, "security": 0.05, "market": 0.05},
     "series-c": {"financial": 0.15, "revenue": 0.20, "product": 0.10, "engineering": 0.10, "people": 0.15, "operations": 0.15, "security": 0.10, "market": 0.05},
-    "growth": {"financial": 0.15, "revenue": 0.20, "product": 0.10, "engineering": 0.10, "people": 0.15, "operations": 0.15, "security": 0.10, "market": 0.05}
+    "growth": {"financial": 0.15, "revenue": 0.20, "product": 0.10, "engineering": 0.10, "people": 0.15, "operations": 0.15, "security": 0.10, "market": 0.05},
 }
+
+
+def die(msg):
+    print(f"BLOCKED: {msg}", file=sys.stderr)
+    sys.exit(2)
 
 
 def get_traffic_light(score):
     if score >= 7:
         return "GREEN"
-    elif score >= 4:
+    if score >= 4:
         return "YELLOW"
     return "RED"
 
 
 def score_health(stage, scores):
-    weights = STAGE_WEIGHTS.get(stage, STAGE_WEIGHTS["series-a"])
+    """scores: dict of dimension key -> float, only for dimensions that have data."""
+    base = STAGE_WEIGHTS[stage]
+    present = [k for k in DIMENSIONS if k in scores]
+    missing = [k for k in DIMENSIONS if k not in scores]
+    total_w = sum(base[k] for k in present)
 
-    dimension_results = []
+    dims = []
     weighted_total = 0.0
-
-    for dim_key, dim_info in DIMENSIONS.items():
-        score = scores.get(dim_key, 5.0)
-        weight = weights.get(dim_key, 0.1)
-        weighted_score = score * weight
-        weighted_total += weighted_score
-        traffic = get_traffic_light(score)
-
-        dimension_results.append({
-            "dimension": dim_info["name"],
-            "key": dim_key,
-            "owner": dim_info["owner"],
-            "score": score,
-            "weight": weight,
-            "weighted_score": round(weighted_score, 2),
-            "traffic_light": traffic
+    for key in present:
+        info = DIMENSIONS[key]
+        score = scores[key]
+        weight = base[key] / total_w
+        weighted_total += score * weight
+        dims.append({
+            "dimension": info["name"], "key": key, "owner": info["owner"],
+            "score": score, "weight": round(weight, 3),
+            "weighted_score": round(score * weight, 2),
+            "traffic_light": get_traffic_light(score),
         })
 
     overall = round(weighted_total, 1)
-    overall_traffic = get_traffic_light(overall)
+    overall_light = get_traffic_light(overall)
+    red = [d for d in dims if d["traffic_light"] == "RED"]
+    yellow = [d for d in dims if d["traffic_light"] == "YELLOW"]
+    green = [d for d in dims if d["traffic_light"] == "GREEN"]
 
-    # Cascade analysis
-    red_dimensions = [d for d in dimension_results if d["traffic_light"] == "RED"]
-    yellow_dimensions = [d for d in dimension_results if d["traffic_light"] == "YELLOW"]
-
-    cascade_warnings = []
-    for red in red_dimensions:
-        cascades = DIMENSIONS[red["key"]]["cascade_to"]
+    cascades = []
+    for r in red:
         at_risk = []
-        for cascade_key in cascades:
-            if cascade_key == "all":
-                at_risk = [d["dimension"] for d in dimension_results if d["key"] != red["key"]]
+        for ck in DIMENSIONS[r["key"]]["cascade_to"]:
+            if ck == "all":
+                at_risk = [d["dimension"] for d in dims if d["key"] != r["key"] and d["traffic_light"] != "GREEN"]
                 break
-            matching = [d for d in dimension_results if d["key"] == cascade_key and d["traffic_light"] in ("YELLOW", "RED")]
-            at_risk.extend([m["dimension"] for m in matching])
+            at_risk.extend(d["dimension"] for d in dims if d["key"] == ck and d["traffic_light"] != "GREEN")
         if at_risk:
-            cascade_warnings.append({
-                "source": red["dimension"],
-                "source_score": red["score"],
+            cascades.append({
+                "source": r["dimension"], "source_score": r["score"],
                 "at_risk_dimensions": at_risk,
                 "type": "SYSTEMIC" if len(at_risk) >= 2 else "ISOLATED",
-                "recommendation": f"Address {red['dimension']} ({red['owner']}) first -- cascading to {', '.join(at_risk)}"
+                "recommendation": f"Fix {r['dimension']} ({r['owner']}) first: it feeds {', '.join(at_risk)}, which are already below 7.",
             })
 
-    # Priorities
-    priorities = sorted(dimension_results, key=lambda d: d["score"])
-    top_priorities = []
-    for p in priorities[:3]:
-        if p["traffic_light"] in ("RED", "YELLOW"):
-            top_priorities.append({
-                "dimension": p["dimension"],
-                "score": p["score"],
-                "traffic_light": p["traffic_light"],
-                "owner": p["owner"],
-                "urgency": "Immediate (30 days)" if p["traffic_light"] == "RED" else "This quarter"
-            })
+    findings = []
+    for d in sorted(dims, key=lambda x: x["score"]):
+        if d["traffic_light"] == "GREEN":
+            continue
+        if d["traffic_light"] == "RED":
+            gap = round(4 - d["score"], 1)
+            fix = (f"{d['owner']}: re-score {d['dimension']} from its SKILL.md metric table and name the "
+                   f"worst metric within 30 days; it needs +{gap} to leave RED")
+        else:
+            gap = round(7 - d["score"], 1)
+            fix = f"{d['owner']}: check the trend this quarter; +{gap} reaches GREEN"
+        findings.append({
+            "dimension": d["dimension"], "input": f"--{d['key']} {d['score']}",
+            "rule": "RED < 4, YELLOW 4-6.9, GREEN >= 7 (internal heuristic)",
+            "severity": d["traffic_light"], "fix": fix,
+        })
 
-    # Data gaps (dimensions at exactly 5.0 might be defaults)
-    data_gaps = [d["dimension"] for d in dimension_results if d["score"] == 5.0]
+    top = [{
+        "dimension": f["dimension"], "traffic_light": f["severity"], "fix": f["fix"],
+        "urgency": "Immediate (30 days)" if f["severity"] == "RED" else "This quarter",
+    } for f in findings[:3]]
 
     return {
         "diagnostic_date": datetime.now().strftime("%Y-%m-%d"),
         "company_stage": stage,
+        "dimensions_read": len(present),
         "overall_score": overall,
-        "overall_traffic_light": overall_traffic,
-        "trend": "Requires baseline for trend analysis",
-        "dimensions": dimension_results,
-        "cascade_warnings": cascade_warnings,
-        "top_priorities": top_priorities,
-        "data_gaps": data_gaps,
-        "red_count": len(red_dimensions),
-        "yellow_count": len(yellow_dimensions),
-        "green_count": len([d for d in dimension_results if d["traffic_light"] == "GREEN"])
+        "overall_traffic_light": overall_light,
+        "dimensions": dims,
+        "findings": findings,
+        "cascade_warnings": cascades,
+        "top_priorities": top,
+        "data_gaps": [DIMENSIONS[k]["name"] for k in missing],
+        "red_count": len(red), "yellow_count": len(yellow), "green_count": len(green),
+        "verdict": "FIX" if (red or overall_light == "RED") else "PASS",
     }
 
 
 def print_human(result):
-    print(f"\n{'='*70}")
     print(f"ORG HEALTH DIAGNOSTIC -- {result['diagnostic_date']}")
-    print(f"Stage: {result['company_stage']}   Overall: {result['overall_score']}/10   [{result['overall_traffic_light']}]")
-    print(f"{'='*70}\n")
-
-    print("DIMENSION SCORES")
-    print("-" * 60)
+    print(f"Stage: {result['company_stage']}   Dimensions read: {result['dimensions_read']}/8   "
+          f"Overall: {result['overall_score']}/10 [{result['overall_traffic_light']}]")
+    print("-" * 70)
     for d in sorted(result["dimensions"], key=lambda x: -x["score"]):
-        light = {"GREEN": "G", "YELLOW": "Y", "RED": "R"}[d["traffic_light"]]
-        bar = "#" * int(d["score"]) + "." * (10 - int(d["score"]))
-        print(f"  [{light}] {d['dimension']:<25s} {d['score']:>4.1f}  {bar}  ({d['owner']}, weight: {d['weight']})")
-
-    print(f"\n  Summary: {result['green_count']} Green, {result['yellow_count']} Yellow, {result['red_count']} Red")
-
+        n = int(d["score"])
+        print(f"  [{d['traffic_light'][0]}] {d['dimension']:<20s} {d['score']:>4.1f}  {'#' * n}{'.' * (10 - n)}  "
+              f"({d['owner']}, weight {d['weight']})")
+    print(f"\n  {result['green_count']} Green, {result['yellow_count']} Yellow, {result['red_count']} Red")
     if result["top_priorities"]:
-        print(f"\nTOP PRIORITIES (address in order)")
-        print("-" * 60)
+        print("\nTOP PRIORITIES (max 3, lowest score first)")
         for i, p in enumerate(result["top_priorities"], 1):
-            print(f"  [{p['traffic_light'][0]}] {i}. {p['dimension']}: {p['score']}/10")
-            print(f"       Owner: {p['owner']}  |  Timeline: {p['urgency']}")
-
+            print(f"  {i}. [{p['traffic_light']}] {p['dimension']} -- {p['urgency']}")
+            print(f"     Fix: {p['fix']}")
     if result["cascade_warnings"]:
-        print(f"\nCASCADE WARNINGS")
-        print("-" * 60)
+        print("\nCASCADE WARNINGS")
         for cw in result["cascade_warnings"]:
-            print(f"  [{cw['type']}] {cw['source']} ({cw['source_score']}/10) -> {', '.join(cw['at_risk_dimensions'])}")
-            print(f"    {cw['recommendation']}")
-
+            print(f"  [{cw['type']}] {cw['source']} ({cw['source_score']}) -> {', '.join(cw['at_risk_dimensions'])}")
     if result["data_gaps"]:
-        print(f"\nDATA GAPS (scores at default 5.0 -- may need verification)")
+        print("\nNOT SCORED (no input; excluded, weights renormalised)")
         for dg in result["data_gaps"]:
             print(f"  [?] {dg}")
-    print()
+    if result["verdict"] == "PASS":
+        print("\nPASS: no RED dimension")
+    else:
+        print(f"\nFIX {result['red_count']} RED dimension(s), overall {result['overall_traffic_light']}")
+
+
+def load_input(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as e:
+        die(f"cannot read {path}: {e}")
+    if not isinstance(data, dict) or "stage" not in data or not isinstance(data.get("scores"), dict):
+        die(f'{path} must look like {{"stage": "seed", "scores": {{"financial": 7, ...}}}}')
+    return data["stage"], data["scores"]
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Score organizational health across 8 dimensions")
-    parser.add_argument("--stage", required=True, choices=list(STAGE_WEIGHTS.keys()))
-    parser.add_argument("--financial", type=float, required=True, help="Financial health (1-10)")
-    parser.add_argument("--revenue", type=float, required=True, help="Revenue health (1-10)")
-    parser.add_argument("--product", type=float, required=True, help="Product health (1-10)")
-    parser.add_argument("--engineering", type=float, required=True, help="Engineering health (1-10)")
-    parser.add_argument("--people", type=float, required=True, help="People health (1-10)")
-    parser.add_argument("--operations", type=float, required=True, help="Operational health (1-10)")
-    parser.add_argument("--security", type=float, required=True, help="Security health (1-10)")
-    parser.add_argument("--market", type=float, required=True, help="Market health (1-10)")
-    parser.add_argument("--json", action="store_true")
+    parser = argparse.ArgumentParser(description="Score organizational health across 8 dimensions (1-10 scores are your input)")
+    parser.add_argument("--input", help='JSON file: {"stage": "seed", "scores": {"financial": 6, ...}}')
+    parser.add_argument("--stage", help="seed | series-a | series-b | series-c | growth")
+    for k, v in DIMENSIONS.items():
+        parser.add_argument(f"--{k}", type=float, help=f"{v['name']} (1-10); omit if not measured")
+    parser.add_argument("--format", choices=["text", "json"], default="text")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
 
-    scores = {
-        "financial": args.financial, "revenue": args.revenue, "product": args.product,
-        "engineering": args.engineering, "people": args.people, "operations": args.operations,
-        "security": args.security, "market": args.market
-    }
+    if args.input:
+        stage, raw = load_input(args.input)
+    else:
+        stage = args.stage
+        raw = {k: getattr(args, k) for k in DIMENSIONS if getattr(args, k) is not None}
+    if stage not in STAGE_WEIGHTS:
+        die(f"stage must be one of {', '.join(STAGE_WEIGHTS)} (got {stage!r})")
 
-    for key, val in scores.items():
-        if val < 1 or val > 10:
-            print(f"Error: {key} must be between 1 and 10", file=sys.stderr)
-            sys.exit(1)
+    scores = {}
+    for key, val in raw.items():
+        if key not in DIMENSIONS:
+            die(f"unknown dimension {key!r}; expected one of {', '.join(DIMENSIONS)}")
+        if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val) or val < 1 or val > 10:
+            die(f"{key} must be a number between 1 and 10 (got {val!r})")
+        scores[key] = float(val)
+    if len(scores) < MIN_DIMENSIONS:
+        die(f"need at least {MIN_DIMENSIONS} dimension scores, got {len(scores)}")
 
-    result = score_health(args.stage, scores)
-    if args.json:
+    result = score_health(stage, scores)
+    if args.json or args.format == "json":
         print(json.dumps(result, indent=2))
     else:
         print_human(result)
+    sys.exit(1 if result["verdict"] == "FIX" else 0)
 
 
 if __name__ == "__main__":

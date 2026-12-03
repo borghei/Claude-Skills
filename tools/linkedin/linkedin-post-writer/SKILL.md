@@ -137,14 +137,45 @@ python3 tools/linkedin/linkedin-post-writer/scripts/angle_picker.py \
 
 ```bash
 python3 tools/linkedin/linkedin-post-writer/scripts/post_gate.py \
-  --input tools/linkedin/linkedin-post-writer/assets/sample_draft.txt
+  --input tools/linkedin/linkedin-post-writer/assets/flawed_draft.txt
 
 python3 tools/linkedin/linkedin-post-writer/scripts/post_gate.py \
-  --input tools/linkedin/linkedin-post-writer/assets/sample_draft_revised.txt
+  --input tools/linkedin/linkedin-post-writer/assets/sound_draft.txt
 ```
 
 The first sample fails with two blockers and three warnings. The revised
 version of the same post passes clean.
+
+## Exit codes and output
+
+Both tools take `--format text|json` (`--json` is an alias).
+
+| Tool | 0 | 1 | 2 |
+|---|---|---|---|
+| `angle_picker.py` | at least one pattern supported | brief has no usable material (`BLOCKED`) | missing or malformed JSON, missing topic/goal/audience |
+| `post_gate.py` | gate passed (`PASS`) | a blocker, or more warnings than `--max-warnings` (`FAIL`) | missing, empty or unreadable draft |
+
+Material fields count only when usable: text of 3+ words, figures with a digit, lists of 3+ items.
+Thin fields are reported as ignored, never scored.
+
+Real run:
+
+```bash
+python3 tools/linkedin/linkedin-post-writer/scripts/post_gate.py \
+  --input tools/linkedin/linkedin-post-writer/assets/flawed_draft.txt
+```
+
+```
+Verdict: FAIL - 2 blocker(s), 3 warning(s) (limit 3), 0 note(s)
+[BLOCK] PG-08 Placeholder or markup left in
+        seen: [link]
+[BLOCK] PG-15 Stock closing line
+        seen: What do you think?
+```
+
+Samples in `assets/`: `sound_*` (exit 0), `flawed_*` (exit 1), `malformed_*` (exit 2).
+Platform numbers (3,000 characters, 140-character fold) are defaults to verify in the product;
+scores and length bands are editorial heuristics.
 
 ## Decision frameworks
 
@@ -238,8 +269,8 @@ Tools overview and reference documentation for this skill:
 | `references/post-structures.md` | Body beats per pattern, the second line, closes by goal, length bands, layout, and a full worked draft from the sample brief |
 | `references/pre-publish-gate.md` | Every gate check with its level and rationale, platform mechanics and their caveats, the manual checks the tool cannot do, and how to tune thresholds |
 | `assets/sample_brief.json` | A filled brief for a fictional COO writing about cancelling a weekly all-hands |
-| `assets/sample_draft.txt` | First draft from that brief; fails the gate on a placeholder, a stock closer, a long opening, a dense paragraph and six hashtags |
-| `assets/sample_draft_revised.txt` | The same post after revision; passes the gate |
+| `assets/flawed_draft.txt` | First draft from that brief; fails the gate on a placeholder, a stock closer, a long opening, a dense paragraph and six hashtags |
+| `assets/sound_draft.txt` | The same post after revision; passes the gate |
 | `assets/post_brief_template.md` | Fill-in brief covering goal, audience, material inventory, constraints and sign-off |
 
 ## Scope & Limitations

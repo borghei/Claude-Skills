@@ -1,0 +1,1 @@
+{"@context":"https://schema.org","@type":"Product","name":"Steel Kettle","image":"https://www.brewco.test/img/kettle.jpg","description":"1.2 L gooseneck kettle.","offers":{"@type":"Offer","price":"49.00","priceCurrency":"EUR"},"aggregateRating":{"@type":"AggregateRating","ratingValue":"4.6","reviewCount":"212"},"review":{"@type":"Review","reviewBody":"Pours well."}}

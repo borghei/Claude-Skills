@@ -17,7 +17,7 @@ Usage:
 Exit codes:
   0  no errors (and no warnings under --strict)
   1  at least one error (or warning under --strict)
-  2  usage error (unreadable input)
+  2  unusable input (unreadable, empty body, empty file list)
 """
 
 from __future__ import annotations
@@ -44,7 +44,8 @@ def _load_classifier() -> Any:
 
 
 _RC = _load_classifier()
-classify_files, read_files, scan_diff, summarize = _RC.classify_files, _RC.read_files, _RC.scan_diff, _RC.summarize
+classify_files, load_paths, read_diff, scan_diff, summarize = (
+    _RC.classify_files, _RC.load_paths, _RC.read_diff, _RC.scan_diff, _RC.summarize)
 
 SECTIONS: Dict[str, List[str]] = {
     "summary": ["summary", "what changed", "what", "overview", "changes"],
@@ -102,9 +103,15 @@ def is_empty(text: str) -> bool:
     return not lines or all(PLACEHOLDER.match(ln) for ln in lines)
 
 
-def add(findings: List[Dict[str, str]], severity: str, section: str, message: str) -> None:
-    """Append one finding."""
-    findings.append({"severity": severity, "section": section, "message": message})
+def add(findings: List[Dict[str, str]], severity: str, section: str, message: str, fix: str = "") -> None:
+    """Append one finding: what is wrong (quoting the input where it can) and how to fix it."""
+    findings.append({"severity": severity, "section": section, "message": message, "fix": fix})
+
+
+def quote(text: str, width: int = 70) -> str:
+    """First non-empty line of text, shortened, for quoting in a finding."""
+    line = next((ln.strip() for ln in text.splitlines() if ln.strip()), "")
+    return line if len(line) <= width else line[:width - 3] + "..."
 
 
 def lint(body: str, files: Optional[List[str]], diff_text: Optional[str]) -> Dict[str, Any]:
@@ -113,33 +120,41 @@ def lint(body: str, files: Optional[List[str]], diff_text: Optional[str]) -> Dic
     sections = split_sections(body)
     for key in SECTIONS:
         if key not in sections:
-            add(findings, "error", key, f"missing section (accepted headings: {', '.join(SECTIONS[key][:3])})")
+            add(findings, "error", key, f"missing section (accepted headings: {', '.join(SECTIONS[key][:3])})",
+                f"add a '## {SECTIONS[key][0].title()}' heading and fill it (see assets/pr-body-template.md)")
         elif is_empty(sections[key]):
-            add(findings, "error", key, "section is empty or only a placeholder")
+            add(findings, "error", key, f"section is empty or only a placeholder: {quote(sections[key]) or '(blank)'!r}",
+                f"replace it with real content under '## {SECTIONS[key][0].title()}'")
 
     summary = sections.get("summary", "")
     words = len(re.sub(r"```.*?```", "", summary, flags=re.DOTALL).split())
     if words > 150:
-        add(findings, "warn", "summary", f"summary is {words} words; reviewers read the first 3 lines, keep prose under 150")
+        add(findings, "warn", "summary", f"summary is {words} words; reviewers read the first 3 lines, keep prose under 150: {quote(summary)!r}",
+            "cut to the behaviour change in one or two sentences; move the file-by-file list out")
     why = sections.get("why", "")
     if why and re.fullmatch(r"\s*((closes|fixes|resolves|refs?)\s+)?\S+\s*", why, re.IGNORECASE):
-        add(findings, "warn", "why", "why is only a ticket reference; state the problem in one or two sentences")
+        add(findings, "warn", "why", f"why is only a ticket reference; state the problem in one or two sentences: {quote(why)!r}",
+            "write who hits the problem and what goes wrong, then keep the ticket link after it")
 
     evidence = sections.get("evidence", "")
     if evidence and not is_empty(evidence):
         concrete = re.search(r"!\[|<img|```|^(?: {4}|\t)\S|https?://\S*(actions/runs|buildkite|circleci|jenkins|grafana|loom|\.png|\.gif|\.mp4)",
                              evidence, re.IGNORECASE | re.MULTILINE)
         if not concrete:
-            add(findings, "error", "evidence", "no concrete evidence: add a screenshot, log/test output block, or CI/run link")
+            add(findings, "error", "evidence", "no concrete evidence: add a screenshot, log/test output block, or CI/run link: {quote(evidence)!r}",
+                "paste the command and its real output in a fenced block, or attach a screenshot")
         if not (re.search(r"\bbefore\b", evidence, re.I) and re.search(r"\bafter\b", evidence, re.I)):
-            add(findings, "warn", "evidence", "no before/after pair; show the old behaviour next to the new one")
+            add(findings, "warn", "evidence", "no before/after pair; show the old behaviour next to the new one",
+                "add 'Before:' and 'After:' output for the same command")
 
     verify = sections.get("verify", "")
     if verify and not is_empty(verify):
         if WEAK_VERIFY.match(verify):
-            add(findings, "error", "verify", "verification is a claim, not steps a reviewer can repeat")
+            add(findings, "error", "verify", f"verification is a claim, not steps a reviewer can repeat: {quote(verify)!r}",
+                    "write numbered steps with the exact command and the expected result")
         elif not re.search(r"^\s*(\d+\.|[-*]\s|\- \[ \])|```", verify, re.MULTILINE):
-            add(findings, "warn", "verify", "write verification as numbered steps or a command block")
+            add(findings, "warn", "verify", "write verification as numbered steps or a command block: {quote(verify)!r}",
+                "turn it into '1. run <command>  2. expect <result>'")
 
     risk = sections.get("risk", "")
     claimed: Optional[str] = None
@@ -149,13 +164,17 @@ def lint(body: str, files: Optional[List[str]], diff_text: Optional[str]) -> Dic
         elif TWO_WAY.search(risk):
             claimed = "two-way"
         if not claimed:
-            add(findings, "error", "risk", "no door classification: say one-way (irreversible) or two-way (reversible)")
+            add(findings, "error", "risk", "no door classification: say one-way (irreversible) or two-way (reversible): {quote(risk)!r}",
+                "start the section with 'One-way door' or 'Two-way door' and the reason")
         if claimed == "one-way" and not ROLLBACK.search(risk):
-            add(findings, "error", "risk", "one-way change with no rollback or forward-fix plan")
+            add(findings, "error", "risk", "one-way change with no rollback or forward-fix plan",
+                "add trigger, exact steps, owner and duration (e.g. the down-migration command)")
         if claimed == "one-way" and ROLLBACK.search(risk) and len(risk.split()) < 25:
-            add(findings, "warn", "risk", "rollback plan is under 25 words; name the steps, the owner and the time it takes")
+            add(findings, "warn", "risk", "rollback plan is under 25 words; name the steps, the owner and the time it takes",
+                "expand to: trigger, command, who runs it, minutes it takes, end state of data")
         if not re.search(r"blast radius|affects|impact|who sees", risk, re.IGNORECASE):
-            add(findings, "warn", "risk", "no blast radius: say who or what is affected if this goes wrong")
+            add(findings, "warn", "risk", "no blast radius: say who or what is affected if this goes wrong",
+                "add 'Blast radius: <users/services affected>'")
 
     classified: Optional[Dict[str, Any]] = None
     if files:
@@ -163,45 +182,62 @@ def lint(body: str, files: Optional[List[str]], diff_text: Optional[str]) -> Dic
         reasons = [f"{f['path']} ({', '.join(f['categories'])})" for f in classified["files"] if f["door"] == "one-way"]
         reasons += [f"{h['file']}: {h['signal']}" for h in classified["diff_signals"]]
         if classified["door"] == "one-way" and claimed == "two-way":
-            add(findings, "error", "risk", "claims two-way/reversible but the change is one-way: " + "; ".join(reasons[:4]))
+            add(findings, "error", "risk", f"claims two-way/reversible ({quote(risk)!r}) but the change is one-way: " + "; ".join(reasons[:4]),
+                "re-classify as one-way and add a rollback plan; run risk_classifier.py --emit-section for a draft")
         elif classified["door"] == "conditional" and claimed == "two-way":
             missing = [c for c in classified["categories"] if c not in ("application-code", "tests-docs")
                        and c.split("-")[0] not in risk.lower()]
             if missing:
-                add(findings, "warn", "risk", f"reversible claim does not address: {', '.join(missing)}")
+                add(findings, "warn", "risk", f"reversible claim does not address: {', '.join(missing)}",
+                    "name each category and why a revert is still safe, or state the condition that makes it one-way")
 
     for rx, label in SECRETS:
-        if rx.search(body):
-            add(findings, "error", "body", f"possible {label} in the PR body; redact it and rotate the credential")
+        hit = rx.search(body)
+        if hit:
+            add(findings, "error", "body", f"possible {label} ({hit.group(0)[:10]}...) in the PR body; redact it and rotate the credential",
+                "replace the value with <redacted> in the body and rotate the credential now")
     if TEMPLATE_LEFTOVER.search(body):
-        add(findings, "warn", "body", "template comments or [fill-in] markers left in the body")
+        add(findings, "warn", "body", f"template comments or [fill-in] markers left in the body: {quote(TEMPLATE_LEFTOVER.search(body).group(0))!r}",
+            "delete every <!-- --> comment and [fill-in] marker")
     total = len(body.split())
     if total > 900:
-        add(findings, "warn", "body", f"body is {total} words; move detail into linked docs or commit messages")
+        add(findings, "warn", "body", f"body is {total} words; move detail into linked docs or commit messages",
+            "cut to 150-400 words and link the design doc")
 
     errors = sum(f["severity"] == "error" for f in findings)
     warns = sum(f["severity"] == "warn" for f in findings)
     return {"sections_found": sorted(sections), "claimed_door": claimed,
+            "files_checked": len(files) if files else 0,
             "computed_door": classified["door"] if classified else None,
             "blast_radius": classified["blast_radius"] if classified else None,
-            "errors": errors, "warnings": warns, "score": max(0, 100 - 15 * errors - 5 * warns),
+            "errors": errors, "warnings": warns, "words_read": total,
             "findings": findings}
+
+
+def verdict(report: Dict[str, Any], strict: bool) -> str:
+    """One verdict line: PASS, or FIX n issues."""
+    n = report["errors"] + (report["warnings"] if strict else 0)
+    return "PASS" if n == 0 else f"FIX {n} issue{'s' if n != 1 else ''}"
 
 
 def render_text(report: Dict[str, Any], strict: bool) -> str:
     """Human-readable report."""
-    lines = [f"PR body lint: score {report['score']}/100  "
-             f"({report['errors']} errors, {report['warnings']} warnings)",
-             f"  sections: {', '.join(report['sections_found']) or 'none recognised'}",
-             f"  door claimed: {report['claimed_door'] or '-'}   door from files: {report['computed_door'] or 'not checked'}"]
+    lines = [f"PR body lint: {report['words_read']} words read, sections found: "
+             f"{', '.join(report['sections_found']) or 'none recognised'}",
+             f"  door claimed: {report['claimed_door'] or '-'}   door from files: {report['computed_door'] or 'not checked'}"
+             + (f" ({report['files_checked']} files)" if report["files_checked"] else "")]
     if report["blast_radius"]:
         lines.append(f"  blast radius from files: {report['blast_radius']}")
     lines.append("")
-    for f in sorted(report["findings"], key=lambda x: x["severity"] != "error"):
+    ordered = sorted(report["findings"], key=lambda x: x["severity"] != "error")
+    for f in ordered:
         lines.append(f"  {f['severity'].upper():5}  [{f['section']}] {f['message']}")
-    failed = report["errors"] or (strict and report["warnings"])
-    lines.append("")
-    lines.append("RESULT: FAIL" if failed else "RESULT: PASS")
+        if f["fix"]:
+            lines.append(f"         fix: {f['fix']}")
+    if ordered:
+        lines += ["", "Next actions:"]
+        lines += [f"  {i}. [{f['section']}] {f['fix'] or f['message']}" for i, f in enumerate(ordered[:3], 1)]
+    lines += ["", verdict(report, strict)]
     return "\n".join(lines)
 
 
@@ -213,18 +249,26 @@ def main() -> None:
     p.add_argument("--diff", help="unified diff to scan for destructive statements (needs --files)")
     p.add_argument("--strict", action="store_true", help="treat warnings as failures")
     p.add_argument("--format", choices=["text", "json"], default="text", help="output format (default: text)")
+    p.add_argument("--json", dest="format", action="store_const", const="json", help="alias for --format json")
     args = p.parse_args()
+    if args.diff and not args.files:
+        print("error: --diff needs --files", file=sys.stderr)
+        sys.exit(2)
     if args.body == "-" and args.files == "-":
         print("error: only one of --body/--files can read stdin", file=sys.stderr)
         sys.exit(2)
     try:
         body = sys.stdin.read() if args.body == "-" else Path(args.body).read_text(encoding="utf-8")
-        diff_text = Path(args.diff).read_text(encoding="utf-8", errors="replace") if args.diff else None
-    except OSError as exc:
-        print(f"error: {exc}", file=sys.stderr)
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"error: cannot read input: {exc}", file=sys.stderr)
         sys.exit(2)
-    files = read_files(args.files) if args.files else None
+    if not body.strip():
+        print("error: PR body is empty", file=sys.stderr)
+        sys.exit(2)
+    files = load_paths(args.files)[0] if args.files else None
+    diff_text = read_diff(args.diff) if args.diff else None
     report = lint(body, files, diff_text)
+    report["verdict"] = verdict(report, args.strict)
     if args.format == "json":
         print(json.dumps(report, indent=2))
     else:

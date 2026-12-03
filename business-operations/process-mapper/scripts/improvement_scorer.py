@@ -1,83 +1,79 @@
 #!/usr/bin/env python3
 """Score and sequence process-improvement opportunities into a prioritised backlog.
 
-Costs only touch-time savings as labour money; lead-time (wait) reductions are
-tracked separately because removing a queue frees no one's hours. Discounts the
-benefit by confidence and delivery risk, computes payback against implementation
-cost, assigns a tier, and checks that dependencies are sequenced before the work
-that needs them.
+Only touch-time savings are costed as labour; lead-time (wait) reductions are
+tracked separately because removing a queue frees no one's hours. Benefit is
+discounted by confidence and delivery risk, payback is computed against
+implementation cost, and dependencies are checked for sequencing.
+
+Input needs 'hourly_cost' (your loaded labour rate; no default is assumed) and
+'opportunities', each with name, type, touch_minutes_saved_per_unit,
+units_per_month, effort_days, confidence and risk.
 
 Usage:
-    python3 improvement_scorer.py --input sample_opportunities.json
-    python3 improvement_scorer.py --input sample_opportunities.json --format json
+    python3 improvement_scorer.py assets/sample_opportunities.json
+    python3 improvement_scorer.py --input assets/sample_opportunities.json --format json
+
+Exit codes: 0 no findings, 1 findings (notes, DROP items, sequencing), 2 unusable input.
 """
 
 import argparse
-import json
+import os
 import sys
-from pathlib import Path
 from typing import Any, Dict, List
 
-# Benefit is discounted by how well the saving is understood.
-CONFIDENCE_FACTOR: Dict[str, float] = {"high": 1.00, "medium": 0.75, "low": 0.50}
-# And by the chance the change does not survive contact with the organisation.
-RISK_FACTOR: Dict[str, float] = {"low": 1.00, "medium": 0.85, "high": 0.65}
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import (InputError, build_parser, finding, md_table, num, print_findings,  # noqa: E402
+                    run, text)
 
-# Lean improvement hierarchy: earlier verbs beat later ones on the same step.
-TYPE_RANK: Dict[str, int] = {
-    "eliminate": 1,
-    "consolidate": 2,
-    "parallelise": 3,
-    "standardise": 4,
-    "automate": 5,
-}
-
-# Payback thresholds in months.
-TIER_NOW_MONTHS = 3.0
-TIER_NEXT_MONTHS = 6.0
-TIER_LATER_MONTHS = 12.0
-# Effort above this many days is a project, not an improvement, regardless of payback.
+# Internal heuristics of this skill, not published benchmarks.
+CONFIDENCE_FACTOR = {"high": 1.00, "medium": 0.75, "low": 0.50}
+RISK_FACTOR = {"low": 1.00, "medium": 0.85, "high": 0.65}
+TYPE_RANK = {"eliminate": 1, "consolidate": 2, "parallelise": 3, "standardise": 4, "automate": 5}
+TIER_NOW_MONTHS, TIER_NEXT_MONTHS, TIER_LATER_MONTHS = 3.0, 6.0, 12.0
 PROJECT_EFFORT_DAYS = 20.0
+TIER_ORDER = {"NOW": 0, "NEXT": 1, "LATER": 2, "DROP": 3}
 
 
-def score_opportunity(opp: Dict[str, Any], hourly_cost: float) -> Dict[str, Any]:
-    """Compute savings, payback and tier for a single improvement opportunity."""
-    name = opp.get("name", "unnamed")
-    touch_minutes = float(opp.get("touch_minutes_saved_per_unit", 0))
-    lead_minutes = float(opp.get("lead_minutes_saved_per_unit", 0))
-    units = float(opp.get("units_per_month", 0))
-    effort_days = float(opp.get("effort_days", 0))
-    if min(effort_days, touch_minutes, lead_minutes, units) < 0:
-        raise ValueError(f"opportunity '{name}' has a negative input value")
-    if lead_minutes and lead_minutes < touch_minutes:
-        raise ValueError(
-            f"opportunity '{name}' saves more touch time than lead time; "
-            "lead_minutes_saved_per_unit must include the touch time saved"
-        )
-
-    confidence = str(opp.get("confidence", "medium")).lower()
-    risk = str(opp.get("risk", "medium")).lower()
-    if confidence not in CONFIDENCE_FACTOR:
-        raise ValueError(f"opportunity '{name}' has confidence '{confidence}'; expected high/medium/low")
+def score_opportunity(opp: Any, i: int, hourly: float) -> Dict[str, Any]:
+    """Savings, payback, tier and notes for one opportunity."""
+    if not isinstance(opp, dict):
+        raise InputError(f"opportunities[{i}] must be an object")
+    name = text(opp, "name", f"opportunities[{i}]")
+    label = f"opportunity '{name}'"
+    touch = num(opp, "touch_minutes_saved_per_unit", label)
+    lead = num(opp, "lead_minutes_saved_per_unit", label, required=False)
+    units = num(opp, "units_per_month", label)
+    effort = num(opp, "effort_days", label)
+    cycle_year = num(opp, "annual_cycle_time_value", label, required=False) or 0.0
+    recurring = num(opp, "recurring_monthly_cost", label, required=False) or 0.0
+    if lead is not None and lead < touch:
+        raise InputError(f"{label} saves more touch time than lead time; "
+                         "lead_minutes_saved_per_unit must include the touch time saved")
+    kind = text(opp, "type", label).lower()
+    if kind not in TYPE_RANK:
+        raise InputError(f"{label} has type '{kind}'; expected one of {sorted(TYPE_RANK)}")
+    conf = text(opp, "confidence", label).lower()
+    risk = text(opp, "risk", label).lower()
+    if conf not in CONFIDENCE_FACTOR:
+        raise InputError(f"{label} has confidence '{conf}'; expected high/medium/low")
     if risk not in RISK_FACTOR:
-        raise ValueError(f"opportunity '{name}' has risk '{risk}'; expected high/medium/low")
+        raise InputError(f"{label} has risk '{risk}'; expected high/medium/low")
+    deps = opp.get("dependencies", [])
+    if not isinstance(deps, list):
+        raise InputError(f"{label} 'dependencies' must be a list of opportunity names")
 
-    hours_saved = touch_minutes * units / 60.0
-    labour_monthly = hours_saved * hourly_cost
-    # Cycle-time value is only real if the business has quantified it; never inferred.
-    cycle_monthly = float(opp.get("annual_cycle_time_value", 0)) / 12.0
-    gross_monthly = labour_monthly + cycle_monthly
-    adjusted_monthly = gross_monthly * CONFIDENCE_FACTOR[confidence] * RISK_FACTOR[risk]
-    implementation_cost = effort_days * 8 * hourly_cost
-    recurring = float(opp.get("recurring_monthly_cost", 0))
-    net_monthly = adjusted_monthly - recurring
-
-    if net_monthly <= 0:
-        payback = None
-        tier = "DROP"
+    hours = touch * units / 60.0
+    labour = hours * hourly
+    gross = labour + cycle_year / 12.0
+    adjusted = gross * CONFIDENCE_FACTOR[conf] * RISK_FACTOR[risk]
+    impl = effort * 8 * hourly
+    net = adjusted - recurring
+    if net <= 0:
+        payback, tier = None, "DROP"
     else:
-        payback = implementation_cost / net_monthly
-        if effort_days > PROJECT_EFFORT_DAYS:
+        payback = impl / net
+        if effort > PROJECT_EFFORT_DAYS:
             tier = "LATER"
         elif payback <= TIER_NOW_MONTHS:
             tier = "NOW"
@@ -88,188 +84,133 @@ def score_opportunity(opp: Dict[str, Any], hourly_cost: float) -> Dict[str, Any]
         else:
             tier = "DROP"
 
-    kind = str(opp.get("type", "standardise")).lower()
-    notes: List[str] = []
+    notes: List[Dict[str, str]] = []
     if kind == "automate" and str(opp.get("targets_value_type", "")).lower() == "non_value_added":
-        notes.append("Automating non-value-added work locks the waste in. Eliminate the step first.")
-    if effort_days > PROJECT_EFFORT_DAYS:
-        notes.append(f"{effort_days:.0f} days of effort is a project, not an improvement — needs its own plan.")
-    if confidence == "low":
-        notes.append("Low confidence in the saving. Measure the current step for two weeks before committing.")
-    if risk == "high" and not bool(opp.get("reversible", True)):
-        notes.append("High risk and irreversible. Pilot on one segment before rolling out.")
-    if lead_minutes > 0 and touch_minutes == 0 and cycle_monthly == 0:
-        notes.append(
-            f"Saves {lead_minutes:.0f} min of lead time but no labour hours, and no cycle-time "
-            "value was supplied. The payback figure understates it — justify on customer "
-            "experience or revenue, not cost."
-        )
-
+        notes.append({"rule": "automating-waste",
+                      "quote": f"type automate on a non_value_added step, saving {touch:.0f} min/unit",
+                      "fix": "Eliminate the step first; automate only what survives."})
+    if effort > PROJECT_EFFORT_DAYS:
+        notes.append({"rule": "project-size",
+                      "quote": f"effort_days {effort:.0f} (threshold {PROJECT_EFFORT_DAYS:.0f}, heuristic)",
+                      "fix": "Split into deliverables of 20 days or less and score each separately."})
+    if conf == "low":
+        notes.append({"rule": "low-confidence", "quote": "confidence low",
+                      "fix": "Time the current step for two weeks, then re-score with measured minutes."})
+    if risk == "high" and opp.get("reversible") is False:
+        notes.append({"rule": "irreversible-high-risk", "quote": "risk high, reversible false",
+                      "fix": "Pilot on one segment or customer group before rolling out."})
+    if lead and touch == 0 and cycle_year == 0:
+        notes.append({"rule": "lead-time-only",
+                      "quote": f"saves {lead:.0f} min of lead time, 0 labour minutes, no annual_cycle_time_value",
+                      "fix": "Put a money value on the faster cycle (annual_cycle_time_value) or justify it on "
+                             "customer experience; the payback shown ignores it."})
+    drop_fix = None
+    if tier == "DROP":
+        if net <= 0:
+            drop_fix = (f"Net saving is {net:,.0f}/month after the {recurring:,.0f} recurring cost; "
+                        "raise units or minutes saved, or cut the recurring cost, or drop it.")
+        else:
+            max_days = net * TIER_LATER_MONTHS / (8 * hourly)
+            drop_fix = (f"Payback {payback:.1f} months exceeds {TIER_LATER_MONTHS:.0f}; "
+                        f"cut effort from {effort:.0f} to {max_days:.1f} days or drop it.")
     return {
-        "name": name,
-        "type": kind,
-        "type_rank": TYPE_RANK.get(kind, 9),
-        "touch_minutes_saved_per_unit": touch_minutes,
-        "lead_minutes_saved_per_unit": lead_minutes,
-        "units_per_month": units,
-        "hours_saved_per_month": round(hours_saved, 1),
-        "monthly_labour_saving": round(labour_monthly, 0),
-        "monthly_cycle_time_value": round(cycle_monthly, 0),
-        "gross_monthly_saving": round(gross_monthly, 0),
-        "adjusted_monthly_saving": round(adjusted_monthly, 0),
-        "recurring_monthly_cost": round(recurring, 0),
-        "net_monthly_saving": round(net_monthly, 0),
-        "annual_net_saving": round(net_monthly * 12, 0),
-        "effort_days": effort_days,
-        "implementation_cost": round(implementation_cost, 0),
+        "name": name, "type": kind, "type_rank": TYPE_RANK[kind],
+        "touch_minutes_saved_per_unit": touch, "lead_minutes_saved_per_unit": lead,
+        "units_per_month": units, "hours_saved_per_month": round(hours, 1),
+        "monthly_labour_saving": round(labour), "monthly_cycle_time_value": round(cycle_year / 12.0),
+        "adjusted_monthly_saving": round(adjusted), "recurring_monthly_cost": round(recurring),
+        "net_monthly_saving": round(net), "annual_net_saving": round(net * 12),
+        "effort_days": effort, "implementation_cost": round(impl),
         "payback_months": round(payback, 1) if payback is not None else None,
-        "confidence": confidence,
-        "risk": risk,
-        "tier": tier,
-        "dependencies": opp.get("dependencies", []),
-        "notes": notes,
+        "confidence": conf, "risk": risk, "tier": tier, "dependencies": deps,
+        "notes": notes, "drop_fix": drop_fix,
     }
-
-
-def check_sequencing(scored: List[Dict[str, Any]]) -> List[str]:
-    """Return warnings where an item is scheduled before something it depends on."""
-    order = {"NOW": 0, "NEXT": 1, "LATER": 2, "DROP": 3}
-    by_name = {s["name"]: s for s in scored}
-    warnings: List[str] = []
-    for s in scored:
-        for dep in s["dependencies"]:
-            target = by_name.get(dep)
-            if target is None:
-                warnings.append(f"'{s['name']}' depends on '{dep}', which is not in this backlog.")
-            elif order[target["tier"]] > order[s["tier"]]:
-                warnings.append(
-                    f"'{s['name']}' is tiered {s['tier']} but depends on '{dep}' "
-                    f"which is tiered {target['tier']}. Promote the dependency or demote the item."
-                )
-    return warnings
 
 
 def analyse(data: Dict[str, Any]) -> Dict[str, Any]:
-    """Score every opportunity, order the backlog, and check sequencing."""
-    opportunities = data.get("opportunities", [])
-    if not opportunities:
-        raise ValueError("input JSON needs a non-empty 'opportunities' array")
-    hourly_cost = float(data.get("hourly_cost", 65))
-    if hourly_cost <= 0:
-        raise ValueError("'hourly_cost' must be greater than zero")
+    """Score every opportunity, order the backlog and check sequencing."""
+    opps = data.get("opportunities")
+    if not isinstance(opps, list) or not opps:
+        raise InputError("input needs a non-empty 'opportunities' array")
+    hourly = num(data, "hourly_cost", "input")
+    if hourly <= 0:
+        raise InputError("'hourly_cost' must be greater than zero")
+    scored = [score_opportunity(o, i, hourly) for i, o in enumerate(opps)]
+    names = [s["name"] for s in scored]
+    dup = sorted({n for n in names if names.count(n) > 1})
+    if dup:
+        raise InputError(f"opportunity names must be unique; repeated: {', '.join(dup)}")
+    scored.sort(key=lambda s: (TIER_ORDER[s["tier"]],
+                               s["payback_months"] if s["payback_months"] is not None else 9999,
+                               s["type_rank"]))
+    by_name = {s["name"]: s for s in scored}
 
-    scored = [score_opportunity(o, hourly_cost) for o in opportunities]
-    tier_order = {"NOW": 0, "NEXT": 1, "LATER": 2, "DROP": 3}
-    scored.sort(
-        key=lambda s: (
-            tier_order[s["tier"]],
-            s["payback_months"] if s["payback_months"] is not None else 9999,
-            s["type_rank"],
-        )
-    )
+    f: List[Dict[str, Any]] = []
+    for s in scored:
+        for n in s["notes"]:
+            f.append(finding(n["rule"], f"'{s['name']}': {n['quote']}", n["fix"], abs(s["annual_net_saving"]) / 10))
+        if s["drop_fix"]:
+            f.append(finding("drop",
+                             f"'{s['name']}': tier DROP, payback "
+                             f"{'never' if s['payback_months'] is None else str(s['payback_months']) + ' months'} "
+                             f"(DROP above {TIER_LATER_MONTHS:.0f} months, heuristic)",
+                             s["drop_fix"], 1))
+        for dep in s["dependencies"]:
+            t = by_name.get(dep)
+            if t is None:
+                f.append(finding("missing-dependency", f"'{s['name']}' depends on '{dep}', not in this backlog",
+                                 f"Add '{dep}' to the opportunities list or remove the dependency.", 50))
+            elif TIER_ORDER[t["tier"]] > TIER_ORDER[s["tier"]]:
+                f.append(finding("sequencing",
+                                 f"'{s['name']}' is {s['tier']} but depends on '{dep}' which is {t['tier']}",
+                                 f"Promote '{dep}' to {s['tier']} or demote '{s['name']}' to {t['tier']}.",
+                                 abs(s["annual_net_saving"]) / 5))
 
-    warnings = check_sequencing(scored)
     counts: Dict[str, int] = {}
     for s in scored:
         counts[s["tier"]] = counts.get(s["tier"], 0) + 1
-
     committed = [s for s in scored if s["tier"] in ("NOW", "NEXT")]
+    table = md_table(
+        ["Tier", "Opportunity", "Type", "Annual net saving", "Lead min/unit", "Effort days", "Payback"],
+        [[s["tier"], s["name"], s["type"], f"{s['annual_net_saving']:,}",
+          "n/a" if s["lead_minutes_saved_per_unit"] is None else f"{s['lead_minutes_saved_per_unit']:.0f}",
+          f"{s['effort_days']:.0f}",
+          "never" if s["payback_months"] is None else f"{s['payback_months']:.1f} mo"] for s in scored])
     return {
-        "process_name": data.get("process_name", "unnamed process"),
-        "hourly_cost": hourly_cost,
-        "opportunities": scored,
-        "tier_counts": counts,
+        "process_name": data.get("process_name") or "unnamed process",
+        "read": {"opportunities": len(scored), "hourly_cost": hourly},
+        "opportunities": scored, "tier_counts": counts,
         "portfolio": {
-            "annual_saving_if_now_and_next": round(sum(s["annual_net_saving"] for s in committed), 0),
+            "annual_saving_now_and_next": round(sum(s["annual_net_saving"] for s in committed)),
             "effort_days_now_and_next": round(sum(s["effort_days"] for s in committed), 1),
             "lead_minutes_removed_now_and_next": round(
-                sum(s["lead_minutes_saved_per_unit"] for s in committed), 1
-            ),
-            "annual_saving_all_viable": round(
-                sum(s["annual_net_saving"] for s in scored if s["tier"] != "DROP"), 0
-            ),
+                sum(s["lead_minutes_saved_per_unit"] or 0 for s in committed), 1),
         },
-        "sequencing_warnings": warnings,
+        "artifact": table, "findings": f,
     }
 
 
-def output(result: Dict[str, Any], fmt: str) -> None:
-    """Print the improvement backlog as JSON or a human-readable report."""
-    if fmt == "json":
-        print(json.dumps(result, indent=2))
-        return
-
-    print(f"IMPROVEMENT BACKLOG — {result['process_name']}")
-    print("=" * 82)
-    print(f"Loaded hourly cost: {result['hourly_cost']:,.0f}")
-    print()
-    print(
-        f"{'Tier':<7}{'Opportunity':<32}{'Type':<14}{'Annual':>11}{'Lead-':>8}{'Days':>6}{'Payback':>9}"
-    )
-    print(f"{'':<64}{'min/u':>8}")
-    print("-" * 82)
-    for s in result["opportunities"]:
-        payback = f"{s['payback_months']:.1f} mo" if s["payback_months"] is not None else "never"
-        print(
-            f"{s['tier']:<7}{s['name'][:30]:<32}{s['type'][:13]:<14}"
-            f"{s['annual_net_saving']:>11,.0f}{s['lead_minutes_saved_per_unit']:>8.0f}"
-            f"{s['effort_days']:>6.0f}{payback:>9}"
-        )
-    print("-" * 82)
-    print("Annual = labour + supplied cycle-time value, discounted for confidence and risk.")
-    print("Lead-min/u = elapsed time removed per unit; carries no labour saving on its own.")
-    p = result["portfolio"]
-    print()
-    print(
-        f"NOW + NEXT: {p['annual_saving_if_now_and_next']:,.0f} annual saving "
-        f"for {p['effort_days_now_and_next']:.0f} days of effort, "
-        f"removing {p['lead_minutes_removed_now_and_next']:.0f} min of lead time per unit"
-    )
-    print(f"All viable tiers: {p['annual_saving_all_viable']:,.0f} annual saving")
-
-    noted = [s for s in result["opportunities"] if s["notes"]]
-    if noted:
-        print()
-        print("NOTES")
-        for s in noted:
-            for n in s["notes"]:
-                print(f"  ! {s['name'][:36]}: {n}")
-    if result["sequencing_warnings"]:
-        print()
-        print("SEQUENCING")
-        for w in result["sequencing_warnings"]:
-            print(f"  ! {w}")
+def render(r: Dict[str, Any]) -> None:
+    """Print markdown backlog, findings and verdict."""
+    print(f"# Improvement backlog: {r['process_name']}")
+    print(f"Read {r['read']['opportunities']} opportunities at hourly cost {r['read']['hourly_cost']:,.0f} (from your input).\n")
+    print(r["artifact"])
+    print("\nAnnual = labour plus supplied cycle-time value, discounted by confidence and risk factors "
+          "(heuristic: high 1.0 / medium 0.75 / low 0.5; risk low 1.0 / medium 0.85 / high 0.65). "
+          "Lead min/unit is elapsed time removed and carries no labour saving.")
+    p = r["portfolio"]
+    print(f"\nNOW + NEXT: {p['annual_saving_now_and_next']:,} annual saving for "
+          f"{p['effort_days_now_and_next']:.0f} days of effort, "
+          f"{p['lead_minutes_removed_now_and_next']:.0f} min of lead time removed per unit")
+    print_findings(r["findings"])
 
 
-def main() -> None:
-    """Parse arguments, score the backlog, and print the result."""
-    parser = argparse.ArgumentParser(
-        description="Score and sequence process-improvement opportunities into a backlog.",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
-    )
-    parser.add_argument(
-        "--input",
-        required=True,
-        help="Path to an opportunities JSON file (see assets/sample_opportunities.json)",
-    )
-    parser.add_argument(
-        "--format", choices=["text", "json"], default="text", help="Output format"
-    )
-    args = parser.parse_args()
-
-    try:
-        data = json.loads(Path(args.input).read_text(encoding="utf-8"))
-        output(analyse(data), args.format)
-    except FileNotFoundError:
-        print(f"Error: input file not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as exc:
-        print(f"Error: {args.input} is not valid JSON ({exc})", file=sys.stderr)
-        sys.exit(1)
-    except (ValueError, KeyError, TypeError) as exc:
-        print(f"Error: could not score opportunities — {exc}", file=sys.stderr)
-        sys.exit(1)
+def main() -> int:
+    """Parse arguments and run."""
+    args: argparse.Namespace = build_parser("Score and sequence process-improvement opportunities into a backlog.",
+                        "sample_opportunities.json").parse_args()
+    return run(analyse, render, args)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

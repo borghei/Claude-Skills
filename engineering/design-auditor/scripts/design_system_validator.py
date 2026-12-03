@@ -262,13 +262,19 @@ Examples:
     parser.add_argument("--min-compliance", type=float, default=None,
                         help="Exit 1 when the compliance rate (percent) is below this value")
     parser.add_argument("--output", "-o", help="Path to write report (default: stdout)")
-    parser.add_argument("--format", "-f", choices=["json", "text"], default="json",
-                       help="Output format (default: json)")
+    parser.add_argument("--format", "-f", choices=["json", "text"], default="text",
+                       help="Output format (default: text)")
 
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
 
     # Load tokens
     tokens = load_tokens(args.tokens)
+    if not any(tokens.values()):
+        print(f"Error: {args.tokens} holds no token values (expected categories such as colors, spacing)", file=sys.stderr)
+        sys.exit(2)
 
     # Collect CSS files
     css_files = collect_css_files(args.input, args.glob)
@@ -289,11 +295,24 @@ Examples:
         sys.exit(2)
 
     results = validate_css(sources, tokens)
+    if results["total_checked"] == 0:
+        print(f"Error: no token-checkable values (colors, spacing, font sizes ...) found in {args.input}; "
+              "empty, not CSS, or none of the token categories apply", file=sys.stderr)
+        sys.exit(2)
 
     # Generate report
     report = generate_report(results, args.tokens, args.input)
 
-    output = format_text_report(report) if args.format == "text" else json.dumps(report, indent=2)
+    if args.format == "text":
+        nv = len(results["violations"])
+        gate = (f" (below --min-compliance {args.min_compliance})"
+                if args.min_compliance is not None and results["compliance_rate"] < args.min_compliance else "")
+        fails = (results["compliance_rate"] < args.min_compliance) if args.min_compliance is not None else bool(nv)
+        output = format_text_report(report) + "\n" + (
+            f"FIX {nv} hard-coded value(s), {results['compliance_rate']}% compliant{gate}" if fails
+            else f"PASS: {results['compliance_rate']}% compliant")
+    else:
+        output = json.dumps(report, indent=2)
     if args.output:
         try:
             with open(args.output, "w", encoding="utf-8") as f:
@@ -305,11 +324,10 @@ Examples:
     else:
         print(output)
     if args.min_compliance is not None:
-        if results["total_checked"] == 0:
-            # Nothing token-checkable is not the same as nothing compliant
-            print("Note: no token-checkable values found; --min-compliance not applied", file=sys.stderr)
-        elif results["compliance_rate"] < args.min_compliance:
+        if results["compliance_rate"] < args.min_compliance:
             sys.exit(1)
+    elif results["violations"]:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

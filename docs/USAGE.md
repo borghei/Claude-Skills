@@ -14,7 +14,7 @@ Every skill with a `scripts/` directory includes standalone Python CLI tools. Ru
 
 **Code Quality Analysis:**
 ```bash
-python engineering/senior-fullstack/scripts/code_quality_analyzer.py /path/to/project
+python3 engineering/senior-fullstack/scripts/code_quality_analyzer.py engineering/senior-fullstack/assets/sound_project   # or your own project directory
 ```
 ```
 Code Quality Report
@@ -33,7 +33,7 @@ Recommendations:
 
 **Feature Prioritization (RICE):**
 ```bash
-python product-team/product-manager-toolkit/scripts/rice_prioritizer.py features.csv --json
+python3 product-team/product-manager-toolkit/scripts/rice_prioritizer.py product-team/product-manager-toolkit/assets/sample_features.csv --format json
 ```
 ```json
 {
@@ -47,7 +47,7 @@ python product-team/product-manager-toolkit/scripts/rice_prioritizer.py features
 
 **CLAUDE.md Optimization:**
 ```bash
-python engineering/claude-code-mastery/scripts/claudemd_optimizer.py CLAUDE.md
+python3 engineering/claude-code-mastery/scripts/claudemd_optimizer.py CLAUDE.md
 ```
 ```
 CLAUDE.md Optimization Report
@@ -73,7 +73,7 @@ Score: 72/100
 
 **CI/CD Workflow Generation:**
 ```bash
-python engineering/devops-workflow-engineer/scripts/workflow_generator.py --type ci --language python
+python3 engineering/devops-workflow-engineer/scripts/workflow_generator.py --type ci --language python
 ```
 ```yaml
 # Generated: CI Pipeline for Python
@@ -103,7 +103,7 @@ jobs:
 
 **Financial DCF Valuation:**
 ```bash
-python finance/financial-analyst/scripts/dcf_valuation.py valuation_data.json
+python3 finance/financial-analyst/scripts/dcf_valuation.py finance/financial-analyst/assets/sample_dcf.json
 ```
 ```
 DCF Valuation Summary
@@ -127,7 +127,7 @@ DCF Valuation Summary
 
 **Mobile App Scaffolding:**
 ```bash
-python engineering/senior-mobile/scripts/mobile_scaffold.py my-app --platform react-native --state zustand
+python3 engineering/senior-mobile/scripts/mobile_scaffold.py my-app --platform react-native --state zustand --output-dir ./apps
 ```
 ```
 Scaffolded: my-app (React Native + Expo Router)

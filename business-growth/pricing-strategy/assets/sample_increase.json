@@ -1,0 +1,4 @@
+{"current": {"price_monthly": 50, "customer_count": 400},
+ "proposed": {"new_price_monthly": 58, "affected_customer_pct": 100, "expected_retention_pct": 94,
+   "retention_scenarios": [100, 95, 90, 86, 80],
+   "lock_in_offer": {"lock_in_price_monthly": 54, "lock_in_months": 12, "expected_uptake_pct": 30, "non_locked_retention_pct": 92}}}

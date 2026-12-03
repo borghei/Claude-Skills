@@ -1,0 +1,6 @@
+{"as_of":"2026-05-27","expected_naming_convention":"snake_case",
+ "events":[
+  {"name":"user_signed_up","category":"lifecycle","owner":"Growth","documented":true,"fired_from":["server"],"properties":[{"name":"user_id","type":"string","pii_tier":"internal"},{"name":"plan","type":"string","pii_tier":"public"}]},
+  {"name":"message_sent","category":"core_action","owner":"Messaging","documented":true,"fired_from":["server","client"],"properties":[{"name":"channel_type","type":"string","pii_tier":"public"},{"name":"message_length","type":"int","pii_tier":"public"}]},
+  {"name":"subscription_started","category":"lifecycle","owner":"Billing","documented":true,"fired_from":["server"],"properties":[{"name":"plan","type":"string","pii_tier":"public"}]}],
+ "expected_events":["message_sent","user_signed_up","subscription_started"]}

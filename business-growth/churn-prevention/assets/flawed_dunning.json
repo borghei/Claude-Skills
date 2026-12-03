@@ -1,0 +1,149 @@
+{
+ "failed_payments": [
+  {
+   "payment_id": "BAD-001",
+   "amount": 99,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 1,
+     "recovered": false
+    },
+    {
+     "day": 2,
+     "recovered": true
+    }
+   ]
+  },
+  {
+   "payment_id": "BAD-002",
+   "amount": 99,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 1,
+     "recovered": false
+    },
+    {
+     "day": 2,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "BAD-003",
+   "amount": 99,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 1,
+     "recovered": false
+    },
+    {
+     "day": 2,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "BAD-004",
+   "amount": 99,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 1,
+     "recovered": false
+    },
+    {
+     "day": 2,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "BAD-005",
+   "amount": 99,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 1,
+     "recovered": false
+    },
+    {
+     "day": 2,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "BAD-006",
+   "amount": 99,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 1,
+     "recovered": false
+    },
+    {
+     "day": 2,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "BAD-007",
+   "amount": 99,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 1,
+     "recovered": false
+    },
+    {
+     "day": 2,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "BAD-008",
+   "amount": 99,
+   "failure_reason": "expired_card",
+   "retry_attempts": [
+    {
+     "day": 1,
+     "recovered": false
+    },
+    {
+     "day": 2,
+     "recovered": false
+    }
+   ]
+  },
+  {
+   "payment_id": "BAD-009",
+   "amount": 49,
+   "failure_reason": "insufficient_funds",
+   "retry_attempts": []
+  },
+  {
+   "payment_id": "BAD-010",
+   "amount": 49,
+   "failure_reason": "account_closed",
+   "retry_attempts": [
+    {
+     "day": 1,
+     "recovered": false
+    },
+    {
+     "day": 2,
+     "recovered": false
+    },
+    {
+     "day": 3,
+     "recovered": false
+    }
+   ]
+  }
+ ]
+}

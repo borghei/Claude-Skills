@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/method_recommender.py",
+      "args": [
+        "--input",
+        "assets/sample_research_question.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/method_recommender.py",
+      "args": [
+        "--input",
+        "assets/flawed_research_question.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/method_recommender.py",
+      "args": [
+        "--input",
+        "assets/flawed_research_question.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/method_recommender.py",
+      "args": [
+        "--input",
+        "assets/malformed_research_question.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/screener_validator.py",
+      "args": [
+        "--input",
+        "assets/sample_screener.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/screener_validator.py",
+      "args": [
+        "--input",
+        "assets/flawed_screener.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/screener_validator.py",
+      "args": [
+        "--input",
+        "assets/flawed_screener.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/screener_validator.py",
+      "args": [
+        "--input",
+        "assets/malformed_screener.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/insight_confidence_scorer.py",
+      "args": [
+        "--input",
+        "assets/sample_evidence.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/insight_confidence_scorer.py",
+      "args": [
+        "--input",
+        "assets/flawed_evidence.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/insight_confidence_scorer.py",
+      "args": [
+        "--input",
+        "assets/flawed_evidence.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/insight_confidence_scorer.py",
+      "args": [
+        "--input",
+        "assets/malformed_evidence.json"
+      ],
+      "exit": 2
+    }
+  ]
+}

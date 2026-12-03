@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Domain Name Brainstormer - Claude Skills</title>
-  <meta name="description" content="Generate and score candidate brand, product, and domain names for memorability and pronounceability. Use when naming a new product, company, or feature, brainstorming brand names, or finding an availa">
+  <meta name="description" content="Generate and score candidate brand, product, and domain names for memorability and pronounceability from seed words, and filter out names that are too long, hard to say or contain digits. Use when nam">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/domain-name-brainstormer.html">
   <meta property="og:title" content="Domain Name Brainstormer - Claude Skills">
-  <meta property="og:description" content="Generate and score candidate brand, product, and domain names for memorability and pronounceability. Use when naming a new product, company, or feature, brainstorming brand names, or finding an availa">
+  <meta property="og:description" content="Generate and score candidate brand, product, and domain names for memorability and pronounceability from seed words, and filter out names that are too long, hard to say or contain digits. Use when nam">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/personal-productivity/domain-name-brainstormer.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Domain Name Brainstormer", "description": "Generate and score candidate brand, product, and domain names for memorability and pronounceability. Use when naming a new product, company, or feature, brainstorming brand names, or finding an available .com.", "applicationCategory": "Personal Productivity", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/personal-productivity/domain-name-brainstormer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Domain Name Brainstormer", "description": "Generate and score candidate brand, product, and domain names for memorability and pronounceability from seed words, and filter out names that are too long, hard to say or contain digits. Use when naming a new product, company or feature, brainstorming brand names, or building a shortlist to check at a registrar. It does not check availability.", "applicationCategory": "Personal Productivity", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/personal-productivity/domain-name-brainstormer.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Domain Name Brainstormer</h1>
-    <p class="page-subtitle">Generate and score candidate brand, product, and domain names for memorability and pronounceability. Use when naming a new product, company, or feature, brainstorming brand names, or finding an available .com.</p>
+    <p class="page-subtitle">Generate and score candidate brand, product, and domain names for memorability and pronounceability from seed words, and filter out names that are too long, hard to say or contain digits. Use when naming a new product, company or feature, brainstorming brand names, or building a shortlist to check at a registrar. It does not check availability.</p>
     <div class="badge-bar"><span class="badge badge-domain">Personal Productivity</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">naming</span><span class="tag">domain-names</span><span class="tag">branding</span><span class="tag">brainstorming</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Domain Name Brainstormer (Personal Productivity domain).
 
-Generate and score candidate brand, product, and domain names for memorability and pronounceability. Use when naming a new product, company, or feature, brainstorming brand names, or finding an available .com.
+Generate and score candidate brand, product, and domain names for memorability and pronounceability from seed words, and filter out names that are too long, hard to say or contain digits. Use when naming a new product, company or feature, brainstorming brand names, or building a shortlist to check at a registrar. It does not check availability.
 
 Generate and score candidate brand / domain names from seed words using common naming patterns. The script does not check live registration — it produces candidates fast so you can spend your time evaluating the best ones. - [Keywords](#keywords) - [Quick Start](#quick-start)
 
@@ -403,6 +405,7 @@ Generate and score candidate brand / domain names from seed words using common n
 - Pattern-Specific Generation
 - Trademark / Availability Pre-Check
 - name_generator.py
+- Exit codes
 
 ## Frameworks &amp; Templates You Know
 - 4. Apply the elimination filter from `references/naming_framework.md`
@@ -425,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Domain Name Brainstormer (Personal Productivity domain).
 
-Generate and score candidate brand, product, and domain names for memorability and pronounceability. Use when naming a new product, company, or feature, brainstorming brand names, or finding an available .com.
+Generate and score candidate brand, product, and domain names for memorability and pronounceability from seed words, and filter out names that are too long, hard to say or contain digits. Use when naming a new product, company or feature, brainstorming brand names, or building a shortlist to check at a registrar. It does not check availability.
 
 Generate and score candidate brand / domain names from seed words using common naming patterns. The script does not check live registration — it produces candidates fast so you can spend your time evaluating the best ones. - [Keywords](#keywords) - [Quick Start](#quick-start)
 
@@ -435,6 +438,7 @@ Generate and score candidate brand / domain names from seed words using common n
 - Pattern-Specific Generation
 - Trademark / Availability Pre-Check
 - name_generator.py
+- Exit codes
 
 ## Frameworks &amp; Templates You Know
 - 4. Apply the elimination filter from `references/naming_framework.md`
@@ -506,7 +510,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 ### Generate 200 Candidates in 30 Seconds
 
 ```bash
-python scripts/name_generator.py &quot;data,insight,signal&quot; --count 200
+python3 scripts/name_generator.py &quot;data,insight,signal&quot; --count 200
 ```
 
 Then:
@@ -525,7 +529,7 @@ Then:
 
 **Steps:**
 1. List 3-7 seed words that describe the product, value, or feeling
-2. Run: `python scripts/name_generator.py &quot;seed1,seed2,seed3&quot; --count 200`
+2. Run: `python3 scripts/name_generator.py &quot;seed1,seed2,seed3&quot; --count 200`
 3. Sort the output by score (highest first)
 4. Apply the elimination filter from `references/naming_framework.md`
 5. Pick a shortlist of 10-15 to manually check for trademark and domain availability
@@ -539,7 +543,7 @@ Then:
 **Goal:** Get more of one specific pattern (e.g., only blends, or only TLD-as-suffix names).
 
 **Steps:**
-1. Run with pattern filter: `python scripts/name_generator.py &quot;fast,ship&quot; --pattern blend --count 100`
+1. Run with pattern filter: `python3 scripts/name_generator.py &quot;fast,ship&quot; --pattern blend --count 100`
 2. Available patterns: `vowel_drop`, `prefix_suffix`, `blend`, `tld_suffix`, `repeat`, `all`
 3. Iterate seeds until you have 20+ candidates worth taking to availability checks
 
@@ -567,34 +571,60 @@ Then:
 
 ### name_generator.py
 
-Generates candidate names by applying naming patterns to seed words and scores each on length, pronounceability, and uniqueness.
+Generates candidate names by applying naming patterns to seed words and scores each on length fit and consonant/vowel rhythm (no uniqueness or availability check).
 
 ```bash
 # Default: 100 candidates, all patterns
-python scripts/name_generator.py &quot;data,signal,insight&quot;
+python3 scripts/name_generator.py &quot;data,signal,insight&quot;
 
 # More results
-python scripts/name_generator.py &quot;data,signal&quot; --count 300
+python3 scripts/name_generator.py &quot;data,signal&quot; --count 300
 
 # One pattern only
-python scripts/name_generator.py &quot;data,signal&quot; --pattern vowel_drop
+python3 scripts/name_generator.py &quot;data,signal&quot; --pattern vowel_drop
 
-# JSON for programmatic use
-python scripts/name_generator.py &quot;data,signal&quot; --json
+# Seeds from a file, JSON output
+python3 scripts/name_generator.py --input assets/sample_seeds.txt --format json
 ```
 
 **Patterns implemented:**
-- `vowel_drop` — Remove inner vowels: &quot;data&quot; → &quot;dta&quot;, &quot;insight&quot; → &quot;nsght&quot;
+- `vowel_drop` — Keeps the first two letters, drops later vowels: &quot;data&quot; → &quot;dat&quot;, &quot;signal&quot; → &quot;signl&quot;, &quot;insight&quot; → &quot;insght&quot;
 - `prefix_suffix` — Add common naming prefixes/suffixes: &quot;ly&quot;, &quot;ify&quot;, &quot;io&quot;, &quot;lab&quot;, &quot;labs&quot;, &quot;hq&quot;, &quot;co&quot;, &quot;stack&quot;, &quot;kit&quot;, &quot;app&quot;
 - `blend` — Combine two seeds: &quot;data&quot; + &quot;signal&quot; → &quot;dasignal&quot;, &quot;datignal&quot;
 - `tld_suffix` — Treat TLD as part of the name: &quot;send.fast&quot; reads as &quot;sendfast&quot;
-- `repeat` — Doubling pattern: &quot;data&quot; → &quot;datadata&quot;
+- `repeat` — Doubling pattern: &quot;data&quot; → &quot;datadata&quot;, &quot;dadata&quot;
 
-**Score (0-100) factors:**
-- Length 5-10 chars scores highest
-- Pronounceability via consonant-vowel ratio
-- Penalty for common-word collisions
-- Penalty for hyphens or numbers (these dilute brand)
+**Score (0-99) is an internal heuristic**, not a benchmark: half length fit (5-10 letters peak), half consonant/vowel alternation, minus penalties for hyphens/digits, common words and names under 3 letters.
+
+**Elimination filter** (`passes_filter`, shown as `ok`/`FAIL`): a name fails if it has more than 12 letters, a hyphen or digit, fewer than 3 letters, a run of 4+ consonants, or is a common word. Each failure prints its fix. Passing names are listed first.
+
+**Seeds** must be letters only, 2+ letters; others are reported as skipped.
+
+### Example
+
+```bash
+python3 scripts/name_generator.py --input assets/sample_seeds.txt --count 3
+```
+
+```
+Read 3 seed word(s): data, signal, insight
+Generated 162 candidates; 128 pass the elimination filter; showing 3
+
+Score  Pattern         Filter  Name
+------------------------------------------------------------
+99     repeat          ok      dadata
+99     prefix_suffix   ok      database
+...
+PASS 128 of 162 candidates survive the filter
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | At least one candidate passes the filter |
+| 1 | Candidates generated but none pass (e.g. seeds over 12 letters); try shorter seeds |
+| 2 | Unusable input: no valid seed words, unreadable `--input`, bad `--count` |
 
 ---
 
@@ -618,7 +648,7 @@ python scripts/name_generator.py &quot;data,signal&quot; --json
 
 **In Scope:**
 - Candidate names generated from seed words with five patterns: `vowel_drop`, `prefix_suffix`, `blend`, `tld_suffix` and `repeat` (`name_generator.py`).
-- A 0-100 score per name based on length, consonant-vowel pronounceability, common-word collisions, and hyphens or numbers.
+- A 0-99 score per name based on length, consonant-vowel pronounceability, common-word collisions, and hyphens or numbers.
 - The elimination filter and naming-pattern playbook in `references/naming_framework.md`.
 - A manual pre-check workflow for registrars, trademark databases and web search.
 
@@ -668,7 +698,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Domain Name Brainstormer&quot;**
-   - Description: &quot;Generate and score candidate brand, product, and domain names for memorability and pronounceability. Use when naming a new product, company, or feature, brainstorming brand names, or finding an available .com.&quot;
+   - Description: &quot;Generate and score candidate brand, product, and domain names for memorability and pronounceability from seed words, and filter out names that are too long, hard to say or contain digits. Use when naming a new product, company or feature, brainstorming brand names, or building a shortlist to check at a registrar. It does not check availability.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -732,7 +762,7 @@ Ask about the two or three inputs that matter most for this request, not the who
 ### Generate 200 Candidates in 30 Seconds
 
 ```bash
-python scripts/name_generator.py &quot;data,insight,signal&quot; --count 200
+python3 scripts/name_generator.py &quot;data,insight,signal&quot; --count 200
 ```
 
 Then:
@@ -751,7 +781,7 @@ Then:
 
 **Steps:**
 1. List 3-7 seed words that describe the product, value, or feeling
-2. Run: `python scripts/name_generator.py &quot;seed1,seed2,seed3&quot; --count 200`
+2. Run: `python3 scripts/name_generator.py &quot;seed1,seed2,seed3&quot; --count 200`
 3. Sort the output by score (highest first)
 4. Apply the elimination filter from `references/naming_framework.md`
 5. Pick a shortlist of 10-15 to manually check for trademark and domain availability
@@ -765,7 +795,7 @@ Then:
 **Goal:** Get more of one specific pattern (e.g., only blends, or only TLD-as-suffix names).
 
 **Steps:**
-1. Run with pattern filter: `python scripts/name_generator.py &quot;fast,ship&quot; --pattern blend --count 100`
+1. Run with pattern filter: `python3 scripts/name_generator.py &quot;fast,ship&quot; --pattern blend --count 100`
 2. Available patterns: `vowel_drop`, `prefix_suffix`, `blend`, `tld_suffix`, `repeat`, `all`
 3. Iterate seeds until you have 20+ candidates worth taking to availability checks
 
@@ -793,34 +823,60 @@ Then:
 
 ### name_generator.py
 
-Generates candidate names by applying naming patterns to seed words and scores each on length, pronounceability, and uniqueness.
+Generates candidate names by applying naming patterns to seed words and scores each on length fit and consonant/vowel rhythm (no uniqueness or availability check).
 
 ```bash
 # Default: 100 candidates, all patterns
-python scripts/name_generator.py &quot;data,signal,insight&quot;
+python3 scripts/name_generator.py &quot;data,signal,insight&quot;
 
 # More results
-python scripts/name_generator.py &quot;data,signal&quot; --count 300
+python3 scripts/name_generator.py &quot;data,signal&quot; --count 300
 
 # One pattern only
-python scripts/name_generator.py &quot;data,signal&quot; --pattern vowel_drop
+python3 scripts/name_generator.py &quot;data,signal&quot; --pattern vowel_drop
 
-# JSON for programmatic use
-python scripts/name_generator.py &quot;data,signal&quot; --json
+# Seeds from a file, JSON output
+python3 scripts/name_generator.py --input assets/sample_seeds.txt --format json
 ```
 
 **Patterns implemented:**
-- `vowel_drop` — Remove inner vowels: &quot;data&quot; → &quot;dta&quot;, &quot;insight&quot; → &quot;nsght&quot;
+- `vowel_drop` — Keeps the first two letters, drops later vowels: &quot;data&quot; → &quot;dat&quot;, &quot;signal&quot; → &quot;signl&quot;, &quot;insight&quot; → &quot;insght&quot;
 - `prefix_suffix` — Add common naming prefixes/suffixes: &quot;ly&quot;, &quot;ify&quot;, &quot;io&quot;, &quot;lab&quot;, &quot;labs&quot;, &quot;hq&quot;, &quot;co&quot;, &quot;stack&quot;, &quot;kit&quot;, &quot;app&quot;
 - `blend` — Combine two seeds: &quot;data&quot; + &quot;signal&quot; → &quot;dasignal&quot;, &quot;datignal&quot;
 - `tld_suffix` — Treat TLD as part of the name: &quot;send.fast&quot; reads as &quot;sendfast&quot;
-- `repeat` — Doubling pattern: &quot;data&quot; → &quot;datadata&quot;
+- `repeat` — Doubling pattern: &quot;data&quot; → &quot;datadata&quot;, &quot;dadata&quot;
 
-**Score (0-100) factors:**
-- Length 5-10 chars scores highest
-- Pronounceability via consonant-vowel ratio
-- Penalty for common-word collisions
-- Penalty for hyphens or numbers (these dilute brand)
+**Score (0-99) is an internal heuristic**, not a benchmark: half length fit (5-10 letters peak), half consonant/vowel alternation, minus penalties for hyphens/digits, common words and names under 3 letters.
+
+**Elimination filter** (`passes_filter`, shown as `ok`/`FAIL`): a name fails if it has more than 12 letters, a hyphen or digit, fewer than 3 letters, a run of 4+ consonants, or is a common word. Each failure prints its fix. Passing names are listed first.
+
+**Seeds** must be letters only, 2+ letters; others are reported as skipped.
+
+### Example
+
+```bash
+python3 scripts/name_generator.py --input assets/sample_seeds.txt --count 3
+```
+
+```
+Read 3 seed word(s): data, signal, insight
+Generated 162 candidates; 128 pass the elimination filter; showing 3
+
+Score  Pattern         Filter  Name
+------------------------------------------------------------
+99     repeat          ok      dadata
+99     prefix_suffix   ok      database
+...
+PASS 128 of 162 candidates survive the filter
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | At least one candidate passes the filter |
+| 1 | Candidates generated but none pass (e.g. seeds over 12 letters); try shorter seeds |
+| 2 | Unusable input: no valid seed words, unreadable `--input`, bad `--count` |
 
 ---
 
@@ -844,7 +900,7 @@ python scripts/name_generator.py &quot;data,signal&quot; --json
 
 **In Scope:**
 - Candidate names generated from seed words with five patterns: `vowel_drop`, `prefix_suffix`, `blend`, `tld_suffix` and `repeat` (`name_generator.py`).
-- A 0-100 score per name based on length, consonant-vowel pronounceability, common-word collisions, and hyphens or numbers.
+- A 0-99 score per name based on length, consonant-vowel pronounceability, common-word collisions, and hyphens or numbers.
 - The elimination filter and naming-pattern playbook in `references/naming_framework.md`.
 - A manual pre-check workflow for registrars, trademark databases and web search.
 
@@ -894,7 +950,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Domain Name Brainstormer&quot;**
-   - Description: &quot;Generate and score candidate brand, product, and domain names for memorability and pronounceability. Use when naming a new product, company, or feature, brainstorming brand names, or finding an available .com.&quot;
+   - Description: &quot;Generate and score candidate brand, product, and domain names for memorability and pronounceability from seed words, and filter out names that are too long, hard to say or contain digits. Use when naming a new product, company or feature, brainstorming brand names, or building a shortlist to check at a registrar. It does not check availability.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -956,7 +1012,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
   
   <h2>Quick Start</h2>### Generate 200 Candidates in 30 Seconds
 
-<pre><code>python scripts/name_generator.py &quot;data,insight,signal&quot; --count 200
+<pre><code>python3 scripts/name_generator.py &quot;data,insight,signal&quot; --count 200
 </code></pre>
 
 Then:
@@ -966,7 +1022,7 @@ Then:
 4. Take the top 10-15 to a registrar (manually) to check availability across .com / .ai / .io / .co
 
 ---
-  <h2>Related Skills in Personal Productivity</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/calendar-prep.html" class="skill-card" style="text-decoration:none"><h3>Calendar Prep</h3><p>Generate one-page meeting briefings from structured input (attendees, prior context, decisions...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/capture.html" class="skill-card" style="text-decoration:none"><h3>Capture</h3><p>Build a trusted capture-and-triage front door so no commitment lives in your head. Use when open...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/deep-work.html" class="skill-card" style="text-decoration:none"><h3>Deep Work</h3><p>Protect, design, and measure focused work — block defence, session structure, interruption...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/email-triage.html" class="skill-card" style="text-decoration:none"><h3>Email Triage</h3><p>Classify a batch of emails into action categories (reply now, reply later, archive, delete,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/investor-update-generator.html" class="skill-card" style="text-decoration:none"><h3>Investor Update Generator</h3><p>Validate a monthly investor update against a rubric of strong-update sections (transparency,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/invoice-organizer.html" class="skill-card" style="text-decoration:none"><h3>Invoice Organizer</h3><p>Categorize invoices and receipts by vendor, expense, and tax bucket, detect duplicates, and...</p></a></div>
+  <h2>Related Skills in Personal Productivity</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/calendar-prep.html" class="skill-card" style="text-decoration:none"><h3>Calendar Prep</h3><p>Render a one-page meeting briefing from structured JSON (attendees, prior context, decisions...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/capture.html" class="skill-card" style="text-decoration:none"><h3>Capture</h3><p>Triage a capture log (JSON or markdown bullets) into action / project / reference / someday /...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/deep-work.html" class="skill-card" style="text-decoration:none"><h3>Deep Work</h3><p>Measures calendar fragmentation (longest free block, deep-work ratio, one proposed meeting move)...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/email-triage.html" class="skill-card" style="text-decoration:none"><h3>Email Triage</h3><p>Classify a batch of emails into action categories (reply now, reply later, archive, delete,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/investor-update-generator.html" class="skill-card" style="text-decoration:none"><h3>Investor Update Generator</h3><p>Check a draft monthly investor update for missing sections, thin metrics, no runway figure,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/personal-productivity/invoice-organizer.html" class="skill-card" style="text-decoration:none"><h3>Invoice Organizer</h3><p>Categorize invoices and receipts by vendor, expense, and tax bucket, detect duplicates, and...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/personal-productivity/domain-name-brainstormer/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

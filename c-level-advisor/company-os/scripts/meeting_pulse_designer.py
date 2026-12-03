@@ -1,246 +1,198 @@
 #!/usr/bin/env python3
-"""
-Meeting Pulse Designer - Design and validate company meeting rhythms.
+"""Meeting Pulse Designer - audit a company's meeting inventory against an EOS-style pulse.
 
-Generates meeting cadence recommendations, validates meeting load,
-identifies redundancies, and produces L10 agenda templates.
+Reads JSON (or stdin with "-i -") listing current meetings. Reports meeting load,
+redundant meetings, missing core meetings and per-meeting problems, each with a fix.
+The recommended pulse and L10 agenda are reference templates, printed with --template.
+
+Exit codes: 0 clean, 1 findings, 2 unusable input.
 """
 
 import argparse
 import json
 import sys
-from datetime import datetime
 
+# Occurrences per week. Monthly = 12/52, quarterly = 4/52.
+FREQ = {"daily": 5.0, "weekly": 1.0, "biweekly": 0.5, "monthly": 12 / 52, "quarterly": 4 / 52}
+HEAVY_HOURS = 10  # hrs/person/week; the skill's success criterion (internal heuristic)
+LONG_MIN = 90  # recurring meetings over 90 min (EOS L10 length; heuristic)
 
-RECOMMENDED_PULSE = {
-    "daily_standup": {"frequency": "Daily", "duration_min": 15, "who": "Each team", "purpose": "Blockers only", "required": True},
-    "l10_leadership": {"frequency": "Weekly", "duration_min": 90, "who": "Leadership team", "purpose": "Scorecard + IDS", "required": True},
-    "department_review": {"frequency": "Monthly", "duration_min": 60, "who": "Dept + leadership", "purpose": "Deep dive", "required": True},
-    "quarterly_planning": {"frequency": "Quarterly", "duration_min": 480, "who": "Leadership", "purpose": "Set rocks, review strategy", "required": True},
-    "annual_planning": {"frequency": "Annual", "duration_min": 960, "who": "Leadership", "purpose": "1-year + 3-year vision", "required": True},
-    "all_hands": {"frequency": "Monthly", "duration_min": 60, "who": "All employees", "purpose": "Company update + Q&A", "required": False},
-    "one_on_ones": {"frequency": "Weekly", "duration_min": 30, "who": "Manager + report", "purpose": "Coaching + blockers", "required": True},
+PULSE = [
+    ("Daily standup", "Daily", "15 min", "Each team", "Blockers only"),
+    ("L10 leadership", "Weekly", "90 min", "Leadership team", "Scorecard + IDS"),
+    ("Department review", "Monthly", "60 min", "Dept + leadership", "Deep dive"),
+    ("Quarterly planning", "Quarterly", "1-2 days", "Leadership", "Set rocks, review strategy"),
+    ("Annual planning", "Annual", "2-3 days", "Leadership", "1-year + 3-year vision"),
+]
+L10 = [("Good news", 5), ("Scorecard review", 5), ("Rock review", 5), ("Customer/employee headlines", 5),
+       ("Issues list (IDS)", 60), ("To-dos review", 5), ("Conclude", 5)]
+
+# Core meetings and the words that identify them in a meeting's name or purpose.
+CORE = {
+    "scorecard": ("scorecard", "metrics", "kpi"),
+    "issue solving (IDS)": ("ids", "issues", "problem"),
+    "rocks / priorities": ("rock", "quarterly", "priorit", "okr"),
+    "standup": ("standup", "stand-up", "daily"),
+    "planning": ("planning", "strategy"),
 }
 
-L10_AGENDA = [
-    {"segment": "Good news", "duration_min": 5, "activity": "Personal + business wins"},
-    {"segment": "Scorecard review", "duration_min": 5, "activity": "Flag red items only"},
-    {"segment": "Rock review", "duration_min": 5, "activity": "On/off track for each rock"},
-    {"segment": "Customer/employee headlines", "duration_min": 5, "activity": "Notable events"},
-    {"segment": "Issues list (IDS)", "duration_min": 60, "activity": "Identify, Discuss, Solve"},
-    {"segment": "To-dos review", "duration_min": 5, "activity": "Last week done or not?"},
-    {"segment": "Conclude", "duration_min": 5, "activity": "Rate 1-10, improve next time"},
-]
+DEMO = {
+    "team_size": 35,
+    "current_meetings": [
+        {"name": "Engineering standup", "frequency": "daily", "duration_min": 15, "attendees": 12, "purpose": "daily standup", "has_agenda": True, "produces_decisions": False},
+        {"name": "Leadership sync", "frequency": "weekly", "duration_min": 60, "attendees": 6, "purpose": "scorecard and updates", "has_agenda": True, "produces_decisions": True},
+        {"name": "Status update", "frequency": "weekly", "duration_min": 60, "attendees": 6, "purpose": "scorecard and updates", "has_agenda": False, "produces_decisions": False},
+    ],
+}
 
 
-def design_pulse(data: dict) -> dict:
-    """Design and validate meeting pulse."""
-    current_meetings = data.get("current_meetings", [])
-    team_size = data.get("team_size", 20)
-    leadership_count = data.get("leadership_team_size", 6)
-
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "team_size": team_size,
-        "recommended_pulse": [],
-        "current_analysis": [],
-        "l10_agenda": L10_AGENDA,
-        "meeting_load": {},
-        "redundancies": [],
-        "gaps": [],
-        "recommendations": [],
-    }
-
-    # Recommended pulse
-    for meeting_id, config in RECOMMENDED_PULSE.items():
-        results["recommended_pulse"].append({
-            "meeting": meeting_id.replace("_", " ").title(),
-            "frequency": config["frequency"],
-            "duration": f"{config['duration_min']} min",
-            "who": config["who"],
-            "purpose": config["purpose"],
-            "required": config["required"],
-        })
-
-    # Analyze current meetings
-    total_weekly_hours = 0
-    meeting_purposes = set()
-
-    for meeting in current_meetings:
-        name = meeting.get("name", "")
-        freq = meeting.get("frequency", "weekly")
-        duration = meeting.get("duration_min", 60)
-        attendees = meeting.get("attendees", 0)
-        purpose = meeting.get("purpose", "")
-        has_agenda = meeting.get("has_agenda", False)
-        produces_decisions = meeting.get("produces_decisions", False)
-
-        # Weekly equivalent hours
-        freq_multiplier = {"daily": 5, "weekly": 1, "biweekly": 0.5, "monthly": 0.25, "quarterly": 0.02}
-        weekly_hours = (duration / 60) * freq_multiplier.get(freq, 1) * attendees
-
-        meeting_purposes.add(purpose.lower())
-
-        analysis = {
-            "name": name,
-            "frequency": freq,
-            "duration_min": duration,
-            "attendees": attendees,
-            "weekly_person_hours": round(weekly_hours, 1),
-            "has_agenda": has_agenda,
-            "produces_decisions": produces_decisions,
-            "purpose": purpose,
-            "issues": [],
-        }
-
-        if not has_agenda:
-            analysis["issues"].append("No agenda - meetings without agendas waste time")
-        if not produces_decisions and duration > 30:
-            analysis["issues"].append("No decisions produced - consider if this meeting is needed")
-        if duration > 90 and freq in ["daily", "weekly"]:
-            analysis["issues"].append("Over 90 min for recurring meeting - energy drops after 90")
-
-        results["current_analysis"].append(analysis)
-        total_weekly_hours += weekly_hours
-
-    # Meeting load
-    hours_per_person = total_weekly_hours / team_size if team_size > 0 else 0
-    results["meeting_load"] = {
-        "total_weekly_person_hours": round(total_weekly_hours, 1),
-        "avg_hours_per_person": round(hours_per_person, 1),
-        "meeting_pct_of_week": round(hours_per_person / 40 * 100, 1),
-        "assessment": "Healthy" if hours_per_person <= 8 else "Heavy" if hours_per_person <= 15 else "Excessive",
-    }
-
-    # Find redundancies
-    purpose_groups = {}
-    for meeting in current_meetings:
-        p = meeting.get("purpose", "").lower()
-        if p not in purpose_groups:
-            purpose_groups[p] = []
-        purpose_groups[p].append(meeting.get("name", ""))
-    for purpose, meetings in purpose_groups.items():
-        if len(meetings) > 1 and purpose:
-            results["redundancies"].append({
-                "purpose": purpose,
-                "meetings": meetings,
-                "recommendation": "Consolidate into one meeting or differentiate purposes",
-            })
-
-    # Find gaps
-    essential = {"scorecard": False, "ids": False, "rocks": False, "standup": False, "planning": False}
-    for meeting in current_meetings:
-        purpose = meeting.get("purpose", "").lower()
-        if "scorecard" in purpose or "metrics" in purpose:
-            essential["scorecard"] = True
-        if "ids" in purpose or "issues" in purpose or "problem" in purpose:
-            essential["ids"] = True
-        if "rock" in purpose or "quarterly" in purpose:
-            essential["rocks"] = True
-        if "standup" in purpose or "daily" in purpose:
-            essential["standup"] = True
-        if "planning" in purpose or "strategy" in purpose:
-            essential["planning"] = True
-
-    for meeting_type, present in essential.items():
-        if not present:
-            results["gaps"].append({
-                "missing": meeting_type,
-                "impact": f"No {meeting_type} meeting detected. This is a core OS component.",
-            })
-
-    # Recommendations
-    if results["meeting_load"]["assessment"] == "Excessive":
-        results["recommendations"].append("Meeting load is excessive. Audit and cut meetings that don't produce decisions.")
-    if results["redundancies"]:
-        results["recommendations"].append(f"{len(results['redundancies'])} redundant meeting group(s). Consolidate.")
-    if results["gaps"]:
-        results["recommendations"].append(f"{len(results['gaps'])} missing meeting type(s). Implement to complete your OS.")
-    no_agenda = [m for m in results["current_analysis"] if not m["has_agenda"]]
-    if no_agenda:
-        results["recommendations"].append(f"{len(no_agenda)} meeting(s) without agendas. Add agendas or cancel.")
-
-    return results
+def die(msg):
+    print(f"error: {msg}", file=sys.stderr)
+    sys.exit(2)
 
 
-def format_text(results: dict) -> str:
-    """Format as human-readable report."""
-    ml = results["meeting_load"]
-    lines = [
-        "=" * 65,
-        "MEETING PULSE DESIGN",
-        "=" * 65,
-        f"Team Size: {results['team_size']}  |  Meeting Load: {ml['avg_hours_per_person']:.1f} hrs/person/week ({ml['assessment']})",
-        "",
-        "RECOMMENDED PULSE:",
-        f"{'Meeting':<25} {'Freq':<12} {'Duration':<10} {'Who':<18}",
-        "-" * 65,
-    ]
+def num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
-    for m in results["recommended_pulse"]:
-        req = "*" if m["required"] else " "
-        lines.append(f"{req}{m['meeting']:<24} {m['frequency']:<12} {m['duration']:<10} {m['who']:<18}")
 
-    if results["current_analysis"]:
-        lines.extend(["", "CURRENT MEETINGS:"])
-        for m in results["current_analysis"]:
-            issues_flag = " [!]" if m["issues"] else ""
-            lines.append(f"  {m['name']:<25} {m['frequency']:<10} {m['duration_min']:>3}min {m['weekly_person_hours']:>5.1f}hrs/wk{issues_flag}")
-            for issue in m["issues"]:
-                lines.append(f"    -> {issue}")
+def load(path):
+    try:
+        text = sys.stdin.read() if path == "-" else open(path, encoding="utf-8-sig").read()
+    except (OSError, UnicodeDecodeError) as exc:
+        die(f"cannot read {path}: {exc}")
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        die(f"{path} is not valid JSON ({exc.msg} at line {exc.lineno})")
+    if not isinstance(data, dict):
+        die("top level must be a JSON object with 'team_size' and 'current_meetings'")
+    return data
 
-    if results["gaps"]:
-        lines.extend(["", "GAPS:"])
-        for g in results["gaps"]:
-            lines.append(f"  [!] Missing: {g['missing']} - {g['impact']}")
 
-    if results["redundancies"]:
-        lines.extend(["", "REDUNDANCIES:"])
-        for r in results["redundancies"]:
-            lines.append(f"  [!] '{r['purpose']}' covered by: {', '.join(r['meetings'])}")
+def design(data, team_override):
+    meetings = data.get("current_meetings")
+    if not isinstance(meetings, list) or not meetings:
+        die("input has no 'current_meetings' list (need name, frequency, duration_min, attendees per meeting)")
+    team = team_override if team_override is not None else data.get("team_size")
+    if not num(team) or team <= 0:
+        die("team size is required: set 'team_size' in the file or pass --team-size N (> 0)")
+    f, rows, skipped = [], [], []
+    total = 0.0
+    for i, m in enumerate(meetings, 1):
+        ok = (isinstance(m, dict) and m.get("name") and m.get("frequency") in FREQ
+              and num(m.get("duration_min")) and m["duration_min"] > 0 and num(m.get("attendees")) and m["attendees"] > 0)
+        if not ok:
+            q = json.dumps(m)[:80]
+            skipped.append(q)
+            f.append({"rule": "unreadable-meeting", "quote": q, "threshold": f"needs name, frequency in {sorted(FREQ)}, duration_min > 0, attendees > 0",
+                      "fix": f"meeting #{i}: complete those four fields; it was not counted"})
+            continue
+        name, dur, att = m["name"], m["duration_min"], m["attendees"]
+        hrs = dur / 60 * FREQ[m["frequency"]] * att
+        total += hrs
+        purpose = (m.get("purpose") or "").strip().lower()
+        rows.append({"name": name, "frequency": m["frequency"], "duration_min": dur, "attendees": att, "weekly_person_hours": round(hrs, 1), "purpose": purpose})
+        q = f"{name}: {m['frequency']}, {dur:g} min, {att:g} people"
+        if att > team:
+            f.append({"rule": "attendees-exceed-team", "quote": f"{name}: {att:g} attendees vs team_size {team:g}", "threshold": "attendees <= team size",
+                      "fix": f"correct attendees or team_size for '{name}'"})
+        if m.get("has_agenda") is False:
+            f.append({"rule": "no-agenda", "quote": q, "threshold": "recurring meetings have a written agenda",
+                      "fix": f"attach a fixed agenda to '{name}' (e.g. the L10 segments) or cancel it"})
+        if m.get("produces_decisions") is False and dur > 30:
+            f.append({"rule": "no-decisions", "quote": q, "threshold": "> 30 min with no decisions (heuristic)",
+                      "fix": f"replace '{name}' with a written update, or cut it to 30 min with one decision owner"})
+        if dur > LONG_MIN and m["frequency"] in ("daily", "weekly"):
+            f.append({"rule": "too-long", "quote": q, "threshold": f"recurring > {LONG_MIN} min (EOS L10 length)",
+                      "fix": f"cut '{name}' to {LONG_MIN} min or split it into two meetings with separate purposes"})
+    if not rows:
+        die("no meeting could be read; each needs name, frequency, duration_min and attendees")
+    per_person = total / team
+    load = {"total_weekly_person_hours": round(total, 1), "hours_per_person_per_week": round(per_person, 1),
+            "pct_of_40h_week": round(per_person / 40 * 100, 1), "heavy": per_person > HEAVY_HOURS}
+    if load["heavy"]:
+        worst = sorted(rows, key=lambda r: -r["weekly_person_hours"])[:2]
+        f.append({"rule": "meeting-load", "quote": f"{per_person:.1f} hrs/person/week across {team:g} people", "threshold": f"> {HEAVY_HOURS} hrs/person/week (internal heuristic)",
+                  "fix": f"cut {per_person - HEAVY_HOURS:.1f} hrs/person: start with " + " and ".join(f"'{w['name']}' ({w['weekly_person_hours']} person-hrs/wk)" for w in worst)})
+    groups = {}
+    for r in rows:
+        if r["purpose"]:
+            groups.setdefault(r["purpose"], []).append(r["name"])
+    for p, names in groups.items():
+        if len(names) > 1:
+            f.append({"rule": "redundant", "quote": f"'{p}' covered by: {', '.join(names)}", "threshold": "one meeting per purpose",
+                      "fix": f"merge {' + '.join(names)} into one meeting, or give each a distinct purpose"})
+    blob = " ".join(r["name"].lower() + " " + r["purpose"] for r in rows)
+    gaps = [k for k, words in CORE.items() if not any(w in blob for w in words)]
+    for g in gaps:
+        f.append({"rule": "missing-core-meeting", "quote": f"no meeting name or purpose mentions {g}", "threshold": "core OS component (EOS pulse)",
+                  "fix": f"add the '{g}' item to an existing meeting or schedule it (see --template)"})
+    order = ["meeting-load", "redundant", "missing-core-meeting", "no-decisions", "no-agenda", "too-long"]
+    acts = []
+    for rule in order:
+        for x in f:
+            if x["rule"] == rule and x["fix"] not in acts:
+                acts.append(x["fix"])
+                break
+    return {"team_size": team, "meetings_read": len(rows), "meetings_skipped": skipped, "meetings": rows, "load": load,
+            "findings": f, "next_actions": acts[:3]}
 
-    lines.extend(["", "L10 MEETING AGENDA (90 min):"])
-    for segment in L10_AGENDA:
-        lines.append(f"  {segment['duration_min']:>2} min | {segment['segment']:<30} | {segment['activity']}")
 
-    if results["recommendations"]:
-        lines.extend(["", "RECOMMENDATIONS:"])
-        for r in results["recommendations"]:
-            lines.append(f"  -> {r}")
+def template():
+    return {"recommended_pulse": [dict(zip(("meeting", "frequency", "duration", "who", "purpose"), p)) for p in PULSE],
+            "l10_agenda": [{"segment": s, "minutes": m} for s, m in L10]}
 
-    lines.extend(["", "* = required for effective OS", "=" * 65])
-    return "\n".join(lines)
+
+def text(res):
+    ld = res["load"]
+    L = [f"MEETING PULSE  read {res['meetings_read']} meeting(s), skipped {len(res['meetings_skipped'])}, team {res['team_size']:g}",
+         f"Load: {ld['hours_per_person_per_week']} hrs/person/week ({ld['pct_of_40h_week']}% of a 40h week), {ld['total_weekly_person_hours']} person-hrs total", ""]
+    for m in res["meetings"]:
+        L.append(f"  {m['name'][:28]:<28} {m['frequency']:<10} {m['duration_min']:>4g}min x{m['attendees']:g}  {m['weekly_person_hours']:>5} hrs/wk")
+    if res["findings"]:
+        L += ["", "FINDINGS"]
+        for x in res["findings"]:
+            L += [f"  [{x['rule']}] {x['quote']}  ({x['threshold']})", f"      fix: {x['fix']}"]
+    if res["next_actions"]:
+        L += ["", "NEXT ACTIONS"] + [f"  {i}. {a}" for i, a in enumerate(res["next_actions"], 1)]
+    L += ["", f"FIX {len(res['findings'])} issue(s)" if res["findings"] else "PASS"]
+    return "\n".join(L)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Design and validate meeting pulse")
-    parser.add_argument("--input", "-i", help="JSON file with meeting data")
-    parser.add_argument("--team-size", type=int, default=35, help="Company team size")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    args = parser.parse_args()
-
-    if args.input:
-        with open(args.input) as f:
-            data = json.load(f)
+    ap = argparse.ArgumentParser(description="Audit a meeting inventory from JSON. Exit 0 clean, 1 findings, 2 unusable input.")
+    ap.add_argument("--input", "-i", help="JSON file ('-' for stdin) with 'team_size' and 'current_meetings' (name, frequency, duration_min, attendees, purpose, has_agenda, produces_decisions)")
+    ap.add_argument("--team-size", type=int, help="company headcount (overrides the file's 'team_size')")
+    ap.add_argument("--template", action="store_true", help="print the reference pulse and L10 agenda (no input needed)")
+    ap.add_argument("--demo", action="store_true", help="run on built-in DEMO DATA instead of a file")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="alias for --format json")
+    a = ap.parse_args()
+    as_json = a.format == "json" or a.json
+    if a.template:
+        t = template()
+        if as_json:
+            print(json.dumps(t, indent=2))
+        else:
+            print("REFERENCE PULSE (template, not an audit)")
+            for p in t["recommended_pulse"]:
+                print(f"  {p['meeting']:<20} {p['frequency']:<10} {p['duration']:<9} {p['who']:<18} {p['purpose']}")
+            print("L10 AGENDA (90 min)")
+            for s in t["l10_agenda"]:
+                print(f"  {s['minutes']:>2} min  {s['segment']}")
+            print("PASS")
+        sys.exit(0)
+    if a.demo:
+        data = DEMO
+    elif a.input:
+        data = load(a.input)
     else:
-        data = {
-            "team_size": args.team_size,
-            "leadership_team_size": 6,
-            "current_meetings": [
-                {"name": "Engineering standup", "frequency": "daily", "duration_min": 15, "attendees": 12, "purpose": "daily standup", "has_agenda": True, "produces_decisions": False},
-                {"name": "Leadership sync", "frequency": "weekly", "duration_min": 60, "attendees": 6, "purpose": "scorecard and updates", "has_agenda": True, "produces_decisions": True},
-                {"name": "Product review", "frequency": "weekly", "duration_min": 60, "attendees": 8, "purpose": "product updates", "has_agenda": True, "produces_decisions": True},
-                {"name": "Sales pipeline", "frequency": "weekly", "duration_min": 45, "attendees": 5, "purpose": "pipeline review", "has_agenda": False, "produces_decisions": False},
-                {"name": "All hands", "frequency": "monthly", "duration_min": 60, "attendees": 35, "purpose": "company update", "has_agenda": True, "produces_decisions": False},
-                {"name": "Status update", "frequency": "weekly", "duration_min": 30, "attendees": 6, "purpose": "scorecard and updates", "has_agenda": False, "produces_decisions": False},
-            ],
-        }
-
-    results = design_pulse(data)
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+        die("give --input FILE (or --demo for labelled sample data, --template for the reference pulse)")
+    res = design(data, a.team_size)
+    if a.demo:
+        res["demo"] = True
+    print(json.dumps(res, indent=2) if as_json else ("DEMO DATA\n" if a.demo else "") + text(res))
+    sys.exit(1 if res["findings"] else 0)
 
 
 if __name__ == "__main__":

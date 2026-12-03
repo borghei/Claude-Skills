@@ -1,9 +1,10 @@
 ---
 name: sales-engineer
 description: >
-  Technical sales engineering: demos, solution design, RFP responses, and POC
-  management. Use when preparing demos, responding to RFPs/RFIs, scoping
-  proof-of-concepts, building battle cards, or handling technical objections.
+  Technical sales engineering: demo plans, RFP response scoring, technical
+  fit qualification, POC scoping, battle cards and objection handling. Use when
+  you have discovery notes, an RFP requirement list or a prospect requirement
+  sheet and need a demo plan, a bid/no-bid score, or a list of gaps to fix.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -259,16 +260,45 @@ The agent applies LAER for every technical objection:
 
 ## Scripts
 
+All three read your file (CSV or JSON, positional path or `--data`/`--requirements`), print a verdict line first and last, quote each offending row, and give a fix per finding. `--format json` (or the legacy `--json`) gives the same content as JSON. Standard library only.
+
 ```bash
-# Demo planner
-python scripts/demo_planner.py --data prospect.csv --duration 60
+# Demo plan from one prospect record (JSON or CSV)
+python3 scripts/demo_planner.py assets/flawed_prospect.json --duration 60
 
-# RFP analyzer
-python scripts/rfp_analyzer.py --data rfp_requirements.csv --deadline 2026-12-15
+# Score RFP responses; add --deadline for hours-per-day
+python3 scripts/rfp_analyzer.py assets/flawed_rfp.csv --deadline 2026-12-15
 
-# Technical qualifier
-python scripts/technical_qualifier.py --requirements requirements.csv --threshold 70
+# Technical fit of requirements vs your coverage answers
+python3 scripts/technical_qualifier.py assets/flawed_requirements.csv --threshold 70
 ```
+
+Input columns: requirements and RFP rows need `requirement` and a coverage answer (`coverage`/`response`: full, partial, roadmap, partner, na, gap), plus optional `priority`, `section`, `owner`, `detail`/`notes`. Rows without a recognised answer are listed and left out of the score, never counted as a gap. Demo records need `company` and at least one use case; every missing field (pain point, attendee role, objection response, success criteria, demo environment) is a finding, not a default.
+
+Real output (`python3 scripts/technical_qualifier.py assets/flawed_requirements.csv`, trimmed):
+
+```
+TECHNICAL QUALIFICATION: FIX 7 issue(s)
+
+Read 7 row(s); scored 6; left out 1 (no usable coverage answer).
+Score 29.3% against threshold 70% (heuristic default 70, set --threshold to your own bar).
+Must-have coverage: 0/3.
+Findings
+- [R1] "SSO via SAML 2.0" - must-have not met today
+  Fix: Not supported: ask the prospect whether this is a true must-have; if it is, flag as a likely disqualifier rather than answering 'yes'.
+```
+
+Scoring weights, the 70% threshold, the 55% RFP bid line, the effort hours per item and the demo agenda minutes are heuristics of this skill, not industry benchmarks; change `--threshold` and compare against your own history.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: nothing to fix (all must-haves met and score at or above threshold; plan has no missing fields) |
+| 1 | Findings to act on; output lists each with a fix |
+| 2 | Unusable input (missing/empty/invalid file, no scorable rows, no company/use case); one-line `BLOCKED:` message on stderr |
+
+Sample inputs live in `assets/` (`sound_*`, `flawed_*`, `malformed_*`); `assets/contract.json` lists the expected exit code of each run.
 
 ## Troubleshooting
 
@@ -316,8 +346,8 @@ python scripts/technical_qualifier.py --requirements requirements.csv --threshol
 
 **Limitations:**
 - Demo environment quality depends on infrastructure provided; scripts cannot provision environments
-- RFP analyzer processes text-based requirements only; cannot parse complex PDF layouts or images
-- Technical qualification scoring uses configurable weights but requires calibration to your product's actual capabilities
+- RFP analyzer processes CSV/JSON requirement lists only; export PDFs to rows first
+- Scores use fixed heuristic weights (see Scripts); only `--threshold` is configurable, so calibrate against your own win/loss history
 - Battle cards require manual competitive intelligence gathering; no automated competitor monitoring
 
 ## Integration Points

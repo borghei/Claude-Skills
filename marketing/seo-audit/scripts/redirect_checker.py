@@ -1,295 +1,290 @@
 #!/usr/bin/env python3
 """
-Redirect Chain Checker
+Redirect Checker
 
-Checks URLs for redirect chains, status codes, and common redirect issues.
-Identifies chains longer than 2 hops, mixed HTTP/HTTPS redirects, redirect
-loops, and temporary (302) redirects that should be permanent (301).
+Two modes:
+
+  --map FILE   Offline. Reads a redirect map exported from a crawler, CMS or
+               server config (CSV: source,status,target; a header row is
+               optional) and finds chains, loops, temporary redirects used for
+               permanent moves, redirects to dead pages and https->http hops.
+               Prints a corrected map you can paste back.
+  --url / --file
+               Network adapter. Follows live redirects hop by hop with HEAD
+               requests. Add --patterns-only to skip the network and only check
+               the URL strings (http, uppercase path, query parameters).
 
 Usage:
-    python redirect_checker.py --url https://example.com/old-page
-    python redirect_checker.py --file urls.txt --json
-    python redirect_checker.py --url https://example.com/page --max-hops 10
+    python3 redirect_checker.py --map redirects.csv
+    python3 redirect_checker.py --map redirects.csv --format json
+    python3 redirect_checker.py --url https://example.com/old-page
+    python3 redirect_checker.py --file urls.txt --patterns-only
+
+Exit codes: 0 no findings, 1 findings to fix, 2 unusable input (or every live
+check failed to connect).
 """
 
 import argparse
+import csv
+import io
 import json
 import re
 import sys
 from pathlib import Path
-from urllib.parse import urlparse, urljoin
-try:
-    from urllib.request import urlopen, Request
-    from urllib.error import URLError, HTTPError
-    HAS_URLLIB = True
-except ImportError:
-    HAS_URLLIB = False
+from urllib.parse import urlparse, urljoin, urlunparse
 
+REDIRECT = {301, 302, 303, 307, 308}
+
+
+# ----------------------------------------------------------------- offline map
+
+def read_map(text):
+    rows, bad = [], []
+    for n, rec in enumerate(csv.reader(io.StringIO(text)), 1):
+        rec = [c.strip() for c in rec]
+        if not rec or not any(rec) or rec[0].startswith("#"):
+            continue
+        if n == 1 and not any(c.isdigit() for c in "".join(rec[1:2])):
+            continue  # header
+        if len(rec) < 2:
+            bad.append((n, ",".join(rec), "needs source,status[,target]"))
+            continue
+        src, status = rec[0], rec[1]
+        tgt = rec[2] if len(rec) > 2 else ""
+        if not status.isdigit() or not (100 <= int(status) <= 599):
+            bad.append((n, ",".join(rec), f"status '{status}' is not an HTTP code"))
+            continue
+        st = int(status)
+        if st in REDIRECT and not tgt:
+            bad.append((n, ",".join(rec), f"{st} with no target"))
+            continue
+        rows.append({"line": n, "source": src, "status": st, "target": urljoin(src, tgt) if tgt else ""})
+    return rows, bad
+
+
+def key(u):
+    p = urlparse(u)
+    return urlunparse((p.scheme.lower(), p.netloc.lower(), p.path or "/", "", p.query, ""))
+
+
+def analyse_map(rows):
+    by_src = {}
+    for r in rows:
+        by_src.setdefault(key(r["source"]), r)
+    F, fixed = [], {}
+
+    def add(rule, severity, r, quote, problem, fix_row):
+        F.append({"rule": rule, "severity": severity, "line": r["line"], "quote": quote, "problem": problem,
+                  "fix": fix_row})
+
+    for r in rows:
+        if r["status"] not in REDIRECT:
+            continue
+        chain, seen, cur, loop = [r["source"]], {key(r["source"])}, r, False
+        while cur and cur["status"] in REDIRECT:
+            nxt = cur["target"]
+            chain.append(nxt)
+            if key(nxt) in seen:
+                loop = True
+                break
+            seen.add(key(nxt))
+            cur = by_src.get(key(nxt))
+        final = by_src.get(key(chain[-1]))
+        final_status = final["status"] if final and not loop else (None if not loop else "loop")
+        status = 301 if r["status"] in (301, 302, 303) else 308
+        if loop:
+            add("redirect-loop", "critical", r, " -> ".join(chain), "the chain returns to a URL it already visited; "
+                "the page never loads", f"{r['source']},{status},[live URL that replaces it]")
+            fixed[r["line"]] = (r["source"], status, "[live URL that replaces it]")
+            continue
+        target = chain[-1]
+        if final_status and final_status >= 400:
+            add("redirect-to-dead", "high", r, " -> ".join(chain) + f" ({final_status})",
+                f"ends on a {final_status} page", f"{r['source']},{status},[live replacement for {target}]")
+            fixed[r["line"]] = (r["source"], status, f"[live replacement for {target}]")
+            continue
+        insecure = urlparse(r["source"]).scheme == "https" and urlparse(target).scheme == "http"
+        if insecure:
+            target = "https://" + target.split("://", 1)[1]
+        if len(chain) > 2:
+            add("redirect-chain", "high", r, " -> ".join(chain), f"{len(chain) - 1} hops; each hop costs a round trip "
+                "and crawl budget (keep to 1)", f"{r['source']},{status},{target}")
+        if insecure:
+            add("https-to-http", "high", r, f"{r['source']} -> {chain[-1]}", "redirects a secure URL to http://",
+                f"{r['source']},{status},{target}")
+        if r["status"] in (302, 303, 307):
+            add("temporary-redirect", "medium", r, f"{r['source']},{r['status']},{r['target']}",
+                f"{r['status']} is temporary: search engines keep the old URL indexed",
+                f"{r['source']},{status},{target}  (if the move is permanent)")
+        path = urlparse(target).path
+        if path != path.lower():
+            add("uppercase-target", "low", r, target, "mixed-case path creates duplicate URLs on case-sensitive servers",
+                f"{r['source']},{status},{target.replace(path, path.lower())}  (if the lowercase URL serves the page)")
+        fixed[r["line"]] = (r["source"], status, target)
+    order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+    F.sort(key=lambda f: (order[f["severity"]], f["line"]))
+    corrected = ["source,status,target"] + [
+        ",".join(str(x) for x in fixed.get(r["line"], (r["source"], r["status"], r["target"]))) for r in rows]
+    return F, corrected
+
+
+# ----------------------------------------------------------------- live and pattern checks
 
 def normalize_url(url):
-    """Ensure URL has a scheme."""
-    if not url.startswith(('http://', 'https://')):
-        url = 'https://' + url
-    return url.rstrip('/')
+    return url if url.startswith(("http://", "https://")) else "https://" + url
 
 
-def simulate_redirect_check(url, max_hops=10):
-    """
-    Check a URL for redirect chains.
-
-    Uses urllib to follow redirects manually, recording each hop.
-    Falls back to simulation if network is unavailable.
-    """
-    url = normalize_url(url)
-    chain = []
-    visited = set()
-    current_url = url
-    issues = []
-
-    if HAS_URLLIB:
-        for hop in range(max_hops + 1):
-            if current_url in visited:
-                issues.append({
-                    "type": "redirect_loop",
-                    "severity": "Critical",
-                    "detail": f"Redirect loop detected at {current_url}",
-                })
-                break
-            visited.add(current_url)
-
-            try:
-                req = Request(current_url, method='HEAD')
-                req.add_header('User-Agent', 'SEO-Audit-Bot/1.0')
-
-                import http.client
-                # Use lower-level to avoid auto-redirect
-                parsed = urlparse(current_url)
-                if parsed.scheme == 'https':
-                    import ssl
-                    ctx = ssl.create_default_context()
-                    conn = http.client.HTTPSConnection(parsed.netloc, timeout=10, context=ctx)
-                else:
-                    conn = http.client.HTTPConnection(parsed.netloc, timeout=10)
-
-                path = parsed.path or '/'
-                if parsed.query:
-                    path += '?' + parsed.query
-
-                conn.request('HEAD', path, headers={'User-Agent': 'SEO-Audit-Bot/1.0'})
-                resp = conn.getresponse()
-                status = resp.status
-
-                chain.append({
-                    "hop": hop + 1,
-                    "url": current_url,
-                    "status": status,
-                })
-
-                if status in (301, 302, 303, 307, 308):
-                    location = resp.getheader('Location', '')
-                    if location:
-                        # Handle relative redirects
-                        next_url = urljoin(current_url, location)
-
-                        # Check for HTTP to HTTPS or vice versa
-                        if urlparse(current_url).scheme != urlparse(next_url).scheme:
-                            issues.append({
-                                "type": "scheme_change",
-                                "severity": "Medium",
-                                "detail": f"Scheme change: {urlparse(current_url).scheme} -> {urlparse(next_url).scheme} at hop {hop + 1}",
-                            })
-
-                        # Flag 302 that should be 301
-                        if status == 302:
-                            issues.append({
-                                "type": "temporary_redirect",
-                                "severity": "High",
-                                "detail": f"302 temporary redirect at hop {hop + 1} — should this be 301 permanent?",
-                            })
-
-                        current_url = next_url
-                    else:
-                        issues.append({
-                            "type": "missing_location",
-                            "severity": "Critical",
-                            "detail": f"Redirect status {status} but no Location header at hop {hop + 1}",
-                        })
-                        break
-                else:
-                    # Final destination reached
-                    break
-
-                conn.close()
-
-            except Exception as e:
-                chain.append({
-                    "hop": hop + 1,
-                    "url": current_url,
-                    "status": "error",
-                    "error": str(e),
-                })
-                issues.append({
-                    "type": "connection_error",
-                    "severity": "Critical",
-                    "detail": f"Connection error at hop {hop + 1}: {str(e)}",
-                })
-                break
-    else:
-        # Simulation mode when no network available
-        chain.append({
-            "hop": 1,
-            "url": current_url,
-            "status": "simulated",
-            "note": "Network check unavailable — install urllib for live checks",
-        })
-
-    # Analyze chain
-    hop_count = len(chain)
-    if hop_count > 3:
-        issues.append({
-            "type": "long_chain",
-            "severity": "High",
-            "detail": f"Redirect chain has {hop_count} hops — should be 2 or fewer",
-        })
-
-    final_url = chain[-1]["url"] if chain else url
-    final_status = chain[-1].get("status", "unknown") if chain else "unknown"
-
-    return {
-        "original_url": url,
-        "final_url": final_url,
-        "final_status": final_status,
-        "total_hops": max(hop_count - 1, 0),
-        "chain": chain,
-        "issues": issues,
-        "passed": len(issues) == 0,
-    }
+def pattern_issues(url):
+    out = []
+    p = urlparse(url)
+    if p.scheme == "http":
+        out.append({"rule": "no-https", "severity": "high", "quote": url, "problem": "URL uses http://",
+                    "fix": "https://" + url.split("://", 1)[1]})
+    if p.path != p.path.lower():
+        out.append({"rule": "uppercase-path", "severity": "medium", "quote": url,
+                    "problem": "mixed-case path creates duplicate URLs on case-sensitive servers",
+                    "fix": urlunparse(p._replace(path=p.path.lower())) + "  (301 the mixed-case URL to it)"})
+    if p.query:
+        out.append({"rule": "url-parameters", "severity": "low", "quote": url,
+                    "problem": f"query string '{p.query}' can create duplicate URLs",
+                    "fix": f'<link rel="canonical" href="{urlunparse(p._replace(query="", fragment=""))}"> on the page'})
+    return out
 
 
-def check_url_patterns(url):
-    """Check URL for common SEO issues without making requests."""
-    issues = []
-    parsed = urlparse(url)
+def live_check(url, max_hops):
+    import http.client
+    import ssl
+    chain, issues, cur, seen = [], [], url, set()
+    for hop in range(max_hops + 1):
+        if cur in seen:
+            issues.append({"rule": "redirect-loop", "severity": "critical", "quote": " -> ".join(c["url"] for c in chain),
+                           "problem": "redirect loop", "fix": f"{url} -> [live URL] in one 301"})
+            break
+        seen.add(cur)
+        p = urlparse(cur)
+        try:
+            conn = (http.client.HTTPSConnection(p.netloc, timeout=10, context=ssl.create_default_context())
+                    if p.scheme == "https" else http.client.HTTPConnection(p.netloc, timeout=10))
+            conn.request("HEAD", (p.path or "/") + (f"?{p.query}" if p.query else ""),
+                         headers={"User-Agent": "seo-audit-redirect-checker"})
+            resp = conn.getresponse()
+            status, loc = resp.status, resp.getheader("Location", "")
+            conn.close()
+        except Exception as exc:  # network adapter: report, do not crash
+            chain.append({"url": cur, "status": "error"})
+            return chain, issues, str(exc)
+        chain.append({"url": cur, "status": status})
+        if status in REDIRECT and loc:
+            nxt = urljoin(cur, loc)
+            if status in (302, 307):
+                issues.append({"rule": "temporary-redirect", "severity": "medium", "quote": f"{cur} ({status})",
+                               "problem": "temporary redirect", "fix": f"301 {cur} -> {nxt} (if permanent)"})
+            cur = nxt
+        else:
+            break
+    if len(chain) > 2:
+        issues.append({"rule": "redirect-chain", "severity": "high", "quote": " -> ".join(c["url"] for c in chain),
+                       "problem": f"{len(chain) - 1} hops", "fix": f"301 {url} -> {chain[-1]['url']} directly"})
+    if chain and isinstance(chain[-1]["status"], int) and chain[-1]["status"] >= 400:
+        issues.append({"rule": "redirect-to-dead", "severity": "high", "quote": chain[-1]["url"],
+                       "problem": f"ends on {chain[-1]['status']}", "fix": f"301 {url} -> [live replacement]"})
+    return chain, issues, None
 
-    # Check for HTTP (should be HTTPS)
-    if parsed.scheme == 'http':
-        issues.append({
-            "type": "no_https",
-            "severity": "High",
-            "detail": "URL uses HTTP instead of HTTPS",
-        })
 
-    # Check for trailing slash inconsistency
-    if parsed.path and parsed.path != '/' and not parsed.path.endswith('/'):
-        issues.append({
-            "type": "trailing_slash",
-            "severity": "Low",
-            "detail": "No trailing slash — verify consistency with canonical URL",
-        })
+# ----------------------------------------------------------------- CLI
 
-    # Check for URL parameters
-    if parsed.query:
-        issues.append({
-            "type": "url_parameters",
-            "severity": "Medium",
-            "detail": f"URL contains parameters: {parsed.query} — verify canonical handling",
-        })
+def emit(report, fmt):
+    if fmt == "json":
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return
+    L = [report["verdict"], report["read"]]
+    for i, f in enumerate(report["findings"], 1):
+        L.append(f"{i}. [{f['severity']}] {f['rule']}" + (f" (row {f['line']})" if f.get("line") else ""))
+        L.append(f"   Found:  {f['quote']}")
+        L.append(f"   Why:    {f['problem']}")
+        L.append(f"   Fix:    {f['fix']}")
+    for b in report.get("unparsed", []):
+        L.append(f"   unparsed row {b['line']}: {b['row']} ({b['why']})")
+    if report.get("corrected_map") and report["findings"]:
+        L += ["", "Corrected map (paste back)"] + report["corrected_map"]
+    if report.get("next_actions"):
+        L += ["", "Next actions"] + [f"{i}. {a}" for i, a in enumerate(report["next_actions"], 1)]
+    print("\n".join(L))
 
-    # Check for uppercase in path
-    if parsed.path != parsed.path.lower():
-        issues.append({
-            "type": "uppercase_url",
-            "severity": "Medium",
-            "detail": "URL path contains uppercase characters — may cause duplicate content",
-        })
 
-    # Check path depth
-    depth = len([s for s in parsed.path.split('/') if s])
-    if depth > 4:
-        issues.append({
-            "type": "deep_url",
-            "severity": "Medium",
-            "detail": f"URL depth is {depth} levels — consider flattening for crawl efficiency",
-        })
-
-    return issues
+def next_actions(F):
+    seen, out = set(), []
+    for f in F:
+        if f["rule"] not in seen and len(out) < 3:
+            seen.add(f["rule"])
+            n = sum(1 for g in F if g["rule"] == f["rule"])
+            out.append(f"Fix {n} {f['rule']} row(s), e.g. {f['fix']}")
+    return out
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Check URLs for redirect chains and SEO issues"
-    )
-    group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--url", help="Single URL to check")
-    group.add_argument("--file", help="File with one URL per line")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
-    parser.add_argument(
-        "--max-hops", type=int, default=10,
-        help="Maximum redirect hops to follow (default: 10)"
-    )
-    parser.add_argument(
-        "--patterns-only", action="store_true",
-        help="Only check URL patterns without making network requests"
-    )
-    args = parser.parse_args()
+    ap = argparse.ArgumentParser(description="Find redirect chains, loops and temporary redirects (offline map or live).")
+    src = ap.add_mutually_exclusive_group(required=True)
+    src.add_argument("--map", help="CSV redirect map: source,status,target (offline)")
+    src.add_argument("--url", help="Single URL to check live (network)")
+    src.add_argument("--file", help="Text file, one URL per line, to check live (network)")
+    ap.add_argument("--patterns-only", action="store_true", help="With --url/--file: check URL strings only, no network")
+    ap.add_argument("--max-hops", type=int, default=10, help="Live mode: hops to follow (default 10)")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="Alias for --format json")
+    args = ap.parse_args()
+    fmt = "json" if args.json else args.format
 
-    urls = []
-    if args.url:
-        urls = [args.url]
-    else:
-        filepath = Path(args.file)
-        if not filepath.exists():
-            print(f"Error: File not found: {filepath}", file=sys.stderr)
-            sys.exit(1)
-        urls = [line.strip() for line in filepath.read_text().splitlines() if line.strip()]
+    if args.map:
+        try:
+            text = Path(args.map).read_text(encoding="utf-8-sig", errors="replace")
+        except OSError as exc:
+            print(f"BLOCKED: cannot read {args.map}: {exc.strerror}", file=sys.stderr)
+            return 2
+        rows, bad = read_map(text)
+        if not rows:
+            print(f"BLOCKED: {args.map} has no source,status,target rows ({len(bad)} unparsable)", file=sys.stderr)
+            return 2
+        F, corrected = analyse_map(rows)
+        n_redirects = sum(1 for r in rows if r["status"] in REDIRECT)
+        report = {"verdict": "PASS" if not F else f"FIX {len(F)} issue{'s' if len(F) != 1 else ''}",
+                  "read": f"Read {args.map}: {len(rows)} rows ({n_redirects} redirects), {len(bad)} unparsable",
+                  "findings": F, "unparsed": [{"line": n, "row": r_, "why": w} for n, r_, w in bad],
+                  "corrected_map": corrected, "next_actions": next_actions(F)}
+        emit(report, fmt)
+        return 1 if F else 0
 
-    results = []
-    for url in urls:
-        if args.patterns_only:
-            pattern_issues = check_url_patterns(normalize_url(url))
-            results.append({
-                "url": url,
-                "pattern_issues": pattern_issues,
-                "passed": len(pattern_issues) == 0,
-            })
-        else:
-            result = simulate_redirect_check(url, args.max_hops)
-            result["pattern_issues"] = check_url_patterns(normalize_url(url))
-            results.append(result)
-
-    if args.json:
-        print(json.dumps({"urls_checked": len(results), "results": results}, indent=2))
-    else:
-        print(f"\n{'='*60}")
-        print(f"  REDIRECT CHECK — {len(results)} URL(s)")
-        print(f"{'='*60}")
-
-        for r in results:
-            url = r.get("original_url", r.get("url", ""))
-            print(f"\n  URL: {url}")
-
-            if "chain" in r:
-                print(f"  Final URL: {r['final_url']}")
-                print(f"  Total hops: {r['total_hops']}")
-                print(f"  Final status: {r['final_status']}")
-
-                if r["chain"]:
-                    print(f"  Chain:")
-                    for hop in r["chain"]:
-                        print(f"    Hop {hop['hop']}: [{hop['status']}] {hop['url']}")
-
-            all_issues = r.get("issues", []) + r.get("pattern_issues", [])
-            if all_issues:
-                print(f"  Issues ({len(all_issues)}):")
-                for issue in all_issues:
-                    print(f"    [{issue['severity']}] {issue['type']}: {issue['detail']}")
-            else:
-                print(f"  Status: PASSED — no issues found")
-
-        passed = sum(1 for r in results if r.get("passed", False))
-        print(f"\n  Summary: {passed}/{len(results)} URLs passed")
-        print()
+    urls = [args.url] if args.url else []
+    if args.file:
+        try:
+            urls = [u.strip() for u in Path(args.file).read_text(encoding="utf-8").splitlines()
+                    if u.strip() and not u.startswith("#")]
+        except OSError as exc:
+            print(f"BLOCKED: cannot read {args.file}: {exc.strerror}", file=sys.stderr)
+            return 2
+    urls = [normalize_url(u) for u in urls if urlparse(normalize_url(u)).netloc]
+    if not urls:
+        print("BLOCKED: no URLs to check", file=sys.stderr)
+        return 2
+    F, errors, chains = [], [], {}
+    for u in urls:
+        F += pattern_issues(u)
+        if not args.patterns_only:
+            chain, issues, err = live_check(u, args.max_hops)
+            chains[u] = chain
+            F += issues
+            if err:
+                errors.append(f"{u}: {err}")
+    if not args.patterns_only and len(errors) == len(urls):
+        print(f"BLOCKED: no URL could be reached ({errors[0]})", file=sys.stderr)
+        return 2
+    report = {"verdict": "PASS" if not F else f"FIX {len(F)} issue{'s' if len(F) != 1 else ''}",
+              "read": f"Checked {len(urls)} URL(s)" + (" (patterns only, no network)" if args.patterns_only
+                                                       else f", {len(errors)} unreachable"),
+              "findings": F, "chains": chains, "unreachable": errors, "next_actions": next_actions(F)}
+    emit(report, fmt)
+    return 1 if F else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

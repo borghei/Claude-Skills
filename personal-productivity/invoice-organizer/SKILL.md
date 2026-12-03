@@ -2,7 +2,9 @@
 name: invoice-organizer
 description: >
   Categorize invoices and receipts by vendor, expense, and tax bucket, detect
-  duplicates, and produce a tax-ready monthly summary. Use during bookkeeping,
+  duplicates, and produce a tax-ready monthly summary. Use when you have a CSV
+  export of receipts (date, vendor, amount) and need totals, a list of
+  uncategorized vendors, or suspected double-entered charges during bookkeeping,
   tax prep, or expense reimbursement.
 license: MIT + Commons Clause
 metadata:
@@ -60,12 +62,12 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Quick Start
 
-### Categorize 200 Receipts in 1 Minute
+### Categorize a Receipt CSV
 
 1. Export receipts from your bank or expense tool as a CSV with columns: `date,vendor,description,amount`, all in one currency (convert any foreign-currency rows first)
 2. Run:
    ```bash
-   python scripts/invoice_categorizer.py receipts.csv
+   python3 scripts/invoice_categorizer.py receipts.csv
    ```
 3. Review the categorized output and override anything wrong via the rules file
 4. Export the monthly summary for handoff to your accountant
@@ -76,11 +78,11 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ### Workflow 1: Monthly Bookkeeping
 
-**Goal:** Convert a month of unstructured receipts into a categorized, tax-ready summary in under 10 minutes.
+**Goal:** Convert a month of unstructured receipts into a categorized, tax-ready summary.
 
 **Steps:**
 1. Export receipts as CSV from your bank, card, or expense tool
-2. Run: `python scripts/invoice_categorizer.py receipts.csv`
+2. Run: `python3 scripts/invoice_categorizer.py receipts.csv`
 3. Review the **uncategorized** bucket — these need rules added or manual override
 4. Add rules to `assets/category_rules.json` for any recurring vendors
 5. Re-run; uncategorized count should drop each month as the rules file grows
@@ -88,21 +90,19 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 **Expected Output:** Categorized expense list + monthly totals by category + duplicate-suspect list.
 
-**Time Estimate:** 10 minutes/month after initial rules are seeded.
 
 ### Workflow 2: Duplicate Detection
 
 **Goal:** Catch double-entered receipts before they reach the books.
 
 **Steps:**
-1. Run: `python scripts/invoice_categorizer.py receipts.csv --json`
+1. Run: `python3 scripts/invoice_categorizer.py receipts.csv --format json`
 2. Inspect the `duplicates_suspected` list
 3. Confirm whether each is a true duplicate (same charge entered twice) or a coincidence (same amount on different days at different vendors)
 4. Remove confirmed duplicates from the source CSV; re-run
 
 **Expected Output:** Cleaned CSV with no duplicate rows.
 
-**Time Estimate:** 2-3 minutes per month.
 
 ### Workflow 3: Vendor Spend Review
 
@@ -111,12 +111,11 @@ Ask about the two or three inputs that matter most for this request, not the who
 **Steps:**
 1. Run categorizer for the last 3-6 months separately
 2. Compare per-vendor totals month-over-month
-3. Flag any vendor where total grew > 25% with no obvious business reason
+3. Flag any vendor whose total grew sharply (pick your own threshold, e.g. 25%) with no obvious business reason
 4. Either renegotiate, switch, or accept; revisit quarterly
 
 **Expected Output:** Vendor-spend trend list with flagged growth.
 
-**Time Estimate:** 15 minutes per quarter.
 
 ---
 
@@ -133,17 +132,45 @@ Reads a CSV of receipts/invoices and:
 
 ```bash
 # Human-readable summary
-python scripts/invoice_categorizer.py receipts.csv
+python3 scripts/invoice_categorizer.py receipts.csv
 
-# JSON for programmatic use
-python scripts/invoice_categorizer.py receipts.csv --json
+# JSON for programmatic use (--json still works as an alias)
+python3 scripts/invoice_categorizer.py receipts.csv --format json
 
 # Use a custom rules file
-python scripts/invoice_categorizer.py receipts.csv --rules my-rules.json
+python3 scripts/invoice_categorizer.py receipts.csv --rules my-rules.json
 ```
 
-**Expected CSV columns:** `date, vendor, description, amount`. Amounts are treated as one currency. A `currency` column is allowed but ignored: it is not read, shown in the output, or used to convert.
-**Date formats accepted:** `YYYY-MM-DD`, `MM/DD/YYYY`, `DD/MM/YYYY`
+**Expected CSV columns:** `date`, `vendor`, `amount` are required; `description` is optional but improves matching. Amounts are treated as one currency. A `currency` column is allowed but ignored: it is not read, shown in the output, or used to convert.
+**Date formats accepted:** `YYYY-MM-DD`, `MM/DD/YYYY`, `DD/MM/YYYY` (slash dates are tried month-first; the tool notes how many are ambiguous, so prefer `YYYY-MM-DD`). Amounts may carry currency symbols, thousands separators, a leading/trailing minus or parentheses for negatives. Cells that cannot be read are reported with their row number and never counted as 0. An unreadable amount excludes the row from every total. An unreadable date alone does not: the row stays in the category and vendor totals and is left out only of 'By month', so the monthly total can be lower than the category total.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `PASS`: every row has a valid date and amount, is categorized, and no duplicates are suspected |
+| 1 | `FIX n issues`: uncategorized rows, suspected duplicates, or unreadable amounts/dates |
+| 2 | `BLOCKED`: file missing, empty, not UTF-8 text, missing a required column, or a bad rules file |
+
+### Example (real output, flawed sample)
+
+```bash
+python3 scripts/invoice_categorizer.py assets/flawed_receipts.csv
+```
+
+```
+Read 5 rows; 3 had a valid date and amount.
+...
+Uncategorized (1):
+  row 4: 'Zorbo Holdings' 150.00  -> Add to your rules file: {"category": "<category>", "tax_bucket": "<bucket>", "match": ["zorbo holdings"]}
+
+Suspected duplicates (1, same vendor and amount within 3 days; heuristic):
+  github 48.00  2026-10-02 / 2026-10-03 -> Rows 2 and 3 look like one charge; delete one row if it was entered twice.
+
+FIX 4 issues
+```
+
+Samples: `assets/sample_receipts.csv` (exit 0), `assets/flawed_receipts.csv` (exit 1), `assets/malformed_receipts.csv` (exit 2).
 
 ---
 
@@ -163,7 +190,7 @@ python scripts/invoice_categorizer.py receipts.csv --rules my-rules.json
 ## Best Practices
 
 - **Categorize monthly, not annually.** Annual catch-up bookkeeping always misses receipts and produces guess-categorization.
-- **Grow the rules file over time.** First month: 30% uncategorized. Sixth month: < 5%. The compounding return on rule-writing is high.
+- **Grow the rules file over time.** Uncategorized rows should shrink each month as rules accumulate. The compounding return on rule-writing is high.
 - **Keep evidence.** Categorization is bookkeeping; receipts (PDFs, photos) are tax evidence. Store separately from this script's output.
 - **Don't trust auto-categorization for tax filing.** Use it for prep; have a human (you or your accountant) sign off before filing.
 - **Currency consistency.** The script sums every amount as if it were one currency. If you have multi-currency receipts, convert them at the month-end FX rate before the run; it does not handle FX.

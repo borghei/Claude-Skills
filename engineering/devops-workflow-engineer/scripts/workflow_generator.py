@@ -16,6 +16,7 @@ Usage:
 
 import argparse
 import json
+import re
 import sys
 import textwrap
 from datetime import datetime, timezone
@@ -745,7 +746,19 @@ def main():
 
     args = parser.parse_args()
     global BRANCHES, SKIP_TESTS
-    BRANCHES = [b.strip() for b in args.branches.split(",") if b.strip()]
+    if args.test_framework is not None and not args.test_framework.strip():
+        print("Error: --test-framework is empty; give a framework name or omit the flag.", file=sys.stderr)
+        sys.exit(2)
+    raw_branches = [b.strip() for b in args.branches.split(",")]
+    if any(not b for b in raw_branches):
+        print(f"Error: invalid --branches {args.branches!r}; empty entry (check for ',,' or a trailing comma).", file=sys.stderr)
+        sys.exit(2)
+    BRANCHES = raw_branches
+    bad = [b for b in BRANCHES if not re.fullmatch(r"[A-Za-z0-9._/*-]+", b)]
+    if not BRANCHES or bad:
+        print(f"Error: invalid --branches {args.branches!r}; give comma-separated branch names "
+              "(letters, digits, . _ / * -), e.g. main,release/*", file=sys.stderr)
+        sys.exit(2)
     SKIP_TESTS = args.no_tests
 
     # Validate language requirement

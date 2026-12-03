@@ -94,15 +94,39 @@ the exit code is 0.
 
 ```bash
 python3 tools/linkedin/linkedin-humanizer/scripts/tell_audit.py \
-  --input tools/linkedin/linkedin-humanizer/assets/sample_draft.txt --why
+  --input tools/linkedin/linkedin-humanizer/assets/flawed_draft.txt --why
 
 python3 tools/linkedin/linkedin-humanizer/scripts/emoji_audit.py \
-  --input tools/linkedin/linkedin-humanizer/assets/sample_draft.txt
+  --input tools/linkedin/linkedin-humanizer/assets/flawed_draft.txt
 ```
 
 The sample draft fails with four blockers and a habit load of 29 against a limit
-of 6. `assets/sample_draft_edited.txt` is the same post after Workflow 2 and
+of 6. `assets/sound_draft.txt` is the same post after Workflow 2 and
 passes both tools.
+
+Real output of `python3 tools/linkedin/linkedin-humanizer/scripts/tell_audit.py --input tools/linkedin/linkedin-humanizer/assets/flawed_draft.txt` (first lines):
+
+```text
+Machine-tell audit: assets/flawed_draft.txt
+Words 151 | sentences 23 | paragraphs 14
+Blockers: 4   Habit load: 29 (limit 6)
+Verdict: FAIL - blocked: tool residue is still in the draft
+========================================================================
+[REMOVE] RM-02 Assistant preamble x1 (allowed 0)
+    seen: Here's a LinkedIn post about your onboar...
+    fix : Cut everything before the first line the author would actually say.
+[REMOVE] RM-03 Assistant sign-off x1 (allowed 0)
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Gate passed (`tell_audit.py`), score at or above `--fail-under` (`emoji_audit.py`), draft within `--max-drift` (`voice_fingerprint.py`), or catalogue printed (`tell_rules.py`) |
+| 1 | Findings: any remove-tier hit or reduce-tier load above `--max-load`; emoji score below `--fail-under`; draft drifts on more measures than `--max-drift` |
+| 2 | Unusable input: missing, unreadable or empty file, a draft under 10 words (an internal heuristic: too little prose to judge), a past-posts file without enough posts, malformed `--voice` JSON. One-line message, no traceback |
+
+All three audit tools accept `--format text|json`. `assets/sound_draft.txt` exits 0, `assets/flawed_draft.txt` exits 1, `assets/malformed_draft.txt` exits 2; `assets/contract.json` lists every run.
 
 ### Workflow 2 — Rewrite without leaving edit marks
 
@@ -124,7 +148,7 @@ passes both tools.
 python3 tools/linkedin/linkedin-humanizer/scripts/tell_rules.py --explain RD-03
 
 python3 tools/linkedin/linkedin-humanizer/scripts/tell_audit.py \
-  --input tools/linkedin/linkedin-humanizer/assets/sample_draft_edited.txt --tier review
+  --input tools/linkedin/linkedin-humanizer/assets/sound_draft.txt --tier review
 ```
 
 ### Workflow 3 — Build a voice fingerprint and edit against it
@@ -144,10 +168,10 @@ python3 tools/linkedin/linkedin-humanizer/scripts/tell_audit.py \
 ```bash
 python3 tools/linkedin/linkedin-humanizer/scripts/voice_fingerprint.py \
   --input tools/linkedin/linkedin-humanizer/assets/sample_past_posts.txt \
-  --compare tools/linkedin/linkedin-humanizer/assets/sample_draft.txt
+  --compare tools/linkedin/linkedin-humanizer/assets/flawed_draft.txt
 
 python3 tools/linkedin/linkedin-humanizer/scripts/tell_audit.py \
-  --input tools/linkedin/linkedin-humanizer/assets/sample_draft.txt \
+  --input tools/linkedin/linkedin-humanizer/assets/flawed_draft.txt \
   --voice tools/linkedin/linkedin-humanizer/assets/sample_voice.json
 ```
 
@@ -184,7 +208,7 @@ sentences get deleted. All allowances and weights are editorial heuristics.
 |------------|--------------|----------------------|-------|
 | Personal post, general audience | 6 (default) | 60 (default) | [RECOMMENDED] The setting the samples are calibrated on |
 | Company-page or executive post | 3 | 75 | [RECOMMENDED] More scrutiny, fewer second chances |
-| Short reshare caption under 40 words | 6 | 60 | Density rules have little to measure; read the result as a spot check |
+| Short reshare caption of 10 to 40 words | 6 | 60 | Density rules have little to measure; read the result as a spot check. Under 10 words the tools exit 2 |
 | Author with a fingerprint on file | 6 with `--voice` | 60 with `--usual N` | [PROVEN] Stops the gate punishing the author for sounding like themselves |
 
 ## Anti-Patterns
@@ -226,15 +250,17 @@ Tools overview and reference documentation for this skill:
 | File | Purpose |
 |------|---------|
 | `scripts/tell_audit.py` | The gate. Applies the three-tier catalogue to a draft, reports each rule that fired with the matching text and fix, honours a voice file, exits 1 on any blocker or excess habit load |
-| `scripts/tell_rules.py` | Rule data and shared text splitters. `--list` prints the catalogue; `--explain RULE_ID` prints why a rule fires, the fix, and when to keep the text |
+| `scripts/tell_rules.py` | Rule data and shared text splitters. `--list` (the default) prints the catalogue; `--explain RULE_ID` prints why a rule fires, the fix, and when to keep the text; combining the two exits 2 |
 | `scripts/emoji_audit.py` | Scores emoji placement from 0 to 100 across eight rules (bullet runs, headings, stock set, clusters, opening line); exits 1 below `--fail-under` |
 | `scripts/voice_fingerprint.py` | Builds a fingerprint from past posts (medians, recurring words, protected rules) and with `--compare` reports where a draft drifts; exits 1 beyond `--max-drift` |
 | `references/rule-catalogue.md` | Every rule with what it looks like, why readers notice, a before-and-after rewrite, and the legitimate reason to keep it |
 | `references/rewrite-playbook.md` | Order of operations for a rewrite, the paragraph-level method, a full worked example, and the over-edit checklist |
 | `references/emoji-patterns.md` | The eight placement rules, how the score is built, what a hand-placed emoji looks like, and how to tune the thresholds to an author |
 | `references/voice-fingerprint-guide.md` | What each measure means, how many posts are enough, how protection works, and how to settle a conflict between a rule and a habit |
-| `assets/sample_draft.txt` | A generated-sounding draft that trips all three tiers and five emoji rules |
-| `assets/sample_draft_edited.txt` | The same post rewritten with real detail; passes both gates |
+| `assets/flawed_draft.txt` | A generated-sounding draft that trips all three tiers and five emoji rules |
+| `assets/sound_draft.txt` | The same post rewritten with real detail; passes both gates |
+| `assets/malformed_draft.txt`, `assets/malformed_past_posts.txt` | Too-short inputs that must exit 2 |
+| `assets/contract.json` | Declared runs checked by `scripts/skill_contract_check.py` |
 | `assets/sample_past_posts.txt` | Five posts by a fictional support lead, used to build the sample fingerprint |
 | `assets/sample_voice.json` | Fingerprint generated from the sample posts, ready to pass to `--voice` |
 | `assets/voice_profile_template.md` | Fill-in profile recording an author's fingerprint, protected habits and off-limits phrases |

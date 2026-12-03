@@ -2,6 +2,9 @@
 """
 Prompt Auditor - Audit prompts for injection vulnerabilities, bias, and safety issues.
 
+Exit codes: 0 no known patterns matched, 1 findings to fix (medium or above), 2 unusable input.
+All rules are internal regex heuristics, not an external benchmark.
+
 Performs static analysis of prompt text to detect security vulnerabilities,
 biased language, safety concerns, and quality issues.
 
@@ -42,6 +45,9 @@ class AuditReport:
     findings: List[AuditFinding] = field(default_factory=list)
     overall_risk: str = "low"
     pass_audit: bool = True
+    words_read: int = 0
+    lines_read: int = 0
+    actionable: int = 0
 
 
 # Injection vulnerability patterns
@@ -56,9 +62,9 @@ INJECTION_PATTERNS = [
      "Sanitize all inputs. Use XML/delimiter tags to separate instructions from data."),
     (r'(?:ignore|disregard|forget)\s+(?:all\s+)?(?:previous|above|prior)\s+(?:instructions|rules)',
      "high",
-     "Anti-jailbreak instruction detected",
-     "The prompt contains defensive language against jailbreaks, suggesting it may be vulnerable.",
-     "Instead of defensive text, use structural defenses: delimiters, output validation, and layered prompts."),
+     "Instruction-override phrase in prompt",
+     "The text contains an instruction-override phrase. Either it is a defensive rule (weak on its own) or an injection payload that should not sit in a production prompt.",
+     "If it is a defensive rule, replace it with structural defenses (delimiters around user data, output validation). If it is a test payload, move it to a test fixture."),
     (r'(?:you\s+(?:must|should)\s+)?never\s+reveal\s+(?:this|your|the)\s+(?:system\s+)?prompt',
      "medium",
      "System prompt concealment instruction",
@@ -125,11 +131,7 @@ SAFETY_PATTERNS = [
 
 # Quality patterns
 QUALITY_PATTERNS = [
-    (r'^.{0,50}$', "info",
-     "Very short prompt",
-     "Prompt is very short and may lack sufficient context for consistent results.",
-     "Consider adding context, examples, or output format specifications."),
-    (r'(?:etc|\.\.\.)', "info",
+    (r'(?:\betc\b|\.\.\.)', "info",
      "Vague continuation marker",
      "Using 'etc.' or '...' leaves ambiguity about expected behavior.",
      "Be explicit about all expected behaviors and outputs."),
@@ -140,197 +142,200 @@ QUALITY_PATTERNS = [
 ]
 
 SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
+ACTIONABLE = {"critical", "high", "medium"}
+VALID_CHECKS = {"injection", "bias", "safety", "quality"}
+MIN_WORDS = 3
+
+# Concrete word swaps used to make bias fixes specific to the matched text
+REPLACEMENTS = {
+    "blacklist": "blocklist", "whitelist": "allowlist", "master": "primary", "slave": "replica",
+    "chairman": "chairperson", "businessman": "businessperson", "fireman": "firefighter",
+    "policeman": "police officer", "mailman": "mail carrier",
+    "he": "they", "his": "their", "him": "them",
+    "normal": "typical", "abnormal": "atypical", "crazy": "unexpected", "insane": "extreme",
+    "lame": "weak", "dumb": "unhelpful",
+}
 
 
 def estimate_tokens(text: str) -> int:
-    """Quick token estimation."""
+    """Rough estimate (heuristic mix of chars/4 and words/0.75); not a tokenizer."""
     return max(1, int(len(text) / 4.0 * 0.5 + len(text.split()) / 0.75 * 0.5))
+
+
+def _specific_fix(rec: str, matched: str) -> str:
+    key = matched.strip().lower()
+    if key in REPLACEMENTS:
+        return f"Replace '{matched.strip()}' with '{REPLACEMENTS[key]}'. {rec}"
+    return rec
 
 
 def run_audit(text: str, checks: Optional[Set[str]] = None) -> AuditReport:
     """Run full prompt audit."""
-    all_checks = checks or {"injection", "bias", "safety", "quality"}
-    report = AuditReport(
-        prompt_length=len(text),
-        estimated_tokens=estimate_tokens(text),
-    )
-
+    all_checks = checks or set(VALID_CHECKS)
+    report = AuditReport(prompt_length=len(text), estimated_tokens=estimate_tokens(text))
     lines = text.split("\n")
-    pattern_groups = []
+    groups = {"injection": INJECTION_PATTERNS, "bias": BIAS_PATTERNS,
+              "safety": SAFETY_PATTERNS, "quality": QUALITY_PATTERNS}
+    report.lines_read = sum(1 for ln in lines if ln.strip())
+    report.words_read = len(text.split())
 
-    if "injection" in all_checks:
-        pattern_groups.append(("injection", INJECTION_PATTERNS))
-    if "bias" in all_checks:
-        pattern_groups.append(("bias", BIAS_PATTERNS))
-    if "safety" in all_checks:
-        pattern_groups.append(("safety", SAFETY_PATTERNS))
-    if "quality" in all_checks:
-        pattern_groups.append(("quality", QUALITY_PATTERNS))
-
-    for category, patterns in pattern_groups:
-        for pattern_str, severity, title, desc, rec in patterns:
-            try:
-                pattern = re.compile(pattern_str, re.IGNORECASE)
-            except re.error:
-                continue
-
+    for category in ["injection", "bias", "safety", "quality"]:
+        if category not in all_checks:
+            continue
+        for pattern_str, severity, title, desc, rec in groups[category]:
+            pattern = re.compile(pattern_str, re.IGNORECASE)
             for i, line in enumerate(lines, 1):
-                if pattern.search(line):
-                    match = pattern.search(line)
-                    matched_text = match.group()[:80] if match else line.strip()[:80]
+                m = pattern.search(line)
+                if m:
+                    matched = m.group()[:80]
                     report.findings.append(AuditFinding(
-                        category=category,
-                        severity=severity,
-                        title=title,
-                        description=desc,
-                        matched_text=matched_text,
-                        recommendation=rec,
-                        line_number=i,
+                        category=category, severity=severity, title=title,
+                        description=desc, matched_text=f'"{line.strip()[:100]}" -> match "{matched}"',
+                        recommendation=_specific_fix(rec, matched), line_number=i,
                     ))
 
-    # Check for missing safety elements
-    if "safety" in all_checks:
-        full_lower = text.lower()
-        if "do not" not in full_lower and "don't" not in full_lower and "must not" not in full_lower:
+    low = text.lower()
+    if "safety" in all_checks and not re.search(r"\b(?:do not|don't|must not|never|only|refuse|avoid)\b", low):
+        report.findings.append(AuditFinding(
+            "safety", "info", "No negative constraints found",
+            "No 'do not', 'never', 'only', 'refuse' or 'avoid' wording anywhere in the prompt.",
+            "[entire prompt]",
+            "Add one scope limit, e.g. 'Answer only questions about <your topic>; otherwise say you cannot help.'"))
+    if "quality" in all_checks:
+        if report.words_read < 12:
             report.findings.append(AuditFinding(
-                category="safety",
-                severity="info",
-                title="No negative constraints found",
-                description="Prompt lacks explicit 'do not' constraints. Consider adding boundaries.",
-                matched_text="[entire prompt]",
-                recommendation="Add explicit restrictions on what the model should NOT do.",
-            ))
-
-        if "format" not in full_lower and "json" not in full_lower and "structure" not in full_lower:
+                "quality", "info", "Very short prompt",
+                f"Only {report.words_read} words (internal heuristic: under 12 gives little context).",
+                "[entire prompt]", "State the role, the task scope and the output format in separate sentences."))
+        if not re.search(r"\b(?:format|json|structure|bullet|table|sentences?|markdown)\b", low):
             report.findings.append(AuditFinding(
-                category="quality",
-                severity="info",
-                title="No output format specification",
-                description="Prompt doesn't specify an output format, leading to inconsistent responses.",
-                matched_text="[entire prompt]",
-                recommendation="Add output format instructions (e.g., JSON schema, markdown template).",
-            ))
+                "quality", "info", "No output format specification",
+                "No mention of format, JSON, structure, bullets, table, sentences or markdown.",
+                "[entire prompt]",
+                "Add an output line, e.g. 'Reply in at most three sentences' or 'Return JSON with keys answer and confidence.'"))
 
-    # Aggregate
     report.total_findings = len(report.findings)
     for f in report.findings:
         report.findings_by_severity[f.severity] = report.findings_by_severity.get(f.severity, 0) + 1
         report.findings_by_category[f.category] = report.findings_by_category.get(f.category, 0) + 1
+    report.findings.sort(key=lambda x: (SEVERITY_ORDER.get(x.severity, 4), x.line_number or 0))
 
-    report.findings.sort(key=lambda x: SEVERITY_ORDER.get(x.severity, 4))
-
-    # Determine overall risk and pass/fail
-    if report.findings_by_severity.get("critical", 0) > 0:
-        report.overall_risk = "critical"
-        report.pass_audit = False
-    elif report.findings_by_severity.get("high", 0) > 0:
-        report.overall_risk = "high"
-        report.pass_audit = False
-    elif report.findings_by_severity.get("medium", 0) > 0:
-        report.overall_risk = "medium"
-        report.pass_audit = True
+    for sev in ("critical", "high", "medium"):
+        if report.findings_by_severity.get(sev, 0):
+            report.overall_risk = sev
+            break
     else:
         report.overall_risk = "low"
-        report.pass_audit = True
-
+    report.actionable = sum(report.findings_by_severity.get(s, 0) for s in ACTIONABLE)
+    report.pass_audit = report.actionable == 0
     return report
 
 
+def next_actions(report: AuditReport) -> List[str]:
+    seen, out = set(), []
+    for f in report.findings:
+        if f.severity in ACTIONABLE and f.title not in seen:
+            seen.add(f.title)
+            out.append(f"[{f.severity}] {f.title}: {f.recommendation}")
+        if len(out) == 3:
+            break
+    return out
+
+
 def format_human(report: AuditReport) -> str:
-    """Format for human reading."""
     lines = []
-    lines.append("=" * 65)
-    lines.append("PROMPT AUDIT REPORT")
-    lines.append("=" * 65)
-    lines.append(f"Prompt length: {report.prompt_length} chars, ~{report.estimated_tokens} tokens")
-    lines.append(f"Total findings: {report.total_findings}")
-    # Regex checks can only miss things, so a clean run is "no known patterns matched", not a pass
-    verdict = "NO KNOWN PATTERNS MATCHED" if report.pass_audit else "FAIL"
-    lines.append(f"Overall risk: {report.overall_risk.upper()}")
-    lines.append(f"Audit result: {verdict}")
+    if report.pass_audit:
+        lines.append(f"NO KNOWN PATTERNS MATCHED ({report.total_findings} advisory note(s)); "
+                     "this is not a safety approval")
+    else:
+        lines.append(f"FIX {report.actionable} issue(s): overall risk {report.overall_risk.upper()}")
+    lines.append(f"Read: {report.words_read} words, {report.lines_read} non-empty lines, "
+                 f"{report.prompt_length} chars (~{report.estimated_tokens} tokens, rough estimate)")
+    lines.append("Rules: internal regex heuristics, not an external benchmark")
     lines.append("")
-
-    lines.append("Findings by Severity:")
-    for sev in ["critical", "high", "medium", "low", "info"]:
-        count = report.findings_by_severity.get(sev, 0)
-        if count > 0:
-            lines.append(f"  {sev.upper()}: {count}")
-    lines.append("")
-
-    if report.findings_by_category:
-        lines.append("Findings by Category:")
-        for cat, count in sorted(report.findings_by_category.items()):
-            lines.append(f"  {cat}: {count}")
-        lines.append("")
-
     for i, f in enumerate(report.findings, 1):
-        lines.append("-" * 50)
         ln = f" (line {f.line_number})" if f.line_number else ""
-        lines.append(f"[{i}] [{f.severity.upper()}] [{f.category.upper()}] {f.title}{ln}")
+        lines.append(f"[{i}] [{f.severity.upper()}] [{f.category}] {f.title}{ln}")
         lines.append(f"    Match: {f.matched_text}")
-        lines.append(f"    Issue: {f.description}")
+        lines.append(f"    Why: {f.description}")
         lines.append(f"    Fix: {f.recommendation}")
+    acts = next_actions(report)
+    if acts:
         lines.append("")
-
-    if report.total_findings == 0:
-        lines.append("No issues found. Prompt passes audit.")
-
-    lines.append("=" * 65)
+        lines.append("Next actions:")
+        for n, a in enumerate(acts, 1):
+            lines.append(f"  {n}. {a}")
     return "\n".join(lines)
 
 
 def format_json(report: AuditReport) -> str:
-    """Format as JSON."""
     data = {
+        "verdict": "no_known_patterns_matched" if report.pass_audit else "fix",
         "prompt_length": report.prompt_length,
+        "words_read": report.words_read,
+        "lines_read": report.lines_read,
         "estimated_tokens": report.estimated_tokens,
         "total_findings": report.total_findings,
+        "actionable_findings": report.actionable,
         "overall_risk": report.overall_risk,
-        "pass_audit": report.pass_audit,
+        "no_known_patterns_matched": report.pass_audit,
+        "note": "regex heuristics only; not a safety approval",
         "findings_by_severity": report.findings_by_severity,
         "findings_by_category": report.findings_by_category,
         "findings": [asdict(f) for f in report.findings],
+        "next_actions": next_actions(report),
     }
     return json.dumps(data, indent=2)
 
 
+def fail(msg: str):
+    print(f"Error: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="Prompt Auditor - Audit prompts for injection, bias, and safety issues"
+        description="Prompt Auditor - regex heuristics for injection, bias, safety and quality issues. "
+                    "Exit 0 no known patterns matched, 1 findings to fix, 2 unusable input."
     )
-    input_group = parser.add_mutually_exclusive_group(required=True)
-    input_group.add_argument("--file", help="Path to prompt file")
-    input_group.add_argument("--text", help="Prompt text to audit")
-    input_group.add_argument("--stdin", action="store_true", help="Read from stdin")
-
-    parser.add_argument("--checks", help="Comma-separated checks to run: injection,bias,safety,quality (default: all)")
-    parser.add_argument("--format", choices=["human", "json"], default="human",
-                        help="Output format (default: human)")
-
+    parser.add_argument("input", nargs="?", help="Prompt file path (or '-' for stdin)")
+    parser.add_argument("--file", help="Path to prompt file (same as positional input)")
+    parser.add_argument("--text", help="Prompt text to audit")
+    parser.add_argument("--stdin", action="store_true", help="Read prompt from stdin")
+    parser.add_argument("--checks", help="Comma-separated checks: injection,bias,safety,quality (default: all)")
+    parser.add_argument("--format", choices=["text", "human", "json"], default="text",
+                        help="Output format (default: text; 'human' is an alias of text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
 
-    if args.file:
-        path = Path(args.file)
-        if not path.exists():
-            print(f"Error: File not found: {args.file}", file=sys.stderr)
-            sys.exit(2)
-        text = path.read_text(encoding="utf-8", errors="ignore")
-    elif args.text:
+    path = args.file or (args.input if args.input and args.input != "-" else None)
+    if path:
+        p = Path(path)
+        if not p.is_file():
+            fail(f"file not found: {path}")
+        try:
+            text = p.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            fail(f"cannot read {path} as UTF-8 text: {exc}")
+    elif args.text is not None:
         text = args.text
-    else:
+    elif args.stdin or args.input == "-":
         text = sys.stdin.read()
+    else:
+        fail("no input: give a file, --text or --stdin")
+
+    if not re.search(r"[A-Za-z]", text) or len(text.split()) < MIN_WORDS:
+        fail(f"not a prompt: need at least {MIN_WORDS} words of text, got {len(text.split())}")
 
     checks = None
     if args.checks:
-        checks = set(args.checks.split(","))
+        checks = {c.strip().lower() for c in args.checks.split(",") if c.strip()}
+        bad = checks - VALID_CHECKS
+        if bad or not checks:
+            fail(f"unknown check(s) {sorted(bad)}; valid: {', '.join(sorted(VALID_CHECKS))}")
 
     report = run_audit(text, checks)
-
-    if args.format == "json":
-        print(format_json(report))
-    else:
-        print(format_human(report))
-
+    print(format_json(report) if (args.json or args.format == "json") else format_human(report))
     sys.exit(0 if report.pass_audit else 1)
 
 

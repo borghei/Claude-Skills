@@ -1,0 +1,6 @@
+[
+ {"name": "Viral loop", "impact": "huge", "effort": "high", "budget": "high"},
+ {"name": "Billboard", "impact": "medium", "effort": "high"},
+ {"impact": "low", "effort": "low", "budget": "free"},
+ {"name": "Podcast tour", "impact": "high", "effort": "medium", "budget": "medium", "stages": ["seed"]}
+]

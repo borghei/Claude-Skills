@@ -33,7 +33,8 @@ ACTION_TYPES = ("detection", "prevention", "mitigation", "process")
 PRIORITY_ORDER = {"P0": 0, "P1": 1, "P2": 2, "P3": 3, "P4": 4}
 POSTMORTEM_TARGET_HOURS = 72
 
-# Industry benchmarks for incident response (minutes, except postmortem)
+# Internal heuristic targets (minutes, except postmortem). They are not an industry survey and carry
+# no external source; replace them with your own SLOs when you have them.
 BENCHMARKS = {
     "SEV0": {"mttd": 5, "mttr": 60, "mitigate": 30, "declare": 5},
     "SEV1": {"mttd": 10, "mttr": 120, "mitigate": 60, "declare": 10},
@@ -96,6 +97,10 @@ WHY_TEMPLATES = {
         "Why is there no evaluation checklist? -> Vendor management practices are informal and undocumented."],
 }
 
+WHYS_NOTE = ("Generic question prompts chosen by keyword category. They are not findings about this "
+             "incident; answer each from your own evidence.")
+THEME_RECS_NOTE = "Generic suggestions for the category, not derived from your incident data."
+
 THEME_RECS = {
     "process": ["Establish a quarterly process review cadence covering change management and deployment procedures.",
                 "Implement a near-miss tracking system to surface latent risks before they become incidents.",
@@ -127,12 +132,14 @@ MISSING_ACTION_TEMPLATES = {
 class IncidentData:
     """Parsed incident metadata."""
     def __init__(self, data: Dict[str, Any]) -> None:
-        self.id: str = data.get("id", "UNKNOWN")
-        self.title: str = data.get("title", "Untitled Incident")
-        self.severity: str = data.get("severity", "SEV3").upper()
-        self.commander: str = data.get("commander", "Unassigned")
-        self.service: str = data.get("service", "unknown-service")
-        self.affected_services: List[str] = data.get("affected_services", [])
+        self.id: str = data.get("id") or "not provided"
+        self.title: str = data.get("title") or "not provided"
+        self.severity_given: bool = bool(data.get("severity"))
+        # Without a severity the SEV3 targets are used for comparison and the gap is reported as a finding.
+        self.severity: str = str(data.get("severity") or "SEV3").upper()
+        self.commander: str = data.get("commander") or "not provided"
+        self.service: str = data.get("service") or "not provided"
+        self.affected_services: List[str] = data.get("affected_services") or []
 
     def to_dict(self) -> Dict[str, Any]:
         return {"id": self.id, "title": self.title, "severity": self.severity,
@@ -246,12 +253,16 @@ class FiveWhysAnalysis:
     def __init__(self, factor: ContributingFactor) -> None:
         self.factor = factor
         self.systemic_theme: str = factor.category
-        self.chain: List[str] = [f"Why? {factor.description}"] + \
-            WHY_TEMPLATES.get(factor.category, WHY_TEMPLATES["process"])
+        # Only the questions are kept; the canned answers were generic text, not facts about
+        # this incident. Each step is a prompt the team must answer from its own evidence.
+        prompts = [t.split(" -> ")[0] for t in WHY_TEMPLATES.get(factor.category, WHY_TEMPLATES["process"])]
+        self.chain: List[str] = [f"Stated factor (from your input): {factor.description}"] + \
+            [f"{q} [TEMPLATE PROMPT, answer from your incident evidence]" for q in prompts]
 
     def to_dict(self) -> Dict[str, Any]:
         return {"factor": self.factor.description, "category": self.factor.category,
-                "chain": self.chain, "systemic_theme": self.systemic_theme}
+                "chain": self.chain, "systemic_theme": self.systemic_theme,
+                "note": WHYS_NOTE}
 
 
 class ActionItem:
@@ -395,31 +406,51 @@ class PostmortemReport:
         return seen
 
     def customer_impact_summary(self) -> Dict[str, Any]:
-        impact = self.resolution.get("customer_impact", {})
-        affected = impact.get("affected_users", 0)
-        failed_tx = impact.get("failed_transactions", 0)
-        revenue = impact.get("revenue_impact_usd", 0)
-        data_loss = impact.get("data_loss", False)
-        comm_required = affected > 1000 or data_loss or revenue > 10000
-        sev = "high" if (affected > 10000 or revenue > 50000) else (
-            "medium" if (affected > 1000 or revenue > 5000) else "low")
-        return {"affected_users": affected, "failed_transactions": failed_tx,
+        impact = self.resolution.get("customer_impact")
+        if not isinstance(impact, dict) or not impact:
+            return {"provided": False}
+
+        def num(key: str) -> Optional[float]:
+            v = impact.get(key)
+            return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+        affected, failed_tx, revenue = num("affected_users"), num("failed_transactions"), num("revenue_impact_usd")
+        data_loss = impact.get("data_loss")
+        a, r = affected or 0, revenue or 0
+        comm_required = a > 1000 or bool(data_loss) or r > 10000
+        sev = "high" if (a > 10000 or r > 50000) else ("medium" if (a > 1000 or r > 5000) else "low")
+        return {"provided": True, "affected_users": affected, "failed_transactions": failed_tx,
                 "revenue_impact_usd": revenue, "data_loss": data_loss,
-                "data_integrity": "compromised" if data_loss else "intact",
+                "data_integrity": None if data_loss is None else ("compromised" if data_loss else "intact"),
                 "customer_communication_required": comm_required, "impact_severity": sev}
 
     def executive_summary(self) -> str:
         mttr = self.timeline.mttr
         ci = self.customer_impact_summary()
-        mttr_str = f"{mttr:.0f} minutes" if mttr is not None else "unknown duration"
+        mttr_str = f"{mttr:.0f} minutes" if mttr is not None else "an unknown duration (timestamps not provided)"
+        sev = self.incident.severity if self.incident.severity_given else "an unclassified"
+        when = self.timeline.issue_started
         parts = [
-            f"On {self._fmt_date(self.timeline.issue_started)}, a {self.incident.severity} "
+            f"{'On ' + self._fmt_date(when) if when else 'At an unknown time'}, {'a ' if self.incident.severity_given else ''}{sev} "
             f"incident (\"{self.incident.title}\") impacted the {self.incident.service} service.",
-            f"The root cause was identified as: {self.resolution.get('root_cause', 'Unknown root cause')}.",
-            f"The incident was resolved in {mttr_str}, affecting approximately "
-            f"{ci['affected_users']:,} users with an estimated revenue impact of ${ci['revenue_impact_usd']:,.2f}.",
-            "Data loss was confirmed; affected customers must be notified." if ci["data_loss"]
-            else "No data loss occurred during this incident."]
+            (f"The root cause was identified as: {self.resolution['root_cause']}."
+             if self.resolution.get("root_cause") else "The root cause has not been recorded."),
+            f"The incident was resolved in {mttr_str}." if mttr is not None
+            else "Time to resolve cannot be computed (timestamps not provided)."]
+        if ci["provided"]:
+            bits = []
+            if ci["affected_users"] is not None:
+                bits.append(f"{ci['affected_users']:,.0f} users affected")
+            if ci["revenue_impact_usd"] is not None:
+                bits.append(f"estimated revenue impact ${ci['revenue_impact_usd']:,.2f}")
+            if bits:
+                parts.append("Impact: " + ", ".join(bits) + ".")
+            if ci["data_loss"] is True:
+                parts.append("Data loss was confirmed; affected customers must be notified.")
+            elif ci["data_loss"] is False:
+                parts.append("No data loss occurred during this incident.")
+        else:
+            parts.append("Customer impact was not provided.")
         return " ".join(parts)
 
     @staticmethod
@@ -439,7 +470,7 @@ class PostmortemReport:
             "root_cause": self.resolution.get("root_cause", ""),
             "contributing_factors": [f.to_dict() for f in self.contributing_factors],
             "factor_distribution": self.factor_distribution,
-            "five_whys_analysis": [a.to_dict() for a in self.five_whys],
+            "five_whys_worksheet": [a.to_dict() for a in self.five_whys],
             "theme_recommendations": self.theme_recommendations,
             "mitigation_steps": self.resolution.get("mitigation_steps", []),
             "permanent_fix": self.resolution.get("permanent_fix", ""),
@@ -451,6 +482,10 @@ class PostmortemReport:
 
 
 # ---------- Core Analysis Helpers ----------
+
+def _fmt(value: Optional[float], prefix: str = "", decimals: int = 0) -> str:
+    return "not provided" if value is None else f"{prefix}{value:,.{decimals}f}"
+
 
 def _bar(pct: float, width: int = 30) -> str:
     """Render a text-based horizontal bar chart segment."""
@@ -466,7 +501,7 @@ def _generate_lessons(report: PostmortemReport) -> List[str]:
     if mttd is not None and mttd > bench["mttd"]:
         lessons.append(
             f"Detection took {mttd:.0f} minutes, exceeding the {bench['mttd']}-minute "
-            f"benchmark for {report.incident.severity}. Invest in earlier detection mechanisms.")
+            f"heuristic target for {report.incident.severity}. Invest in earlier detection mechanisms.")
     dist = report.factor_distribution
     dominant = max(dist, key=lambda k: dist[k])
     if dist[dominant] >= 50:
@@ -488,8 +523,12 @@ def _generate_lessons(report: PostmortemReport) -> List[str]:
         lessons.append(
             f"Postmortem was held {h:.0f} hours after resolution, exceeding the "
             f"{POSTMORTEM_TARGET_HOURS}-hour target. Schedule postmortems sooner to capture context.")
+    failed = [n for n, d in report.timeline.benchmark_comparison().items()
+              if not d.get("met_benchmark", d.get("met_target", True))]
+    if failed:
+        lessons.append("Missed heuristic target(s): " + ", ".join(failed) + ". See FINDINGS for the gaps.")
     if not lessons:
-        lessons.append("This incident was handled within benchmarks. Continue reinforcing "
+        lessons.append("This incident was handled within the heuristic targets. Continue reinforcing "
                        "current practices and share this postmortem for organizational learning.")
     return lessons
 
@@ -530,11 +569,11 @@ def format_text(report: PostmortemReport) -> str:
                              ("Time to Declare", tm.time_to_declare, "min"),
                              ("Postmortem Timeliness", tm.postmortem_timeliness_hours, "hrs")]:
         L.append(f"  {label:<30s} {f'{val:.1f} {unit}' if val is not None else 'N/A'}")
-    h2("Benchmark Comparison")
+    h2("Targets (internal heuristics, not an industry survey)")
     for name, d in tm.benchmark_comparison().items():
         if "actual_minutes" in d:
             st = "PASS" if d["met_benchmark"] else "FAIL"
-            L.append(f"  {name:<25s} actual={d['actual_minutes']}min  benchmark={d['benchmark_minutes']}min  [{st}]")
+            L.append(f"  {name:<25s} actual={d['actual_minutes']}min  target={d['benchmark_minutes']}min  [{st}]")
         elif "actual_hours" in d:
             st = "PASS" if d["met_target"] else "FAIL"
             L.append(f"  {name:<25s} actual={d['actual_hours']}hrs  target={d['target_hours']}hrs  [{st}]")
@@ -542,16 +581,19 @@ def format_text(report: PostmortemReport) -> str:
     h1("CUSTOMER IMPACT")
     ci = report.customer_impact_summary()
     L.append("")
-    L.append(f"  Affected users:          {ci['affected_users']:,}")
-    L.append(f"  Failed transactions:     {ci['failed_transactions']:,}")
-    L.append(f"  Revenue impact:          ${ci['revenue_impact_usd']:,.2f}")
-    L.append(f"  Data integrity:          {ci['data_integrity']}")
-    L.append(f"  Impact severity:         {ci['impact_severity']}")
-    L.append(f"  Comms required:          {'Yes' if ci['customer_communication_required'] else 'No'}")
+    if not ci["provided"]:
+        L.append("  not provided (add resolution.customer_impact)")
+    else:
+        L.append(f"  Affected users:          {_fmt(ci['affected_users'])}")
+        L.append(f"  Failed transactions:     {_fmt(ci['failed_transactions'])}")
+        L.append(f"  Revenue impact:          {_fmt(ci['revenue_impact_usd'], '$', 2)}")
+        L.append(f"  Data integrity:          {ci['data_integrity'] or 'not provided'}")
+        L.append(f"  Impact severity:         {ci['impact_severity']}")
+        L.append(f"  Comms required:          {'Yes' if ci['customer_communication_required'] else 'No'}")
     # Root Cause
     h1("ROOT CAUSE ANALYSIS")
     L.append("")
-    L.append(f"  {report.resolution.get('root_cause', 'Unknown')}")
+    L.append(f"  {report.resolution.get('root_cause') or 'not provided'}")
     h2("Contributing Factors")
     for f in report.contributing_factors:
         L.append(f"  [{f.category.upper():<12s} w={f.weight:.2f}] {f.description}")
@@ -560,14 +602,16 @@ def format_text(report: PostmortemReport) -> str:
         if pct > 0:
             L.append(f"  {cat:<14s} {pct:5.1f}%  {_bar(pct)}")
     # 5-Whys
-    h1("5-WHYS ANALYSIS")
+    h1("5-WHYS WORKSHEET (generic prompts, not findings)")
+    L.append("")
+    L.append(f"  Note: {WHYS_NOTE}")
     for analysis in report.five_whys:
         L.append("")
         L.append(f"  Factor: {analysis.factor.description}")
         L.append(f"  Theme:  {analysis.systemic_theme}")
         for i, step in enumerate(analysis.chain):
             L.append(f"    {i}. {step}")
-    h2("Theme-Based Recommendations")
+    h2("Theme-Based Recommendations (generic, not derived from your data)")
     for theme, recs in report.theme_recommendations.items():
         L.append(f"  [{theme.upper()}]")
         for rec in recs:
@@ -578,7 +622,7 @@ def format_text(report: PostmortemReport) -> str:
     for step in report.resolution.get("mitigation_steps", []):
         L.append(f"  - {step}")
     h2("Permanent Fix")
-    L.append(f"  {report.resolution.get('permanent_fix', 'TBD')}")
+    L.append(f"  {report.resolution.get('permanent_fix') or 'not provided'}")
     # Action Items
     h1("ACTION ITEMS")
     L.append("")
@@ -649,7 +693,7 @@ def format_markdown(report: PostmortemReport) -> str:
     L.append("")
     # Timeline Metrics
     L.append("## Timeline Metrics\n")
-    L.append("| Metric | Value | Benchmark | Status |")
+    L.append("| Metric | Value | Target (heuristic) | Status |")
     L.append("|--------|-------|-----------|--------|")
     labels = {"mttd": "MTTD (Time to Detect)", "mttr": "MTTR (Time to Resolve)",
               "time_to_mitigate": "Time to Mitigate", "time_to_declare": "Time to Declare",
@@ -666,16 +710,19 @@ def format_markdown(report: PostmortemReport) -> str:
     # Customer Impact
     L.append("## Customer Impact\n")
     ci = report.customer_impact_summary()
-    L.append(f"- **Affected users:** {ci['affected_users']:,}")
-    L.append(f"- **Failed transactions:** {ci['failed_transactions']:,}")
-    L.append(f"- **Revenue impact:** ${ci['revenue_impact_usd']:,.2f}")
-    L.append(f"- **Data integrity:** {ci['data_integrity']}")
-    L.append(f"- **Impact severity:** {ci['impact_severity']}")
-    L.append(f"- **Customer communication required:** {'Yes' if ci['customer_communication_required'] else 'No'}")
+    if not ci["provided"]:
+        L.append("- not provided (add `resolution.customer_impact`)")
+    else:
+        L.append(f"- **Affected users:** {_fmt(ci['affected_users'])}")
+        L.append(f"- **Failed transactions:** {_fmt(ci['failed_transactions'])}")
+        L.append(f"- **Revenue impact:** {_fmt(ci['revenue_impact_usd'], '$', 2)}")
+        L.append(f"- **Data integrity:** {ci['data_integrity'] or 'not provided'}")
+        L.append(f"- **Impact severity:** {ci['impact_severity']}")
+        L.append(f"- **Customer communication required:** {'Yes' if ci['customer_communication_required'] else 'No'}")
     L.append("")
     # Root Cause Analysis
     L.append("## Root Cause Analysis\n")
-    L.append(f"**Root cause:** {report.resolution.get('root_cause', 'Unknown')}")
+    L.append(f"**Root cause:** {report.resolution.get('root_cause') or 'not provided'}")
     L.append("")
     L.append("### Contributing Factors\n")
     L.append("| # | Category | Weight | Description |")
@@ -691,7 +738,8 @@ def format_markdown(report: PostmortemReport) -> str:
     L.append("```")
     L.append("")
     # 5-Whys
-    L.append("## 5-Whys Analysis\n")
+    L.append("## 5-Whys Worksheet\n")
+    L.append(f"> {WHYS_NOTE}\n")
     for analysis in report.five_whys:
         L.append(f"### Factor: {analysis.factor.description}")
         L.append(f"**Systemic theme:** {analysis.systemic_theme}\n")
@@ -699,6 +747,7 @@ def format_markdown(report: PostmortemReport) -> str:
             L.append(f"{i}. {step}")
         L.append("")
     L.append("### Theme-Based Recommendations\n")
+    L.append(f"> {THEME_RECS_NOTE}\n")
     for theme, recs in report.theme_recommendations.items():
         L.append(f"**{theme.capitalize()}:**")
         for rec in recs:
@@ -711,7 +760,7 @@ def format_markdown(report: PostmortemReport) -> str:
         L.append(f"- {step}")
     L.append("")
     L.append("### Permanent Fix\n")
-    L.append(report.resolution.get("permanent_fix", "TBD"))
+    L.append(report.resolution.get("permanent_fix") or "not provided")
     L.append("")
     # Action Items
     L.append("## Action Items\n")
@@ -764,6 +813,9 @@ def load_input(filepath: Optional[str]) -> Dict[str, Any]:
         try:
             with open(filepath, "r", encoding="utf-8") as fh:
                 return json.load(fh)
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"Error: cannot read {filepath}: {exc}", file=sys.stderr)
+            sys.exit(2)
         except FileNotFoundError:
             print(f"Error: File not found: {filepath}", file=sys.stderr)
             sys.exit(2)
@@ -782,22 +834,68 @@ def load_input(filepath: Optional[str]) -> Dict[str, Any]:
             sys.exit(2)
 
 
-def validate_input(data: Dict[str, Any]) -> List[str]:
-    """Return a list of validation warnings (non-fatal)."""
-    warnings: List[str] = []
-    for key in ("incident", "resolution", "action_items"):
-        if key not in data:
-            warnings.append(f"Missing '{key}' section")
+def fatal_input_error(data: Any) -> Optional[str]:
+    """Return a one-line reason when the input cannot produce a postmortem at all."""
+    if not isinstance(data, dict):
+        return "input must be a JSON object with 'incident' and 'resolution', got %s" % type(data).__name__
+    inc = data.get("incident")
+    if not isinstance(inc, dict) or not (inc.get("title") or inc.get("id")):
+        return "input has no 'incident' object with a 'title' (or 'id'); nothing to write a postmortem about"
+    res = data.get("resolution")
+    if not isinstance(res, dict) or not (res.get("root_cause") or res.get("contributing_factors")):
+        return "input has no 'resolution' with a 'root_cause' or 'contributing_factors'; cannot analyse causes"
+    for key, kind in (("action_items", list), ("participants", list), ("events", list)):
+        if key in data and not isinstance(data[key], kind):
+            return "'%s' must be a JSON %s" % (key, "array")
+    if not isinstance(res.get("contributing_factors", []), list):
+        return "'resolution.contributing_factors' must be a JSON array"
+    return None
+
+
+def collect_findings(data: Dict[str, Any], report: "PostmortemReport") -> List[Dict[str, str]]:
+    """Every gap the user must close, each quoting the input and giving a fix."""
+    F: List[Dict[str, str]] = []
+
+    def add(where: str, problem: str, fix: str) -> None:
+        F.append({"where": where, "problem": problem, "fix": fix})
+
+    if not report.incident.severity_given:
+        add("incident.severity", "missing; SEV3 targets were used for the comparison",
+            'set incident.severity to "SEV1".."SEV4"')
     derived = derive_timeline(data)
+    for name, d in report.timeline.benchmark_comparison().items():
+        if "actual_minutes" in d and not d["met_benchmark"]:
+            add(f"timeline.{name}", f"{d['actual_minutes']:.0f} min actual vs {d['benchmark_minutes']} min heuristic target "
+                f"for {report.incident.severity} (over by {d['delta_minutes']:.0f})",
+                f"review why {name} ran long and add an action item that shortens it, or record the accepted exception")
+        elif "actual_hours" in d and not d["met_target"]:
+            add("timeline.postmortem_timeliness", f"{d['actual_hours']:.0f} h after resolution vs {d['target_hours']} h target",
+                "hold the review sooner next time and record why this one was late")
     for ts in ("issue_started", "detected_at", "mitigated_at", "resolved_at"):
         if ts not in derived:
-            warnings.append(f"Missing timeline field: {ts}")
-    res = data.get("resolution", {})
-    if "root_cause" not in res:
-        warnings.append("Missing 'root_cause' in resolution")
+            add("timeline." + ts, "missing, so the dependent metric (MTTD/MTTR/time to mitigate) is N/A",
+                f'add "{ts}": "<ISO 8601 time>" under timeline (or a typed event / incident.declared_at)')
+    res = report.resolution
+    if not res.get("root_cause"):
+        add("resolution.root_cause", "missing", "state the mechanism (what failed and why), not 'human error'")
     if not res.get("contributing_factors"):
-        warnings.append("No contributing factors provided")
-    return warnings
+        add("resolution.contributing_factors", "none given, so no 5-Whys or coverage check was possible",
+            "list at least two contributing factors, each a system or process condition")
+    if not report.action_items:
+        add("action_items", "none given", "add at least one action item with owner, priority, deadline and type")
+    for a in report.action_items:
+        for issue in a.validation_issues:
+            add(f"action_items[{a.title!r}]", issue, {
+                "Missing owner": "set owner to a named person or team",
+                "Missing deadline": "set deadline as YYYY-MM-DD",
+                "Missing title": "write what changes (a test, alert, guardrail)"}.get(
+                    issue, "use one of P0-P4 for priority and detection|prevention|mitigation|process for type"))
+    for item in report.overdue_p1_items():
+        add(f"action_items[{item['title']!r}]", f"P0/P1 item open past its deadline {item['deadline']}",
+            "close it, or set a new deadline with the owner's agreement")
+    for sug in report.suggested_actions:
+        add("action_items", sug["reason"], f"add a '{sug['type']}' item, e.g. {sug['suggestion']}")
+    return F
 
 
 # ---------- CLI Entry Point ----------
@@ -806,21 +904,47 @@ def main() -> None:
     """CLI entry point for postmortem generation."""
     parser = argparse.ArgumentParser(
         description="Generate structured postmortem reports with 5-Whys analysis.",
-        epilog="Reads JSON from a file or stdin. Outputs text, JSON, or markdown.")
+        epilog="Reads JSON from a file or stdin. Outputs text, JSON, or markdown.\n"
+               "Exit codes: 0 complete postmortem, 1 report produced but gaps listed as findings "
+               "(missing owners, timestamps, causes, coverage), 2 unusable input.",
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("data_file", nargs="?", default=None,
                         help="JSON file with incident + resolution data (reads stdin if omitted)")
     parser.add_argument("--format", choices=["text", "json", "markdown"], default="text",
                         dest="output_format", help="Output format (default: text)")
+    parser.add_argument("--json", dest="output_format", action="store_const", const="json",
+                        help="Alias for --format json")
     args = parser.parse_args()
 
     data = load_input(args.data_file)
-    warnings = validate_input(data)
-    for w in warnings:
-        print(f"Warning: {w}", file=sys.stderr)
+    problem = fatal_input_error(data)
+    if problem:
+        print(f"Error: {problem}", file=sys.stderr)
+        sys.exit(2)
 
-    report = PostmortemReport(data)
-    formatters = {"text": format_text, "json": format_json, "markdown": format_markdown}
-    print(formatters[args.output_format](report))
+    try:
+        report = PostmortemReport(data)
+        findings = collect_findings(data, report)
+        verdict = "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}"
+        if args.output_format == "json":
+            doc = json.loads(format_json(report))
+            doc["findings"] = findings
+            doc["verdict"] = verdict
+            out = json.dumps(doc, indent=2, default=str)
+        else:
+            out = {"text": format_text, "markdown": format_markdown}[args.output_format](report).rstrip("\n")
+            if findings:
+                md = args.output_format == "markdown"
+                out += "\n\n" + ("## Findings\n\n" if md else "FINDINGS\n")
+                for n, f in enumerate(findings, 1):
+                    out += (f"{n}. **{f['where']}**: {f['problem']}. Fix: {f['fix']}\n" if md
+                            else f"  {n}. {f['where']}: {f['problem']}\n     Fix: {f['fix']}\n")
+            out += "\n" + verdict
+    except (AttributeError, TypeError, ValueError, KeyError) as exc:
+        print(f"Error: input has the wrong shape ({exc})", file=sys.stderr)
+        sys.exit(2)
+    print(out)
+    sys.exit(0 if not findings else 1)
 
 
 if __name__ == "__main__":

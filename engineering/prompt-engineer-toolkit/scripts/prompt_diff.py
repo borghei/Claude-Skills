@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Compare two prompt versions and highlight structural changes.
+"""Compare two prompt versions and flag changes that can regress behaviour.
 
-Detects added/removed sections, instruction changes, layer modifications,
-token count deltas, and flags potential regressions aligned with the
-Prompt Diff Analysis checklist from the Prompt Engineer Toolkit.
+Findings are line-based and quote the old text: a constraint sentence whose content no longer
+appears anywhere in the new prompt, an output-format keyword that was dropped or swapped, or
+fewer examples. Replacing shouted emphasis with calm wording is not a finding. Length growth is
+a note, not a finding.
 
-No external dependencies -- uses Python standard library only.
+Exit codes: 0 no findings, 1 findings, 2 unusable input (missing, unreadable, empty).
+Standard library only.
 """
 
 import argparse
@@ -14,320 +16,184 @@ import json
 import os
 import re
 import sys
-from collections import OrderedDict
+
+SECTION = re.compile(r"^(#{1,6})\s+(.+)$")
+CONSTRAINT_SIGNAL = re.compile(r"(?i)\b(must|never|always|do not|don't|shall not|only|avoid|forbid\w*|prohibit\w*|at most|at least)\b")
+EMPHASIS = {"must", "never", "always", "critical", "important", "not", "only", "avoid", "shall", "the", "and", "that", "you",
+            "this", "with", "for", "are", "can", "any", "has", "have", "from", "into", "will", "than", "then", "when",
+            "its", "your", "all", "each", "does", "dont", "don't"}
+VAGUE = {"read", "skip", "anything", "everything", "stuff", "things", "properly", "correctly", "carefully", "sure", "make"}
+FORMAT_TOKENS = ["json", "yaml", "xml", "markdown", "csv", "table", "schema", "bullet"]
 
 
-# Section header patterns (markdown-style and separator-based).
-SECTION_PATTERNS = [
-    re.compile(r"^(#{1,6})\s+(.+)$"),           # Markdown headers
-    re.compile(r"^([A-Z][A-Za-z\s]{2,50}):$"),   # "Section Name:"
-    re.compile(r"^-{3,}$"),                       # Horizontal rules
-    re.compile(r"^={3,}$"),                       # Double rules
-]
-
-# Risk checklist from the SKILL.md Prompt Diff Analysis section.
-RISK_CHECKS = [
-    {
-        "id": "constraints_removed",
-        "label": "Constraints removed",
-        "risk": "Safety regression",
-        "patterns_old": [r"(?i)\bmust\b", r"(?i)\bnever\b", r"(?i)\bdo not\b", r"(?i)\bdon't\b",
-                         r"(?i)\bshall not\b", r"(?i)\bprohibit", r"(?i)\bforbid", r"(?i)\bonly\b",
-                         r"(?im)^#+\s*(constraints|rules)\b"],  # calm wording counts as constraints too
-    },
-    {
-        "id": "examples_changed",
-        "label": "Examples changed",
-        "risk": "Calibration shift",
-        "patterns_old": [r"(?i)\bexample\b", r"(?i)\bfor instance\b", r"(?i)\bsample\b"],
-    },
-    {
-        "id": "output_format_changed",
-        "label": "Output format changed",
-        "risk": "Downstream parser breakage",
-        "patterns_old": [r"(?i)\bjson\b", r"(?i)\bschema\b", r"(?i)\bformat\b",
-                         r"(?i)\brespond with\b", r"(?i)\bstructure\b"],
-    },
-    {
-        "id": "anti_patterns_removed",
-        "label": "Anti-patterns removed",
-        "risk": "Known failure modes may return",
-        "patterns_old": [r"(?i)\bavoid\b", r"(?i)\bnever\b", r"(?i)\bdo not\b",
-                         r"(?i)\bdon't\b", r"(?i)\bforbid"],
-    },
-]
-
-TOKEN_RATIO = 1.3
+def estimate_tokens(text):
+    return max(1, int(len(text.split()) * 1.3 + 0.5))
 
 
-def estimate_tokens(text: str) -> int:
-    words = text.split()
-    return max(1, int(len(words) * TOKEN_RATIO + 0.5))
+def sentences(text):
+    out = []
+    for n, line in enumerate(text.splitlines(), 1):
+        for s in re.split(r"(?<=[.!?])\s+", line.strip()):
+            if s.strip():
+                out.append((n, s.strip()))
+    return out
 
 
-def extract_sections(text: str) -> OrderedDict:
-    """Split text into named sections based on header patterns."""
-    sections = OrderedDict()
-    current_name = "__preamble__"
-    current_lines = []
+def content_words(s):
+    return {w for w in re.findall(r"[a-z0-9']{3,}", s.lower()) if w not in EMPHASIS}
 
+
+def extract_sections(text):
+    secs, cur, buf = {}, "__preamble__", []
     for line in text.splitlines():
-        matched = False
-        for pattern in SECTION_PATTERNS[:2]:  # Only named headers
-            m = pattern.match(line.strip())
-            if m:
-                if current_lines or current_name != "__preamble__":
-                    sections[current_name] = "\n".join(current_lines)
-                current_name = m.group(2) if m.lastindex >= 2 else m.group(1)
-                current_name = current_name.strip()
-                current_lines = []
-                matched = True
-                break
-        if not matched:
-            current_lines.append(line)
-
-    sections[current_name] = "\n".join(current_lines)
-    return sections
-
-
-def compute_line_diff(old_text: str, new_text: str) -> dict:
-    """Compute unified diff statistics."""
-    old_lines = old_text.splitlines(keepends=True)
-    new_lines = new_text.splitlines(keepends=True)
-
-    diff = list(difflib.unified_diff(old_lines, new_lines, fromfile="old", tofile="new", n=3))
-    added = sum(1 for l in diff if l.startswith("+") and not l.startswith("+++"))
-    removed = sum(1 for l in diff if l.startswith("-") and not l.startswith("---"))
-
-    similarity = difflib.SequenceMatcher(None, old_text, new_text).ratio()
-
-    return {
-        "added_lines": added,
-        "removed_lines": removed,
-        "similarity": round(similarity, 3),
-        "diff_text": "".join(diff),
-    }
-
-
-def compare_sections(old_sections: OrderedDict, new_sections: OrderedDict) -> dict:
-    """Compare sections between old and new prompts."""
-    old_names = set(old_sections.keys())
-    new_names = set(new_sections.keys())
-
-    added = sorted(new_names - old_names)
-    removed = sorted(old_names - new_names)
-    common = sorted(old_names & new_names)
-
-    modified = []
-    unchanged = []
-    for name in common:
-        if old_sections[name].strip() != new_sections[name].strip():
-            sim = difflib.SequenceMatcher(None, old_sections[name], new_sections[name]).ratio()
-            modified.append({"section": name, "similarity": round(sim, 3)})
+        m = SECTION.match(line.strip())
+        if m:
+            if buf or cur != "__preamble__":
+                secs[cur] = "\n".join(buf)
+            cur, buf = m.group(2).strip(), []
         else:
-            unchanged.append(name)
+            buf.append(line)
+    secs[cur] = "\n".join(buf)
+    return secs
 
+
+def constraint_lines(text):
+    """Sentences that read as constraints: signal word, or a bullet under a Constraints/Rules heading."""
+    out, in_c = [], False
+    for n, line in enumerate(text.splitlines(), 1):
+        m = SECTION.match(line.strip())
+        if m:
+            in_c = bool(re.match(r"(?i)(constraints|rules)\b", m.group(2).strip()))
+            continue
+        for s in re.split(r"(?<=[.!?])\s+", line.strip()):
+            if re.match(r"(?i)(return|respond|reply|output)\b", s):
+                continue  # output contract lines are covered by the format check
+            if s and (CONSTRAINT_SIGNAL.search(s) or (in_c and s.startswith(("-", "*")))):
+                out.append((n, s))
+    return out
+
+
+def check_risks(old, new):
+    findings, notes = [], []
+    new_sents = [content_words(s) for _, s in sentences(new)]
+    for n, s in constraint_lines(old):
+        words = content_words(s)
+        specific = words - VAGUE
+        if len(specific) < 2:  # shouted restatement of "do it carefully": nothing concrete was lost
+            if re.search(r"\b(MUST|NEVER|ALWAYS|CRITICAL)\b", s):
+                notes.append(f"line {n} \"{s[:100]}\" was a vague shouted instruction; dropping it is intended.")
+            continue
+        best = max((len(words & nw) / len(words) for nw in new_sents), default=0)
+        if best < 0.5:
+            findings.append({"check": "constraint_dropped", "severity": "medium", "line": n, "quote": s[:160],
+                             "risk": "Safety/behaviour regression: a rule in the old prompt has no counterpart in the new one.",
+                             "fix": "Restate the rule in the new prompt with its reason, or record why it was removed in the changelog."})
+    old_fmt = {t for t in FORMAT_TOKENS if re.search(rf"(?i)\b{t}\b", old)}
+    new_fmt = {t for t in FORMAT_TOKENS if re.search(rf"(?i)\b{t}\b", new)}
+    if old_fmt and old_fmt != new_fmt:
+        dropped, added = sorted(old_fmt - new_fmt), sorted(new_fmt - old_fmt)
+        line = next((s for _, s in sentences(old) if re.search(rf"(?i)\b({'|'.join(old_fmt)})\b", s)), "")
+        findings.append({"check": "output_format_changed", "severity": "medium", "line": None, "quote": line[:160],
+                         "risk": f"Downstream parser breakage: format keywords dropped {dropped or '-'}, added {added or '-'}.",
+                         "fix": "Confirm every consumer accepts the new format, or restore the old output contract line."})
+    oe, ne = count_examples(old), count_examples(new)
+    if oe > ne:
+        findings.append({"check": "examples_removed", "severity": "medium", "line": None, "quote": f"{oe} example(s) -> {ne}",
+                         "risk": "Calibration shift: fewer examples to anchor the output shape.",
+                         "fix": "Keep at least the old number of Input:/Output: pairs, or re-run the eval suite and record the score."})
+    ot, nt = estimate_tokens(old), estimate_tokens(new)
+    if nt > ot * 1.25:
+        notes.append(f"Prompt grew from ~{ot} to ~{nt} tokens (heuristic: words x 1.3); check the context budget.")
+    return findings, notes
+
+
+def count_examples(text):
+    inp = len(re.findall(r"(?i)\binput\s*:", text))
+    out = len(re.findall(r"(?i)\boutput\s*:", text))
+    return max(min(inp, out), len(re.findall(r"(?i)\bexample\s*\d+\s*[:(]", text)))
+
+
+def instruction_delta(old, new):
+    pat = re.compile(r"(?i)\b(must|should|shall|always|never|do not|don't|avoid|ensure|require|return|assign|pick|classify|only)\b")
+    o = {l.strip() for l in old.splitlines() if pat.search(l)}
+    n = {l.strip() for l in new.splitlines() if pat.search(l)}
+    return {"old_count": len(o), "new_count": len(n), "added": sorted(n - o)[:15], "removed": sorted(o - n)[:15]}
+
+
+def diff_prompts(old_path, new_path, old, new):
+    osec, nsec = extract_sections(old), extract_sections(new)
+    common = set(osec) & set(nsec)
+    udiff = list(difflib.unified_diff(old.splitlines(True), new.splitlines(True), "old", "new", n=3))
+    findings, notes = check_risks(old, new)
     return {
-        "added": added,
-        "removed": removed,
-        "modified": modified,
-        "unchanged": unchanged,
+        "old_file": old_path, "new_file": new_path,
+        "read": {"old_words": len(old.split()), "new_words": len(new.split()),
+                 "old_tokens": estimate_tokens(old), "new_tokens": estimate_tokens(new)},
+        "similarity": round(difflib.SequenceMatcher(None, old, new).ratio(), 3),
+        "sections": {"added": sorted(set(nsec) - set(osec)), "removed": sorted(set(osec) - set(nsec)),
+                     "modified": sorted(s for s in common if osec[s].strip() != nsec[s].strip())},
+        "instructions": instruction_delta(old, new),
+        "findings": findings, "notes": notes,
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue(s)",
+        "diff_text": "".join(udiff),
     }
 
 
-def check_risks(old_text: str, new_text: str, line_diff: dict) -> list:
-    """Run the risk checklist from the Prompt Diff Analysis."""
-    findings = []
-
-    for check in RISK_CHECKS:
-        old_hits = 0
-        new_hits = 0
-        for pat in check["patterns_old"]:
-            old_hits += len(re.findall(pat, old_text))
-            new_hits += len(re.findall(pat, new_text))
-
-        if old_hits > new_hits:
-            findings.append({
-                "check": check["id"],
-                "label": check["label"],
-                "risk": check["risk"],
-                "severity": "high" if (old_hits - new_hits) > 2 else "medium",
-                "detail": f"Signal count dropped from {old_hits} to {new_hits}",
-            })
-        elif new_hits > old_hits and check["id"] in ("output_format_changed",):
-            findings.append({
-                "check": check["id"],
-                "label": check["label"],
-                "risk": check["risk"],
-                "severity": "medium",
-                "detail": f"Signal count changed from {old_hits} to {new_hits}",
-            })
-
-    # Check if prompt got significantly longer (context budget risk).
-    old_tokens = estimate_tokens(old_text)
-    new_tokens = estimate_tokens(new_text)
-    if new_tokens > old_tokens * 1.25:
-        findings.append({
-            "check": "prompt_length_increase",
-            "label": "Prompt significantly longer",
-            "risk": "Context budget impact",
-            "severity": "low",
-            "detail": f"Token estimate grew from {old_tokens} to {new_tokens} (+{new_tokens - old_tokens})",
-        })
-
-    return findings
-
-
-def compute_instruction_delta(old_text: str, new_text: str) -> dict:
-    """Compare instruction-bearing lines between versions."""
-    instruction_pat = re.compile(
-        r"(?i)\b(must|should|shall|always|never|do not|don't|avoid|ensure|require|critical|important"
-        r"|return|assign|pick|classify|use|include|only)\b"
-    )
-    old_instructions = [l.strip() for l in old_text.splitlines() if instruction_pat.search(l)]
-    new_instructions = [l.strip() for l in new_text.splitlines() if instruction_pat.search(l)]
-
-    old_set = set(old_instructions)
-    new_set = set(new_instructions)
-
-    return {
-        "old_count": len(old_instructions),
-        "new_count": len(new_instructions),
-        "added_instructions": sorted(new_set - old_set)[:15],
-        "removed_instructions": sorted(old_set - new_set)[:15],
-    }
-
-
-def diff_prompts(old_path: str, new_path: str) -> dict:
-    """Run full diff analysis between two prompt files."""
-    with open(old_path, "r", encoding="utf-8") as f:
-        old_text = f.read()
-    with open(new_path, "r", encoding="utf-8") as f:
-        new_text = f.read()
-
-    old_sections = extract_sections(old_text)
-    new_sections = extract_sections(new_text)
-
-    line_diff = compute_line_diff(old_text, new_text)
-    section_diff = compare_sections(old_sections, new_sections)
-    risks = check_risks(old_text, new_text, line_diff)
-    instruction_delta = compute_instruction_delta(old_text, new_text)
-
-    old_tokens = estimate_tokens(old_text)
-    new_tokens = estimate_tokens(new_text)
-
-    return {
-        "old_file": old_path,
-        "new_file": new_path,
-        "summary": {
-            "old_tokens": old_tokens,
-            "new_tokens": new_tokens,
-            "token_delta": new_tokens - old_tokens,
-            "similarity": line_diff["similarity"],
-            "lines_added": line_diff["added_lines"],
-            "lines_removed": line_diff["removed_lines"],
-        },
-        "sections": section_diff,
-        "instructions": instruction_delta,
-        "risks": risks,
-        "risk_count": len(risks),
-        "diff_text": line_diff["diff_text"],
-    }
-
-
-def format_human(result: dict, show_diff: bool = False) -> str:
-    """Format diff result for human-readable console output."""
-    lines = []
-    lines.append(f"Prompt Diff: {result['old_file']} -> {result['new_file']}")
-    lines.append("=" * 64)
-
-    s = result["summary"]
-    lines.append(f"  Similarity:    {s['similarity']:.1%}")
-    lines.append(f"  Tokens:        {s['old_tokens']} -> {s['new_tokens']} ({'+' if s['token_delta'] >= 0 else ''}{s['token_delta']})")
-    lines.append(f"  Lines added:   {s['lines_added']}")
-    lines.append(f"  Lines removed: {s['lines_removed']}")
-    lines.append("")
-
-    # Sections
-    sec = result["sections"]
-    if sec["added"]:
-        lines.append("  Sections ADDED:")
-        for name in sec["added"]:
-            lines.append(f"    + {name}")
-    if sec["removed"]:
-        lines.append("  Sections REMOVED:")
-        for name in sec["removed"]:
-            lines.append(f"    - {name}")
-    if sec["modified"]:
-        lines.append("  Sections MODIFIED:")
-        for m in sec["modified"]:
-            lines.append(f"    ~ {m['section']} (similarity: {m['similarity']:.1%})")
-    if sec["unchanged"]:
-        lines.append(f"  Sections unchanged: {len(sec['unchanged'])}")
-    lines.append("")
-
-    # Instructions
-    inst = result["instructions"]
-    lines.append(f"  Instructions: {inst['old_count']} -> {inst['new_count']}")
-    if inst["removed_instructions"]:
-        lines.append("  REMOVED instructions:")
-        for i in inst["removed_instructions"][:8]:
-            lines.append(f"    - {i[:80]}")
-    if inst["added_instructions"]:
-        lines.append("  ADDED instructions:")
-        for i in inst["added_instructions"][:8]:
-            lines.append(f"    + {i[:80]}")
-    lines.append("")
-
-    # Risks
-    if result["risks"]:
-        lines.append(f"  RISK FINDINGS ({result['risk_count']}):")
-        for r in result["risks"]:
-            sev_marker = "!!!" if r["severity"] == "high" else "! " if r["severity"] == "medium" else "  "
-            lines.append(f"    [{sev_marker}] {r['label']}: {r['risk']}")
-            lines.append(f"         {r['detail']}")
-    else:
-        lines.append("  No risk findings detected.")
-    lines.append("")
-
-    if show_diff and result["diff_text"]:
-        lines.append("  Unified Diff:")
-        lines.append("  " + "-" * 40)
-        for dl in result["diff_text"].splitlines()[:60]:
-            lines.append(f"  {dl}")
-        if result["diff_text"].count("\n") > 60:
-            lines.append("  ... (truncated)")
-    lines.append("")
-
-    return "\n".join(lines)
+def format_text(r, show_diff):
+    out = [f"Prompt diff: {r['old_file']} -> {r['new_file']}",
+           f"  Read: {r['read']['old_words']} -> {r['read']['new_words']} words, ~{r['read']['old_tokens']} -> ~{r['read']['new_tokens']} tokens; similarity {r['similarity']:.0%}"]
+    s = r["sections"]
+    for k, sign in (("added", "+"), ("removed", "-"), ("modified", "~")):
+        if s[k]:
+            out.append(f"  Sections {k}: " + ", ".join(f"{sign} {x}" for x in s[k]))
+    i = r["instructions"]
+    out.append(f"  Instruction lines: {i['old_count']} -> {i['new_count']}")
+    for f in r["findings"]:
+        out.append(f"  [{f['check']}] ({f['severity']})" + (f" line {f['line']}" if f["line"] else "") + f": \"{f['quote']}\"")
+        out.append(f"      risk: {f['risk']}")
+        out.append(f"      fix: {f['fix']}")
+    for n in r["notes"]:
+        out.append(f"  note: {n}")
+    if show_diff and r["diff_text"]:
+        out.append("  Unified diff:")
+        out += ["  " + l for l in r["diff_text"].splitlines()[:80]]
+    out.append(r["verdict"])
+    return "\n".join(out)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Compare two prompt versions and highlight structural changes, instruction deltas, and risk findings.",
-        epilog="Example: python prompt_diff.py prompt_v1.txt prompt_v2.txt --show-diff",
-    )
-    parser.add_argument("old_file", help="Path to the old/baseline prompt file")
-    parser.add_argument("new_file", help="Path to the new/candidate prompt file")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-    parser.add_argument("--show-diff", action="store_true", help="Include unified diff text in output")
-    args = parser.parse_args()
-
-    for path in (args.old_file, args.new_file):
+    p = argparse.ArgumentParser(description="Compare two prompt versions and flag regressions (dropped constraints, format changes, fewer examples).",
+                                epilog="Exit: 0 no findings, 1 findings, 2 unusable input.")
+    p.add_argument("old_file")
+    p.add_argument("new_file")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--show-diff", action="store_true")
+    a = p.parse_args()
+    texts = []
+    for path in (a.old_file, a.new_file):
         if not os.path.isfile(path):
-            print(f"Error: file not found: {path}", file=sys.stderr)
-            sys.exit(2)
-
-    result = diff_prompts(args.old_file, args.new_file)
-
-    if args.json:
-        output = result
-        if not args.show_diff:
-            output = {k: v for k, v in result.items() if k != "diff_text"}
-        print(json.dumps(output, indent=2))
+            print(f"BLOCKED: file not found: {path}", file=sys.stderr)
+            return 2
+        try:
+            with open(path, encoding="utf-8") as fh:
+                t = fh.read()
+        except (OSError, UnicodeDecodeError) as e:
+            print(f"BLOCKED: cannot read {path}: {e}", file=sys.stderr)
+            return 2
+        if not t.strip():
+            print(f"BLOCKED: {path} is empty", file=sys.stderr)
+            return 2
+        texts.append(t)
+    r = diff_prompts(a.old_file, a.new_file, *texts)
+    if a.json or a.format == "json":
+        if not a.show_diff:
+            r = {k: v for k, v in r.items() if k != "diff_text"}
+        print(json.dumps(r, indent=2))
     else:
-        print(format_human(result, show_diff=args.show_diff))
+        print(format_text(r, a.show_diff))
+    return 1 if r["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

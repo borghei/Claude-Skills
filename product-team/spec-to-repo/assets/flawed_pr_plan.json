@@ -1,0 +1,8 @@
+{
+  "feature_name": "Notifications v2",
+  "prs": [
+    {"id": "PR-1", "title": "Everything", "estimated_lines": 1800, "type": "backend", "behind_feature_flag": false, "has_tests": false, "risk": "high"},
+    {"id": "PR-2", "title": "Enable flag", "estimated_lines": 120, "type": "rollout", "depends_on": ["PR-9"]},
+    {"id": "PR-3", "title": "UI", "estimated_lines": 450, "type": "frontend", "behind_feature_flag": true, "has_tests": true}
+  ]
+}

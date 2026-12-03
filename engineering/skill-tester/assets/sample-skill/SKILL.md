@@ -54,20 +54,20 @@ The skill processes text files and provides statistics and transformations in bo
 
 ### Basic Text Analysis
 ```bash
-python text_processor.py analyze document.txt
-python text_processor.py analyze document.txt --output results.json
+python3 text_processor.py analyze document.txt
+python3 text_processor.py analyze document.txt --output results.json
 ```
 
 ### Text Transformation
 ```bash
-python text_processor.py transform document.txt --mode uppercase
-python text_processor.py transform document.txt --mode title --output transformed.txt
+python3 text_processor.py transform document.txt --mode uppercase
+python3 text_processor.py transform document.txt --mode title --output transformed.txt
 ```
 
 ### Batch Processing
 ```bash
-python text_processor.py batch text_files/ --output results/
-python text_processor.py batch text_files/ --format json --output batch_results.json
+python3 text_processor.py batch text_files/ --output results/
+python3 text_processor.py batch text_files/ --format json --output batch_results.json
 ```
 
 ## Examples
@@ -119,7 +119,7 @@ This skill requires only Python 3.7 or later with the standard library. No exter
 
 ```bash
 cd scripts/
-python text_processor.py --help
+python3 text_processor.py --help
 ```
 
 ## Configuration

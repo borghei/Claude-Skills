@@ -264,8 +264,24 @@ class GWSDiagnostics:
         ))
 
         # Session control
-        session = security.get("session_duration_hours", 24)
-        if session and int(session) > 12:
+        session = security.get("session_duration_hours")
+        try:
+            if isinstance(session, bool):
+                raise TypeError("boolean is not a number")
+            session_h = float(session) if session not in (None, "") else None
+        except (ValueError, TypeError):
+            session_h = None
+            self.results.append(DiagnosticResult(
+                check="Session Duration",
+                status="warn",
+                category="security",
+                message=f"session_duration_hours is not numeric: {session!r}; check not run.",
+                detail=None,
+                fix="Set security.session_duration_hours to a number of hours (12 or less recommended).",
+            ))
+        if session_h is None:
+            pass
+        elif session_h > 12:
             self.results.append(DiagnosticResult(
                 check="Session Duration",
                 status="warn",
@@ -440,7 +456,8 @@ def main():
     parser = argparse.ArgumentParser(
         description="Diagnostic tool for common Google Workspace configuration issues."
     )
-    parser.add_argument("--config", "-c", help="Path to GWS config JSON")
+    parser.add_argument("config_pos", nargs="?", metavar="CONFIG", help="Config JSON (same as --config)")
+    parser.add_argument("--config", "--input", "-c", help="Path to GWS config JSON")
     parser.add_argument("--sample", action="store_true", help="Run against sample config")
     parser.add_argument("--check", default="all",
                        help="Checks to run: all,dns,email,security,integration,consistency")
@@ -448,6 +465,8 @@ def main():
     parser.add_argument("--generate-sample", action="store_true", help="Output sample config")
     args = parser.parse_args()
 
+    if args.config_pos and not args.config:
+        args.config = args.config_pos
     if args.generate_sample:
         print(json.dumps(generate_sample_config(), indent=2))
         return
@@ -486,6 +505,8 @@ def main():
     if args.format == "json":
         print(format_json(results))
     else:
+        if args.sample:
+            print("DEMO DATA: built-in sample config, not your tenant")
         print(format_text(results))
 
     if any(r.status == "fail" for r in results):

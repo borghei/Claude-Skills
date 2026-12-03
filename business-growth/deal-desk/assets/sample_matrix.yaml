@@ -1,0 +1,12 @@
+discount_tiers:
+  - above: 15
+    approver: Director
+  - above: 30
+    approver: CRO
+ranking:
+  - Sales Manager
+  - Director
+  - VP Sales
+  - CRO
+  - CFO
+  - CEO

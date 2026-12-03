@@ -1,316 +1,210 @@
 #!/usr/bin/env python3
-"""
-Decision Tracker - Track executive decisions with lifecycle management.
+"""Decision Tracker - lifecycle checks on a decision log (JSON).
 
-Manages decisions through states (Proposed > Approved > Active > Completed/Superseded/Expired).
-Scans for overdue action items, stale decisions, and generates status summaries.
+Flags overdue action items, past-due reviews, stale decisions, missing
+owners/dates, and decisions that share two or more tags (heuristic).
 
 Usage:
-    python decision_tracker.py --input decisions.json
-    python decision_tracker.py --input decisions.json --json
+    python3 decision_tracker.py decisions.json
+    python3 decision_tracker.py --input decisions.json --format json --today 2026-06-01
+
+Exit codes: 0 clean, 1 findings, 2 unusable input.
 """
 
 import argparse
 import json
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime
+
+CLOSED = ("completed", "superseded", "expired", "rejected")
+KNOWN_STATUS = ("proposed", "approved", "active") + CLOSED
+STALE_DAYS = 90  # internal heuristic, matches the SKILL.md stale rule
 
 
-def load_data(path):
-    with open(path, "r") as f:
-        return json.load(f)
+class InputError(Exception):
+    pass
 
 
-def parse_date(date_str):
-    """Parse date string to datetime."""
-    if not date_str:
+def parse_date(s):
+    if not isinstance(s, str) or not s.strip():
         return None
     for fmt in ("%Y-%m-%d", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S"):
         try:
-            return datetime.strptime(date_str, fmt)
+            return datetime.strptime(s.strip(), fmt)
         except ValueError:
-            continue
+            pass
     return None
 
 
-def check_overdue_actions(decision, today):
-    """Check for overdue action items in a decision."""
-    overdue = []
-    for action in decision.get("action_items", []):
-        if action.get("completed", False):
-            continue
-        due_date = parse_date(action.get("due_date"))
-        if due_date and due_date < today:
-            days_overdue = (today - due_date).days
-            overdue.append({
-                "action": action.get("description", "Unknown"),
-                "owner": action.get("owner", "Unassigned"),
-                "due_date": action.get("due_date"),
-                "days_overdue": days_overdue,
-                "decision_title": decision.get("title", "Unknown"),
-                "decision_date": decision.get("date", "Unknown"),
-            })
-    return overdue
+def load(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        raise InputError(f"file not found: {path}")
+    except (json.JSONDecodeError, UnicodeDecodeError, OSError) as e:
+        raise InputError(f"cannot read {path} as JSON: {e}")
+    if not isinstance(data, dict) or not isinstance(data.get("decisions"), list):
+        raise InputError('expected a JSON object with a "decisions" list')
+    if not data["decisions"]:
+        raise InputError('"decisions" is empty: nothing to track')
+    if not all(isinstance(d, dict) for d in data["decisions"]):
+        raise InputError('every entry in "decisions" must be an object')
+    return data
 
 
-def check_stale_decisions(decision, today, stale_days=90):
-    """Check if a decision is stale (no update in stale_days)."""
-    status = decision.get("status", "active")
-    if status in ("completed", "superseded", "expired"):
-        return None
+def analyze(data, today_override=None):
+    decisions = data["decisions"]
+    today = parse_date(today_override) if today_override else parse_date(data.get("analysis_date"))
+    if today_override and not today:
+        raise InputError(f"--today must be YYYY-MM-DD, got {today_override!r}")
+    date_source = "--today" if today_override else ("analysis_date" if today else "system clock")
+    today = today or datetime.now()
 
-    last_update = parse_date(decision.get("last_updated", decision.get("date")))
-    if not last_update:
-        return None
+    findings = []
 
-    age = (today - last_update).days
-    if age > stale_days:
-        return {
-            "title": decision.get("title", "Unknown"),
-            "date": decision.get("date", "Unknown"),
-            "days_since_update": age,
-            "status": status,
-        }
-    return None
+    def add(rule, decision, quote, threshold, fix):
+        findings.append({"rule": rule, "decision": decision, "quote": quote,
+                         "threshold": threshold, "fix": fix})
 
-
-def check_review_overdue(decision, today):
-    """Check if review date has passed."""
-    review_date = parse_date(decision.get("review_date"))
-    if not review_date:
-        return None
-    if review_date < today and decision.get("status") not in ("completed", "superseded", "expired"):
-        return {
-            "title": decision.get("title", "Unknown"),
-            "review_date": decision.get("review_date"),
-            "days_overdue": (today - review_date).days,
-        }
-    return None
-
-
-def detect_conflicts(decisions):
-    """Detect potential conflicts between active decisions."""
-    conflicts = []
-    active = [d for d in decisions if d.get("status") in ("approved", "active")]
-
-    for i, d1 in enumerate(active):
-        tags1 = set(d1.get("tags", []))
-        for d2 in active[i + 1:]:
-            tags2 = set(d2.get("tags", []))
-            overlap = tags1 & tags2
-            if overlap and len(overlap) >= 2:
-                conflicts.append({
-                    "decision_1": {"title": d1.get("title"), "date": d1.get("date")},
-                    "decision_2": {"title": d2.get("title"), "date": d2.get("date")},
-                    "overlapping_tags": list(overlap),
-                    "type": "potential_topic_conflict",
-                })
-
-    return conflicts
-
-
-def analyze_decisions(data):
-    """Run full decision tracking analysis."""
-    decisions = data.get("decisions", [])
-    today = datetime.now()
-    analysis_date = data.get("analysis_date")
-    if analysis_date:
-        today = parse_date(analysis_date) or today
-
-    results = {
-        "timestamp": datetime.now().isoformat(),
-        "analysis_date": today.strftime("%Y-%m-%d"),
-        "total_decisions": len(decisions),
-        "status_distribution": {},
-        "overdue_actions": [],
-        "stale_decisions": [],
-        "review_overdue": [],
-        "conflicts": [],
-        "owner_distribution": {},
-        "recent_decisions": [],
-        "summary": {},
-        "recommendations": [],
-    }
-
-    # Status distribution
-    status_counts = {}
-    owner_counts = {}
-    total_actions = 0
-    completed_actions = 0
-    all_overdue = []
-
-    for decision in decisions:
-        status = decision.get("status", "unknown")
-        status_counts[status] = status_counts.get(status, 0) + 1
-
-        owner = decision.get("owner", "Unassigned")
-        owner_counts[owner] = owner_counts.get(owner, 0) + 1
-
-        # Check overdue actions
-        overdue = check_overdue_actions(decision, today)
-        all_overdue.extend(overdue)
-
-        # Count actions
-        for action in decision.get("action_items", []):
-            total_actions += 1
-            if action.get("completed", False):
-                completed_actions += 1
-
-        # Check stale
-        stale = check_stale_decisions(decision, today)
-        if stale:
-            results["stale_decisions"].append(stale)
-
-        # Check review
-        review = check_review_overdue(decision, today)
-        if review:
-            results["review_overdue"].append(review)
-
-    results["status_distribution"] = status_counts
-    results["owner_distribution"] = owner_counts
-    results["overdue_actions"] = sorted(all_overdue, key=lambda x: x["days_overdue"], reverse=True)
-
-    # Conflicts
-    results["conflicts"] = detect_conflicts(decisions)
-
-    # Recent decisions (last 10)
-    sorted_decisions = sorted(decisions, key=lambda x: x.get("date", ""), reverse=True)
-    results["recent_decisions"] = [
-        {
-            "title": d.get("title", "Unknown"),
-            "date": d.get("date", "Unknown"),
-            "status": d.get("status", "unknown"),
-            "owner": d.get("owner", "Unassigned"),
-            "confidence": d.get("confidence", "unknown"),
-        }
-        for d in sorted_decisions[:10]
-    ]
-
-    # Summary
-    action_completion_rate = round((completed_actions / max(total_actions, 1)) * 100, 1)
-    active_decisions = status_counts.get("active", 0) + status_counts.get("approved", 0)
-
-    results["summary"] = {
-        "active_decisions": active_decisions,
-        "completed_decisions": status_counts.get("completed", 0),
-        "total_action_items": total_actions,
-        "completed_action_items": completed_actions,
-        "action_completion_rate": action_completion_rate,
-        "overdue_action_count": len(all_overdue),
-        "stale_decision_count": len(results["stale_decisions"]),
-        "review_overdue_count": len(results["review_overdue"]),
-        "conflict_count": len(results["conflicts"]),
-    }
-
-    # Recommendations
-    recs = results["recommendations"]
-    if all_overdue:
-        critical_overdue = [a for a in all_overdue if a["days_overdue"] > 14]
-        if critical_overdue:
-            recs.append(f"CRITICAL: {len(critical_overdue)} action items overdue by 14+ days -- escalate to founder")
+    status_counts, owner_counts = {}, {}
+    total_actions = done_actions = 0
+    for d in decisions:
+        title = d.get("title") or "(untitled)"
+        status = str(d.get("status", "")).lower()
+        if not d.get("title"):
+            add("missing-title", title, "title missing", "every decision needs a title",
+                'add a "title" with one clear decision statement')
+        if status not in KNOWN_STATUS:
+            add("unknown-status", title, f'status = {d.get("status")!r}',
+                "one of " + "/".join(KNOWN_STATUS),
+                f'set "status" on "{title}" to one of: {", ".join(KNOWN_STATUS)}')
+        status_counts[status or "missing"] = status_counts.get(status or "missing", 0) + 1
+        owner = d.get("owner")
+        if not owner:
+            add("missing-owner", title, "owner missing", "one accountable owner per decision",
+                f'name one accountable person or role in "owner" for "{title}"')
         else:
-            recs.append(f"{len(all_overdue)} action items overdue -- review in next session")
+            owner_counts[owner] = owner_counts.get(owner, 0) + 1
+        ddate = parse_date(d.get("date"))
+        if not ddate:
+            add("bad-date", title, f'date = {d.get("date")!r}', "YYYY-MM-DD",
+                f'set "date" on "{title}" to the approval date as YYYY-MM-DD')
 
-    if results["stale_decisions"]:
-        recs.append(f"{len(results['stale_decisions'])} decisions stale (>90 days without update) -- schedule review")
+        is_open = status not in CLOSED
+        for a in d.get("action_items") or []:
+            if not isinstance(a, dict):
+                continue
+            total_actions += 1
+            if a.get("completed"):
+                done_actions += 1
+                continue
+            desc = a.get("description", "(no description)")
+            due = parse_date(a.get("due_date"))
+            if not due:
+                add("action-no-due-date", title, f'"{desc}" due_date = {a.get("due_date")!r}',
+                    "every open action has a YYYY-MM-DD due date",
+                    f'set due_date for "{desc}" (owner: {a.get("owner", "unassigned")})')
+            elif due < today:
+                days = (today - due).days
+                add("action-overdue", title,
+                    f'"{desc}" owner={a.get("owner", "unassigned")} due {a.get("due_date")} ({days}d overdue)',
+                    "due date before analysis date",
+                    f'finish "{desc}" or move its due_date with a reason; escalate if >14d' if days > 14
+                    else f'finish "{desc}" or move its due_date with a reason')
 
-    if results["review_overdue"]:
-        recs.append(f"{len(results['review_overdue'])} decisions past review date -- prompt founder for check-in")
+        if is_open:
+            rd = parse_date(d.get("review_date"))
+            if rd and rd < today:
+                add("review-overdue", title,
+                    f'review_date {d.get("review_date")} ({(today - rd).days}d ago)',
+                    "review date before analysis date",
+                    f'hold the review for "{title}" and set a new review_date, or mark it completed/expired')
+            elif not rd:
+                add("no-review-date", title, "review_date missing", "open decisions carry a review date",
+                    f'add a review_date to "{title}"')
+            last = parse_date(d.get("last_updated")) or ddate
+            if last and (today - last).days > STALE_DAYS:
+                add("stale", title, f'last update {(d.get("last_updated") or d.get("date"))} '
+                    f'({(today - last).days}d ago)', f"> {STALE_DAYS} days (heuristic)",
+                    f'update the status of "{title}" or mark it completed/expired')
 
-    if results["conflicts"]:
-        recs.append(f"{len(results['conflicts'])} potential decision conflicts detected -- resolve before logging new decisions")
+    # tag-overlap conflicts (heuristic)
+    live = [d for d in decisions if str(d.get("status", "")).lower() in ("approved", "active")]
+    for i, a in enumerate(live):
+        for b in live[i + 1:]:
+            ov = sorted(set(a.get("tags") or []) & set(b.get("tags") or []))
+            if len(ov) >= 2:
+                add("possible-conflict", a.get("title", "?"),
+                    f'"{a.get("title")}" and "{b.get("title")}" share tags {ov}',
+                    ">= 2 shared tags between live decisions (heuristic, may be false positive)",
+                    f'read both; if they contradict, set "superseded" on the older one '
+                    f'and fill "Supersedes" on the newer')
 
-    # Owner concentration
-    if owner_counts:
-        max_owner = max(owner_counts, key=owner_counts.get)
-        max_count = owner_counts[max_owner]
-        if max_count > len(decisions) * 0.5 and len(decisions) > 5:
-            recs.append(f"Owner concentration: {max_owner} owns {max_count}/{len(decisions)} decisions -- consider distributing")
+    # owner concentration
+    if len(decisions) > 5 and owner_counts:
+        top = max(owner_counts, key=owner_counts.get)
+        if owner_counts[top] > len(decisions) / 2:
+            add("owner-concentration", top, f"{top} owns {owner_counts[top]}/{len(decisions)} decisions",
+                "> 50% of decisions with > 5 decisions (heuristic)",
+                f"reassign some of {top}'s decisions to other owners")
 
-    if action_completion_rate < 60:
-        recs.append(f"Action completion rate at {action_completion_rate}% -- accountability or capacity issue")
+    n_over = sum(1 for f in findings if f["rule"] == "action-overdue")
+    recent = sorted(decisions, key=lambda x: str(x.get("date", "")), reverse=True)[:10]
+    actions = []
+    if n_over:
+        actions.append(f"Close or re-date the {n_over} overdue action item(s), oldest first.")
+    if any(f["rule"] in ("review-overdue", "stale") for f in findings):
+        actions.append("Hold the overdue reviews and update or close stale decisions.")
+    if any(f["rule"] in ("possible-conflict",) for f in findings):
+        actions.append("Resolve the possible conflicts before logging new decisions.")
+    return {
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue(s)",
+        "read": {"decisions": len(decisions), "action_items": total_actions,
+                 "completed_action_items": done_actions,
+                 "analysis_date": today.strftime("%Y-%m-%d"), "date_source": date_source},
+        "status_distribution": status_counts,
+        "owner_distribution": owner_counts,
+        "findings": findings,
+        "recent_decisions": [{"title": d.get("title"), "date": d.get("date"),
+                              "status": d.get("status"), "owner": d.get("owner")} for d in recent],
+        "next_actions": actions[:3],
+    }
 
-    return results
 
-
-def format_text(results):
-    lines = [
-        "=" * 60,
-        "DECISION TRACKING REPORT",
-        "=" * 60,
-        f"Analysis Date: {results['analysis_date']}",
-        f"Total Decisions: {results['total_decisions']}",
-        "",
-        "SUMMARY",
-        f"  Active Decisions: {results['summary']['active_decisions']}",
-        f"  Completed: {results['summary']['completed_decisions']}",
-        f"  Action Items: {results['summary']['completed_action_items']}/{results['summary']['total_action_items']} "
-        f"({results['summary']['action_completion_rate']}% complete)",
-        f"  Overdue Actions: {results['summary']['overdue_action_count']}",
-        f"  Stale Decisions: {results['summary']['stale_decision_count']}",
-        f"  Reviews Overdue: {results['summary']['review_overdue_count']}",
-        f"  Conflicts: {results['summary']['conflict_count']}",
-    ]
-
-    if results["overdue_actions"]:
-        lines.append("")
-        lines.append("OVERDUE ACTION ITEMS")
-        for a in results["overdue_actions"][:10]:
-            lines.append(f"  [{a['days_overdue']}d overdue] {a['action']}")
-            lines.append(f"    Owner: {a['owner']} | Due: {a['due_date']} | Decision: {a['decision_title']}")
-
-    if results["stale_decisions"]:
-        lines.append("")
-        lines.append("STALE DECISIONS (>90 days)")
-        for s in results["stale_decisions"]:
-            lines.append(f"  {s['title']} -- {s['days_since_update']} days since update (status: {s['status']})")
-
-    if results["review_overdue"]:
-        lines.append("")
-        lines.append("REVIEWS OVERDUE")
-        for r in results["review_overdue"]:
-            lines.append(f"  {r['title']} -- review was due {r['review_date']} ({r['days_overdue']} days ago)")
-
-    if results["conflicts"]:
-        lines.append("")
-        lines.append("POTENTIAL CONFLICTS")
-        for c in results["conflicts"]:
-            lines.append(f"  {c['decision_1']['title']} vs {c['decision_2']['title']}")
-            lines.append(f"    Overlapping tags: {', '.join(c['overlapping_tags'])}")
-
-    lines.append("")
-    lines.append("RECENT DECISIONS")
-    for d in results["recent_decisions"]:
-        lines.append(f"  {d['date']}: {d['title']} ({d['status']}) -- Owner: {d['owner']}")
-
-    if results["recommendations"]:
-        lines.append("")
-        lines.append("RECOMMENDATIONS")
-        for rec in results["recommendations"]:
-            lines.append(f"  * {rec}")
-
-    return "\n".join(lines)
+def render(r):
+    rd = r["read"]
+    out = [f"Read {rd['decisions']} decisions, {rd['action_items']} action items "
+           f"({rd['completed_action_items']} done); as of {rd['analysis_date']} ({rd['date_source']})",
+           "Status: " + ", ".join(f"{k}={v}" for k, v in sorted(r["status_distribution"].items()))]
+    for f in r["findings"]:
+        out += ["", f"[{f['rule']}] {f['decision']}", f"  Found: {f['quote']}",
+                f"  Rule: {f['threshold']}", f"  Fix: {f['fix']}"]
+    if r["next_actions"]:
+        out += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    out += ["", r["verdict"]]
+    return "\n".join(out)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Track executive decisions with lifecycle management")
-    parser.add_argument("--input", required=True, help="Path to JSON decisions file")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-    args = parser.parse_args()
-
+    p = argparse.ArgumentParser(description="Lifecycle checks on a decision log (JSON)")
+    p.add_argument("input_pos", nargs="?", metavar="INPUT", help="decisions JSON file")
+    p.add_argument("--input", help="decisions JSON file (same as positional)")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    p.add_argument("--today", help="analysis date YYYY-MM-DD (default: analysis_date in file, else today)")
+    a = p.parse_args()
+    path = a.input or a.input_pos
     try:
-        data = load_data(args.input)
-    except (FileNotFoundError, json.JSONDecodeError) as e:
-        print(f"Error loading input file: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    results = analyze_decisions(data)
-
-    if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        print(format_text(results))
+        if not path:
+            raise InputError("no input file given")
+        r = analyze(load(path), a.today)
+    except InputError as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else render(r))
+    return 0 if not r["findings"] else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -47,14 +47,27 @@ CATEGORY_MAP = {
 
 CATEGORY_ORDER = ["feature", "improvement", "bugfix", "breaking", "deprecation"]
 
-# Patterns that suggest an entry is too technical and needs rewriting
-TECHNICAL_PATTERNS = [
-    re.compile(r"\b(?:refactor|implement|migrat|instrument|backport)\w*\b", re.IGNORECASE),
-    re.compile(r"\b[A-Z][a-z]+[A-Z]\w+\b"),  # CamelCase class names
-    re.compile(r"\b\w+_\w+\b"),  # snake_case identifiers
-    re.compile(r"\b(API|SDK|CLI|OAuth|SAML|SSO|JWT|gRPC|REST)\b"),
-    re.compile(r"\b(null|undefined|exception|handler|module|endpoint|schema)\b", re.IGNORECASE),
+# Internal heuristics (not an external benchmark): patterns that suggest an entry is written
+# for engineers rather than users. Each rule carries the fix to apply.
+TECHNICAL_RULES = [
+    ("engineering verb", re.compile(r"\b(?:refactor|implement|migrat|instrument|backport)\w*\b", re.IGNORECASE),
+     "replace with what the user can now do or no longer suffers"),
+    ("CamelCase identifier", re.compile(r"\b[A-Z][a-z]+[A-Z]\w+\b"),
+     "name the screen or feature the user sees, not the class"),
+    ("snake_case identifier", re.compile(r"\b\w+_\w+\b"),
+     "name the setting as it is labelled in the product"),
+    ("acronym", re.compile(r"\b(API|SDK|CLI|OAuth|SAML|SSO|JWT|gRPC|REST)\b"),
+     "keep only if the audience is developers; otherwise say what it lets the user do"),
+    ("internal term", re.compile(r"\b(null|undefined|exception|handler|module|endpoint|schema)\b", re.IGNORECASE),
+     "describe the symptom or benefit in plain words"),
 ]
+
+HYPE_RE = re.compile(
+    r"\b(revolutionary|game[- ]changing|next[- ]generation|cutting[- ]edge|powered by ai|seamless(?:ly)?|supercharg\w*)\b",
+    re.IGNORECASE)
+ACTION_RE = re.compile(r"\b(update|use|switch|replace|migrate|move|upgrade|change|run|install|re-?authenticate|set|enable|disable)\b", re.IGNORECASE)
+DATE_RE = re.compile(r"(\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w* \d{4}\b|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w* \d{1,2},? \d{4}\b|\bv?\d+\.\d+(?:\.\d+)?\b|\bin (?:this|the next) release\b|\bimmediately\b)", re.IGNORECASE)
+MIN_WORDS = 5
 
 DEMO_DATA: dict[str, Any] = {
     "entries": [
@@ -113,13 +126,18 @@ DEMO_DATA: dict[str, Any] = {
 def validate_entries(entries: list[dict]) -> list[str]:
     errors = []
     for i, entry in enumerate(entries):
+        for k in ("title", "description"):
+            if k in entry and not isinstance(entry[k], str):
+                errors.append(f"Entry {i}: '{k}' must be text")
+        if any(not isinstance(entry.get(k, ""), str) for k in ("title", "description")):
+            continue
         if "title" not in entry or not entry["title"].strip():
             errors.append(f"Entry {i}: missing or empty 'title'")
         if "description" not in entry or not entry["description"].strip():
             errors.append(f"Entry {i}: missing or empty 'description'")
         if "type" not in entry:
             errors.append(f"Entry {i}: missing 'type'")
-        elif entry["type"] not in VALID_TYPES:
+        elif not isinstance(entry["type"], str) or entry["type"] not in VALID_TYPES:
             errors.append(
                 f"Entry {i}: invalid type '{entry['type']}'. "
                 f"Valid types: {', '.join(sorted(VALID_TYPES))}"
@@ -127,13 +145,29 @@ def validate_entries(entries: list[dict]) -> list[str]:
     return errors
 
 
-def check_technical_language(description: str) -> list[str]:
-    warnings = []
-    for pattern in TECHNICAL_PATTERNS:
-        matches = pattern.findall(description)
-        if matches:
-            warnings.append(f"Possible technical language: {', '.join(sorted(set(matches)))}")
-    return warnings
+def check_entry(entry: dict) -> list[dict]:
+    """Return findings for one entry: each quotes the input, names the rule, gives a fix."""
+    desc = entry["description"].strip()
+    out = []
+    for name, pattern, fix in TECHNICAL_RULES:
+        found = sorted({m if isinstance(m, str) else m[0] for m in pattern.findall(desc)})
+        if found:
+            out.append({"rule": f"technical language ({name})", "quote": ", ".join(found),
+                        "fix": fix})
+    for m in sorted({h.lower() for h in HYPE_RE.findall(desc)}):
+        out.append({"rule": "marketing hype", "quote": m,
+                    "fix": "replace with the specific behavior, the plans it is on, and how to turn it off"})
+    if len(desc.split()) < MIN_WORDS:
+        out.append({"rule": f"description under {MIN_WORDS} words", "quote": desc,
+                    "fix": "say what changed for the user and why it matters"})
+    if entry["type"] in ("breaking", "deprecation"):
+        if not ACTION_RE.search(desc):
+            out.append({"rule": f"{entry['type']} entry without an action", "quote": desc,
+                        "fix": "add what the user must do, e.g. 'Switch to <replacement> before <date>.'"})
+        if not DATE_RE.search(desc):
+            out.append({"rule": f"{entry['type']} entry without a date or version", "quote": desc,
+                        "fix": "add when it takes effect, e.g. 'before 30 June 2026' or 'in v4.0'"})
+    return out
 
 
 def group_entries(entries: list[dict]) -> dict[str, list[dict]]:
@@ -144,14 +178,24 @@ def group_entries(entries: list[dict]) -> dict[str, list[dict]]:
     return groups
 
 
+def verdict_line(n: int, entries: int) -> str:
+    if n == 0:
+        return "PASS: no findings"
+    return f"FIX {n} finding{'s' if n != 1 else ''} in {entries} entr{'y' if entries == 1 else 'ies'}"
+
+
 def format_markdown(
     groups: dict[str, list[dict]],
     product_name: str,
     version: str,
     release_date: str,
-    warnings: dict[str, list[str]],
+    findings: dict[str, list[dict]],
+    demo: bool = False,
 ) -> str:
     lines = []
+    if demo:
+        lines.append("DEMO DATA (built-in sample entries, not your changes)")
+        lines.append("")
     lines.append(f"# {product_name} v{version} Release Notes")
     lines.append("")
     lines.append(f"**Release Date:** {release_date}")
@@ -181,25 +225,19 @@ def format_markdown(
 
         lines.append("")
 
-    # Append rewriting warnings if any
-    warning_entries = {k: v for k, v in warnings.items() if v}
-    if warning_entries:
+    if findings:
         lines.append("---")
         lines.append("")
-        lines.append("## Rewriting Suggestions")
+        lines.append("## Findings before you publish")
         lines.append("")
-        lines.append("The following entries may contain technical language. Consider rewriting to focus on user benefit.")
-        lines.append("")
-        for title, title_warnings in warning_entries.items():
+        for title, fs in findings.items():
             lines.append(f"- **{title}**")
-            for w in title_warnings:
-                lines.append(f"  - {w}")
+            for f in fs:
+                lines.append(f"  - {f['rule']}: \"{f['quote']}\" -> fix: {f['fix']}")
         lines.append("")
 
-    lines.append("---")
-    lines.append("")
-    lines.append("**Full changelog:** [link]")
-    lines.append("**Questions?** [support link or contact]")
+    n = sum(len(v) for v in findings.values())
+    lines.append(verdict_line(n, len(findings)))
     lines.append("")
 
     return "\n".join(lines)
@@ -210,14 +248,18 @@ def format_json(
     product_name: str,
     version: str,
     release_date: str,
-    warnings: dict[str, list[str]],
+    findings: dict[str, list[dict]],
+    demo: bool = False,
 ) -> str:
     output = {
         "product_name": product_name,
         "version": version,
         "release_date": release_date,
         "categories": {},
-        "rewriting_suggestions": {},
+        "demo": demo,
+        "entries_read": sum(len(v) for v in groups.values()),
+        "verdict": verdict_line(sum(len(v) for v in findings.values()), len(findings)),
+        "findings": findings,
     }
 
     for entry_type in CATEGORY_ORDER:
@@ -231,10 +273,6 @@ def format_json(
                 }
                 for e in entries
             ]
-
-    warning_entries = {k: v for k, v in warnings.items() if v}
-    if warning_entries:
-        output["rewriting_suggestions"] = warning_entries
 
     return json.dumps(output, indent=2)
 
@@ -253,9 +291,10 @@ def main() -> None:
             '  %(prog)s --input changes.json --product-name "Acme" --version "2.0.0"\n'
             '  %(prog)s --demo --product-name "Acme" --version "1.0.0"\n'
             '  %(prog)s --input changes.json --format json --product-name "Acme" --version "2.0.0"\n\n'
-            "Exit codes: 0 notes written, 2 missing file, invalid JSON, wrong shape or invalid entries."
+            "Exit codes: 0 notes written and clean, 1 notes written but entries have findings (jargon, hype,\nbreaking change without action/date), 2 missing file, invalid JSON, wrong shape or invalid entries."
         ),
     )
+    parser.add_argument("input_pos", nargs="?", metavar="INPUT", help="Path to the JSON file (same as --input)")
     parser.add_argument(
         "--input",
         type=str,
@@ -292,12 +331,22 @@ def main() -> None:
         help="Release date YYYY-MM-DD (default: today; pass it so the notes are reproducible)",
     )
 
+    def _one_line_error(message: str) -> None:
+        print(f"error: {message} (run with --help for usage)", file=sys.stderr)
+        sys.exit(2)
+
+    parser.error = _one_line_error  # type: ignore[method-assign]
     args = parser.parse_args()
+    args.input = args.input or args.input_pos
 
     if not args.input and not args.demo:
-        parser.error("Provide --input <file> or --demo")
+        parser.error("provide an input file (or --input <file>) or --demo")
+    if not args.product_name.strip():
+        parser.error("--product-name must not be empty")
+    if not args.version.strip():
+        parser.error("--version must not be empty")
 
-    if args.demo:
+    if args.demo and not args.input:
         data = DEMO_DATA
     else:
         try:
@@ -326,21 +375,22 @@ def main() -> None:
         print("error: invalid entries: " + "; ".join(errors), file=sys.stderr)
         sys.exit(2)
 
-    warnings: dict[str, list[str]] = {}
+    findings: dict[str, list[dict]] = {}
     for entry in entries:
-        entry_warnings = check_technical_language(entry["description"])
-        if entry_warnings:
-            warnings[entry["title"]] = entry_warnings
+        fs = check_entry(entry)
+        if fs:
+            findings.setdefault(entry["title"], []).extend(fs)
 
     groups = group_entries(entries)
     release_date = args.date or date.today().isoformat()
 
     if args.format == "json":
-        output = format_json(groups, args.product_name, args.version, release_date, warnings)
+        output = format_json(groups, args.product_name, args.version, release_date, findings, args.demo)
     else:
-        output = format_markdown(groups, args.product_name, args.version, release_date, warnings)
+        output = format_markdown(groups, args.product_name, args.version, release_date, findings, args.demo)
 
     print(output)
+    sys.exit(1 if findings else 0)
 
 
 if __name__ == "__main__":

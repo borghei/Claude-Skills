@@ -1,0 +1,6 @@
+{"analysis_date": "2026-06-01", "decisions": [
+ {"title": "Adopt usage-based pricing for the API", "date": "2025-11-10", "status": "active", "owner": "CPO", "review_date": "2026-02-01", "last_updated": "2025-11-10", "tags": ["pricing", "api", "revenue"],
+  "action_items": [{"description": "Publish new price page", "owner": "Marketing lead", "due_date": "2026-01-15", "completed": false}]},
+ {"title": "Keep flat-rate pricing for enterprise", "date": "2026-03-01", "status": "approved", "owner": "CPO", "tags": ["pricing", "revenue"], "action_items": []},
+ {"title": "Open a Berlin office", "date": "soon", "status": "maybe", "action_items": [{"description": "Find a lease", "completed": false}]}
+]}

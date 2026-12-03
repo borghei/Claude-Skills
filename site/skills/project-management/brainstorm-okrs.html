@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -371,7 +373,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
   <div class="page-header">
     <h1 class="page-title">Brainstorm Okrs</h1>
     <p class="page-subtitle">Draft and score quarterly OKRs: a qualitative objective, measurable key results and a counter-metric. Use when setting or reviewing a team&#x27;s OKRs before they are committed, or when KRs read like a task list.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
+    <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v1.2.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">okrs</span><span class="tag">radical-focus</span><span class="tag">key-results</span><span class="tag">goal-setting</span></div>
   </div>
   <h2>How to Use</h2>
@@ -502,9 +504,33 @@ python3 project-management/execution/brainstorm-okrs/scripts/okr_validator.py \
 3. Revise any set below the threshold (default 80, the tool&#x27;s &quot;Strong&quot; line) and re-run. The score checks structure: numbers in the objective, KR count, a metric and target on each KR, task verbs (&quot;launch&quot;, &quot;build&quot;) in KR position. It cannot judge whether the goal is the right one, so read each passing set against the theme yourself.
 4. **Done when** the validator exits 0 and the team states a 60-70% confidence for each KR.
 
-`--threshold N` changes the bar; `--format json` for pipelines; `--demo` runs the built-in mix.
+`--threshold N` changes the bar; `--format json` (alias `--json`) for pipelines; `--demo` runs a built-in mix and labels it `DEMO DATA`.
 
-**Exit codes:** 0 every set scores at or above the threshold, 1 at least one below (`assets/sample_okrs.json` exits 1 by design: &quot;Increase revenue by 25%&quot; with two task KRs scores 75), 2 missing file, invalid JSON or wrong shape.
+Mark the KR that guards against gaming with `&quot;counter_metric&quot;: true` (or word it with &quot;while&quot;, &quot;hold&quot;, &quot;at most&quot;, &quot;no increase&quot;); a set with no counter-metric is an error. Every finding quotes the input and gives a fix.
+
+Real output (`assets/sample_okrs.json`, set 2, excerpt):
+
+```text
+--- OKR Set 2 (Score: 60/100) ---
+Objective: &quot;Increase revenue by 25%&quot;
+    [WARN]  Objective contains numbers (internal heuristic: objectives are qualitative).
+           input: &quot;Increase revenue by 25%&quot;
+           fix:   Remove the number from the objective and put it in a key result ...
+    [ERROR] No counter-metric found (a KR that would expose gaming the others).
+...
+Read: 3 OKR set(s), 8 key result(s).
+FIX 1 of 3 set(s)
+```
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | every set scores at or above the threshold and has no error-level finding |
+| 1 | a set is below the threshold or has an error (non-numeric target, duplicate KRs, no counter-metric, objective under 5 words); `assets/sample_okrs.json` exits 1 by design |
+| 2 | missing file, invalid JSON or wrong shape (`assets/sample_okrs_malformed.json`) |
+
+The score is a structural heuristic, capped at 60 when any error is present.
 
 ## Anti-Patterns
 
@@ -531,6 +557,8 @@ Nine more, each with a bad and a good example: `references/red-flags.md`.
 |---|---|
 | `scripts/okr_validator.py` | Structural OKR scorer and gate |
 | `assets/sample_okrs.json` | Three sets incl. a flawed one (exit 1) |
+| `assets/sample_okrs_malformed.json` | Wrong shape (exit 2) |
+| `assets/contract.json` | Contract runs for the checker |
 | `assets/sample_okrs_clean.json` | Two strong sets (exit 0) |
 | `assets/okr_template.md` | OKR document and quarterly review template |
 | `examples/q3-okrs-shared-dashboards-launch.md` | Worked quarter |
@@ -663,9 +691,33 @@ python3 project-management/execution/brainstorm-okrs/scripts/okr_validator.py \
 3. Revise any set below the threshold (default 80, the tool&#x27;s &quot;Strong&quot; line) and re-run. The score checks structure: numbers in the objective, KR count, a metric and target on each KR, task verbs (&quot;launch&quot;, &quot;build&quot;) in KR position. It cannot judge whether the goal is the right one, so read each passing set against the theme yourself.
 4. **Done when** the validator exits 0 and the team states a 60-70% confidence for each KR.
 
-`--threshold N` changes the bar; `--format json` for pipelines; `--demo` runs the built-in mix.
+`--threshold N` changes the bar; `--format json` (alias `--json`) for pipelines; `--demo` runs a built-in mix and labels it `DEMO DATA`.
 
-**Exit codes:** 0 every set scores at or above the threshold, 1 at least one below (`assets/sample_okrs.json` exits 1 by design: &quot;Increase revenue by 25%&quot; with two task KRs scores 75), 2 missing file, invalid JSON or wrong shape.
+Mark the KR that guards against gaming with `&quot;counter_metric&quot;: true` (or word it with &quot;while&quot;, &quot;hold&quot;, &quot;at most&quot;, &quot;no increase&quot;); a set with no counter-metric is an error. Every finding quotes the input and gives a fix.
+
+Real output (`assets/sample_okrs.json`, set 2, excerpt):
+
+```text
+--- OKR Set 2 (Score: 60/100) ---
+Objective: &quot;Increase revenue by 25%&quot;
+    [WARN]  Objective contains numbers (internal heuristic: objectives are qualitative).
+           input: &quot;Increase revenue by 25%&quot;
+           fix:   Remove the number from the objective and put it in a key result ...
+    [ERROR] No counter-metric found (a KR that would expose gaming the others).
+...
+Read: 3 OKR set(s), 8 key result(s).
+FIX 1 of 3 set(s)
+```
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | every set scores at or above the threshold and has no error-level finding |
+| 1 | a set is below the threshold or has an error (non-numeric target, duplicate KRs, no counter-metric, objective under 5 words); `assets/sample_okrs.json` exits 1 by design |
+| 2 | missing file, invalid JSON or wrong shape (`assets/sample_okrs_malformed.json`) |
+
+The score is a structural heuristic, capped at 60 when any error is present.
 
 ## Anti-Patterns
 
@@ -692,6 +744,8 @@ Nine more, each with a bad and a good example: `references/red-flags.md`.
 |---|---|
 | `scripts/okr_validator.py` | Structural OKR scorer and gate |
 | `assets/sample_okrs.json` | Three sets incl. a flawed one (exit 1) |
+| `assets/sample_okrs_malformed.json` | Wrong shape (exit 2) |
+| `assets/contract.json` | Contract runs for the checker |
 | `assets/sample_okrs_clean.json` | Two strong sets (exit 0) |
 | `assets/okr_template.md` | OKR document and quarterly review template |
 | `examples/q3-okrs-shared-dashboards-launch.md` | Worked quarter |

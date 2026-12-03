@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/profile_auditor.py", "args": ["--input", "assets/sample_profile_rewritten.json"], "exit": 0},
+    {"tool": "scripts/profile_auditor.py", "args": ["--input", "assets/sample_profile.json"], "exit": 1},
+    {"tool": "scripts/profile_auditor.py", "args": ["--input", "assets/malformed_profile.json"], "exit": 2},
+    {"tool": "scripts/profile_auditor.py", "args": ["--input", "assets/sample_profile.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/profile_rules.py", "args": ["--list-rules"], "exit": 0},
+    {"tool": "scripts/profile_rules.py", "args": ["--list-rules", "--format", "json"], "exit": 0, "json": true}
+  ]
+}

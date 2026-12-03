@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Decision Questionnaire - Claude Skills</title>
-  <meta name="description" content="Turn a blocked decision into an async questionnaire a stakeholder can answer without a meeting. Use when you need someone else&#x27;s input to decide, a meeting would be overkill, or answers from several p">
+  <meta name="description" content="Turn a blocked decision into an async questionnaire a stakeholder can answer without a meeting. Lints the draft before sending and consolidates replies into a decision record. Use when you need someon">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/project-management/decision-questionnaire.html">
   <meta property="og:title" content="Decision Questionnaire - Claude Skills">
-  <meta property="og:description" content="Turn a blocked decision into an async questionnaire a stakeholder can answer without a meeting. Use when you need someone else&#x27;s input to decide, a meeting would be overkill, or answers from several p">
+  <meta property="og:description" content="Turn a blocked decision into an async questionnaire a stakeholder can answer without a meeting. Lints the draft before sending and consolidates replies into a decision record. Use when you need someon">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/project-management/decision-questionnaire.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Decision Questionnaire", "description": "Turn a blocked decision into an async questionnaire a stakeholder can answer without a meeting. Use when you need someone else's input to decide, a meeting would be overkill, or answers from several people must be consolidated.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/decision-questionnaire.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Decision Questionnaire", "description": "Turn a blocked decision into an async questionnaire a stakeholder can answer without a meeting. Lints the draft before sending and consolidates replies into a decision record. Use when you need someone else's input to decide, a meeting would be overkill, or answers from several people must be consolidated.", "applicationCategory": "Project Management", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/project-management/decision-questionnaire.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Decision Questionnaire</h1>
-    <p class="page-subtitle">Turn a blocked decision into an async questionnaire a stakeholder can answer without a meeting. Use when you need someone else&#x27;s input to decide, a meeting would be overkill, or answers from several people must be consolidated.</p>
+    <p class="page-subtitle">Turn a blocked decision into an async questionnaire a stakeholder can answer without a meeting. Lints the draft before sending and consolidates replies into a decision record. Use when you need someone else&#x27;s input to decide, a meeting would be overkill, or answers from several people must be consolidated.</p>
     <div class="badge-bar"><span class="badge badge-domain">Project Management</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">decision-making</span><span class="tag">async</span><span class="tag">questionnaire</span><span class="tag">stakeholders</span><span class="tag">decision-record</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Decision Questionnaire (Project Management domain).
 
-Turn a blocked decision into an async questionnaire a stakeholder can answer without a meeting. Use when you need someone else&#x27;s input to decide, a meeting would be overkill, or answers from several people must be consolidated.
+Turn a blocked decision into an async questionnaire a stakeholder can answer without a meeting. Lints the draft before sending and consolidates replies into a decision record. Use when you need someone else&#x27;s input to decide, a meeting would be overkill, or answers from several people must be consolidated.
 
 Some decisions stall because the knowledge sits with someone else. A meeting costs everyone an hour; &quot;thoughts?&quot; gets a vague reply. A structured questionnaire costs the recipient fifteen minutes and returns comparable, recordable answers. The agent interviews the sender only about the send (who, wh
 
@@ -426,7 +428,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Decision Questionnaire (Project Management domain).
 
-Turn a blocked decision into an async questionnaire a stakeholder can answer without a meeting. Use when you need someone else&#x27;s input to decide, a meeting would be overkill, or answers from several people must be consolidated.
+Turn a blocked decision into an async questionnaire a stakeholder can answer without a meeting. Lints the draft before sending and consolidates replies into a decision record. Use when you need someone else&#x27;s input to decide, a meeting would be overkill, or answers from several people must be consolidated.
 
 Some decisions stall because the knowledge sits with someone else. A meeting costs everyone an hour; &quot;thoughts?&quot; gets a vague reply. A structured questionnaire costs the recipient fifteen minutes and returns comparable, recordable answers. The agent interviews the sender only about the send (who, wh
 
@@ -498,6 +500,16 @@ python3 project-management/execution/decision-questionnaire/scripts/questionnair
   --today 2026-11-08
 ```
 
+Real output (excerpt, exit 1):
+
+```
+FIX: NOT READY  Hosting question  (today 2026-11-08)
+  11 questions, ~23.0 min to answer, 17 errors, 9 warnings
+  [error] Q1         leading                leading phrasing (&#x27;don&#x27;t you think&#x27;)
+      input: &quot;Don&#x27;t you think Frankfurt is the safest choice?&quot;
+      fix:   rewrite neutrally, e.g. &#x27;Which option would you approve?&#x27;
+```
+
 ```bash
 # Consolidate replies into a decision-record draft (exit 1 = critical question still blocked)
 python3 project-management/execution/decision-questionnaire/scripts/answer_consolidator.py \
@@ -519,7 +531,9 @@ python3 project-management/execution/decision-questionnaire/scripts/answer_conso
 |---|---|---|
 | 0 | Ready to send (warnings allowed) | Ready to record, or default applied |
 | 1 | At least one error finding | A critical question is unanswered before the deadline or in conflict |
-| 2 | Missing file, invalid JSON, bad date | Same |
+| 2 | Missing file, invalid JSON, bad date, wrong shape (no `questions` list, non-numeric `effort_minutes`) | Same, plus a `responses` entry that is not an object |
+
+`--today` defaults to the system date; pass it to make a run reproducible. Both tools accept `--format text|json`.
 
 ## Workflow
 
@@ -572,8 +586,9 @@ python3 project-management/execution/decision-questionnaire/scripts/answer_conso
 | `scripts/questionnaire_linter.py` | Pre-send gate |
 | `scripts/answer_consolidator.py` | Replies to decision-record draft |
 | `assets/questionnaire_template.md`, `assets/decision_record_template.md` | Templates |
-| `assets/sample_questionnaire_clean.json` / `_flawed.json` | Linter exits 0 / 1 |
-| `assets/sample_answers.json` / `sample_answers_conflict.json` | Consolidator exits 0 / 1 |
+| `assets/sample_questionnaire_clean.json` / `_flawed.json` / `malformed_questionnaire.json` | Linter exits 0 / 1 / 2 |
+| `assets/sample_answers.json` / `sample_answers_conflict.json` / `malformed_answers.json` | Consolidator exits 0 / 1 / 2 (with `--today 2026-11-19`) |
+| `assets/contract.json` | Contract runs checked by `scripts/skill_contract_check.py` |
 
 ## Reference Documentation
 
@@ -621,7 +636,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Decision Questionnaire&quot;**
-   - Description: &quot;Turn a blocked decision into an async questionnaire a stakeholder can answer without a meeting. Use when you need someone else&#x27;s input to decide, a meeting would be overkill, or answers from several people must be consolidated.&quot;
+   - Description: &quot;Turn a blocked decision into an async questionnaire a stakeholder can answer without a meeting. Lints the draft before sending and consolidates replies into a decision record. Use when you need someone else&#x27;s input to decide, a meeting would be overkill, or answers from several people must be consolidated.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -675,6 +690,16 @@ python3 project-management/execution/decision-questionnaire/scripts/questionnair
   --today 2026-11-08
 ```
 
+Real output (excerpt, exit 1):
+
+```
+FIX: NOT READY  Hosting question  (today 2026-11-08)
+  11 questions, ~23.0 min to answer, 17 errors, 9 warnings
+  [error] Q1         leading                leading phrasing (&#x27;don&#x27;t you think&#x27;)
+      input: &quot;Don&#x27;t you think Frankfurt is the safest choice?&quot;
+      fix:   rewrite neutrally, e.g. &#x27;Which option would you approve?&#x27;
+```
+
 ```bash
 # Consolidate replies into a decision-record draft (exit 1 = critical question still blocked)
 python3 project-management/execution/decision-questionnaire/scripts/answer_consolidator.py \
@@ -696,7 +721,9 @@ python3 project-management/execution/decision-questionnaire/scripts/answer_conso
 |---|---|---|
 | 0 | Ready to send (warnings allowed) | Ready to record, or default applied |
 | 1 | At least one error finding | A critical question is unanswered before the deadline or in conflict |
-| 2 | Missing file, invalid JSON, bad date | Same |
+| 2 | Missing file, invalid JSON, bad date, wrong shape (no `questions` list, non-numeric `effort_minutes`) | Same, plus a `responses` entry that is not an object |
+
+`--today` defaults to the system date; pass it to make a run reproducible. Both tools accept `--format text|json`.
 
 ## Workflow
 
@@ -749,8 +776,9 @@ python3 project-management/execution/decision-questionnaire/scripts/answer_conso
 | `scripts/questionnaire_linter.py` | Pre-send gate |
 | `scripts/answer_consolidator.py` | Replies to decision-record draft |
 | `assets/questionnaire_template.md`, `assets/decision_record_template.md` | Templates |
-| `assets/sample_questionnaire_clean.json` / `_flawed.json` | Linter exits 0 / 1 |
-| `assets/sample_answers.json` / `sample_answers_conflict.json` | Consolidator exits 0 / 1 |
+| `assets/sample_questionnaire_clean.json` / `_flawed.json` / `malformed_questionnaire.json` | Linter exits 0 / 1 / 2 |
+| `assets/sample_answers.json` / `sample_answers_conflict.json` / `malformed_answers.json` | Consolidator exits 0 / 1 / 2 (with `--today 2026-11-19`) |
+| `assets/contract.json` | Contract runs checked by `scripts/skill_contract_check.py` |
 
 ## Reference Documentation
 
@@ -798,7 +826,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Decision Questionnaire&quot;**
-   - Description: &quot;Turn a blocked decision into an async questionnaire a stakeholder can answer without a meeting. Use when you need someone else&#x27;s input to decide, a meeting would be overkill, or answers from several people must be consolidated.&quot;
+   - Description: &quot;Turn a blocked decision into an async questionnaire a stakeholder can answer without a meeting. Lints the draft before sending and consolidates replies into a decision record. Use when you need someone else&#x27;s input to decide, a meeting would be overkill, or answers from several people must be consolidated.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -862,6 +890,15 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 python3 project-management/execution/decision-questionnaire/scripts/questionnaire_linter.py \
   --input project-management/execution/decision-questionnaire/assets/sample_questionnaire_flawed.json \
   --today 2026-11-08
+</code></pre>
+
+Real output (excerpt, exit 1):
+
+<pre><code>FIX: NOT READY  Hosting question  (today 2026-11-08)
+  11 questions, ~23.0 min to answer, 17 errors, 9 warnings
+  [error] Q1         leading                leading phrasing (&#x27;don&#x27;t you think&#x27;)
+      input: &quot;Don&#x27;t you think Frankfurt is the safest choice?&quot;
+      fix:   rewrite neutrally, e.g. &#x27;Which option would you approve?&#x27;
 </code></pre>
 
 <pre><code># Consolidate replies into a decision-record draft (exit 1 = critical question still blocked)

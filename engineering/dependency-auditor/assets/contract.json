@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/dep_scanner.py",
+      "args": [
+        "assets/sound_package.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/dep_scanner.py",
+      "args": [
+        "assets/sample_package.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/dep_scanner.py",
+      "args": [
+        "assets/malformed_package.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/dep_scanner.py",
+      "args": [
+        "assets/sample_requirements.txt",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/dep_scanner.py",
+      "args": [
+        "assets/sample_go.mod",
+        "--fail-on-high"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/license_checker.py",
+      "args": [
+        "assets/sound_package.json",
+        "--inventory",
+        "assets/sound_inventory.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/license_checker.py",
+      "args": [
+        "assets/sample_package.json",
+        "--inventory",
+        "assets/flawed_inventory.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/license_checker.py",
+      "args": [
+        "assets/sound_package.json",
+        "--inventory",
+        "assets/malformed_inventory.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/license_checker.py",
+      "args": [
+        "assets/sample_package.json",
+        "--inventory",
+        "assets/flawed_inventory.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/upgrade_planner.py",
+      "args": [
+        "assets/sound_inventory.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/upgrade_planner.py",
+      "args": [
+        "assets/flawed_inventory.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/upgrade_planner.py",
+      "args": [
+        "assets/malformed_inventory.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/upgrade_planner.py",
+      "args": [
+        "assets/flawed_inventory.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

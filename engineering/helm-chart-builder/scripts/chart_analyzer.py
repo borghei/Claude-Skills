@@ -38,6 +38,14 @@ class ChartMetadata:
     dependencies: List[Dict[str, str]]
 
 
+def read_text(path: Path) -> Optional[str]:
+    """Read a text file; None when it cannot be decoded or opened."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except (UnicodeDecodeError, OSError):
+        return None
+
+
 class SimpleYamlParser:
     """Minimal YAML parser for Helm chart files (stdlib only)."""
 
@@ -114,6 +122,8 @@ class ChartAnalyzer:
         self.strict = strict
         self.findings: List[Finding] = []
         self.metadata: Optional[ChartMetadata] = None
+        self.templates_read = 0
+        self.fields_parsed = 0
 
     def analyze(self) -> List[Finding]:
         """Run full chart analysis."""
@@ -155,7 +165,7 @@ class ChartAnalyzer:
 
         # Check for Chart.lock if dependencies exist
         if (self.chart_path / "Chart.yaml").exists():
-            chart_content = (self.chart_path / "Chart.yaml").read_text()
+            chart_content = read_text(self.chart_path / "Chart.yaml") or ""
             if "dependencies:" in chart_content and not (self.chart_path / "Chart.lock").exists():
                 self.findings.append(Finding(
                     severity="warning",
@@ -170,9 +180,10 @@ class ChartAnalyzer:
         if not chart_file.exists():
             return
 
-        content = chart_file.read_text()
+        content = read_text(chart_file) or ""
         parser = SimpleYamlParser()
         data = parser.parse(content)
+        self.fields_parsed = len(data)
 
         # Check required fields
         for field_name in self.CHART_REQUIRED_FIELDS:
@@ -190,7 +201,7 @@ class ChartAnalyzer:
             self.findings.append(Finding(
                 severity="warning",
                 category="metadata",
-                message=f"Chart uses apiVersion '{api_version}'. Helm 3 and Helm 4 charts use 'v2'.",
+                message=f"Chart.yaml has `apiVersion: {api_version}`; Helm 3 and Helm 4 charts use v2.",
                 recommendation="Set apiVersion to 'v2' (v1 is the Helm 2 format; move requirements.yaml into Chart.yaml dependencies).",
             ))
 
@@ -200,8 +211,8 @@ class ChartAnalyzer:
             self.findings.append(Finding(
                 severity="warning",
                 category="metadata",
-                message=f"Chart version '{version}' is not valid SemVer.",
-                recommendation="Use semantic versioning format: MAJOR.MINOR.PATCH",
+                message=f"Chart.yaml has `version: {version}`, which is not valid SemVer.",
+                recommendation=f"Change `version: {version}` to MAJOR.MINOR.PATCH, e.g. `version: 0.1.0`.",
             ))
 
         # Check description
@@ -242,8 +253,8 @@ class ChartAnalyzer:
         if not templates_dir.is_dir():
             return
 
-        template_files = list(templates_dir.glob("*.yaml")) + list(templates_dir.glob("*.yml"))
-        tpl_files = list(templates_dir.glob("*.tpl"))
+        template_files = sorted(templates_dir.rglob("*.yaml")) + sorted(templates_dir.rglob("*.yml"))
+        tpl_files = list(templates_dir.rglob("*.tpl"))
 
         if not template_files and not tpl_files:
             self.findings.append(Finding(
@@ -255,34 +266,42 @@ class ChartAnalyzer:
             return
 
         for tpl in template_files:
-            content = tpl.read_text()
+            content = read_text(tpl)
+            if content is None:
+                self.findings.append(Finding(
+                    severity="warning", category="templates",
+                    message=f"{tpl.name} is not readable UTF-8 text and was skipped.",
+                    recommendation=f"Re-save {tpl.name} as UTF-8 text.",
+                ))
+                continue
+            self.templates_read += 1
 
-            # Check for hardcoded namespace
-            if re.search(r'namespace:\s*["\']?\w+["\']?\s*$', content, re.MULTILINE):
-                if "{{ " not in content.split("namespace:")[0].split("\n")[-1]:
-                    nearby = [l for l in content.split("\n") if "namespace:" in l]
-                    for ns_line in nearby:
-                        if "{{" not in ns_line:
-                            self.findings.append(Finding(
-                                severity="warning",
-                                category="templates",
-                                message=f"Hardcoded namespace in {tpl.name}.",
-                                recommendation="Use {{ .Release.Namespace }} for namespace references.",
-                            ))
-                            break
+            for line in content.split("\n"):
+                text = line.strip()
+                if text.startswith("#") or "{{" in text:
+                    continue
+                if re.match(r"namespace:\s*[\"']?[\w.-]+[\"']?$", text):
+                    self.findings.append(Finding(
+                        severity="warning",
+                        category="templates",
+                        message=f"{tpl.name}: hardcoded namespace `{text}`.",
+                        recommendation=f"Replace with `namespace: {{{{ .Release.Namespace }}}}` in {tpl.name}.",
+                    ))
+                    break
 
-            # Check for hardcoded image tags
-            if re.search(r'image:\s*["\']?[\w/.-]+:\w+', content):
-                img_lines = [l for l in content.split("\n") if "image:" in l]
-                for img_line in img_lines:
-                    if "{{" not in img_line:
-                        self.findings.append(Finding(
-                            severity="warning",
-                            category="templates",
-                            message=f"Hardcoded image reference in {tpl.name}.",
-                            recommendation="Use templated image: {{ .Values.image.repository }}:{{ .Values.image.tag }}",
-                        ))
-                        break
+            for line in content.split("\n"):
+                text = line.strip()
+                if text.startswith("#") or "{{" in text:
+                    continue
+                if re.match(r"-?\s*image:\s*[\"']?[\w/.:-]+", text):
+                    self.findings.append(Finding(
+                        severity="warning",
+                        category="templates",
+                        message=f"{tpl.name}: hardcoded image reference `{text}`.",
+                        recommendation='Use `image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"` in '
+                                       + tpl.name + ".",
+                    ))
+                    break
 
     def _check_dependencies(self):
         """Check subchart dependency configurations."""
@@ -297,15 +316,15 @@ class ChartAnalyzer:
                 self.findings.append(Finding(
                     severity="warning",
                     category="dependencies",
-                    message=f"Dependency '{name}' has no version constraint.",
-                    recommendation=f"Pin dependency '{name}' to a version range.",
+                    message=f"Dependency '{name}' has no `version:` in Chart.yaml.",
+                    recommendation=f"Add `version: \"~X.Y.Z\"` under the '{name}' dependency (X.Y.Z = the release you tested).",
                 ))
-            elif version == "*":
+            elif re.match(r"^[xX*]$", version.strip()) or re.match(r"^>=?\s*[\d.]+$", version.strip()):
                 self.findings.append(Finding(
                     severity="warning",
                     category="dependencies",
-                    message=f"Dependency '{name}' uses wildcard version '*'.",
-                    recommendation=f"Pin to a specific version range like '~1.2.0' or '>=1.0.0 <2.0.0'.",
+                    message=f"Dependency '{name}' uses open version range `{version}`.",
+                    recommendation=f"Replace `version: {version}` with a bounded range (`~X.Y.Z` or `>=X.Y.Z <X+1.0.0`, X.Y.Z = the release you tested) and commit Chart.lock.",
                 ))
 
             if not dep.get("repository"):
@@ -313,7 +332,7 @@ class ChartAnalyzer:
                     severity="warning",
                     category="dependencies",
                     message=f"Dependency '{name}' has no repository specified.",
-                    recommendation="Add repository URL for the dependency.",
+                    recommendation=f"Add `repository: <chart repo URL>` under the '{name}' dependency.",
                 ))
 
     def _check_documentation(self):
@@ -328,26 +347,38 @@ class ChartAnalyzer:
             ))
 
 
-def format_text(findings: List[Finding], chart_path: str, metadata: Optional[ChartMetadata]) -> str:
-    """Format as human-readable text."""
-    lines = []
-    lines.append("=" * 60)
-    lines.append("HELM CHART ANALYSIS REPORT")
-    lines.append("=" * 60)
-    lines.append(f"\nChart: {chart_path}")
+SEV_ORDER = {"critical": 0, "warning": 1, "info": 2}
 
+
+def verdict(findings: List[Finding], strict: bool) -> str:
+    blocking = [f for f in findings if f.severity in ("critical", "warning") or (strict and f.severity == "info")]
+    if not blocking:
+        return "PASS"
+    return f"FIX {len(blocking)} issue{'s' if len(blocking) != 1 else ''}"
+
+
+def next_actions(findings: List[Finding]) -> List[str]:
+    ranked = sorted(findings, key=lambda f: SEV_ORDER[f.severity])
+    return [f.recommendation for f in ranked[:3]]
+
+
+def read_summary(analyzer: "ChartAnalyzer") -> str:
+    return (f"Read: Chart.yaml ({analyzer.fields_parsed} top-level fields), "
+            f"{analyzer.templates_read} template file(s)")
+
+
+def format_text(findings: List[Finding], chart_path: str, metadata: Optional[ChartMetadata],
+                analyzer: "ChartAnalyzer") -> str:
+    """Format as human-readable text."""
+    lines = [f"HELM CHART ANALYSIS: {chart_path}", read_summary(analyzer)]
     if metadata:
-        lines.append(f"  Name: {metadata.name}")
-        lines.append(f"  Version: {metadata.version}")
-        lines.append(f"  App Version: {metadata.app_version}")
-        lines.append(f"  Dependencies: {len(metadata.dependencies)}")
+        lines.append(f"Chart: {metadata.name} {metadata.version} (appVersion {metadata.app_version or 'not set'}), "
+                     f"{len(metadata.dependencies)} dependencies")
 
     critical = [f for f in findings if f.severity == "critical"]
     warnings = [f for f in findings if f.severity == "warning"]
     info = [f for f in findings if f.severity == "info"]
-
-    lines.append(f"\nFindings: {len(critical)} critical, {len(warnings)} warnings, {len(info)} info")
-    lines.append("-" * 60)
+    lines.append(f"Findings: {len(critical)} critical, {len(warnings)} warnings, {len(info)} info")
 
     for severity, group in [("CRITICAL", critical), ("WARNING", warnings), ("INFO", info)]:
         if not group:
@@ -356,21 +387,26 @@ def format_text(findings: List[Finding], chart_path: str, metadata: Optional[Cha
         for f in group:
             lines.append(f"  [{f.category}] {f.message}")
             lines.append(f"    Fix: {f.recommendation}")
-            lines.append("")
 
-    if not findings:
-        lines.append("\nNo issues found. Chart follows best practices.")
-
-    lines.append("=" * 60)
+    acts = next_actions(findings)
+    if acts:
+        lines.append("\nNext actions:")
+        for i, a in enumerate(acts, 1):
+            lines.append(f"  {i}. {a}")
+    lines.append(f"\n{verdict(findings, analyzer.strict)}")
     return "\n".join(lines)
 
 
-def format_json(findings: List[Finding], chart_path: str, metadata: Optional[ChartMetadata]) -> str:
+def format_json(findings: List[Finding], chart_path: str, metadata: Optional[ChartMetadata],
+                analyzer: "ChartAnalyzer") -> str:
     """Format as JSON."""
     return json.dumps({
         "chart_path": chart_path,
+        "verdict": verdict(findings, analyzer.strict),
+        "read": {"chart_yaml_fields": analyzer.fields_parsed, "template_files": analyzer.templates_read},
         "metadata": asdict(metadata) if metadata else None,
         "findings": [asdict(f) for f in findings],
+        "next_actions": next_actions(findings),
         "summary": {
             "total": len(findings),
             "critical": sum(1 for f in findings if f.severity == "critical"),
@@ -382,30 +418,44 @@ def format_json(findings: List[Finding], chart_path: str, metadata: Optional[Cha
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Analyze Helm chart structure, metadata, and templates."
+        description="Analyze Helm chart structure, metadata, and templates. "
+                    "Exit 0 clean, 1 findings (critical or warning; info too with --strict), 2 not a chart."
     )
-    parser.add_argument("--path", "-p", required=True, help="Path to Helm chart directory")
+    parser.add_argument("chart", nargs="?", help="Path to Helm chart directory (same as --path)")
+    parser.add_argument("--path", "-p", help="Path to Helm chart directory")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
-    parser.add_argument("--strict", action="store_true", help="Treat warnings as errors")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
+    parser.add_argument("--strict", action="store_true", help="Also fail on info findings")
     args = parser.parse_args()
 
-    chart_path = Path(args.path)
+    target = args.path or args.chart
+    if not target:
+        print("Error: give a chart directory (positional or --path).", file=sys.stderr)
+        sys.exit(2)
+    chart_path = Path(target)
     if not chart_path.is_dir():
-        print(f"Error: Not a directory: {args.path}", file=sys.stderr)
+        print(f"Error: Not a directory: {target}", file=sys.stderr)
+        sys.exit(2)
+    chart_yaml = chart_path / "Chart.yaml"
+    if not chart_yaml.is_file():
+        print(f"Error: {target} is not a Helm chart (no Chart.yaml).", file=sys.stderr)
+        sys.exit(2)
+    text = read_text(chart_yaml)
+    if text is None or not SimpleYamlParser().parse(text):
+        print(f"Error: {chart_yaml} is unreadable or has no `key: value` fields.", file=sys.stderr)
         sys.exit(2)
 
     analyzer = ChartAnalyzer(chart_path, strict=args.strict)
     findings = analyzer.analyze()
 
-    if args.format == "json":
-        print(format_json(findings, str(chart_path), analyzer.metadata))
+    if args.format == "json" or args.json:
+        print(format_json(findings, str(chart_path), analyzer.metadata, analyzer))
     else:
-        print(format_text(findings, str(chart_path), analyzer.metadata))
+        print(format_text(findings, str(chart_path), analyzer.metadata, analyzer))
 
-    has_critical = any(f.severity == "critical" for f in findings)
-    has_warning = any(f.severity == "warning" for f in findings)
-    if has_critical or (args.strict and has_warning):
-        sys.exit(1)
+    blocking = any(f.severity in ("critical", "warning") or (args.strict and f.severity == "info")
+                   for f in findings)
+    sys.exit(1 if blocking else 0)
 
 
 if __name__ == "__main__":

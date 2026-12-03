@@ -1,0 +1,66 @@
+{
+ "portfolio": {
+  "holdings": [
+   {
+    "name": "Index Fund",
+    "type": "etf",
+    "sector": "broad market",
+    "invested": 200000,
+    "current_value": 226000,
+    "liquidity": "liquid",
+    "date_invested": "2024-06-15",
+    "stage": "growth"
+   },
+   {
+    "name": "Ledgerline SaaS",
+    "type": "equity",
+    "sector": "technology",
+    "invested": 150000,
+    "current_value": 232000,
+    "liquidity": "illiquid",
+    "date_invested": "2024-03-01",
+    "stage": "growth"
+   },
+   {
+    "name": "Clinic Chain",
+    "type": "equity",
+    "sector": "healthcare",
+    "invested": 180000,
+    "current_value": 195000,
+    "liquidity": "semi-liquid",
+    "date_invested": "2025-01-10",
+    "stage": "growth"
+   },
+   {
+    "name": "Solar Farm Note",
+    "type": "debt",
+    "sector": "energy",
+    "invested": 150000,
+    "current_value": 158000,
+    "liquidity": "illiquid",
+    "date_invested": "2024-09-20",
+    "stage": "growth"
+   },
+   {
+    "name": "Freight Tech",
+    "type": "equity",
+    "sector": "logistics",
+    "invested": 170000,
+    "current_value": 160000,
+    "liquidity": "illiquid",
+    "date_invested": "2025-02-11",
+    "stage": "growth"
+   },
+   {
+    "name": "Treasury Bills",
+    "type": "bond",
+    "sector": "cash",
+    "invested": 200000,
+    "current_value": 206000,
+    "liquidity": "liquid",
+    "date_invested": "2025-06-01",
+    "stage": "growth"
+   }
+  ]
+ }
+}

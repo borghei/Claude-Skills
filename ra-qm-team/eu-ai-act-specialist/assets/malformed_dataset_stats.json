@@ -1,0 +1,9 @@
+{
+  "demographics": {
+    "gender": {
+      "male": {
+        "positive_outcomes": 5
+      }
+    }
+  }
+}

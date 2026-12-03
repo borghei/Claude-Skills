@@ -1,0 +1,12 @@
+{
+  "headline": "Upgrade now",
+  "benefits": ["Includes premium features", "Has a dashboard"],
+  "cta": "Submit",
+  "social_proof": "Loved by many",
+  "escape_hatch": "No, I don't want to grow my business",
+  "price_display": "Premium plan",
+  "close_button_visible": false,
+  "has_countdown_timer": true,
+  "countdown_is_genuine": false,
+  "pre_selected_most_expensive": true
+}

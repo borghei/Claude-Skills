@@ -21,7 +21,7 @@ The PM domain is a complete operating system for product and project work. Every
     - **5 chain pipelines** — run multi-skill flows with one command
 
 [:material-folder-open: Browse on GitHub](https://github.com/borghei/Claude-Skills/tree/main/project-management){ .md-button .md-button--primary }
-[:material-rocket-launch: Install pm-starter-pack](https://github.com/borghei/Claude-Skills/blob/main/bundles.json){ .md-button }
+[:material-rocket-launch: Install](#installation){ .md-button }
 
 ---
 
@@ -285,10 +285,21 @@ Every PM Python tool supports `--format json|markdown|mermaid|confluence|notion|
 
 ## Installation
 
-=== "All PM skills (bundle)"
+=== "Claude Code plugin (all 74)"
 
     ```bash
-    npx @borghei/claude-skills add pm-starter-pack
+    /plugin marketplace add borghei/Claude-Skills
+    /plugin install pm-skills@claude-code-skills
+    ```
+
+=== "Starter pack (10 skills)"
+
+    ```bash
+    for s in create-prd prfaq prioritization-frameworks backlog-refinement \
+             status-update-generator north-star-metric identify-assumptions \
+             interview-synthesis senior-pm pm-interview-prep; do
+      npx @borghei/claude-skills add "$s"
+    done
     ```
 
 === "Individual skills"
@@ -304,9 +315,20 @@ Every PM Python tool supports `--format json|markdown|mermaid|confluence|notion|
 === "Other bundles"
 
     ```bash
-    npx @borghei/claude-skills add pm-scrum-master      # Scrum Master toolkit
-    npx @borghei/claude-skills add pm-discovery-coach   # Discovery flow
-    npx @borghei/claude-skills add pm-career-track      # Career growth
+    # Scrum Master toolkit
+    for s in scrum-master backlog-refinement story-splitting cycle-time-analyzer \
+             dependency-map sprint-retrospective daci-framework agile-coach; do
+      npx @borghei/claude-skills add "$s"
+    done
+    # Discovery flow
+    for s in brainstorm-ideas identify-assumptions brainstorm-experiments pre-mortem \
+             interview-synthesis job-stories north-star-metric outcome-roadmap; do
+      npx @borghei/claude-skills add "$s"
+    done
+    # Career growth
+    for s in pm-interview-prep pm-career-ladder pm-onboarding pm-1on1s senior-pm daci-framework; do
+      npx @borghei/claude-skills add "$s"
+    done
     ```
 
 **Supported assistants:** Claude Code, Cursor, Codex, Gemini CLI, Copilot, Windsurf, Cline, Aider, Goose, OpenCode.

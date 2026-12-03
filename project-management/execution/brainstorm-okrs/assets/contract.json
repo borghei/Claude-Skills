@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/okr_validator.py",
+      "args": [
+        "--input",
+        "assets/sample_okrs_clean.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/okr_validator.py",
+      "args": [
+        "--input",
+        "assets/sample_okrs.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/okr_validator.py",
+      "args": [
+        "--input",
+        "assets/sample_okrs_malformed.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/okr_validator.py",
+      "args": [
+        "--input",
+        "assets/sample_okrs.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{"company":"Thin Co","quota":1000000,"quarter_position":"q_start","deals":[
+{"name":"MegaCorp","value":1200000,"stage":"proposal","age_days":55},
+{"name":"SmallFry","value":150000,"stage":"lead","age_days":40},
+{"name":"Odd","value":80000,"stage":"verbal","age_days":3}]}

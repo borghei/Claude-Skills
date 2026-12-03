@@ -1,0 +1,197 @@
+{
+  "platform": "linkedin",
+  "profile": {
+    "bio": "I help B2B ops teams cut weekly reporting from 6 hours to 1. Get the free reporting checklist \u2192 link below",
+    "has_professional_photo": true,
+    "has_banner": true,
+    "has_link": true,
+    "has_pinned_post": true
+  },
+  "posts": [
+    {
+      "date": "2026-10-29 08:00",
+      "format": "text",
+      "pillar": "educational",
+      "impressions": 3610,
+      "reach": 2599,
+      "engagements": 91,
+      "text": "A one-page template for quarterly planning"
+    },
+    {
+      "date": "2026-10-30 09:00",
+      "format": "carousel",
+      "pillar": "social_proof",
+      "impressions": 3790,
+      "reach": 2728,
+      "engagements": 103,
+      "text": "Customer story: from spreadsheet chaos to one dashboard"
+    },
+    {
+      "date": "2026-11-02 08:00",
+      "format": "carousel",
+      "pillar": "educational",
+      "impressions": 3500,
+      "reach": 2520,
+      "engagements": 112,
+      "text": "What 40 customer calls taught us about activation"
+    },
+    {
+      "date": "2026-11-03 12:00",
+      "format": "poll",
+      "pillar": "engagement",
+      "impressions": 3680,
+      "reach": 2649,
+      "engagements": 95,
+      "text": "Which report do you open first on Monday?"
+    },
+    {
+      "date": "2026-11-05 08:00",
+      "format": "text",
+      "pillar": "educational",
+      "impressions": 3860,
+      "reach": 2779,
+      "engagements": 88,
+      "text": "The metric we stopped reporting and why"
+    },
+    {
+      "date": "2026-11-06 09:00",
+      "format": "image",
+      "pillar": "promotional",
+      "impressions": 4040,
+      "reach": 2908,
+      "engagements": 79,
+      "text": "New: scheduled exports are live"
+    },
+    {
+      "date": "2026-11-04 13:00",
+      "format": "image",
+      "pillar": "behind_the_scenes",
+      "impressions": 4220,
+      "reach": 3038,
+      "engagements": 84,
+      "text": "Why our support team writes the release notes"
+    },
+    {
+      "date": "2026-11-09 08:00",
+      "format": "carousel",
+      "pillar": "educational",
+      "impressions": 3750,
+      "reach": 2700,
+      "engagements": 110,
+      "text": "The 3-step churn interview script we use every quarter"
+    },
+    {
+      "date": "2026-11-10 12:00",
+      "format": "poll",
+      "pillar": "engagement",
+      "impressions": 3930,
+      "reach": 2829,
+      "engagements": 109,
+      "text": "Poll: how often do you review your pipeline?"
+    },
+    {
+      "date": "2026-11-12 08:00",
+      "format": "text",
+      "pillar": "educational",
+      "impressions": 4110,
+      "reach": 2959,
+      "engagements": 101,
+      "text": "How we cut onboarding from 14 days to 3"
+    },
+    {
+      "date": "2026-11-13 09:00",
+      "format": "carousel",
+      "pillar": "social_proof",
+      "impressions": 4290,
+      "reach": 3088,
+      "engagements": 113,
+      "text": "Northwind's ops team on their first 90 days"
+    },
+    {
+      "date": "2026-11-16 08:00",
+      "format": "carousel",
+      "pillar": "educational",
+      "impressions": 4000,
+      "reach": 2880,
+      "engagements": 124,
+      "text": "5 pricing page mistakes we fixed this year"
+    },
+    {
+      "date": "2026-11-17 12:00",
+      "format": "poll",
+      "pillar": "engagement",
+      "impressions": 4180,
+      "reach": 3009,
+      "engagements": 105,
+      "text": "Which report do you open first on Monday?"
+    },
+    {
+      "date": "2026-11-19 08:00",
+      "format": "text",
+      "pillar": "educational",
+      "impressions": 4360,
+      "reach": 3139,
+      "engagements": 114,
+      "text": "A one-page template for quarterly planning"
+    },
+    {
+      "date": "2026-11-20 09:00",
+      "format": "carousel",
+      "pillar": "social_proof",
+      "impressions": 4540,
+      "reach": 3268,
+      "engagements": 127,
+      "text": "How Acme Logistics saved 11 hours a week"
+    },
+    {
+      "date": "2026-11-18 13:00",
+      "format": "image",
+      "pillar": "behind_the_scenes",
+      "impressions": 4720,
+      "reach": 3398,
+      "engagements": 90,
+      "text": "Inside our Friday demo ritual"
+    },
+    {
+      "date": "2026-11-23 08:00",
+      "format": "carousel",
+      "pillar": "educational",
+      "impressions": 4250,
+      "reach": 3060,
+      "engagements": 121,
+      "text": "What 40 customer calls taught us about activation"
+    },
+    {
+      "date": "2026-11-24 12:00",
+      "format": "poll",
+      "pillar": "engagement",
+      "impressions": 4430,
+      "reach": 3189,
+      "engagements": 119,
+      "text": "Poll: how often do you review your pipeline?"
+    },
+    {
+      "date": "2026-11-26 08:00",
+      "format": "text",
+      "pillar": "educational",
+      "impressions": 4610,
+      "reach": 3319,
+      "engagements": 109,
+      "text": "The metric we stopped reporting and why"
+    },
+    {
+      "date": "2026-11-27 09:00",
+      "format": "image",
+      "pillar": "promotional",
+      "impressions": 4790,
+      "reach": 3448,
+      "engagements": 98,
+      "text": "Webinar Thursday: building a weekly ops review"
+    }
+  ],
+  "engagement": {
+    "avg_response_time_hours": 2,
+    "outbound_comments_per_week": 20,
+    "dm_response_rate": 92
+  }
+}

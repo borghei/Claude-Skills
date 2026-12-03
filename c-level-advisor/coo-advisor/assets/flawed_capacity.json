@@ -1,0 +1,5 @@
+{"organization": "Slow Co (flawed)", "quarters": 4, "quarterly_growth_rate_pct": 15,
+ "adjustments": {"attrition_rate_pct": 18, "ramp_factor": 0.85, "buffer_pct": 10},
+ "cost_per_fte_annual": 80000,
+ "teams": [{"name": "Onboarding", "current_headcount": 5, "volume_per_period": 40, "productivity_per_person": 8, "utilization_pct": 80},
+           {"name": "Support", "current_headcount": 10, "volume_per_period": 900, "productivity_per_person": 60, "utilization_pct": 75}]}

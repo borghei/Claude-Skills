@@ -88,6 +88,20 @@ def parse_env_file(filepath: str) -> dict:
     return variables
 
 
+class InputError(Exception):
+    """Unusable input: unreadable, binary, or no KEY=value lines."""
+
+
+def load_env(filepath: str) -> dict:
+    try:
+        parsed = parse_env_file(filepath)
+    except (UnicodeDecodeError, OSError) as exc:
+        raise InputError(f"not readable text: {filepath} ({exc.__class__.__name__})")
+    if not parsed:
+        raise InputError(f"no KEY=value lines: {filepath}")
+    return parsed
+
+
 def resolve_env_files(paths: list[str]) -> list[tuple[str, str]]:
     """Resolve input paths to (label, filepath) pairs.
 
@@ -165,20 +179,16 @@ def check_sync(
     for label, filepath in env_files:
         environments[label] = {
             "path": filepath,
-            "vars": parse_env_file(filepath),
+            "vars": load_env(filepath),
         }
 
     if len(environments) < 2:
-        return {
-            "error": "Need at least 2 environment files to compare",
-            "environments_found": len(environments),
-            "passed": False,
-        }
+        raise InputError(f"need at least 2 environment files to compare, got {len(environments)}")
 
     # Parse baseline if provided
     baseline_vars = None
     if baseline_path:
-        baseline_vars = parse_env_file(baseline_path)
+        baseline_vars = load_env(baseline_path)
 
     # Collect all keys across all environments
     all_keys = set()
@@ -205,6 +215,7 @@ def check_sync(
             missing_keys[key] = {
                 "present_in": [l for l in env_labels if key_matrix[key][l] is not None],
                 "missing_in": missing_in,
+                "fix": "add `%s=` to %s" % (key, ", ".join(missing_in)),
             }
 
     # Baseline comparison
@@ -216,10 +227,14 @@ def check_sync(
             missing_from_baseline = sorted(baseline_keys - env_keys)
             extra_beyond_baseline = sorted(env_keys - baseline_keys)
             if missing_from_baseline or extra_beyond_baseline:
+                fixes = [f"add `{k}=` to {label}" for k in missing_from_baseline]
+                fixes += [f"add `{k}=` to {baseline_path} if it is needed, else remove it from {label}"
+                          for k in extra_beyond_baseline]
                 baseline_issues.append({
                     "environment": label,
                     "missing_from_baseline": missing_from_baseline,
                     "extra_beyond_baseline": extra_beyond_baseline,
+                    "fixes": fixes,
                 })
 
     # Pairwise drift
@@ -257,10 +272,6 @@ def check_sync(
 
 def print_human(results: dict) -> None:
     """Pretty-print sync check results."""
-    if "error" in results:
-        print(f"Error: {results['error']}")
-        return
-
     print("Env Sync Checker")
     print("=" * 60)
 
@@ -280,6 +291,7 @@ def print_human(results: dict) -> None:
             print(f"  {key}")
             print(f"    present: {present}")
             print(f"    missing: {absent}")
+            print(f"    fix: {info['fix']}")
         print()
 
     # Pairwise drift
@@ -308,16 +320,22 @@ def print_human(results: dict) -> None:
                     print(f"    Missing from baseline: {', '.join(issue['missing_from_baseline'])}")
                 if issue["extra_beyond_baseline"]:
                     print(f"    Extra beyond baseline: {', '.join(issue['extra_beyond_baseline'])}")
+                for fx in issue["fixes"]:
+                    print(f"    fix: {fx}")
             print()
         else:
             print(f"Baseline ({results['baseline_file']}): All environments match.")
             print()
 
     # Overall result
-    status = "PASSED" if results["passed"] else "FAILED"
-    print(f"Result: {status} (max drift: {results['max_drift_percentage']}%)")
-    if not results["passed"]:
-        print("  Target: <= 5% drift between environments")
+    if results["passed"]:
+        print(f"PASS: max drift {results['max_drift_percentage']}%")
+    else:
+        n = len(results["missing_keys"]) + len(results["baseline_issues"])
+        print(f"FIX: max drift {results['max_drift_percentage']}% over the 5% limit, "
+              f"{len(results['missing_keys'])} keys missing somewhere, "
+              f"{len(results['baseline_issues'])} environments off baseline")
+        print("  The 5% limit is this skill's heuristic, not an external standard.")
 
 
 def main() -> int:
@@ -336,8 +354,10 @@ def main() -> int:
                         help="Baseline file (e.g., .env.example) to compare all envs against")
     parser.add_argument("--show-values", action="store_true",
                         help="Show actual values instead of redacting secrets")
-    parser.add_argument("--json", action="store_true", dest="json_output",
-                        help="Output results as JSON")
+    parser.add_argument("--format", choices=["text", "json"], default="text",
+                        help="Output format (default: text)")
+    parser.add_argument("--json", action="store_const", const="json", dest="format",
+                        help="Alias for --format json")
     parser.add_argument("--compare-values", action="store_true",
                         help="Count differing values as drift too (default: only missing/extra keys)")
 
@@ -352,16 +372,18 @@ def main() -> int:
         print(f"Error: Baseline file not found: {args.baseline}", file=sys.stderr)
         return 2
 
-    results = check_sync(env_files, baseline_path=args.baseline, show_values=args.show_values,
-                         compare_values=args.compare_values)
+    try:
+        results = check_sync(env_files, baseline_path=args.baseline, show_values=args.show_values,
+                             compare_values=args.compare_values)
+    except InputError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
 
-    if args.json_output:
+    if args.format == "json":
         print(json.dumps(results, indent=2))
     else:
         print_human(results)
 
-    if "error" in results:
-        return 2
     return 0 if results["passed"] else 1
 
 

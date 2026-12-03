@@ -56,6 +56,11 @@ def load_record(path: Path) -> Dict[str, Any]:
         data.setdefault(key, [])
         if not isinstance(data[key], list):
             raise InputError(f"'{key}' must be a list")
+        bad = [x for x in data[key] if not isinstance(x, dict)]
+        if bad:
+            raise InputError(f"'{key}' entries must be objects, got {bad[0]!r}")
+    if not data["modules"] and not data["items"]:
+        raise InputError("not a learning record: no modules and no items")
     return data
 
 
@@ -110,6 +115,12 @@ def analyse(record: Dict[str, Any], today: date) -> Dict[str, Any]:
     def add(sev: str, where: str, msg: str) -> None:
         findings.append({"severity": sev, "where": where, "message": msg})
 
+    if not str(record.get("topic") or "").strip():
+        add("error", "topic", 'record has no topic; set "topic" to what is being learned')
+    if not record["items"]:
+        add("error", "items", 'no review items; add at least one item with "id", "concept" and "reviews"')
+    if not record["sessions"]:
+        add("error", "sessions", 'no sessions logged; add {"date": "YYYY-MM-DD", "lesson": "..."} after the first lesson')
     module_ids = {m.get("id") for m in record["modules"]}
     status = {m.get("id"): m.get("status", "todo") for m in record["modules"]}
     for m in record["modules"]:
@@ -190,7 +201,7 @@ def output(report: Dict[str, Any], fmt: str) -> None:
     if report["open_misconceptions"]:
         print("Open misconceptions:")
         for m in report["open_misconceptions"]:
-            print(f"  {m['id']}: {m['belief'][:60]} (recheck {m['recheck']})")
+            print(f"  {m['id']}: {m['belief'][:60]} (recheck {m['recheck'] or 'not set'})")
     print(f"Findings ({len(report['findings'])}):")
     for f in report["findings"]:
         print(f"  [{f['severity']:5}] {f['where']}: {f['message']}")
@@ -202,7 +213,10 @@ def main() -> None:
     parser.add_argument("--input", required=True, help="learning-record.json")
     parser.add_argument("--today", help="YYYY-MM-DD (default: latest date in the record)")
     parser.add_argument("--format", choices=["text", "json"], default="text", help="output format")
+    parser.add_argument("--json", action="store_true", help="alias for --format json")
     args = parser.parse_args()
+    if args.json:
+        args.format = "json"
     try:
         record = load_record(Path(args.input))
         today = parse_date(args.today, "--today") if args.today else latest_date(record)

@@ -6,13 +6,13 @@ Read this when running the three CLI tools, wiring them into CI/CD or scheduled 
 
 ```bash
 # Scan project for vulnerabilities and licenses
-python scripts/dep_scanner.py /path/to/project
+python3 scripts/dep_scanner.py /path/to/project
 
 # Check license compliance
-python scripts/license_checker.py /path/to/project --policy strict
+python3 scripts/license_checker.py /path/to/project --policy strict
 
 # Plan dependency upgrades
-python scripts/upgrade_planner.py deps.json --risk-threshold medium
+python3 scripts/upgrade_planner.py deps.json --risk-threshold medium
 ```
 
 For detailed usage instructions, see [../README.md](../README.md).
@@ -22,22 +22,22 @@ For detailed usage instructions, see [../README.md](../README.md).
 ### CI/CD Pipeline Integration
 ```bash
 # Security gate in CI
-python dep_scanner.py /project --format json --fail-on-high
-python license_checker.py /project --policy strict --format json
+python3 dep_scanner.py /project --format json --fail-on-high
+python3 license_checker.py /project --policy strict --format json
 ```
 
 ### Scheduled Audits
 ```bash
 # Weekly dependency audit
 ./audit_dependencies.sh > weekly_report.html
-python upgrade_planner.py deps.json --timeline 30days
+python3 upgrade_planner.py deps.json --timeline 30days
 ```
 
 ### Development Workflow
 ```bash
 # Pre-commit dependency check
-python dep_scanner.py . --quick-scan
-python license_checker.py . --warn-conflicts
+python3 dep_scanner.py . --quick-scan
+python3 license_checker.py . --inventory deps.json   # exit 1 on conflicts or unresolved licenses
 ```
 
 ## Tool Reference
@@ -48,7 +48,7 @@ python license_checker.py . --warn-conflicts
 
 **Usage:**
 ```bash
-python scripts/dep_scanner.py <project_path> [options]
+python3 scripts/dep_scanner.py <project_path> [options]
 ```
 
 **Parameters:**
@@ -58,12 +58,12 @@ python scripts/dep_scanner.py <project_path> [options]
 | `project_path` | positional | *(required)* | Path to the project directory to scan |
 | `--format` | `text` or `json` | `text` | Output format |
 | `--output`, `-o` | string | stdout | Output file path |
-| `--fail-on-high` | flag | off | Exit with code 1 if any HIGH-severity vulnerabilities are found |
-| `--quick-scan` | flag | off | Perform quick scan (skip transitive dependencies) |
+| `--fail-on-high` | flag | off | Only HIGH/CRITICAL matches exit 1 (without it, any matched advisory exits 1) |
+| `--quick-scan` | flag | off | Report only direct dependencies declared in manifests; transitive entries from lockfiles are dropped and counted as skipped |
 
 **Example:**
 ```bash
-python scripts/dep_scanner.py /app --format json --output scan.json --fail-on-high
+python3 scripts/dep_scanner.py /app --format json --output scan.json --fail-on-high
 ```
 
 **Output Formats:**
@@ -76,7 +76,7 @@ python scripts/dep_scanner.py /app --format json --output scan.json --fail-on-hi
 
 **Usage:**
 ```bash
-python scripts/license_checker.py <project_path> [options]
+python3 scripts/license_checker.py <project_path> [options]
 ```
 
 **Parameters:**
@@ -88,11 +88,11 @@ python scripts/license_checker.py <project_path> [options]
 | `--format` | `text` or `json` | `text` | Output format |
 | `--output`, `-o` | string | stdout | Output file path |
 | `--policy` | `permissive` or `strict` | `permissive` | License policy strictness level |
-| `--warn-conflicts` | flag | off | Show warnings for potential license conflicts |
+| `--project-license` | SPDX id | package.json / LICENSE | Project license to check dependencies against |
 
 **Example:**
 ```bash
-python scripts/license_checker.py /app --policy strict --format json --output licenses.json
+python3 scripts/license_checker.py /app --policy strict --format json --output licenses.json
 ```
 
 **Output Formats:**
@@ -105,7 +105,7 @@ python scripts/license_checker.py /app --policy strict --format json --output li
 
 **Usage:**
 ```bash
-python scripts/upgrade_planner.py <inventory_file> [options]
+python3 scripts/upgrade_planner.py <inventory_file> [options]
 ```
 
 **Parameters:**
@@ -121,7 +121,7 @@ python scripts/upgrade_planner.py <inventory_file> [options]
 
 **Example:**
 ```bash
-python scripts/upgrade_planner.py scan.json --timeline 30 --risk-threshold medium --format json
+python3 scripts/upgrade_planner.py scan.json --timeline 30 --risk-threshold medium --format json
 ```
 
 **Output Formats:**

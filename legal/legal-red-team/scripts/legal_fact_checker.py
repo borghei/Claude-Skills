@@ -7,11 +7,16 @@ numerical values, monetary amounts, entity names. Cross-references article
 numbering against known statute structures. Flags potential hallucination
 patterns. Outputs a verification report with confidence levels.
 
+This is a pattern scan, not a source check: it never contacts an official
+source. Every citation it lists still has to be looked up by a person.
+
 Usage:
-    python legal_fact_checker.py --input document.txt
-    python legal_fact_checker.py --text "Under GDPR Article 83(5), fines..."
-    python legal_fact_checker.py --input document.txt --json
-    python legal_fact_checker.py --input document.txt --output report.json
+    python3 legal_fact_checker.py document.txt
+    python3 legal_fact_checker.py --text "Under GDPR Article 83(5), fines..."
+    python3 legal_fact_checker.py document.txt --format json
+    python3 legal_fact_checker.py document.txt --output report.json
+
+Exit codes: 0 no findings, 1 findings to act on, 2 unusable input.
 """
 
 import argparse
@@ -45,9 +50,9 @@ KNOWN_STATUTES: Dict[str, Dict[str, Any]] = {
             3: "Definitions", 5: "Prohibited practices", 6: "Classification rules",
             9: "Risk management", 10: "Data governance", 11: "Technical documentation",
             13: "Transparency", 14: "Human oversight", 15: "Accuracy/robustness",
-            50: "Transparency obligations", 51: "GPAI providers",
-            52: "GPAI systemic risk", 72: "Post-market monitoring",
-            83: "Penalties", 99: "Codes of practice", 113: "Entry into force",
+            50: "Transparency obligations",
+            51: "GPAI systemic-risk classification", 52: "Classification procedure", 53: "GPAI provider obligations", 56: "Codes of practice", 72: "Post-market monitoring",
+            83: "Formal non-compliance", 99: "Penalties", 113: "Entry into force",
         },
         "patterns": [r"\bAI\s+Act\b", r"\bRegulation\s*\(?EU\)?\s*2024/1689\b"],
     },
@@ -56,7 +61,7 @@ KNOWN_STATUTES: Dict[str, Dict[str, Any]] = {
         "max_article": 46,
         "key_articles": {
             6: "Definitions", 7: "National strategy", 21: "Risk management measures",
-            23: "Reporting obligations", 26: "Jurisdiction", 34: "Penalties",
+            23: "Reporting obligations", 26: "Jurisdiction", 34: "Administrative fines",
         },
         "patterns": [r"\bNIS\s*2\b", r"\bDirective\s*\(?EU\)?\s*2022/2555\b"],
     },
@@ -65,7 +70,7 @@ KNOWN_STATUTES: Dict[str, Dict[str, Any]] = {
         "max_article": 64,
         "key_articles": {
             3: "Definitions", 5: "Governance", 6: "ICT risk framework",
-            17: "ICT incident reporting", 24: "Testing", 28: "Third-party risk",
+            17: "ICT incident management process", 24: "Testing", 28: "Third-party risk",
         },
         "patterns": [r"\bDORA\b", r"\bRegulation\s*\(?EU\)?\s*2022/2554\b"],
     },
@@ -209,6 +214,8 @@ def extract_citations(text: str) -> List[Dict[str, Any]]:
                     "type": cit_type,
                     "full_match": m.group(),
                     "groups": [g for g in m.groups() if g is not None],
+                    "raw_groups": m.groups(),
+                    "sentence": sent,
                     "context": sent.strip()[:200],
                     "verification_status": "unverified",
                     "flags": [],
@@ -217,76 +224,88 @@ def extract_citations(text: str) -> List[Dict[str, Any]]:
     return citations
 
 
-def validate_citations(citations: List[Dict], referenced_statutes: List[str]) -> List[Dict]:
-    """Validate citations against known statute structures."""
-    for citation in citations:
-        if citation["type"] == "eu_article" and citation["groups"]:
-            article_num = int(citation["groups"][0])
-            subsection = int(citation["groups"][1]) if len(citation["groups"]) > 1 else None
+def statutes_in(text: str) -> List[str]:
+    return identify_statutes(text)
 
-            for statute_key in referenced_statutes:
-                info = KNOWN_STATUTES.get(statute_key, {})
-                max_art = info.get("max_article", 999)
 
-                if article_num > max_art:
-                    citation["flags"].append({
-                        "severity": "CRITICAL",
-                        "message": f"Article {article_num} exceeds maximum article ({max_art}) "
-                                   f"in {info.get('full_name', statute_key)}",
-                    })
-                    citation["verification_status"] = "likely_invalid"
-                elif article_num in info.get("key_articles", {}):
-                    citation["verification_status"] = "plausible"
-                    citation["known_topic"] = info["key_articles"][article_num]
-
-                if subsection and subsection > 6:
-                    citation["flags"].append({
-                        "severity": "HIGH",
-                        "message": f"Subsection ({subsection}) unusually high -- verify existence",
-                    })
+def validate_citations(citations: List[Dict], doc_statutes: List[str]) -> List[Dict]:
+    """Validate EU article citations against the statute named in the same sentence
+    (or the only statute named in the document). Never against an unrelated one."""
+    for c in citations:
+        if c["type"] != "eu_article":
+            continue
+        article, sub, _letter = c["raw_groups"]
+        article = int(article)
+        sub_n = int(sub) if sub else None
+        sentence_statutes = statutes_in(c["sentence"])
+        candidates = sentence_statutes or (doc_statutes if len(doc_statutes) == 1 else [])
+        if not candidates:
+            c["verification_status"] = "unattributed"
+            c["note"] = "No known instrument (GDPR, AI Act, NIS2, DORA) named near this citation; range not checked."
+            continue
+        c["instruments"] = [KNOWN_STATUTES[k]["full_name"] for k in candidates]
+        if all(article > KNOWN_STATUTES[k]["max_article"] for k in candidates):
+            k = candidates[0]
+            info = KNOWN_STATUTES[k]
+            c["flags"].append({
+                "severity": "CRITICAL",
+                "rule": "article-out-of-range",
+                "quote": c["full_match"],
+                "message": f"Article {article} does not exist: {info['full_name']} ends at Article {info['max_article']}.",
+                "fix": f"Find the intended provision on EUR-Lex and correct the number. "
+                       f"Known topics: " + ", ".join(f"Art. {n} {t}" for n, t in list(info["key_articles"].items())[:6]) + ".",
+                "basis": f"article count of {info['full_name']} (Official Journal text)",
+            })
+            c["verification_status"] = "likely_invalid"
+        else:
+            for k in candidates:
+                topics = KNOWN_STATUTES[k]["key_articles"]
+                if article in topics:
+                    c["verification_status"] = "plausible"
+                    c["known_topic"] = topics[article]
+                    break
+            else:
+                c["verification_status"] = "unverified"
+        if sub_n and sub_n > 6:
+            c["flags"].append({
+                "severity": "MODERATE",
+                "rule": "high-subsection",
+                "quote": c["full_match"],
+                "message": f"Paragraph ({sub_n}) is unusually high; most articles have fewer than 7 paragraphs (internal heuristic).",
+                "fix": f"Open {c['full_match'].split('(')[0].strip()} on EUR-Lex and confirm paragraph ({sub_n}) exists; cite the paragraph that does.",
+                "basis": "internal heuristic",
+            })
     return citations
+
+
+HALLUCINATION_FIX = {
+    "H1": "Open the article on EUR-Lex and confirm this paragraph exists; cite the correct one.",
+    "H2": "Confirm the date in the Official Journal or the instrument's final provisions and cite the article it comes from.",
+    "H3": "Reword as 'X recommends ...' unless a binding article makes it mandatory, and cite that article.",
+    "H4": "Check whether the instrument is still in force; replace it with its successor (e.g. GDPR for Directive 95/46) or state the repeal.",
+    "H5": "Recount with a calendar from the stated start date and write the resulting date next to the interval.",
+}
 
 
 def check_hallucination_patterns(text: str) -> List[Dict[str, Any]]:
     """Check for known AI hallucination patterns."""
     flags = []
-    sentences = extract_sentences(text)
-
-    for sent in sentences:
+    for sent in extract_sentences(text):
         for h in HALLUCINATION_FLAGS:
+            if h["id"] == "H1":
+                continue  # covered per citation by validate_citations
             for m in h["pattern"].finditer(sent):
-                flag = {
-                    "pattern_id": h["id"],
+                sev = "HIGH" if h["id"] in ("H3", "H4") else "MODERATE"
+                flags.append({
+                    "severity": sev,
+                    "rule": h["id"],
                     "pattern_name": h["name"],
-                    "matched_text": m.group(),
+                    "quote": m.group(),
                     "context": sent.strip()[:200],
-                    "description": h["description"],
-                    "action": "Verify against official source",
-                }
-
-                # Additional checks per pattern type
-                if h["check"] == "high_subsection":
-                    groups = m.groups()
-                    if len(groups) > 1 and groups[1]:
-                        sub = int(groups[1])
-                        if sub > 6:
-                            flag["severity"] = "HIGH"
-                        else:
-                            flag["severity"] = "MODERATE"
-                    else:
-                        flag["severity"] = "MODERATE"
-                elif h["check"] == "guidance_as_law":
-                    flag["severity"] = "HIGH"
-                elif h["check"] == "outdated_ref":
-                    flag["severity"] = "HIGH"
-                elif h["check"] == "date_confidence":
-                    flag["severity"] = "MODERATE"
-                elif h["check"] == "timeline_arithmetic":
-                    flag["severity"] = "MODERATE"
-                else:
-                    flag["severity"] = "MODERATE"
-
-                flags.append(flag)
+                    "message": h["description"],
+                    "fix": HALLUCINATION_FIX[h["id"]],
+                    "basis": "internal heuristic",
+                })
     return flags
 
 
@@ -315,7 +334,12 @@ def detect_speculation(text: str) -> List[Dict[str, str]]:
                     "type": spec_type,
                     "matched_text": m.group(),
                     "context": sent.strip()[:200],
-                    "action": "Verify if stated as fact or properly qualified",
+                    "severity": "MODERATE",
+                    "rule": "speculation",
+                    "quote": m.group(),
+                    "message": f"Speculative language ({spec_type}) in a legal document.",
+                    "fix": "Mark it as opinion with its basis, or replace it with the cited provision that settles the point.",
+                    "basis": "internal heuristic",
                 })
     return speculations
 
@@ -348,7 +372,7 @@ def check_disclaimers(text: str) -> Dict[str, Any]:
         "ai_generated_disclosure": bool(re.search(
             r"(?:ai[- ]generated|generated\s+(?:by|using)\s+ai|"
             r"artificial\s+intelligence|machine\s+generated|"
-            r"assisted\s+by\s+ai)",
+            r"assisted\s+by\s+ai|ai[- ]assisted|with\s+ai\s+assistance)",
             text_lower,
         )),
         "accuracy_limitations": bool(re.search(
@@ -363,147 +387,196 @@ def check_disclaimers(text: str) -> Dict[str, Any]:
     return checks
 
 
-def compute_summary(
-    citations: List, hallucination_flags: List, dates: List,
-    speculations: List, disclaimers: Dict
-) -> Dict[str, Any]:
-    """Compute verification summary."""
-    severity_counts = {"CRITICAL": 0, "HIGH": 0, "MODERATE": 0, "LOW": 0}
 
-    for cit in citations:
-        for flag in cit.get("flags", []):
-            sev = flag.get("severity", "MODERATE")
-            severity_counts[sev] = severity_counts.get(sev, 0) + 1
 
-    for h in hallucination_flags:
-        sev = h.get("severity", "MODERATE")
-        severity_counts[sev] = severity_counts.get(sev, 0) + 1
+DISCLAIMER_FIX = {
+    "not_legal_advice": "Add: 'This document is for informational purposes only and does not constitute legal advice.'",
+    "jurisdiction_limitation": "Add: 'Covers <jurisdiction(s)> only; the rules may differ in other jurisdictions.'",
+    "date_of_preparation": "Add: 'Current as of <DD Month YYYY>.'",
+    "professional_consultation": "Add: 'Consult qualified legal counsel before acting on this document.'",
+    "ai_generated_disclosure": "Add: 'This document was prepared with AI assistance.'",
+    "accuracy_limitations": "Add: 'Verify independently against the official text; no guarantee of accuracy is given.'",
+}
 
-    if not disclaimers.get("adequate"):
-        severity_counts["MODERATE"] += 1
+SEV_ORDER = {"CRITICAL": 0, "HIGH": 1, "MODERATE": 2, "LOW": 3}
+SOURCES = {
+    "GDPR": "EUR-Lex, Regulation (EU) 2016/679",
+    "EU_AI_ACT": "EUR-Lex, Regulation (EU) 2024/1689",
+    "NIS2": "EUR-Lex, Directive (EU) 2022/2555",
+    "DORA": "EUR-Lex, Regulation (EU) 2022/2554",
+}
 
-    return {
-        "total_citations": len(citations),
-        "total_dates": len(dates),
-        "total_speculations": len(speculations),
-        "total_hallucination_flags": len(hallucination_flags),
-        "findings_by_severity": severity_counts,
-        "disclaimer_score": disclaimers.get("score", "0/6"),
-    }
+
+def collect_findings(citations, hallucination_flags, speculations, disclaimers) -> List[Dict[str, Any]]:
+    findings: List[Dict[str, Any]] = []
+    for c in citations:
+        findings.extend(c["flags"])
+    findings.extend(hallucination_flags)
+    findings.extend(speculations)
+    for key, fix in DISCLAIMER_FIX.items():
+        if not disclaimers.get(key):
+            findings.append({
+                "severity": "HIGH" if key in ("not_legal_advice", "professional_consultation") else "MODERATE",
+                "rule": "disclaimer-missing",
+                "quote": "(absent from the document)",
+                "message": f"Required disclaimer missing: {key.replace('_', ' ')}.",
+                "fix": fix,
+                "basis": "SKILL.md step 6 disclaimer list",
+            })
+    findings.sort(key=lambda f: SEV_ORDER.get(f["severity"], 4))
+    return findings
+
+
+def next_actions(findings: List[Dict[str, Any]]) -> List[str]:
+    actions = []
+    for f in findings:
+        a = f"[{f['severity']}] {f['quote']}: {f['fix']}"
+        if a not in actions:
+            actions.append(a)
+        if len(actions) == 3:
+            break
+    return actions
+
+
+def checklist(citations: List[Dict], doc_statutes: List[str]) -> str:
+    rows = ["| Citation | Instrument | Check at | Status |", "|---|---|---|---|"]
+    seen = set()
+    for c in citations:
+        if c["type"] not in ("eu_article", "eu_regulation", "us_cfr", "us_usc"):
+            continue
+        inst = c["full_match"] if c["type"] == "eu_regulation" else (", ".join(c.get("instruments", [])) or "unattributed")
+        where = "eCFR" if c["type"] == "us_cfr" else "uscode.house.gov" if c["type"] == "us_usc" else "EUR-Lex"
+        row = (c["full_match"], inst, where, c["verification_status"])
+        if row not in seen:
+            seen.add(row)
+            rows.append("| " + " | ".join(row) + " |")
+    return "\n".join(rows) if len(rows) > 2 else ""
 
 
 def format_human_report(result: Dict[str, Any]) -> str:
-    """Format as human-readable report."""
     lines = []
-    lines.append("=" * 72)
-    lines.append("LEGAL FACT-CHECK REPORT")
-    lines.append("=" * 72)
-
-    s = result["summary"]
-    lines.append(f"\nCitations found:       {s['total_citations']}")
-    lines.append(f"Dates found:           {s['total_dates']}")
-    lines.append(f"Speculation instances:  {s['total_speculations']}")
-    lines.append(f"Hallucination flags:   {s['total_hallucination_flags']}")
-    lines.append(f"Disclaimer score:      {s['disclaimer_score']}")
-
-    sev = s["findings_by_severity"]
-    lines.append(f"\nFindings: CRITICAL={sev['CRITICAL']}  HIGH={sev['HIGH']}  "
-                 f"MODERATE={sev['MODERATE']}  LOW={sev['LOW']}")
-
-    if result["hallucination_flags"]:
-        lines.append(f"\n--- HALLUCINATION FLAGS ({len(result['hallucination_flags'])}) ---")
-        for h in result["hallucination_flags"]:
-            lines.append(f"\n  [{h['severity']}] {h['pattern_name']}")
-            lines.append(f"    Matched: {h['matched_text']}")
-            lines.append(f"    Context: {h['context'][:120]}")
-            lines.append(f"    Action:  {h['action']}")
-
-    flagged_citations = [c for c in result["citations"] if c.get("flags")]
-    if flagged_citations:
-        lines.append(f"\n--- FLAGGED CITATIONS ({len(flagged_citations)}) ---")
-        for c in flagged_citations:
-            lines.append(f"\n  Citation: {c['full_match']}")
-            lines.append(f"  Status:   {c['verification_status']}")
-            for f in c["flags"]:
-                lines.append(f"    [{f['severity']}] {f['message']}")
-
-    if result["speculations"]:
-        lines.append(f"\n--- SPECULATION ({len(result['speculations'])}) ---")
-        for sp in result["speculations"]:
-            lines.append(f"  [{sp['type']}] {sp['matched_text']}")
-            lines.append(f"    {sp['context'][:120]}")
-
-    d = result["disclaimers"]
-    lines.append(f"\n--- DISCLAIMERS ---")
-    for key in ["not_legal_advice", "jurisdiction_limitation", "date_of_preparation",
-                 "professional_consultation", "ai_generated_disclosure", "accuracy_limitations"]:
-        status = "PRESENT" if d.get(key) else "MISSING"
-        lines.append(f"  {key:30s} {status}")
-    lines.append(f"  Adequate: {'YES' if d.get('adequate') else 'NO'}")
-
-    lines.append("\n" + "=" * 72)
+    r = result["read"]
+    lines.append(f"Read: {r['words']} words, {r['sentences']} sentences; "
+                 f"{r['citations']} citations, {r['dates']} dates, statutes: "
+                 f"{', '.join(result['referenced_statutes']) or 'none recognised'}")
+    lines.append("Not checked against official sources: every citation below still needs a manual lookup.")
+    for f in result["findings"]:
+        lines.append(f"\n[{f['severity']}] {f['rule']}: \"{f['quote']}\"")
+        lines.append(f"  {f['message']}")
+        lines.append(f"  Fix: {f['fix']}")
+        lines.append(f"  Basis: {f['basis']}")
+    if result["dates"]:
+        lines.append(f"\nDates to verify manually ({len(result['dates'])}):")
+        for d in result["dates"][:10]:
+            lines.append(f"  - {d['date']}: {d['context'][:100]}")
+    if result["verification_checklist"]:
+        lines.append("\n## Verification checklist\n" + result["verification_checklist"])
+    if result["next_actions"]:
+        lines.append("\nNext actions:")
+        for i, a in enumerate(result["next_actions"], 1):
+            lines.append(f"  {i}. {a}")
+    lines.append("\n" + result["verdict"])
     return "\n".join(lines)
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Scan legal text for verifiable claims and flag hallucination patterns."
-    )
-    parser.add_argument("--input", "-i", type=str, help="Path to legal document")
-    parser.add_argument("--text", "-t", type=str, help="Inline legal text")
-    parser.add_argument("--output", "-o", type=str, help="Path to save output (JSON)")
-    parser.add_argument("--json", action="store_true", help="Output in JSON format")
-    args = parser.parse_args()
+def load_text(args) -> str:
+    if args.text is not None:
+        return args.text
+    path = args.input_pos or args.input
+    if path == "-":
+        return sys.stdin.read()
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read()
 
-    if not args.input and not args.text:
-        parser.print_help()
-        sys.exit(1)
+
+def fail(msg: str) -> None:
+    print(f"BLOCKED: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+class OneLineParser(argparse.ArgumentParser):
+    """Argument errors print one BLOCKED line and exit 2 (no usage block)."""
+
+    def error(self, message):
+        fail(f"bad arguments: {message}")
+
+
+def main() -> None:
+    parser = OneLineParser(
+        description="Scan legal text for citations, dates, speculation and hallucination patterns "
+                    "(pattern scan only; nothing is verified against official sources). "
+                    "Exit 0 no findings, 1 findings, 2 unusable input."
+    )
+    parser.add_argument("input_pos", nargs="?", metavar="FILE", help="Path to the legal document ('-' for stdin)")
+    parser.add_argument("--input", "-i", type=str, help="Path to the legal document (same as FILE)")
+    parser.add_argument("--text", "-t", type=str, help="Inline legal text")
+    parser.add_argument("--output", "-o", type=str, help="Also save the JSON report to this path")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
+    args = parser.parse_args()
+    fmt = "json" if args.json else args.format
+
+    if args.text is None and not (args.input_pos or args.input):
+        fail("no input: pass a file, --input FILE or --text TEXT")
 
     try:
-        if args.input:
-            with open(args.input, "r", encoding="utf-8") as f:
-                text = f.read()
-        else:
-            text = args.text
-
-        if not text or not text.strip():
-            print("Error: Empty input text.", file=sys.stderr)
-            sys.exit(1)
-
-        referenced_statutes = identify_statutes(text)
-        citations = extract_citations(text)
-        citations = validate_citations(citations, referenced_statutes)
-        hallucination_flags = check_hallucination_patterns(text)
-        dates = extract_dates_with_context(text)
-        speculations = detect_speculation(text)
-        disclaimers = check_disclaimers(text)
-        summary = compute_summary(citations, hallucination_flags, dates, speculations, disclaimers)
-
-        result = {
-            "referenced_statutes": referenced_statutes,
-            "citations": citations,
-            "hallucination_flags": hallucination_flags,
-            "dates": dates,
-            "speculations": speculations,
-            "disclaimers": disclaimers,
-            "summary": summary,
-        }
-
-        if args.output:
-            with open(args.output, "w", encoding="utf-8") as f:
-                json.dump(result, f, indent=2, ensure_ascii=False)
-            print(f"Report saved to {args.output}")
-        elif args.json:
-            print(json.dumps(result, indent=2, ensure_ascii=False))
-        else:
-            print(format_human_report(result))
-
+        text = load_text(args)
     except FileNotFoundError:
-        print(f"Error: File not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
-    except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+        fail(f"file not found: {args.input_pos or args.input}")
+    except (UnicodeDecodeError, IsADirectoryError, PermissionError, OSError) as e:
+        fail(f"cannot read input as UTF-8 text ({type(e).__name__})")
+
+    if not text.strip():
+        fail("input is empty")
+
+    doc_statutes = identify_statutes(text)
+    citations = validate_citations(extract_citations(text), doc_statutes)
+    hallucination_flags = check_hallucination_patterns(text)
+    dates = extract_dates_with_context(text)
+    speculations = detect_speculation(text)
+    disclaimers = check_disclaimers(text)
+
+    legal_signal = bool(citations or doc_statutes or dates or hallucination_flags or speculations)
+    if not legal_signal:
+        fail("no legal citations, statute names, dates or legal claims found; nothing to check "
+             "(is this a legal text?)")
+
+    findings = collect_findings(citations, hallucination_flags, speculations, disclaimers)
+    sev = {k: 0 for k in SEV_ORDER}
+    for f in findings:
+        sev[f["severity"]] += 1
+    for c in citations:
+        c.pop("sentence", None)
+        c.pop("raw_groups", None)
+
+    if findings:
+        verdict = (f"FIX {len(findings)} issues (CRITICAL {sev['CRITICAL']}, HIGH {sev['HIGH']}, "
+                   f"MODERATE {sev['MODERATE']}, LOW {sev['LOW']}); citations still need manual source checks")
+    else:
+        verdict = "PASS: no pattern findings; citations and dates still need manual source checks"
+
+    result = {
+        "verdict": verdict,
+        "read": {"words": len(text.split()), "sentences": len(extract_sentences(text)),
+                 "citations": len(citations), "dates": len(dates)},
+        "referenced_statutes": doc_statutes,
+        "findings": findings,
+        "severity_counts": sev,
+        "next_actions": next_actions(findings),
+        "verification_checklist": checklist(citations, doc_statutes),
+        "citations": citations,
+        "dates": dates,
+        "disclaimers": disclaimers,
+    }
+
+    if args.output:
+        with open(args.output, "w", encoding="utf-8") as f:
+            json.dump(result, f, indent=2, ensure_ascii=False)
+    if fmt == "json":
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    else:
+        print(format_human_report(result))
+    sys.exit(1 if findings else 0)
 
 
 if __name__ == "__main__":

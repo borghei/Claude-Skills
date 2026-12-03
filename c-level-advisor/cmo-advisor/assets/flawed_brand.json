@@ -1,0 +1,3 @@
+{"aided_awareness_pct": 42, "unaided_awareness_pct": 8, "consideration_pct": 12, "nps": -6, "share_of_voice_pct": 15, "nrr_pct": 94,
+ "competitors": [{"name": "Rival A", "share_of_voice_pct": 28, "aided_awareness_pct": 70}, {"name": "Rival B", "share_of_voice_pct": 22, "aided_awareness_pct": 55}],
+ "historical": [{"period": "2026-Q2", "aided_awareness_pct": 48, "nps": 8, "share_of_voice_pct": 19}, {"period": "2026-Q3", "aided_awareness_pct": 42, "nps": -6, "share_of_voice_pct": 15}]}

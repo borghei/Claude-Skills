@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "runs": [
+    {"tool": "scripts/org_health_scorer.py", "args": ["--input", "assets/sample_scores.json"], "exit": 0},
+    {"tool": "scripts/org_health_scorer.py", "args": ["--input", "assets/flawed_scores.json"], "exit": 1},
+    {"tool": "scripts/org_health_scorer.py", "args": ["--input", "assets/malformed_scores.json"], "exit": 2},
+    {"tool": "scripts/org_health_scorer.py", "args": ["--input", "assets/flawed_scores.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/engagement_benchmarker.py", "args": ["--input", "assets/sample_metrics.json"], "exit": 0},
+    {"tool": "scripts/engagement_benchmarker.py", "args": ["--input", "assets/flawed_metrics.json"], "exit": 1},
+    {"tool": "scripts/engagement_benchmarker.py", "args": ["--input", "assets/malformed_metrics.json"], "exit": 2},
+    {"tool": "scripts/engagement_benchmarker.py", "args": ["--input", "assets/flawed_metrics.json", "--format", "json"], "exit": 1, "json": true},
+    {"tool": "scripts/span_of_control_analyzer.py", "args": ["--org-file", "assets/sample_org.csv"], "exit": 0},
+    {"tool": "scripts/span_of_control_analyzer.py", "args": ["--org-file", "assets/flawed_org.csv"], "exit": 1},
+    {"tool": "scripts/span_of_control_analyzer.py", "args": ["--org-file", "assets/malformed_org.csv"], "exit": 2},
+    {"tool": "scripts/span_of_control_analyzer.py", "args": ["--org-file", "assets/flawed_org.csv", "--format", "json"], "exit": 1, "json": true}
+  ]
+}

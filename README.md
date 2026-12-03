@@ -14,8 +14,8 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Skills-403-brightgreen.svg" alt="403 Skills">
   <img src="https://img.shields.io/badge/Domains-21-blue.svg" alt="21 Domains">
-  <img src="https://img.shields.io/badge/Expert_Agents-76-purple.svg" alt="76 Expert Agents">
-  <img src="https://img.shields.io/badge/Python_Tools-973-informational.svg" alt="973 Python Tools">
+  <img src="https://img.shields.io/badge/Agents-16-purple.svg" alt="16 Agents">
+  <img src="https://img.shields.io/badge/Python_Tools-1,044-informational.svg" alt="1,044 Python Tools">
   <img src="https://img.shields.io/badge/Compliance_Frameworks-18-red.svg" alt="18 Compliance Frameworks">
 </p>
 
@@ -41,59 +41,79 @@ A founder with a board meeting on Thursday asks:
 The `board-deck-builder` skill first asks the questions that change the deck: which kind of meeting this is, what the headline is, and what you need the board to decide. Then it runs its own tool on your numbers:
 
 ```text
-$ python3 scripts/metrics_dashboard_generator.py --input q3-metrics.json
+$ python3 scripts/metrics_dashboard_generator.py assets/sample_metrics.json
 
-KEY METRICS DASHBOARD
-Summary: 7G / 1Y / 0R
+Read 5 metric(s)
+Summary: 4G / 1Y / 0R / 0 no-status
 
-Metric             Actual     Target       Prev    Var%  RAG Trend  Owner
-ARR                 $2.4M      $2.3M      $2.0M   +4.3%  [G] Up     CRO
-Burn Multiple        1.8x       2.0x       2.1x  -10.0%  [G] Down   CFO
-NRR                112.0%     110.0%     108.0%   +1.8%  [G] Up     CRO
-CAC Payback         11 mo      12 mo      14 mo   -8.3%  [G] Down   CMO
-Runway              16 mo      18 mo      19 mo  -11.1%  [Y] Down   CFO
-...
+Metric                     Actual     Target       Prev     Var%  RAG Trend  Owner
+ARR                         $2.4M      $2.3M     $1.97M    +4.3%  [G] Up     CRO
+NRR                          112%       110%       108%    +1.8%  [G] Up     CRO
+Burn Multiple                1.8x         2x       2.1x   -10.0%  [G] Down   CFO
+Headcount                      24         25         21    -4.0%  [G] Up     CHRO
+Runway                      16 mo      18 mo      19 mo   -11.1%  [Y] Down   CFO
 ```
 
 Runway is the one yellow, so that's where the board will push. The skill frames it with its bad-news structure (state it, own it, show you understand it, present the fix) and drafts the deck section by section, from the executive summary to the asks. The numbers come from the tool, not the model, so they are the same every time you run it.
+
+The same holds across the library: every tool reads your file, says what it read, and ends in a
+verdict (`PASS`, `FIX n issues`, or `BLOCKED` with what is missing) and an exit code you can gate CI
+on. A cold email with unrendered merge tags, from the bundled sample:
+
+```text
+$ python3 marketing/cold-email/scripts/deliverability_checker.py marketing/cold-email/assets/flawed_email.txt --first-name Dana --company Ledgerline
+
+FIX 13 issue(s) (3 hard)
+Read: 93 body words, 7 sentences, 2 link(s), subject present, 0 header(s).
+Not checked: headers (plain-text input): one-click unsubscribe and SPF/DKIM/DMARC; pass a raw .eml to check them
+
+1. [hard] merge-tag: "Hi {{first_name}},"
+   unrendered token {{first_name}}. rule: an unrendered token tells the reader this is a mail merge
+   Fix: "Hi Dana,"
+...
+```
+
+It then prints the rewritten email. Missing input is reported as not checked, never scored as zero.
 
 ## Pick your starting point
 
 In the Claude desktop app everything is already included; just ask. In Claude Code, add the set that matches the work:
 
-| What you want to do | Add | Try asking |
-|---|---|---|
-| Prepare a board meeting, investor update or strategy call | `c-level-skills` | "Build the metrics page for Thursday's board meeting" |
-| Plan and ship product work: specs, priorities, roadmaps, sprints | `pm-skills` | "Write a PRD for bulk export, then RICE-score these five requests" |
-| Get ready for an audit: SOC 2, ISO 27001, GDPR, EU AI Act | `ra-qm-skills` | "Where are we short for SOC 2 Type II?" |
-| Review and ship code | `engineering-advanced-skills` | "Review this PR and tell me what else it could break" |
-| Grow traffic and sign-ups | `marketings` | "Audit this landing page for AI search" |
-| Keep customers and close deals | `business-growth-skills` | "Design a cancel flow with save offers" |
+| What you want to do | Add | Agent that runs it end to end | Try asking |
+|---|---|---|---|
+| Fix a landing page, cold email or ad that isn't converting | `marketing-skills` | `cs-growth-marketer` | "Why isn't `landing.html` converting? Fix the copy." |
+| Audit copy, SEO and social profiles | `marketing-skills` | `cs-content-strategist` | "Audit this page's copy and on-page SEO" |
+| Trust a data export, read an A/B test | `data-analytics-skills` | `cs-data-analyst`, `cs-data-scientist` | "Can I trust `orders.csv`? Did the pro plan convert better?" |
+| Critique a design, check contrast and accessibility | `product-skills` | `cs-design-lead` | "Critique this signup flow against usability heuristics" |
+| Prepare a board meeting, runway or fundraise | `c-level-skills` | `cs-ceo-advisor` | "Build the metrics page for Thursday's board meeting" |
+| Plan and ship product work: specs, priorities, roadmaps | `pm-skills`, `product-skills` | `cs-product-manager` | "Write a PRD for bulk export, then RICE-score these five requests" |
+| Get ready for an audit: SOC 2, ISO 27001, GDPR, EU AI Act | `ra-qm-skills` | `cs-compliance-officer` | "Where are we short for SOC 2 Type II?" |
+| Review and ship code | `engineering-advanced-skills` | `cs-tech-lead`, `cs-security-engineer` | "Review this branch and tell me what else it could break" |
+| Pipeline, pricing and churn | `business-growth-skills` | `cs-revenue-lead` | "Which deals in this CRM export are at risk?" |
 
-Install any of them with `/plugin install <name>@claude-code-skills`.
+Install any of them with `/plugin install <name>@claude-code-skills`; the plugin brings its agents. Claude hands work to an agent when your request matches it, or you can name one.
 
 ## What's inside
 
-**Leadership and business:** [C-Level Advisory (31)](c-level-advisor/) · [Business & Growth (21)](business-growth/) · [Business Operations (6)](business-operations/) · [Finance (3)](finance/) · [Sales (5)](sales-success/) · [HR (4)](hr-operations/) · [Vertical Advisors (7)](vertical-advisors/)
+**Leadership and business:** [C-Level Advisory (31)](c-level-advisor/) · [Business & Growth (21)](business-growth/) · [Business Operations (6)](business-operations/) · [Finance (4)](finance/) · [Sales (5)](sales-success/) · [HR (4)](hr-operations/) · [Vertical Advisors (7)](vertical-advisors/)
 
 **Product and engineering:** [Project Management (74)](project-management/) · [Product Team (14)](product-team/) · [Engineering (100)](engineering/) · [Data (6)](data-analytics/)
 
 **Compliance and legal:** [Compliance & Quality (27)](ra-qm-team/) · [Legal (17)](legal/)
 
-**Content and everyday work:** [Marketing (41)](marketing/) · [LinkedIn tools (12)](tools/) · [Personal Productivity (14)](personal-productivity/) · [Documents (4)](documents/) · [Markdown to HTML (4)](markdown-html/) · [Research (4)](research/) · [Research Ops (4)](research-ops/) · [Workflow (2)](workflow/)
+**Content and everyday work:** [Marketing (41)](marketing/) · [LinkedIn tools (12)](tools/) · [Personal Productivity (14)](personal-productivity/) · [Documents (4)](documents/) · [Markdown to HTML (4)](markdown-html/) · [Research (4)](research/) · [Research Ops (5)](research-ops/) · [Workflow (3)](workflow/)
 
 [Every skill, with descriptions →](https://borghei.github.io/Claude-Skills/skills/)
 
 What sets it apart:
 
 - **Regulated work, not just code.** SOC 2, ISO 13485, MDR, FDA, EU AI Act, NIS2, DORA, HIPAA and GDPR, with gap analyses and audit-ready output.
-- **Tools that compute.** 973 Python tools do the scoring, sizing and checking, using only the standard library, so you can also run them in CI.
+- **Tools that compute.** 1,044 Python tools do the scoring, sizing and checking, using only the standard library, so you can also run them in CI.
 - **Asks before it writes.** Skills that produce a deliverable confirm the two or three inputs that change it, so you don't get a polished document built on a guess.
 
 ## More ways to use it
 
-- **Personas** combine several domains into one expert: `startup-cto`, `solo-founder`, `product-manager`, `growth-marketer`, `finance-lead`, `content-strategist`, `devops-engineer`, `skill-creator`. Use `/persona startup-cto` or name one in your request.
-- **68 single-domain agents** such as `cs-cto-advisor`, `cs-fintech-advisor` and `cs-security-auditor` go deeper on one area.
+- **16 agents** run several skills end to end and answer with one verdict, findings with a fix each and at most three next actions. They never fill a gap with sample data. List them with `npx @borghei/claude-skills agents`, add one with `npx @borghei/claude-skills add-agent cs-growth-marketer`. [All 16, and what replaced the v4 agents and personas →](agents/README.md)
 - **26 slash commands** for common jobs: `/prd`, `/rice`, `/retro`, `/sprint-plan`, `/tech-debt`, `/security-scan`, `/changelog` and more. See [docs/commands/](docs/commands/).
 
 Docs: [website](https://borghei.github.io/Claude-Skills) · [skills reference](docs/skills-reference.md) · [agents reference](docs/agents-reference.md) · [usage guide](docs/USAGE.md) · [installation](docs/INSTALLATION.md) · [standards](standards/)

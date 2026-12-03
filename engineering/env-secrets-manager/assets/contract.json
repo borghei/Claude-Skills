@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/env_validator.py",
+      "args": [
+        "assets/sample.env.example",
+        "assets/sample.env.staging"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/env_validator.py",
+      "args": [
+        "assets/sample.env.example",
+        "assets/flawed.env"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/env_validator.py",
+      "args": [
+        "assets/sample.env.example",
+        "assets/malformed.env"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/env_validator.py",
+      "args": [
+        "assets/empty.env",
+        "assets/flawed.env"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/env_validator.py",
+      "args": [
+        "assets/sample.env.example",
+        "assets/flawed.env",
+        "--check-secrets",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/secret_scanner.py",
+      "args": [
+        "assets/sample_clean_config.py"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/secret_scanner.py",
+      "args": [
+        "assets/sample_leaky_config.py"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/secret_scanner.py",
+      "args": [
+        "assets/empty.env"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/secret_scanner.py",
+      "args": [
+        "assets/sample_leaky_config.py",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/env_sync_checker.py",
+      "args": [
+        "assets/sample.env.staging",
+        "assets/sample.env.production_synced",
+        "--baseline",
+        "assets/sample.env.example"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/env_sync_checker.py",
+      "args": [
+        "assets/sample.env.staging",
+        "assets/sample.env.production",
+        "--baseline",
+        "assets/sample.env.example"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/env_sync_checker.py",
+      "args": [
+        "assets/sample.env.staging",
+        "assets/malformed.env"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/env_sync_checker.py",
+      "args": [
+        "assets/sample.env.staging",
+        "assets/sample.env.production",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

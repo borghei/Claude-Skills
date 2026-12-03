@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Linkedin Thread Tracker - Claude Skills</title>
-  <meta name="description" content="Keeps a local log of LinkedIn comments you left, records who replied, and reports follow-ups due, overdue, or dead. Use when logging a comment, checking which threads need an answer, or reviewing repl">
+  <meta name="description" content="Keeps a local log of LinkedIn comments you left, records who replied, and reports follow-ups due, overdue, or dead. Use when logging a comment you posted, recording a reply, checking which threads nee">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/tools/linkedin-thread-tracker.html">
   <meta property="og:title" content="Linkedin Thread Tracker - Claude Skills">
-  <meta property="og:description" content="Keeps a local log of LinkedIn comments you left, records who replied, and reports follow-ups due, overdue, or dead. Use when logging a comment, checking which threads need an answer, or reviewing repl">
+  <meta property="og:description" content="Keeps a local log of LinkedIn comments you left, records who replied, and reports follow-ups due, overdue, or dead. Use when logging a comment you posted, recording a reply, checking which threads nee">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/tools/linkedin-thread-tracker.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Linkedin Thread Tracker", "description": "Keeps a local log of LinkedIn comments you left, records who replied, and reports follow-ups due, overdue, or dead. Use when logging a comment, checking which threads need an answer, or reviewing reply rates.", "applicationCategory": "Tools", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/tools/linkedin-thread-tracker.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Linkedin Thread Tracker", "description": "Keeps a local log of LinkedIn comments you left, records who replied, and reports follow-ups due, overdue, or dead. Use when logging a comment you posted, recording a reply, checking which threads need an answer today, or reviewing reply rates. Exits 1 when a reply is overdue or lapsed.", "applicationCategory": "Tools", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/tools/linkedin-thread-tracker.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Linkedin Thread Tracker</h1>
-    <p class="page-subtitle">Keeps a local log of LinkedIn comments you left, records who replied, and reports follow-ups due, overdue, or dead. Use when logging a comment, checking which threads need an answer, or reviewing reply rates.</p>
+    <p class="page-subtitle">Keeps a local log of LinkedIn comments you left, records who replied, and reports follow-ups due, overdue, or dead. Use when logging a comment you posted, recording a reply, checking which threads need an answer today, or reviewing reply rates. Exits 1 when a reply is overdue or lapsed.</p>
     <div class="badge-bar"><span class="badge badge-domain">Tools</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 2 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">linkedin</span><span class="tag">follow-up</span><span class="tag">thread-tracking</span><span class="tag">engagement</span><span class="tag">relationship-building</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Linkedin Thread Tracker (Tools domain).
 
-Keeps a local log of LinkedIn comments you left, records who replied, and reports follow-ups due, overdue, or dead. Use when logging a comment, checking which threads need an answer, or reviewing reply rates.
+Keeps a local log of LinkedIn comments you left, records who replied, and reports follow-ups due, overdue, or dead. Use when logging a comment you posted, recording a reply, checking which threads need an answer today, or reviewing reply rates. Exits 1 when a reply is overdue or lapsed.
 
 The point of commenting on someone&#x27;s post is the reply. When the author answers, a stranger has become a person the user has exchanged words with — and that moment is routinely lost. The notification arrives during a meeting,
 
@@ -427,7 +429,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Linkedin Thread Tracker (Tools domain).
 
-Keeps a local log of LinkedIn comments you left, records who replied, and reports follow-ups due, overdue, or dead. Use when logging a comment, checking which threads need an answer, or reviewing reply rates.
+Keeps a local log of LinkedIn comments you left, records who replied, and reports follow-ups due, overdue, or dead. Use when logging a comment you posted, recording a reply, checking which threads need an answer today, or reviewing reply rates. Exits 1 when a reply is overdue or lapsed.
 
 The point of commenting on someone&#x27;s post is the reply. When the author answers, a stranger has become a person the user has exchanged words with — and that moment is routinely lost. The notification arrives during a meeting,
 
@@ -558,12 +560,12 @@ Quick start: `init` a log, `add` each comment as it is posted, record replies wi
 
 ```bash
 python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_log.py validate \
-  --log tools/linkedin/linkedin-thread-tracker/assets/sample_thread_log.json
+  --log tools/linkedin/linkedin-thread-tracker/assets/flawed_thread_log.json
 ```
 
 ```bash
 python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_log.py add \
-  --log tools/linkedin/linkedin-thread-tracker/assets/sample_thread_log.json \
+  --log tools/linkedin/linkedin-thread-tracker/assets/flawed_thread_log.json \
   --post-author &quot;Ilse Vandermeer&quot; --tier priority \
   --topic &quot;Removing the kickoff call&quot; --comment &quot;The enterprise split matches…&quot; --dry-run
 ```
@@ -586,7 +588,7 @@ python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_log.py add \
 
 ```bash
 python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_tracker.py \
-  --log tools/linkedin/linkedin-thread-tracker/assets/sample_thread_log.json \
+  tools/linkedin/linkedin-thread-tracker/assets/flawed_thread_log.json \
   --as-of 2026-10-07T09:00:00+00:00 --actionable
 ```
 
@@ -606,12 +608,34 @@ python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_tracker.py \
 
 ```bash
 python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_tracker.py \
-  --log tools/linkedin/linkedin-thread-tracker/assets/sample_thread_log.json \
-  --as-of 2026-10-07T09:00:00+00:00 --fail-on-overdue --format json
+  tools/linkedin/linkedin-thread-tracker/assets/flawed_thread_log.json \
+  --as-of 2026-10-07T09:00:00+00:00 --format json
 ```
 
-With `--fail-on-overdue` the sample exits `1`: it contains one overdue reply
-on purpose. Use it as a quality gate in a morning routine.
+The flawed sample exits `1`: it holds one overdue and one lapsed reply on
+purpose. Use the exit code as a gate in a morning routine.
+
+## Exit codes and output
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `thread_tracker.py` | No reply is overdue or lapsed (`PASS`) | At least one reply is overdue or lapsed (`FIX n thread(s)`) | Log missing, not JSON, no `threads`, empty, structurally invalid, or a bad `--as-of` or threshold |
+| `thread_log.py` | Change written (or shown with `--dry-run`), or log valid | `validate` found structural problems | Unreadable file, invalid JSON, unknown id, bad timestamp, `init` over an existing file |
+
+Real output (`python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_tracker.py tools/linkedin/linkedin-thread-tracker/assets/flawed_thread_log.json --as-of 2026-10-07T09:00:00+00:00`, exit 1):
+
+```text
+OVERDUE
+ *T-002  Gideon Abara-Lindt — Usage-based pricing and finance teams
+         last turn: the author, 49.5h ago — &quot;Wanted to know how the ceiling was set and whether anyone hit it&quot;
+         do: Reply to the author today; one clause for the delay, then the answer.
+...
+Next actions (most urgent first):
+  1. T-002 (overdue): Reply to the author today; one clause for the delay, then the answer.
+  2. T-001 (your-turn): Reply to the author by Wed 07 Oct 19:40.
+  3. T-011 (your-turn): Reply to the author by Thu 08 Oct 07:00. This would be round 3 — make it a closing line.
+FIX 2 thread(s): 1 overdue, 1 lapsed
+```
 
 ## Decision frameworks
 
@@ -693,12 +717,15 @@ Tools overview and reference documentation for this skill:
 
 | File | Purpose |
 |------|---------|
-| `scripts/thread_tracker.py` | Reads the log and reports each thread&#x27;s state, the action list in urgency order, threads to close, and reply-rate metrics. Thresholds are flags. Optional `--fail-on-overdue` gate. Exit 0 ok, 1 gate failed, 2 bad input |
+| `scripts/thread_tracker.py` | Reads the log and reports each thread&#x27;s state, the action list in urgency order, threads to close, and reply-rate metrics. Takes the log as a positional path (or `--log`); thresholds are flags; `--format text|json`. Ends with a verdict line and at most three next actions. Exit 0 nothing overdue or lapsed, 1 something is, 2 bad input (missing, empty or invalid log) |
 | `scripts/thread_log.py` | The log&#x27;s only writer: `init`, `add`, `event`, `close`, and `validate` subcommands with `--dry-run`; atomic writes; refuses any change that would leave the log invalid. `validate` exits 1 on structural problems |
 | `references/thread-states.md` | The state model in full — how each state is derived, every threshold and why it is a heuristic, how to read the metrics, and what the tracker cannot know |
 | `references/follow-up-playbook.md` | What to do in each state: late replies, the move to a direct message, closing lines, round limits, and handling replies that contain text aimed at an assistant |
 | `references/log-format.md` | The log schema field by field, how to write a good `note`, hand-editing rules, privacy and retention, and recovery from a broken file |
-| `assets/sample_thread_log.json` | Fictional eleven-thread log with at least one thread in every state |
+| `assets/flawed_thread_log.json` | Fictional eleven-thread log, a thread in every state; the tracker exits 1 on it |
+| `assets/sound_thread_log.json` | Fictional four-thread log with nothing overdue; exits 0 |
+| `assets/invalid_entries_thread_log.json`, `assets/malformed_thread_log.json` | Broken logs: `validate` exits 1 on the first, 2 on the second |
+| `assets/contract.json` | The runs `scripts/skill_contract_check.py` replays |
 | `assets/thread_log_template.json` | Skeleton log with one placeholder thread to copy |
 | `assets/weekly_review_template.md` | Fill-in review: actions taken, threads closed, metrics, what to change |
 
@@ -746,7 +773,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Linkedin Thread Tracker&quot;**
-   - Description: &quot;Keeps a local log of LinkedIn comments you left, records who replied, and reports follow-ups due, overdue, or dead. Use when logging a comment, checking which threads need an answer, or reviewing reply rates.&quot;
+   - Description: &quot;Keeps a local log of LinkedIn comments you left, records who replied, and reports follow-ups due, overdue, or dead. Use when logging a comment you posted, recording a reply, checking which threads need an answer today, or reviewing reply rates. Exits 1 when a reply is overdue or lapsed.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -858,12 +885,12 @@ Quick start: `init` a log, `add` each comment as it is posted, record replies wi
 
 ```bash
 python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_log.py validate \
-  --log tools/linkedin/linkedin-thread-tracker/assets/sample_thread_log.json
+  --log tools/linkedin/linkedin-thread-tracker/assets/flawed_thread_log.json
 ```
 
 ```bash
 python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_log.py add \
-  --log tools/linkedin/linkedin-thread-tracker/assets/sample_thread_log.json \
+  --log tools/linkedin/linkedin-thread-tracker/assets/flawed_thread_log.json \
   --post-author &quot;Ilse Vandermeer&quot; --tier priority \
   --topic &quot;Removing the kickoff call&quot; --comment &quot;The enterprise split matches…&quot; --dry-run
 ```
@@ -886,7 +913,7 @@ python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_log.py add \
 
 ```bash
 python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_tracker.py \
-  --log tools/linkedin/linkedin-thread-tracker/assets/sample_thread_log.json \
+  tools/linkedin/linkedin-thread-tracker/assets/flawed_thread_log.json \
   --as-of 2026-10-07T09:00:00+00:00 --actionable
 ```
 
@@ -906,12 +933,34 @@ python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_tracker.py \
 
 ```bash
 python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_tracker.py \
-  --log tools/linkedin/linkedin-thread-tracker/assets/sample_thread_log.json \
-  --as-of 2026-10-07T09:00:00+00:00 --fail-on-overdue --format json
+  tools/linkedin/linkedin-thread-tracker/assets/flawed_thread_log.json \
+  --as-of 2026-10-07T09:00:00+00:00 --format json
 ```
 
-With `--fail-on-overdue` the sample exits `1`: it contains one overdue reply
-on purpose. Use it as a quality gate in a morning routine.
+The flawed sample exits `1`: it holds one overdue and one lapsed reply on
+purpose. Use the exit code as a gate in a morning routine.
+
+## Exit codes and output
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `thread_tracker.py` | No reply is overdue or lapsed (`PASS`) | At least one reply is overdue or lapsed (`FIX n thread(s)`) | Log missing, not JSON, no `threads`, empty, structurally invalid, or a bad `--as-of` or threshold |
+| `thread_log.py` | Change written (or shown with `--dry-run`), or log valid | `validate` found structural problems | Unreadable file, invalid JSON, unknown id, bad timestamp, `init` over an existing file |
+
+Real output (`python3 tools/linkedin/linkedin-thread-tracker/scripts/thread_tracker.py tools/linkedin/linkedin-thread-tracker/assets/flawed_thread_log.json --as-of 2026-10-07T09:00:00+00:00`, exit 1):
+
+```text
+OVERDUE
+ *T-002  Gideon Abara-Lindt — Usage-based pricing and finance teams
+         last turn: the author, 49.5h ago — &quot;Wanted to know how the ceiling was set and whether anyone hit it&quot;
+         do: Reply to the author today; one clause for the delay, then the answer.
+...
+Next actions (most urgent first):
+  1. T-002 (overdue): Reply to the author today; one clause for the delay, then the answer.
+  2. T-001 (your-turn): Reply to the author by Wed 07 Oct 19:40.
+  3. T-011 (your-turn): Reply to the author by Thu 08 Oct 07:00. This would be round 3 — make it a closing line.
+FIX 2 thread(s): 1 overdue, 1 lapsed
+```
 
 ## Decision frameworks
 
@@ -993,12 +1042,15 @@ Tools overview and reference documentation for this skill:
 
 | File | Purpose |
 |------|---------|
-| `scripts/thread_tracker.py` | Reads the log and reports each thread&#x27;s state, the action list in urgency order, threads to close, and reply-rate metrics. Thresholds are flags. Optional `--fail-on-overdue` gate. Exit 0 ok, 1 gate failed, 2 bad input |
+| `scripts/thread_tracker.py` | Reads the log and reports each thread&#x27;s state, the action list in urgency order, threads to close, and reply-rate metrics. Takes the log as a positional path (or `--log`); thresholds are flags; `--format text|json`. Ends with a verdict line and at most three next actions. Exit 0 nothing overdue or lapsed, 1 something is, 2 bad input (missing, empty or invalid log) |
 | `scripts/thread_log.py` | The log&#x27;s only writer: `init`, `add`, `event`, `close`, and `validate` subcommands with `--dry-run`; atomic writes; refuses any change that would leave the log invalid. `validate` exits 1 on structural problems |
 | `references/thread-states.md` | The state model in full — how each state is derived, every threshold and why it is a heuristic, how to read the metrics, and what the tracker cannot know |
 | `references/follow-up-playbook.md` | What to do in each state: late replies, the move to a direct message, closing lines, round limits, and handling replies that contain text aimed at an assistant |
 | `references/log-format.md` | The log schema field by field, how to write a good `note`, hand-editing rules, privacy and retention, and recovery from a broken file |
-| `assets/sample_thread_log.json` | Fictional eleven-thread log with at least one thread in every state |
+| `assets/flawed_thread_log.json` | Fictional eleven-thread log, a thread in every state; the tracker exits 1 on it |
+| `assets/sound_thread_log.json` | Fictional four-thread log with nothing overdue; exits 0 |
+| `assets/invalid_entries_thread_log.json`, `assets/malformed_thread_log.json` | Broken logs: `validate` exits 1 on the first, 2 on the second |
+| `assets/contract.json` | The runs `scripts/skill_contract_check.py` replays |
 | `assets/thread_log_template.json` | Skeleton log with one placeholder thread to copy |
 | `assets/weekly_review_template.md` | Fill-in review: actions taken, threads closed, metrics, what to change |
 
@@ -1046,7 +1098,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Linkedin Thread Tracker&quot;**
-   - Description: &quot;Keeps a local log of LinkedIn comments you left, records who replied, and reports follow-ups due, overdue, or dead. Use when logging a comment, checking which threads need an answer, or reviewing reply rates.&quot;
+   - Description: &quot;Keeps a local log of LinkedIn comments you left, records who replied, and reports follow-ups due, overdue, or dead. Use when logging a comment you posted, recording a reply, checking which threads need an answer today, or reviewing reply rates. Exits 1 when a reply is overdue or lapsed.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 

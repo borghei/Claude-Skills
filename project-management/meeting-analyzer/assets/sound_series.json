@@ -1,0 +1,11 @@
+{
+  "title": "Release go/no-go (weekly, 30 min)",
+  "invited": 4,
+  "occurrences": [
+    { "date": "2026-06-01", "duration_min": 30, "attended": 4, "decisions": 2, "actions": 2, "agenda_posted": true, "notes_published": true, "topics": ["release 4.2 scope"] },
+    { "date": "2026-06-08", "duration_min": 30, "attended": 4, "decisions": 1, "actions": 2, "agenda_posted": true, "notes_published": true, "topics": ["release 4.2 rollback plan"] },
+    { "date": "2026-06-15", "duration_min": 30, "attended": 4, "decisions": 2, "actions": 1, "agenda_posted": true, "notes_published": true, "topics": ["release 4.2 go/no-go"] },
+    { "date": "2026-06-22", "duration_min": 30, "attended": 3, "decisions": 1, "actions": 1, "agenda_posted": true, "notes_published": true, "topics": ["release 4.3 scope"] },
+    { "date": "2026-06-29", "duration_min": 30, "attended": 4, "decisions": 2, "actions": 2, "agenda_posted": true, "notes_published": true, "topics": ["release 4.3 freeze date"] }
+  ]
+}

@@ -9,8 +9,10 @@ opt-out mechanisms, and sensitive personal information controls.
 Usage:
     python ccpa_compliance_checker.py --template > profile.json
     python ccpa_compliance_checker.py --input profile.json
-    python ccpa_compliance_checker.py --input profile.json --json
+    python ccpa_compliance_checker.py --input profile.json --format json
     python ccpa_compliance_checker.py --input profile.json --output report.json
+
+Exit codes: 0 no failed checks, 1 failed checks (findings), 2 unusable input.
 """
 
 import argparse
@@ -153,138 +155,6 @@ TEMPLATE = {
         "purpose_limitation_enforced": False
     }
 }
-
-
-CATEGORY_WEIGHTS = {
-    "applicability": 5,
-    "privacy_policy": 20,
-    "consumer_rights": 25,
-    "opt_out_mechanisms": 15,
-    "sensitive_personal_information": 10,
-    "technical_safeguards": 10,
-    "service_providers": 10,
-    "risk_assessments": 5
-}
-
-
-def check_applicability(data: Dict) -> Tuple[float, List[Dict]]:
-    """Check if the organization is subject to CCPA/CPRA."""
-    org = data.get("organization", {})
-    findings = []
-    triggers = 0
-    total_triggers = 3
-
-    revenue = org.get("annual_revenue_usd", 0)
-    if revenue >= 25_000_000:
-        triggers += 1
-        findings.append({
-            "check": "Revenue threshold",
-            "status": "triggered",
-            "detail": f"Revenue ${revenue:,.0f} exceeds $25M threshold",
-            "reference": "Cal. Civ. Code §1798.140(d)(1)(A)"
-        })
-    else:
-        findings.append({
-            "check": "Revenue threshold",
-            "status": "not_triggered",
-            "detail": f"Revenue ${revenue:,.0f} below $25M threshold",
-            "reference": "Cal. Civ. Code §1798.140(d)(1)(A)"
-        })
-
-    consumers = org.get("consumers_or_households_count", 0)
-    if consumers >= 100_000:
-        triggers += 1
-        findings.append({
-            "check": "Consumer count threshold",
-            "status": "triggered",
-            "detail": f"{consumers:,} consumers/households exceeds 100K threshold",
-            "reference": "Cal. Civ. Code §1798.140(d)(1)(B)"
-        })
-    else:
-        findings.append({
-            "check": "Consumer count threshold",
-            "status": "not_triggered",
-            "detail": f"{consumers:,} consumers/households below 100K threshold",
-            "reference": "Cal. Civ. Code §1798.140(d)(1)(B)"
-        })
-
-    pct_revenue = org.get("percent_revenue_from_selling_sharing_pi", 0)
-    if pct_revenue >= 50:
-        triggers += 1
-        findings.append({
-            "check": "PI revenue threshold",
-            "status": "triggered",
-            "detail": f"{pct_revenue}% revenue from selling/sharing PI exceeds 50% threshold",
-            "reference": "Cal. Civ. Code §1798.140(d)(1)(C)"
-        })
-    else:
-        findings.append({
-            "check": "PI revenue threshold",
-            "status": "not_triggered",
-            "detail": f"{pct_revenue}% revenue from selling/sharing PI below 50% threshold",
-            "reference": "Cal. Civ. Code §1798.140(d)(1)(C)"
-        })
-
-    # Check exemptions
-    exemptions = []
-    if org.get("is_hipaa_covered_entity"):
-        exemptions.append("HIPAA-covered entity (§1798.145(c))")
-    if org.get("is_glba_covered"):
-        exemptions.append("GLBA-covered (§1798.145(e))")
-    if org.get("processes_employee_data_only"):
-        exemptions.append("Employee data exemption (under review through 2026)")
-    if org.get("processes_b2b_data_only"):
-        exemptions.append("B2B data exemption (under review through 2026)")
-
-    if exemptions:
-        for ex in exemptions:
-            findings.append({
-                "check": "Exemption",
-                "status": "info",
-                "detail": ex,
-                "reference": "Cal. Civ. Code §1798.145"
-            })
-
-    is_subject = triggers >= 1 and not (
-        org.get("is_hipaa_covered_entity") or org.get("is_glba_covered")
-    )
-
-    score = 100.0 if is_subject else (0.0 if triggers == 0 else 50.0)
-
-    findings.insert(0, {
-        "check": "CCPA/CPRA applicability",
-        "status": "subject" if is_subject else "not_subject",
-        "detail": f"{triggers} of {total_triggers} thresholds triggered",
-        "reference": "Cal. Civ. Code §1798.140(d)"
-    })
-
-    return score, findings
-
-
-def check_boolean_section(data: Dict, section_key: str,
-                          checks: List[Dict]) -> Tuple[float, List[Dict]]:
-    """Evaluate a section of boolean compliance checks."""
-    section = data.get(section_key, {})
-    findings = []
-    passed = 0
-    total = len(checks)
-
-    for check in checks:
-        key = check["key"]
-        value = section.get(key, False)
-        status = "pass" if value else "fail"
-        if value:
-            passed += 1
-        findings.append({
-            "check": check["name"],
-            "status": status,
-            "detail": check.get("detail_pass" if value else "detail_fail", ""),
-            "reference": check.get("reference", ""),
-            "severity": check.get("severity", "medium")
-        })
-
-    score = (passed / total * 100) if total > 0 else 0
-    return score, findings
 
 
 PRIVACY_POLICY_CHECKS = [
@@ -717,234 +587,269 @@ RISK_ASSESSMENT_CHECKS = [
 ]
 
 
-def run_assessment(data: Dict) -> Dict:
-    """Run full CCPA/CPRA compliance assessment."""
-    results = {
-        "assessment_date": datetime.now().isoformat(),
-        "framework": "CCPA/CPRA",
-        "organization": data.get("organization", {}).get("name", "Unknown"),
-        "categories": {},
-        "overall_score": 0.0,
-        "overall_status": "",
-        "summary": {
-            "critical_findings": [],
-            "high_findings": [],
-            "recommendations": []
-        }
-    }
 
-    # Run all category checks
-    app_score, app_findings = check_applicability(data)
-    results["categories"]["applicability"] = {
-        "score": round(app_score, 1),
-        "findings": app_findings
-    }
+REVENUE_THRESHOLD = 26_625_000   # CPPA CPI adjustment of the statutory $25M, effective 2025-01-01
+CONSUMER_THRESHOLD = 100_000
+PCT_THRESHOLD = 50
+SECTIONS = ["privacy_policy", "consumer_rights", "opt_out_mechanisms",
+            "sensitive_personal_information", "technical_safeguards",
+            "service_providers", "risk_assessments"]
+def _blank(v):
+    """Template placeholders: every answer is null, meaning 'not supplied'."""
+    if isinstance(v, dict):
+        return {k: _blank(x) for k, x in v.items()}
+    if isinstance(v, bool) or (isinstance(v, (int, float))):
+        return None
+    return v
 
-    category_checks = [
-        ("privacy_policy", "privacy_policy", PRIVACY_POLICY_CHECKS),
-        ("consumer_rights", "consumer_rights", CONSUMER_RIGHTS_CHECKS),
-        ("opt_out_mechanisms", "opt_out_mechanisms", OPT_OUT_CHECKS),
-        ("sensitive_personal_information", "sensitive_personal_information", SPI_CHECKS),
-        ("technical_safeguards", "technical_safeguards", TECHNICAL_SAFEGUARD_CHECKS),
-        ("service_providers", "service_providers", SERVICE_PROVIDER_CHECKS),
-        ("risk_assessments", "risk_assessments", RISK_ASSESSMENT_CHECKS)
+
+TEMPLATE = _blank(TEMPLATE)
+
+SECTION_CHECKS = {
+    "privacy_policy": PRIVACY_POLICY_CHECKS,
+    "consumer_rights": CONSUMER_RIGHTS_CHECKS,
+    "opt_out_mechanisms": OPT_OUT_CHECKS,
+    "sensitive_personal_information": SPI_CHECKS,
+    "technical_safeguards": TECHNICAL_SAFEGUARD_CHECKS,
+    "service_providers": SERVICE_PROVIDER_CHECKS,
+    "risk_assessments": RISK_ASSESSMENT_CHECKS,
+}
+SEV_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+
+
+class InputError(Exception):
+    pass
+
+
+def validate_profile(data: Any) -> None:
+    """Raise InputError when the profile cannot be assessed."""
+    if not isinstance(data, dict):
+        raise InputError("profile must be a JSON object (see --template)")
+    known = [s for s in SECTIONS if s in data]
+    if not known and "organization" not in data:
+        raise InputError("profile has none of the expected sections "
+                         "(organization, " + ", ".join(SECTIONS) + "); see --template")
+    bad = []
+    for s in SECTIONS:
+        sec = data.get(s)
+        if sec is None:
+            continue
+        if not isinstance(sec, dict):
+            raise InputError(f"section '{s}' must be an object, got {type(sec).__name__}")
+        valid = {c["key"] for c in SECTION_CHECKS[s]}
+        for k, v in sec.items():
+            if k in valid and v is not None and not isinstance(v, bool):
+                bad.append(f"{s}.{k}={v!r}")
+    if bad:
+        raise InputError("checks must be true/false, got: " + "; ".join(bad[:5]))
+    org = data.get("organization")
+    if org is not None:
+        if not isinstance(org, dict):
+            raise InputError("'organization' must be an object")
+        for k in ("annual_revenue_usd", "consumers_or_households_count",
+                  "percent_revenue_from_selling_sharing_pi"):
+            if org.get(k) is not None and (isinstance(org[k], bool) or not isinstance(org[k], (int, float))):
+                raise InputError(f"organization.{k} must be a number, got {org[k]!r}")
+    if not known:
+        raise InputError("profile has no assessable sections; only 'organization' was given")
+
+
+def check_applicability(data: Dict) -> List[Dict]:
+    """Report which applicability thresholds the supplied figures trigger."""
+    org = data.get("organization") or {}
+    out = []
+    specs = [
+        ("Revenue threshold", "annual_revenue_usd", REVENUE_THRESHOLD, "$",
+         "§1798.140(d)(1)(A)"),
+        ("Consumer count threshold", "consumers_or_households_count",
+         CONSUMER_THRESHOLD, "", "§1798.140(d)(1)(B)"),
+        ("PI revenue threshold", "percent_revenue_from_selling_sharing_pi",
+         PCT_THRESHOLD, "%", "§1798.140(d)(1)(C)"),
     ]
-
-    for cat_name, section_key, checks in category_checks:
-        score, findings = check_boolean_section(data, section_key, checks)
-        results["categories"][cat_name] = {
-            "score": round(score, 1),
-            "findings": findings
-        }
-
-    # Calculate weighted overall score
-    total_weight = sum(CATEGORY_WEIGHTS.values())
-    weighted_sum = 0
-    for cat, weight in CATEGORY_WEIGHTS.items():
-        cat_score = results["categories"].get(cat, {}).get("score", 0)
-        weighted_sum += cat_score * weight
-    results["overall_score"] = round(weighted_sum / total_weight, 1)
-
-    # Determine status
-    score = results["overall_score"]
-    if score >= 90:
-        results["overall_status"] = "Compliant"
-    elif score >= 70:
-        results["overall_status"] = "Substantially Compliant"
-    elif score >= 50:
-        results["overall_status"] = "Partially Compliant"
+    triggers = 0
+    known = 0
+    for name, key, thr, unit, ref in specs:
+        if org.get(key) is None:
+            out.append({"check": name, "status": "not_provided",
+                        "detail": f"organization.{key} not supplied", "reference": ref})
+            continue
+        known += 1
+        val = org[key]
+        hit = val >= thr
+        triggers += hit
+        shown = f"${val:,.0f} vs ${thr:,.0f}" if unit == "$" else (
+            f"{val}% vs {thr}%" if unit == "%" else f"{val:,.0f} vs {thr:,.0f}")
+        out.append({"check": name, "status": "triggered" if hit else "not_triggered",
+                    "detail": shown, "reference": ref})
+    for key, text in (
+        ("is_hipaa_covered_entity", "HIPAA: covers protected health information only; other PI of a covered entity stays in scope (§1798.145(c)) - confirm with counsel"),
+        ("is_glba_covered", "GLBA: exempts PI covered by GLBA only (§1798.145(e)) - confirm with counsel"),
+        ("processes_employee_data_only", "Employee-data exemption expired 2023-01-01; employee/applicant PI is in scope"),
+        ("processes_b2b_data_only", "B2B-contact exemption expired 2023-01-01; business-contact PI is in scope"),
+    ):
+        if org.get(key) is True:
+            out.append({"check": "Exemption note", "status": "info", "detail": text,
+                        "reference": "§1798.145"})
+    if known == 0:
+        verdict = "unknown"
+    elif triggers:
+        verdict = "subject"
     else:
-        results["overall_status"] = "Non-Compliant"
+        verdict = "not_subject"
+    out.insert(0, {"check": "CCPA/CPRA applicability", "status": verdict,
+                   "detail": f"{triggers} of {len(specs)} thresholds triggered, {known} supplied "
+                             "(any one makes the business subject; thresholds as adjusted by the CPPA for 2025)",
+                   "reference": "§1798.140(d)"})
+    return out
 
-    # Collect critical and high findings
-    for cat_name, cat_data in results["categories"].items():
-        for finding in cat_data.get("findings", []):
-            if finding["status"] == "fail":
-                entry = {
-                    "category": cat_name,
-                    "check": finding["check"],
-                    "detail": finding["detail"],
-                    "reference": finding["reference"]
-                }
-                if finding.get("severity") == "critical":
-                    results["summary"]["critical_findings"].append(entry)
-                elif finding.get("severity") == "high":
-                    results["summary"]["high_findings"].append(entry)
 
-    # Generate recommendations
-    if results["summary"]["critical_findings"]:
-        results["summary"]["recommendations"].append(
-            "Address all critical findings immediately — these represent direct "
-            "regulatory violations exposing the organization to enforcement action "
-            "($2,500-$7,500 per violation)."
-        )
-    if results["categories"].get("opt_out_mechanisms", {}).get("score", 0) < 50:
-        results["summary"]["recommendations"].append(
-            "Implement 'Do Not Sell or Share My Personal Information' and "
-            "'Limit the Use of My Sensitive Personal Information' links on homepage."
-        )
-    if results["categories"].get("consumer_rights", {}).get("score", 0) < 70:
-        results["summary"]["recommendations"].append(
-            "Establish consumer rights request intake, verification, and "
-            "fulfillment processes with 10-day acknowledgment and 45-day completion SLAs."
-        )
-    if results["categories"].get("privacy_policy", {}).get("score", 0) < 70:
-        results["summary"]["recommendations"].append(
-            "Update privacy policy to include all required CCPA/CPRA disclosures "
-            "including PI categories, sources, purposes, and consumer rights."
-        )
-    if results["categories"].get("technical_safeguards", {}).get("score", 0) < 70:
-        results["summary"]["recommendations"].append(
-            "Implement reasonable security measures (encryption, access controls, "
-            "incident response) to reduce private right of action exposure."
-        )
+def check_boolean_section(data: Dict, section_key: str, checks: List[Dict]):
+    """Evaluate a section. Missing keys are 'not_provided', not failures."""
+    section = data.get(section_key) or {}
+    findings = []
+    for c in checks:
+        key = c["key"]
+        if section.get(key) is None:
+            status = "not_provided"
+        else:
+            status = "pass" if section[key] else "fail"
+        f = {"check": c["name"], "status": status, "key": f"{section_key}.{key}",
+             "input_value": section.get(key), "reference": c.get("reference", ""),
+             "severity": c.get("severity", "medium"),
+             "detail": c.get("detail_pass" if status == "pass" else "detail_fail", "")}
+        if status == "fail":
+            f["fix"] = (f"{c.get('detail_fail', c['name'])}. Put it in place, then set "
+                        f"{section_key}.{key} to true in the profile and re-run.")
+        findings.append(f)
+    return findings
 
+
+def run_assessment(data: Dict) -> Dict:
+    results = {"framework": "CCPA/CPRA",
+               "organization": (data.get("organization") or {}).get("name") or "(unnamed)",
+               "categories": {}, "sections_read": [], "sections_missing": [],
+               "checks_read": 0, "checks_not_provided": 0}
+    results["categories"]["applicability"] = {"findings": check_applicability(data)}
+    failed = []
+    for s in SECTIONS:
+        if s not in data:
+            results["sections_missing"].append(s)
+            continue
+        findings = check_boolean_section(data, s, SECTION_CHECKS[s])
+        provided = [f for f in findings if f["status"] != "not_provided"]
+        passed = sum(1 for f in provided if f["status"] == "pass")
+        results["sections_read"].append(s)
+        results["checks_read"] += len(provided)
+        results["checks_not_provided"] += len(findings) - len(provided)
+        results["categories"][s] = {
+            "passed": passed, "assessed": len(provided), "total": len(findings),
+            "findings": findings}
+        for f in findings:
+            if f["status"] == "fail":
+                failed.append({"category": s, **f})
+    failed.sort(key=lambda f: SEV_RANK.get(f["severity"], 9))
+    results["failed_checks"] = failed
+    sev = {}
+    for f in failed:
+        sev[f["severity"]] = sev.get(f["severity"], 0) + 1
+    results["failed_by_severity"] = sev
+    results["next_actions"] = [
+        f"[{f['severity']}] {f['category']}: {f['fix']}" for f in failed[:3]]
+    n = len(failed)
+    results["verdict"] = "PASS" if n == 0 else f"FIX {n} issue{'s' if n != 1 else ''}"
     return results
 
 
-def format_text_report(results: Dict) -> str:
-    """Format results as human-readable text report."""
-    lines = []
-    lines.append("=" * 70)
-    lines.append("CCPA/CPRA COMPLIANCE ASSESSMENT REPORT")
-    lines.append("=" * 70)
-    lines.append(f"Organization: {results['organization']}")
-    lines.append(f"Assessment Date: {results['assessment_date']}")
-    lines.append(f"Overall Score: {results['overall_score']}/100")
-    lines.append(f"Status: {results['overall_status']}")
-    lines.append("")
-
-    # Category scores
-    lines.append("-" * 70)
-    lines.append("CATEGORY SCORES")
-    lines.append("-" * 70)
-    for cat_name, cat_data in results["categories"].items():
-        display_name = cat_name.replace("_", " ").title()
-        score = cat_data["score"]
-        bar_len = int(score / 5)
-        bar = "#" * bar_len + "." * (20 - bar_len)
-        lines.append(f"  {display_name:<40} [{bar}] {score:>5.1f}")
-    lines.append("")
-
-    # Critical findings
-    critical = results["summary"]["critical_findings"]
-    if critical:
-        lines.append("-" * 70)
-        lines.append(f"CRITICAL FINDINGS ({len(critical)})")
-        lines.append("-" * 70)
-        for f in critical:
-            lines.append(f"  [CRITICAL] {f['check']}")
-            lines.append(f"    Category: {f['category'].replace('_', ' ').title()}")
-            lines.append(f"    Detail:   {f['detail']}")
-            lines.append(f"    Ref:      {f['reference']}")
-            lines.append("")
-
-    # High findings
-    high = results["summary"]["high_findings"]
-    if high:
-        lines.append("-" * 70)
-        lines.append(f"HIGH FINDINGS ({len(high)})")
-        lines.append("-" * 70)
-        for f in high:
-            lines.append(f"  [HIGH] {f['check']}")
-            lines.append(f"    Category: {f['category'].replace('_', ' ').title()}")
-            lines.append(f"    Detail:   {f['detail']}")
-            lines.append(f"    Ref:      {f['reference']}")
-            lines.append("")
-
-    # Recommendations
-    recs = results["summary"]["recommendations"]
-    if recs:
-        lines.append("-" * 70)
-        lines.append("RECOMMENDATIONS")
-        lines.append("-" * 70)
-        for i, rec in enumerate(recs, 1):
-            lines.append(f"  {i}. {rec}")
-        lines.append("")
-
-    lines.append("=" * 70)
-    lines.append("End of Report")
-    lines.append("=" * 70)
-
-    return "\n".join(lines)
+def format_text_report(r: Dict) -> str:
+    L = [f"CCPA/CPRA checklist - {r['organization']}", ""]
+    L.append(f"Read: {len(r['sections_read'])} sections, {r['checks_read']} checks answered")
+    if r["sections_missing"]:
+        L.append("Sections not supplied (not assessed): " + ", ".join(r["sections_missing"]))
+    if r["checks_not_provided"]:
+        L.append(f"Checks with no answer in the profile (not assessed): {r['checks_not_provided']}")
+    L.append("")
+    for f in r["categories"]["applicability"]["findings"]:
+        L.append(f"  [{f['status']}] {f['check']}: {f['detail']} ({f['reference']})")
+    L.append("")
+    L.append("Per-section results (checks passed / answered; an internal checklist count, not a legal rating)")
+    for s in r["sections_read"]:
+        c = r["categories"][s]
+        L.append(f"  {s:<34} {c['passed']}/{c['assessed']}")
+    L.append("")
+    if r["failed_checks"]:
+        L.append(f"Failed checks ({len(r['failed_checks'])}), most severe first")
+        for f in r["failed_checks"]:
+            L.append(f"  [{f['severity'].upper()}] {f['check']}  (input: {f['key']} = {f['input_value']})")
+            L.append(f"      Rule: {f['reference']}")
+            L.append(f"      Fix:  {f['fix']}")
+        L.append("")
+        L.append("Next actions")
+        for i, a in enumerate(r["next_actions"], 1):
+            L.append(f"  {i}. {a}")
+        L.append("")
+    L.append(r["verdict"])
+    return "\n".join(L)
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="CCPA/CPRA Compliance Checker — evaluates organizational "
-                    "readiness against California privacy law requirements."
-    )
-    parser.add_argument(
-        "--input", "-i",
-        help="Path to JSON file with organization compliance profile"
-    )
-    parser.add_argument(
-        "--template", "-t",
-        action="store_true",
-        help="Output a blank compliance profile template (JSON)"
-    )
-    parser.add_argument(
-        "--output", "-o",
-        help="Path to write the assessment report"
-    )
-    parser.add_argument(
-        "--json", "-j",
-        action="store_true",
-        help="Output results as JSON (default is human-readable text)"
-    )
+        description="CCPA/CPRA Compliance Checker - checks a self-reported profile "
+                    "against California privacy requirements. Exit 0 clean, 1 failed "
+                    "checks, 2 unusable input.")
+    parser.add_argument("profile", nargs="?", help="profile JSON (same as --input)")
+    parser.add_argument("--input", "-i", help="Path to JSON file with organization compliance profile")
+    parser.add_argument("--template", "-t", action="store_true",
+                        help="Output a blank compliance profile template (JSON)")
+    parser.add_argument("--output", "-o", help="Path to write the assessment report")
+    parser.add_argument("--format", choices=["text", "json"], default="text",
+                        help="Output format (default text)")
+    parser.add_argument("--json", "-j", action="store_true", help="Alias for --format json")
     args = parser.parse_args()
 
     if args.template:
         print(json.dumps(TEMPLATE, indent=2))
-        return
+        return 0
 
-    if not args.input:
-        parser.error("--input is required (or use --template to generate a blank profile)")
-
+    path = args.input or args.profile
+    if not path:
+        print("Error: no input. Pass a profile JSON path (or --template to create one).",
+              file=sys.stderr)
+        return 2
     try:
-        with open(args.input, "r") as f:
+        with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
+        validate_profile(data)
     except FileNotFoundError:
-        print(f"Error: File not found: {args.input}", file=sys.stderr)
-        sys.exit(1)
+        print(f"Error: file not found: {path}", file=sys.stderr)
+        return 2
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"Error: cannot read {path}: {e}", file=sys.stderr)
+        return 2
     except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {args.input}: {e}", file=sys.stderr)
-        sys.exit(1)
+        print(f"Error: invalid JSON in {path}: {e}", file=sys.stderr)
+        return 2
+    except InputError as e:
+        print(f"Error: {path}: {e}", file=sys.stderr)
+        return 2
 
     results = run_assessment(data)
-
-    if args.json:
+    if results["checks_read"] == 0:
+        print(f"Error: {path}: no check has a true/false answer (a blank template is all null); "
+              "fill in the profile and re-run.", file=sys.stderr)
+        return 2
+    if args.json or args.format == "json":
         output = json.dumps(results, indent=2)
     else:
         output = format_text_report(results)
-
     if args.output:
-        with open(args.output, "w") as f:
+        with open(args.output, "w", encoding="utf-8") as f:
             f.write(output)
         print(f"Report written to {args.output}")
+        print(results["verdict"])
     else:
         print(output)
+    return 0 if not results["failed_checks"] else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

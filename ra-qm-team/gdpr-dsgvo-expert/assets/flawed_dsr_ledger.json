@@ -1,0 +1,74 @@
+{
+  "requests": [
+    {
+      "id": "DSR-202401-0001",
+      "type": "access",
+      "article": "Art. 15",
+      "right_name": "Right of Access",
+      "subject": {
+        "name": "Jane Roe",
+        "email": "subject1@example.org",
+        "verified": true
+      },
+      "details": "",
+      "status": "received",
+      "status_description": "received",
+      "dates": {
+        "received": "2024-01-05T09:00:00",
+        "deadline": "2024-02-05T09:00:00",
+        "verified": null,
+        "completed": null
+      },
+      "notes": [],
+      "response": null
+    },
+    {
+      "id": "DSR-202402-0002",
+      "type": "erasure",
+      "article": "Art. 17",
+      "right_name": "Right to Erasure",
+      "subject": {
+        "name": "Max Mustermann",
+        "email": "subject2@example.org",
+        "verified": true
+      },
+      "details": "",
+      "status": "completed",
+      "status_description": "completed",
+      "dates": {
+        "received": "2024-02-10T09:00:00",
+        "deadline": "2024-03-10T09:00:00",
+        "verified": "2024-02-10T09:00:00",
+        "completed": "2024-04-15T10:00:00"
+      },
+      "notes": [],
+      "response": null
+    },
+    {
+      "id": "DSR-202403-0003",
+      "type": "objection",
+      "article": "Art. 21",
+      "right_name": "Right to Object",
+      "subject": {
+        "name": "Lena Beispiel",
+        "email": "subject3@example.org",
+        "verified": true
+      },
+      "details": "",
+      "status": "extended",
+      "status_description": "extended",
+      "dates": {
+        "received": "2024-03-01T09:00:00",
+        "deadline": "2024-06-01T09:00:00",
+        "verified": "2024-03-01T09:00:00",
+        "completed": null,
+        "extended": "2024-03-25T00:00:00"
+      },
+      "notes": [],
+      "response": null
+    }
+  ],
+  "metadata": {
+    "created": "2024-01-01T00:00:00"
+  }
+}

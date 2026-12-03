@@ -1,0 +1,5 @@
+deal_size: 50000
+vendor_cogs_pct: 0.15
+tiers:
+  - name: Silver
+    threshold_revenue: 100000

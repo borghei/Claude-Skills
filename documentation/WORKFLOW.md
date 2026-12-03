@@ -67,7 +67,7 @@ git checkout main && git pull origin main
 git checkout -b feat/agents-data-scientist
 
 # Make changes, then stage + commit with a conventional message
-git add agents/engineering/cs-data-scientist.md
+git add data-analytics/agents/cs-data-scientist.md
 git commit -m "feat(agents): implement cs-data-scientist agent
 
 - Add YAML frontmatter with required fields
@@ -127,8 +127,8 @@ There is no `dev → main` release PR. A release is simply an annotated tag on `
 
 ```bash
 git checkout main && git pull origin main
-git tag -a v4.17.1 -m "v4.17.1 — <summary>"
-git push origin v4.17.1
+git tag -a v5.0.0 -m "v5.0.0 — <summary>"
+git push origin v5.0.0
 ```
 
 (`cli-v*` tags trigger the npm publish workflow; `vX.Y.Z` tags do not.)
@@ -145,7 +145,7 @@ git diff --cached | grep -iE '(api[_-]?key|secret|password|token)'
 python3 -m py_compile $(git diff --cached --name-only --diff-filter=ACM | grep '\.py$')
 
 # After adding/removing/renaming a skill, regenerate the catalogs
-python scripts/build_manifest.py   # CI also does this on push to main
+python3 scripts/build_manifest.py   # CI also does this on push to main
 ```
 
 ---

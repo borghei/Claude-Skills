@@ -1,0 +1,13 @@
+ticket_id,category,priority,team,created_date,resolved_date,sla_target_hrs,actual_hrs,status
+T-1,access,P1,Service Desk,2026-10-02,2026-10-02,4,3,resolved
+T-2,access,P1,Service Desk,2026-10-05,2026-10-05,4,9,resolved
+T-3,hardware,P2,Service Desk,2026-10-07,2026-10-08,8,7,resolved
+T-4,hardware,P2,Service Desk,2026-10-09,2026-10-10,8,20,resolved
+T-5,software,P3,Service Desk,2026-10-12,2026-10-14,24,20,resolved
+T-6,software,P3,Platform,2026-10-15,2026-10-16,24,18,resolved
+T-7,software,P3,Platform,2026-11-02,2026-11-05,24,60,resolved
+T-8,access,P2,Platform,2026-11-04,2026-11-05,8,15,resolved
+T-9,access,P1,Platform,2026-11-05,2026-11-06,4,30,resolved
+T-10,hardware,P3,Platform,2026-11-10,2026-11-13,24,70,resolved
+T-11,software,P2,Service Desk,2026-11-12,2026-11-13,8,26,resolved
+T-12,access,P3,Platform,2026-11-20,2026-11-21,24,,resolved

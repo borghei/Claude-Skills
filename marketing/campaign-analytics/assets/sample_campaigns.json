@@ -1,0 +1,38 @@
+{
+  "targets": {
+    "min_roas": 2,
+    "max_cpa": 150
+  },
+  "campaigns": [
+    {
+      "name": "Spring Email Campaign",
+      "channel": "email",
+      "spend": 5000.0,
+      "revenue": 25000.0,
+      "impressions": 50000,
+      "clicks": 2500,
+      "leads": 300,
+      "customers": 45
+    },
+    {
+      "name": "Google Search - Brand",
+      "channel": "paid_search",
+      "spend": 12000.0,
+      "revenue": 48000.0,
+      "impressions": 200000,
+      "clicks": 8000,
+      "leads": 600,
+      "customers": 120
+    },
+    {
+      "name": "Display Retargeting",
+      "channel": "display",
+      "spend": 3000.0,
+      "revenue": 9000.0,
+      "impressions": 800000,
+      "clicks": 1200,
+      "leads": 80,
+      "customers": 30
+    }
+  ]
+}

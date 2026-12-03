@@ -1,288 +1,191 @@
 #!/usr/bin/env python3
-"""
-Form Scorer
+"""Form Scorer: audit a form configuration against form-CRO rules.
 
-Score a form against CRO best practices across field count, field types,
-CTA quality, mobile readiness, and trust signals.
+Reads a JSON form description, reports every rule the form breaks with the
+quoted value, the rule, the threshold and a concrete fix. Items the file does
+not declare are listed as "not declared", never scored as pass or fail.
 
 Usage:
-    python form_scorer.py form_config.json
-    python form_scorer.py form_config.json --json
-"""
+    python3 form_scorer.py form.json
+    python3 form_scorer.py --input form.json --format json
 
+Exit codes: 0 no findings, 1 findings, 2 unusable input.
+Thresholds are internal heuristics (not measured data) unless a source is named.
+"""
 import argparse
 import json
 import sys
 
-
-FIELD_TYPE_PENALTIES = {
-    "email": 0,
-    "first_name": 2,
-    "last_name": 3,
-    "phone": 8,
-    "company": 4,
-    "company_size": 4,
-    "job_title": 4,
-    "industry": 3,
-    "message": 6,
-    "budget": 10,
-    "custom": 4,
-}
-
-ENRICHABLE_FIELDS = ["company", "company_size", "industry", "job_title"]
+ENRICHABLE = {"company", "company_size", "industry", "job_title", "website", "country"}
+HIGH_FRICTION = {"phone", "budget"}
+KNOWN_TYPES = {"email", "first_name", "last_name", "full_name", "phone", "company", "company_size",
+               "job_title", "industry", "message", "textarea", "budget", "website", "country",
+               "dropdown", "checkbox", "radio", "custom"}
+GENERIC_CTA = {"submit", "send", "go", "click here", "enter", "continue", "ok"}
+CTA_REWRITE = {"demo": "Book My Demo", "contact": "Talk to Sales", "checkout": "Complete My Order",
+               "application": "Submit My Application", "lead_capture": "Get My Free Guide"}
+MOBILE_CHECKS = [
+    ("mobile_optimized", "Mobile-optimized layout", "Make the form responsive and test it at 375px width."),
+    ("single_column", "Single-column layout", "Stack fields in one column; multi-column forms break on narrow screens."),
+    ("keyboard_types", "Correct keyboard types", 'Set type="email" / type="tel" / inputmode="numeric" so phones show the right keyboard.'),
+    ("touch_targets_44px", "44px touch targets", "Give inputs and the button at least 44x44px (WCAG 2.5.5 target size, 2018)."),
+]
 
 
-def score_form(data: dict) -> dict:
-    """Score form against CRO best practices."""
-    form = data.get("form", {})
-    fields = form.get("fields", [])
-    cta = form.get("cta", {})
-    form_type = form.get("type", "lead_capture")
-    has_mobile_optimization = form.get("mobile_optimized", False)
-    trust_signals = form.get("trust_signals", [])
-    is_multi_step = form.get("multi_step", False)
-    has_validation = form.get("inline_validation", False)
+class Unusable(Exception):
+    pass
 
-    # --- Field Analysis ---
-    field_count = len(fields)
-    total_abandonment_cost = 0
-    field_analysis = []
-    enrichable_count = 0
 
-    for f in fields:
-        ftype = f.get("type", "custom")
-        required = f.get("required", True)
-        penalty = FIELD_TYPE_PENALTIES.get(ftype, 4)
-        is_enrichable = ftype in ENRICHABLE_FIELDS
+def load(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError as e:
+        raise Unusable(f"cannot read {path}: {e.strerror}")
+    if not text.strip():
+        raise Unusable(f"{path} is empty")
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as e:
+        raise Unusable(f"{path} is not valid JSON: {e}")
 
-        if is_enrichable:
-            enrichable_count += 1
 
-        field_analysis.append({
-            "field": f.get("label", ftype),
-            "type": ftype,
-            "required": required,
-            "estimated_drop_pct": penalty,
-            "enrichable": is_enrichable,
-            "recommendation": "Remove (enrichable post-submission)" if is_enrichable and required else
-                              "Keep" if penalty <= 3 else
-                              "Consider removing" if penalty >= 6 else "Review necessity",
-        })
-        if required:
-            total_abandonment_cost += penalty
+def audit(data):
+    if not isinstance(data, dict) or not isinstance(data.get("form"), dict):
+        raise Unusable('expected a JSON object with a "form" object')
+    form = data["form"]
+    fields = form.get("fields")
+    if not isinstance(fields, list) or not fields:
+        raise Unusable('"form.fields" must be a non-empty list')
+    parsed, skipped = [], []
+    for i, f in enumerate(fields):
+        if isinstance(f, dict) and isinstance(f.get("type"), str):
+            parsed.append(f)
+        else:
+            skipped.append(f"fields[{i}]")
+    if not parsed:
+        raise Unusable('no field has a string "type"')
 
-    # --- Scoring Dimensions ---
-    scores = {}
+    findings, not_declared = [], []
 
-    # Field count score (max 25)
-    if field_count <= 3:
-        scores["field_count"] = 25
-    elif field_count <= 5:
-        scores["field_count"] = 20
-    elif field_count <= 7:
-        scores["field_count"] = 12
+    def add(area, quote, rule, fix, sev="HIGH"):
+        findings.append({"severity": sev, "area": area, "quote": quote, "rule": rule, "fix": fix})
+
+    required = [f for f in parsed if f.get("required", True)]
+    for f in parsed:
+        t = f["type"].lower()
+        label = f.get("label", t)
+        req = f.get("required", True)
+        if t not in KNOWN_TYPES:
+            add("Field", f'type "{f["type"]}"', "unrecognised field type, treated as custom",
+                f'use one of: {", ".join(sorted(KNOWN_TYPES))}', "LOW")
+        if t in ENRICHABLE and req:
+            add("Field", f'"{label}" ({t}, required)',
+                "enrichable data should not be asked up front (heuristic)",
+                f'remove "{label}" and fill it from enrichment after submit, or set required=false')
+        elif t in HIGH_FRICTION and req:
+            add("Field", f'"{label}" ({t}, required)',
+                "high-friction field (heuristic)",
+                f'set "{label}" optional, or ask for it on a second step after the email is captured')
+
+    n = len(required)
+    multi = form.get("multi_step")
+    if n > 5 and multi is False:
+        add("Structure", f"{n} required fields, multi_step=false",
+            "more than 5 required fields on one step (heuristic)",
+            "split into 2 steps: email + one qualifier first, the rest second; or cut to 5 required fields",
+            "MEDIUM")
+    elif n > 5 and multi is None:
+        not_declared.append("multi_step (form has %d required fields)" % n)
+    if n <= 5 and multi is True:
+        add("Structure", f"{n} required fields, multi_step=true",
+            "multi-step adds clicks without reducing a short form (heuristic)",
+            "use a single step", "LOW")
+
+    cta = form.get("cta")
+    if not isinstance(cta, dict) or not isinstance(cta.get("text"), str) or not cta["text"].strip():
+        not_declared.append("cta.text")
     else:
-        scores["field_count"] = max(0, 25 - (field_count - 3) * 3)
+        text = cta["text"].strip()
+        words = len(text.split())
+        rewrite = CTA_REWRITE.get(str(form.get("type", "lead_capture")), "Get My Free Guide")
+        if text.lower().rstrip("!.") in GENERIC_CTA:
+            add("CTA", f'"{text}"', "generic button text names no outcome",
+                f'rewrite as "{rewrite}" (first person, states what the visitor gets)')
+        elif words > 5:
+            add("CTA", f'"{text}" ({words} words)', "button text over 5 words (heuristic)",
+                "cut to 2-4 words that name the outcome", "MEDIUM")
+        if "high_contrast" in cta and cta["high_contrast"] is False:
+            add("CTA", "high_contrast=false", "button must stand out from the page (WCAG 1.4.11 needs 3:1 non-text contrast)",
+                "use a button colour with at least 3:1 contrast against its background", "MEDIUM")
+        elif "high_contrast" not in cta:
+            not_declared.append("cta.high_contrast")
 
-    # CTA quality (max 20)
-    cta_score = 0
-    cta_text = cta.get("text", "Submit")
-    cta_checks = []
+    for key, name, fix in MOBILE_CHECKS:
+        if key not in form:
+            not_declared.append(key)
+        elif form[key] is False:
+            add("Mobile", f"{key}=false", f"{name} expected", fix)
 
-    if cta_text.lower() != "submit":
-        cta_score += 5
-        cta_checks.append({"check": "Not generic 'Submit'", "passed": True})
-    else:
-        cta_checks.append({"check": "Not generic 'Submit'", "passed": False})
+    ts = form.get("trust_signals")
+    if ts is None:
+        not_declared.append("trust_signals")
+    elif not ts:
+        add("Trust", "trust_signals=[]", "no reassurance next to the form (heuristic)",
+            'add one line under the button, e.g. "No spam. Unsubscribe any time." plus a privacy-policy link', "MEDIUM")
 
-    if any(w in cta_text.lower() for w in ["my", "your", "free", "get", "start", "download"]):
-        cta_score += 5
-        cta_checks.append({"check": "Uses value-oriented language", "passed": True})
-    else:
-        cta_checks.append({"check": "Uses value-oriented language", "passed": False})
+    for key, fix in (("inline_validation", "validate each field on blur and show the error under the field"),
+                     ("error_messages_inline", "show the error text beside the field, not in a banner at the top")):
+        if key not in form:
+            not_declared.append(key)
+        elif form[key] is False:
+            add("Validation", f"{key}=false", "errors should appear at the field that caused them", fix, "MEDIUM")
 
-    if len(cta_text.split()) <= 5:
-        cta_score += 5
-        cta_checks.append({"check": "Under 5 words", "passed": True})
-    else:
-        cta_checks.append({"check": "Under 5 words", "passed": False})
-
-    if cta.get("high_contrast", False):
-        cta_score += 5
-        cta_checks.append({"check": "High contrast button", "passed": True})
-    else:
-        cta_checks.append({"check": "High contrast button", "passed": False})
-
-    scores["cta_quality"] = cta_score
-
-    # Mobile readiness (max 20)
-    mobile_score = 0
-    mobile_checks = []
-
-    if has_mobile_optimization:
-        mobile_score += 8
-        mobile_checks.append({"check": "Mobile-optimized layout", "passed": True})
-    else:
-        mobile_checks.append({"check": "Mobile-optimized layout", "passed": False})
-
-    if form.get("single_column", True):
-        mobile_score += 4
-        mobile_checks.append({"check": "Single-column layout", "passed": True})
-    else:
-        mobile_checks.append({"check": "Single-column layout", "passed": False})
-
-    if form.get("keyboard_types", False):
-        mobile_score += 4
-        mobile_checks.append({"check": "Correct keyboard types (email, tel)", "passed": True})
-    else:
-        mobile_checks.append({"check": "Correct keyboard types (email, tel)", "passed": False})
-
-    if form.get("touch_targets_44px", False):
-        mobile_score += 4
-        mobile_checks.append({"check": "44px+ touch targets", "passed": True})
-    else:
-        mobile_checks.append({"check": "44px+ touch targets", "passed": False})
-
-    scores["mobile_readiness"] = mobile_score
-
-    # Trust signals (max 15)
-    trust_score = min(15, len(trust_signals) * 5)
-    scores["trust_signals"] = trust_score
-
-    # Validation UX (max 10)
-    validation_score = 0
-    if has_validation:
-        validation_score += 5
-    if form.get("error_messages_inline", False):
-        validation_score += 5
-    scores["validation_ux"] = validation_score
-
-    # Multi-step bonus (max 10)
-    if is_multi_step and field_count > 5:
-        scores["multi_step"] = 10
-    elif not is_multi_step and field_count <= 5:
-        scores["multi_step"] = 10
-    elif is_multi_step and field_count <= 5:
-        scores["multi_step"] = 5  # Unnecessary multi-step
-    else:
-        scores["multi_step"] = 0  # Should be multi-step but isn't
-
-    total_score = sum(scores.values())
-    max_score = 100
-
-    if total_score >= 80:
-        grade = "A"
-    elif total_score >= 65:
-        grade = "B"
-    elif total_score >= 50:
-        grade = "C"
-    elif total_score >= 35:
-        grade = "D"
-    else:
-        grade = "F"
-
+    order = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
+    findings.sort(key=lambda x: order[x["severity"]])
     return {
-        "form_type": form_type,
-        "total_score": total_score,
-        "max_score": max_score,
-        "grade": grade,
-        "scores": scores,
-        "field_analysis": field_analysis,
-        "field_summary": {
-            "total_fields": field_count,
-            "enrichable_fields": enrichable_count,
-            "estimated_total_abandonment_pct": min(80, total_abandonment_cost),
-        },
-        "cta_checks": cta_checks,
-        "mobile_checks": mobile_checks,
-        "trust_signals_present": trust_signals,
-        "recommendations": _generate_recommendations(scores, field_analysis, field_count, is_multi_step),
+        "form_type": form.get("type", "not declared"),
+        "read": {"fields_parsed": len(parsed), "fields_skipped": skipped, "required_fields": n},
+        "not_declared": not_declared,
+        "findings": findings,
+        "next_actions": [f"{x['area']}: {x['fix']}" for x in findings[:3]],
+        "verdict": "PASS" if not findings else f"FIX {len(findings)} issue{'s' if len(findings) != 1 else ''}",
     }
 
 
-def _generate_recommendations(scores: dict, fields: list, count: int, multi_step: bool) -> list:
-    """Generate prioritized recommendations."""
-    recs = []
-    if scores["field_count"] < 15:
-        removable = [f for f in fields if f["enrichable"] and f["required"]]
-        if removable:
-            names = ", ".join(f["field"] for f in removable[:3])
-            recs.append({"priority": "HIGH", "area": "Field count",
-                         "recommendation": f"Remove enrichable fields: {names}. These can be populated post-submission."})
-    if scores["cta_quality"] < 15:
-        recs.append({"priority": "HIGH", "area": "CTA",
-                     "recommendation": "Replace generic CTA with value-specific copy (e.g., 'Get My Report' instead of 'Submit')."})
-    if scores["mobile_readiness"] < 12:
-        recs.append({"priority": "HIGH", "area": "Mobile",
-                     "recommendation": "Implement mobile optimization: single column, 44px touch targets, correct keyboard types."})
-    if scores["trust_signals"] < 10:
-        recs.append({"priority": "MEDIUM", "area": "Trust",
-                     "recommendation": "Add trust signals near the form: privacy assurance, security badges, or testimonial."})
-    if count > 5 and not multi_step:
-        recs.append({"priority": "MEDIUM", "area": "Structure",
-                     "recommendation": "Convert to multi-step form. Capture email in step 1, qualifying info in step 2."})
-    return recs
-
-
-def format_text(result: dict) -> str:
-    """Format results as human-readable text."""
-    lines = []
-    lines.append("=" * 60)
-    lines.append(f"FORM CRO SCORE: {result['grade']} ({result['total_score']}/{result['max_score']})")
-    lines.append("=" * 60)
-
-    lines.append(f"\nForm Type: {result['form_type']}")
-    lines.append(f"Fields: {result['field_summary']['total_fields']} ({result['field_summary']['enrichable_fields']} enrichable)")
-    lines.append(f"Est. Abandonment: {result['field_summary']['estimated_total_abandonment_pct']}%")
-
-    lines.append(f"\n--- Dimension Scores ---")
-    for dim, score in result["scores"].items():
-        lines.append(f"  {dim:<20} {score:>3}")
-
-    lines.append(f"\n--- Field Analysis ---")
-    lines.append(f"  {'Field':<20} {'Type':<15} {'Drop%':>6} {'Enrichable':>10} {'Action'}")
-    for f in result["field_analysis"]:
-        lines.append(f"  {f['field']:<20} {f['type']:<15} {f['estimated_drop_pct']:>5d}% {'Yes' if f['enrichable'] else 'No':>10} {f['recommendation']}")
-
-    lines.append(f"\n--- CTA Checks ---")
-    for c in result["cta_checks"]:
-        status = "[PASS]" if c["passed"] else "[FAIL]"
-        lines.append(f"  {status} {c['check']}")
-
-    lines.append(f"\n--- Recommendations ---")
-    for r in result["recommendations"]:
-        lines.append(f"[{r['priority']}] {r['area']}: {r['recommendation']}")
-
-    lines.append("")
-    return "\n".join(lines)
+def render(r):
+    out = [f"Form type: {r['form_type']}",
+           f"Read: {r['read']['fields_parsed']} fields ({r['read']['required_fields']} required)"
+           + (f"; skipped {', '.join(r['read']['fields_skipped'])} (no string type)" if r["read"]["fields_skipped"] else "")]
+    if r["not_declared"]:
+        out.append("Not declared (not scored): " + ", ".join(r["not_declared"]))
+    for f in r["findings"]:
+        out += ["", f"[{f['severity']}] {f['area']}: {f['quote']}", f"  rule: {f['rule']}", f"  fix:  {f['fix']}"]
+    if r["next_actions"]:
+        out += ["", "Next actions:"] + [f"  {i}. {a}" for i, a in enumerate(r["next_actions"], 1)]
+    out += ["", r["verdict"]]
+    return "\n".join(out)
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Score a form against CRO best practices."
-    )
-    parser.add_argument("input_file", help="JSON file with form configuration")
-    parser.add_argument("--json", action="store_true", help="Output results as JSON")
-
-    args = parser.parse_args()
-
+    p = argparse.ArgumentParser(description="Audit a form configuration (JSON) against form-CRO rules.")
+    p.add_argument("input_file", nargs="?", help="JSON file with a top-level 'form' object")
+    p.add_argument("--input", dest="input_opt", help="same as the positional file")
+    p.add_argument("--format", choices=["text", "json"], default="text")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
+    a = p.parse_args()
+    path = a.input_opt or a.input_file
+    if not path:
+        print("BLOCKED: no input file given", file=sys.stderr)
+        return 2
     try:
-        with open(args.input_file, "r") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        print(f"Error: File not found: {args.input_file}", file=sys.stderr)
-        sys.exit(1)
-    except json.JSONDecodeError as e:
-        print(f"Error: Invalid JSON in {args.input_file}: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    result = score_form(data)
-
-    if args.json:
-        print(json.dumps(result, indent=2))
-    else:
-        print(format_text(result))
+        r = audit(load(path))
+    except Unusable as e:
+        print(f"BLOCKED: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(r, indent=2) if (a.json or a.format == "json") else render(r))
+    return 1 if r["findings"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -11,7 +11,8 @@ Usage:
   python3 adr_lint.py --dir docs/adr
   python3 adr_lint.py --input adr_set.json --next-title "Publish events for billing" --format json
 
-Exit codes: 0 clean, 1 errors found, 2 input error.
+Exit codes: 0 clean (warnings allowed), 1 errors found, 2 unusable input (missing,
+unreadable, no records, wrong JSON shape).
 """
 from __future__ import annotations
 
@@ -131,6 +132,37 @@ def lint(recs: List[Dict[str, Any]]) -> List[Dict[str, str]]:
     return out
 
 
+FIXES = [
+    ("filename is not", "Rename the file to NNNN-kebab-slug.md, e.g. 0007-publish-billing-events.md."),
+    ("is also used by", "Renumber the later record to the next free number (see --next-title) and fix its heading."),
+    ("gap in numbering", "Restore the missing record, or mark it rejected/deprecated; never delete records."),
+    ("first heading", "Make the first line '# NNNN. Decision title' with the same NNNN as the filename."),
+    ("does not match filename", "Change the heading number to match the filename."),
+    ("title over", "Rewrite the title as one decisive sentence under 80 characters."),
+    ("slug shares", "Rename the file so its slug uses words from the title."),
+    ("missing **Status:**", "Add '**Status:** proposed' under the title."),
+    ("is not one of", "Set Status to proposed, accepted, rejected, deprecated or 'superseded by NNNN'."),
+    ("without naming", "Write '**Status:** superseded by NNNN' with the replacing record's number."),
+    ("which does not exist", "Create the replacing record or correct the number in Status."),
+    ("does not list", "Add '**Supersedes:** NNNN' to the replacing record."),
+    ("is not marked superseded", "Set the old record's Status to 'superseded by NNNN' (this record's number)."),
+    ("names", "Point both records at the same replacement: fix Status in the old one or Supersedes in this one."),
+    ("Date", "Add '**Date:** YYYY-MM-DD'."),
+    ("missing or empty", "Fill the section; Decision should read 'We will ...'."),
+    ("no decisive statement", "Rewrite the Decision as a commitment, e.g. 'We will keep one Subscription per customer.'"),
+    ("Consequences", "Add '## Consequences' listing what gets easier and what gets harder."),
+    ("no alternatives", "Add '## Alternatives considered' with at least one rejected option and why, or do not record it."),
+]
+
+
+def fix_for(message: str) -> str:
+    """Return the concrete fix for a finding message."""
+    for key, fix in FIXES:
+        if key in message:
+            return fix
+    return "Edit the record to satisfy the rule named in the message."
+
+
 def next_name(recs: List[Dict[str, Any]], title: str) -> str:
     """Return the next filename for a new record with the given title."""
     n = max([r["number"] for r in recs if r["number"] is not None] or [0]) + 1
@@ -141,13 +173,20 @@ def next_name(recs: List[Dict[str, Any]], title: str) -> str:
 def load(args: argparse.Namespace) -> List[Dict[str, Any]]:
     """Load records from a directory or a JSON bundle of {filename: text}."""
     if args.input:
-        files = json.loads(Path(args.input).read_text(encoding="utf-8")).get("files", {})
-        return [parse(n, t) for n, t in sorted(files.items())]
-    d = Path(args.dir)
-    if not d.is_dir():
-        raise FileNotFoundError(f"not a directory: {d}")
-    return [parse(p.name, p.read_text(encoding="utf-8")) for p in sorted(d.glob("*.md"))
-            if p.name.lower() not in ("readme.md", "index.md", "template.md")]
+        data = json.loads(Path(args.input).read_text(encoding="utf-8"))
+        files = data.get("files") if isinstance(data, dict) else None
+        if not isinstance(files, dict) or not all(isinstance(t, str) for t in files.values()):
+            raise ValueError('expected a JSON object {"files": {"0001-slug.md": "text"}}')
+        recs = [parse(n, t) for n, t in sorted(files.items())]
+    else:
+        d = Path(args.dir)
+        if not d.is_dir():
+            raise FileNotFoundError(f"not a directory: {d}")
+        recs = [parse(p.name, p.read_text(encoding="utf-8")) for p in sorted(d.glob("*.md"))
+                if p.name.lower() not in ("readme.md", "index.md", "template.md")]
+    if not recs:
+        raise ValueError("no decision records found (expected NNNN-slug.md files)")
+    return recs
 
 
 def output(report: Dict[str, Any], fmt: str) -> None:
@@ -158,6 +197,7 @@ def output(report: Dict[str, Any], fmt: str) -> None:
     print(f"Decision records: {report['records']}")
     for f in report["findings"]:
         print(f"  [{f['level'].upper():5}] {f['file']}: {f['message']}")
+        print(f"          fix: {f['fix']}")
     if report.get("next_file"):
         print(f"\nNext record: {report['next_file']}")
     print(f"Verdict: {report['verdict']}  ({report['errors']} error(s), {report['warnings']} warning(s))")
@@ -171,13 +211,18 @@ def main() -> None:
     src.add_argument("--input", help='JSON bundle: {"files": {"0001-slug.md": "text"}}')
     p.add_argument("--next-title", help="print the filename the next record with this title should use")
     p.add_argument("--format", choices=("text", "json"), default="text", help="output format (default text)")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     args = p.parse_args()
+    if args.json:
+        args.format = "json"
     try:
         recs = load(args)
-    except (OSError, ValueError, FileNotFoundError) as exc:
+    except (OSError, ValueError) as exc:  # ValueError covers bad JSON and bad encoding
         print(f"error: cannot read records: {exc}", file=sys.stderr)
         sys.exit(2)
     findings = lint(recs)
+    for f in findings:
+        f["fix"] = fix_for(f["message"])
     errors = sum(f["level"] == "error" for f in findings)
     report = {"records": len(recs), "findings": findings, "errors": errors,
               "warnings": sum(f["level"] == "warn" for f in findings),

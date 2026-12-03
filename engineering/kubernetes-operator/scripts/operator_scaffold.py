@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -453,6 +454,34 @@ def write_file(path: Path, content: str) -> None:
     path.write_text(content)
 
 
+_NAME_RE = re.compile(r"^[a-z]([-a-z0-9]*[a-z0-9])?$")
+_GROUP_RE = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)+$")
+_KIND_RE = re.compile(r"^[A-Z][A-Za-z0-9]*$")
+
+
+def validate_args(args: argparse.Namespace) -> list[str]:
+    errs = []
+    if not _NAME_RE.match(args.name) or len(args.name) > 63:
+        errs.append(f"--name {args.name!r}: use a DNS-1123 label (lowercase letters, digits, '-'; e.g. db-operator)")
+    if not _GROUP_RE.match(args.group) or len(args.group) > 253:
+        errs.append(f"--group {args.group!r}: use a lowercase DNS domain with at least one dot (e.g. example.com)")
+    if not _KIND_RE.match(args.kind):
+        errs.append(f"--kind {args.kind!r}: use a CamelCase identifier (e.g. Database)")
+    if args.namespace and not _NAME_RE.match(args.namespace):
+        errs.append(f"--namespace {args.namespace!r}: use a DNS-1123 label")
+    return errs
+
+
+def pluralize(word: str) -> str:
+    """English plural as kubebuilder does it (Policy->policies, Ingress->ingresses)."""
+    w = word.lower()
+    if w.endswith(("s", "x", "z", "ch", "sh")):
+        return w + "es"
+    if w.endswith("y") and len(w) > 1 and w[-2] not in "aeiou":
+        return w[:-1] + "ies"
+    return w + "s"
+
+
 def scaffold(args: argparse.Namespace) -> dict[str, str]:
     out_dir = Path(args.out or args.name).resolve()
     if out_dir.exists() and any(out_dir.iterdir()):
@@ -461,7 +490,7 @@ def scaffold(args: argparse.Namespace) -> dict[str, str]:
     kind = args.kind
     kind_lower = kind.lower()
     kind_var = kind_lower[0]
-    plural = kind_lower + "s"  # naive pluralization
+    plural = pluralize(kind)
     api_pkg_alias = args.group.split(".")[0].replace("-", "") + "v1alpha1"
     go_module = args.go_module or f"github.com/your-org/{args.name}"
     operator_namespace = args.namespace or f"{args.name}-system"
@@ -512,32 +541,41 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--group", required=True, help="API group (e.g., example.com)")
     p.add_argument("--kind", required=True, help="CRD kind (e.g., Database)")
     p.add_argument("--scope", choices=["Namespaced", "Cluster"], default="Namespaced")
-    p.add_argument("--out", help="Output directory (default: <name>)")
+    p.add_argument("--out", required=True, help="Output directory (must be empty or new)")
     p.add_argument("--go-module", help="Go module path (default: github.com/your-org/<name>)")
     p.add_argument("--namespace", help="Operator deployment namespace (default: <name>-system)")
     p.add_argument("--categories", help="Comma-separated CRD categories (e.g., 'all,databases')")
-    p.add_argument("--format", choices=["human", "json"], default="human", help="Report output format")
+    p.add_argument("--format", choices=["text", "human", "json"], default="text", help="Report output format ( 'human' is an alias of text)")
+    p.add_argument("--json", action="store_true", help="alias for --format json")
     return p.parse_args()
 
 
 def main() -> int:
     args = parse_args()
+    if args.json:
+        args.format = "json"
+    errs = validate_args(args)
+    if errs:
+        for e in errs:
+            print(f"error: {e}", file=sys.stderr)
+        return 2
     try:
         files = scaffold(args)
-    except FileExistsError as e:
-        print(f"error: {e}", file=sys.stderr)
+    except OSError as e:
+        print(f"error: cannot write scaffold to {args.out}: {e}", file=sys.stderr)
         return 2
     if args.format == "json":
-        print(json.dumps({"files_written": files}, indent=2))
+        print(json.dumps({"verdict": f"PASS: scaffolded {len(files)} files", "files_written": files}, indent=2))
     else:
         print(f"Scaffolded {len(files)} files:")
         for path in sorted(files):
             print(f"  {path}")
         print("\nNext steps:")
-        print("  cd " + (args.out or args.name))
+        print("  cd " + args.out)
         print("  go mod tidy        # resolves current controller-runtime / k8s.io versions")
         print("  make generate manifests build   # controller-gen: DeepCopy, CRDs, RBAC")
         print("  # then add domain logic in internal/controllers/*.go and envtest tests")
+        print(f"\nPASS: scaffolded {len(files)} files for {args.kind} ({args.group}) in {args.out}")
     return 0
 
 

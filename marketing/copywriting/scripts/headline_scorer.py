@@ -1,193 +1,109 @@
 #!/usr/bin/env python3
 """
-Headline Scorer
+Headline Checker
 
-Scores marketing headlines for clarity, benefit strength,
-specificity, and conversion potential.
+Checks headlines for the problems that make visitors bounce: no stated
+outcome, buzzwords, company-first openings, and a length outside 4-14 words
+(internal heuristic). Each failing headline gets a rewrite built from its own
+words and your --product phrase; facts only you know (a number, a time) are
+left in [brackets] instead of invented.
+
+There is no 0-100 score: a pattern score could not tell a real headline from
+keyword soup, so the tool reports the checks a headline fails instead.
 
 Usage:
-    python headline_scorer.py "Build landing pages in minutes without writing code"
-    python headline_scorer.py --file headlines.txt --json
+    python3 headline_scorer.py "We provide innovative solutions for finance teams"
+    python3 headline_scorer.py --file headlines.txt --product "payout matching" --format json
+
+Exit codes: 0 every headline passes, 1 at least one fails a check, 2 no usable input.
 """
 
 import argparse
 import json
 import re
 import sys
+from pathlib import Path
 
-POWER_WORDS = [
-    "free", "new", "proven", "guaranteed", "instant", "exclusive",
-    "secret", "discover", "revolutionary", "breakthrough", "simple",
-    "easy", "fast", "powerful", "ultimate", "complete", "essential",
-]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import copy_rules as R  # noqa: E402
 
-ACTION_VERBS = [
-    "build", "create", "get", "start", "grow", "reduce", "cut", "save",
-    "boost", "increase", "automate", "ship", "hire", "scale", "stop",
-    "eliminate", "transform", "unlock", "achieve", "discover", "join",
-]
-
-VAGUE_WORDS = [
-    "innovative", "cutting-edge", "best-in-class", "world-class",
-    "industry-leading", "state-of-the-art", "next-generation",
-    "synergy", "holistic", "leverage", "optimize", "solutions",
-    "ecosystem", "paradigm",
-]
-
-WE_PATTERNS = re.compile(r"^(we |our |at \w+)", re.IGNORECASE)
-YOU_PATTERNS = re.compile(r"\b(you|your|you're)\b", re.IGNORECASE)
+OUTCOME_RE = re.compile(
+    r"\b(without|faster|fewer|less|more|no more|never|stop|instead of|in \d+|under \d+|save|cut|grow|reduce|"
+    r"increase|double|halve|close|ship|win|get|hire|launch|match|automate|finish|track|find|keep|avoid|turn)\b"
+    r"|\d", re.I)
 
 
-def score_headline(headline: str) -> dict:
-    words = headline.split()
-    lower = headline.lower()
-    result = {
-        "headline": headline,
-        "word_count": len(words),
-        "char_count": len(headline),
-        "scores": {},
-        "strengths": [],
-        "weaknesses": [],
-        "suggestions": [],
-    }
-
-    total = 100
-
-    # Length
-    wc = len(words)
-    if 6 <= wc <= 12:
-        result["scores"]["length"] = 95
-        result["strengths"].append("Optimal headline length (6-12 words).")
-    elif 4 <= wc <= 15:
-        result["scores"]["length"] = 75
-    elif wc < 4:
-        result["scores"]["length"] = 50
-        result["weaknesses"].append("Headline may be too short to convey full value.")
-        total -= 8
-    else:
-        result["scores"]["length"] = 45
-        result["weaknesses"].append("Headline is too long. Cut to 6-12 words.")
-        total -= 12
-
-    # Specificity
-    has_number = bool(re.search(r"\d+", headline))
-    has_specific_metric = bool(re.search(r"\d+%|\d+ (hours|minutes|days|weeks|x|teams|customers)", headline, re.IGNORECASE))
-    has_timeframe = bool(re.search(r"in \d+ (minutes|hours|days|weeks|months)", headline, re.IGNORECASE))
-
-    specificity_score = 40
-    if has_specific_metric:
-        specificity_score += 35
-        result["strengths"].append("Specific metric makes claim believable.")
-    if has_number:
-        specificity_score += 15
-    if has_timeframe:
-        specificity_score += 10
-        result["strengths"].append("Timeframe adds credibility.")
-
-    found_vague = [w for w in VAGUE_WORDS if w in lower]
-    if found_vague:
-        specificity_score -= 20
-        result["weaknesses"].append(f"Vague words: {', '.join(found_vague)}. Replace with specifics.")
-        total -= 10
-
-    result["scores"]["specificity"] = min(100, specificity_score)
-
-    # Benefit clarity
-    has_action = any(lower.startswith(v) or f" {v} " in lower for v in ACTION_VERBS)
-    has_benefit = bool(re.search(r"(without|in \d|save|reduce|increase|grow|cut|boost|get|achieve)", lower))
-    has_pain_removal = bool(re.search(r"(without|no |stop |eliminate|never )", lower))
-
-    benefit_score = 40
-    if has_action:
-        benefit_score += 20
-        result["strengths"].append("Starts with or contains an action verb.")
-    if has_benefit:
-        benefit_score += 25
-    if has_pain_removal:
-        benefit_score += 15
-        result["strengths"].append("Includes pain removal framing (strong for conversion).")
-
-    result["scores"]["benefit_clarity"] = min(100, benefit_score)
-
-    # Customer focus
-    starts_with_we = bool(WE_PATTERNS.match(headline))
-    has_you = bool(YOU_PATTERNS.search(headline))
-
-    if starts_with_we:
-        result["weaknesses"].append("Starts with 'We/Our' -- lead with the customer's world instead.")
-        total -= 8
-    if has_you:
-        result["strengths"].append("Uses 'you/your' -- customer-focused language.")
-
-    # Emotional resonance
-    power_found = [w for w in POWER_WORDS if w in lower]
-    emotional_score = 50
-    if power_found:
-        emotional_score += min(30, len(power_found) * 10)
-    if "?" in headline:
-        emotional_score += 10
-        result["strengths"].append("Question format creates curiosity.")
-
-    result["scores"]["emotional_pull"] = min(100, emotional_score)
-
-    # Overall
-    weights = {"length": 0.15, "specificity": 0.30, "benefit_clarity": 0.35, "emotional_pull": 0.20}
-    weighted = sum(result["scores"].get(k, 50) * w for k, w in weights.items())
-    total = min(100, max(0, int(weighted)))
-
-    result["overall_score"] = total
-    result["grade"] = "A" if total >= 85 else "B" if total >= 70 else "C" if total >= 55 else "D" if total >= 40 else "F"
-
-    if not result["suggestions"]:
-        if total < 70:
-            result["suggestions"].append("Try formula: '[Achieve outcome] without [pain point]'")
-            result["suggestions"].append("Add a specific number or metric for credibility.")
-        else:
-            result["suggestions"].append("Test 2-3 variants of this headline via A/B testing.")
-
-    return result
-
-
-def format_human(results: list) -> str:
-    lines = ["\n" + "=" * 60, "  HEADLINE SCORER", "=" * 60]
-    for r in results:
-        lines.append(f"\n  \"{r['headline']}\"")
-        lines.append(f"  Score: {r['overall_score']}/100 ({r['grade']}) | {r['word_count']} words, {r['char_count']} chars")
-        for k, v in r["scores"].items():
-            lines.append(f"    {k.replace('_', ' ').title()}: {v}/100")
-        for s in r["strengths"]:
-            lines.append(f"    + {s}")
-        for w in r["weaknesses"]:
-            lines.append(f"    - {w}")
-        for s in r["suggestions"]:
-            lines.append(f"    > {s}")
-        lines.append("-" * 60)
-    return "\n".join(lines)
+def check(headline: str, ctx: dict) -> dict:
+    toks = R.words(headline)
+    n = len(toks)
+    fails = []
+    buzz = [b for b in R.BUZZWORDS if re.search(r"\b" + re.escape(b) + r"\b", headline, re.I)]
+    if n < 4:
+        fails.append(f"{n} word(s): too short to say who it is for and what they get (4-14, internal heuristic)")
+    elif n > 14:
+        fails.append(f"{n} words: over 14, it stops reading as a headline (internal heuristic)")
+    if buzz:
+        fails.append(f"buzzwords that say nothing: {', '.join(buzz)}")
+    if re.match(r"^(we|our|at \w+)\b", headline, re.I):
+        fails.append("starts with the company (We/Our/At ...) instead of the reader")
+    if not OUTCOME_RE.search(headline):
+        fails.append("states no outcome: no result verb, number, timeframe or pain removed")
+    if R.gibberish_share(toks) >= 0.5:
+        fails.insert(0, "most words are not recognisable English")
+    item = {"headline": headline, "words": n, "status": "FIX" if fails else "OK", "fails": fails}
+    if fails:
+        rew = R.rewrite_line(headline, ctx)
+        if len(R.words(rew)) > 14:
+            rew = R.shorten(rew, 12)
+        product = ctx.get("product") or "[your product]"
+        if len(R.words(rew)) < 3 or "most words are not recognisable English" in fails:
+            rew = f"{product.capitalize()} [in N minutes] without [the pain you remove]"
+        elif not OUTCOME_RE.search(rew):
+            rew = f"{rew.rstrip('.')}: [the result, with a number]"
+        item["rewrite"] = rew
+    return item
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Score marketing headlines for conversion potential.")
-    parser.add_argument("headline", nargs="?")
-    parser.add_argument("--file", "-f")
-    parser.add_argument("--json", action="store_true", dest="json_output")
-    args = parser.parse_args()
+    ap = argparse.ArgumentParser(description="Check headlines for outcome, buzzwords and focus; rewrite the weak ones.")
+    ap.add_argument("headline", nargs="*", help="One or more headlines")
+    ap.add_argument("--file", "-f", help="Text file, one headline per line")
+    ap.add_argument("--product", default="", help="Product phrase used in rewrites")
+    ap.add_argument("--format", choices=["text", "json"], default="text")
+    ap.add_argument("--json", action="store_true", help="Alias for --format json")
+    args = ap.parse_args()
 
-    headlines = []
+    heads = [h.strip() for h in args.headline if h.strip()]
     if args.file:
-        with open(args.file) as f:
-            headlines = [l.strip() for l in f if l.strip()]
-    elif args.headline:
-        headlines = [args.headline]
+        try:
+            raw = Path(args.file).read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            print(f"BLOCKED: cannot read {args.file}: {exc.strerror}", file=sys.stderr)
+            return 2
+        heads += [ln.strip() for ln in raw.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
+    heads = [h for h in heads if R.words(h)]
+    if not heads:
+        print("BLOCKED: no headlines given (pass them as arguments or with --file)", file=sys.stderr)
+        return 2
+    ctx = {"product": args.product, "brand": ""}
+    results = [check(h, ctx) for h in heads]
+    bad = [r for r in results if r["status"] == "FIX"]
+    verdict = "PASS" if not bad else f"FIX {len(bad)} headline{'s' if len(bad) != 1 else ''}"
+    report = {"verdict": verdict, "read": {"headlines": len(results)}, "headlines": results,
+              "next_actions": [f"Replace \"{b['headline']}\" with \"{b['rewrite']}\"" for b in bad][:3]}
+    if args.json or args.format == "json":
+        print(json.dumps(report, indent=2, ensure_ascii=False))
     else:
-        parser.print_help()
-        sys.exit(1)
-
-    results = [score_headline(h) for h in headlines]
-    if args.json_output:
-        print(json.dumps(results if len(results) > 1 else results[0], indent=2))
-    else:
-        print(format_human(results))
+        L = [verdict, f"Read {len(results)} headline(s)", ""]
+        for r in results:
+            L.append(f"[{r['status']}] \"{r['headline']}\" ({r['words']} words)")
+            for f in r["fails"]:
+                L.append(f"   Why: {f}")
+            if r.get("rewrite"):
+                L.append(f"   Fix: \"{r['rewrite']}\"")
+        print("\n".join(L))
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

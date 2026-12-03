@@ -1,0 +1,5 @@
+{"research_question": "Does fasting help?",
+ "frame": "pico",
+ "terms": {"intervention": ["fasting"], "outcome": []},
+ "filters": {"year_min": 2026, "year_max": 2015},
+ "databases": ["PubMed", "MyCustomDB"]}

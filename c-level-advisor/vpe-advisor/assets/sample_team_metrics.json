@@ -1,0 +1,3 @@
+{"org_name":"Sound Co","as_of":"2026-11-30","teams":[
+ {"id":"payments","name":"Payments","engineers":8,"deploys_per_week":12,"lead_time_hours_median":6,"mttr_hours_median":0.5,"change_fail_rate_pct":4,"uptime_pct":99.97,"sev1_quarter":0,"on_call_pages_per_week":3,"after_hours_page_pct":12,"ci_minutes_median":9,"pr_review_hours_median":5,"devex_score":78,"test_flake_pct":0.5,"platform_adoption_pct":85},
+ {"id":"search","name":"Search","engineers":6,"deploys_per_week":9,"lead_time_hours_median":12,"mttr_hours_median":0.8,"change_fail_rate_pct":5,"uptime_pct":99.95,"sev1_quarter":0,"on_call_pages_per_week":2,"after_hours_page_pct":10,"ci_minutes_median":8,"pr_review_hours_median":6,"devex_score":74,"test_flake_pct":0.8,"platform_adoption_pct":90}]}

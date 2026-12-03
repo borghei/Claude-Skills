@@ -1,0 +1,13 @@
+{
+  "fiscal_period": "FY27",
+  "currency": "USD",
+  "initiatives": [
+    {"id": "INIT-001", "name": "Support copilot run costs", "owner": "Support", "theme": "customer-experience", "bucket": "run", "annual_cost_usd": 600000, "strategic_fit": 4, "value": 4, "confidence": 5, "risk": 2, "time_to_value_months": 2, "status": "in-flight"},
+    {"id": "INIT-002", "name": "Eval and gateway platform", "owner": "Platform", "theme": "platform", "bucket": "run", "annual_cost_usd": 700000, "strategic_fit": 5, "value": 4, "confidence": 4, "risk": 2, "time_to_value_months": 4, "status": "in-flight"},
+    {"id": "INIT-003", "name": "Search relevance v2", "owner": "Platform", "theme": "platform", "bucket": "grow", "annual_cost_usd": 800000, "strategic_fit": 4, "value": 5, "confidence": 4, "risk": 3, "time_to_value_months": 4, "dependencies": ["INIT-002"]},
+    {"id": "INIT-004", "name": "Sales call summarisation", "owner": "Sales", "theme": "productivity", "bucket": "grow", "annual_cost_usd": 700000, "strategic_fit": 3, "value": 4, "confidence": 4, "risk": 2, "time_to_value_months": 3},
+    {"id": "INIT-005", "name": "Underwriting assistant research", "owner": "Risk", "theme": "research", "bucket": "transform", "annual_cost_usd": 600000, "strategic_fit": 4, "value": 5, "confidence": 2, "risk": 4, "time_to_value_months": 12},
+    {"id": "INIT-006", "name": "AI incident runbook and model review board", "owner": "Governance", "theme": "governance", "bucket": "run", "annual_cost_usd": 300000, "strategic_fit": 5, "value": 3, "confidence": 5, "risk": 1, "time_to_value_months": 3, "must_fund": true},
+    {"id": "INIT-007", "name": "Autonomous procurement agent", "owner": "Finance", "theme": "productivity", "bucket": "transform", "annual_cost_usd": 900000, "strategic_fit": 2, "value": 3, "confidence": 2, "risk": 5, "time_to_value_months": 18}
+  ]
+}

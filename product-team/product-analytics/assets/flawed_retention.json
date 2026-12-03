@@ -1,0 +1,6 @@
+{"product_name":"Leaky","as_of":"2026-05-27","cohort_unit":"week","anchor_offsets":[0,1,2,4,8],
+ "cohorts":[
+  {"cohort_label":"2026-03-02","size":1000,"counts_by_offset":[1000,500,400,300,250]},
+  {"cohort_label":"2026-03-09","size":1000,"counts_by_offset":[1000,420,300,200,150]},
+  {"cohort_label":"2026-03-16","size":1000,"counts_by_offset":[1000,350,220,120,60]},
+  {"cohort_label":"2026-03-23","size":1000,"counts_by_offset":[1000,300,150,70,20]}]}

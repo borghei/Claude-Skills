@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Nda Review - Claude Skills</title>
-  <meta name="description" content="Deep clause-by-clause NDA review from Recipient or Discloser perspective. Produces issue log with redlines, fallbacks, rationales, owners, deadlines. Use when reviewing NDAs for negotiation or approva">
+  <meta name="description" content="Deep clause-by-clause NDA review from Recipient or Discloser perspective. Produces an issue log that quotes the offending clause, with redline, fallback, rationale, owner and deadline. Use when you ha">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/legal/nda-review.html">
   <meta property="og:title" content="Nda Review - Claude Skills">
-  <meta property="og:description" content="Deep clause-by-clause NDA review from Recipient or Discloser perspective. Produces issue log with redlines, fallbacks, rationales, owners, deadlines. Use when reviewing NDAs for negotiation or approva">
+  <meta property="og:description" content="Deep clause-by-clause NDA review from Recipient or Discloser perspective. Produces an issue log that quotes the offending clause, with redline, fallback, rationale, owner and deadline. Use when you ha">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/legal/nda-review.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Nda Review", "description": "Deep clause-by-clause NDA review from Recipient or Discloser perspective. Produces issue log with redlines, fallbacks, rationales, owners, deadlines. Use when reviewing NDAs for negotiation or approval.", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/nda-review.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Nda Review", "description": "Deep clause-by-clause NDA review from Recipient or Discloser perspective. Produces an issue log that quotes the offending clause, with redline, fallback, rationale, owner and deadline. Use when you have the NDA as a .txt or .md file and need to negotiate or approve it; refuses text that is not an NDA (exit 2).", "applicationCategory": "Legal", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/legal/nda-review.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Nda Review</h1>
-    <p class="page-subtitle">Deep clause-by-clause NDA review from Recipient or Discloser perspective. Produces issue log with redlines, fallbacks, rationales, owners, deadlines. Use when reviewing NDAs for negotiation or approval.</p>
+    <p class="page-subtitle">Deep clause-by-clause NDA review from Recipient or Discloser perspective. Produces an issue log that quotes the offending clause, with redline, fallback, rationale, owner and deadline. Use when you have the NDA as a .txt or .md file and need to negotiate or approve it; refuses text that is not an NDA (exit 2).</p>
     <div class="badge-bar"><span class="badge badge-domain">Legal</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 1 tool</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">nda</span><span class="tag">review</span><span class="tag">clause-analysis</span><span class="tag">redline</span><span class="tag">negotiation</span></div>
   </div>
@@ -393,17 +395,17 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Nda Review (Legal domain).
 
-Deep clause-by-clause NDA review from Recipient or Discloser perspective. Produces issue log with redlines, fallbacks, rationales, owners, deadlines. Use when reviewing NDAs for negotiation or approval.
+Deep clause-by-clause NDA review from Recipient or Discloser perspective. Produces an issue log that quotes the offending clause, with redline, fallback, rationale, owner and deadline. Use when you have the NDA as a .txt or .md file and need to negotiate or approve it; refuses text that is not an NDA (exit 2).
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Deep clause-by-clause NDA review tool that analyze
 
 ## Your Key Capabilities
 - NDA Clause Reviewer
+- Exit codes
 - NDA Clause Reference
 - NDA Review Templates
 - Full NDA Review
 - Perspective-Based Review
-- Recipient Checklist (8 Topics)
 
 ## Frameworks &amp; Templates You Know
 - NDA Review Templates
@@ -428,17 +430,17 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Nda Review (Legal domain).
 
-Deep clause-by-clause NDA review from Recipient or Discloser perspective. Produces issue log with redlines, fallbacks, rationales, owners, deadlines. Use when reviewing NDAs for negotiation or approval.
+Deep clause-by-clause NDA review from Recipient or Discloser perspective. Produces an issue log that quotes the offending clause, with redline, fallback, rationale, owner and deadline. Use when you have the NDA as a .txt or .md file and need to negotiate or approve it; refuses text that is not an NDA (exit 2).
 
 &gt; **⚠️ EXPERIMENTAL** — This skill is provided for educational and informational purposes only. It does NOT constitute legal advice. All responsibility for usage rests with the user. Consult qualified legal professionals before acting on any output. Deep clause-by-clause NDA review tool that analyze
 
 ## Your Key Capabilities
 - NDA Clause Reviewer
+- Exit codes
 - NDA Clause Reference
 - NDA Review Templates
 - Full NDA Review
 - Perspective-Based Review
-- Recipient Checklist (8 Topics)
 
 ## Frameworks &amp; Templates You Know
 - NDA Review Templates
@@ -517,18 +519,43 @@ Ask about the two or three inputs that matter most for this request, not the who
 Performs deep analysis of NDA text, extracting and classifying each clause against best practices. Detects overbroad definitions, missing carveouts, problematic residuals, IP grants, indemnification, and audit rights.
 
 ```bash
-# Review from recipient perspective (default)
-python scripts/nda_clause_reviewer.py nda_draft.txt
-
-# Review from discloser perspective
-python scripts/nda_clause_reviewer.py nda_draft.txt --perspective discloser
-
-# JSON output for integration
-python scripts/nda_clause_reviewer.py nda_draft.txt --json
-
-# Save issue log
-python scripts/nda_clause_reviewer.py nda_draft.txt --output issues.json --json
+python3 scripts/nda_clause_reviewer.py assets/flawed_nda.txt
+python3 scripts/nda_clause_reviewer.py assets/flawed_nda.txt --perspective discloser
+python3 scripts/nda_clause_reviewer.py assets/flawed_nda.txt --format json --output issues.json
 ```
+
+Real output (first lines of the first command):
+
+```
+NDA CLAUSE REVIEW -- ISSUE LOG
+=======================================================
+File: flawed_nda.txt
+Perspective: Recipient
+Read: 128 words, 10 sentences; 17 clause rules checked
+FIX 13 issues (H:7 M:6 L:0)
+
+  1  [H]  Definition of Confidential Information: Overbroad definition with no clear boundaries
+        Evidence:  FOUND
+        Quote:     &quot;Confidential Information means all information of any kind relating to the Disclosing Party, in oral, written, visual or electronic form, whether or not marked.&quot;
+        Preferred: Narrow definition to information specifically marked or designated as Confidential, with 10-day written confirmation for oral disclosures
+        Fallback:  Add marking requirement for written information; 10-day confirmation window for oral disclosures
+        Rationale: Overbroad definition traps all shared information as confidential, restricting normal business operations
+        Owner: legal | Deadline: pre-signing
+
+  2  [H]  Standard Carveouts: Missing public knowledge carveout
+```
+
+Each finding is either FOUND (with the quoted sentence) or ABSENT (a missing protection, anchored to the
+definition sentence). Mentions negated in the same sentence (&quot;no non-compete&quot;) are not flagged. Text under
+40 words or with fewer than 4 confidentiality terms is refused rather than reviewed.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No issues detected |
+| 1 | One or more issues found (verdict line `FIX n issues`) |
+| 2 | Unusable input: missing, empty, binary, or not an NDA (one-line `ERROR:` on stderr) |
 
 **What it produces:**
 - Clause-by-clause issue log with H/M/L risk ratings
@@ -762,7 +789,7 @@ Different NDA contexts require different review emphasis.
 **Usage:**
 
 ```bash
-python scripts/nda_clause_reviewer.py &lt;nda_file&gt; [--perspective PERSPECTIVE] [--json] [--output FILE]
+python3 scripts/nda_clause_reviewer.py &lt;nda_file&gt; [--perspective recipient|discloser] [--format text|json] [--output FILE]
 ```
 
 **Flags:**
@@ -771,59 +798,12 @@ python scripts/nda_clause_reviewer.py &lt;nda_file&gt; [--perspective PERSPECTIV
 |------|-------|---------|-------------|
 | `nda_file` | *(positional)* | | Path to NDA text file (.txt or .md) |
 | `--perspective` | `-p` | `recipient` | Review perspective: `recipient` or `discloser` |
-| `--json` | | off | Output in JSON format |
+| `--format` | | `text` | `text` or `json` (`--json` is a legacy alias) |
 | `--output` | `-o` | *(stdout)* | Write output to file |
 
-**Example Output (JSON):**
-
-```json
-{
-  &quot;file&quot;: &quot;vendor_nda.txt&quot;,
-  &quot;perspective&quot;: &quot;recipient&quot;,
-  &quot;issues&quot;: [
-    {
-      &quot;id&quot;: 1,
-      &quot;clause&quot;: &quot;Definition of Confidential Information&quot;,
-      &quot;issue&quot;: &quot;Overbroad definition with no marking requirement&quot;,
-      &quot;risk&quot;: &quot;H&quot;,
-      &quot;preferred_redline&quot;: &quot;Narrow to information marked Confidential or confirmed in writing within 10 days&quot;,
-      &quot;fallback&quot;: &quot;Add marking requirement for written; 10-day confirmation for oral&quot;,
-      &quot;rationale&quot;: &quot;Overbroad definition traps all shared information as confidential&quot;,
-      &quot;owner&quot;: &quot;legal&quot;,
-      &quot;deadline&quot;: &quot;pre-signing&quot;
-    }
-  ],
-  &quot;summary&quot;: {
-    &quot;total_issues&quot;: 5,
-    &quot;high&quot;: 2,
-    &quot;medium&quot;: 2,
-    &quot;low&quot;: 1
-  }
-}
-```
-
-**Example Output (Text):**
-
-```
-NDA CLAUSE REVIEW — ISSUE LOG
-==============================
-File: vendor_nda.txt
-Perspective: Recipient
-Issues Found: 5 (H:2 M:2 L:1)
-
- #  Risk  Clause                           Issue
- 1  H     Definition of Confidential Info  Overbroad definition; no marking requirement
-        Preferred: Narrow to marked information with 10-day oral confirmation
-        Fallback:  Add marking requirement for written; 10-day confirmation for oral
-        Rationale: Overbroad definition traps all shared information
-        Owner: legal | Deadline: pre-signing
-
- 2  H     Standard Carveouts               Missing independent development carveout
-        Preferred: Add standard independent development exception
-        Fallback:  Add with documentary evidence requirement
-        Rationale: Missing carveout blocks internal R&amp;D
-        Owner: legal | Deadline: pre-signing
-```
+**JSON shape:** `file`, `perspective`, `read` (words, sentences, rules_checked), `verdict`, `issues[]`
+(`id`, `issue_key`, `clause`, `issue`, `risk`, `evidence`, `quote`, `preferred_redline`, `fallback`,
+`rationale`, `owner`, `deadline`), `summary` (total_issues, high, medium, low) and `next_actions` (max 3).
 
 ---
 
@@ -851,7 +831,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Nda Review&quot;**
-   - Description: &quot;Deep clause-by-clause NDA review from Recipient or Discloser perspective. Produces issue log with redlines, fallbacks, rationales, owners, deadlines. Use when reviewing NDAs for negotiation or approval.&quot;
+   - Description: &quot;Deep clause-by-clause NDA review from Recipient or Discloser perspective. Produces an issue log that quotes the offending clause, with redline, fallback, rationale, owner and deadline. Use when you have the NDA as a .txt or .md file and need to negotiate or approve it; refuses text that is not an NDA (exit 2).&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -920,18 +900,43 @@ Ask about the two or three inputs that matter most for this request, not the who
 Performs deep analysis of NDA text, extracting and classifying each clause against best practices. Detects overbroad definitions, missing carveouts, problematic residuals, IP grants, indemnification, and audit rights.
 
 ```bash
-# Review from recipient perspective (default)
-python scripts/nda_clause_reviewer.py nda_draft.txt
-
-# Review from discloser perspective
-python scripts/nda_clause_reviewer.py nda_draft.txt --perspective discloser
-
-# JSON output for integration
-python scripts/nda_clause_reviewer.py nda_draft.txt --json
-
-# Save issue log
-python scripts/nda_clause_reviewer.py nda_draft.txt --output issues.json --json
+python3 scripts/nda_clause_reviewer.py assets/flawed_nda.txt
+python3 scripts/nda_clause_reviewer.py assets/flawed_nda.txt --perspective discloser
+python3 scripts/nda_clause_reviewer.py assets/flawed_nda.txt --format json --output issues.json
 ```
+
+Real output (first lines of the first command):
+
+```
+NDA CLAUSE REVIEW -- ISSUE LOG
+=======================================================
+File: flawed_nda.txt
+Perspective: Recipient
+Read: 128 words, 10 sentences; 17 clause rules checked
+FIX 13 issues (H:7 M:6 L:0)
+
+  1  [H]  Definition of Confidential Information: Overbroad definition with no clear boundaries
+        Evidence:  FOUND
+        Quote:     &quot;Confidential Information means all information of any kind relating to the Disclosing Party, in oral, written, visual or electronic form, whether or not marked.&quot;
+        Preferred: Narrow definition to information specifically marked or designated as Confidential, with 10-day written confirmation for oral disclosures
+        Fallback:  Add marking requirement for written information; 10-day confirmation window for oral disclosures
+        Rationale: Overbroad definition traps all shared information as confidential, restricting normal business operations
+        Owner: legal | Deadline: pre-signing
+
+  2  [H]  Standard Carveouts: Missing public knowledge carveout
+```
+
+Each finding is either FOUND (with the quoted sentence) or ABSENT (a missing protection, anchored to the
+definition sentence). Mentions negated in the same sentence (&quot;no non-compete&quot;) are not flagged. Text under
+40 words or with fewer than 4 confidentiality terms is refused rather than reviewed.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No issues detected |
+| 1 | One or more issues found (verdict line `FIX n issues`) |
+| 2 | Unusable input: missing, empty, binary, or not an NDA (one-line `ERROR:` on stderr) |
 
 **What it produces:**
 - Clause-by-clause issue log with H/M/L risk ratings
@@ -1165,7 +1170,7 @@ Different NDA contexts require different review emphasis.
 **Usage:**
 
 ```bash
-python scripts/nda_clause_reviewer.py &lt;nda_file&gt; [--perspective PERSPECTIVE] [--json] [--output FILE]
+python3 scripts/nda_clause_reviewer.py &lt;nda_file&gt; [--perspective recipient|discloser] [--format text|json] [--output FILE]
 ```
 
 **Flags:**
@@ -1174,59 +1179,12 @@ python scripts/nda_clause_reviewer.py &lt;nda_file&gt; [--perspective PERSPECTIV
 |------|-------|---------|-------------|
 | `nda_file` | *(positional)* | | Path to NDA text file (.txt or .md) |
 | `--perspective` | `-p` | `recipient` | Review perspective: `recipient` or `discloser` |
-| `--json` | | off | Output in JSON format |
+| `--format` | | `text` | `text` or `json` (`--json` is a legacy alias) |
 | `--output` | `-o` | *(stdout)* | Write output to file |
 
-**Example Output (JSON):**
-
-```json
-{
-  &quot;file&quot;: &quot;vendor_nda.txt&quot;,
-  &quot;perspective&quot;: &quot;recipient&quot;,
-  &quot;issues&quot;: [
-    {
-      &quot;id&quot;: 1,
-      &quot;clause&quot;: &quot;Definition of Confidential Information&quot;,
-      &quot;issue&quot;: &quot;Overbroad definition with no marking requirement&quot;,
-      &quot;risk&quot;: &quot;H&quot;,
-      &quot;preferred_redline&quot;: &quot;Narrow to information marked Confidential or confirmed in writing within 10 days&quot;,
-      &quot;fallback&quot;: &quot;Add marking requirement for written; 10-day confirmation for oral&quot;,
-      &quot;rationale&quot;: &quot;Overbroad definition traps all shared information as confidential&quot;,
-      &quot;owner&quot;: &quot;legal&quot;,
-      &quot;deadline&quot;: &quot;pre-signing&quot;
-    }
-  ],
-  &quot;summary&quot;: {
-    &quot;total_issues&quot;: 5,
-    &quot;high&quot;: 2,
-    &quot;medium&quot;: 2,
-    &quot;low&quot;: 1
-  }
-}
-```
-
-**Example Output (Text):**
-
-```
-NDA CLAUSE REVIEW — ISSUE LOG
-==============================
-File: vendor_nda.txt
-Perspective: Recipient
-Issues Found: 5 (H:2 M:2 L:1)
-
- #  Risk  Clause                           Issue
- 1  H     Definition of Confidential Info  Overbroad definition; no marking requirement
-        Preferred: Narrow to marked information with 10-day oral confirmation
-        Fallback:  Add marking requirement for written; 10-day confirmation for oral
-        Rationale: Overbroad definition traps all shared information
-        Owner: legal | Deadline: pre-signing
-
- 2  H     Standard Carveouts               Missing independent development carveout
-        Preferred: Add standard independent development exception
-        Fallback:  Add with documentary evidence requirement
-        Rationale: Missing carveout blocks internal R&amp;D
-        Owner: legal | Deadline: pre-signing
-```
+**JSON shape:** `file`, `perspective`, `read` (words, sentences, rules_checked), `verdict`, `issues[]`
+(`id`, `issue_key`, `clause`, `issue`, `risk`, `evidence`, `quote`, `preferred_redline`, `fallback`,
+`rationale`, `owner`, `deadline`), `summary` (total_issues, high, medium, low) and `next_actions` (max 3).
 
 ---
 
@@ -1254,7 +1212,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Nda Review&quot;**
-   - Description: &quot;Deep clause-by-clause NDA review from Recipient or Discloser perspective. Produces issue log with redlines, fallbacks, rationales, owners, deadlines. Use when reviewing NDAs for negotiation or approval.&quot;
+   - Description: &quot;Deep clause-by-clause NDA review from Recipient or Discloser perspective. Produces an issue log that quotes the offending clause, with redline, fallback, rationale, owner and deadline. Use when you have the NDA as a .txt or .md file and need to negotiate or approve it; refuses text that is not an NDA (exit 2).&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1315,7 +1273,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python legal/nda-review/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Contract review assistant analyzing agreements against playbooks. GREEN/YELLOW/RED severity. Use...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Data breach incident response with ENISA severity scoring, notification timelines, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 Data Protection Impact Assessment with threshold checking, risk registers, and EDPB...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Generate templated responses for common legal inquiries with escalation detection. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Prepare structured briefings for meetings with legal relevance and track action items. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Adversarial verification for AI-generated legal content. Use when fact-checking legal documents,...</p></a></div>
+  <h2>Related Skills in Legal</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/legal/contract-review.html" class="skill-card" style="text-decoration:none"><h3>Contract Review</h3><p>Scans a contract text file for risky clauses (uncapped liability, one-sided indemnity, broad IP...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/data-breach-response.html" class="skill-card" style="text-decoration:none"><h3>Data Breach Response</h3><p>Scores a personal data breach with the ENISA severity formula, lists the notification duties for...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/dpia-assessment.html" class="skill-card" style="text-decoration:none"><h3>Dpia Assessment</h3><p>GDPR Art. 35 DPIA toolkit: screens a processing description against the Art. 35(3) triggers and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-canned-responses.html" class="skill-card" style="text-decoration:none"><h3>Legal Canned Responses</h3><p>Draft templated replies to recurring legal inquiries (DSRs, litigation holds, NDAs, vendor,...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-meeting-briefing.html" class="skill-card" style="text-decoration:none"><h3>Legal Meeting Briefing</h3><p>Builds a legal meeting briefing from a meeting file, lists every unfilled section as a...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/legal/legal-red-team.html" class="skill-card" style="text-decoration:none"><h3>Legal Red Team</h3><p>Pattern-screens AI-generated legal text for out-of-range article numbers, guidance stated as...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/legal/nda-review/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/md_review_gate.py",
+      "args": [
+        "--input",
+        "assets/sample_article_clean.md",
+        "--config",
+        "assets/sample_review_config.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/md_review_gate.py",
+      "args": [
+        "--input",
+        "assets/sample_article.md",
+        "--config",
+        "assets/sample_review_config.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/md_review_gate.py",
+      "args": [
+        "--input",
+        "assets/malformed_article.md",
+        "--config",
+        "assets/sample_review_config.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/md_review_gate.py",
+      "args": [
+        "--input",
+        "assets/sample_article.md",
+        "--config",
+        "assets/sample_review_config.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/readability_scorer.py",
+      "args": [
+        "--input",
+        "assets/sample_article_clean.md",
+        "--config",
+        "assets/sample_review_config.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/readability_scorer.py",
+      "args": [
+        "--input",
+        "assets/sample_article.md",
+        "--config",
+        "assets/sample_review_config.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/readability_scorer.py",
+      "args": [
+        "--input",
+        "assets/malformed_article.md",
+        "--config",
+        "assets/sample_review_config.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/readability_scorer.py",
+      "args": [
+        "--input",
+        "assets/sample_article.md",
+        "--config",
+        "assets/sample_review_config.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/link_checker.py",
+      "args": [
+        "--input",
+        "assets/sample_article_clean.md"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/link_checker.py",
+      "args": [
+        "--input",
+        "assets/sample_article.md"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/link_checker.py",
+      "args": [
+        "--input",
+        "assets/malformed_binary.md"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/link_checker.py",
+      "args": [
+        "--input",
+        "assets/sample_article.md",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

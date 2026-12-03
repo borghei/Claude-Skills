@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Agenthub - Claude Skills</title>
-  <meta name="description" content="Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a board, then ranks and merges their outputs. Use when spawning parallel agents, monitoring a run, or merg">
+  <meta name="description" content="Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a board, then ranks and merges their outputs. Use when spawning parallel agents, validating a workflow DAG">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html">
   <meta property="og:title" content="Agenthub - Claude Skills">
-  <meta property="og:description" content="Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a board, then ranks and merges their outputs. Use when spawning parallel agents, monitoring a run, or merg">
+  <meta property="og:description" content="Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a board, then ranks and merges their outputs. Use when spawning parallel agents, validating a workflow DAG">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Agenthub", "description": "Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent's state on a board, then ranks and merges their outputs. Use when spawning parallel agents, monitoring a run, or merging results.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Agenthub", "description": "Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent's state on a board, then ranks and merges their outputs. Use when spawning parallel agents, validating a workflow DAG before a run, monitoring a run, or merging results.", "applicationCategory": "Engineering", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/engineering/agenthub.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,7 +372,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Agenthub</h1>
-    <p class="page-subtitle">Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a board, then ranks and merges their outputs. Use when spawning parallel agents, monitoring a run, or merging results.</p>
+    <p class="page-subtitle">Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a board, then ranks and merges their outputs. Use when spawning parallel agents, validating a workflow DAG before a run, monitoring a run, or merging results.</p>
     <div class="badge-bar"><span class="badge badge-domain">Engineering</span> <span class="badge badge-version">v1.1.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span> <span class="badge badge-refs">references</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">multi-agent</span><span class="tag">orchestration</span><span class="tag">dag</span><span class="tag">workflow</span><span class="tag">parallel</span><span class="tag">agent-hub</span></div>
   </div>
@@ -393,7 +395,7 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Agenthub (Engineering domain).
 
-Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a board, then ranks and merges their outputs. Use when spawning parallel agents, monitoring a run, or merging results.
+Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a board, then ranks and merges their outputs. Use when spawning parallel agents, validating a workflow DAG before a run, monitoring a run, or merging results.
 
 AgentHub provides patterns and tools for orchestrating multiple AI agents as a directed acyclic graph (DAG). Instead of one agent doing everything sequentially, AgentHub lets you decompose complex tasks into sub-tasks, assign each to a specialized agent, define dependencies between them, and merge t
 
@@ -420,7 +422,7 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Agenthub (Engineering domain).
 
-Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a board, then ranks and merges their outputs. Use when spawning parallel agents, monitoring a run, or merging results.
+Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a board, then ranks and merges their outputs. Use when spawning parallel agents, validating a workflow DAG before a run, monitoring a run, or merging results.
 
 AgentHub provides patterns and tools for orchestrating multiple AI agents as a directed acyclic graph (DAG). Instead of one agent doing everything sequentially, AgentHub lets you decompose complex tasks into sub-tasks, assign each to a specialized agent, define dependencies between them, and merge t
 
@@ -506,29 +508,54 @@ This skill uses compound sub-skill architecture. Each sub-skill in `skills/` han
 
 ## Quick Start Workflow
 
+All commands run from the skill folder.
+
 ```bash
 # 1. Validate the DAG: unknown dependencies, cycles, roots/terminals, inputs not covered by a dependency
-python scripts/dag_analyzer.py --workflow assets/sample_workflow.json --validate --critical-path
+python3 scripts/dag_analyzer.py --workflow assets/sample_workflow.json --validate --critical-path
 
-# 2. Open a session file for the run (the global --json flag goes before the subcommand)
-python scripts/session_manager.py create --workflow assets/sample_workflow.json --output /tmp/session.json
+# 2. Open a session file for the run
+python3 scripts/session_manager.py create --workflow assets/sample_workflow.json --output session.json
 
 # 3. As each agent you spawned starts, finishes or fails, record it
-python scripts/session_manager.py update --session /tmp/session.json --agent researcher --state RUNNING
-python scripts/session_manager.py update --session /tmp/session.json --agent researcher --state COMPLETED \
+python3 scripts/session_manager.py update --session session.json --agent researcher --state RUNNING
+python3 scripts/session_manager.py update --session session.json --agent researcher --state COMPLETED \
     --eval-score 0.8 --output-data &#x27;{&quot;competitor_list&quot;: &quot;...&quot;}&#x27;
 
 # 4. Watch progress, then rank and merge the outputs
-python scripts/board_manager.py --session assets/sample_session.json --view board
-python scripts/result_ranker.py --session assets/sample_session.json --rank
-python scripts/result_ranker.py --session assets/sample_session.json --merge rank-select
+python3 scripts/board_manager.py --session assets/sample_session.json --view board
+python3 scripts/result_ranker.py --session assets/complete_session.json --rank
+python3 scripts/result_ranker.py --session assets/complete_session.json --merge chain
 ```
 
-`assets/sample_session.json` is a run caught mid-way: three agents completed, `analyst` failed on a timeout and `writer` waits on it, so the board shows a blocked run and the ranker has three outputs to score. On the sample workflow the analyzer passes with one real warning: `analyst` reads `market_size` without depending on `researcher` directly.
+Real output of the first command on the sample workflow:
 
-**Tools overview.** `dag_analyzer.py` validates and reports parallel groups and the critical path (from per-agent `config.timeout`). `session_manager.py` has `create`, `status`, `update`, `history` and `list`. `board_manager.py` views are `board`, `timeline` and `summary`. `result_ranker.py` scores each output on completeness, depth, structure and any `eval_score`, then merges with `synthesize`, `rank-select` or `chain`. The ranker&#x27;s score is a structural heuristic; read the top outputs before trusting the order.
+```
+VALIDATION: PASSED
 
-**Exit codes.** `dag_analyzer.py`: `0` valid, `1` validation errors, `2` missing file, bad JSON or no `agents` object. The other three: `0` done, `2` missing or malformed session or workflow file.
+WARNINGS
+  [WARN] Agent &#x27;analyst&#x27; uses input &#x27;market_size&#x27; from &#x27;researcher&#x27; but doesn&#x27;t list it as a dependency. Fix: add &#x27;researcher&#x27; to &#x27;analyst&#x27;.dependencies
+...
+  Critical path:    researcher -&gt; feature_collector -&gt; analyst -&gt; writer
+  Est. time:        510s
+```
+
+The warning is real: `analyst` reads `market_size` without depending on `researcher`. `assets/sample_session.json` is a run caught mid-way (`analyst` failed, `writer` waits), so `board_manager.py` and `session_manager.py status` exit 1 on it; `assets/complete_session.json` is the finished run.
+
+**Tools.** `dag_analyzer.py` validates and reports parallel groups and the critical path (from per-agent `config.timeout`). With no section flag it prints the full report; `--validate` limits text to the verdict, errors and warnings, `--critical-path` adds the path, `--visualize` appends a level diagram. `session_manager.py` has `create`, `status`, `update`, `history`, `list` (global `--format json` goes before the subcommand). `board_manager.py` views are `board`, `timeline`, `summary`, or `--agent &lt;id&gt;` for detail. `result_ranker.py` has `--list-outputs`, `--rank` and `--merge synthesize|rank-select|chain`. Every tool takes `--format text|json` (`--json` is an alias).
+
+**The rank is a heuristic**, not a quality measure: completeness of output fields (weight 0.3), markdown structure (0.2) and your own `--eval-score` (0.2). Output length is shown but not scored. Read the top output before trusting the order.
+
+## Exit Codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `dag_analyzer.py` | workflow valid (warnings allowed) | validation errors (unknown dependency, cycle, no root) | missing file, bad JSON, no `agents` object |
+| `board_manager.py` | board drawn, no failed agent | at least one agent FAILED | missing/malformed session |
+| `session_manager.py` | done; `status` health is not BLOCKED/AT_RISK | `status` shows a failed agent (BLOCKED/AT_RISK) | missing/malformed file, unknown agent, `--eval-score` outside 0-1, bad `--dir` |
+| `result_ranker.py` | ranked or merged | no completed agent has outputs, or `chain` has no completed terminal agent | missing/malformed session |
+
+Findings and fixes go to stdout (blocking reasons to stderr as `FIX ...` or `BLOCKED: ...`); errors that make the input unusable are one line on stderr.
 
 **Done when:** the analyzer passes with no unexplained warnings, every agent in the session reached COMPLETED (or FAILED with a recorded reason and a decision on retry), and the merged output was read and checked against the workflow&#x27;s terminal outputs.
 
@@ -552,7 +579,7 @@ python scripts/result_ranker.py --session assets/sample_session.json --merge ran
 ## Files
 
 - `scripts/dag_analyzer.py`, `scripts/session_manager.py`, `scripts/board_manager.py`, `scripts/result_ranker.py` — the four CLIs above.
-- `assets/sample_workflow.json` — five-agent workflow (fan-out, fan-in); `assets/sample_session.json` — a partially failed run of it.
+- `assets/sample_workflow.json` (sound), `flawed_workflow.json` (cycle, unknown dependency), `malformed_workflow.json`; `sample_session.json` (a partially failed run), `complete_session.json`, `empty_outputs_session.json`, `malformed_session.json`; `contract.json` lists every checked run.
 - `skills/*.md` — lifecycle sub-skills; `references/` — DAG format, patterns, operations.
 
 ## Reference Documentation
@@ -609,7 +636,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Agenthub&quot;**
-   - Description: &quot;Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a board, then ranks and merges their outputs. Use when spawning parallel agents, monitoring a run, or merging results.&quot;
+   - Description: &quot;Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a board, then ranks and merges their outputs. Use when spawning parallel agents, validating a workflow DAG before a run, monitoring a run, or merging results.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -683,29 +710,54 @@ This skill uses compound sub-skill architecture. Each sub-skill in `skills/` han
 
 ## Quick Start Workflow
 
+All commands run from the skill folder.
+
 ```bash
 # 1. Validate the DAG: unknown dependencies, cycles, roots/terminals, inputs not covered by a dependency
-python scripts/dag_analyzer.py --workflow assets/sample_workflow.json --validate --critical-path
+python3 scripts/dag_analyzer.py --workflow assets/sample_workflow.json --validate --critical-path
 
-# 2. Open a session file for the run (the global --json flag goes before the subcommand)
-python scripts/session_manager.py create --workflow assets/sample_workflow.json --output /tmp/session.json
+# 2. Open a session file for the run
+python3 scripts/session_manager.py create --workflow assets/sample_workflow.json --output session.json
 
 # 3. As each agent you spawned starts, finishes or fails, record it
-python scripts/session_manager.py update --session /tmp/session.json --agent researcher --state RUNNING
-python scripts/session_manager.py update --session /tmp/session.json --agent researcher --state COMPLETED \
+python3 scripts/session_manager.py update --session session.json --agent researcher --state RUNNING
+python3 scripts/session_manager.py update --session session.json --agent researcher --state COMPLETED \
     --eval-score 0.8 --output-data &#x27;{&quot;competitor_list&quot;: &quot;...&quot;}&#x27;
 
 # 4. Watch progress, then rank and merge the outputs
-python scripts/board_manager.py --session assets/sample_session.json --view board
-python scripts/result_ranker.py --session assets/sample_session.json --rank
-python scripts/result_ranker.py --session assets/sample_session.json --merge rank-select
+python3 scripts/board_manager.py --session assets/sample_session.json --view board
+python3 scripts/result_ranker.py --session assets/complete_session.json --rank
+python3 scripts/result_ranker.py --session assets/complete_session.json --merge chain
 ```
 
-`assets/sample_session.json` is a run caught mid-way: three agents completed, `analyst` failed on a timeout and `writer` waits on it, so the board shows a blocked run and the ranker has three outputs to score. On the sample workflow the analyzer passes with one real warning: `analyst` reads `market_size` without depending on `researcher` directly.
+Real output of the first command on the sample workflow:
 
-**Tools overview.** `dag_analyzer.py` validates and reports parallel groups and the critical path (from per-agent `config.timeout`). `session_manager.py` has `create`, `status`, `update`, `history` and `list`. `board_manager.py` views are `board`, `timeline` and `summary`. `result_ranker.py` scores each output on completeness, depth, structure and any `eval_score`, then merges with `synthesize`, `rank-select` or `chain`. The ranker&#x27;s score is a structural heuristic; read the top outputs before trusting the order.
+```
+VALIDATION: PASSED
 
-**Exit codes.** `dag_analyzer.py`: `0` valid, `1` validation errors, `2` missing file, bad JSON or no `agents` object. The other three: `0` done, `2` missing or malformed session or workflow file.
+WARNINGS
+  [WARN] Agent &#x27;analyst&#x27; uses input &#x27;market_size&#x27; from &#x27;researcher&#x27; but doesn&#x27;t list it as a dependency. Fix: add &#x27;researcher&#x27; to &#x27;analyst&#x27;.dependencies
+...
+  Critical path:    researcher -&gt; feature_collector -&gt; analyst -&gt; writer
+  Est. time:        510s
+```
+
+The warning is real: `analyst` reads `market_size` without depending on `researcher`. `assets/sample_session.json` is a run caught mid-way (`analyst` failed, `writer` waits), so `board_manager.py` and `session_manager.py status` exit 1 on it; `assets/complete_session.json` is the finished run.
+
+**Tools.** `dag_analyzer.py` validates and reports parallel groups and the critical path (from per-agent `config.timeout`). With no section flag it prints the full report; `--validate` limits text to the verdict, errors and warnings, `--critical-path` adds the path, `--visualize` appends a level diagram. `session_manager.py` has `create`, `status`, `update`, `history`, `list` (global `--format json` goes before the subcommand). `board_manager.py` views are `board`, `timeline`, `summary`, or `--agent &lt;id&gt;` for detail. `result_ranker.py` has `--list-outputs`, `--rank` and `--merge synthesize|rank-select|chain`. Every tool takes `--format text|json` (`--json` is an alias).
+
+**The rank is a heuristic**, not a quality measure: completeness of output fields (weight 0.3), markdown structure (0.2) and your own `--eval-score` (0.2). Output length is shown but not scored. Read the top output before trusting the order.
+
+## Exit Codes
+
+| Tool | 0 | 1 | 2 |
+|------|---|---|---|
+| `dag_analyzer.py` | workflow valid (warnings allowed) | validation errors (unknown dependency, cycle, no root) | missing file, bad JSON, no `agents` object |
+| `board_manager.py` | board drawn, no failed agent | at least one agent FAILED | missing/malformed session |
+| `session_manager.py` | done; `status` health is not BLOCKED/AT_RISK | `status` shows a failed agent (BLOCKED/AT_RISK) | missing/malformed file, unknown agent, `--eval-score` outside 0-1, bad `--dir` |
+| `result_ranker.py` | ranked or merged | no completed agent has outputs, or `chain` has no completed terminal agent | missing/malformed session |
+
+Findings and fixes go to stdout (blocking reasons to stderr as `FIX ...` or `BLOCKED: ...`); errors that make the input unusable are one line on stderr.
 
 **Done when:** the analyzer passes with no unexplained warnings, every agent in the session reached COMPLETED (or FAILED with a recorded reason and a decision on retry), and the merged output was read and checked against the workflow&#x27;s terminal outputs.
 
@@ -729,7 +781,7 @@ python scripts/result_ranker.py --session assets/sample_session.json --merge ran
 ## Files
 
 - `scripts/dag_analyzer.py`, `scripts/session_manager.py`, `scripts/board_manager.py`, `scripts/result_ranker.py` — the four CLIs above.
-- `assets/sample_workflow.json` — five-agent workflow (fan-out, fan-in); `assets/sample_session.json` — a partially failed run of it.
+- `assets/sample_workflow.json` (sound), `flawed_workflow.json` (cycle, unknown dependency), `malformed_workflow.json`; `sample_session.json` (a partially failed run), `complete_session.json`, `empty_outputs_session.json`, `malformed_session.json`; `contract.json` lists every checked run.
 - `skills/*.md` — lifecycle sub-skills; `references/` — DAG format, patterns, operations.
 
 ## Reference Documentation
@@ -786,7 +838,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Agenthub&quot;**
-   - Description: &quot;Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a board, then ranks and merges their outputs. Use when spawning parallel agents, monitoring a run, or merging results.&quot;
+   - Description: &quot;Runs a multi-agent job as a dependency graph: validates the DAG, tracks each agent&#x27;s state on a board, then ranks and merges their outputs. Use when spawning parallel agents, validating a workflow DAG before a run, monitoring a run, or merging results.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -846,31 +898,42 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <h3>Run Python Tools</h3>
 <pre><code>python engineering/agenthub/scripts/tool_name.py --help</code></pre>
   
-  <h2>Quick Start</h2><pre><code># 1. Validate the DAG: unknown dependencies, cycles, roots/terminals, inputs not covered by a dependency
-python scripts/dag_analyzer.py --workflow assets/sample_workflow.json --validate --critical-path
+  <h2>Quick Start</h2>All commands run from the skill folder.
 
-# 2. Open a session file for the run (the global --json flag goes before the subcommand)
-python scripts/session_manager.py create --workflow assets/sample_workflow.json --output /tmp/session.json
+<pre><code># 1. Validate the DAG: unknown dependencies, cycles, roots/terminals, inputs not covered by a dependency
+python3 scripts/dag_analyzer.py --workflow assets/sample_workflow.json --validate --critical-path
+
+# 2. Open a session file for the run
+python3 scripts/session_manager.py create --workflow assets/sample_workflow.json --output session.json
 
 # 3. As each agent you spawned starts, finishes or fails, record it
-python scripts/session_manager.py update --session /tmp/session.json --agent researcher --state RUNNING
-python scripts/session_manager.py update --session /tmp/session.json --agent researcher --state COMPLETED \
+python3 scripts/session_manager.py update --session session.json --agent researcher --state RUNNING
+python3 scripts/session_manager.py update --session session.json --agent researcher --state COMPLETED \
     --eval-score 0.8 --output-data &#x27;{&quot;competitor_list&quot;: &quot;...&quot;}&#x27;
 
 # 4. Watch progress, then rank and merge the outputs
-python scripts/board_manager.py --session assets/sample_session.json --view board
-python scripts/result_ranker.py --session assets/sample_session.json --rank
-python scripts/result_ranker.py --session assets/sample_session.json --merge rank-select
+python3 scripts/board_manager.py --session assets/sample_session.json --view board
+python3 scripts/result_ranker.py --session assets/complete_session.json --rank
+python3 scripts/result_ranker.py --session assets/complete_session.json --merge chain
 </code></pre>
 
-`assets/sample_session.json` is a run caught mid-way: three agents completed, `analyst` failed on a timeout and `writer` waits on it, so the board shows a blocked run and the ranker has three outputs to score. On the sample workflow the analyzer passes with one real warning: `analyst` reads `market_size` without depending on `researcher` directly.
+Real output of the first command on the sample workflow:
 
-**Tools overview.** `dag_analyzer.py` validates and reports parallel groups and the critical path (from per-agent `config.timeout`). `session_manager.py` has `create`, `status`, `update`, `history` and `list`. `board_manager.py` views are `board`, `timeline` and `summary`. `result_ranker.py` scores each output on completeness, depth, structure and any `eval_score`, then merges with `synthesize`, `rank-select` or `chain`. The ranker's score is a structural heuristic; read the top outputs before trusting the order.
+<pre><code>VALIDATION: PASSED
 
-**Exit codes.** `dag_analyzer.py`: `0` valid, `1` validation errors, `2` missing file, bad JSON or no `agents` object. The other three: `0` done, `2` missing or malformed session or workflow file.
+WARNINGS
+  [WARN] Agent &#x27;analyst&#x27; uses input &#x27;market_size&#x27; from &#x27;researcher&#x27; but doesn&#x27;t list it as a dependency. Fix: add &#x27;researcher&#x27; to &#x27;analyst&#x27;.dependencies
+...
+  Critical path:    researcher -&gt; feature_collector -&gt; analyst -&gt; writer
+  Est. time:        510s
+</code></pre>
 
-**Done when:** the analyzer passes with no unexplained warnings, every agent in the session reached COMPLETED (or FAILED with a recorded reason and a decision on retry), and the merged output was read and checked against the workflow's terminal outputs.
-  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates and costs...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agentic-evaluation-framework.html" class="skill-card" style="text-decoration:none"><h3>Agentic Evaluation Framework</h3><p>Builds LLM and agent evals: weighted rubrics, LLM-as-judge design, inter-rater agreement and...</p></a></div>
+The warning is real: `analyst` reads `market_size` without depending on `researcher`. `assets/sample_session.json` is a run caught mid-way (`analyst` failed, `writer` waits), so `board_manager.py` and `session_manager.py status` exit 1 on it; `assets/complete_session.json` is the finished run.
+
+**Tools.** `dag_analyzer.py` validates and reports parallel groups and the critical path (from per-agent `config.timeout`). With no section flag it prints the full report; `--validate` limits text to the verdict, errors and warnings, `--critical-path` adds the path, `--visualize` appends a level diagram. `session_manager.py` has `create`, `status`, `update`, `history`, `list` (global `--format json` goes before the subcommand). `board_manager.py` views are `board`, `timeline`, `summary`, or `--agent <id>` for detail. `result_ranker.py` has `--list-outputs`, `--rank` and `--merge synthesize|rank-select|chain`. Every tool takes `--format text|json` (`--json` is an alias).
+
+**The rank is a heuristic**, not a quality measure: completeness of output fields (weight 0.3), markdown structure (0.2) and your own `--eval-score` (0.2). Output length is shown but not scored. Read the top output before trusting the order.
+  <h2>Related Skills in Engineering</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/engineering/a11y-audit.html" class="skill-card" style="text-decoration:none"><h3>A11y Audit</h3><p>Static WCAG scan of HTML files (alt text, headings, labels, ARIA, lang, landmarks) and colour...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Designer</h3><p>Designs multi-agent system architectures with orchestration patterns, tool schemas, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-harness.html" class="skill-card" style="text-decoration:none"><h3>Agent Harness</h3><p>Test and evaluation harness for AI agents — scenario suites, deterministic replay, regression...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-protocol.html" class="skill-card" style="text-decoration:none"><h3>Agent Protocol</h3><p>Design AI agent communication protocols: MCP tool schemas, A2A, function calling, and inter-...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agent-workflow-designer.html" class="skill-card" style="text-decoration:none"><h3>Agent Workflow Designer</h3><p>Designs multi-agent workflow DAGs (routing, hand-offs, state, retries) and validates, draws and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/engineering/agentic-evaluation-framework.html" class="skill-card" style="text-decoration:none"><h3>Agentic Evaluation Framework</h3><p>Builds LLM and agent evals: weighted rubrics, LLM-as-judge design, inter-rater agreement and...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/engineering/agenthub/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

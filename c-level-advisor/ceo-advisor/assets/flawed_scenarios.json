@@ -1,0 +1,21 @@
+{
+  "company": "Brightline Robotics",
+  "currency": "USD",
+  "discount_rate": 0.15,
+  "exit_revenue_multiple": 3,
+  "base_case": {
+    "revenue": 3000000,
+    "cogs": 1500000,
+    "operating_expenses": 5100000,
+    "cash": 2400000,
+    "monthly_burn": 300000
+  },
+  "scenarios": [
+    {"name": "Hypergrowth", "probability": 0.3, "growth_rate": 0.8, "opex_growth": 0.6,
+     "opex_multiplier": 1.25, "capex_ratio": 0.1,
+     "assumptions": ["Series B closes in month 4"]},
+    {"name": "Plan", "probability": 0.4, "growth_rate": 0.4, "opex_growth": 0.3, "capex_ratio": 0.08},
+    {"name": "Stall", "probability": 0.2, "growth_rate": 0.05, "growth_model": "linear",
+     "opex_growth": 0.1, "capex_ratio": 0.05}
+  ]
+}

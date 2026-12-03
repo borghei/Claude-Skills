@@ -1,9 +1,11 @@
 ---
 name: operations-manager
 description: >
-  Operations management across process optimization, efficiency, and continuous
-  improvement. Use when designing workflows, building capacity plans, evaluating
-  vendors, running Lean Six Sigma DMAIC projects, or optimizing cost-per-unit.
+  Operations management: analyzes process-step CSVs for bottlenecks and flow
+  efficiency, compares staffed hours with forecast demand, and checks ticket
+  SLA compliance, with a concrete fix per finding. Use when you have process
+  steps, team capacity and demand, or a ticket export to analyze, or when
+  designing workflows, running Lean Six Sigma DMAIC projects, or scoring vendors.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -50,6 +52,8 @@ Ask about the two or three inputs that matter most for this request, not the who
 | 5 | Optimized | Self-optimizing systems, innovation culture, industry-leading efficiency, strategic advantage |
 
 ## KPI Framework
+
+Targets below are starting heuristics for this skill, not published benchmarks; replace them with your own.
 
 | Category | Metric | Formula | Target |
 |----------|--------|---------|--------|
@@ -155,7 +159,7 @@ Planning Horizons:
 | Service | 15% | Response time (< 24 hr), issue resolution (< 48 hr) |
 | Relationship | 10% | Communication quality, flexibility |
 
-Score each metric 1-5. Weighted total determines vendor tier: 4.5+ = Strategic Partner, 3.5-4.4 = Preferred, below 3.5 = Under Review.
+Weights and tier cut-offs are illustrative defaults, not an external standard. Score each metric 1-5. Weighted total determines vendor tier: 4.5+ = Strategic Partner, 3.5-4.4 = Preferred, below 3.5 = Under Review.
 
 ## Cost Breakdown Structure
 
@@ -181,19 +185,55 @@ Cost per Unit = (Direct + Indirect) / Units Produced
 
 ## Scripts
 
+Three stdlib-only tools read your CSVs (samples in `assets/`). Run them from the skill folder.
+
 ```bash
-# Map and analyze business processes
-python scripts/process_mapper.py --file process_steps.csv
-python scripts/process_mapper.py --file process_steps.csv --json
+# Process steps -> cycle time, flow efficiency, bottlenecks, paste-ready process table
+python3 scripts/process_mapper.py assets/flawed_process_steps.csv --target-cycle 480
 
-# Resource capacity planning
-python scripts/capacity_planner.py --file resources.csv --forecast demand.csv
-python scripts/capacity_planner.py --file resources.csv --forecast demand.csv --json
+# Resources + demand forecast -> utilization per team/period, FTE to add or move
+python3 scripts/capacity_planner.py assets/flawed_resources.csv --forecast assets/flawed_demand.csv --productivity 0.8
 
-# SLA compliance tracking
-python scripts/sla_tracker.py --file tickets.csv
-python scripts/sla_tracker.py --file tickets.csv --threshold 95 --json
+# Ticket export -> SLA compliance by priority/team/period, worst breaches
+python3 scripts/sla_tracker.py assets/flawed_tickets.csv --threshold 95 --period month
 ```
+
+Every tool takes `--format text|json` (`--json` is an alias). Input is positional or `--file`/`--input`.
+
+Real output of the last command (excerpt):
+
+```
+FIX 7 issues
+
+Read 12 rows from assets/flawed_tickets.csv: 12 measured of 12 tickets
+Compliance 41.7% (5/12), target 95%; avg resolution 25.2h; unscored (open/unmeasurable) 0
+...
+Findings:
+  1. overall compliance < 95% (target set by --threshold)
+     input: 5 of 12 measured tickets within target = 41.7%
+     fix:   Bring 7 more of the 7 breaches inside target (same volume) to reach the threshold; ...
+  3. team compliance < 95% (n >= 5)
+     input: Platform: 2/6 within target = 33.3%, avg 36.2h
+     fix:   Review Platform's 4 breached tickets for a common cause (queue, skill, handoff); ...
+```
+
+### Input rules
+
+| Tool | Required columns | Optional | Never defaulted |
+|------|------------------|----------|-----------------|
+| `process_mapper.py` | `step_id`, `step_name`, `duration_min` | `owner`, `wait_time_min`, `type`, `value_add` (yes/no), `error_rate_pct`, `automation` | A missing optional column or blank cell switches off the metrics that need it and is reported; it is never scored as 0 |
+| `capacity_planner.py` | resources: `team`, `headcount`, `hours_per_day`, `days_per_week`; forecast: `period`, `team`, `demand_hours` | `role`, `productivity`, `priority`, `project` | Productivity comes from the column or `--productivity`, otherwise exit 2. Each period is compared with `--weeks-per-period` weeks of capacity (default 1). A team with no demand row for a period is "missing", not 0h |
+| `sla_tracker.py` | `ticket_id`, `sla_target_hrs` | `category`, `priority`, `team`, `created_date`, `resolved_date`, `actual_hrs`, `status` | A resolved ticket without `actual_hrs` uses ISO dates if present, otherwise it is a reported data gap and is never counted as met. Open tickets are not scored |
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Verdict `PASS`: no findings |
+| 1 | Verdict `FIX n issues`: each finding quotes your input, names the rule and gives a fix |
+| 2 | Unusable input (missing/empty/non-UTF-8 file, missing columns, nothing measurable, bad flag). One `BLOCKED:` line on stderr, no traceback |
+
+Thresholds marked `[heuristic]` in the output (2x-mean outliers, 25% flow efficiency, 90% near-capacity, 50% under-use, 70% escalation point, 5-point trend drop) are this skill's internal rules of thumb, not external benchmarks; `--threshold` and `--target-cycle` are the targets you set.
 
 ## Troubleshooting
 

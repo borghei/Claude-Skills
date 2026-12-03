@@ -12,7 +12,7 @@ Per-framework reference: scope, audit cadence, certification timing, typical cos
 | Type I | Design of controls at point in time |
 | Type II | Design + operating effectiveness over observation period (6-12 months) |
 | Audit duration | 1-2 weeks audit week; 3-12 months observation for Type II |
-| Initial cost | $20k-$60k Type I; $40k-$150k Type II |
+| Initial cost | Not sourced here; get assessor quotes |
 | Annual cost | Audit + audit prep team time |
 | Auditor | CPA firm with SOC 2 license (AICPA-accredited) |
 | Output | SOC 2 report (Type I or Type II) |
@@ -29,8 +29,8 @@ Per-framework reference: scope, audit cadence, certification timing, typical cos
 | Scope | Information Security Management System (ISMS) + Annex A controls |
 | Stage 1 | Documentation review (1-3 days) |
 | Stage 2 | Operational assessment (3-10 days onsite) |
-| Initial cost | $30k-$100k (varies by org size + auditor) |
-| Annual cost | Annual surveillance audits ($10k-$30k) |
+| Initial cost | Not sourced here; get assessor quotes |
+| Annual cost | Not sourced here; get assessor quotes |
 | Auditor | Accredited certification body |
 | Output | ISO 27001:2022 certificate (3-year validity) |
 | Surveillance | Annual (Years 1+2); re-certification Year 3 |
@@ -46,7 +46,7 @@ Per-framework reference: scope, audit cadence, certification timing, typical cos
 | Scope | 6 functions (Govern + Identify + Protect + Detect + Respond + Recover) |
 | Self-assessment | Most orgs use NIST CSF as internal framework; not certified |
 | Optional 3rd party | NIST recommends but doesn't mandate 3rd-party assessment |
-| Cost | Low (self-assessment); $20k-$100k for 3rd-party |
+| Cost | Not sourced here; get assessor quotes |
 | Output | Maturity profile (Current + Target) |
 | Use case | US federal customers; internal framework; aligns with US regs |
 | Updates | NIST CSF 2.0 (Feb 2024) added Govern function |
@@ -87,7 +87,7 @@ Per-framework reference: scope, audit cadence, certification timing, typical cos
 |--------|--------|
 | Scope | Cardholder data environment (CDE) |
 | Levels | 1-4 (volume of card transactions) |
-| L1 / L2 | Annual QSA audit ($50k-$300k) |
+| L1 / L2 | Not sourced here; get assessor quotes |
 | L3 / L4 | SAQ (Self-Assessment Questionnaire) |
 | Cost | High for L1; declining for L4 |
 | Output | Report on Compliance (ROC) for L1; AOC for others |
@@ -120,7 +120,7 @@ Per-framework reference: scope, audit cadence, certification timing, typical cos
 | Mandatory | Yes for CEs/BAs |
 | Self-attestation | No certification; HHS OCR enforces |
 | Cost | Implementation; ongoing operations |
-| Penalty | $100-$50k per violation; up to $1.5M per incident type per year |
+| Penalty | Tiered per-violation civil penalties with annual caps; check the current HHS penalty schedule |
 | Output | Security risk assessment + safeguards + breach process |
 | Surveillance | OCR investigations; customer (CE) audit of BAs |
 | Use case | US healthcare; PHI processors |
@@ -134,7 +134,7 @@ Per-framework reference: scope, audit cadence, certification timing, typical cos
 | Scope | Medical devices (manufacturing, design, distribution) |
 | Standards | ISO 13485 (QMS), ISO 14971 (risk), MDR / FDA QSR (regulatory) |
 | Mandatory | Yes for device manufacturers in respective markets |
-| Initial cost | $100k-$1M+ (program build); $30k-$200k per audit |
+| Initial cost | Not sourced here; get assessor quotes |
 | Output | Certificates + CE marking / FDA clearance / approval |
 | Surveillance | Annual + per-product reviews |
 | Use case | Medical device industry |
@@ -147,8 +147,8 @@ Per-framework reference: scope, audit cadence, certification timing, typical cos
 |--------|--------|
 | Scope | AI Management System (AIMS) |
 | Stage 1 + 2 | Like ISO 27001 |
-| Initial cost | $30k-$100k |
-| Annual cost | Surveillance ($10k-$30k) |
+| Initial cost | Not sourced here; get assessor quotes |
+| Annual cost | Not sourced here; get assessor quotes |
 | Output | ISO 42001:2023 certificate (3-year) |
 | Use case | AI-developing organizations; emerging requirement |
 
@@ -161,23 +161,9 @@ Per-framework reference: scope, audit cadence, certification timing, typical cos
 | Scope | AI systems used in EU OR affecting EU persons |
 | Mandatory | Yes; phased timeline (Aug 2025 GPAI; Aug 2026 transparency; Dec 2027 / Aug 2028 high-risk) |
 | Conformity assessment | Internal control (most) OR notified body (specific) |
-| Cost | $30k-$200k+ (notified body); internal control lower |
+| Cost | Not sourced here; get assessor quotes |
 | Output | EU Declaration of Conformity + CE marking + database registration |
 | Use case | High-risk AI systems; GPAI providers |
-
----
-
-## Cross-framework cost comparison (illustrative annual)
-
-| Framework combo | Initial | Annual (steady-state) |
-|-----------------|---------|----------------------|
-| SOC 2 Type II only | $80k | $60k |
-| SOC 2 + ISO 27001 | $160k | $90k (saves on overlap) |
-| SOC 2 + ISO 27001 + NIST CSF | $180k | $100k |
-| SOC 2 + ISO 27001 + HIPAA | $200k | $110k |
-| SOC 2 + ISO 27001 + GDPR | $200k | $120k (GDPR ongoing) |
-| SOC 2 + ISO 27001 + PCI-DSS L1 | $300k | $150k |
-| Med-device: ISO 13485 + FDA QSR + MDR | $500k+ | $250k+ |
 
 ---
 

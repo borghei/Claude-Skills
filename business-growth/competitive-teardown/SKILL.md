@@ -1,10 +1,11 @@
 ---
 name: competitive-teardown
 description: >
-  Systematic competitor analysis covering product teardowns, 12-dimension
-  scoring rubric, feature comparison matrices, SWOT analysis, pricing model
-  deconstruction, UX audits, and strategic action plans with stakeholder
-  presentation templates.
+  Systematic competitor analysis: 12-dimension evidence-backed scoring, feature
+  comparison matrices, sales battle cards, SWOT, pricing deconstruction and UX
+  audits. Use when you must compare your product against named competitors,
+  check that a competitor scorecard is evidenced, or produce a battle card
+  for sales.
 license: MIT + Commons Clause
 metadata:
   version: 1.0.0
@@ -413,49 +414,56 @@ CUSTOMER QUOTE:
 
 ## Tool Reference
 
-### 1. competitor_scorer.py
-
-**Purpose:** Score competitors across the 12-dimension rubric and generate a numeric comparison scorecard.
-
-```bash
-python scripts/competitor_scorer.py competitor_data.json
-python scripts/competitor_scorer.py competitor_data.json --json
-```
-
-| Flag | Required | Description |
-|------|----------|-------------|
-| `competitor_data.json` | Yes | JSON file with competitor dimension scores and evidence |
-| `--json` | No | Output results as JSON |
-| `--weights` | No | Custom dimension weights as JSON string (default: equal weights) |
-
-### 2. feature_matrix_builder.py
-
-**Purpose:** Build a feature comparison matrix from structured feature data and calculate coverage scores.
+All three tools read a JSON file you fill in from your own research, take `--format text|json`
+(`--json` is an alias) and never invent data: a missing score, cell or field is reported as a
+finding with the fix, not defaulted. Samples live in `assets/` (`sample_*` exit 0, `flawed_*` exit 1,
+`malformed_*` exit 2).
 
 ```bash
-python scripts/feature_matrix_builder.py features.json
-python scripts/feature_matrix_builder.py features.json --json
+python3 scripts/competitor_scorer.py assets/sample_scores.json
+python3 scripts/competitor_scorer.py assets/sample_scores.json --weights '{"pricing": 3, "security": 2}'
+python3 scripts/feature_matrix_builder.py assets/sample_features.json --format json
+python3 scripts/battle_card_generator.py assets/sample_profile.json --format markdown
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `features.json` | Yes | JSON file with feature comparison data |
-| `--json` | No | Output results as JSON |
+| Tool | Input | What it checks |
+|------|-------|----------------|
+| `competitor_scorer.py` | `{"competitors": [{"name", "you", "scores": {dim: 1-5}, "evidence": {dim: text}}]}` | scores outside 1-5, scores with under 10 characters of evidence, unscored dimensions, uneven coverage across competitors |
+| `feature_matrix_builder.py` | `{"products": [{"name", "features": {cat: {feat: "full"}}}], "categories": [{"name", "features": [{"name"}]}]}` | unspecified cells, coverage words outside full/partial/basic/planned/missing |
+| `battle_card_generator.py` | `{"competitor": {...}, "your_product": {...}}` (field list in the script docstring) | missing positioning, strengths, weaknesses, unanswered objections and threat flags |
 
-### 3. battle_card_generator.py
+Notes: the dimension names are `features, pricing, ux_design, performance, documentation, support,
+integrations, security, scalability, brand, community, innovation`. Weights apply only to listed
+dimensions (others get 0). Mark your own product with `"you": true`; otherwise the first entry is
+treated as yours and the output says so. Coverage points (full=5, partial=3, basic=2, planned=1,
+missing=0) and the battle-card threat score are internal heuristics, not market benchmarks.
 
-**Purpose:** Generate a one-page battle card from competitor data for sales team use.
+### Real output (`competitor_scorer.py assets/sample_scores.json`, excerpt)
 
-```bash
-python scripts/battle_card_generator.py competitor_profile.json
-python scripts/battle_card_generator.py competitor_profile.json --json
+The samples are fictional and carry `"sample": true`; the tools print a `SAMPLE DATA` banner for them. The scorer also flags `canned-evidence` when one templated sentence backs three or more scores.
+
+```text
+SAMPLE DATA: fictional companies, scores and evidence for demonstration. Nothing here was observed.
+Ranking by weighted average (1-5):
+  1. Rivalo                   3.75  (45/60 over 12 dims)
+  2. Acme                     3.42  (41/60 over 12 dims)
+  3. Zeta                     2.25  (27/60 over 12 dims)
+
+Gaps, Acme vs Rivalo:
+  Integrations   3 vs 5 (-2)
+  Community      2 vs 4 (-2)
+  Features       4 vs 3 (+1)
+
+PASS: every score has evidence and no dimension is missing
 ```
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `competitor_profile.json` | Yes | JSON file with competitor profile data |
-| `--json` | No | Output results as JSON |
-| `--format` | No | Output format: text (default) or markdown |
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean: every score has evidence, every cell is specified, the card is complete |
+| 1 | Findings printed with a fix each (`FIX n issues`); output is still produced |
+| 2 | Unusable input (missing, empty, invalid JSON, wrong shape, duplicate names); one-line `ERROR:` on stderr |
 
 ---
 

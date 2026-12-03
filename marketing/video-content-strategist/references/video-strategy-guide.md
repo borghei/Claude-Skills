@@ -69,14 +69,14 @@ Content pillars are 3-5 recurring themes that form the backbone of your video st
 **Optimization priorities:**
 1. Native upload (not YouTube links)
 2. Professional but authentic tone
-3. Captions/subtitles mandatory (80% watch muted)
+3. Captions/subtitles mandatory (many viewers watch with sound off; check your own analytics)
 4. Text post paired with video
 
 ## Thumbnail Design Principles
 
 ### Elements That Drive CTR
 
-1. **Faces with emotion** - Thumbnails with faces get 38% higher CTR
+1. **Faces with emotion** - Test faces against no-face thumbnails in your own CTR data
    - Surprise and curiosity expressions perform best
    - Eye contact with camera creates connection
    - Avoid neutral expressions
@@ -115,7 +115,7 @@ Content pillars are 3-5 recurring themes that form the backbone of your video st
 ### Title Optimization
 
 - **Front-load keywords** - Put primary keyword in first 5 words
-- **Include numbers** - "5 Ways to..." or "in 10 Minutes" perform well
+- **Include numbers** - "5 Ways to..." or "in 10 Minutes" are common patterns; test them against your own titles
 - **Create curiosity gap** - Hint at value without revealing everything
 - **60 characters max** - Truncation happens on mobile around 60-65 characters
 - **Avoid ALL CAPS** for entire title (one word emphasis is okay)

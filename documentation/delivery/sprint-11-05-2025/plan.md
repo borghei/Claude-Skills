@@ -261,14 +261,14 @@ tools: [Read, Write, Bash, Grep, Glob]
 
 **Brand Voice Analyzer:**
 ```bash
-python ../../marketing/content-creator/scripts/brand_voice_analyzer.py input.txt
-python ../../marketing/content-creator/scripts/brand_voice_analyzer.py input.txt json
+python3 ../../marketing/content-creator/scripts/brand_voice_analyzer.py input.txt
+python3 ../../marketing/content-creator/scripts/brand_voice_analyzer.py input.txt json
 ```
 
 **SEO Optimizer:**
 ```bash
-python ../../marketing/content-creator/scripts/seo_optimizer.py article.md "primary keyword"
-python ../../marketing/content-creator/scripts/seo_optimizer.py article.md "primary keyword" "secondary,keywords"
+python3 ../../marketing/content-creator/scripts/seo_optimizer.py article.md "primary keyword"
+python3 ../../marketing/content-creator/scripts/seo_optimizer.py article.md "primary keyword" "secondary,keywords"
 ```
 
 ### Knowledge Bases
@@ -314,7 +314,7 @@ ls ../../marketing/content-creator/scripts/brand_voice_analyzer.py
 ls ../../marketing/content-creator/references/brand_guidelines.md
 
 # Test Python tool execution
-python ../../marketing/content-creator/scripts/brand_voice_analyzer.py \
+python3 ../../marketing/content-creator/scripts/brand_voice_analyzer.py \
   ../../marketing/content-creator/SKILL.md
 
 # Back to root
@@ -628,14 +628,14 @@ head -20 agents/marketing/cs-content-creator.md  # Should show valid YAML
 ```bash
 # Test from each agent directory
 cd agents/marketing
-python ../../marketing/content-creator/scripts/brand_voice_analyzer.py --help
+python3 ../../marketing/content-creator/scripts/brand_voice_analyzer.py --help
 ls ../../marketing/content-creator/references/brand_guidelines.md
 
 cd ../c-level
 ls ../../c-level-advisor/ceo-advisor/scripts/
 
 cd ../product
-python ../../product-team/product-manager-toolkit/scripts/rice_prioritizer.py --help
+python3 ../../product-team/product-manager-toolkit/scripts/rice_prioritizer.py --help
 
 cd ../..
 ```
@@ -643,11 +643,11 @@ cd ../..
 5. **Python Tool Execution** (30 min)
 ```bash
 # Run actual tools to verify they work
-python marketing/content-creator/scripts/brand_voice_analyzer.py CLAUDE.md
+python3 marketing/content-creator/scripts/brand_voice_analyzer.py CLAUDE.md
 
-python marketing/content-creator/scripts/seo_optimizer.py README.md "claude skills"
+python3 marketing/content-creator/scripts/seo_optimizer.py README.md "claude skills"
 
-python product-team/product-manager-toolkit/scripts/rice_prioritizer.py --help
+python3 product-team/product-manager-toolkit/scripts/rice_prioritizer.py --help
 ```
 
 6. **Documentation Quality** (15 min)

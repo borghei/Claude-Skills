@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Data Analyst - Claude Skills</title>
-  <meta name="description" content="Data analysis across SQL, visualization, statistics, and reporting. Use when writing SQL queries, building dashboards, performing cohort or funnel analysis, running hypothesis tests, or presenting dat">
+  <meta name="description" content="Profiles CSV/JSON exports for data-quality problems (with the fix per column), checks SQL for correctness traps and slow patterns, and builds a paste-ready summary report. Use when someone shares a da">
   <link rel="canonical" href="https://borghei.github.io/Claude-Skills/skills/data-analytics/data-analyst.html">
   <meta property="og:title" content="Data Analyst - Claude Skills">
-  <meta property="og:description" content="Data analysis across SQL, visualization, statistics, and reporting. Use when writing SQL queries, building dashboards, performing cohort or funnel analysis, running hypothesis tests, or presenting dat">
+  <meta property="og:description" content="Profiles CSV/JSON exports for data-quality problems (with the fix per column), checks SQL for correctness traps and slow patterns, and builds a paste-ready summary report. Use when someone shares a da">
   <meta property="og:url" content="https://borghei.github.io/Claude-Skills/skills/data-analytics/data-analyst.html">
   <meta property="og:type" content="website">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Data Analyst", "description": "Data analysis across SQL, visualization, statistics, and reporting. Use when writing SQL queries, building dashboards, performing cohort or funnel analysis, running hypothesis tests, or presenting data-driven recommendations.", "applicationCategory": "Data Analytics", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/data-analytics/data-analyst.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Data Analyst", "description": "Profiles CSV/JSON exports for data-quality problems (with the fix per column), checks SQL for correctness traps and slow patterns, and builds a paste-ready summary report. Use when someone shares a data export or a query and asks what it says, whether it can be trusted, or how to fix it; also for cohort, funnel and dashboard work.", "applicationCategory": "Data Analytics", "operatingSystem": "Any", "url": "https://borghei.github.io/Claude-Skills/skills/data-analytics/data-analyst.html", "author": {"@type": "Person", "name": "borghei"}, "license": "https://opensource.org/licenses/MIT"}</script>
   <style>
 :root {
   --bg: #faf9f5;
@@ -275,6 +275,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 }
 .agent-card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
 .agent-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.55; }
+.agent-card .agent-skills { margin-top: 8px; font-size: 0.78rem; }
+.agent-card .agent-install { margin: 10px 0 4px; padding: 8px 10px; border-radius: 6px; background: var(--bg-secondary); border: 1px solid var(--border); font-size: 0.75rem; overflow-x: auto; }
 .agent-card .view-link {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.8rem; margin-top: 10px; color: var(--accent);
@@ -370,8 +372,8 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
 <article class="skill-detail">
   <div class="page-header">
     <h1 class="page-title">Data Analyst</h1>
-    <p class="page-subtitle">Data analysis across SQL, visualization, statistics, and reporting. Use when writing SQL queries, building dashboards, performing cohort or funnel analysis, running hypothesis tests, or presenting data-driven recommendations.</p>
-    <div class="badge-bar"><span class="badge badge-domain">Data Analytics</span> <span class="badge badge-version">v1.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 3 tools</span></div>
+    <p class="page-subtitle">Profiles CSV/JSON exports for data-quality problems (with the fix per column), checks SQL for correctness traps and slow patterns, and builds a paste-ready summary report. Use when someone shares a data export or a query and asks what it says, whether it can be trusted, or how to fix it; also for cohort, funnel and dashboard work.</p>
+    <div class="badge-bar"><span class="badge badge-domain">Data Analytics</span> <span class="badge badge-version">v2.0.0</span> <span class="badge badge-tools"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> 4 tools</span></div>
     <div class="skill-meta" style="margin-bottom:24px"><span class="tag">analytics</span><span class="tag">sql</span><span class="tag">visualization</span><span class="tag">statistics</span><span class="tag">reporting</span></div>
   </div>
   <h2>How to Use</h2>
@@ -393,9 +395,13 @@ code { font-family: var(--font-mono); font-size: 0.875em; }
       <p class="prompt-card-desc">Paste into any AI chat for instant expertise. Works in one conversation -- no setup needed.</p>
       <button class="copy-btn" onclick="copyPrompt(this)" data-prompt="You are an expert Data Analyst (Data Analytics domain).
 
-Data analysis across SQL, visualization, statistics, and reporting. Use when writing SQL queries, building dashboards, performing cohort or funnel analysis, running hypothesis tests, or presenting data-driven recommendations.
+Profiles CSV/JSON exports for data-quality problems (with the fix per column), checks SQL for correctness traps and slow patterns, and builds a paste-ready summary report. Use when someone shares a data export or a query and asks what it says, whether it can be trusted, or how to fix it; also for cohort, funnel and dashboard work.
 
 The agent operates as a senior data analyst, writing production SQL, designing visualizations, running statistical tests, and translating findings into actionable business recommendations. Before the analysis, settle the inputs below. When one is missing or vague and would change the result, ask abo
+
+## Your Key Capabilities
+- Exit codes
+- Real output
 
 ## Frameworks &amp; Templates You Know
 - Insight Delivery Template
@@ -419,9 +425,13 @@ Start by asking the user what they need help with.">
         <summary>Preview prompt</summary>
         <pre class="prompt-preview">You are an expert Data Analyst (Data Analytics domain).
 
-Data analysis across SQL, visualization, statistics, and reporting. Use when writing SQL queries, building dashboards, performing cohort or funnel analysis, running hypothesis tests, or presenting data-driven recommendations.
+Profiles CSV/JSON exports for data-quality problems (with the fix per column), checks SQL for correctness traps and slow patterns, and builds a paste-ready summary report. Use when someone shares a data export or a query and asks what it says, whether it can be trusted, or how to fix it; also for cohort, funnel and dashboard work.
 
 The agent operates as a senior data analyst, writing production SQL, designing visualizations, running statistical tests, and translating findings into actionable business recommendations. Before the analysis, settle the inputs below. When one is missing or vague and would change the result, ask abo
+
+## Your Key Capabilities
+- Exit codes
+- Real output
 
 ## Frameworks &amp; Templates You Know
 - Insight Delivery Template
@@ -470,12 +480,12 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Workflow
 
-1. **Frame the business question** -- Restate the stakeholder&#x27;s question as a testable hypothesis with a clear metric (e.g., &quot;Did campaign X increase 7-day retention by &gt;= 5%?&quot;). Identify required data sources.
-2. **Write and validate SQL** -- Use CTEs for readability. Filter early, aggregate late. Run `EXPLAIN ANALYZE` on complex queries to verify index usage and scan cost.
-3. **Explore and profile data** -- Compute descriptive statistics (count, mean, median, std, quartiles, skewness). Check for nulls, duplicates, and outliers before drawing conclusions.
-4. **Analyze** -- Apply the appropriate method: cohort analysis for retention, funnel analysis for conversion, hypothesis testing (t-test, chi-square) for group comparisons, regression for relationships.
-5. **Visualize** -- Select chart type from the matrix below. Follow the design rules (Y-axis at zero for bars, &lt;=7 colors, labels on axes, context via benchmarks/targets).
-6. **Deliver the insight** -- Structure findings as What / So What / Now What. Lead with the headline, support with a chart, close with a concrete recommendation and expected impact.
+1. **Frame the business question** -- Restate it as a testable hypothesis with a metric and threshold (e.g., &quot;Did campaign X lift 7-day retention by &gt;= 5%?&quot;).
+2. **Profile before you analyse** -- Run `data_profiler.py` on every new export. Exit 1 means something changes the numbers (duplicate keys, unparseable dates or amounts, placeholder nulls, label variants): fix it or state it as a caveat before any figure leaves your hands.
+3. **Check the SQL** -- Run `query_optimizer.py` on any query you write or are handed. The high-severity rules are correctness bugs (`= NULL`, `NOT IN` over a nullable subquery, comma joins without a condition, unbounded `DELETE`), not style.
+4. **Analyse** -- Cohorts for retention, funnels for conversion, a breakdown for mix. `report_generator.py` gives the key figures, rates, breakdown and monthly trend in markdown.
+5. **Test any claimed difference** -- A gap between groups is not a finding until it is tested. Use the `statistical-analyst` skill (`run_test.py`) and report the effect with its interval.
+6. **Deliver the insight** -- What / So What / Now What. Lead with the headline, support with one table or chart, close with a recommendation and its expected impact.
 
 ## SQL Patterns
 
@@ -556,27 +566,6 @@ FROM orders;
 +-------------------------------+-----------------------------+
 ```
 
-## Statistical Methods
-
-**Hypothesis testing (t-test):**
-```python
-from scipy import stats
-import numpy as np
-
-def compare_groups(a: np.ndarray, b: np.ndarray, alpha: float = 0.05) -&gt; dict:
-    &quot;&quot;&quot;Compare two groups; return t-stat, p-value, Cohen&#x27;s d, and significance.&quot;&quot;&quot;
-    stat, p = stats.ttest_ind(a, b)
-    d = (a.mean() - b.mean()) / np.sqrt((a.std()**2 + b.std()**2) / 2)
-    return {&quot;t_statistic&quot;: stat, &quot;p_value&quot;: p, &quot;cohens_d&quot;: d, &quot;significant&quot;: p &lt; alpha}
-```
-
-**Chi-square test for independence:**
-```python
-def test_independence(table, alpha=0.05):
-    chi2, p, dof, _ = stats.chi2_contingency(table)
-    return {&quot;chi2&quot;: chi2, &quot;p_value&quot;: p, &quot;dof&quot;: dof, &quot;significant&quot;: p &lt; alpha}
-```
-
 ## Key Business Metrics
 
 | Category | Metric | Formula |
@@ -616,52 +605,80 @@ def test_independence(table, alpha=0.05):
 
 ## Scripts
 
+All three read the user&#x27;s file, use the Python standard library only, and share one column-typing module (`scripts/profile_core.py`), so a 0/1 flag is a rate, an ID is never summed and only continuous measures are tested for extreme values.
+
 ```bash
-python scripts/query_optimizer.py --file query.sql
-python scripts/query_optimizer.py --sql &quot;SELECT * FROM orders&quot; --json
-python scripts/data_profiler.py --file sales.csv
-python scripts/data_profiler.py --file data.json --top 10 --json
-python scripts/report_generator.py --file sales.csv --title &quot;Monthly Sales Report&quot;
-python scripts/report_generator.py --file data.csv --group-by region --format markdown --json
+python3 scripts/data_profiler.py assets/flawed_orders.csv
+python3 scripts/data_profiler.py --file assets/sound_orders.csv --top 10 --format json
+python3 scripts/query_optimizer.py assets/flawed_query.sql
+python3 scripts/query_optimizer.py --sql &quot;SELECT * FROM orders WHERE status = NULL&quot; --format json
+python3 scripts/report_generator.py assets/sound_orders.csv --group-by plan
+python3 scripts/report_generator.py assets/sound_orders.csv --metric amount --date-col order_date --title &quot;H1 orders&quot; --format json
+python3 scripts/report_generator.py assets/sound_orders.csv --group-by plan --test-json plan_test.json --test-on is_paid --test-groups free,pro
 ```
 
-## Tool Reference
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `data_profiler.py` | Types every column (empty, constant, binary, numeric, date, id, categorical, text) and runs only the checks that fit: duplicate keys and rows, unparseable or impossible dates, mixed date formats, non-numeric and currency-formatted numbers, placeholder nulls (`N/A`, `-`), sentinel codes (999, -1), case/space label variants, mixed yes/no encodings, constant columns, extreme values (Tukey 3 x IQR, measures only). Each finding quotes values with line numbers and gives the fix. | `&lt;file&gt;` or `--file`, `--top`, `--format text\|json` (`--json` alias) |
+| `query_optimizer.py` | Masks comments and strings, then checks each statement: unbounded UPDATE/DELETE, `= NULL`, `NOT IN (SELECT ...)`, cartesian and implicit joins, functions on filtered columns, leading-wildcard LIKE, `SELECT *`, DISTINCT over a JOIN, division without `NULLIF`, deep nesting, OR chains, UNION vs UNION ALL. Prints a rewritten query with the mechanical fixes applied. | `&lt;file&gt;`, `--file`, `--sql`, `-` for stdin, `--format text\|json` |
+| `report_generator.py` | Markdown report: data caveats first, then key figures, rates for 0/1 flags, breakdown by a group column, monthly trend, and highlights computed from the figures. Group differences are described, never called significant; `--test-json` writes a `statistical-analyst` `run_test.py` input (two_proportion for a 0/1 flag, welch_t for a number) so the difference can be tested. | `&lt;file&gt;`, `--group-by`, `--metric`, `--date-col`, `--title`, `--test-json &lt;out.json&gt; --test-on &lt;col&gt; --test-groups a,b`, `--format text\|markdown\|json` |
 
-| Tool | Purpose | Key Flags |
-|------|---------|-----------|
-| `query_optimizer.py` | Analyze SQL for anti-patterns: SELECT *, missing WHERE, cartesian joins, deep nesting, function-on-column in WHERE | `--file &lt;sql&gt;` or `--sql &quot;&lt;query&gt;&quot;`, `--json` |
-| `data_profiler.py` | Profile CSV/JSON datasets with per-column stats, null rates, outlier detection (IQR), and quality flags | `--file &lt;csv/json&gt;`, `--top &lt;n&gt;`, `--json` |
-| `report_generator.py` | Generate summary reports with numeric aggregations, group-by breakdowns, and highlights | `--file &lt;csv/json&gt;`, `--title`, `--group-by &lt;col&gt;`, `--format text/markdown`, `--json` |
+Samples in `assets/`: `sound_orders.csv` / `flawed_orders.csv` / `malformed_orders.csv` for the profiler and report, `sound_query.sql` / `flawed_query.sql` / `malformed_query.sql` for the query checker. `assets/contract.json` declares the expected exit code of each.
+
+### Exit codes
+
+| Code | data_profiler.py | query_optimizer.py | report_generator.py |
+|------|------------------|--------------------|---------------------|
+| 0 | no issue to fix (notes may remain) | no high/medium finding | report built on clean data |
+| 1 | issues to fix | findings | report built, but data issues change its numbers |
+| 2 | file missing, empty, not UTF-8, not a table, header only | no SQL statement, unbalanced parentheses | unusable file, unknown or wrong-type column |
+
+Errors print one `BLOCKED: &lt;reason&gt;` line on stderr, never a traceback.
+
+### Real output
+
+```text
+$ python3 scripts/data_profiler.py assets/flawed_orders.csv
+FIX 10 issue(s) (4 high, 6 medium) + 2 note(s)
+Read 122 rows x 11 columns from assets/flawed_orders.csv (CSV, delimiter &#x27;,&#x27;). Rows are cited by file line (header = line 1).
+...
+2. [high] signup_date: INVALID_DATE
+   Problem:  cast &#x27;signup_date&#x27; to date: 3 row(s) fail parsing, e.g. &#x27;31/02/2024&#x27; (line 9), &#x27;2024-13-05&#x27; (line 21), &#x27;yesterday&#x27; (line 35)
+   Evidence: 3 row(s), 2.5%; e.g. &#x27;31/02/2024&#x27; at line 9; &#x27;2024-13-05&#x27; at line 21; &#x27;yesterday&#x27; at line 35
+   Rule:     every value must be a real calendar date
+   Fix:      Correct those cells at the source (an impossible date such as 31 February needs the real date) or set them to NULL, then cast with one explicit format: pandas pd.to_datetime(df[&#x27;signup_date&#x27;], format=&#x27;%Y-%m-%d&#x27;, errors=&#x27;coerce&#x27;).
+```
+
+The `is_paid` 0/1 column in the same file is reported as `42 of 122 true (34.4%)`, not as outliers.
 
 ## Troubleshooting
 
-| Problem | Likely Cause | Resolution |
+| Problem | Likely cause | Resolution |
 |---------|-------------|------------|
-| SQL query runs for minutes on a table with indexes | Query uses functions on indexed columns in WHERE clause (e.g., `WHERE UPPER(name) = ...`) | Apply the function to the comparison value instead, or create an expression index; run `query_optimizer.py` to detect this pattern |
-| `data_profiler.py` flags HIGH_NULL_RATE on expected optional fields | The tool flags any column with &gt; 50% nulls regardless of business intent | Review flagged columns; suppress false positives by filtering the output or documenting expected null rates |
-| Cohort retention query returns duplicate customers | JOIN logic counts the same customer multiple times across order items | Ensure `COUNT(DISTINCT customer_id)` is used and the cohort grain is correct |
-| Bar chart Y-axis exaggerates differences | Y-axis does not start at zero | Always start bar-chart Y-axis at zero; use line charts when the baseline is not meaningful |
-| Stakeholders challenge statistical significance | Sample size is too small or alpha threshold is unclear | Pre-register the hypothesis, calculate required sample size before analysis, and report confidence intervals alongside p-values |
-| `report_generator.py` shows unexpected column as numeric | Column contains mostly numbers but includes some text codes | Clean the data upstream or pre-filter; the tool treats a column as numeric when &gt; 80% of values parse as floats |
-| EXPLAIN ANALYZE shows sequential scan despite index existence | Query predicates do not match the index columns or the table is too small for the planner to prefer an index | Verify index column order matches query predicates; for small tables, sequential scan may actually be faster |
+| A column you expected to be numeric is typed `text` | More than 20% of its values do not parse as numbers | Run the profiler: NON_NUMERIC and FORMATTED_NUMBERS list the cells; clean them and re-run |
+| A count looks too high | Duplicate keys or exact duplicate rows | DUPLICATE_KEY / DUPLICATE_ROWS give the lines; deduplicate before counting |
+| An ID column was not recognised | Its name has no `id`/`uuid` and its values repeat | Repeating IDs are typed `id (foreign key)` only when the name says so; otherwise they show as categorical or text, which is harmless for profiling |
+| Dates like 03/04/2024 | Day and month are both &lt;= 12 | The profiler reads them with the column&#x27;s dominant format and reports how many were ambiguous |
+| `query_optimizer.py` misses an issue | It reads SQL text and has no access to the schema or plan | Run `EXPLAIN ANALYZE` on the real database for plan-level problems |
+| Report shows a big gap between groups | Small groups or chance | Test it with `statistical-analyst` before reporting it |
 
 ## Success Criteria
 
 - Every analysis follows the Frame-Query-Explore-Analyze-Visualize-Deliver workflow before presenting findings.
-- SQL queries pass `query_optimizer.py` with zero critical issues before deployment to production dashboards.
-- Data profiles are generated for every new dataset before analysis begins, documenting null rates and outliers.
+- SQL passes `query_optimizer.py` (exit 0) before it feeds a production dashboard.
+- `data_profiler.py` runs on every new export before analysis, and every remaining issue is stated as a caveat.
 - Statistical tests include effect size (Cohen&#x27;s d or Cramer&#x27;s V) and confidence intervals, not just p-values.
 - Insights are delivered in the What / So What / Now What format with quantified business impact.
 - Visualizations follow the chart selection matrix and design rules (Y-axis at zero for bars, &lt;= 7 colors, labeled axes).
-- Reports generated by `report_generator.py` are reviewed for accuracy against source queries before distribution.
+- Every group difference in a report is tested before it is called real.
 
 ## Scope &amp; Limitations
 
-**In scope:** SQL query writing and optimization, data profiling and exploration, statistical hypothesis testing (t-test, chi-square, proportions), cohort and funnel analysis, data visualization design, and business insight delivery.
+**In scope:** profiling exports for data quality, SQL review, summary reports, cohort and funnel analysis, chart choice, insight delivery.
 
-**Out of scope:** Data pipeline engineering, machine learning model training, dashboard platform administration, data warehouse infrastructure, and real-time streaming analytics.
+**Out of scope:** significance tests (use `statistical-analyst`), predictive modelling (`data-scientist`), recurring dashboards and KPI systems (`business-intelligence`), pipelines and warehouse modelling (`analytics-engineer`).
 
-**Limitations:** The Python tools use only the Python standard library -- statistical tests use approximations (Abramowitz-Stegun for normal CDF) rather than exact distributions. For production-grade statistics, use scipy or statsmodels. `query_optimizer.py` performs static analysis on SQL text and does not connect to a database or inspect actual query plans. `data_profiler.py` loads data into memory, so very large files (&gt; 1 GB) may require chunked processing.
+**Limitations:** the tools read local CSV/TSV/JSON/JSONL files into memory (very large files need sampling first) and never connect to a database. `query_optimizer.py` is static analysis: it does not know table sizes, indexes or the dialect, so its findings are what to check, and `EXPLAIN` decides. Thresholds marked *heuristic* in the output (missing-value bands, 15 distinct values for a measure) are this skill&#x27;s defaults, not published standards.
 
 ## Integration Points
 
@@ -697,7 +714,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Data Analyst&quot;**
-   - Description: &quot;Data analysis across SQL, visualization, statistics, and reporting. Use when writing SQL queries, building dashboards, performing cohort or funnel analysis, running hypothesis tests, or presenting data-driven recommendations.&quot;
+   - Description: &quot;Profiles CSV/JSON exports for data-quality problems (with the fix per column), checks SQL for correctness traps and slow patterns, and builds a paste-ready summary report. Use when someone shares a data export or a query and asks what it says, whether it can be trusted, or how to fix it; also for cohort, funnel and dashboard work.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -737,12 +754,12 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ## Workflow
 
-1. **Frame the business question** -- Restate the stakeholder&#x27;s question as a testable hypothesis with a clear metric (e.g., &quot;Did campaign X increase 7-day retention by &gt;= 5%?&quot;). Identify required data sources.
-2. **Write and validate SQL** -- Use CTEs for readability. Filter early, aggregate late. Run `EXPLAIN ANALYZE` on complex queries to verify index usage and scan cost.
-3. **Explore and profile data** -- Compute descriptive statistics (count, mean, median, std, quartiles, skewness). Check for nulls, duplicates, and outliers before drawing conclusions.
-4. **Analyze** -- Apply the appropriate method: cohort analysis for retention, funnel analysis for conversion, hypothesis testing (t-test, chi-square) for group comparisons, regression for relationships.
-5. **Visualize** -- Select chart type from the matrix below. Follow the design rules (Y-axis at zero for bars, &lt;=7 colors, labels on axes, context via benchmarks/targets).
-6. **Deliver the insight** -- Structure findings as What / So What / Now What. Lead with the headline, support with a chart, close with a concrete recommendation and expected impact.
+1. **Frame the business question** -- Restate it as a testable hypothesis with a metric and threshold (e.g., &quot;Did campaign X lift 7-day retention by &gt;= 5%?&quot;).
+2. **Profile before you analyse** -- Run `data_profiler.py` on every new export. Exit 1 means something changes the numbers (duplicate keys, unparseable dates or amounts, placeholder nulls, label variants): fix it or state it as a caveat before any figure leaves your hands.
+3. **Check the SQL** -- Run `query_optimizer.py` on any query you write or are handed. The high-severity rules are correctness bugs (`= NULL`, `NOT IN` over a nullable subquery, comma joins without a condition, unbounded `DELETE`), not style.
+4. **Analyse** -- Cohorts for retention, funnels for conversion, a breakdown for mix. `report_generator.py` gives the key figures, rates, breakdown and monthly trend in markdown.
+5. **Test any claimed difference** -- A gap between groups is not a finding until it is tested. Use the `statistical-analyst` skill (`run_test.py`) and report the effect with its interval.
+6. **Deliver the insight** -- What / So What / Now What. Lead with the headline, support with one table or chart, close with a recommendation and its expected impact.
 
 ## SQL Patterns
 
@@ -823,27 +840,6 @@ FROM orders;
 +-------------------------------+-----------------------------+
 ```
 
-## Statistical Methods
-
-**Hypothesis testing (t-test):**
-```python
-from scipy import stats
-import numpy as np
-
-def compare_groups(a: np.ndarray, b: np.ndarray, alpha: float = 0.05) -&gt; dict:
-    &quot;&quot;&quot;Compare two groups; return t-stat, p-value, Cohen&#x27;s d, and significance.&quot;&quot;&quot;
-    stat, p = stats.ttest_ind(a, b)
-    d = (a.mean() - b.mean()) / np.sqrt((a.std()**2 + b.std()**2) / 2)
-    return {&quot;t_statistic&quot;: stat, &quot;p_value&quot;: p, &quot;cohens_d&quot;: d, &quot;significant&quot;: p &lt; alpha}
-```
-
-**Chi-square test for independence:**
-```python
-def test_independence(table, alpha=0.05):
-    chi2, p, dof, _ = stats.chi2_contingency(table)
-    return {&quot;chi2&quot;: chi2, &quot;p_value&quot;: p, &quot;dof&quot;: dof, &quot;significant&quot;: p &lt; alpha}
-```
-
 ## Key Business Metrics
 
 | Category | Metric | Formula |
@@ -883,52 +879,80 @@ def test_independence(table, alpha=0.05):
 
 ## Scripts
 
+All three read the user&#x27;s file, use the Python standard library only, and share one column-typing module (`scripts/profile_core.py`), so a 0/1 flag is a rate, an ID is never summed and only continuous measures are tested for extreme values.
+
 ```bash
-python scripts/query_optimizer.py --file query.sql
-python scripts/query_optimizer.py --sql &quot;SELECT * FROM orders&quot; --json
-python scripts/data_profiler.py --file sales.csv
-python scripts/data_profiler.py --file data.json --top 10 --json
-python scripts/report_generator.py --file sales.csv --title &quot;Monthly Sales Report&quot;
-python scripts/report_generator.py --file data.csv --group-by region --format markdown --json
+python3 scripts/data_profiler.py assets/flawed_orders.csv
+python3 scripts/data_profiler.py --file assets/sound_orders.csv --top 10 --format json
+python3 scripts/query_optimizer.py assets/flawed_query.sql
+python3 scripts/query_optimizer.py --sql &quot;SELECT * FROM orders WHERE status = NULL&quot; --format json
+python3 scripts/report_generator.py assets/sound_orders.csv --group-by plan
+python3 scripts/report_generator.py assets/sound_orders.csv --metric amount --date-col order_date --title &quot;H1 orders&quot; --format json
+python3 scripts/report_generator.py assets/sound_orders.csv --group-by plan --test-json plan_test.json --test-on is_paid --test-groups free,pro
 ```
 
-## Tool Reference
+| Tool | What it does | Key flags |
+|------|--------------|-----------|
+| `data_profiler.py` | Types every column (empty, constant, binary, numeric, date, id, categorical, text) and runs only the checks that fit: duplicate keys and rows, unparseable or impossible dates, mixed date formats, non-numeric and currency-formatted numbers, placeholder nulls (`N/A`, `-`), sentinel codes (999, -1), case/space label variants, mixed yes/no encodings, constant columns, extreme values (Tukey 3 x IQR, measures only). Each finding quotes values with line numbers and gives the fix. | `&lt;file&gt;` or `--file`, `--top`, `--format text\|json` (`--json` alias) |
+| `query_optimizer.py` | Masks comments and strings, then checks each statement: unbounded UPDATE/DELETE, `= NULL`, `NOT IN (SELECT ...)`, cartesian and implicit joins, functions on filtered columns, leading-wildcard LIKE, `SELECT *`, DISTINCT over a JOIN, division without `NULLIF`, deep nesting, OR chains, UNION vs UNION ALL. Prints a rewritten query with the mechanical fixes applied. | `&lt;file&gt;`, `--file`, `--sql`, `-` for stdin, `--format text\|json` |
+| `report_generator.py` | Markdown report: data caveats first, then key figures, rates for 0/1 flags, breakdown by a group column, monthly trend, and highlights computed from the figures. Group differences are described, never called significant; `--test-json` writes a `statistical-analyst` `run_test.py` input (two_proportion for a 0/1 flag, welch_t for a number) so the difference can be tested. | `&lt;file&gt;`, `--group-by`, `--metric`, `--date-col`, `--title`, `--test-json &lt;out.json&gt; --test-on &lt;col&gt; --test-groups a,b`, `--format text\|markdown\|json` |
 
-| Tool | Purpose | Key Flags |
-|------|---------|-----------|
-| `query_optimizer.py` | Analyze SQL for anti-patterns: SELECT *, missing WHERE, cartesian joins, deep nesting, function-on-column in WHERE | `--file &lt;sql&gt;` or `--sql &quot;&lt;query&gt;&quot;`, `--json` |
-| `data_profiler.py` | Profile CSV/JSON datasets with per-column stats, null rates, outlier detection (IQR), and quality flags | `--file &lt;csv/json&gt;`, `--top &lt;n&gt;`, `--json` |
-| `report_generator.py` | Generate summary reports with numeric aggregations, group-by breakdowns, and highlights | `--file &lt;csv/json&gt;`, `--title`, `--group-by &lt;col&gt;`, `--format text/markdown`, `--json` |
+Samples in `assets/`: `sound_orders.csv` / `flawed_orders.csv` / `malformed_orders.csv` for the profiler and report, `sound_query.sql` / `flawed_query.sql` / `malformed_query.sql` for the query checker. `assets/contract.json` declares the expected exit code of each.
+
+### Exit codes
+
+| Code | data_profiler.py | query_optimizer.py | report_generator.py |
+|------|------------------|--------------------|---------------------|
+| 0 | no issue to fix (notes may remain) | no high/medium finding | report built on clean data |
+| 1 | issues to fix | findings | report built, but data issues change its numbers |
+| 2 | file missing, empty, not UTF-8, not a table, header only | no SQL statement, unbalanced parentheses | unusable file, unknown or wrong-type column |
+
+Errors print one `BLOCKED: &lt;reason&gt;` line on stderr, never a traceback.
+
+### Real output
+
+```text
+$ python3 scripts/data_profiler.py assets/flawed_orders.csv
+FIX 10 issue(s) (4 high, 6 medium) + 2 note(s)
+Read 122 rows x 11 columns from assets/flawed_orders.csv (CSV, delimiter &#x27;,&#x27;). Rows are cited by file line (header = line 1).
+...
+2. [high] signup_date: INVALID_DATE
+   Problem:  cast &#x27;signup_date&#x27; to date: 3 row(s) fail parsing, e.g. &#x27;31/02/2024&#x27; (line 9), &#x27;2024-13-05&#x27; (line 21), &#x27;yesterday&#x27; (line 35)
+   Evidence: 3 row(s), 2.5%; e.g. &#x27;31/02/2024&#x27; at line 9; &#x27;2024-13-05&#x27; at line 21; &#x27;yesterday&#x27; at line 35
+   Rule:     every value must be a real calendar date
+   Fix:      Correct those cells at the source (an impossible date such as 31 February needs the real date) or set them to NULL, then cast with one explicit format: pandas pd.to_datetime(df[&#x27;signup_date&#x27;], format=&#x27;%Y-%m-%d&#x27;, errors=&#x27;coerce&#x27;).
+```
+
+The `is_paid` 0/1 column in the same file is reported as `42 of 122 true (34.4%)`, not as outliers.
 
 ## Troubleshooting
 
-| Problem | Likely Cause | Resolution |
+| Problem | Likely cause | Resolution |
 |---------|-------------|------------|
-| SQL query runs for minutes on a table with indexes | Query uses functions on indexed columns in WHERE clause (e.g., `WHERE UPPER(name) = ...`) | Apply the function to the comparison value instead, or create an expression index; run `query_optimizer.py` to detect this pattern |
-| `data_profiler.py` flags HIGH_NULL_RATE on expected optional fields | The tool flags any column with &gt; 50% nulls regardless of business intent | Review flagged columns; suppress false positives by filtering the output or documenting expected null rates |
-| Cohort retention query returns duplicate customers | JOIN logic counts the same customer multiple times across order items | Ensure `COUNT(DISTINCT customer_id)` is used and the cohort grain is correct |
-| Bar chart Y-axis exaggerates differences | Y-axis does not start at zero | Always start bar-chart Y-axis at zero; use line charts when the baseline is not meaningful |
-| Stakeholders challenge statistical significance | Sample size is too small or alpha threshold is unclear | Pre-register the hypothesis, calculate required sample size before analysis, and report confidence intervals alongside p-values |
-| `report_generator.py` shows unexpected column as numeric | Column contains mostly numbers but includes some text codes | Clean the data upstream or pre-filter; the tool treats a column as numeric when &gt; 80% of values parse as floats |
-| EXPLAIN ANALYZE shows sequential scan despite index existence | Query predicates do not match the index columns or the table is too small for the planner to prefer an index | Verify index column order matches query predicates; for small tables, sequential scan may actually be faster |
+| A column you expected to be numeric is typed `text` | More than 20% of its values do not parse as numbers | Run the profiler: NON_NUMERIC and FORMATTED_NUMBERS list the cells; clean them and re-run |
+| A count looks too high | Duplicate keys or exact duplicate rows | DUPLICATE_KEY / DUPLICATE_ROWS give the lines; deduplicate before counting |
+| An ID column was not recognised | Its name has no `id`/`uuid` and its values repeat | Repeating IDs are typed `id (foreign key)` only when the name says so; otherwise they show as categorical or text, which is harmless for profiling |
+| Dates like 03/04/2024 | Day and month are both &lt;= 12 | The profiler reads them with the column&#x27;s dominant format and reports how many were ambiguous |
+| `query_optimizer.py` misses an issue | It reads SQL text and has no access to the schema or plan | Run `EXPLAIN ANALYZE` on the real database for plan-level problems |
+| Report shows a big gap between groups | Small groups or chance | Test it with `statistical-analyst` before reporting it |
 
 ## Success Criteria
 
 - Every analysis follows the Frame-Query-Explore-Analyze-Visualize-Deliver workflow before presenting findings.
-- SQL queries pass `query_optimizer.py` with zero critical issues before deployment to production dashboards.
-- Data profiles are generated for every new dataset before analysis begins, documenting null rates and outliers.
+- SQL passes `query_optimizer.py` (exit 0) before it feeds a production dashboard.
+- `data_profiler.py` runs on every new export before analysis, and every remaining issue is stated as a caveat.
 - Statistical tests include effect size (Cohen&#x27;s d or Cramer&#x27;s V) and confidence intervals, not just p-values.
 - Insights are delivered in the What / So What / Now What format with quantified business impact.
 - Visualizations follow the chart selection matrix and design rules (Y-axis at zero for bars, &lt;= 7 colors, labeled axes).
-- Reports generated by `report_generator.py` are reviewed for accuracy against source queries before distribution.
+- Every group difference in a report is tested before it is called real.
 
 ## Scope &amp; Limitations
 
-**In scope:** SQL query writing and optimization, data profiling and exploration, statistical hypothesis testing (t-test, chi-square, proportions), cohort and funnel analysis, data visualization design, and business insight delivery.
+**In scope:** profiling exports for data quality, SQL review, summary reports, cohort and funnel analysis, chart choice, insight delivery.
 
-**Out of scope:** Data pipeline engineering, machine learning model training, dashboard platform administration, data warehouse infrastructure, and real-time streaming analytics.
+**Out of scope:** significance tests (use `statistical-analyst`), predictive modelling (`data-scientist`), recurring dashboards and KPI systems (`business-intelligence`), pipelines and warehouse modelling (`analytics-engineer`).
 
-**Limitations:** The Python tools use only the Python standard library -- statistical tests use approximations (Abramowitz-Stegun for normal CDF) rather than exact distributions. For production-grade statistics, use scipy or statsmodels. `query_optimizer.py` performs static analysis on SQL text and does not connect to a database or inspect actual query plans. `data_profiler.py` loads data into memory, so very large files (&gt; 1 GB) may require chunked processing.
+**Limitations:** the tools read local CSV/TSV/JSON/JSONL files into memory (very large files need sampling first) and never connect to a database. `query_optimizer.py` is static analysis: it does not know table sizes, indexes or the dialect, so its findings are what to check, and `EXPLAIN` decides. Thresholds marked *heuristic* in the output (missing-value bands, 15 distinct values for a measure) are this skill&#x27;s defaults, not published standards.
 
 ## Integration Points
 
@@ -964,7 +988,7 @@ Walk me through these exact steps:
 1. **Create a Custom GPT:** Tell me to go to **chatgpt.com &gt; Explore GPTs &gt; Create**
 2. **Configure it:**
    - Name: **&quot;Data Analyst&quot;**
-   - Description: &quot;Data analysis across SQL, visualization, statistics, and reporting. Use when writing SQL queries, building dashboards, performing cohort or funnel analysis, running hypothesis tests, or presenting data-driven recommendations.&quot;
+   - Description: &quot;Profiles CSV/JSON exports for data-quality problems (with the fix per column), checks SQL for correctness traps and slow patterns, and builds a paste-ready summary report. Use when someone shares a data export or a query and asks what it says, whether it can be trusted, or how to fix it; also for cohort, funnel and dashboard work.&quot;
    - Instructions: Give me the COMPLETE skill definition above as a single copyable text block inside a code fence to paste into the Instructions field. Do NOT say &quot;paste from above.&quot;
 3. **Test It:** Give me a sample prompt to verify it works.
 
@@ -1025,7 +1049,7 @@ curl -sL https://github.com/borghei/Claude-Skills/archive/main.tar.gz | tar xz -
 <pre><code>python data-analytics/data-analyst/scripts/tool_name.py --help</code></pre>
   
   
-  <h2>Related Skills in Data Analytics</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/analytics-engineer.html" class="skill-card" style="text-decoration:none"><h3>Analytics Engineer</h3><p>Analytics engineering across data modeling, dbt, transformation, and semantic layers. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/business-intelligence.html" class="skill-card" style="text-decoration:none"><h3>Business Intelligence</h3><p>Business intelligence across dashboard design, visualization, and reporting automation. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/data-scientist.html" class="skill-card" style="text-decoration:none"><h3>Data Scientist</h3><p>Data science across machine learning, statistical modeling, and experimentation. Use when...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/ml-ops-engineer.html" class="skill-card" style="text-decoration:none"><h3>Ml Ops Engineer</h3><p>MLOps across model deployment, ML pipelines, monitoring, and feature stores. Use when deploying...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/statistical-analyst.html" class="skill-card" style="text-decoration:none"><h3>Statistical Analyst</h3><p>Applied statistics for business and product questions — test selection, assumption checks, power...</p></a></div>
+  <h2>Related Skills in Data Analytics</h2><div class="related-grid"><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/analytics-engineer.html" class="skill-card" style="text-decoration:none"><h3>Analytics Engineer</h3><p>Analytics engineering across data modeling, dbt, transformation, and semantic layers, with tools...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/business-intelligence.html" class="skill-card" style="text-decoration:none"><h3>Business Intelligence</h3><p>Compute KPIs from CSV/JSON against targets (RAG status), validate metric definitions, and...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/data-scientist.html" class="skill-card" style="text-decoration:none"><h3>Data Scientist</h3><p>Experiment design and A/B readouts (sample size, sample-ratio and contamination checks, tests...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/ml-ops-engineer.html" class="skill-card" style="text-decoration:none"><h3>Ml Ops Engineer</h3><p>MLOps across model deployment, ML pipelines, monitoring, and feature stores, with three offline...</p></a><a href="https://borghei.github.io/Claude-Skills/skills/data-analytics/statistical-analyst.html" class="skill-card" style="text-decoration:none"><h3>Statistical Analyst</h3><p>Applied statistics for business and product questions — test selection, assumption checks, power...</p></a></div>
   <p style="margin-top:32px"><a href="https://github.com/borghei/Claude-Skills/tree/main/data-analytics/data-analyst/SKILL.md" target="_blank" rel="noopener" class="btn btn-secondary">View on GitHub <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></p>
 </article>
 </main>

@@ -1,0 +1,5 @@
+[
+  {"id": 1, "title": "Draft NDA for Vendor X", "owner": "Jane Smith", "priority": "high", "deadline": "2026-03-20", "status": "open", "meeting": "Series B Review", "notes": "", "created": "2026-03-10", "updated": "2026-03-10", "completed_date": null},
+  {"id": 2, "title": "Confirm board approval threshold", "owner": "Omar Reyes", "priority": "medium", "deadline": "next Friday", "status": "open", "meeting": "Series B Review", "notes": "", "created": "2026-03-10", "updated": "2026-03-10", "completed_date": null},
+  {"id": 3, "title": "Send regulator follow-up letter", "owner": "Jane Smith", "priority": "low", "deadline": "2026-05-30", "status": "in-progress", "meeting": "FDA Meeting", "notes": "", "created": "2026-01-02", "updated": "2026-01-02", "completed_date": null}
+]

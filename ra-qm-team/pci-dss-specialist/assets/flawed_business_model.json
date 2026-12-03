@@ -1,0 +1,37 @@
+{
+  "organization": "Acme Retail",
+  "business_type": "retail",
+  "payment_channels": [
+    "pos",
+    "web"
+  ],
+  "card_present": true,
+  "card_not_present": true,
+  "stores_pan": true,
+  "processes_pan": true,
+  "transmits_pan": true,
+  "uses_p2pe": false,
+  "network_segmentation_implemented": false,
+  "tokenization_implemented": false,
+  "annual_transactions": 2500000,
+  "systems": [
+    {
+      "name": "pos-db",
+      "type": "database",
+      "handles_cardholder_data": true,
+      "connected_to_cde": true,
+      "security_impacting": true
+    },
+    {
+      "name": "back-office-pc",
+      "type": "workstation",
+      "handles_cardholder_data": false,
+      "connected_to_cde": false,
+      "security_impacting": false
+    },
+    {
+      "name": "jump-host",
+      "type": "server"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{"decision_name": "Launch pricing tier", "sensitivity_variable": "Strong demand", "tree": {"type": "decision", "name": "Choose tier", "options": [
+ {"type": "chance", "name": "Premium tier", "cost": 50000, "outcomes": [{"label": "Strong demand", "probability": 0.5, "value": 400000}, {"label": "Weak demand", "probability": 0.5, "value": 20000}]},
+ {"type": "chance", "name": "Basic tier", "cost": 10000, "outcomes": [{"label": "Strong demand", "probability": 0.5, "value": 90000}, {"label": "Weak demand", "probability": 0.5, "value": 40000}]},
+ {"type": "outcome", "name": "Do nothing", "value": 0}]}}

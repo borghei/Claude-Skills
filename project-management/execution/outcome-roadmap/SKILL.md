@@ -2,9 +2,9 @@
 name: outcome-roadmap
 description: >
   Turn a feature-list roadmap into outcome statements placed in Now/Next/Later,
-  and check each has a measure. Use when converting a feature-list
-  roadmap, reviewing a roadmap before it goes to leadership, or quarterly
-  planning.
+  and check each has a measure (metric with baseline and target). Use when
+  converting a feature-list roadmap, reviewing a roadmap before it goes to
+  leadership, or quarterly planning.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -57,16 +57,40 @@ Ask about the two or three inputs that matter most for this request, not the who
 
 ```bash
 python3 project-management/execution/outcome-roadmap/scripts/roadmap_transformer.py \
-  --input project-management/execution/outcome-roadmap/assets/sample_roadmap_clean.json --as-of "Q3 2026"
+  project-management/execution/outcome-roadmap/assets/flawed_roadmap.json
 ```
 
-4. **Fix every error and re-run.** Done when the tool exits 0 and three outcome statements read aloud could not be swapped between items.
+Real output (excerpt):
 
-**What the tool checks:** horizon from quarter vs `--as-of` (default: earliest quarter in the file, so samples read the same on any day; pass the current quarter for a live roadmap); more than 3 Now items; Now/Next items with no outcome, an outcome that starts with an output verb (build, launch, migrate...), no "so that", no metric, or a metric without baseline or target; Now items with no counter-metric; quarters already past. Items without an outcome get the "so what?" prompts for their type.
+```
+Outcome roadmap check (as of Q3 2026)
+  Now: 4 | Next: 1 | Later: 0
+  Read 5 initiatives. Errors: 9, warnings: 7
 
-Input per initiative: `title`, `description`, `quarter` ("Q3 2026"), `type` (feature, improvement, infrastructure), and the fields you write: `outcome`, `metric {name, baseline, target}`, `counter_metric`. Flags: `--input F` or `--demo`, `--as-of`, `--format text|json|markdown`, `--output`.
+  [ERROR] roadmap: 4 Now items [...] (cap 3); fix: move the 1 lowest-priority to Next
+Now
+  - Improve onboarding flow (Q3 2026)
+      [ERROR] outcome 'Redesign onboarding with a checklist' starts with 'redesign', which reads like an output; fix: start with 'Enable [segment] to ...' ...
+      [ERROR] metric 'Day-7 activation' has no baseline; fix: measure it today or set "baseline" to a number ...
+...
+FIX 9 issues
+```
 
-**Exit codes:** 0 no errors, 1 at least one error (`assets/sample_roadmap.json` and `--demo` exit 1 by design: a feature list with 4 Now items), 2 missing file, invalid JSON, wrong shape or bad `--as-of`.
+4. **Fix every error and re-run.** Done when the tool prints `PASS` and three outcome statements read aloud could not be swapped between items (the tool flags only exact duplicates and a few vague phrases; swap-testing is your job).
+
+**What the tool checks:** horizon from quarter vs `--as-of` (default: earliest quarter in the file, so samples read the same on any day; pass the current quarter for a live roadmap); more than 3 Now items (heuristic cap, not a standard); Now/Next items with no outcome, an outcome that starts with an output verb (build, launch, migrate...), no "so that", a few vague phrases, duplicate outcomes across items, no metric, or a metric without baseline or target; Now items with no counter-metric; quarters before the as-of quarter. Each finding quotes the input and gives a fix. Items without an outcome get the "so what?" prompts for their type. It reports no score.
+
+Input per initiative: `title`, `description`, `quarter` ("Q3 2026"), `type` (feature, improvement, infrastructure), and the fields you write: `outcome`, `metric {name, baseline, target}`, `counter_metric`.
+
+Usage: `roadmap_transformer.py [INPUT | --input F | --demo] [--as-of "Q3 2026"] [--format text|json|markdown] [--output FILE]` (`--json` is an alias for `--format json`). `--demo` runs a built-in output-style roadmap labelled DEMO DATA.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | PASS: no error findings (warnings may remain) |
+| 1 | FIX n issues: at least one error (`assets/flawed_roadmap.json`, `assets/sample_roadmap.json` and `--demo` exit 1 by design) |
+| 2 | Unusable input: missing file, invalid JSON, no non-empty `initiatives` list, bad `--as-of`; one-line message on stderr |
 
 ## Anti-Patterns
 
@@ -100,6 +124,9 @@ Nine more, each with a bad and a good example: `references/red-flags.md`.
 | `scripts/roadmap_transformer.py` | Horizon placement and outcome-readiness check |
 | `assets/sample_roadmap_clean.json` | Outcome roadmap that passes (exit 0) |
 | `assets/sample_roadmap.json` | Output-style feature list (exit 1) |
+| `assets/flawed_roadmap.json` | Mixed roadmap with output verbs, duplicates, missing metrics (exit 1) |
+| `assets/malformed_roadmap.json` | Wrong shape (exit 2) |
+| `assets/contract.json` | Sample runs checked by `scripts/skill_contract_check.py` |
 | `assets/outcome_roadmap_template.md` | Roadmap document template |
 | `examples/output-to-outcome-transformation.md` | Worked transformation |
 

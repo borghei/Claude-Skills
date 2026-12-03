@@ -1,0 +1,7 @@
+{"steps": [
+ {"name": "Paywall Impression", "users": 10000},
+ {"name": "Click", "users": 200},
+ {"name": "Plan Select", "users": 150},
+ {"name": "Payment Start", "users": 70},
+ {"name": "Complete", "users": 20}
+], "avg_revenue_per_upgrade": 12, "period_days": 30}

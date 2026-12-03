@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/qa_health_scorer.py",
+      "args": [
+        "assets/sound_findings.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/qa_health_scorer.py",
+      "args": [
+        "assets/sample_findings.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/qa_health_scorer.py",
+      "args": [
+        "assets/malformed_findings.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/qa_health_scorer.py",
+      "args": [
+        "assets/sample_findings.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/accessibility_auditor.py",
+      "args": [
+        "assets/sound_page.html"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/accessibility_auditor.py",
+      "args": [
+        "assets/flawed_page.html"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/accessibility_auditor.py",
+      "args": [
+        "assets/malformed_page.html"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/accessibility_auditor.py",
+      "args": [
+        "assets/flawed_page.html",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/test_report_generator.py",
+      "args": [
+        "assets/sample_findings.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/test_report_generator.py",
+      "args": [
+        "assets/malformed_findings.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/test_report_generator.py",
+      "args": [
+        "assets/sample_findings.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/visual_regression_tracker.py",
+      "args": [
+        "--baseline",
+        "assets/shots/baseline",
+        "--current",
+        "assets/shots/current_same"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/visual_regression_tracker.py",
+      "args": [
+        "--baseline",
+        "assets/shots/baseline",
+        "--current",
+        "assets/shots/current_changed"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/visual_regression_tracker.py",
+      "args": [
+        "--baseline",
+        "assets/shots/malformed_baseline",
+        "--current",
+        "assets/shots/current_same"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/visual_regression_tracker.py",
+      "args": [
+        "--baseline",
+        "assets/shots/baseline",
+        "--current",
+        "assets/shots/current_changed",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/visual_regression_tracker.py",
+      "args": [
+        "--init",
+        "--baseline-dir",
+        "work/baselines"
+      ],
+      "exit": 0
+    }
+  ]
+}

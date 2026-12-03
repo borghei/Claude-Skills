@@ -30,6 +30,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+from _repo_input import InputError, parse_as_of, resolve_repo
+
 
 # --- Constants ---
 
@@ -41,6 +43,10 @@ CODE_EXTENSIONS = {
     ".json", ".xml", ".css", ".scss", ".html",
 }
 SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
+# Reference time for age checks; main() overrides it from --as-of. Thresholds below
+# (20 / 5 changed files, 180 / 365 days, 10 subdirectories) are internal heuristics, not benchmarks.
+NOW = datetime.now(timezone.utc)
+REPO_LABEL = ""  # shown in the report instead of a temporary clone path when the input is a .bundle
 DRIFT_CATEGORIES = {"structural", "factual", "referential", "temporal", "semantic"}
 
 
@@ -219,6 +225,32 @@ def map_docs_to_code(repo_path: str, doc_files: List[str], code_files: List[str]
 
 # --- Drift Detection ---
 
+def _suggest_path(repo_path: str, doc_dir: str, ref_file: str) -> str:
+    """Fix text for a reference to a file that does not exist."""
+    import difflib
+    names = {}
+    for root, dirs, files in os.walk(repo_path):
+        dirs[:] = [d for d in dirs if d not in {".git", "node_modules", "__pycache__", ".venv", "venv"}]
+        for f in files:
+            names.setdefault(f, os.path.relpath(os.path.join(root, f), repo_path))
+    close = difflib.get_close_matches(os.path.basename(ref_file), list(names), n=1, cutoff=0.6)
+    if close:
+        return f"Change the reference to '{names[close[0]]}' (closest existing file), or remove it"
+    return f"Create '{ref_file}' or remove the reference"
+
+
+def _quote_line(repo_path: str, doc_path: str, needle: str) -> str:
+    """Return 'L<n>: <line>' for the first doc line containing needle ('' if none)."""
+    try:
+        with open(os.path.join(repo_path, doc_path), "r", encoding="utf-8", errors="ignore") as f:
+            for n, line in enumerate(f, 1):
+                if needle in line:
+                    return f"L{n}: {line.strip()[:160]}"
+    except OSError:
+        pass
+    return ""
+
+
 def extract_references_from_doc(repo_path: str, doc_path: str) -> Dict[str, Set[str]]:
     """Extract file references, function names, and version strings from a doc."""
     full_path = os.path.join(repo_path, doc_path)
@@ -248,7 +280,7 @@ def extract_references_from_doc(repo_path: str, doc_path: str) -> Dict[str, Set[
         refs["functions"].add(match.group(1))
 
     # Version strings
-    version_pattern = re.compile(r'(?:v|version[:\s]*)(\d+\.\d+(?:\.\d+)?)', re.IGNORECASE)
+    version_pattern = re.compile(r'\b(?:v|version[:\s]*)(\d+\.\d+(?:\.\d+)?)', re.IGNORECASE)
     for match in version_pattern.finditer(content):
         refs["versions"].add(match.group(1))
 
@@ -279,6 +311,8 @@ def detect_drift_for_doc(
             "severity": "info",
             "category": "temporal",
             "description": "Documentation file has no git history (untracked or new)",
+            "quote": doc_path,
+            "fix": f"git add {doc_path} && git commit, then re-run so its age can be measured",
             "fix_type": "manual",
         })
         return issues
@@ -295,12 +329,19 @@ def detect_drift_for_doc(
         if code_changes:
             changed_dirs.add(code_dir)
 
+    fix_changes = (
+        f"Review {doc_path} against the code changes: "
+        f"git log --since={since_date} --name-status -- {' '.join(d or '.' for d in sorted(changed_dirs))}"
+        f" ; update every section that describes a changed file, then commit the doc"
+    )
+    quote_changes = f"{doc_path} last modified {since_date}; {total_code_changes} code file change(s) since in {sorted(changed_dirs)}"
     if total_code_changes > 20:
         issues.append({
             "file": doc_path,
             "severity": "high",
             "category": "factual",
-            "description": f"{total_code_changes} code files changed in associated directories since doc was last updated",
+            "quote": quote_changes, "fix": fix_changes,
+            "description": f"{total_code_changes} code files changed in associated directories since doc was last updated (>20, heuristic)",
             "fix_type": "manual",
             "details": {"changed_dirs": list(changed_dirs), "change_count": total_code_changes},
         })
@@ -309,7 +350,8 @@ def detect_drift_for_doc(
             "file": doc_path,
             "severity": "medium",
             "category": "factual",
-            "description": f"{total_code_changes} code files changed since doc update",
+            "quote": quote_changes, "fix": fix_changes,
+            "description": f"{total_code_changes} code files changed since doc update (>5, heuristic)",
             "fix_type": "semi",
             "details": {"changed_dirs": list(changed_dirs), "change_count": total_code_changes},
         })
@@ -318,6 +360,7 @@ def detect_drift_for_doc(
             "file": doc_path,
             "severity": "low",
             "category": "factual",
+            "quote": quote_changes, "fix": fix_changes,
             "description": f"{total_code_changes} code files changed since doc update",
             "fix_type": "semi",
             "details": {"changed_dirs": list(changed_dirs), "change_count": total_code_changes},
@@ -333,6 +376,8 @@ def detect_drift_for_doc(
                 "severity": "high",
                 "category": "referential",
                 "description": f"References '{old_base}' which was renamed to '{os.path.basename(new_name)}'",
+                "quote": _quote_line(repo_path, doc_path, old_base),
+                "fix": f"Replace '{old_base}' with '{os.path.basename(new_name)}' in {doc_path} (new path: {new_name})",
                 "fix_type": "auto",
                 "details": {"old_path": old_name, "new_path": new_name},
             })
@@ -351,6 +396,8 @@ def detect_drift_for_doc(
                     "severity": "medium",
                     "category": "referential",
                     "description": f"References non-existent file: {ref_file}",
+                    "quote": _quote_line(repo_path, doc_path, ref_file),
+                    "fix": _suggest_path(repo_path, doc_dir, ref_file),
                     "fix_type": "auto",
                 })
 
@@ -362,34 +409,30 @@ def detect_drift_for_doc(
                     "file": doc_path,
                     "severity": "medium",
                     "category": "temporal",
-                    "description": f"References version {doc_version}, current is {current_version}",
+                    "description": f"References version {doc_version}, latest git tag is {current_version}",
+                    "quote": _quote_line(repo_path, doc_path, doc_version),
+                    "fix": f"Change {doc_version} to {current_version} in {doc_path} (or reword if the old version is intentional)",
                     "fix_type": "auto",
                     "details": {"doc_version": doc_version, "current_version": current_version},
                 })
 
     # Check temporal staleness (days since update)
-    now = datetime.now(timezone.utc)
-    # Normalize both datetimes to UTC-aware for safe comparison
+    now = NOW
     if doc_modified.tzinfo is None:
         doc_modified_utc = doc_modified.replace(tzinfo=timezone.utc)
     else:
         doc_modified_utc = doc_modified.astimezone(timezone.utc)
     days_since = (now - doc_modified_utc).days
     if days_since > 180:
+        sev = "high" if days_since > 365 else "medium"
+        limit = 365 if days_since > 365 else 180
         issues.append({
             "file": doc_path,
-            "severity": "medium",
+            "severity": sev,
             "category": "temporal",
-            "description": f"Documentation not updated in {days_since} days",
-            "fix_type": "manual",
-            "details": {"days_since_update": days_since, "last_updated": since_date},
-        })
-    elif days_since > 365:
-        issues.append({
-            "file": doc_path,
-            "severity": "high",
-            "category": "temporal",
-            "description": f"Documentation not updated in {days_since} days",
+            "description": f"Documentation not updated in {days_since} days (> {limit}, heuristic)",
+            "quote": f"{doc_path} last modified {since_date}",
+            "fix": f"Re-read {doc_path} against the current code and commit it (even a no-change review commit resets the age)",
             "fix_type": "manual",
             "details": {"days_since_update": days_since, "last_updated": since_date},
         })
@@ -433,6 +476,8 @@ def check_readme_structure(repo_path: str, doc_path: str) -> List[Dict[str, Any]
                     "severity": "low",
                     "category": "structural",
                     "description": f"README missing recommended section: {section.title()}",
+                    "quote": f"headings found: {sorted(headings)}",
+                    "fix": f"Add '## {section.title()}' to {doc_path}",
                     "fix_type": "manual",
                 })
 
@@ -508,6 +553,8 @@ def detect_semantic_drift(repo_path: str, doc_path: str, associated_code_dirs: L
                 f"Documentation is {doc_lines} lines but describes code with "
                 f"{len(code_subdirs)} subdirectories and {total_code_files} files"
             ),
+            "quote": f"{doc_path}: {doc_lines} lines vs {len(code_subdirs)} code subdirectories",
+            "fix": f"Add a section to {doc_path} that lists and explains the main code directories",
             "fix_type": "manual",
             "details": {
                 "doc_lines": doc_lines,
@@ -528,6 +575,8 @@ def detect_semantic_drift(repo_path: str, doc_path: str, associated_code_dirs: L
                     "severity": "low",
                     "category": "semantic",
                     "description": f"Code directory '{subdir}' not mentioned in documentation",
+                    "quote": f"'{dirname}' does not appear in {doc_path}",
+                    "fix": f"Mention '{subdir}' (what it holds) in {doc_path}",
                     "fix_type": "manual",
                 })
 
@@ -541,6 +590,7 @@ def generate_report(
     all_issues: List[Dict[str, Any]],
     doc_files: List[str],
     as_json: bool = False,
+    fail_on: str = "high",
 ) -> str:
     """Generate a drift report."""
     # Sort by severity
@@ -548,9 +598,13 @@ def generate_report(
 
     drifted_files = set(i["file"] for i in all_issues if i["severity"] != "info")
 
+    gate = SEVERITY_ORDER.get(fail_on, 1)
+    failing = [i for i in all_issues if SEVERITY_ORDER.get(i.get("severity", "info"), 99) <= gate]
     report_data = {
-        "repository": os.path.abspath(repo_path),
-        "scan_date": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "verdict": "FIX" if failing else "PASS",
+        "fail_on": fail_on,
+        "repository": REPO_LABEL or os.path.abspath(repo_path),
+        "scan_date": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "summary": {
             "total_docs": len(doc_files),
             "drifted_docs": len(drifted_files),
@@ -577,7 +631,7 @@ def generate_report(
     lines = []
     lines.append("Documentation Drift Report")
     lines.append("=" * 60)
-    lines.append(f"Repository: {os.path.abspath(repo_path)}")
+    lines.append(f"Repository: {REPO_LABEL or os.path.abspath(repo_path)}")
     lines.append(f"Scan date:  {report_data['scan_date']}")
     lines.append(f"Docs found: {len(doc_files)}")
     lines.append(f"Drifted:    {len(drifted_files)}")
@@ -601,19 +655,33 @@ def generate_report(
             lines.append(f"  {issue['file']}")
             lines.append(f"    {fix_tag} {issue['description']}")
             lines.append(f"    Category: {issue.get('category', 'unknown')}")
+            if issue.get("quote"):
+                lines.append(f"    Input:    {issue['quote']}")
+            lines.append(f"    Fix:      {issue.get('fix', '')}")
             lines.append("")
         lines.append("")
 
     # Summary
     lines.append("FIX TYPE SUMMARY:")
     lines.append("-" * 40)
+    if not all_issues:
+        lines.append("  none")
     for fix_type, count in sorted(report_data["summary"]["by_fix_type"].items()):
         label = {"auto": "Auto-fixable", "semi": "Semi-automated", "manual": "Manual review"}.get(fix_type, fix_type)
         lines.append(f"  {label}: {count}")
     lines.append("")
 
+    lines.append("NEXT ACTIONS:")
+    for n, issue in enumerate(failing[:3] or all_issues[:3], 1):
+        lines.append(f"  {n}. {issue['file']}: {issue.get('fix', '')}")
     if not all_issues:
-        lines.append("No documentation drift detected. All docs appear current.")
+        lines.append("  none")
+    lines.append("")
+    lines.append("Severity thresholds are internal heuristics (changed-file counts, age in days).")
+    if failing:
+        lines.append(f"FIX {len(failing)} issue(s) at or above '{fail_on}' in {len(drifted_files)} of {len(doc_files)} doc(s)")
+    else:
+        lines.append(f"PASS no issue at or above '{fail_on}' in {len(doc_files)} doc(s)")
 
     return "\n".join(lines)
 
@@ -621,20 +689,22 @@ def generate_report(
 # --- Main ---
 
 def main():
+    global NOW, REPO_LABEL
     parser = argparse.ArgumentParser(
-        description="Analyze documentation drift in a git repository",
+        description="Analyze documentation drift in a git repository (or a .bundle file)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
   %(prog)s /path/to/repo
-  %(prog)s /path/to/repo --json
+  %(prog)s /path/to/repo --format json
   %(prog)s /path/to/repo --min-severity high
   %(prog)s /path/to/repo --scope src/
-  %(prog)s /path/to/repo --doc-patterns "*.md,*.rst"
+  %(prog)s assets/flawed_repo.bundle --as-of 2024-06-01
         """,
     )
-    parser.add_argument("repo_path", help="Path to the git repository")
-    parser.add_argument("--json", action="store_true", help="Output as JSON")
+    parser.add_argument("repo_path", help="Path to a git checkout, or a .bundle file made with 'git bundle create'")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="Output format (default: text)")
+    parser.add_argument("--json", action="store_true", help="Alias for --format json")
     parser.add_argument(
         "--min-severity",
         choices=["critical", "high", "medium", "low", "info"],
@@ -650,70 +720,66 @@ Examples:
         default=None,
         help="Comma-separated doc file patterns (default: *.md,*.rst,*.txt,*.adoc)",
     )
+    parser.add_argument("--as-of", default=None, metavar="YYYY-MM-DD",
+                        help="Treat this date as today for age checks (default: now); makes runs reproducible")
 
     args = parser.parse_args()
+    as_json = args.json or args.format == "json"
 
-    repo_path = os.path.abspath(args.repo_path)
-    if not os.path.isdir(repo_path):
-        print(f"Error: {repo_path} is not a directory", file=sys.stderr)
-        sys.exit(2)
+    tmp = None
+    try:
+        try:
+            repo_path, tmp = resolve_repo(args.repo_path)
+            NOW = parse_as_of(args.as_of)
+            REPO_LABEL = os.path.abspath(args.repo_path)
+        except InputError as exc:
+            print(f"BLOCKED: {exc}", file=sys.stderr)
+            sys.exit(2)
+        sys.exit(_run(args, repo_path, as_json))
+    finally:
+        if tmp:
+            import shutil
+            shutil.rmtree(tmp, ignore_errors=True)
 
-    # Verify it's a git repo
-    # .git is a directory in a normal clone and a file in a worktree or submodule.
-    if not os.path.exists(os.path.join(repo_path, ".git")):
-        print(f"Error: {repo_path} is not a git repository", file=sys.stderr)
-        sys.exit(2)
 
-    # Parse doc patterns
+def _run(args, repo_path: str, as_json: bool) -> int:
     patterns = None
     if args.doc_patterns:
         patterns = [p.strip() for p in args.doc_patterns.split(",")]
 
-    # Discovery
     doc_files = find_doc_files(repo_path, patterns)
     code_files = find_code_files(repo_path, args.scope)
 
     if not doc_files:
-        if args.json:
-            print(json.dumps({"error": "No documentation files found"}, indent=2))
-        else:
-            print("No documentation files found in the repository.")
-        sys.exit(0)
+        print("BLOCKED: no documentation files (*.md, *.rst, *.txt, *.adoc) found in the repository", file=sys.stderr)
+        return 2
+    if not run_git(repo_path, ["rev-parse", "--verify", "HEAD"]):
+        print("BLOCKED: repository has no commits, so there is no history to compare", file=sys.stderr)
+        return 2
 
-    # Map docs to code
     doc_code_map = map_docs_to_code(repo_path, doc_files, code_files)
 
-    # Get renames from last 90 days
-    renames = get_renamed_files(repo_path, "90 days ago")
-
-    # Get current version
+    from datetime import timedelta
+    renames = get_renamed_files(repo_path, (NOW - timedelta(days=90)).strftime("%Y-%m-%d"))
     current_version = get_current_version_from_git(repo_path)
 
-    # Detect drift for each doc
     all_issues = []
     for doc in doc_files:
         associated_dirs = doc_code_map.get(doc, [])
         if not associated_dirs:
-            # Default: associate with repo root
             associated_dirs = [""]
-
         issues = detect_drift_for_doc(repo_path, doc, associated_dirs, renames, current_version)
-        semantic_issues = detect_semantic_drift(repo_path, doc, associated_dirs)
-        issues.extend(semantic_issues)
+        issues.extend(detect_semantic_drift(repo_path, doc, associated_dirs))
         all_issues.extend(issues)
 
-    # Filter by severity
     min_sev = SEVERITY_ORDER.get(args.min_severity, 3)
     filtered = [i for i in all_issues if SEVERITY_ORDER.get(i.get("severity", "info"), 99) <= min_sev]
 
-    # Report
-    report = generate_report(repo_path, filtered, doc_files, as_json=args.json)
-    print(report)
+    print(generate_report(repo_path, filtered, doc_files, as_json=as_json, fail_on=args.fail_on))
 
-    # Exit code: 1 if any reported issue is at or above --fail-on (default: high)
     gate = SEVERITY_ORDER.get(args.fail_on, 1)
     has_serious = any(SEVERITY_ORDER.get(i.get("severity", "info"), 99) <= gate for i in filtered)
-    sys.exit(1 if has_serious else 0)
+    return 1 if has_serious else 0
 
 
 if __name__ == "__main__":

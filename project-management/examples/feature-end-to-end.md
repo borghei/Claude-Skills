@@ -40,7 +40,7 @@ Generate ideas from PM, Designer, and Engineer perspectives on *how* sharing cou
 For the top 3 solution shapes, surface what we're assuming about value, usability, viability, and feasibility.
 
 ```bash
-python discovery/identify-assumptions/scripts/assumption_tracker.py \
+python3 discovery/identify-assumptions/scripts/assumption_tracker.py \
   --solution "Public read-only share link" \
   --format markdown \
   --output assumptions-public-link.md
@@ -63,7 +63,7 @@ python discovery/identify-assumptions/scripts/assumption_tracker.py \
 Test the riskiest assumption (Value: will they share with >3 clients?) before building.
 
 ```bash
-python discovery/brainstorm-experiments/scripts/experiment_designer.py \
+python3 discovery/brainstorm-experiments/scripts/experiment_designer.py \
   --assumption "Customers share with >3 clients per quarter" \
   --format markdown \
   --output experiment-share-frequency.md
@@ -86,7 +86,7 @@ python discovery/brainstorm-experiments/scripts/experiment_designer.py \
 Before scoping the PRD, run a pre-mortem on "what could go wrong if we ship this?".
 
 ```bash
-python discovery/pre-mortem/scripts/risk_categorizer.py \
+python3 discovery/pre-mortem/scripts/risk_categorizer.py \
   --feature "Shared dashboards v1" \
   --format mermaid \
   --output risks-shared-dashboards.mmd
@@ -109,7 +109,7 @@ python discovery/pre-mortem/scripts/risk_categorizer.py \
 Now you have validated value (assumption confirmed), known risks (mitigated), and a feasible scope. Write the PRD.
 
 ```bash
-python execution/create-prd/scripts/prd_scaffolder.py \
+python3 execution/create-prd/scripts/prd_scaffolder.py \
   --product-name "Shared Dashboards" \
   --objective "Let customers share read-only dashboards with external stakeholders during QBRs" \
   --segments "Sales-led B2B customers, Customer success teams" \
@@ -131,7 +131,7 @@ python execution/create-prd/scripts/prd_scaffolder.py \
 Connect the feature to a measurable outcome.
 
 ```bash
-python execution/brainstorm-okrs/scripts/okr_validator.py \
+python3 execution/brainstorm-okrs/scripts/okr_validator.py \
   --objective "Customers complete higher-impact QBRs with their clients" \
   --format markdown \
   --output okrs-q3-shared-dashboards.md
@@ -154,7 +154,7 @@ python execution/brainstorm-okrs/scripts/okr_validator.py \
 Rank the 12 stories spawned from the PRD using RICE.
 
 ```bash
-python execution/prioritization-frameworks/scripts/prioritization_scorer.py \
+python3 execution/prioritization-frameworks/scripts/prioritization_scorer.py \
   backlog-shared-dashboards.json \
   --framework rice \
   --format markdown \
@@ -175,7 +175,7 @@ python execution/prioritization-frameworks/scripts/prioritization_scorer.py \
 After v1 ships, generate user-facing release notes from the closed tickets.
 
 ```bash
-python execution/release-notes/scripts/release_notes_generator.py \
+python3 execution/release-notes/scripts/release_notes_generator.py \
   shipped-tickets.json \
   --product-name "Shared Dashboards" \
   --version "1.0" \
@@ -216,12 +216,12 @@ Every artifact above can be pushed to Jira/Linear/Notion/Confluence directly:
 # body from PRD-shared-dashboards.md)
 
 # Push backlog to Linear
-python execution/prioritization-frameworks/scripts/prioritization_scorer.py \
+python3 execution/prioritization-frameworks/scripts/prioritization_scorer.py \
   backlog-shared-dashboards.json --framework rice --format linear \
   | linear-cli issues create-batch --team PROD
 
 # Push roadmap to Notion
-python execution/outcome-roadmap/scripts/roadmap_transformer.py \
+python3 execution/outcome-roadmap/scripts/roadmap_transformer.py \
   --format notion --output - | notion-cli pages create --parent <db-id>
 ```
 

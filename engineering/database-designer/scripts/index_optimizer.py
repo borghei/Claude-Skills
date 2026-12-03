@@ -35,6 +35,7 @@ class Column:
     nullable: bool = True
     unique: bool = False
     cardinality_estimate: Optional[int] = None
+    table_rows: Optional[int] = None  # row_count from the schema, or the largest cardinality_estimate in the table
 
 
 @dataclass
@@ -110,7 +111,7 @@ class SelectivityEstimator:
             r'is_.*', r'has_.*', r'can_.*', r'boolean', r'bool'
         ]
     
-    def estimate_selectivity(self, column: Column, table_size_estimate: int = 10000) -> float:
+    def estimate_selectivity(self, column: Column) -> float:
         """Estimate column selectivity (0.0 = all same values, 1.0 = all unique values)."""
         column_name_lower = column.name.lower()
         
@@ -119,8 +120,8 @@ class SelectivityEstimator:
             return 1.0
         
         # Check cardinality estimate if available
-        if column.cardinality_estimate:
-            return min(column.cardinality_estimate / table_size_estimate, 1.0)
+        if column.cardinality_estimate and column.table_rows:
+            return min(column.cardinality_estimate / column.table_rows, 1.0)
         
         # Pattern-based estimation
         for pattern in self.high_selectivity_patterns:
@@ -177,10 +178,25 @@ class IndexOptimizer:
     
     def load_schema(self, schema_data: Dict[str, Any]) -> None:
         """Load schema definition."""
-        if 'tables' not in schema_data:
-            raise ValueError("Schema must contain 'tables' key")
+        if not isinstance(schema_data, dict) or 'tables' not in schema_data:
+            raise ValueError("Schema must be an object with a 'tables' key")
+        tables = schema_data['tables']
+        if not isinstance(tables, dict) or not tables:
+            raise ValueError("'tables' must be a non-empty object of table definitions")
+        for tn, td in tables.items():
+            if not isinstance(td, dict) or not isinstance(td.get('columns'), dict) or not td['columns']:
+                raise ValueError(f"table '{tn}' has no 'columns' object")
+            for cn, cd in td['columns'].items():
+                if not isinstance(cd, dict) or not isinstance(cd.get('type'), str) or not cd['type'].strip():
+                    raise ValueError(f"column '{tn}.{cn}' has no 'type'")
+            for idx in td.get('indexes', []):
+                if not isinstance(idx, dict) or 'name' not in idx or not isinstance(idx.get('columns'), list):
+                    raise ValueError(f"table '{tn}' has an index without 'name' and 'columns' list")
         
-        for table_name, table_def in schema_data['tables'].items():
+        for table_name, table_def in tables.items():
+            cards = [c.get('cardinality_estimate') for c in table_def['columns'].values()
+                     if isinstance(c.get('cardinality_estimate'), (int, float))]
+            table_rows = table_def.get('row_count') or (max(cards) if cards else None)
             self.tables[table_name] = {}
             self.existing_indexes[table_name] = []
             
@@ -188,10 +204,11 @@ class IndexOptimizer:
             for col_name, col_def in table_def.get('columns', {}).items():
                 column = Column(
                     name=col_name,
-                    data_type=col_def.get('type', 'VARCHAR(255)'),
+                    data_type=col_def['type'],
                     nullable=col_def.get('nullable', True),
                     unique=col_def.get('unique', False),
-                    cardinality_estimate=col_def.get('cardinality_estimate')
+                    cardinality_estimate=col_def.get('cardinality_estimate'),
+                    table_rows=table_rows
                 )
                 self.tables[table_name][col_name] = column
                 if col_def.get('primary_key') or col_def.get('unique'):
@@ -215,8 +232,17 @@ class IndexOptimizer:
     
     def load_query_patterns(self, query_data: Dict[str, Any]) -> None:
         """Load query patterns for analysis."""
-        if 'queries' not in query_data:
-            raise ValueError("Query data must contain 'queries' key")
+        if not isinstance(query_data, dict) or not isinstance(query_data.get('queries'), list) or not query_data['queries']:
+            raise ValueError("Query data must be an object with a non-empty 'queries' list")
+        for i, q in enumerate(query_data['queries']):
+            if not isinstance(q, dict) or 'id' not in q or 'table' not in q:
+                raise ValueError(f"query #{i + 1} needs both 'id' and 'table'")
+            for key in ('where_conditions', 'join_conditions', 'order_by', 'group_by'):
+                v = q.get(key, [])
+                if not isinstance(v, list):
+                    raise ValueError(f"query #{i + 1}: '{key}' must be a list, got {type(v).__name__}")
+                if key.endswith('_conditions') and not all(isinstance(c, dict) for c in v):
+                    raise ValueError(f"query #{i + 1}: every entry of '{key}' must be an object with a 'column'")
         
         for query_def in query_data['queries']:
             pattern = QueryPattern(
@@ -239,6 +265,11 @@ class IndexOptimizer:
         for pattern in self.query_patterns:
             table_name = pattern.table
             if table_name not in self.tables:
+                continue
+            
+            # A declared index that already leads with exactly the filtered columns serves this query
+            filtered = [c.get('column') for c in pattern.where_conditions if isinstance(c, dict) and c.get('column')]
+            if len(set(filtered)) > 1 and self._filter_set_is_indexed(table_name, set(filtered)):
                 continue
             
             # Analyze WHERE conditions for single-column indexes
@@ -290,6 +321,13 @@ class IndexOptimizer:
         
         return recommendations
     
+    def _filter_set_is_indexed(self, table_name: str, cols: set) -> bool:
+        """True when some index starts with exactly these columns, in any order."""
+        n = len(cols)
+        candidates = list(self.implicit_indexes.get(table_name, []))
+        candidates += [i.columns for i in self.existing_indexes.get(table_name, [])]
+        return any(len(c) >= n and set(c[:n]) == cols for c in candidates)
+
     def _has_covering_index(self, table_name: str, columns: List[str]) -> bool:
         """Check if existing indexes cover the specified columns."""
         for cols in self.implicit_indexes.get(table_name, []):
@@ -346,7 +384,7 @@ class IndexOptimizer:
             sql_statement=f"CREATE INDEX {index_name} ON {table_name} ({column});",
             selectivity_analysis={
                 "column_selectivity": selectivity,
-                "estimated_reduction": f"{int(selectivity * 100)}%"
+                "basis": "cardinality_estimate / row count" if column_obj.cardinality_estimate and column_obj.table_rows else "column name/type heuristic"
             }
         )
     
@@ -715,25 +753,70 @@ class IndexOptimizer:
         
         return issues
     
-    def estimate_index_sizes(self) -> Dict[str, Dict[str, Any]]:
-        """Estimate storage requirements for recommended indexes."""
-        size_estimates = {}
-        
-        # This is a simplified estimation - in practice, would need actual table statistics
-        for table_name in self.tables:
-            size_estimates[table_name] = {
-                "estimated_table_rows": 10000,  # Default estimate
-                "existing_indexes_size_mb": len(self.existing_indexes.get(table_name, [])) * 5,  # Rough estimate
-                "index_overhead_per_column_mb": 2  # Rough estimate per column
-            }
-        
-        return size_estimates
+    def _pattern_columns(self, pattern: QueryPattern) -> Set[str]:
+        """Columns a query pattern filters, joins, sorts or groups on."""
+        cols = {c['column'] for c in pattern.where_conditions if c.get('column')}
+        cols.update(j['local_column'] for j in pattern.join_conditions if j.get('local_column'))
+        cols.update(o['column'] for o in pattern.order_by if o.get('column'))
+        cols.update(pattern.group_by)
+        return cols
+
+    def review_existing_indexes(self, redundancy_issues: List[RedundancyIssue]) -> List[Dict[str, Any]]:
+        """One entry per declared index: which query patterns can use it and which issues name it.
+
+        A pattern can use an index when it touches the index's leading column on the same table.
+        """
+        issues_by_index = defaultdict(list)
+        for issue in redundancy_issues:
+            for name in issue.affected_indexes:
+                issues_by_index[(issue.table, name)].append(issue.issue_type)
+        review = []
+        for table_name, indexes in self.existing_indexes.items():
+            patterns = [p for p in self.query_patterns if p.table == table_name]
+            for index in indexes:
+                leading = index.columns[0] if index.columns else None
+                used_by = [p.query_id for p in patterns if leading and leading in self._pattern_columns(p)]
+                issues = issues_by_index.get((table_name, index.name), [])
+                if issues:
+                    verdict = "REVIEW"
+                elif used_by:
+                    verdict = "KEEP"
+                elif not patterns:
+                    verdict = "NO DATA"  # no query pattern for this table, so usage is unknown
+                else:
+                    verdict = "NOT USED BY ANY PATTERN"
+                review.append({
+                    "table": table_name,
+                    "index": index.name,
+                    "columns": index.columns,
+                    "unique": index.unique,
+                    "used_by_queries": used_by,
+                    "issues": issues,
+                    "verdict": verdict,
+                })
+        return review
+
+    def unmatched_queries(self) -> List[Dict[str, str]]:
+        """Queries naming a table or column that the schema does not contain (not analysed)."""
+        out = []
+        for p in self.query_patterns:
+            if p.table not in self.tables:
+                out.append({"query": p.query_id, "problem": f"table '{p.table}' is not in the schema"})
+                continue
+            cols = [c.get('column') for c in p.where_conditions + p.join_conditions if isinstance(c, dict)]
+            for c in cols:
+                if isinstance(c, str) and c not in self.tables[p.table] and '.' not in c:
+                    out.append({"query": p.query_id, "problem": f"column '{p.table}.{c}' is not in the schema"})
+        return out
     
-    def generate_analysis_report(self) -> Dict[str, Any]:
-        """Generate comprehensive analysis report."""
+    def generate_analysis_report(self, analyze_existing: bool = False) -> Dict[str, Any]:
+        """Generate comprehensive analysis report.
+
+        analyze_existing adds `existing_index_review`, one verdict per declared index.
+        """
         recommendations = self.analyze_missing_indexes()
         redundancy_issues = self.analyze_redundant_indexes()
-        size_estimates = self.estimate_index_sizes()
+        unmatched = self.unmatched_queries()
         
         # Calculate statistics
         total_existing_indexes = sum(len(indexes) for indexes in self.existing_indexes.values())
@@ -745,7 +828,7 @@ class IndexOptimizer:
         medium_priority = [r for r in recommendations if r.priority == 3]
         low_priority = [r for r in recommendations if r.priority >= 4]
         
-        return {
+        report = {
             "analysis_summary": {
                 "tables_analyzed": tables_analyzed,
                 "query_patterns_analyzed": query_patterns_analyzed,
@@ -760,7 +843,7 @@ class IndexOptimizer:
                 "low_priority": [asdict(r) for r in low_priority]
             },
             "redundancy_analysis": [asdict(issue) for issue in redundancy_issues],
-            "size_estimates": size_estimates,
+            "unmatched_queries": unmatched,
             "sql_statements": {
                 "create_indexes": [rec.sql_statement for rec in recommendations],
                 "drop_redundant": [
@@ -770,13 +853,15 @@ class IndexOptimizer:
             },
             "performance_impact": self._generate_performance_impact_analysis(recommendations)
         }
+        if analyze_existing:
+            report["existing_index_review"] = self.review_existing_indexes(redundancy_issues)
+        return report
     
     def _generate_performance_impact_analysis(self, recommendations: List[IndexRecommendation]) -> Dict[str, Any]:
         """Generate performance impact analysis."""
         impact_analysis = {
             "query_optimization": {},
-            "write_overhead": {},
-            "storage_impact": {}
+            "write_overhead": {}
         }
         
         # Analyze query optimization impact
@@ -797,7 +882,7 @@ class IndexOptimizer:
         # Analyze write overhead
         impact_analysis["write_overhead"] = {
             "total_new_indexes": len(recommendations),
-            "estimated_insert_overhead": f"{len(recommendations) * 5}%",  # Rough estimate
+            "note": "Each new index adds write cost on every INSERT/UPDATE/DELETE of its columns; measure on your workload.",
             "tables_most_affected": list(Counter(rec.table for rec in recommendations).most_common(3))
         }
         
@@ -827,7 +912,7 @@ class IndexOptimizer:
         if high_priority:
             lines.append(f"HIGH PRIORITY RECOMMENDATIONS ({len(high_priority)})")
             lines.append("-" * 35)
-            for i, rec in enumerate(high_priority[:10], 1):  # Show top 10
+            for i, rec in enumerate(high_priority, 1):
                 lines.append(f"{i}. {rec['table']}: {rec['reason']}")
                 lines.append(f"   Columns: {', '.join(rec['recommended_index']['columns'])}")
                 lines.append(f"   Benefit: {rec['estimated_benefit']}")
@@ -836,16 +921,32 @@ class IndexOptimizer:
         
         # Redundancy Issues
         redundancy = analysis["redundancy_analysis"]
+        review = analysis.get("existing_index_review")
         if redundancy:
             lines.append(f"REDUNDANCY ISSUES ({len(redundancy)})")
             lines.append("-" * 20)
-            for issue in redundancy[:5]:  # Show first 5
+            # The existing-index review lists every issue; the default report shows the first 5
+            for issue in (redundancy if review is not None else redundancy[:5]):
                 lines.append(f"• {issue['issue_type']}: {issue['description']}")
                 lines.append(f"  Recommendation: {issue['recommendation']}")
                 if issue['sql_statements']:
                     lines.append(f"  SQL: {issue['sql_statements'][0]}")
                 lines.append("")
         
+        if review is not None:
+            lines.append(f"EXISTING INDEX REVIEW ({len(review)})")
+            lines.append("-" * 25)
+            if not review:
+                lines.append("No indexes declared in the schema.")
+            for item in review:
+                cols = ", ".join(item["columns"])
+                used = ", ".join(item["used_by_queries"]) or "none"
+                lines.append(f"[{item['verdict']}] {item['table']}.{item['index']} ({cols})")
+                lines.append(f"  Used by queries: {used}")
+                if item["issues"]:
+                    lines.append(f"  Issues: {', '.join(item['issues'])}")
+            lines.append("")
+
         # Performance Impact
         perf_impact = analysis["performance_impact"]
         lines.append("PERFORMANCE IMPACT ANALYSIS")
@@ -855,8 +956,16 @@ class IndexOptimizer:
         lines.append(f"High impact optimizations: {query_opt['high_impact_queries']}")
         
         write_overhead = perf_impact["write_overhead"]
-        lines.append(f"Estimated insert overhead: {write_overhead['estimated_insert_overhead']}")
+        lines.append(write_overhead["note"])
+        lines.append("Selectivity and benefit labels are heuristics (column-name/type patterns unless the schema gives")
+        lines.append("cardinality_estimate); confirm each index with EXPLAIN on real data before creating it.")
         lines.append("")
+        if analysis.get("unmatched_queries"):
+            lines.append(f"QUERIES NOT ANALYSED ({len(analysis['unmatched_queries'])})")
+            lines.append("-" * 25)
+            for u in analysis["unmatched_queries"]:
+                lines.append(f"• {u['query']}: {u['problem']}  Fix: correct the name in the query file or add it to the schema")
+            lines.append("")
         
         # SQL Statements Summary
         sql_statements = analysis["sql_statements"]
@@ -864,11 +973,9 @@ class IndexOptimizer:
         if create_statements:
             lines.append("RECOMMENDED CREATE INDEX STATEMENTS")
             lines.append("-" * 36)
-            for i, stmt in enumerate(create_statements[:10], 1):
+            for i, stmt in enumerate(create_statements, 1):
                 lines.append(f"{i}. {stmt}")
             
-            if len(create_statements) > 10:
-                lines.append(f"... and {len(create_statements) - 10} more")
             lines.append("")
         
         return "\n".join(lines)
@@ -882,11 +989,15 @@ def main():
     parser.add_argument("--format", "-f", choices=["json", "text"], default="text", 
                        help="Output format")
     parser.add_argument("--analyze-existing", "-e", action="store_true", 
-                       help="Include analysis of existing indexes")
+                       help="Include a review of every existing index: the query patterns that use it, "
+                            "the redundancy issues that name it, and a verdict; text output lists all redundancy issues")
     parser.add_argument("--min-priority", "-p", type=int, default=4, 
                        help="Minimum priority level to include (1=highest, 4=lowest)")
     
     args = parser.parse_args()
+    if not 1 <= args.min_priority <= 4:
+        print("Error: --min-priority must be between 1 and 4", file=sys.stderr)
+        return 2
     
     try:
         # Load schema
@@ -903,7 +1014,7 @@ def main():
         optimizer.load_query_patterns(query_data)
         
         # Generate analysis
-        analysis = optimizer.generate_analysis_report()
+        analysis = optimizer.generate_analysis_report(analyze_existing=args.analyze_existing)
         
         # Filter by priority if specified
         if args.min_priority < 4:
@@ -913,11 +1024,16 @@ def main():
                     if rec["priority"] <= args.min_priority
                 ]
         
+        summ = analysis["analysis_summary"]
+        n_findings = summ["total_recommendations"] + summ["redundancy_issues_found"] + len(analysis["unmatched_queries"])
+        verdict = "PASS: no index changes needed" if n_findings == 0 else f"FIX {n_findings} findings"
+        analysis["verdict"] = verdict
+        
         # Format output
         if args.format == "json":
             output = json.dumps(analysis, indent=2)
         else:
-            output = optimizer.format_text_report(analysis)
+            output = optimizer.format_text_report(analysis) + "\n" + verdict
         
         # Write output
         if args.output:
@@ -926,7 +1042,7 @@ def main():
         else:
             print(output)
         
-        return 0
+        return 1 if n_findings else 0
         
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)

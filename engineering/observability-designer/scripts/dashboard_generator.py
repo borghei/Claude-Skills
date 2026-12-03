@@ -21,7 +21,7 @@ import argparse
 import sys
 import math
 from typing import Dict, List, Any, Tuple
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 
 class DashboardGenerator:
@@ -122,11 +122,30 @@ class DashboardGenerator:
         """Load service definition from JSON file."""
         try:
             with open(file_path, 'r') as f:
-                return json.load(f)
+                data = json.load(f)
         except FileNotFoundError:
             raise ValueError(f"Service definition file not found: {file_path}")
-        except json.JSONDecodeError as e:
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
             raise ValueError(f"Invalid JSON in service definition: {e}")
+        return self.validate_service_definition(data)
+
+    VALID_TYPES = ['api', 'web', 'database', 'queue', 'batch', 'ml']
+    VALID_CRITICALITY = ['critical', 'high', 'medium', 'low']
+
+    def validate_service_definition(self, data: Any) -> Dict[str, Any]:
+        """Reject input that is not a usable service definition (missing fields are never defaulted)."""
+        if not isinstance(data, dict):
+            raise ValueError("service definition must be a JSON object")
+        missing = [k for k in ('name', 'type', 'criticality') if k not in data]
+        if missing:
+            raise ValueError("service definition is missing required field(s): " + ", ".join(missing))
+        if not isinstance(data['name'], str) or not data['name'].strip():
+            raise ValueError("'name' must be a non-empty string")
+        if data['type'] not in self.VALID_TYPES:
+            raise ValueError(f"'type' is {data['type']!r}; expected one of {', '.join(self.VALID_TYPES)}")
+        if data['criticality'] not in self.VALID_CRITICALITY:
+            raise ValueError(f"'criticality' is {data['criticality']!r}; expected one of {', '.join(self.VALID_CRITICALITY)}")
+        return data
 
     def create_service_definition(self, service_type: str, name: str, 
                                 criticality: str = 'medium') -> Dict[str, Any]:
@@ -156,7 +175,7 @@ class DashboardGenerator:
                 'title': f"{service_name} - {target_role.upper()} Dashboard",
                 'service': service_def,
                 'target_role': target_role,
-                'generated_at': datetime.utcnow().isoformat() + 'Z',
+                'generated_at': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
                 'version': '1.0'
             },
             'configuration': {
@@ -247,6 +266,7 @@ class DashboardGenerator:
 
     def _create_overview_panels(self, service_def: Dict[str, Any]) -> List[Dict[str, Any]]:
         """Create service overview panels."""
+        slo_t = {'critical': 0.9999, 'high': 0.999, 'medium': 0.995, 'low': 0.99}[service_def.get('criticality', 'medium')]  # tier default (heuristic), same as slo_designer
         service_name = service_def.get('name', 'service')
         
         return [
@@ -325,7 +345,7 @@ class DashboardGenerator:
                 'grid_pos': {'x': 15, 'y': 0, 'w': 9, 'h': 4},
                 'targets': [
                     {
-                        'expr': f'(1 - (increase(http_requests_total{{service="{service_name}",code=~"5.."}}[30d]) / increase(http_requests_total{{service="{service_name}"}}[30d])) - 0.999) / 0.001 * 100',
+                        'expr': f'(1 - (increase(http_requests_total{{service="{service_name}",code=~"5.."}}[30d]) / increase(http_requests_total{{service="{service_name}"}}[30d])) - {slo_t}) / {1 - slo_t:.6g} * 100',
                         'legendFormat': 'Error Budget %'
                     }
                 ],
@@ -1079,140 +1099,92 @@ Use appropriate time ranges for different investigation types:
             raise ValueError(f"Unsupported format: {format_type}")
 
     def print_summary(self, dashboard_spec: Dict[str, Any]):
-        """Print human-readable summary of dashboard specification."""
-        metadata = dashboard_spec['metadata']
-        service = metadata['service']
-        config = dashboard_spec['configuration']
+        """Print the dashboard as text ending with a verdict."""
+        md = dashboard_spec['metadata']
+        svc = md['service']
+        cfg = dashboard_spec['configuration']
         panels = dashboard_spec['panels']
-        
-        print(f"\n{'='*60}")
-        print(f"DASHBOARD SPECIFICATION SUMMARY")
-        print(f"{'='*60}")
-        
-        print(f"\nDashboard Details:")
-        print(f"  Title: {metadata['title']}")
-        print(f"  Target Role: {metadata['target_role'].upper()}")
-        print(f"  Service: {service['name']} ({service['type']})")
-        print(f"  Criticality: {service['criticality']}")
-        print(f"  Generated: {metadata['generated_at']}")
-        
-        print(f"\nConfiguration:")
-        print(f"  Default Time Range: {config['default_time_range']}")
-        print(f"  Refresh Interval: {config['refresh_interval']}")
-        print(f"  Available Time Ranges: {', '.join(config['time_ranges'])}")
-        
-        print(f"\nPanels ({len(panels)}):")
-        panel_types = {}
-        for panel in panels:
-            panel_type = panel['type']
-            panel_types[panel_type] = panel_types.get(panel_type, 0) + 1
-        
-        for panel_type, count in panel_types.items():
-            print(f"  {panel_type}: {count}")
-        
+        print(f"# {md['title']}\n")
+        print(f"Service: {svc['name']} ({svc['type']}, {svc['criticality']}); role: {md['target_role']}; "
+              f"default range {cfg['default_time_range']}, refresh {cfg['refresh_interval']}\n")
+        print(f"## Panels ({len(panels)})")
+        for pn in panels:
+            expr = (pn.get('targets') or [{}])[0].get('expr', '')
+            print(f"- {pn['title']} [{pn['type']}] {expr}")
         variables = dashboard_spec.get('variables', [])
-        print(f"\nTemplate Variables ({len(variables)}):")
-        for var in variables:
-            print(f"  {var['name']} ({var['type']})")
-        
-        drill_downs = dashboard_spec.get('drill_down_paths', {})
-        print(f"\nDrill-down Paths: {len(drill_downs)}")
-        
-        print(f"\nKey Features:")
-        print(f"  • Golden Signals monitoring")
-        print(f"  • Resource utilization tracking")
-        print(f"  • Alert integration")
-        print(f"  • Role-optimized layout")
-        print(f"  • Service-type specific panels")
-        
-        print(f"\n{'='*60}\n")
+        print(f"\n## Template variables ({len(variables)})")
+        for v in variables:
+            print(f"- {v['name']} ({v['type']})")
+        print("\nPromQL uses template metric names (up, http_requests_total, ...): replace them with your own, "
+              "then load the JSON in staging and confirm every panel shows data.")
+        print(f"\nPASS: dashboard generated ({len(panels)} panels, {len(variables)} variables)")
 
 
 def main():
     """Main function for CLI usage."""
     parser = argparse.ArgumentParser(
-        description='Generate comprehensive dashboard specifications',
+        description='Generate a dashboard specification (or Grafana JSON) from a service definition. '
+                    'Exit 0 on success, 2 on unusable input.',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-    # Generate from service definition file
-    python dashboard_generator.py --input service.json --output dashboard.json
-    
-    # Generate from command line parameters
-    python dashboard_generator.py --service-type api --name "Payment Service" --output payment_dashboard.json
-    
-    # Generate Grafana-compatible JSON
-    python dashboard_generator.py --input service.json --output dashboard.json --format grafana
-    
-    # Generate with specific role focus
-    python dashboard_generator.py --service-type web --name "Frontend" --role developer --output frontend_dev.json
+    python dashboard_generator.py assets/sample_service_api.json
+    python dashboard_generator.py --service-type api --name "Payment Service" --criticality high
+    python dashboard_generator.py assets/sample_service_api.json --grafana --output dashboard.json
+    python dashboard_generator.py assets/sample_service_web.json --role developer --format json
         """
     )
-    
-    parser.add_argument('--input', '-i',
-                       help='Input service definition JSON file')
-    parser.add_argument('--output', '-o', 
-                       help='Output dashboard specification file')
-    parser.add_argument('--service-type',
-                       choices=['api', 'web', 'database', 'queue', 'batch', 'ml'],
-                       help='Service type')
-    parser.add_argument('--name',
-                       help='Service name')
-    parser.add_argument('--criticality',
-                       choices=['critical', 'high', 'medium', 'low'],
-                       default='medium',
-                       help='Service criticality level')
-    parser.add_argument('--role',
-                       choices=['sre', 'developer', 'executive', 'ops'],
-                       default='sre',
-                       help='Target role for dashboard optimization')
-    parser.add_argument('--format',
-                       choices=['json', 'grafana'],
-                       default='json',
-                       help='Output format (json specification or grafana compatible)')
-    parser.add_argument('--doc-output',
-                       help='Generate documentation file')
-    parser.add_argument('--summary-only', action='store_true',
-                       help='Only display summary, do not save files')
-    
+    parser.add_argument('input_pos', nargs='?', metavar='INPUT', help='Service definition JSON (or use --input)')
+    parser.add_argument('--input', '-i', help='Service definition JSON file')
+    parser.add_argument('--output', '-o', help='Also write the dashboard JSON to this file')
+    parser.add_argument('--service-type', choices=DashboardGenerator.VALID_TYPES, help='Service type')
+    parser.add_argument('--name', help='Service name')
+    parser.add_argument('--criticality', choices=DashboardGenerator.VALID_CRITICALITY, help='Service criticality level')
+    parser.add_argument('--role', choices=['sre', 'developer', 'executive', 'ops'], default='sre',
+                        help='Target role for dashboard optimization (default sre)')
+    parser.add_argument('--format', choices=['text', 'json', 'grafana'], default='text',
+                        help="stdout format; 'grafana' is a legacy alias for --format json --grafana")
+    parser.add_argument('--json', action='store_true', help='Alias for --format json')
+    parser.add_argument('--grafana', action='store_true', help='Emit Grafana-compatible JSON instead of the neutral spec')
+    parser.add_argument('--doc-output', help='Write a markdown documentation file')
     args = parser.parse_args()
-    
-    if not args.input and not (args.service_type and args.name):
-        parser.error("Must provide either --input file or --service-type and --name")
-    
+    fmt = 'json' if args.json else args.format
+    grafana = args.grafana or fmt == 'grafana'
+    if fmt == 'grafana':
+        fmt = 'json'
+    path = args.input or args.input_pos
+
     generator = DashboardGenerator()
-    
     try:
-        # Load or create service definition
-        if args.input:
-            service_def = generator.load_service_definition(args.input)
+        if path:
+            service_def = generator.load_service_definition(path)
         else:
-            service_def = generator.create_service_definition(
-                args.service_type, args.name, args.criticality
-            )
-        
-        # Generate dashboard specification
+            if not (args.service_type and args.name and args.criticality):
+                raise ValueError("provide an input file, or all of --service-type, --name and --criticality")
+            service_def = generator.validate_service_definition(
+                generator.create_service_definition(args.service_type, args.name, args.criticality))
         dashboard_spec = generator.generate_dashboard_specification(service_def, args.role)
-        
-        # Output results
-        if not args.summary_only:
-            output_file = args.output or f"{service_def['name'].replace(' ', '_').lower()}_dashboard.json"
-            generator.export_specification(dashboard_spec, output_file, args.format)
-            print(f"Dashboard specification saved to: {output_file}")
-            
-            # Generate documentation if requested
-            if args.doc_output:
-                documentation = generator.generate_documentation(dashboard_spec)
-                with open(args.doc_output, 'w') as f:
-                    f.write(documentation)
-                print(f"Documentation saved to: {args.doc_output}")
-        
-        # Always show summary
-        generator.print_summary(dashboard_spec)
-        
-    except Exception as e:
+        payload = generator.generate_grafana_json(dashboard_spec) if grafana else dashboard_spec
+        if args.output:
+            with open(args.output, 'w') as f:
+                json.dump(payload, f, indent=2)
+        if args.doc_output:
+            with open(args.doc_output, 'w') as f:
+                f.write(generator.generate_documentation(dashboard_spec))
+    except (ValueError, OSError) as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(2)
+    except Exception as e:
+        print(f"Error: unusable input ({type(e).__name__}: {e})", file=sys.stderr)
+        sys.exit(2)
+
+    if fmt == 'json':
+        print(json.dumps(payload, indent=2))
+    else:
+        generator.print_summary(dashboard_spec)
+        if args.output:
+            print(f"Dashboard JSON written to {args.output}")
+    sys.exit(0)
 
 
 if __name__ == "__main__":

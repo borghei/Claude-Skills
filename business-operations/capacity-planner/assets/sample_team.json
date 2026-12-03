@@ -1,5 +1,5 @@
 {
-  "quarter": "2026-Q3",
+  "quarter": "2026-Q4",
   "working_days_in_quarter": 63,
   "hours_per_day": 8,
   "team": [
@@ -11,8 +11,8 @@
       "tenure_months": 34,
       "pto_days": 5,
       "oncall_weeks": 2,
-      "meeting_load_pct": 22,
-      "overhead_pct": 12
+      "meeting_load_pct": 15,
+      "overhead_pct": 8
     },
     {
       "name": "B. Lindqvist",
@@ -20,43 +20,32 @@
       "seniority": "senior",
       "fte": 1.0,
       "tenure_months": 19,
-      "pto_days": 8,
+      "pto_days": 6,
       "oncall_weeks": 2,
-      "meeting_load_pct": 15,
-      "overhead_pct": 10
+      "meeting_load_pct": 12,
+      "overhead_pct": 8
     },
     {
       "name": "C. Ferreira",
       "discipline": "engineering",
       "seniority": "mid",
       "fte": 1.0,
-      "tenure_months": 1,
-      "pto_days": 0,
+      "tenure_months": 14,
+      "pto_days": 4,
       "oncall_weeks": 0,
-      "meeting_load_pct": 18,
-      "overhead_pct": 10
-    },
-    {
-      "name": "D. Haruna",
-      "discipline": "engineering",
-      "seniority": "junior",
-      "fte": 1.0,
-      "tenure_months": -1,
-      "pto_days": 0,
-      "oncall_weeks": 0,
-      "meeting_load_pct": 18,
-      "overhead_pct": 12
+      "meeting_load_pct": 12,
+      "overhead_pct": 8
     },
     {
       "name": "E. Novak",
       "discipline": "engineering",
       "seniority": "senior",
-      "fte": 0.8,
+      "fte": 1.0,
       "tenure_months": 41,
-      "pto_days": 10,
+      "pto_days": 5,
       "oncall_weeks": 2,
-      "meeting_load_pct": 15,
-      "overhead_pct": 10
+      "meeting_load_pct": 12,
+      "overhead_pct": 8
     },
     {
       "name": "F. Baptiste",
@@ -64,10 +53,21 @@
       "seniority": "senior",
       "fte": 1.0,
       "tenure_months": 26,
-      "pto_days": 6,
+      "pto_days": 4,
       "oncall_weeks": 0,
-      "meeting_load_pct": 25,
-      "overhead_pct": 10
+      "meeting_load_pct": 15,
+      "overhead_pct": 8
+    },
+    {
+      "name": "H. Mwangi",
+      "discipline": "design",
+      "seniority": "mid",
+      "fte": 1.0,
+      "tenure_months": 18,
+      "pto_days": 4,
+      "oncall_weeks": 0,
+      "meeting_load_pct": 12,
+      "overhead_pct": 8
     },
     {
       "name": "G. Salcedo",
@@ -75,10 +75,21 @@
       "seniority": "mid",
       "fte": 1.0,
       "tenure_months": 12,
-      "pto_days": 5,
+      "pto_days": 3,
       "oncall_weeks": 0,
-      "meeting_load_pct": 12,
-      "overhead_pct": 15
+      "meeting_load_pct": 10,
+      "overhead_pct": 8
+    },
+    {
+      "name": "I. Petrov",
+      "discipline": "qa",
+      "seniority": "senior",
+      "fte": 1.0,
+      "tenure_months": 30,
+      "pto_days": 4,
+      "oncall_weeks": 0,
+      "meeting_load_pct": 10,
+      "overhead_pct": 8
     }
   ]
 }

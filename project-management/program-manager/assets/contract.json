@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/milestone_tracker.py",
+      "args": [
+        "--milestones",
+        "assets/sample_milestones.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/milestone_tracker.py",
+      "args": [
+        "--milestones",
+        "assets/flawed_milestones.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/milestone_tracker.py",
+      "args": [
+        "--milestones",
+        "assets/malformed_milestones.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/milestone_tracker.py",
+      "args": [
+        "--milestones",
+        "assets/flawed_milestones.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/resource_allocator.py",
+      "args": [
+        "--resources",
+        "assets/sample_resources.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/resource_allocator.py",
+      "args": [
+        "--resources",
+        "assets/flawed_resources.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/resource_allocator.py",
+      "args": [
+        "--resources",
+        "assets/malformed_resources.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/resource_allocator.py",
+      "args": [
+        "--resources",
+        "assets/flawed_resources.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/portfolio_dashboard.py",
+      "args": [
+        "--portfolio",
+        "assets/sample_portfolio.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/portfolio_dashboard.py",
+      "args": [
+        "--portfolio",
+        "assets/flawed_portfolio.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/portfolio_dashboard.py",
+      "args": [
+        "--portfolio",
+        "assets/malformed_portfolio.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/portfolio_dashboard.py",
+      "args": [
+        "--portfolio",
+        "assets/flawed_portfolio.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    }
+  ]
+}

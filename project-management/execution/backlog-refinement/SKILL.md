@@ -1,9 +1,9 @@
 ---
 name: backlog-refinement
 description: >
-  Grade stories against INVEST, split them vertically or as tracer bullets, and enforce
-  Definition of Ready and Done. Use when refining a backlog, splitting an oversized story,
-  or checking sprint readiness.
+  Grades the stories in a JSON backlog against INVEST (each failure quotes the story and gives a fix),
+  splits them vertically or as tracer bullets, and enforces Definition of Ready and Done.
+  Use when refining a backlog, splitting an oversized story, or checking sprint readiness.
 license: MIT + Commons Clause
 metadata:
   version: 1.1.0
@@ -62,11 +62,34 @@ Ask about the two or three inputs that matter most for this request, not the who
 ## Quick Start
 
 ```bash
-python scripts/refinement_scorer.py --input backlog.json --format markdown   # grade a backlog
-python scripts/refinement_scorer.py --demo --format markdown                 # inspect demo + output
+python3 scripts/refinement_scorer.py backlog.json                       # grade a backlog (text)
+python3 scripts/refinement_scorer.py backlog.json --format json         # machine-readable
+python3 scripts/refinement_scorer.py --demo                             # labelled DEMO DATA
 ```
 
-Triage by score: **5-6** promote to Refined, **3-4** discuss and fix the failing criteria, **0-2** send back to discovery.
+Input is `{"stories": [{"id", "title", "why", "what", "acceptance_criteria": [...], "estimate_days", "dependencies": []}]}`. Samples: `assets/sound_backlog.json`, `assets/flawed_backlog.json`, `assets/malformed_backlog.json`.
+
+Real output of `python3 scripts/refinement_scorer.py assets/flawed_backlog.json` (excerpt):
+
+```
+| S-1 | Export search results as CSV | 6/6 | READY |
+| S-3 | Implement the new dashboard | 2/6 | SEND_TO_DISCOVERY |
+## S-3 -- Implement the new dashboard (2/6, SEND_TO_DISCOVERY)
+- Small: 18 days exceeds the 5-day cap
+  Fix: Split "Implement the new dashboard" into vertical slices of <= 5 days each (about 4 slices); ...
+- Testable: 0 observable acceptance criteria out of 2 (rule: >= 4 that are not placeholders like 'it works'); vague: "It works", "Users like it"
+FIX 2 of 3 stories: 0 to refine, 2 back to discovery
+```
+
+Triage by score: **5-6** READY, **3-4** REFINE (fix the failing criteria), **0-2** back to discovery. The thresholds (<= 5 days, >= 4 observable acceptance criteria, WHY >= 8 words with an outcome keyword; an acceptance criterion counts unless it is a placeholder such as "it works") are internal heuristics; override with `--max-days`, `--min-acs`, `--threshold`. A story with no `estimate_days` is reported as missing, not scored as zero size.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | every story READY |
+| 1 | at least one story needs refinement or discovery |
+| 2 | unusable input: missing file, invalid JSON, no `stories` list, empty list |
 
 ## Tracer-Bullet Slicing [RECOMMENDED]
 
@@ -123,7 +146,8 @@ Load the reference that matches the task — keep this file lean and pull detail
 
 | File | Purpose |
 |------|---------|
-| `scripts/refinement_scorer.py` | INVEST scorer: 0-6 per story with a `READY` (5-6) / `REFINE` (3-4) / `SEND_TO_DISCOVERY` (0-2) verdict |
+| `scripts/refinement_scorer.py` | INVEST scorer: criteria passed (0-6) per story with fixes and a `READY` / `REFINE` / `SEND_TO_DISCOVERY` verdict |
+| `assets/*_backlog.json`, `assets/contract.json` | sound, flawed and malformed samples and the checker contract |
 | `references/refinement-playbook.md` | Session workflow, DoR/DoD templates, scorer reference |
 | `references/invest-and-splitting-guide.md` | INVEST, Lawrence patterns, SPIDR, tracer-bullet slicing |
 | `references/red-flags.md` | Refinement failures with bad and good examples |

@@ -187,6 +187,6 @@ Add a validation workflow that runs `cross_platform_validator.py --strict --json
 ```bash
 # Tag, build index, and create release
 git tag v1.0.0 && git push origin v1.0.0
-python skills_index_builder.py . --output skills-index.json
+python3 skills_index_builder.py . --output skills-index.json
 gh release create v1.0.0 skills-index.json --title "Skills v1.0.0"
 ```

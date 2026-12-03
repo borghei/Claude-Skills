@@ -1,0 +1,238 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "tool": "scripts/design_recommender.py",
+      "args": [
+        "--brief",
+        "assets/sample_brief.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/design_recommender.py",
+      "args": [
+        "--brief",
+        "assets/sample_brief_flawed.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/design_recommender.py",
+      "args": [
+        "--brief",
+        "assets/malformed_brief.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/design_recommender.py",
+      "args": [
+        "--brief",
+        "assets/sample_brief.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/design_recommender.py",
+      "args": [
+        "--product",
+        "pre-launch invoicing app for freelancers"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/design_recommender.py",
+      "args": [
+        "--product",
+        "xqzv blorp"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/spec_renderer.py",
+      "args": [
+        "--spec",
+        "assets/sample_spec.json",
+        "--format",
+        "markdown"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/spec_renderer.py",
+      "args": [
+        "--spec",
+        "assets/sample_spec.json",
+        "--format",
+        "css"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/spec_renderer.py",
+      "args": [
+        "--spec",
+        "assets/sample_spec.json",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/spec_renderer.py",
+      "args": [
+        "--spec",
+        "assets/sample_spec_flawed.json",
+        "--format",
+        "text"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/spec_renderer.py",
+      "args": [
+        "--spec",
+        "assets/malformed_spec.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/css_token_extractor.py",
+      "args": [
+        "--css",
+        "assets/sample_theme.css"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/css_token_extractor.py",
+      "args": [
+        "--css",
+        "assets/sample_theme_framework.css"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/css_token_extractor.py",
+      "args": [
+        "--css",
+        "assets/sample_theme_flawed.css"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/css_token_extractor.py",
+      "args": [
+        "--css",
+        "assets/sample_theme.css",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/css_token_extractor.py",
+      "args": [
+        "--css",
+        "assets/malformed_theme.css"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/design_spec_checker.py",
+      "args": [
+        "--tokens",
+        "assets/sample_tokens.json"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/design_spec_checker.py",
+      "args": [
+        "--tokens",
+        "assets/sample_tokens_flawed.json"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/design_spec_checker.py",
+      "args": [
+        "--tokens",
+        "assets/sample_tokens_flawed.json",
+        "--format",
+        "json"
+      ],
+      "exit": 1,
+      "json": true
+    },
+    {
+      "tool": "scripts/design_spec_checker.py",
+      "args": [
+        "--tokens",
+        "assets/malformed_tokens.json"
+      ],
+      "exit": 2
+    },
+    {
+      "tool": "scripts/design_spec_checker.py",
+      "args": [
+        "--tokens",
+        "-"
+      ],
+      "exit": 0,
+      "stdin": "assets/sample_tokens.json"
+    },
+    {
+      "tool": "scripts/design_spec_checker.py",
+      "args": [
+        "--palettes"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ux_rules_search.py",
+      "args": [
+        "--query",
+        "form errors"
+      ],
+      "exit": 0
+    },
+    {
+      "tool": "scripts/ux_rules_search.py",
+      "args": [
+        "--domain",
+        "charts",
+        "--query",
+        "share of revenue by plan",
+        "--format",
+        "json"
+      ],
+      "exit": 0,
+      "json": true
+    },
+    {
+      "tool": "scripts/ux_rules_search.py",
+      "args": [
+        "--query",
+        "zzzqqq"
+      ],
+      "exit": 1
+    },
+    {
+      "tool": "scripts/ux_rules_search.py",
+      "args": [
+        "--query",
+        "x",
+        "--limit",
+        "0"
+      ],
+      "exit": 2
+    }
+  ]
+}

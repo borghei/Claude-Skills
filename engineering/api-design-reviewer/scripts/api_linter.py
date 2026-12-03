@@ -538,6 +538,20 @@ class APILinter:
         
         for i, param in enumerate(parameters):
             param_path = f"/paths/{path}/{method.lower()}/parameters[{i}]"
+            # Resolve local $ref (e.g. #/components/parameters/Limit) before checking fields
+            if isinstance(param, dict) and isinstance(param.get('$ref'), str):
+                target = self.openapi_spec if isinstance(getattr(self, 'openapi_spec', None), dict) else {}
+                for part in param['$ref'].lstrip('#/').split('/'):
+                    target = target.get(part) if isinstance(target, dict) else None
+                if not isinstance(target, dict):
+                    self.report.add_issue(LintIssue(
+                        severity='error', category='parameters',
+                        message=f"Unresolvable parameter reference {param['$ref']} in {method} {path}",
+                        path=param_path,
+                        suggestion="Define the parameter under components/parameters or fix the $ref"))
+                    has_issues = True
+                    continue
+                param = target
             
             # Check required fields
             if 'name' not in param:
@@ -826,6 +840,34 @@ class APILinter:
         return "\n".join(report_lines)
 
 
+def spec_problem(spec, label="specification"):
+    """Return a one-line reason when `spec` is not an analysable OpenAPI/Swagger document, else None."""
+    if not isinstance(spec, dict):
+        return f"{label} must be a JSON object, got {type(spec).__name__}"
+    if not (isinstance(spec.get("openapi"), str) or isinstance(spec.get("swagger"), str)):
+        return f"{label} has no 'openapi' or 'swagger' version field, so it is not an OpenAPI/Swagger document"
+    paths = spec.get("paths")
+    if not isinstance(paths, dict) or not paths:
+        return f"{label} has no 'paths' to analyse"
+    methods = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
+    ops = 0
+    for p, item in paths.items():
+        if not isinstance(item, dict):
+            return f"{label} path '{p}' must be an object, got {type(item).__name__}"
+        for m in methods:
+            if m not in item:
+                continue
+            op = item[m]
+            if not isinstance(op, dict):
+                return f"{label} operation '{m.upper()} {p}' must be an object, got {type(op).__name__}"
+            if "responses" in op and not isinstance(op["responses"], dict):
+                return f"{label} 'responses' of '{m.upper()} {p}' must be an object, got {type(op['responses']).__name__}"
+            ops += 1
+    if not ops:
+        return f"{label} has no operations (get/post/put/patch/delete) under 'paths'"
+    return None
+
+
 def main():
     """Main CLI entry point."""
     parser = argparse.ArgumentParser(
@@ -875,6 +917,15 @@ Examples:
         print(f"Error: Invalid JSON in '{args.input_file}': {e}", file=sys.stderr)
         return 2
     
+    if args.raw_endpoints:
+        eps = input_data.get('endpoints') if isinstance(input_data, dict) else None
+        problem = None if isinstance(eps, dict) and eps else "raw endpoint file needs a non-empty 'endpoints' object"
+    else:
+        problem = spec_problem(input_data, f"'{args.input_file}'")
+    if problem:
+        print(f"Error: {problem}.", file=sys.stderr)
+        return 2
+
     # Initialize linter and run analysis
     linter = APILinter()
     
@@ -893,6 +944,13 @@ Examples:
     else:
         output = linter.generate_text_report()
     
+    error_count = len([i for i in report.issues if i.severity == 'error'])
+    warn_count = len([i for i in report.issues if i.severity == 'warning'])
+    if args.format == 'text':
+        output += (f"\nFIX {error_count} error(s), {warn_count} warning(s): errors gate the build (exit 1)\n"
+                   if error_count else
+                   f"\nPASS: no errors ({warn_count} warning(s) to review)\n")
+
     # Write output
     if args.output:
         try:

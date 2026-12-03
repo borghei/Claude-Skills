@@ -286,7 +286,7 @@ Examples:
     if args.format == "json":
         print(json.dumps([f.to_dict() for f in findings], indent=2))
     else:
-        print(f"{len(findings)} finding(s)")
+        print(f"{'FIX' if findings else 'PASS:'} {len(findings)} finding(s)")
         for f in findings:
             line = f" (line {f.line})" if f.line else ""
             print(f"  [{f.confidence:.2f}] {f.pattern_type}{line}: {f.description}")

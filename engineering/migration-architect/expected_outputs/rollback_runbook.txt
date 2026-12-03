@@ -1,35 +1,35 @@
 ================================================================================
-ROLLBACK RUNBOOK: rb_921c0bca
+ROLLBACK RUNBOOK: rb_2b9d11f7
 ================================================================================
 Migration ID: 23a52ed1507f
-Created: 2026-02-16T13:47:31.108500
+Created: 2026-12-03T02:11:58.981206
 
 EMERGENCY CONTACTS
 ----------------------------------------
-Incident Commander: TBD - Assigned during migration
-  Phone: +1-XXX-XXX-XXXX
-  Email: incident.commander@company.com
-  Backup: backup.commander@company.com
+Incident Commander: Example Person A
+  Phone: +49 30 0000 0001
+  Email: ic@example.org
+  Backup: ic-backup@example.org
 
-Technical Lead: TBD - Migration technical owner
-  Phone: +1-XXX-XXX-XXXX
-  Email: tech.lead@company.com
-  Backup: senior.engineer@company.com
+Technical Lead: Example Person B
+  Phone: not supplied
+  Email: tech@example.org
+  Backup: not supplied
 
-Business Owner: TBD - Business stakeholder
-  Phone: +1-XXX-XXX-XXXX
-  Email: business.owner@company.com
-  Backup: product.manager@company.com
+Business Owner: Example Person C
+  Phone: not supplied
+  Email: biz@example.org
+  Backup: not supplied
 
-On-Call Engineer: Current on-call rotation
-  Phone: +1-XXX-XXX-XXXX
-  Email: oncall@company.com
-  Backup: backup.oncall@company.com
+On-Call Engineer: Example Person D
+  Phone: +49 30 0000 0004
+  Email: not supplied
+  Backup: not supplied
 
-Executive Escalation: CTO/VP Engineering
-  Phone: +1-XXX-XXX-XXXX
-  Email: cto@company.com
-  Backup: vp.engineering@company.com
+Executive Escalation: Example Person E
+  Phone: not supplied
+  Email: exec@example.org
+  Backup: not supplied
 
 ESCALATION MATRIX
 ----------------------------------------
@@ -102,6 +102,11 @@ ROLLBACK PHASES
      ✓ Monitoring systems confirmed operational
      ✓ Backup systems verified and accessible
    Steps:
+     51. Reverse: Complete cleanup activities
+        Duration: 10 min
+        Type: manual
+        Success Criteria: Effects of 'Complete cleanup activities' removed
+
      99. Validate rollback completion
         Duration: 10 min
         Type: manual
@@ -112,9 +117,7 @@ ROLLBACK PHASES
      ☐ System health checks passing
      ☐ No critical errors in logs
      ☐ Key metrics within acceptable ranges
-     ☐ Validation command passed: SELECT COUNT(*) FROM {table_name};...
-     ☐ Validation command passed: SELECT COUNT(*) FROM information_schema.tables WHE...
-     ☐ Validation command passed: SELECT COUNT(*) FROM information_schema.columns WH...
+     ☐ Plan criterion for cleanup still holds: Cleanup phase completed successfully
 
 2. ROLLBACK_CONTRACT
    Description: Rollback changes made during contract phase
@@ -128,6 +131,11 @@ ROLLBACK PHASES
      ✓ Backup systems verified and accessible
      ✓ Previous rollback phase completed successfully
    Steps:
+     51. Reverse: Complete contract activities
+        Duration: 10 min
+        Type: manual
+        Success Criteria: Effects of 'Complete contract activities' removed
+
      99. Validate rollback completion
         Duration: 10 min
         Type: manual
@@ -138,9 +146,7 @@ ROLLBACK PHASES
      ☐ System health checks passing
      ☐ No critical errors in logs
      ☐ Key metrics within acceptable ranges
-     ☐ Validation command passed: SELECT COUNT(*) FROM {table_name};...
-     ☐ Validation command passed: SELECT COUNT(*) FROM information_schema.tables WHE...
-     ☐ Validation command passed: SELECT COUNT(*) FROM information_schema.columns WH...
+     ☐ Plan criterion for contract still holds: Contract phase completed successfully
 
 3. ROLLBACK_MIGRATE
    Description: Rollback changes made during migrate phase
@@ -154,6 +160,26 @@ ROLLBACK PHASES
      ✓ Backup systems verified and accessible
      ✓ Previous rollback phase completed successfully
    Steps:
+     1. Stop data migration processes
+        Duration: 5 min
+        Type: sql
+        Script:
+          -- Stop migration processes
+          SELECT pg_cancel_backend(pid) FROM pg_stat_activity WHERE query LIKE '%migration%';
+        Success Criteria: No active migration processes
+
+     2. Restore from backup
+        Duration: 30 min
+        Type: bash
+        Script:
+          pg_restore -d {database_name} -c {backup_file}
+        Success Criteria: Database restored successfully, All expected tables present
+
+     51. Reverse: Complete migrate activities
+        Duration: 10 min
+        Type: manual
+        Success Criteria: Effects of 'Complete migrate activities' removed
+
      99. Validate rollback completion
         Duration: 10 min
         Type: manual
@@ -164,9 +190,7 @@ ROLLBACK PHASES
      ☐ System health checks passing
      ☐ No critical errors in logs
      ☐ Key metrics within acceptable ranges
-     ☐ Validation command passed: SELECT COUNT(*) FROM {table_name};...
-     ☐ Validation command passed: SELECT COUNT(*) FROM information_schema.tables WHE...
-     ☐ Validation command passed: SELECT COUNT(*) FROM information_schema.columns WH...
+     ☐ Plan criterion for migrate still holds: Migrate phase completed successfully
 
 4. ROLLBACK_EXPAND
    Description: Rollback changes made during expand phase
@@ -180,6 +204,11 @@ ROLLBACK PHASES
      ✓ Backup systems verified and accessible
      ✓ Previous rollback phase completed successfully
    Steps:
+     51. Reverse: Complete expand activities
+        Duration: 10 min
+        Type: manual
+        Success Criteria: Effects of 'Complete expand activities' removed
+
      99. Validate rollback completion
         Duration: 10 min
         Type: manual
@@ -190,9 +219,7 @@ ROLLBACK PHASES
      ☐ System health checks passing
      ☐ No critical errors in logs
      ☐ Key metrics within acceptable ranges
-     ☐ Validation command passed: SELECT COUNT(*) FROM {table_name};...
-     ☐ Validation command passed: SELECT COUNT(*) FROM information_schema.tables WHE...
-     ☐ Validation command passed: SELECT COUNT(*) FROM information_schema.columns WH...
+     ☐ Plan criterion for expand still holds: Expand phase completed successfully
 
 5. ROLLBACK_PREPARATION
    Description: Rollback changes made during preparation phase
@@ -215,6 +242,31 @@ ROLLBACK PHASES
           DROP PROCEDURE IF EXISTS migrate_data();
         Success Criteria: No migration artifacts remain
 
+     51. Reverse: Validate prerequisites
+        Duration: 10 min
+        Type: manual
+        Success Criteria: Effects of 'Validate prerequisites' removed
+
+     52. Reverse: Communicate migration timeline
+        Duration: 10 min
+        Type: manual
+        Success Criteria: Effects of 'Communicate migration timeline' removed
+
+     53. Reverse: Prepare rollback procedures
+        Duration: 10 min
+        Type: manual
+        Success Criteria: Effects of 'Prepare rollback procedures' removed
+
+     54. Reverse: Set up monitoring and alerting
+        Duration: 10 min
+        Type: manual
+        Success Criteria: Effects of 'Set up monitoring and alerting' removed
+
+     55. Reverse: Backup source system
+        Duration: 10 min
+        Type: manual
+        Success Criteria: Effects of 'Backup source system' removed
+
      99. Validate rollback completion
         Duration: 10 min
         Type: manual
@@ -225,9 +277,10 @@ ROLLBACK PHASES
      ☐ System health checks passing
      ☐ No critical errors in logs
      ☐ Key metrics within acceptable ranges
-     ☐ Validation command passed: SELECT COUNT(*) FROM {table_name};...
-     ☐ Validation command passed: SELECT COUNT(*) FROM information_schema.tables WHE...
-     ☐ Validation command passed: SELECT COUNT(*) FROM information_schema.columns WH...
+     ☐ Plan criterion for preparation still holds: All backups completed successfully
+     ☐ Plan criterion for preparation still holds: Monitoring systems operational
+     ☐ Plan criterion for preparation still holds: Team members briefed and ready
+     ☐ Plan criterion for preparation still holds: Rollback procedures tested
 
 DATA RECOVERY PLAN
 ----------------------------------------

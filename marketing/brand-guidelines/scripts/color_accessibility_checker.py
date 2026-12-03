@@ -4,10 +4,17 @@
 Checks all foreground/background color combinations for WCAG AA and AAA
 compliance, identifies failing pairs, and suggests accessible alternatives.
 
+Palette file: a JSON list (or {"colors": [...]}) of {"name": "Primary", "hex": "#2563EB", "role": "text"}.
+"role" is "text", "background" or "both". With roles, only text-on-background pairs are tested (a brand
+palette's two text colors never sit on each other). Without any role, every ordered pair is tested.
+Thresholds are WCAG 2.1 success criteria 1.4.3 / 1.4.6 (4.5:1 normal text, 3:1 large text, 7:1 AAA).
+
 Usage:
-    python color_accessibility_checker.py palette.json
-    python color_accessibility_checker.py palette.json --json
-    python color_accessibility_checker.py --fg "#2563EB" --bg "#FFFFFF"
+    python3 color_accessibility_checker.py palette.json
+    python3 color_accessibility_checker.py palette.json --format json
+    python3 color_accessibility_checker.py --fg "#2563EB" --bg "#FFFFFF"
+
+Exit codes: 0 every pair passes AA normal text, 1 at least one pair fails, 2 unusable input.
 """
 
 import argparse
@@ -18,7 +25,11 @@ import sys
 
 def hex_to_rgb(hex_color):
     """Convert hex color to RGB tuple."""
+    if not isinstance(hex_color, str):
+        raise ValueError(f"not a hex color: {hex_color!r}")
     hex_color = hex_color.strip().lstrip("#")
+    if not all(c in "0123456789abcdefABCDEF" for c in hex_color):
+        raise ValueError(f"not a hex color: #{hex_color}")
     if len(hex_color) == 3:
         hex_color = "".join(c * 2 for c in hex_color)
     if len(hex_color) != 6:
@@ -93,8 +104,8 @@ def check_pair(fg_hex, bg_hex):
     compliance = wcag_compliance(ratio)
 
     result = {
-        "foreground": fg_hex.upper() if not fg_hex.startswith("#") else f"#{fg_hex.lstrip('#').upper()}",
-        "background": bg_hex.upper() if not bg_hex.startswith("#") else f"#{bg_hex.lstrip('#').upper()}",
+        "foreground": rgb_to_hex(*fg_rgb),
+        "background": rgb_to_hex(*bg_rgb),
         "contrast_ratio": round(ratio, 2),
         "compliance": compliance,
     }
@@ -114,13 +125,28 @@ def check_pair(fg_hex, bg_hex):
 
 def analyze_palette(palette_data):
     """Analyze all color combinations in a palette."""
+    if not isinstance(palette_data, list):
+        raise ValueError("palette must be a list of {name, hex} objects")
     colors = []
-    for item in palette_data:
-        name = item.get("name", item.get("role", "unnamed"))
-        hex_val = item.get("hex", item.get("color", ""))
-        if hex_val:
-            colors.append({"name": name, "hex": hex_val})
+    for n, item in enumerate(palette_data, 1):
+        if not isinstance(item, dict):
+            raise ValueError(f"palette entry {n} is not an object")
+        name = item.get("name", item.get("role", f"color {n}"))
+        hex_val = item.get("hex", item.get("color"))
+        if not hex_val:
+            raise ValueError(f"palette entry {n} ({name}) has no 'hex'")
+        hex_to_rgb(hex_val)  # raises ValueError on a bad value
+        role = item.get("role")
+        if role is not None and role not in ("text", "background", "both"):
+            raise ValueError(f"palette entry {n} ({name}): role must be text, background or both, got {role!r}")
+        colors.append({"name": name, "hex": hex_val, "role": role})
+    if len(colors) < 2:
+        raise ValueError("a palette needs at least two colors to form a pair")
 
+    roles_declared = any(c["role"] for c in colors)
+    if roles_declared and not (any(c["role"] in ("text", "both") for c in colors)
+                               and any(c["role"] in ("background", "both") for c in colors)):
+        raise ValueError("roles declared but there is no text color and background color to pair")
     results = []
     passing_pairs = 0
     failing_pairs = 0
@@ -130,6 +156,8 @@ def analyze_palette(palette_data):
     for i, fg in enumerate(colors):
         for j, bg in enumerate(colors):
             if i == j:
+                continue
+            if roles_declared and not (fg["role"] in ("text", "both") and bg["role"] in ("background", "both")):
                 continue
             total_pairs += 1
             pair_result = check_pair(fg["hex"], bg["hex"])
@@ -150,6 +178,7 @@ def analyze_palette(palette_data):
         "summary": {
             "total_colors": len(colors),
             "total_pairs": total_pairs,
+            "pairing": "text on background (roles)" if roles_declared else "every ordered pair (no roles declared)",
             "passing_aa_normal": passing_pairs,
             "failing_aa_normal": failing_pairs,
             "pass_rate": round(passing_pairs / max(total_pairs, 1) * 100, 1),
@@ -168,7 +197,7 @@ def format_report(analysis):
     summary = analysis.get("summary")
     if summary:
         lines.append(f"Colors tested:    {summary['total_colors']}")
-        lines.append(f"Pairs checked:    {summary['total_pairs']}")
+        lines.append(f"Pairs checked:    {summary['total_pairs']} ({summary['pairing']})")
         lines.append(f"Passing AA:       {summary['passing_aa_normal']} ({summary['pass_rate']:.0f}%)")
         lines.append(f"Failing AA:       {summary['failing_aa_normal']}")
         lines.append("")
@@ -208,55 +237,50 @@ def format_report(analysis):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Validate brand color palettes against WCAG contrast standards"
+        description="Validate brand color palettes against WCAG contrast standards. "
+        "Exit 0 all pairs pass AA, 1 a pair fails, 2 unusable input."
     )
-    parser.add_argument(
-        "input",
-        nargs="?",
-        help="JSON file with color palette",
-    )
-    parser.add_argument(
-        "--fg",
-        help="Foreground color hex (e.g., #2563EB)",
-    )
-    parser.add_argument(
-        "--bg",
-        help="Background color hex (e.g., #FFFFFF)",
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="json_output",
-        help="Output in JSON format",
-    )
+    parser.add_argument("input", nargs="?", help="JSON file with color palette")
+    parser.add_argument("--fg", help="Foreground color hex (e.g., #2563EB)")
+    parser.add_argument("--bg", help="Background color hex (e.g., #FFFFFF)")
+    parser.add_argument("--format", choices=["text", "json"], default="text", help="output format (default text)")
+    parser.add_argument("--json", action="store_true", dest="json_output", help="alias for --format json")
     args = parser.parse_args()
+    as_json = args.json_output or args.format == "json"
 
-    if args.fg and args.bg:
-        result = check_pair(args.fg, args.bg)
-        if args.json_output:
-            print(json.dumps(result, indent=2))
-        else:
-            print(format_report({"pairs": [result]}))
-    elif args.input:
-        try:
-            with open(args.input, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            palette = data if isinstance(data, list) else data.get("colors", data.get("palette", []))
-        except FileNotFoundError:
-            print(f"Error: File not found: {args.input}", file=sys.stderr)
-            sys.exit(1)
-        except json.JSONDecodeError as e:
-            print(f"Error: Invalid JSON: {e}", file=sys.stderr)
-            sys.exit(1)
+    def fail(msg):
+        print(f"Error: {msg}", file=sys.stderr)
+        sys.exit(2)
 
-        analysis = analyze_palette(palette)
-        if args.json_output:
-            print(json.dumps(analysis, indent=2))
+    if bool(args.fg) != bool(args.bg):
+        fail("--fg and --bg must be given together")
+    try:
+        if args.fg and args.bg:
+            result = check_pair(args.fg, args.bg)
+            analysis = {"pairs": [result]}
+            ok = result["compliance"]["aa_normal"]
+            out = result
+        elif args.input:
+            try:
+                with open(args.input, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+            except OSError as e:
+                fail(f"cannot read {args.input}: {e.strerror}")
+            except (json.JSONDecodeError, UnicodeDecodeError) as e:
+                fail(f"{args.input} is not valid JSON: {e}")
+            palette = data if isinstance(data, list) else (
+                data.get("colors", data.get("palette")) if isinstance(data, dict) else None)
+            analysis = analyze_palette(palette)
+            ok = analysis["summary"]["failing_aa_normal"] == 0
+            out = analysis
         else:
-            print(format_report(analysis))
-    else:
-        parser.print_help()
-        sys.exit(1)
+            parser.print_help()
+            sys.exit(2)
+    except ValueError as e:
+        fail(str(e))
+
+    print(json.dumps(out, indent=2) if as_json else format_report(analysis))
+    sys.exit(0 if ok else 1)
 
 
 if __name__ == "__main__":
