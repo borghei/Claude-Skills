@@ -381,7 +381,7 @@
       "name": "aws-solution-architect",
       "source": "../../engineering/aws-solution-architect",
       "category": "engineering",
-      "description": ">"
+      "description": "Recommends an AWS architecture pattern from requirements, checks it against budget and team, generates SAM/CDK/Terraform serverless templates, and finds cost savings in a resource inventory. Use when designing AWS architecture, writing CloudFormation/CDK/Terraform, or reducing an AWS bill."
     },
     {
       "name": "azure-cloud-architect",
