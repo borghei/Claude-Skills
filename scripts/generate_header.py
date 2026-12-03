@@ -163,8 +163,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{
 </svg>
 '''
 if args.social:
-    agents = len(list((repo / "agents").rglob("cs-*.md"))) + len(
-        [p for p in (repo / "agents" / "personas").glob("*.md") if p.name != "README.md"])
+    agents = len(list(repo.glob("*/agents/cs-*.md")))  # shipped agents live in <domain>/agents/
     tools = sum(d.get("tools", 0) for d in domains.values())
     SW, SH = 1280, 640
     STX, STY, STW, STH = 704, 92, 512, 424
@@ -189,7 +188,7 @@ if args.social:
   <text x="72" y="368"><tspan class="num" font-size="40" font-weight="800">{total}</tspan><tspan class="mute" font-size="20" dx="8">skills</tspan></text>
   <text x="250" y="368"><tspan class="num" font-size="40" font-weight="800">{len(items)}</tspan><tspan class="mute" font-size="20" dx="8">domains</tspan></text>
   <text x="414" y="368"><tspan class="num" font-size="40" font-weight="800">{agents}</tspan><tspan class="mute" font-size="20" dx="8">agents</tspan></text>
-  <text x="72" y="420"><tspan class="num" font-size="40" font-weight="800">{tools}</tspan><tspan class="mute" font-size="20" dx="8">Python tools that compute, not guess</tspan></text>
+  <text x="72" y="420"><tspan class="num" font-size="40" font-weight="800">{tools:,}</tspan><tspan class="mute" font-size="20" dx="8">Python tools that compute, not guess</tspan></text>
 </g>
 <rect class="cmd" x="72" y="462" width="560" height="56" rx="10" stroke-width="1.5"/>
 <text class="acc mono" x="94" y="497" font-size="18" font-weight="600">❯</text>
